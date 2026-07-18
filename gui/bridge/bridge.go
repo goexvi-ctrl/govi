@@ -90,6 +90,18 @@ var defaultMode = "contextual"
 //export GoviSetDefaultMode
 func GoviSetDefaultMode(mode *C.char) { defaultMode = C.GoString(mode) }
 
+// hostRecdir is a host-supplied default recovery directory applied to engines
+// created afterward (before LoadStartup, so an .exrc :set recdir still
+// overrides it). Sandboxed hosts (the iPadOS app) set it because the engine's
+// built-in /var/tmp/vi.recover is not writable in an app container.
+var hostRecdir = ""
+
+// GoviSetDefaultRecdir sets the recovery directory applied to engines created
+// afterward. Empty keeps the engine's built-in default.
+//
+//export GoviSetDefaultRecdir
+func GoviSetDefaultRecdir(dir *C.char) { hostRecdir = C.GoString(dir) }
+
 // modeCode maps a selection-mode name to the GUI's 0/1/2 code.
 func modeCode(name string) C.int {
 	switch name {
@@ -174,6 +186,9 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	// Apply the GUI's selection-mode default before LoadStartup so an .exrc :set
 	// mode can still override it.
 	_ = in.eng.SetStrOption("mode", defaultMode)
+	if hostRecdir != "" {
+		_ = in.eng.SetStrOption("recdir", hostRecdir)
+	}
 	// Set the working directory before LoadStartup so a project-local ./.nexrc or
 	// .exrc (e.g. one that sets background) is read from the directory govi -g was
 	// run in, not the app's launch cwd ("/"). The host passes cwd from the

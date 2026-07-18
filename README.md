@@ -45,6 +45,10 @@ I've been impressed with how well it worked. Make of that what you will.
 The macOS app adds tabbed windows, spell checking, international input, color,
 and hover tooltips for words you define.
 
+There is also an experimental **iPad app** (`gui/ios`): the same engine in a
+UIKit document-browser host that opens and edits files in place from the Files
+app. See `gui/ios/README.md`.
+
 ## What it can't (yet)
 
 The honest list:
@@ -64,6 +68,7 @@ and option tables, the macOS app, and crash recovery.
 - A **Unix-like system** (Linux, macOS, *BSD) for the terminal editor.
 - For the macOS GUI (**GoVi.app**): **macOS** with the **Swift toolchain**
   (`swiftc`) from Xcode or the Command Line Tools.
+- For the iPad app (`gui/ios`): **full Xcode** (the iOS SDKs).
 
 Build from a checkout of the govi repository.
 
