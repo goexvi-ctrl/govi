@@ -51,26 +51,67 @@ class DocumentBrowser: UIDocumentBrowserViewController, UIDocumentBrowserViewCon
 
     // MARK: - Editor presentation
 
+    // The single editor window: one tab per open document. It survives being
+    // dismissed (the Files button), so picking another document adds a tab
+    // instead of replacing the session; it is discarded when its last tab
+    // closes.
+    private var editorNav: UINavigationController?
+    private var editorTabs: EditorTabsViewController?
+
+    private func ensureEditor() -> EditorTabsViewController {
+        if let tabs = editorTabs { return tabs }
+        let tabs = EditorTabsViewController()
+        tabs.onAllClosed = { [weak self] in
+            self?.editorTabs = nil
+            self?.editorNav = nil
+        }
+        let nav = UINavigationController(rootViewController: tabs)
+        nav.modalPresentationStyle = .fullScreen
+        editorTabs = tabs
+        editorNav = nav
+        return tabs
+    }
+
     func presentEditor(url: URL, securityScoped: Bool, keys: String? = nil) {
-        guard let editor = EditorViewController(url: url, securityScoped: securityScoped) else {
+        let tabs = ensureEditor()
+        guard tabs.open(url: url, securityScoped: securityScoped, keys: keys) else {
             let alert = UIAlertController(title: "Could not open file",
                                           message: url.lastPathComponent,
                                           preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default))
-            present(alert, animated: true)
+            (presentedViewController ?? self).present(alert, animated: true)
+            if tabs.isEmpty {
+                editorTabs = nil
+                editorNav = nil
+            }
             return
         }
-        editor.pendingKeys = keys
-        let nav = UINavigationController(rootViewController: editor)
-        nav.modalPresentationStyle = .fullScreen
-        // A document may be picked while a previous editor is still presented
-        // (e.g. an -open URL arriving later); replace it.
-        if let presented = presentedViewController {
-            presented.dismiss(animated: false) {
+        presentEditorWindow()
+    }
+
+    // presentEditorWindow shows the editor if it is not already up. Presents
+    // are coalesced through presentScheduled: UIKit queues a present() made
+    // during another transition and throws "already being presented" when the
+    // queued one runs (two -open launch arguments arrive back to back), so at
+    // most one present is issued per runloop turn, re-checking state when it
+    // actually runs.
+    private var presentScheduled = false
+
+    private func presentEditorWindow() {
+        guard let nav = editorNav else { return }
+        if nav.presentingViewController != nil || nav.isBeingPresented || presentScheduled {
+            return
+        }
+        presentScheduled = true
+        DispatchQueue.main.async {
+            self.presentScheduled = false
+            guard let nav = self.editorNav, nav.presentingViewController == nil,
+                  !nav.isBeingPresented else { return }
+            if let presented = self.presentedViewController {
+                presented.dismiss(animated: false) { self.presentEditorWindow() }
+            } else {
                 self.present(nav, animated: true)
             }
-        } else {
-            present(nav, animated: true)
         }
     }
 }

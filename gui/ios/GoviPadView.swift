@@ -78,6 +78,20 @@ class GoviPadView: UIView, UIKeyInput {
         pan.maximumNumberOfTouches = 2
         addGestureRecognizer(pan)
         addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
+
+        // Selection gestures, mirroring the macOS mouse model: long-press then
+        // drag selects by character, double-tap selects the word, triple-tap
+        // the row. Taps stack like mac click counts (the single-tap caret move
+        // fires on the way to a double), so no require(toFail:) delays.
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
+        addGestureRecognizer(press)
+        let double = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
+        double.numberOfTapsRequired = 2
+        addGestureRecognizer(double)
+        let triple = UITapGestureRecognizer(target: self, action: #selector(tripleTapped(_:)))
+        triple.numberOfTapsRequired = 3
+        addGestureRecognizer(triple)
+        addInteraction(editMenu)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -164,6 +178,7 @@ class GoviPadView: UIView, UIKeyInput {
     }
 
     private func recompose() {
+        reanchorSelection() // follow the text if the viewport scrolled
         GoviCompose(handle, Int32(rows), Int32(cols))
         syncColorsFromEngine()
     }
@@ -232,6 +247,8 @@ class GoviPadView: UIView, UIKeyInput {
                 return
             }
         }
+        if replaceWithText(text) { return } // typed over a selection
+        if selActive { clearSelection() } // copy-only selection: drop it, type normally
         if text == "\n" {
             engineInput { GoviKeySpecial(handle, SK.enter, 0) }
             return
@@ -249,13 +266,25 @@ class GoviPadView: UIView, UIKeyInput {
     }
 
     // deleteBackward is the Backspace key: ^? erases in insert mode and
-    // reports "^? isn't a vi command" in command mode, matching nvi.
+    // reports "^? isn't a vi command" in command mode, matching nvi. With a
+    // selection that captures input it deletes it; a copy-only selection is
+    // just cleared.
     func deleteBackward() {
+        if selActive {
+            if selectionCapturesInput() {
+                deleteSelection()
+            } else {
+                clearSelection()
+                step()
+            }
+            return
+        }
         engineInput { GoviKeyRune(handle, 0x7f, 0) }
     }
 
     // sendControl delivers a character as its C0 control code (^A -> SOH).
     private func sendControl(_ scalar: Unicode.Scalar) {
+        clearSelection() // a command cancels the selection
         let v = scalar.value
         let code: Int32
         if v <= 31 {
@@ -266,12 +295,60 @@ class GoviPadView: UIView, UIKeyInput {
         engineInput { GoviKeyRune(handle, code, 0) }
     }
 
+    // sendSpecial / sendRune feed a key after cancelling any selection, the
+    // shared path for special keys and the accessory-bar keys.
+    private func sendSpecial(_ key: Int32) {
+        clearSelection()
+        engineInput { GoviKeySpecial(handle, key, 0) }
+    }
+
+    private func sendRune(_ r: Int32) {
+        clearSelection()
+        engineInput { GoviKeyRune(handle, r, 0) }
+    }
+
     // MARK: - Hardware keys the text-input system does not deliver
 
+    // Escape and Control chords are handled from the raw press events: on
+    // real iPadOS hardware the text-input system consumes them before a
+    // UIKeyCommand ever fires (the simulator is more permissive). Consuming
+    // the press here (not calling super) keeps the text system out of it.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        var handled = false
+        for press in presses {
+            if let key = press.key, handleHardwareKey(key) {
+                handled = true
+            }
+        }
+        if !handled {
+            super.pressesBegan(presses, with: event)
+        }
+    }
+
+    // handleHardwareKey consumes Escape and Control chords (^A..^Z and the
+    // C0 punctuation vi uses: ^], ^^, ^_, ^@, ^[, ^\). Command shortcuts
+    // (Cmd-C/X/V/A) and plain typing pass through to their usual paths.
+    private func handleHardwareKey(_ key: UIKey) -> Bool {
+        let mods = key.modifierFlags
+        if mods.contains(.command) { return false }
+        if key.keyCode == .keyboardEscape {
+            sendSpecial(SK.escape)
+            return true
+        }
+        if mods.contains(.control),
+           let scalar = key.charactersIgnoringModifiers.unicodeScalars.first,
+           scalar.isASCII {
+            sendControl(scalar)
+            return true
+        }
+        return false
+    }
+
+    // Arrows and paging do still arrive as key commands (with priority over
+    // the system focus engine, which would otherwise navigate with them).
     override var keyCommands: [UIKeyCommand]? {
         var cmds: [UIKeyCommand] = []
         let specials: [(String, Selector)] = [
-            (UIKeyCommand.inputEscape, #selector(kcEscape)),
             (UIKeyCommand.inputUpArrow, #selector(kcUp)),
             (UIKeyCommand.inputDownArrow, #selector(kcDown)),
             (UIKeyCommand.inputLeftArrow, #selector(kcLeft)),
@@ -286,31 +363,18 @@ class GoviPadView: UIView, UIKeyInput {
             c.wantsPriorityOverSystemBehavior = true
             cmds.append(c)
         }
-        // Control chords: ^A..^Z plus the C0 punctuation vi uses (^], ^^, ^_,
-        // ^@, ^[, ^\). Each arrives via kcControl with its base character.
-        for ch in "abcdefghijklmnopqrstuvwxyz@[]\\^_" {
-            let c = UIKeyCommand(input: String(ch), modifierFlags: .control,
-                                 action: #selector(kcControl(_:)))
-            c.wantsPriorityOverSystemBehavior = true
-            cmds.append(c)
-        }
         return cmds
     }
 
-    @objc private func kcEscape() { engineInput { GoviKeySpecial(handle, SK.escape, 0) } }
-    @objc private func kcUp() { engineInput { GoviKeySpecial(handle, SK.up, 0) } }
-    @objc private func kcDown() { engineInput { GoviKeySpecial(handle, SK.down, 0) } }
-    @objc private func kcLeft() { engineInput { GoviKeySpecial(handle, SK.left, 0) } }
-    @objc private func kcRight() { engineInput { GoviKeySpecial(handle, SK.right, 0) } }
-    @objc private func kcPageUp() { engineInput { GoviKeySpecial(handle, SK.pageUp, 0) } }
-    @objc private func kcPageDown() { engineInput { GoviKeySpecial(handle, SK.pageDown, 0) } }
-    @objc private func kcHome() { engineInput { GoviKeySpecial(handle, SK.home, 0) } }
-    @objc private func kcEnd() { engineInput { GoviKeySpecial(handle, SK.end, 0) } }
-
-    @objc private func kcControl(_ sender: UIKeyCommand) {
-        guard let scalar = sender.input?.unicodeScalars.first else { return }
-        sendControl(scalar)
-    }
+    @objc private func kcEscape() { sendSpecial(SK.escape) }
+    @objc private func kcUp() { sendSpecial(SK.up) }
+    @objc private func kcDown() { sendSpecial(SK.down) }
+    @objc private func kcLeft() { sendSpecial(SK.left) }
+    @objc private func kcRight() { sendSpecial(SK.right) }
+    @objc private func kcPageUp() { sendSpecial(SK.pageUp) }
+    @objc private func kcPageDown() { sendSpecial(SK.pageDown) }
+    @objc private func kcHome() { sendSpecial(SK.home) }
+    @objc private func kcEnd() { sendSpecial(SK.end) }
 
     // MARK: - Accessory bar (above the on-screen keyboard)
 
@@ -341,10 +405,10 @@ class GoviPadView: UIView, UIKeyInput {
     override var inputAccessoryView: UIView? { accessoryBar }
 
     @objc private func escTapped() { kcEscape() }
-    @objc private func tabTapped() { engineInput { GoviKeyRune(handle, 9, 0) } }
+    @objc private func tabTapped() { sendRune(9) }
     @objc private func ctrlTapped() { ctrlArmed.toggle() }
-    @objc private func colonTapped() { engineInput { GoviKeyRune(handle, Int32(UnicodeScalar(":").value), 0) } }
-    @objc private func slashTapped() { engineInput { GoviKeyRune(handle, Int32(UnicodeScalar("/").value), 0) } }
+    @objc private func colonTapped() { sendRune(Int32(UnicodeScalar(":").value)) }
+    @objc private func slashTapped() { sendRune(Int32(UnicodeScalar("/").value)) }
     @objc private func leftTapped() { kcLeft() }
     @objc private func downTapped() { kcDown() }
     @objc private func upTapped() { kcUp() }
@@ -378,12 +442,18 @@ class GoviPadView: UIView, UIKeyInput {
     }
 
     // tapped focuses the pane under the finger and moves the caret there when
-    // the tap lands on buffer text (click-to-position).
+    // the tap lands on buffer text (click-to-position). A tap on the cell the
+    // cursor already occupies brings up the edit menu (the touch way to paste
+    // with no selection).
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         if !isFirstResponder {
             becomeFirstResponder()
         }
-        let (x, y) = cellAt(g.location(in: self))
+        let hadSelection = selActive
+        clearSelection()
+        let point = g.location(in: self)
+        let (x, y) = cellAt(point)
+        let atCursor = x == GoviCursorX(handle) && y == GoviCursorY(handle)
         engineInput {
             var region: Int32 = 0
             let pane = GoviPaneAt(handle, x, y, &region)
@@ -394,6 +464,9 @@ class GoviPadView: UIView, UIKeyInput {
                 GoviCellToPos(handle, x, y, &line, &col)
                 GoviMoveCursor(handle, line, col)
             }
+        }
+        if !hadSelection && atCursor {
+            showEditMenu(at: point)
         }
     }
 
@@ -434,6 +507,465 @@ class GoviPadView: UIView, UIKeyInput {
         updateGeometry()
     }
 
+    // selfTest exercises the selection/clipboard plumbing from the -selftest
+    // launch argument (gestures cannot be injected headlessly). Results are
+    // NSLog'd with a GOVI-SELFTEST prefix for the harness to read.
+    func selfTest(_ what: String) {
+        switch what {
+        case "select":
+            // Select the word at line 1 col 6 and leave it highlighted.
+            if let (a, b) = wordCells(at: posCell(1, 6)) {
+                setScreenSel(a, b)
+                step()
+            }
+        case "clipboard":
+            // Copy a word.
+            if let (a, b) = wordCells(at: posCell(1, 0)) {
+                setScreenSel(a, b)
+                step()
+            }
+            copy(nil)
+            NSLog("GOVI-SELFTEST-A: [%@]", UIPasteboard.general.string ?? "nil")
+            clearSelection()
+            step()
+            // Select All, copy the whole buffer.
+            selectAll(nil)
+            copy(nil)
+            NSLog("GOVI-SELFTEST-B: [%@]", UIPasteboard.general.string ?? "nil")
+            clearSelection()
+            step()
+            // Paste over a selection in insert mode (contextual mode captures).
+            feedKeys("i")
+            if let (a, b) = wordCells(at: posCell(1, 6)) {
+                setScreenSel(a, b)
+                step()
+            }
+            UIPasteboard.general.string = "ZULU"
+            paste(nil)
+            feedKeys("\u{1b}:wq\r")
+        default:
+            break
+        }
+    }
+
+    // MARK: - Selection
+
+    // The selection model is the macOS view's, minus block (Option-drag)
+    // selections: one screen-cell selection drives highlight and copy in
+    // every mode. It is buffer-anchored whenever it lies wholly on buffer
+    // text, so the highlight follows the text when the viewport scrolls, and
+    // an edit (cut, paste-over, replace-on-type, delete) applies only then.
+    private typealias ScreenCell = (x: Int32, y: Int32)
+    private typealias Caret = (line: Int64, col: Int)
+
+    private var selActive = false
+    private var selLineGran = false // triple-tap: copy includes the newline
+    private var selWholeBuffer = false
+    private var selBufBacked = false
+    private var selEdit: (a: Caret, b: Caret) = ((0, 0), (0, 0))
+    private var selDrawA: Caret = (0, 0)
+    private var selDrawB: Caret = (0, 0)
+    private var screenSelStart: ScreenCell = (0, 0)
+    private var screenSelEnd: ScreenCell = (0, 0)
+    private var bufA: Caret = (0, 0)
+    private var bufB: Caret = (0, 0)
+    private var dragging = false
+    private var dragAnchor: ScreenCell = (0, 0)
+    private lazy var editMenu = UIEditMenuInteraction(delegate: nil)
+
+    private func showEditMenu(at point: CGPoint) {
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
+    }
+
+    private func editBeep() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    private func clearSelection() {
+        if !selActive { return }
+        selActive = false
+        selLineGran = false
+        selWholeBuffer = false
+        selBufBacked = false
+        GoviSetSelection(handle, 0, 0, 0, 0, 0)
+        GoviSetScreenSelection(handle, 0, 0, 0, 0, 0, 0)
+    }
+
+    // setScreenSel stores and highlights a reading-order screen selection from
+    // a to b; a == b is a valid one-cell selection.
+    private func setScreenSel(_ a: ScreenCell, _ b: ScreenCell) {
+        selActive = true
+        selWholeBuffer = false
+        selBufBacked = false // recomputed below; keep editRange on the engine path
+        screenSelStart = a
+        screenSelEnd = b
+        GoviSetScreenSelection(handle, 1, 1, a.x, a.y, b.x, b.y)
+        // Anchor in buffer coordinates so the highlight tracks the text on
+        // scroll; editRange is non-nil exactly when the selection lies
+        // entirely on buffer rows.
+        if let r = editRange() {
+            selBufBacked = true
+            selEdit = ((r.0, r.1), (r.2, r.3))
+            selDrawA = cellToPos(a)
+            selDrawB = cellToPos(b)
+        }
+    }
+
+    // setBufferAll stores and highlights the Select All range in buffer
+    // coordinates so it can cover text scrolled off screen.
+    private func setBufferAll(_ a: Caret, _ b: Caret) {
+        if a.line == b.line && a.col == b.col {
+            clearSelection()
+            return
+        }
+        selActive = true
+        selLineGran = false
+        selWholeBuffer = true
+        selBufBacked = false
+        bufA = a
+        bufB = b
+        GoviSetSelection(handle, 1, a.line, Int32(a.col), b.line, Int32(b.col))
+    }
+
+    private func caretBefore(_ a: Caret, _ b: Caret) -> Bool {
+        a.line < b.line || (a.line == b.line && a.col < b.col)
+    }
+
+    // editRange returns the buffer caret range [a, b) for the current
+    // selection when it is editable: the whole-buffer Select All, or a screen
+    // selection lying entirely on buffer text. nil when it touches a
+    // non-buffer cell (status, ~, gutter, overlay, ex transcript).
+    private func editRange() -> (Int64, Int, Int64, Int)? {
+        guard selActive else { return nil }
+        if selWholeBuffer {
+            if caretBefore(bufB, bufA) { return (bufB.line, bufB.col, bufA.line, bufA.col) }
+            return (bufA.line, bufA.col, bufB.line, bufB.col)
+        }
+        // Buffer-anchored: return the stored range, since the on-screen cells
+        // may have been clamped to the visible region after scrolling.
+        if selBufBacked {
+            return (selEdit.a.line, selEdit.a.col, selEdit.b.line, selEdit.b.col)
+        }
+        var l1: Int64 = 0, c1: Int32 = 0, l2: Int64 = 0, c2: Int32 = 0
+        if GoviSelectionEditRange(handle, &l1, &c1, &l2, &c2) != 0 {
+            return (l1, Int(c1), l2, Int(c2))
+        }
+        return nil
+    }
+
+    // bufferCopyRange is editRange, extended through the newline for a
+    // triple-tap line selection.
+    private func bufferCopyRange() -> (Int64, Int, Int64, Int)? {
+        guard let r = editRange() else { return nil }
+        if selLineGran && r.2 < GoviLineCount(handle) {
+            return (r.0, r.1, r.2 + 1, 0)
+        }
+        return r
+    }
+
+    // selectionCapturesInput reports whether an editing input (typed text,
+    // paste, Cut, Backspace) acts on the selection rather than passing to the
+    // engine: never in terminal selection mode, always in gui mode, and while
+    // inserting in contextual mode.
+    private func selectionCapturesInput() -> Bool {
+        guard selActive else { return false }
+        switch GoviMode(handle) {
+        case 0: return false // terminal
+        case 1: return true // gui
+        default: return GoviInsertActive(handle) != 0 // contextual
+        }
+    }
+
+    // replaceWithText replaces the selection with s and returns true when the
+    // selection captures the input; a captured but non-editable selection
+    // beeps and is consumed. false passes the input through.
+    private func replaceWithText(_ s: String) -> Bool {
+        guard selActive, selectionCapturesInput() else { return false }
+        guard let r = editRange() else {
+            clearSelection()
+            editBeep()
+            step()
+            return true
+        }
+        var buf = Array(s.utf8CString)
+        buf.withUnsafeMutableBufferPointer {
+            GoviReplaceType(handle, r.0, Int32(r.1), r.2, Int32(r.3), $0.baseAddress)
+        }
+        clearSelection()
+        step()
+        return true
+    }
+
+    private func deleteSelection() {
+        guard let r = editRange() else {
+            clearSelection()
+            editBeep()
+            step()
+            return
+        }
+        GoviDeleteRange(handle, r.0, Int32(r.1), r.2, Int32(r.3))
+        clearSelection()
+        step()
+    }
+
+    // MARK: - Selection geometry helpers
+
+    private func cellMapsToBuffer(_ c: ScreenCell) -> Bool {
+        var line: Int64 = 0, col: Int32 = 0
+        return GoviScreenToBuffer(handle, c.x, c.y, &line, &col) != 0
+    }
+
+    private func cellToPos(_ c: ScreenCell) -> Caret {
+        var line: Int64 = 0, col: Int32 = 0
+        GoviCellToPos(handle, c.x, c.y, &line, &col)
+        return (line, Int(col))
+    }
+
+    private func posCellVis(_ p: Caret) -> (cell: ScreenCell, visible: Bool) {
+        var x: Int32 = 0, y: Int32 = 0, vis: Int32 = 0
+        GoviPosToCell(handle, p.line, Int32(p.col), &x, &y, &vis)
+        return ((x, y), vis != 0)
+    }
+
+    private func posCell(_ line: Int64, _ col: Int) -> ScreenCell {
+        posCellVis((line, col)).cell
+    }
+
+    // firstBufferX is the first column on row y that maps to buffer text
+    // (just past the line-number gutter), or nil if the row has none.
+    private func firstBufferX(onRow y: Int32) -> Int32? {
+        var x: Int32 = 0
+        while x < Int32(cols) {
+            if cellMapsToBuffer((x, y)) { return x }
+            x += 1
+        }
+        return nil
+    }
+
+    private func activePaneGeom() -> (roff: Int32, coff: Int32, rows: Int32, cols: Int32, top: Int64)? {
+        let n = GoviPaneCount(handle)
+        for i in 0..<n {
+            var roff: Int32 = 0, coff: Int32 = 0, prows: Int32 = 0, pcols: Int32 = 0, active: Int32 = 0
+            guard GoviPaneGeom(handle, i, &roff, &coff, &prows, &pcols, &active) != 0, active != 0 else {
+                continue
+            }
+            var top: Int64 = 0, lines: Int64 = 0, viewRows: Int32 = 0, scrollable: Int32 = 0
+            GoviPaneScrollInfo(handle, i, &top, &lines, &viewRows, &scrollable)
+            return (roff, coff, prows, pcols, top)
+        }
+        return nil
+    }
+
+    // reanchorSelection recomputes a buffer-anchored selection's screen cells
+    // from its buffer endpoints, so the highlight follows the text when the
+    // view scrolls (endpoints past an edge are clamped; a selection scrolled
+    // entirely off-screen keeps its anchors but shows no highlight). Called
+    // before every compose; a no-op when nothing has moved.
+    private func reanchorSelection() {
+        guard selActive, selBufBacked, !selWholeBuffer, !dragging,
+              GoviExActive(handle) == 0, let pane = activePaneGeom() else { return }
+        var lo = selDrawA, hi = selDrawB
+        if caretBefore(hi, lo) { swap(&lo, &hi) }
+        let loR = posCellVis(lo), hiR = posCellVis(hi)
+        if (!hiR.visible && hi.line < pane.top) || (!loR.visible && lo.line >= pane.top) {
+            screenSelStart = (0, 0)
+            screenSelEnd = (0, 0)
+            GoviSetScreenSelection(handle, 0, 0, 0, 0, 0, 0)
+            return
+        }
+        let loCell: ScreenCell
+        if loR.visible {
+            loCell = loR.cell
+        } else {
+            let fx = firstBufferX(onRow: pane.roff)
+            loCell = ((fx != nil && fx! >= pane.coff) ? fx! : pane.coff, pane.roff)
+        }
+        let hiCell: ScreenCell = hiR.visible ? hiR.cell
+            : (pane.coff + pane.cols - 1, pane.roff + pane.rows - 1)
+        screenSelStart = loCell
+        screenSelEnd = hiCell
+        GoviSetScreenSelection(handle, 1, 1, loCell.x, loCell.y, hiCell.x, hiCell.y)
+    }
+
+    // MARK: - Word / line spans (double / triple tap)
+
+    private enum ClickClass { case blank, word, punct }
+
+    private func clickClass(_ ch: Character) -> ClickClass {
+        if ch == " " || ch == "\t" { return .blank }
+        if ch.isLetter || ch.isNumber || ch == "_" { return .word }
+        return .punct
+    }
+
+    private func wordBounds(in row: String, at col: Int) -> (Int, Int) {
+        let chars = Array(row)
+        guard !chars.isEmpty else { return (0, 0) }
+        var c = col
+        if c >= chars.count { c = chars.count - 1 }
+        if c < 0 { c = 0 }
+        let cls = clickClass(chars[c])
+        var start = c, end = c + 1
+        while start > 0 && clickClass(chars[start - 1]) == cls { start -= 1 }
+        while end < chars.count && clickClass(chars[end]) == cls { end += 1 }
+        return (start, end)
+    }
+
+    // wordCells returns the inclusive screen-cell span of the word at c:
+    // engine (vi) word boundaries on buffer rows, screen-row boundaries
+    // elsewhere. nil when c is not on a word.
+    private func wordCells(at c: ScreenCell) -> (ScreenCell, ScreenCell)? {
+        if cellMapsToBuffer(c) {
+            var l1: Int64 = 0, c1: Int32 = 0, l2: Int64 = 0, c2: Int32 = 0
+            GoviWordRange(handle, c.x, c.y, &l1, &c1, &l2, &c2)
+            if l1 == l2 && c2 <= c1 { return nil }
+            return (posCell(l1, Int(c1)), posCell(l2, Int(c2) - 1))
+        }
+        guard let row = rowText(Int(c.y)) else { return nil }
+        let (s, e) = wordBounds(in: row, at: Int(c.x))
+        if e <= s { return nil }
+        return ((Int32(s), c.y), (Int32(e - 1), c.y))
+    }
+
+    // lineCells returns the inclusive screen-cell span of the visible row at
+    // c, skipping the line-number gutter on buffer rows.
+    private func lineCells(at c: ScreenCell) -> (ScreenCell, ScreenCell) {
+        let len = rowText(Int(c.y))?.count ?? 0
+        let startX = firstBufferX(onRow: c.y) ?? 0
+        let endX = Int32(max(Int(startX), len - 1))
+        return ((startX, c.y), (endX, c.y))
+    }
+
+    // MARK: - Selection gestures
+
+    @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
+        let point = g.location(in: self)
+        switch g.state {
+        case .began:
+            if !isFirstResponder { becomeFirstResponder() }
+            dragging = true
+            dragAnchor = cellAt(point)
+            selLineGran = false
+            setScreenSel(dragAnchor, dragAnchor)
+            step()
+        case .changed:
+            guard dragging else { return }
+            setScreenSel(dragAnchor, cellAt(point))
+            step()
+        case .ended, .cancelled, .failed:
+            dragging = false
+            if selActive {
+                showEditMenu(at: point)
+            }
+        default:
+            break
+        }
+    }
+
+    @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
+        let point = g.location(in: self)
+        guard let (a, b) = wordCells(at: cellAt(point)) else { return }
+        selLineGran = false
+        setScreenSel(a, b)
+        step()
+        showEditMenu(at: point)
+    }
+
+    @objc private func tripleTapped(_ g: UITapGestureRecognizer) {
+        let point = g.location(in: self)
+        let (a, b) = lineCells(at: cellAt(point))
+        setScreenSel(a, b)
+        selLineGran = true
+        step()
+        showEditMenu(at: point)
+    }
+
+    // MARK: - Clipboard (edit menu and hardware Cmd-C/X/V/A)
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        switch action {
+        case #selector(copy(_:)):
+            return selActive
+        case #selector(cut(_:)):
+            return selActive && selectionCapturesInput() && bufferCopyRange() != nil
+        case #selector(paste(_:)):
+            return UIPasteboard.general.hasStrings
+        case #selector(selectAll(_:)):
+            return true
+        default:
+            return false
+        }
+    }
+
+    override func copy(_ sender: Any?) {
+        guard selActive else { return }
+        let s: String
+        if let r = bufferCopyRange() {
+            // Editable buffer selection: copy buffer text (no line-number gutter).
+            s = bridgeString(GoviRangeText(handle, r.0, Int32(r.1), r.2, Int32(r.3)))
+        } else {
+            // Non-buffer selection (status/overlay/ex/~): copy what is on screen.
+            s = bridgeString(GoviScreenLinearRangeText(handle, screenSelStart.x, screenSelStart.y,
+                                                       screenSelEnd.x, screenSelEnd.y))
+        }
+        UIPasteboard.general.string = s
+    }
+
+    override func cut(_ sender: Any?) {
+        guard selActive, selectionCapturesInput() else { editBeep(); return }
+        guard let r = bufferCopyRange() else { editBeep(); return }
+        copy(sender)
+        GoviDeleteRange(handle, r.0, Int32(r.1), r.2, Int32(r.3))
+        clearSelection()
+        step()
+    }
+
+    override func paste(_ sender: Any?) {
+        guard let s = UIPasteboard.general.string else { return }
+        if selActive && selectionCapturesInput() {
+            // Replace the selection: a bounded edit, run directly.
+            guard let r = editRange() else {
+                clearSelection()
+                editBeep()
+                step()
+                return
+            }
+            var buf = Array(s.utf8CString)
+            buf.withUnsafeMutableBufferPointer {
+                GoviReplaceText(handle, r.0, Int32(r.1), r.2, Int32(r.3), $0.baseAddress)
+            }
+            clearSelection()
+            step()
+        } else {
+            // Copy-only or no selection: drop any highlight and feed the text
+            // in the current mode, so a colon-line paste runs as a command,
+            // insert mode inserts literally, command mode interprets it.
+            if selActive { clearSelection() }
+            var bytes = Array(s.utf8CString)
+            engineInput {
+                bytes.withUnsafeMutableBufferPointer { GoviText(handle, $0.baseAddress) }
+            }
+        }
+    }
+
+    override func selectAll(_ sender: Any?) {
+        if GoviOverlayActive(handle) != 0 || GoviExActive(handle) != 0 {
+            let n = Int32(GoviRows(handle)), c = Int32(GoviCols(handle))
+            selLineGran = false
+            setScreenSel((0, 0), (max(0, c - 1), max(0, n - 1)))
+        } else {
+            var line: Int64 = 0, col: Int32 = 0
+            GoviEndPos(handle, &line, &col)
+            setBufferAll((1, 0), (line, Int(col)))
+        }
+        step()
+    }
+
+    private func bridgeString(_ c: UnsafeMutablePointer<CChar>?) -> String {
+        guard let c = c else { return "" }
+        defer { GoviFree(c) }
+        return String(cString: c)
+    }
+
     // MARK: - Rendering
 
     override func draw(_ rect: CGRect) {
@@ -451,19 +983,24 @@ class GoviPadView: UIView, UIKeyInput {
         }
     }
 
-    // drawRow paints one grid row: reverse-video cells get an inverted
-    // background first, then every non-blank glyph is drawn at its cell.
+    // drawRow paints one grid row. Reverse-video cells are the selection
+    // highlight while one is active (tinted background, normal glyphs, like
+    // the macOS view); otherwise they render inverted.
     private func drawRow(_ y: Int) {
         guard let s = rowText(y) else { return }
         let style = rowStyle(y).map(Array.init) ?? []
+        let selBG = tintColor.withAlphaComponent(0.3)
         for (i, ch) in s.enumerated() {
             let reverse = i < style.count && style[i] == "1"
             if reverse {
-                fgColor.setFill()
-                UIRectFill(cellRect(i, y))
+                // UIRectFill copies (ignoring alpha compositing); the tinted
+                // selection wash must blend over the background.
+                (selActive ? selBG : fgColor).setFill()
+                UIRectFillUsingBlendMode(cellRect(i, y), .normal)
             }
             if ch != " " {
-                drawChar(ch, col: i, row: y, color: reverse ? bgColor : fgColor)
+                let fg = (reverse && !selActive) ? bgColor : fgColor
+                drawChar(ch, col: i, row: y, color: fg)
             }
         }
     }

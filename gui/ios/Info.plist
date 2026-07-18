@@ -30,8 +30,9 @@
 	<dict/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
+		<!-- Single window: every document opens as a tab in one editor. -->
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<true/>
+		<false/>
 	</dict>
 	<key>UISupportsDocumentBrowser</key>
 	<true/>

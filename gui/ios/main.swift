@@ -37,14 +37,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         // Test/automation hook: `simctl launch ... -open /path` skips the
         // browser and opens the file directly (no security scope needed for
-        // container paths).
+        // container paths). Each -open becomes a tab; -keys feeds the last
+        // one opened.
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-open"), i + 1 < args.count {
+        var opens: [String] = []
+        for (i, a) in args.enumerated() where a == "-open" && i + 1 < args.count {
+            opens.append(args[i + 1])
+        }
+        if !opens.isEmpty {
             var keys: String?
             if let k = args.firstIndex(of: "-keys"), k + 1 < args.count {
                 keys = args[k + 1]
             }
-            openEditor(url: URL(fileURLWithPath: args[i + 1]), securityScoped: false, keys: keys)
+            for (i, path) in opens.enumerated() {
+                openEditor(url: URL(fileURLWithPath: path), securityScoped: false,
+                           keys: i == opens.count - 1 ? keys : nil)
+            }
             return
         }
         for context in connectionOptions.urlContexts {

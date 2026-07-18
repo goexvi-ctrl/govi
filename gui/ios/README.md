@@ -9,6 +9,15 @@ file. The app's own Documents folder is also visible in Files ("On My iPad >
 GoVi"), and the browser's "New Text File" creates documents wherever the user
 chooses.
 
+The app is **single-window**: every open document is a **tab** in one editor,
+each tab with its own embedded engine instance (like the tabs of the macOS
+app). Picking a document that is already open focuses its tab rather than
+duplicating it. The **Files** button returns to the browser with the tabs kept
+alive; **+** opens another document into a new tab via the system picker
+without leaving the editor; the **x** on a tab closes it (prompting when the
+buffer has unsaved changes), as do `:q` / `:wq`. Closing the last tab returns
+to the browser. A tab shows a dot while its buffer has unsaved changes.
+
 ## Architecture
 
 ```
@@ -16,8 +25,9 @@ chooses.
   │  GoVi.app  (Swift / UIKit)                        │
   │                                                   │
   │  DocumentBrowser : UIDocumentBrowserViewController│
-  │      └─ EditorViewController (one document)       │
-  │           └─ GoviPadView : UIView, UIKeyInput     │
+  │      └─ EditorTabsViewController (one window)     │
+  │           └─ tabs, one per document, each:        │
+  │              GoviPadView : UIView, UIKeyInput     │
   │                keys ────────► GoviKeyRune/Special │  C ABI
   │                draw(_:) ◄──── GoviRowText/Cursor* │ (libgovi.h)
   └───────────────┬───────────────────────────────────┘
@@ -58,10 +68,12 @@ returns to the browser).
 ## Input
 
 - **Hardware keyboard**: letters, digits, and punctuation arrive through the
-  text-input system; Escape, the arrows, PageUp/PageDown, Home/End, and
-  Control chords (`^A`..`^Z`, `^]`, `^^`, `^_`, `^@`, `^[`, `^\`) are
-  registered as `UIKeyCommand`s with priority over system behavior, so `^F`,
-  `^D`, `^]` (tags) and friends reach the engine instead of the system.
+  text-input system. Escape and Control chords (`^A`..`^Z`, `^]`, `^^`, `^_`,
+  `^@`, `^[`, `^\`) are taken from the raw key events (`pressesBegan`) before
+  the text-input system can swallow them — on a real iPad it consumes both
+  before a `UIKeyCommand` ever fires — so `^F`, `^D`, `^]` (tags) and friends
+  reach the engine. The arrows and PageUp/PageDown/Home/End are
+  `UIKeyCommand`s with priority over the system focus engine.
 - **On-screen keyboard**: a toolbar above the keyboard supplies what it
   lacks — `esc`, a sticky `Ctrl` (arms the next tapped character as its C0
   control code), `tab`, `:`, `/`, and the arrow keys. Backspace is `^?`,
@@ -71,6 +83,30 @@ returns to the browser).
   (click-to-position); a one- or two-finger vertical pan scrolls the pane
   terminal-style (the cursor stays put until the next motion, like the macOS
   app); pinch adjusts the font size.
+
+## Selection, copy and paste
+
+The macOS app's selection model, driven by touch: **long-press then drag**
+selects by character, **double-tap** selects the word under the finger
+(engine vi word rules on buffer text), **triple-tap** selects the row. The
+selection can span anything visible — buffer text, the status line, `~`
+filler, the ex transcript — and is buffer-anchored when it lies wholly on
+buffer text, so the highlight follows the text when the view scrolls.
+
+Finishing a selection shows the system edit menu (Copy / Cut / Paste /
+Select All); tapping the cell the cursor already occupies shows it too (the
+touch way to paste with no selection). Hardware **Cmd-C / Cmd-X / Cmd-V /
+Cmd-A** do the same. Copy takes buffer text when the selection is wholly
+editable (line numbers excluded), otherwise exactly what is on screen;
+Select All covers the whole buffer while editing, the visible screen in
+overlay/ex mode.
+
+Whether typing or pasting acts on the selection follows the engine's `mode`
+option, as on macOS (default **contextual**: replace while inserting,
+copy-only in command mode; `:set mode=gui` or `terminal` to taste). An edit
+only applies when the selection lies wholly on editable buffer text;
+elsewhere it is copy-only. A no-selection paste is fed mode-aware, so pasting
+on the `:` line runs it as an ex command and insert mode inserts literally.
 
 ## Build and install on an iPad (Xcode)
 
@@ -122,18 +158,17 @@ xcrun simctl launch booted org.govi.editor.ios \
     -keys "$(printf 'cwEdited\033:wq\r')"
 ```
 
-`-open` bypasses the browser and opens a path directly; `-keys` feeds a key
-sequence to the editor after it appears (`\033` is Escape, `\r` is Enter).
+`-open` bypasses the browser and opens a path directly (repeat it to open
+several tabs); `-keys` feeds a key sequence to the last opened tab after the
+editor appears (`\033` is Escape, `\r` is Enter).
 
 ## Not (yet) ported from the macOS app
 
 The honest list:
 
-- one document per editor — no tabs or multiple engine instances per window
-  (iPad multi-window via the app switcher does work: each window gets its own
-  browser and editor)
-- no selection model (tap-drag select / copy / paste), spell checking,
-  tooltips, or Settings window (pinch-to-zoom stands in for font settings)
+- no block (Option-drag rectangle) selection or shift-extend; no spell
+  checking, tooltips, or Settings window (pinch-to-zoom stands in for font
+  settings)
 - engine input runs on the main thread: a long `:g`/`:s` blocks the UI until
   it finishes, and there is no `^C` interrupt path
 - `:!` shell commands fail at runtime — iOS forbids spawning processes
