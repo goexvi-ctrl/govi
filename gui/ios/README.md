@@ -83,6 +83,10 @@ returns to the browser).
   (click-to-position); a one- or two-finger vertical pan scrolls the pane
   terminal-style (the cursor stays put until the next motion, like the macOS
   app); pinch adjusts the font size.
+- **Trackpad / mouse**: two-finger scroll and the wheel scroll the pane
+  under the pointer, trackpad pinch adjusts the font size, and clicks act as
+  taps (the app declares `UIApplicationSupportsIndirectInputEvents` and the
+  scroll pan opts into pointer scroll events).
 
 ## Selection, copy and paste
 
@@ -107,6 +111,20 @@ copy-only in command mode; `:set mode=gui` or `terminal` to taste). An edit
 only applies when the selection lies wholly on editable buffer text;
 elsewhere it is copy-only. A no-selection paste is fed mode-aware, so pasting
 on the `:` line runs it as an ex command and insert mode inserts literally.
+
+## Spell checking
+
+Continuous spell checking, as on macOS: the visible lines are checked after
+every change and misspelled words get a red squiggle, anchored to buffer
+positions (they follow the text through scrolling and line wrap). Opening the
+edit menu on a misspelled word — tap the cell the cursor is on, or
+double-tap the word — lists up to five suggestions above Copy/Cut/Paste;
+choosing one replaces the word in the buffer.
+
+The checker is `UITextChecker` with the first of the user's preferred
+languages it supports (falling back to `en_US`); unlike the Mac's
+`NSSpellChecker` it does not auto-detect the text's language. There is no
+off switch yet (the macOS app has one in Settings).
 
 ## Build and install on an iPad (Xcode)
 
@@ -166,9 +184,9 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 The honest list:
 
-- no block (Option-drag rectangle) selection or shift-extend; no spell
-  checking, tooltips, or Settings window (pinch-to-zoom stands in for font
-  settings)
+- no block (Option-drag rectangle) selection or shift-extend; no tooltips or
+  Settings window (pinch-to-zoom stands in for font settings; spell checking
+  has no off switch)
 - engine input runs on the main thread: a long `:g`/`:s` blocks the UI until
   it finishes, and there is no `^C` interrupt path
 - `:!` shell commands fail at runtime — iOS forbids spawning processes

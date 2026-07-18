@@ -40,6 +40,10 @@
 	<true/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<!-- Route trackpad/mouse gestures (scroll, pinch) to gesture recognizers
+	     instead of the legacy touch-compatibility path. -->
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

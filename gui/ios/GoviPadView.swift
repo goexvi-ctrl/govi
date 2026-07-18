@@ -6,7 +6,7 @@ import UIKit
 // on-screen keyboard (UIKeyInput, plus an Esc/Ctrl/Tab/arrows shortcut-bar row)
 // and a hardware keyboard (UIKeyCommand for the keys the text-input system
 // doesn't deliver: Escape, arrows, paging, and Control chords).
-class GoviPadView: UIView, UIKeyInput {
+class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     // Engine special keys (engine.SpecialKey, see GoviKeySpecial).
     private enum SK {
@@ -76,6 +76,9 @@ class GoviPadView: UIView, UIKeyInput {
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
         pan.maximumNumberOfTouches = 2
+        // Trackpad two-finger scroll and mouse wheels arrive as scroll events,
+        // which a pan recognizer ignores unless it opts in.
+        pan.allowedScrollTypesMask = .all
         addGestureRecognizer(pan)
         addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
 
@@ -181,6 +184,7 @@ class GoviPadView: UIView, UIKeyInput {
         reanchorSelection() // follow the text if the viewport scrolled
         GoviCompose(handle, Int32(rows), Int32(cols))
         syncColorsFromEngine()
+        updateSpelling()
     }
 
     private func notifyTitle() {
@@ -543,6 +547,25 @@ class GoviPadView: UIView, UIKeyInput {
             UIPasteboard.general.string = "ZULU"
             paste(nil)
             feedKeys("\u{1b}:wq\r")
+        case "spell":
+            step()
+            let words = misspellings.map { m -> String in
+                let t = lineText(m.line)
+                let sc = Array(t.unicodeScalars)
+                let w = String(String.UnicodeScalarView(sc[m.start..<min(m.end, sc.count)]))
+                return "\(m.line):\(m.start)-\(m.end):\(w)"
+            }
+            NSLog("GOVI-SELFTEST-SPELL: [%@] lang=%@", words.joined(separator: " "), spellLanguage)
+            if let m = misspellings.first {
+                editMenuCell = posCell(m.line, m.start)
+                NSLog("GOVI-SELFTEST-GUESSES: %d", spellingSuggestions().count)
+            }
+        case "spellfix":
+            step()
+            if let m = misspellings.first {
+                replaceMisspelling(m, with: "This")
+            }
+            feedKeys(":wq\r")
         default:
             break
         }
@@ -571,10 +594,25 @@ class GoviPadView: UIView, UIKeyInput {
     private var bufB: Caret = (0, 0)
     private var dragging = false
     private var dragAnchor: ScreenCell = (0, 0)
-    private lazy var editMenu = UIEditMenuInteraction(delegate: nil)
+    private lazy var editMenu = UIEditMenuInteraction(delegate: self)
+    private var editMenuCell: ScreenCell = (0, 0)
 
     private func showEditMenu(at point: CGPoint) {
+        editMenuCell = cellAt(point)
         editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
+    }
+
+    // The edit menu delegate prepends spelling suggestions when the menu is
+    // opened on a misspelled word (tap at the cursor, or a selection ending
+    // there), ahead of the standard Copy/Cut/Paste/Select All items.
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction,
+                             menuFor configuration: UIEditMenuConfiguration,
+                             suggestedActions: [UIMenuElement]) -> UIMenu? {
+        let suggestions = spellingSuggestions()
+        if suggestions.isEmpty {
+            return UIMenu(children: suggestedActions)
+        }
+        return UIMenu(children: suggestions + [UIMenu(options: .displayInline, children: suggestedActions)])
     }
 
     private func editBeep() {
@@ -966,6 +1004,170 @@ class GoviPadView: UIView, UIKeyInput {
         return String(cString: c)
     }
 
+    // MARK: - Spell checking
+
+    // Continuous spell checking, the macOS view's model: the visible buffer
+    // lines are checked after every compose (with a per-line-text cache) and
+    // misspelled words get a red squiggle anchored to buffer positions.
+    // UITextChecker stands in for NSSpellChecker; unlike the Mac's, it needs
+    // an explicit language, taken from the user's preferred languages.
+    private struct Misspelling { let line: Int64; let start: Int; let end: Int }
+    private var misspellings: [Misspelling] = []
+    private var spellCache: [String: [(start: Int, end: Int)]] = [:]
+    private let spellChecker = UITextChecker()
+    private lazy var spellLanguage: String = {
+        let available = UITextChecker.availableLanguages
+        for pref in Locale.preferredLanguages {
+            let norm = pref.replacingOccurrences(of: "-", with: "_")
+            if available.contains(norm) { return norm }
+            if let match = available.first(where: { $0.hasPrefix(String(norm.prefix(2))) }) {
+                return match
+            }
+        }
+        return "en_US"
+    }()
+
+    private func lineText(_ line: Int64) -> String {
+        bridgeString(GoviLineText(handle, line))
+    }
+
+    // updateSpelling recomputes the misspelled words on the visible lines.
+    private func updateSpelling() {
+        misspellings.removeAll()
+        // In ex (Q) mode the window shows a transcript, not the buffer, so
+        // buffer-anchored squiggles would be misplaced.
+        if GoviExActive(handle) != 0 { return }
+        let count = GoviLineCount(handle)
+        var line = GoviTopLine(handle)
+        while line <= count {
+            var x: Int32 = 0, y: Int32 = 0, vis: Int32 = 0
+            GoviPosToCell(handle, line, 0, &x, &y, &vis)
+            if vis == 0 { break } // first off-screen line ends the visible range
+            for r in misspelledRanges(lineText(line)) {
+                misspellings.append(Misspelling(line: line, start: r.start, end: r.end))
+            }
+            line += 1
+        }
+    }
+
+    private func misspelledRanges(_ text: String) -> [(start: Int, end: Int)] {
+        if let cached = spellCache[text] { return cached }
+        var result: [(start: Int, end: Int)] = []
+        let len = (text as NSString).length
+        var start = 0
+        while start < len {
+            let r = spellChecker.rangeOfMisspelledWord(in: text, range: NSRange(location: 0, length: len),
+                                                       startingAt: start, wrap: false,
+                                                       language: spellLanguage)
+            if r.location == NSNotFound || r.length == 0 { break }
+            if let rr = runeRange(text, r) { result.append(rr) }
+            start = r.location + r.length
+        }
+        spellCache[text] = result
+        if spellCache.count > 4000 { spellCache.removeAll() }
+        return result
+    }
+
+    // runeRange converts an NSRange (UTF-16) into rune (Unicode scalar)
+    // indices, which is what the engine uses for columns.
+    private func runeRange(_ s: String, _ ns: NSRange) -> (start: Int, end: Int)? {
+        guard let range = Range(ns, in: s) else { return nil }
+        let sc = s.unicodeScalars
+        return (sc.distance(from: sc.startIndex, to: range.lowerBound),
+                sc.distance(from: sc.startIndex, to: range.upperBound))
+    }
+
+    // utf16Range is runeRange's inverse, for handing a word back to
+    // UITextChecker (guesses).
+    private func utf16Range(_ s: String, start: Int, end: Int) -> NSRange? {
+        let sc = s.unicodeScalars
+        guard start <= end, end <= sc.count else { return nil }
+        let a = sc.index(sc.startIndex, offsetBy: start)
+        let b = sc.index(sc.startIndex, offsetBy: end)
+        return NSRange(a..<b, in: s)
+    }
+
+    private func cellOf(_ line: Int64, _ col: Int) -> (x: Int, y: Int, vis: Bool) {
+        var x: Int32 = 0, y: Int32 = 0, v: Int32 = 0
+        GoviPosToCell(handle, line, Int32(col), &x, &y, &v)
+        return (Int(x), Int(y), v != 0)
+    }
+
+    private func drawSpelling() {
+        UIColor.systemRed.setStroke()
+        for m in misspellings where m.end > m.start {
+            let a = cellOf(m.line, m.start)
+            let b = cellOf(m.line, m.end - 1)
+            if a.vis && b.vis && a.y == b.y {
+                squiggle(row: a.y, fromCol: a.x, toCol: b.x + 1)
+            } else {
+                // Wrapped or partially scrolled word: underline per row.
+                var byRow: [Int: (Int, Int)] = [:]
+                for r in m.start..<m.end {
+                    let c = cellOf(m.line, r)
+                    if !c.vis { continue }
+                    if let e = byRow[c.y] {
+                        byRow[c.y] = (min(e.0, c.x), max(e.1, c.x))
+                    } else {
+                        byRow[c.y] = (c.x, c.x)
+                    }
+                }
+                for (row, span) in byRow {
+                    squiggle(row: row, fromCol: span.0, toCol: span.1 + 1)
+                }
+            }
+        }
+    }
+
+    private func squiggle(row: Int, fromCol: Int, toCol: Int) {
+        let x0 = padding + CGFloat(fromCol) * cellW
+        let x1 = padding + CGFloat(toCol) * cellW
+        let yB = padding + CGFloat(row) * cellH + cellH - 1.5
+        let path = UIBezierPath()
+        let amp: CGFloat = 1.5
+        let stepX: CGFloat = 2
+        var x = x0
+        var up = true
+        path.move(to: CGPoint(x: x, y: yB))
+        while x < x1 {
+            x = min(x + stepX, x1)
+            path.addLine(to: CGPoint(x: x, y: yB - (up ? amp : 0)))
+            up.toggle()
+        }
+        path.lineWidth = 1
+        path.stroke()
+    }
+
+    // misspelling(at:) finds the misspelled word covering a buffer caret.
+    private func misspelling(at line: Int64, col: Int) -> Misspelling? {
+        misspellings.first { $0.line == line && col >= $0.start && col < $0.end }
+    }
+
+    // spellingSuggestions builds replace actions for the misspelled word
+    // under the edit menu's cell, capped at five guesses.
+    private func spellingSuggestions() -> [UIAction] {
+        guard cellMapsToBuffer(editMenuCell) else { return [] }
+        let p = cellToPos(editMenuCell)
+        guard let m = misspelling(at: p.line, col: p.col) else { return [] }
+        let text = lineText(m.line)
+        guard let r = utf16Range(text, start: m.start, end: m.end) else { return [] }
+        let guesses = spellChecker.guesses(forWordRange: r, in: text, language: spellLanguage) ?? []
+        return guesses.prefix(5).map { guess in
+            UIAction(title: guess) { [weak self] _ in
+                self?.replaceMisspelling(m, with: guess)
+            }
+        }
+    }
+
+    private func replaceMisspelling(_ m: Misspelling, with word: String) {
+        clearSelection()
+        var buf = Array(word.utf8CString)
+        buf.withUnsafeMutableBufferPointer {
+            GoviReplaceText(handle, m.line, Int32(m.start), m.line, Int32(m.end), $0.baseAddress)
+        }
+        step()
+    }
+
     // MARK: - Rendering
 
     override func draw(_ rect: CGRect) {
@@ -976,6 +1178,10 @@ class GoviPadView: UIView, UIKeyInput {
         let n = Int(GoviRows(handle))
         for y in 0..<n {
             drawRow(y)
+        }
+
+        if !misspellings.isEmpty {
+            drawSpelling()
         }
 
         if GoviCursorVisible(handle) != 0 {
