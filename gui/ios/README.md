@@ -87,6 +87,14 @@ returns to the browser).
   under the pointer, trackpad pinch adjusts the font size, and clicks act as
   taps (the app declares `UIApplicationSupportsIndirectInputEvents` and the
   scroll pan opts into pointer scroll events).
+- **`^C` aborts a running command**: a long `:g`, `:s`, or search can be
+  interrupted with Ctrl-C (hardware keyboard, or the accessory bar's `Ctrl`
+  then `c`), keeping any partial results, like nvi. Engine input runs on the
+  main thread, which would normally block the very run loop the `^C` must
+  arrive through; the engine's interrupt poll (`InterruptPoller` /
+  `GoviSetPollFunc`) calls back out of long commands every ~25ms so the host
+  can pump one run-loop pass, forward a pending `^C` to `GoviInterrupt`, and
+  queue any other input as type-ahead for when the command finishes.
 
 ## Selection, copy and paste
 
@@ -187,8 +195,8 @@ The honest list:
 - no block (Option-drag rectangle) selection or shift-extend; no tooltips or
   Settings window (pinch-to-zoom stands in for font settings; spell checking
   has no off switch)
-- engine input runs on the main thread: a long `:g`/`:s` blocks the UI until
-  it finishes, and there is no `^C` interrupt path
+- engine input runs on the main thread: the screen does not repaint during a
+  long `:g`/`:s` (but `^C` aborts it, see above)
 - `:!` shell commands fail at runtime — iOS forbids spawning processes
 - split-pane dividers are not draggable (`:resize` works; `^W`, `:vsplit`,
   `:bg`/`:fg` all function)

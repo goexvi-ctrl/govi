@@ -12,6 +12,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // outside the app sandbox; keep recovery files in the container.
         let recdir = NSHomeDirectory() + "/Library/vi.recover"
         recdir.withCString { GoviSetDefaultRecdir(UnsafeMutablePointer(mutating: $0)) }
+        // Interrupt poll: engine input runs on the main thread, so a long
+        // :g/:s blocks the run loop and a ^C could never arrive. The engine
+        // calls back periodically from inside such commands; pumping one
+        // run-loop pass here lets a pending ^C press be delivered (and
+        // forwarded to GoviInterrupt, which aborts the command). Other input
+        // processed by the pump is queued by GoviPadView for afterwards.
+        let poll: @convention(c) () -> Void = {
+            RunLoop.current.run(mode: .default, before: Date())
+        }
+        GoviSetPollFunc(unsafeBitCast(poll, to: UnsafeMutableRawPointer.self))
         return true
     }
 

@@ -84,6 +84,12 @@ type Engine struct {
 	interrupted atomic.Bool
 	interruptCh chan struct{} // buffered(1)
 
+	// poller is the frontend's InterruptPoller when it implements one (set at
+	// New); pollCount/lastPoll throttle how often Interrupted calls it.
+	poller    InterruptPoller
+	pollCount int
+	lastPoll  time.Time
+
 	wordBoundary WordBoundaryFunc // double-click word selection (GUI hosts)
 
 	recoverPath  string    // this session's recovery file, "" if none yet
@@ -115,6 +121,7 @@ func New(fe Frontend, _ Options) *Engine {
 		wordBoundary: DefaultWordBoundary,
 		interruptCh:  make(chan struct{}, 1),
 	}
+	e.poller, _ = fe.(InterruptPoller)
 	e.setBuffer(buffer.NewMem(), "")
 	return e
 }

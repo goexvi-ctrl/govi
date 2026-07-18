@@ -136,7 +136,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // updateGeometry recomputes the cell rows/cols for the current bounds and
     // tells the engine, then recomposes and repaints.
     private func updateGeometry() {
-        guard handle != 0 else { return }
+        guard handle != 0, !engineBusy else { return }
         // The epsilon keeps an exact fit from losing a column to sub-pixel
         // rounding (mirrors the macOS view).
         let w = max(1, Int((bounds.width - 2 * padding) / cellW + 1e-6))
@@ -152,15 +152,34 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     // MARK: - Engine step
 
+    // engineBusy is set while a command runs inside engineInput. The engine's
+    // interrupt poll pumps the run loop from within a long command, so input
+    // handlers can fire re-entrantly: everything but ^C is queued in
+    // pendingInput (type-ahead, replayed in order afterwards), and the direct
+    // engine-touching paths (gestures, edit menu, resize) bail out while busy.
+    private var engineBusy = false
+    private var pendingInput: [() -> Void] = []
+
     // engineInput runs one unit of engine input, then refreshes everything.
     // Unlike the macOS app there is no separate engine queue: input runs on
-    // the main thread, so a long-running command blocks the UI until done.
-    private func engineInput(_ body: () -> Void) {
+    // the main thread. During a long command the engine's interrupt poll
+    // keeps the run loop alive enough for a ^C to arrive (see sendControl).
+    private func engineInput(_ body: @escaping () -> Void) {
         guard handle != 0 else { return }
+        if engineBusy {
+            pendingInput.append(body)
+            return
+        }
+        engineBusy = true
         timer?.invalidate()
         timer = nil
         body()
+        engineBusy = false
         step()
+        while !pendingInput.isEmpty && handle != 0 {
+            let next = pendingInput.removeFirst()
+            engineInput(next)
+        }
     }
 
     // step handles quit/bell/title, recomposes the grid, repaints, and arms
@@ -254,11 +273,11 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         if replaceWithText(text) { return } // typed over a selection
         if selActive { clearSelection() } // copy-only selection: drop it, type normally
         if text == "\n" {
-            engineInput { GoviKeySpecial(handle, SK.enter, 0) }
+            engineInput { [self] in GoviKeySpecial(handle, SK.enter, 0) }
             return
         }
         let scalars = Array(text.unicodeScalars)
-        engineInput {
+        engineInput { [self] in
             for s in scalars {
                 if s == "\n" {
                     GoviKeySpecial(handle, SK.enter, 0)
@@ -274,7 +293,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // selection that captures input it deletes it; a copy-only selection is
     // just cleared.
     func deleteBackward() {
-        if selActive {
+        if selActive && !engineBusy {
             if selectionCapturesInput() {
                 deleteSelection()
             } else {
@@ -283,7 +302,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             }
             return
         }
-        engineInput { GoviKeyRune(handle, 0x7f, 0) }
+        engineInput { [self] in GoviKeyRune(handle, 0x7f, 0) }
     }
 
     // sendControl delivers a character as its C0 control code (^A -> SOH).
@@ -296,19 +315,26 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         } else {
             code = Int32(v & 0x1f)
         }
-        engineInput { GoviKeyRune(handle, code, 0) }
+        // ^C while a command runs aborts it: GoviInterrupt only touches the
+        // engine's atomic interrupt flag, the one call that is safe while the
+        // engine is busy. It is not queued (matching the macOS app).
+        if engineBusy && code == 3 {
+            GoviInterrupt(handle)
+            return
+        }
+        engineInput { [self] in GoviKeyRune(handle, code, 0) }
     }
 
     // sendSpecial / sendRune feed a key after cancelling any selection, the
     // shared path for special keys and the accessory-bar keys.
     private func sendSpecial(_ key: Int32) {
         clearSelection()
-        engineInput { GoviKeySpecial(handle, key, 0) }
+        engineInput { [self] in GoviKeySpecial(handle, key, 0) }
     }
 
     private func sendRune(_ r: Int32) {
         clearSelection()
-        engineInput { GoviKeyRune(handle, r, 0) }
+        engineInput { [self] in GoviKeyRune(handle, r, 0) }
     }
 
     // MARK: - Hardware keys the text-input system does not deliver
@@ -427,11 +453,11 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         for scalar in s.unicodeScalars {
             switch scalar {
             case "\u{1b}":
-                engineInput { GoviKeySpecial(handle, SK.escape, 0) }
+                engineInput { [self] in GoviKeySpecial(handle, SK.escape, 0) }
             case "\n", "\r":
-                engineInput { GoviKeySpecial(handle, SK.enter, 0) }
+                engineInput { [self] in GoviKeySpecial(handle, SK.enter, 0) }
             default:
-                engineInput { GoviKeyRune(handle, Int32(bitPattern: UInt32(scalar.value)), 0) }
+                engineInput { [self] in GoviKeyRune(handle, Int32(bitPattern: UInt32(scalar.value)), 0) }
             }
             if handle == 0 { return } // quit mid-sequence
         }
@@ -450,6 +476,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // cursor already occupies brings up the edit menu (the touch way to paste
     // with no selection).
     @objc private func tapped(_ g: UITapGestureRecognizer) {
+        guard !engineBusy else { return }
         if !isFirstResponder {
             becomeFirstResponder()
         }
@@ -458,7 +485,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         let point = g.location(in: self)
         let (x, y) = cellAt(point)
         let atCursor = x == GoviCursorX(handle) && y == GoviCursorY(handle)
-        engineInput {
+        engineInput { [self] in
             var region: Int32 = 0
             let pane = GoviPaneAt(handle, x, y, &region)
             if region == 1 { // text area
@@ -478,6 +505,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // content follows the finger, one whole cell row at a time; the cursor
     // stays put until the next edit or motion.
     @objc private func panned(_ g: UIPanGestureRecognizer) {
+        guard !engineBusy else { return }
         switch g.state {
         case .began:
             let (x, y) = cellAt(g.location(in: self))
@@ -492,7 +520,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             if lines != 0 {
                 panResidual -= CGFloat(lines) * cellH
                 let pane = panPane
-                engineInput { GoviPaneScrollBy(handle, pane, -lines) }
+                engineInput { [self] in GoviPaneScrollBy(handle, pane, -lines) }
             }
         default:
             break
@@ -501,7 +529,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     // pinched adjusts the font size (there is no Settings window on iPad yet).
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
-        guard g.state == .changed || g.state == .ended else { return }
+        guard !engineBusy, g.state == .changed || g.state == .ended else { return }
         let size = min(28, max(9, font.pointSize * g.scale))
         g.scale = 1
         if abs(size - font.pointSize) < 0.5 { return }
@@ -566,6 +594,20 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
                 replaceMisspelling(m, with: "This")
             }
             feedKeys(":wq\r")
+        case "interrupt":
+            // A timer can only fire if the engine's interrupt poll pumps the
+            // run loop mid-command, so this exercises the whole chain short
+            // of the physical keypress.
+            Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in
+                guard let self = self, self.engineBusy else { return }
+                NSLog("GOVI-SELFTEST-INTERRUPT: pump delivered timer, interrupting")
+                GoviInterrupt(self.handle)
+            }
+            let t0 = CFAbsoluteTimeGetCurrent()
+            feedKeys(":g/a/s/a/b/g\r")
+            let dt = CFAbsoluteTimeGetCurrent() - t0
+            NSLog("GOVI-SELFTEST-INTERRUPT: elapsed=%.2fs status=[%@]",
+                  dt, rowText(rows - 1) ?? "")
         default:
             break
         }
@@ -718,7 +760,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // selection captures the input; a captured but non-editable selection
     // beeps and is consumed. false passes the input through.
     private func replaceWithText(_ s: String) -> Bool {
-        guard selActive, selectionCapturesInput() else { return false }
+        guard selActive, !engineBusy, selectionCapturesInput() else { return false }
         guard let r = editRange() else {
             clearSelection()
             editBeep()
@@ -876,6 +918,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // MARK: - Selection gestures
 
     @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
+        guard !engineBusy else { return }
         let point = g.location(in: self)
         switch g.state {
         case .began:
@@ -900,6 +943,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
+        guard !engineBusy else { return }
         let point = g.location(in: self)
         guard let (a, b) = wordCells(at: cellAt(point)) else { return }
         selLineGran = false
@@ -909,6 +953,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     @objc private func tripleTapped(_ g: UITapGestureRecognizer) {
+        guard !engineBusy else { return }
         let point = g.location(in: self)
         let (a, b) = lineCells(at: cellAt(point))
         setScreenSel(a, b)
@@ -935,7 +980,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     override func copy(_ sender: Any?) {
-        guard selActive else { return }
+        guard selActive, !engineBusy else { return }
         let s: String
         if let r = bufferCopyRange() {
             // Editable buffer selection: copy buffer text (no line-number gutter).
@@ -949,6 +994,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     override func cut(_ sender: Any?) {
+        guard !engineBusy else { return }
         guard selActive, selectionCapturesInput() else { editBeep(); return }
         guard let r = bufferCopyRange() else { editBeep(); return }
         copy(sender)
@@ -958,6 +1004,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     override func paste(_ sender: Any?) {
+        guard !engineBusy else { return }
         guard let s = UIPasteboard.general.string else { return }
         if selActive && selectionCapturesInput() {
             // Replace the selection: a bounded edit, run directly.
@@ -979,13 +1026,14 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             // insert mode inserts literally, command mode interprets it.
             if selActive { clearSelection() }
             var bytes = Array(s.utf8CString)
-            engineInput {
+            engineInput { [self] in
                 bytes.withUnsafeMutableBufferPointer { GoviText(handle, $0.baseAddress) }
             }
         }
     }
 
     override func selectAll(_ sender: Any?) {
+        guard !engineBusy else { return }
         if GoviOverlayActive(handle) != 0 || GoviExActive(handle) != 0 {
             let n = Int32(GoviRows(handle)), c = Int32(GoviCols(handle))
             selLineGran = false
@@ -1160,6 +1208,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     private func replaceMisspelling(_ m: Misspelling, with word: String) {
+        guard !engineBusy else { return }
         clearSelection()
         var buf = Array(word.utf8CString)
         buf.withUnsafeMutableBufferPointer {

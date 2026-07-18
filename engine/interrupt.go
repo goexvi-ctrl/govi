@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"os/exec"
+	"time"
 )
 
 // errInterrupted is returned by an interruptible operation (search, :g/:v, :s)
@@ -46,9 +47,38 @@ func (e *Engine) Interrupt() {
 	}
 }
 
+// InterruptPoller is implemented by a Frontend whose host cannot deliver a ^C
+// while a command runs because its input arrives on the very thread driving
+// Engine.Input (a single-threaded GUI). Interrupted calls PollInterrupt
+// periodically from inside CPU-bound loops so the host can look at its pending
+// input -- e.g. pump its run loop -- and call Interrupt for a ^C it finds.
+// PollInterrupt must not call back into the engine's normal entry points; the
+// host queues any other input it discovers for after the command finishes.
+//
+// Frontends whose ^C already arrives out of band (the terminal's input
+// goroutine, the macOS app's event pump) simply don't implement it, at no cost.
+type InterruptPoller interface {
+	PollInterrupt()
+}
+
 // Interrupted reports whether an interrupt has been requested since the last
-// clearInterrupt. CPU-bound loops poll this between units of work.
-func (e *Engine) Interrupted() bool { return e.interrupted.Load() }
+// clearInterrupt. CPU-bound loops poll this between units of work. When the
+// frontend is an InterruptPoller it is given a chance to deliver a pending ^C
+// first, throttled (a cheap counter, then a clock check) so tight loops don't
+// pay for it.
+func (e *Engine) Interrupted() bool {
+	if e.poller != nil {
+		e.pollCount++
+		if e.pollCount >= 256 {
+			e.pollCount = 0
+			if now := time.Now(); now.Sub(e.lastPoll) >= 25*time.Millisecond {
+				e.lastPoll = now
+				e.poller.PollInterrupt()
+			}
+		}
+	}
+	return e.interrupted.Load()
+}
 
 // InterruptChan returns the channel a blocking operation selects on to abort
 // promptly when a ^C arrives. It never carries a value; a receive means

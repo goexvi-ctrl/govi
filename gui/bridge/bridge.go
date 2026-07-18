@@ -102,6 +102,17 @@ var hostRecdir = ""
 //export GoviSetDefaultRecdir
 func GoviSetDefaultRecdir(dir *C.char) { hostRecdir = C.GoString(dir) }
 
+// GoviSetPollFunc registers a host callback (a C function pointer of type
+// void (*)(void), passed as void*) that the engine invokes periodically from
+// inside long CPU-bound commands (:g, :s, searches). A single-threaded host
+// uses it to pump its run loop so a pending ^C can arrive and be forwarded to
+// GoviInterrupt, which aborts the command. The callback runs on the engine's
+// thread, re-entrantly inside the command: the host must not feed engine input
+// from it (queue anything but the ^C for later).
+//
+//export GoviSetPollFunc
+func GoviSetPollFunc(f unsafe.Pointer) { pollFn = f }
+
 // modeCode maps a selection-mode name to the GUI's 0/1/2 code.
 func modeCode(name string) C.int {
 	switch name {
