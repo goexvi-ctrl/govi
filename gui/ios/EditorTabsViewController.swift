@@ -204,6 +204,10 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
                   let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
             self.closeTab(at: i)
         }
+        tab.view.onShellRequest = { [weak self, weak tab] in
+            guard let self = self, let tab = tab else { return }
+            self.presentShell(cwd: tab.view.workingDirectory)
+        }
         tab.button.onSelect = { [weak self, weak tab] in
             guard let self = self, let tab = tab,
                   let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
@@ -331,6 +335,22 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     // the next picked document lands back here.
     @objc private func filesPressed() {
         dismiss(animated: true)
+    }
+
+    // presentShell shows the interactive :shell view over the editor, seeded
+    // with the active tab's working directory. Ignored if something is already
+    // presented (e.g. a shell already open), so a repeated :shell is a no-op.
+    private func presentShell(cwd: String) {
+        guard presentedViewController == nil else { return }
+        let shell = ShellViewController(cwd: cwd)
+        shell.onClose = { [weak self] in
+            guard let self = self, self.view.window != nil,
+                  self.activeIndex >= 0, self.activeIndex < self.tabs.count else { return }
+            self.tabs[self.activeIndex].view.becomeFirstResponder()
+        }
+        let nav = UINavigationController(rootViewController: shell)
+        nav.modalPresentationStyle = .fullScreen
+        present(nav, animated: true)
     }
 
     // addPressed opens the system document picker into a new tab, without

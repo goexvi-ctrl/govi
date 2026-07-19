@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -111,7 +112,27 @@ type Engine struct {
 	startup   bool // true while reading EXINIT / exrc startup information
 	launchCtx LaunchContext
 	cwd       string // per-instance working directory (:cd, relative :read/:write)
+
+	// cmdRunner, when non-nil, runs shell command lines in-process instead of
+	// spawning the shell option, for hosts where fork/exec is unavailable
+	// (iOS). See CommandRunner and SetCommandRunner.
+	cmdRunner CommandRunner
+
+	// inPlaceFallback lets a write that cannot create its atomic temp file for
+	// lack of permission fall back to writing the target in place. See
+	// SetInPlaceWriteFallback.
+	inPlaceFallback bool
 }
+
+// SetInPlaceWriteFallback controls what a file write does when it cannot create
+// its sibling temp file (the atomic temp+rename strategy) because the directory
+// forbids it. With it set, such a write -- and only one that fails with a
+// permission error -- falls back to writing the target file in place, losing
+// atomicity but succeeding where the temp cannot be made. This is for iOS hosts
+// editing documents in place under a per-file security scope (iCloud Drive, a
+// Files provider): the scope permits writing the opened file but not creating a
+// new sibling. Off by default, so desktop and terminal writes stay atomic.
+func (e *Engine) SetInPlaceWriteFallback(v bool) { e.inPlaceFallback = v }
 
 // New returns an Engine that renders through fe. Call Open and Resize before
 // feeding input.
@@ -716,6 +737,9 @@ func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, 
 	} else {
 		f, err = os.CreateTemp(filepath.Dir(path), ".govi-*")
 		if err != nil {
+			if e.canFallbackInPlace(err) {
+				return e.writeLinesInPlace(path, l1, l2)
+			}
 			return 0, 0, err
 		}
 		tmpName = f.Name()
@@ -752,10 +776,51 @@ func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, 
 		}
 		if err := os.Rename(tmpName, path); err != nil {
 			os.Remove(tmpName)
+			if e.canFallbackInPlace(err) {
+				return e.writeLinesInPlace(path, l1, l2)
+			}
 			return 0, 0, err
 		}
 	}
 	return nOut, bytesOut, nil
+}
+
+// writeLinesInPlace writes buffer lines [l1,l2] directly to path, truncating
+// it. It is the fallback for when the atomic temp+rename cannot be done because
+// the directory refuses the sibling temp file -- an iOS security-scoped
+// document directory permits writing the opened file but not creating new files
+// beside it. It loses atomicity (a crash mid-write can leave a partial file),
+// so it is used only when temp+rename is impossible. The whole content is
+// staged in memory first, so a ^C aborts before the single truncating write and
+// leaves the file untouched, and the write is one os.WriteFile call.
+func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int64, err error) {
+	s := e.scr
+	var buf []byte
+	var n int64
+	for i := l1; i <= l2; i++ {
+		if e.Interrupted() {
+			return 0, 0, errInterrupted
+		}
+		line, _ := s.store.Get(i)
+		buf = append(buf, []byte(string(line))...)
+		buf = append(buf, '\n')
+		n++
+	}
+	mode := os.FileMode(0644)
+	if info, statErr := os.Stat(path); statErr == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := os.WriteFile(path, buf, mode); err != nil {
+		return 0, 0, err
+	}
+	return n, int64(len(buf)), nil
+}
+
+// canFallbackInPlace reports whether err from creating the atomic temp file is
+// one the in-place fallback should handle: enabled by the host, and a
+// permission denial (the security-scope case), not some other failure.
+func (e *Engine) canFallbackInPlace(err error) bool {
+	return e.inPlaceFallback && errors.Is(err, os.ErrPermission)
 }
 
 // writeFile saves the buffer to path, atomically via a temp file + rename, and
@@ -764,6 +829,9 @@ func (e *Engine) writeFile(path string) (lines, bytes int64, err error) {
 	s := e.scr
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".govi-*")
 	if err != nil {
+		if e.canFallbackInPlace(err) {
+			return e.writeLinesInPlace(path, 1, s.store.Lines())
+		}
 		return 0, 0, err
 	}
 	tmpName := tmp.Name()
@@ -799,6 +867,9 @@ func (e *Engine) writeFile(path string) (lines, bytes int64, err error) {
 	}
 	if err := os.Rename(tmpName, path); err != nil {
 		os.Remove(tmpName)
+		if e.canFallbackInPlace(err) {
+			return e.writeLinesInPlace(path, 1, s.store.Lines())
+		}
 		return 0, 0, err
 	}
 	return n, bytesOut, nil

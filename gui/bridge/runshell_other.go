@@ -1,3 +1,5 @@
+//go:build !ios
+
 package main
 
 import (
@@ -9,6 +11,7 @@ import (
 
 // RunShell opens an interactive shell outside the GUI window. On macOS this
 // launches Terminal.app; elsewhere :shell is not available from the GUI host.
+// iOS handles :shell in-app instead (runshell_ios.go).
 func (h *host) RunShell(shell string, _ bool) error {
 	if runtime.GOOS != "darwin" {
 		return fmt.Errorf("Shell not available in GUI mode")

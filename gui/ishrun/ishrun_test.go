@@ -1,0 +1,101 @@
+package ishrun
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestRunEcho(t *testing.T) {
+	r := New()
+	out, errOut, status, err := r.Run("echo hello world", "", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "hello world\n" || errOut != "" || status != 0 {
+		t.Fatalf("echo: out=%q err=%q status=%d", out, errOut, status)
+	}
+}
+
+// A pipeline of text builtins runs entirely in-process.
+func TestRunPipeline(t *testing.T) {
+	r := New()
+	out, _, status, err := r.Run("printf 'b\\na\\nb\\n' | sort | uniq", "", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "a\nb\n" || status != 0 {
+		t.Fatalf("pipeline: out=%q status=%d", out, status)
+	}
+}
+
+// stdin is delivered to the command, so a range filter (:range!cmd) works.
+func TestRunFilterStdin(t *testing.T) {
+	r := New()
+	out, _, _, err := r.Run("sort", "three\none\ntwo\n", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "one\nthree\ntwo\n" {
+		t.Fatalf("sort filter: out=%q", out)
+	}
+}
+
+// "!Gsh": the buffer script arrives on sh's stdin and its output replaces it.
+func TestShBuiltinRunsStdinScript(t *testing.T) {
+	r := New()
+	script := "for w in one two three; do echo \"[$w]\"; done\n"
+	out, _, status, err := r.Run("sh", script, "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "[one]\n[two]\n[three]\n" || status != 0 {
+		t.Fatalf("!Gsh: out=%q status=%d", out, status)
+	}
+}
+
+func TestShBuiltinDashC(t *testing.T) {
+	r := New()
+	out, _, _, err := r.Run("sh -c 'echo $((6*7))'", "", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(out) != "42" {
+		t.Fatalf("sh -c arithmetic: out=%q", out)
+	}
+}
+
+// cwd is honored: a relative path resolves against the directory the engine
+// passes, and it is restored afterward.
+func TestRunHonorsCwd(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("inside\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.Getwd()
+
+	r := New()
+	out, _, status, err := r.Run("cat note.txt", "", dir, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "inside\n" || status != 0 {
+		t.Fatalf("cat in cwd: out=%q status=%d", out, status)
+	}
+	if after, _ := os.Getwd(); after != before {
+		t.Fatalf("cwd not restored: before=%q after=%q", before, after)
+	}
+}
+
+// A command that exits nonzero reports the status without a Go error.
+func TestRunNonzeroStatus(t *testing.T) {
+	r := New()
+	_, _, status, err := r.Run("false", "", "", 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status == 0 {
+		t.Fatal("false should exit nonzero")
+	}
+}

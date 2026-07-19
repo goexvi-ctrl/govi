@@ -51,6 +51,16 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     var onTitleChange: ((String) -> Void)?
     var onQuit: (() -> Void)?
+    // Invoked after input when :shell asked for an interactive shell; the host
+    // presents its shell view (the engine has no terminal to hand off to).
+    var onShellRequest: (() -> Void)?
+
+    // The editor's working directory, used to seed an in-app shell session.
+    var workingDirectory: String {
+        guard handle != 0, let c = GoviCwd(handle) else { return "" }
+        defer { GoviFree(c) }
+        return String(cString: c)
+    }
 
     // MARK: - Lifecycle
 
@@ -192,6 +202,9 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         }
         if GoviTakeBell(handle) != 0 {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
+        if GoviTakeShell(handle) != 0 {
+            onShellRequest?()
         }
         notifyTitle()
         recompose()
@@ -594,6 +607,31 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
                 replaceMisspelling(m, with: "This")
             }
             feedKeys(":wq\r")
+        case "shell":
+            // Drive an interactive shell session through the same bridge calls
+            // the shell view uses, verifying the in-process REPL end to end:
+            // output, persisted state (a var set on one line seen on the next),
+            // a multi-line construct, and the exit builtin.
+            let cwd = workingDirectory
+            let s = cwd.withCString { GoviShellOpen(UnsafeMutablePointer(mutating: $0), 80, 24) }
+            func feed(_ line: String) -> String {
+                guard let c = line.withCString({
+                    GoviShellFeed(s, UnsafeMutablePointer(mutating: $0))
+                }) else { return "" }
+                defer { GoviFree(c) }
+                return String(cString: c)
+            }
+            let echo = feed("echo hello world").trimmingCharacters(in: .newlines)
+            _ = feed("x=42")
+            let vari = feed("echo $x").trimmingCharacters(in: .newlines)
+            _ = feed("for n in a b c; do")
+            let loop = feed("echo \"<$n>\"; done").replacingOccurrences(of: "\n", with: " ")
+            let exited = GoviShellExited(s) != 0
+            _ = feed("exit")
+            let exitedAfter = GoviShellExited(s) != 0
+            NSLog("GOVI-SELFTEST-SHELL: echo=[%@] var=[%@] loop=[%@] exitedBefore=%d exitedAfter=%d",
+                  echo, vari, loop, exited ? 1 : 0, exitedAfter ? 1 : 0)
+            GoviShellClose(s)
         case "interrupt":
             // A timer can only fire if the engine's interrupt poll pumps the
             // run loop mid-command, so this exercises the whole chain short

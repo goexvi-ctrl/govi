@@ -38,8 +38,9 @@ import (
 // composed grid on demand after each input, Render only needs to note that a
 // repaint is due; Bell and SetTitle latch state the host reads back.
 type host struct {
-	bellPending bool
-	title       string
+	bellPending  bool
+	shellPending bool // :shell requested an interactive shell (iOS host reads it back)
+	title        string
 }
 
 func (h *host) Render(_ engine.View, _ engine.ChangeSet) {}
@@ -192,6 +193,7 @@ func main() {} // required for c-archive builds
 func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlong {
 	in := &instance{fe: &host{}}
 	in.eng = engine.New(in.fe, engine.Options{})
+	configureEngine(in.eng)
 	_ = in.eng.SetStrOption("foreground", cString(foreground))
 	_ = in.eng.SetStrOption("background", cString(background))
 	// Apply the GUI's selection-mode default before LoadStartup so an .exrc :set
@@ -511,6 +513,21 @@ func GoviTakeBell(h C.longlong) C.int {
 		return 0
 	}
 	in.fe.bellPending = false
+	return 1
+}
+
+// GoviTakeShell returns 1 and clears the flag if :shell was requested since the
+// last call. The iOS host reads it back after feeding input (like GoviTakeBell)
+// and presents its in-app shell view; other hosts run the shell inside RunShell
+// and never latch it.
+//
+//export GoviTakeShell
+func GoviTakeShell(h C.longlong) C.int {
+	in := get(h)
+	if in == nil || !in.fe.shellPending {
+		return 0
+	}
+	in.fe.shellPending = false
 	return 1
 }
 

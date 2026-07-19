@@ -134,6 +134,53 @@ languages it supports (falling back to `en_US`); unlike the Mac's
 `NSSpellChecker` it does not auto-detect the text's language. There is no
 off switch yet (the macOS app has one in Settings).
 
+## Shell commands (an in-process shell)
+
+iOS forbids spawning processes, so GoVi cannot exec `/bin/sh` the way the Mac
+and terminal editors do. Instead the iPad build runs shell escapes through an
+**in-process shell** (the `govi/shell` package, adapted by `gui/ishrun`): a small ksh-like
+shell in which every command is a builtin — `echo`, `printf`, `cat`, `ls`,
+`grep`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`, `sed`-less text
+tools, arithmetic, `for`/`while`/`if`, functions, pipelines, redirection — and
+nothing is ever exec'd.
+
+With it the usual vi shell escapes work with no external process:
+
+- **`!Gsh`** — write a shell script into the buffer, then filter it through the
+  shell: `!` (operator) `G` (to end of file) `sh` runs the lines and replaces
+  them with the script's output. `!!sh` does one line, `!}sh` a paragraph, and
+  so on.
+- **`:[range]!cmd`** — filter the addressed lines through `cmd` (e.g.
+  `:%!sort`, `:1,5!grep foo`).
+- **`:!cmd`** — run a command and show its output in the overlay.
+- **`:r !cmd`** / **`:w !cmd`** — read a command's output into the buffer / pipe
+  the buffer to a command.
+- Shell filename expansion (`:e *.go`, `:r ~/...`) also resolves in-process.
+- **`:shell`** — opens an interactive shell pane over the editor (see below).
+
+The shell runs in GoVi's working directory (the open document's folder) and is
+stateless per command, exactly like spawning a fresh `/bin/sh`. Because the
+command runs in-process rather than as a killable child, a runaway in-process
+command cannot be stopped with `^C` the way a spawned one can — the builtins
+are expected to finish on their own.
+
+Only the iPad build swaps in this shell (`engine.SetCommandRunner`, installed
+under the `ios` build tag in `gui/bridge`); macOS and the terminal editor keep
+spawning a real shell, which is more capable.
+
+### Interactive `:shell`
+
+`:shell` (`:sh`) opens a shell pane over the editor: a scrolling transcript
+with a prompt and a single input line at the bottom. Each line you enter runs
+in a persistent in-process session — variables, functions, and the working
+directory carry across commands, and multi-line constructs (`for`, `if`, an
+open quote) continue on the next line with a `>` prompt, just like a real
+shell. The session starts in the document's directory; `cd` moves within it and
+is undone when the pane closes. Running the `exit` builtin or tapping **Done**
+returns to the editor. Unlike the Mac app (which hands `:shell` to Terminal),
+this runs entirely inside GoVi — there is no external terminal on iOS. It is
+driven by the `govi/shell` REPL through the bridge's `GoviShell*` session calls.
+
 ## Build and install on an iPad (Xcode)
 
 `gui/ios/GoVi.xcodeproj` is the way onto a real device — it handles signing
@@ -197,7 +244,9 @@ The honest list:
   has no off switch)
 - engine input runs on the main thread: the screen does not repaint during a
   long `:g`/`:s` (but `^C` aborts it, see above)
-- `:!` shell commands fail at runtime — iOS forbids spawning processes
+- no `^C` for a runaway in-process command, and no command history / job
+  control in the `:shell` pane; the shell (escapes and the interactive pane
+  alike) runs in-process, unlike a spawned `/bin/sh` (see "Shell commands")
 - split-pane dividers are not draggable (`:resize` works; `^W`, `:vsplit`,
   `:bg`/`:fg` all function)
 - ex (Q) mode, showmatch, maps, registers, marks, search, options, and crash

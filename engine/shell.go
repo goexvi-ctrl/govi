@@ -25,6 +25,9 @@ func (e *Engine) shellProg() string {
 // both to the utility output pipe). cols and rows set COLUMNS/LINES so utilities
 // such as ls format multi-column output when stdout is not a tty.
 func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) {
+	if e.cmdRunner != nil {
+		return e.runViaRunner(cmd, input, cols, rows)
+	}
 	shell := e.shellProg()
 	c := exec.Command(shell, "-c", cmd)
 	e.ensureCwd()
@@ -55,6 +58,17 @@ func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) 
 // Used for filename expansion (nvi argv_sexp), which discards standard error so
 // that an unmatched pattern's diagnostics don't leak into the expanded names.
 func (e *Engine) runShellStdout(cmd string) (string, error) {
+	if e.cmdRunner != nil {
+		e.ensureCwd()
+		stdout, _, status, err := e.cmdRunner.Run(cmd, "", e.cwd, e.bangCols(), e.bangRows())
+		if err != nil {
+			return "", err
+		}
+		if status != 0 {
+			return stdout, &exitStatusError{status}
+		}
+		return stdout, nil
+	}
 	shell := e.shellProg()
 	c := exec.Command(shell, "-c", cmd)
 	e.ensureCwd()
@@ -238,11 +252,35 @@ func bangErrorMsg(cmd string, err error) string {
 	if len(cmd) > 20 {
 		cmd = cmd[:20] + " ..."
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && exitErr.ExitCode() >= 0 {
-		return fmt.Sprintf("%s: exited with status %d", cmd, exitErr.ExitCode())
+	if code, ok := exitedNonzero(err); ok {
+		return fmt.Sprintf("%s: exited with status %d", cmd, code)
 	}
 	return fmt.Sprintf("%s: %v", cmd, err)
+}
+
+// exitStatusError reports that a shell command ran but exited nonzero. The
+// in-process CommandRunner path returns it in place of the *exec.ExitError the
+// spawned-shell path produces; exitedNonzero recognizes both.
+type exitStatusError struct{ code int }
+
+func (e *exitStatusError) Error() string { return fmt.Sprintf("exited with status %d", e.code) }
+
+// exitedNonzero reports whether err means a utility ran and exited nonzero
+// (as opposed to failing to launch), and its exit code. It spans both the
+// spawned-shell path (*exec.ExitError) and the in-process runner path
+// (*exitStatusError), so the bang callers -- which still replace the buffer or
+// show output on a nonzero exit, and report only a launch failure as an error
+// -- treat the two paths identically.
+func exitedNonzero(err error) (int, bool) {
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() >= 0 {
+		return exitErr.ExitCode(), true
+	}
+	var statusErr *exitStatusError
+	if errors.As(err, &statusErr) {
+		return statusErr.code, true
+	}
+	return 0, false
 }
 
 // exBang implements :[range]!cmd. With a range it filters those lines; without
@@ -303,8 +341,7 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 		// the utility exits non-zero (ex_filter.c reads the pipe before wait)
 		// and reports the failure as a message, not a command error. A launch
 		// failure leaves the buffer unchanged.
-		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) {
+		if _, ok := exitedNonzero(err); !ok {
 			e.bangError(cmd, err)
 			return nil
 		}
@@ -364,8 +401,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 	if err != nil {
 		// Like a filter, still show stdout/stderr when the utility exits
 		// non-zero; only a failure to launch is reported as an error.
-		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) {
+		if _, ok := exitedNonzero(err); !ok {
 			return fmt.Errorf("%s: %v", cmd, err)
 		}
 	}
@@ -404,8 +440,7 @@ func (e *Engine) readFromCommand(cmd string) ([][]rune, error) {
 		return nil, err // ^C: insert nothing, report "Interrupted"
 	}
 	if err != nil {
-		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) {
+		if _, ok := exitedNonzero(err); !ok {
 			return nil, fmt.Errorf("%s: %v", cmd, err)
 		}
 	}
