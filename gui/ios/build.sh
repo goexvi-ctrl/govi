@@ -72,6 +72,9 @@ cp "$here/Info.plist" "$app/Info.plist"
 version=$(cat "$root/Version")
 pb() { /usr/libexec/PlistBuddy -c "$1" "$app/Info.plist"; }
 # The source plist uses Xcode build-setting variables; resolve them here.
+# UIDeviceFamily (iPad) is Xcode's TARGETED_DEVICE_FAMILY there, ours here.
+pb "Add :UIDeviceFamily array" 2>/dev/null || true
+pb "Add :UIDeviceFamily:0 integer 2" 2>/dev/null || pb "Set :UIDeviceFamily:0 2"
 pb "Set :CFBundleExecutable GoVi"
 pb "Set :CFBundleIdentifier org.govi.editor.ios"
 pb "Set :CFBundleName GoVi"

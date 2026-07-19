@@ -22,9 +22,16 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>UIDeviceFamily</key>
+	<!-- Device family (iPad) comes from the TARGETED_DEVICE_FAMILY build
+	     setting under Xcode; build.sh injects UIDeviceFamily itself. -->
+	<!-- Not a full-screen-only app (multitasking supported), so all four
+	     orientations must be declared. -->
+	<key>UISupportedInterfaceOrientations</key>
 	<array>
-		<integer>2</integer>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
