@@ -77,6 +77,35 @@ file that's already open just focuses its window. It finds GoVi.app via
 `$GOVI_APP`, then next to the `govi` binary, then `gui/build/GoVi.app` in a
 checkout, then `/Applications/GoVi.app`.
 
+### Taking over a terminal session (`:gui`)
+
+Typing `:gui` in the terminal editor moves that session into GoVi.app. The
+engine writes the whole session -- every buffer's text *including changes never
+written to disk*, cursors, undo/redo stacks, marks, registers, the `:` history
+and the file argument list -- to a session file (`engine/session.go`, JSON with
+a version field), and the launcher hands it over on the same `govi://` route
+`govi -g` uses:
+
+```
+  terminal govi  :gui
+        |  engine.WriteSession -> $TMPDIR/govi-session-*.json
+        |  cmd/govi/launch_darwin.go: move it to
+        |     ~/Library/Application Support/GoVi/launch/state-XXXX
+        |     write payload ctx-XXXX (cwd, one file= per session buffer, state=)
+        v  open "govi://open?ctx=ctx-XXXX"
+  GoVi.app  validates the token, opens one tab per file= line, and calls
+            GoviLoadSession(handle, state, i) on the i'th tab
+        |
+        v  engine.ApplySession restores buffer i over what was read from disk
+```
+
+The session file is validated the same way a launch payload is (a bare
+`state-...` name resolving inside the fixed launch dir), is mode 0600 because it
+holds unsaved text, and is deleted once the tabs are open. The terminal session
+then exits without writing anything: the changes belong to the app now. A file
+already open in the app is focused rather than reloaded, so an incoming session
+never overwrites a buffer that may have unsaved changes of its own.
+
 Or run the app directly:
 
 ```sh

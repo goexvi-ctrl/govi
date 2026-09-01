@@ -30,6 +30,11 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         return windows.contains { LaunchPath.normalize($0.path) == p }
     }
 
+    // focus brings the window/tab editing path to the front, if it is open.
+    static func focus(path: String) {
+        existing(path: LaunchPath.normalize(path))?.window.makeKeyAndOrderFront(nil)
+    }
+
     // keyEditor returns the editor owning the key window, if any.
     static func keyEditor() -> EditorWindow? {
         guard let view = NSApp.keyWindow?.contentView as? GoviView else { return nil }
@@ -38,7 +43,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     // make creates an editor for path (empty path = an empty buffer) without
     // presenting it. Returns nil if the file could not be opened.
-    private static func make(path: String, cwd: String = "", silent: Bool = false) -> EditorWindow? {
+    private static func make(path: String, cwd: String = "", silent: Bool = false,
+                             session: String? = nil, sessionIndex: Int = 0) -> EditorWindow? {
         let fg = Settings.defaultForegroundColorSpec
         let bg = Settings.defaultBackgroundColorSpec
         // Resolve the working directory before starting the engine so LoadStartup
@@ -71,6 +77,14 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         if LaunchPath.isGoviTempFile(LaunchPath.normalize(path)) {
             GoviSetTemporary(handle)
         }
+        // A :gui handoff from the terminal editor: restore this file's buffer
+        // from the session -- its unwritten changes, cursor, undo history,
+        // marks and registers -- over what was just read from disk.
+        if let session {
+            _ = session.withCString { sPtr in
+                GoviLoadSession(handle, UnsafeMutablePointer(mutating: sPtr), Int32(sessionIndex))
+            }
+        }
         let w = EditorWindow(handle: handle, path: path)
         windows.insert(w)
         return w
@@ -78,8 +92,10 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     // open presents path in a new standalone window.
     @discardableResult
-    static func open(path: String, cwd: String = "", silent: Bool = false) -> EditorWindow? {
-        guard let w = make(path: path, cwd: cwd, silent: silent) else { return nil }
+    static func open(path: String, cwd: String = "", silent: Bool = false,
+                     session: String? = nil, sessionIndex: Int = 0) -> EditorWindow? {
+        guard let w = make(path: path, cwd: cwd, silent: silent,
+                           session: session, sessionIndex: sessionIndex) else { return nil }
         w.showStandalone()
         return w
     }
@@ -120,39 +136,46 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // mode, files join the frontmost window's tab group (or start a new window
     // when none exists). In new-window mode, each file gets its own window.
     // Already-open files are focused in place rather than duplicated.
-    static func openPaths(_ paths: [String], cwd: String = "", fifo: String? = nil, silent: Bool = false) {
+    // session, when given, is a :gui handoff: the path of a session file whose
+    // i'th buffer belongs to the i'th file of paths. A file already open keeps
+    // the editing in progress on it and is only focused -- the incoming session
+    // never overwrites a buffer someone may have unsaved changes in.
+    static func openPaths(_ paths: [String], cwd: String = "", fifo: String? = nil,
+                          silent: Bool = false, session: String? = nil) {
         let normalized = paths.map { LaunchPath.normalize($0) }
         guard !normalized.isEmpty else { return }
         WaitCoordinator.shared.registerWait(paths: normalized, fifo: fifo)
 
         switch Settings.openFilesIn {
         case .newWindow:
-            for p in normalized {
+            for (i, p) in normalized.enumerated() {
                 if let w = existing(path: p) {
                     w.window.makeKeyAndOrderFront(nil)
                 } else {
-                    _ = open(path: p, cwd: cwd, silent: silent)
+                    _ = open(path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
                 }
             }
         case .tab:
-            openAsTabs(normalized, cwd: cwd, silent: silent)
+            openAsTabs(normalized, cwd: cwd, silent: silent, session: session)
         }
         WaitCoordinator.shared.checkComplete()
     }
 
     // openAsTabs opens paths in the frontmost window's tab group. The first file
     // starts a new window when no anchor exists yet.
-    private static func openAsTabs(_ paths: [String], cwd: String = "", silent: Bool = false) {
+    private static func openAsTabs(_ paths: [String], cwd: String = "", silent: Bool = false,
+                                   session: String? = nil) {
         var anchor = NSApp.keyWindow ?? windows.first?.window
-        for p in paths {
+        for (i, p) in paths.enumerated() {
             if let w = existing(path: p) {
                 w.window.makeKeyAndOrderFront(nil)
                 anchor = w.window
                 continue
             }
             if let a = anchor {
-                openTab(in: a, path: p, cwd: cwd, silent: silent)
-            } else if let w = open(path: p, cwd: cwd, silent: silent) {
+                openTab(in: a, path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
+            } else if let w = open(path: p, cwd: cwd, silent: silent,
+                                   session: session, sessionIndex: i) {
                 anchor = w.window
             }
         }
@@ -160,8 +183,10 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     // openTab presents path as a new tab in keyWindow's tab group, or as a
     // standalone window if there is no key window to tab into.
-    static func openTab(in keyWindow: NSWindow?, path: String, cwd: String = "", silent: Bool = false) {
-        guard let w = make(path: path, cwd: cwd, silent: silent) else { return }
+    static func openTab(in keyWindow: NSWindow?, path: String, cwd: String = "", silent: Bool = false,
+                        session: String? = nil, sessionIndex: Int = 0) {
+        guard let w = make(path: path, cwd: cwd, silent: silent,
+                           session: session, sessionIndex: sessionIndex) else { return }
         if let key = keyWindow, key !== w.window {
             key.addTabbedWindow(w.window, ordered: .above)
             w.window.makeKeyAndOrderFront(nil)
@@ -429,6 +454,12 @@ enum LaunchPath {
         var silent = false
         var files: [String] = []
         var fifo: String?
+        // state is a :gui session file in the launch dir, holding the terminal
+        // session's buffers (unwritten changes included) for the files above.
+        var state: String?
+        // active indexes the file that had the cursor in the handed-over
+        // session; its tab is the one to focus. nil: focus whatever opens last.
+        var active: Int?
     }
 
     // consumePayload validates a govi:// token, reads the one-shot payload from
@@ -467,10 +498,29 @@ enum LaunchPath {
             case "silent": p.silent = (val == "1")
             case "file": p.files.append(normalize(val))
             case "fifo": p.fifo = val
+            case "state": p.state = sessionPath(val)
+            case "active": p.active = Int(val)
             default: break
             }
         }
         return p
+    }
+
+    // sessionPath validates a payload's session-file name the way a payload token
+    // is validated -- a bare "state-..." name resolving to a regular file
+    // directly inside the fixed launch dir -- so a crafted govi:// URL cannot
+    // point the app at an arbitrary file to load a session from.
+    static func sessionPath(_ name: String) -> String? {
+        guard name.range(of: "^state-[A-Za-z0-9]+$", options: .regularExpression) != nil else {
+            return nil
+        }
+        let url = launchDirURL.appendingPathComponent(name, isDirectory: false)
+        guard url.deletingLastPathComponent().standardizedFileURL.path
+                == launchDirURL.standardizedFileURL.path,
+              (try? url.checkResourceIsReachable()) == true else {
+            return nil
+        }
+        return url.path
     }
 
     // isGoviTempFile reports whether path is a temp file `govi -g` (no files)
@@ -593,7 +643,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // launcher's cwd (and -G FIFO). Data only: it never writes or runs anything.
     private func handleLaunch(_ token: String) {
         guard let p = LaunchPath.consumePayload(token: token), !p.files.isEmpty else { return }
-        EditorWindow.openPaths(p.files, cwd: p.cwd, fifo: p.fifo, silent: p.silent)
+        EditorWindow.openPaths(p.files, cwd: p.cwd, fifo: p.fifo, silent: p.silent, session: p.state)
+        // Land the user on the buffer they were editing, not on whichever tab
+        // happened to open last.
+        if let i = p.active, p.files.indices.contains(i) {
+            EditorWindow.focus(path: p.files[i])
+        }
+        // The session file is one-shot like the payload: every buffer has been
+        // loaded into its window, and it holds text that was never written to
+        // disk, so it does not outlive the handoff -- on disk or in the
+        // engine's parse cache.
+        if let state = p.state {
+            state.withCString { GoviReleaseSession(UnsafeMutablePointer(mutating: $0)) }
+            try? FileManager.default.removeItem(atPath: state)
+        }
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {

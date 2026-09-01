@@ -421,6 +421,7 @@ ambiguous prefix rings the bell so you can type more.
 | **`:recover`** **`:rec[over] [file]`** | Recover from recovery directory |
 | **`:suspend`** **`:su[spend][!]`** | Suspend session (terminal) |
 | **`:stop`** **`:st[op][!]`** | Same as **`:suspend`** |
+| **`:gui`** | Move this session into **GoVi.app** — see [Switching a terminal session to the GUI](#switching-a-terminal-session-to-the-gui) |
 
 ### Screens (split windows)
 
@@ -588,6 +589,34 @@ recovery data automatically after a short idle period.
 ---
 
 ## GoVi.app (macOS GUI)
+
+### Switching a terminal session to the GUI
+
+**`:gui`** hands the running terminal session to **GoVi.app** and exits the
+terminal editor. It is a *move*, not a save-and-reopen: **nothing is written to
+your files**. Unwritten changes travel with the session, so the app opens on the
+buffer exactly as you left it — still modified, still yours to `:w` or throw
+away.
+
+What comes across:
+
+- every buffer — the split screens *and* anything `:bg` put away — one per tab
+- the text of each modified buffer, along with its modified state
+- the cursor, the part of the file on screen, and the file argument list (`:n`)
+- **undo and redo history**, so `u` (and `u` then `.`) still walks back through
+  changes you made in the terminal
+- marks, registers (yank/delete buffers), the last search pattern and
+  substitution, and the `:` command history
+
+`:gui` needs GoVi.app registered with Launch Services, exactly like
+[`govi -g`](#command-line-options-govi); it travels the same `govi://` route. If
+there is no GUI to hand off to (any platform but macOS), `:gui` says so and the
+session carries on in the terminal. A file that is **already open in the app**
+is focused rather than overwritten — the app never replaces a buffer someone may
+have unsaved changes in.
+
+The session travels in a one-shot file in the app's private launch directory,
+readable only by you, and is deleted as soon as the app has loaded it.
 
 ### Windows and tabs
 

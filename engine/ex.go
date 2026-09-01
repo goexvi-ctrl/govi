@@ -96,6 +96,7 @@ func init() {
 		{full: "shell", min: 2, fn: (*Engine).exShell},
 		{full: "stop", min: 4, fn: (*Engine).exStop},
 		{full: "suspend", min: 3, fn: (*Engine).exStop},
+		{full: "gui", min: 3, fn: (*Engine).exGui},
 		{full: "version", min: 2, fn: (*Engine).exVersion},
 		{full: "!", min: 1, fn: (*Engine).exBang, wholeLine: true},
 		{full: "&", min: 1, fn: (*Engine).exAmp},

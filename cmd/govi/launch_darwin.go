@@ -5,11 +5,14 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"govi/engine"
 )
 
 var (
@@ -74,7 +77,7 @@ func runGUI(silent, wait bool, files []string) int {
 		}
 	}
 
-	token, err := writePayload(dir, silent, paths, fifo)
+	token, err := writePayload(dir, silent, paths, fifo, "", -1)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "govi:", err)
 		return 1
@@ -156,8 +159,11 @@ func resolveOpenPaths(files []string) ([]string, error) {
 }
 
 // writePayload writes a one-shot launch payload (key=value lines; file= repeats)
-// and returns its token, the base filename the govi:// URL references.
-func writePayload(dir string, silent bool, paths []string, fifo string) (string, error) {
+// and returns its token, the base filename the govi:// URL references. state, when
+// set, is the base name of a session file in the same directory: the app restores
+// its buffer i into the tab it opens for the i'th file= line (see handoffToGUI),
+// and focuses file active (-1: whichever tab opens last, as for -g).
+func writePayload(dir string, silent bool, paths []string, fifo, state string, active int) (string, error) {
 	f, err := os.CreateTemp(dir, "ctx-")
 	if err != nil {
 		return "", err
@@ -175,6 +181,12 @@ func writePayload(dir string, silent bool, paths []string, fifo string) (string,
 	}
 	if fifo != "" {
 		fmt.Fprintf(&b, "fifo=%s\n", fifo)
+	}
+	if state != "" {
+		fmt.Fprintf(&b, "state=%s\n", state)
+	}
+	if active >= 0 && active < len(paths) {
+		fmt.Fprintf(&b, "active=%d\n", active)
 	}
 	if _, err := f.WriteString(b.String()); err != nil {
 		return "", err
@@ -205,4 +217,109 @@ func waitForFifo(path string) {
 	}
 	defer f.Close()
 	_, _ = bufio.NewReader(f).ReadString('\n')
+}
+
+// guiHandoff is the engine's :gui hook on macOS (see engine.GUIHandoffFunc):
+// the terminal session moves into GoVi.app, unwritten changes and all.
+var guiHandoff engine.GUIHandoffFunc = handoffToGUI
+
+// handoffToGUI takes the session file the engine wrote for :gui and asks
+// GoVi.app to continue the session from it.
+//
+// It travels the same route as `govi -g`: the session file is moved into the
+// fixed, app-owned launch directory and named in a one-shot payload, which a
+// govi:// URL points the app at. The payload still lists the files, one per
+// session buffer and in the same order, so the app opens its tabs exactly as it
+// does for -g and then restores buffer i into the i'th tab. Nothing is written
+// to the user's files: the unwritten changes travel inside the session file.
+func handoffToGUI(sessionPath string) error {
+	// GoVi.app runs as the user owning the active graphical session and reads
+	// the payload from that user's home directory; handing off from another
+	// account could never reach it (same check as runGUI).
+	if cuid, err := consoleUID(); err == nil {
+		if me := os.Getuid(); uint32(me) != cuid {
+			return fmt.Errorf("the GUI runs as uid %d, this session as uid %d", cuid, me)
+		}
+	}
+	sess, err := engine.ReadSession(sessionPath)
+	if err != nil {
+		return err
+	}
+	dir, err := launchPayloadDir()
+	if err != nil {
+		return err
+	}
+	paths, err := sessionPaths(sess)
+	if err != nil {
+		return err
+	}
+	state, err := moveIntoLaunchDir(sessionPath, dir)
+	if err != nil {
+		return err
+	}
+	token, err := writePayload(dir, false, paths, "", state, sess.Active)
+	if err != nil {
+		os.Remove(filepath.Join(dir, state))
+		return err
+	}
+	if err := runCommand("open", "govi://open?ctx="+token); err != nil {
+		os.Remove(filepath.Join(dir, state))
+		os.Remove(filepath.Join(dir, token))
+		return err
+	}
+	return nil
+}
+
+// sessionPaths lists the file each session buffer opens as, in buffer order. An
+// unnamed buffer gets a fresh vi.XXXXXX temp file, the same throwaway `govi -g`
+// with no file uses; its text arrives from the session, not from the temp. A
+// buffer naming a file that does not exist yet (vi's "new file") keeps its path
+// -- unlike `govi -g`, a handoff never creates files.
+func sessionPaths(sess *engine.Session) ([]string, error) {
+	paths := make([]string, 0, len(sess.Buffers))
+	for _, b := range sess.Buffers {
+		if b.Path != "" {
+			paths = append(paths, b.Path)
+			continue
+		}
+		f, err := os.CreateTemp("", "vi.")
+		if err != nil {
+			return nil, err
+		}
+		name := f.Name()
+		f.Close()
+		paths = append(paths, name)
+	}
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("no buffers to hand over")
+	}
+	return paths, nil
+}
+
+// moveIntoLaunchDir copies the session file into the app-owned launch directory
+// under a one-shot "state-" name (the app only reads payload data from there)
+// and removes the original. It copies rather than renames because the engine
+// writes the session to $TMPDIR, which need not be on the same file system as
+// the user's home directory.
+func moveIntoLaunchDir(sessionPath, dir string) (string, error) {
+	src, err := os.Open(sessionPath)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	dst, err := os.CreateTemp(dir, "state-")
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		dst.Close()
+		os.Remove(dst.Name())
+		return "", err
+	}
+	if err := dst.Close(); err != nil {
+		os.Remove(dst.Name())
+		return "", err
+	}
+	os.Remove(sessionPath)
+	return filepath.Base(dst.Name()), nil
 }

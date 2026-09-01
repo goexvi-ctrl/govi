@@ -93,6 +93,11 @@ type Engine struct {
 
 	wordBoundary WordBoundaryFunc // double-click word selection (GUI hosts)
 
+	// guiHandoff, when set, is the host's hook for :gui: it launches a
+	// graphical editor on the session file the engine just wrote. Unset in
+	// hosts that have no GUI to hand off to. See exgui.go.
+	guiHandoff GUIHandoffFunc
+
 	recoverPath  string    // this session's recovery file, "" if none yet
 	recoverSync  time.Time // last time the recovery file was written
 	recoverDirty bool      // changes exist that the recovery file lacks

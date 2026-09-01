@@ -185,6 +185,10 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	eng := engine.New(fe, engine.Options{})
 	fe.Attach(eng)
+	// :gui hands the live session (unwritten changes, undo history, marks,
+	// registers and all) to GoVi.app. Off macOS guiHandoff is nil and :gui says
+	// so instead.
+	eng.SetGUIHandoff(guiHandoff)
 	defer eng.Close()
 
 	// Option-setting flags apply before the startup files are read, matching

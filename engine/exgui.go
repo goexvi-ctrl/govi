@@ -1,0 +1,64 @@
+package engine
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+// :gui -- hand the live session to a graphical editor.
+//
+// The point is to switch editors without losing anything and without touching
+// the file on disk: the whole session (buffer text including unwritten changes,
+// cursor, undo history, marks, registers, colon history, the file list) is
+// written to a session file (engine/session.go) and the host launches the GUI
+// on it. The terminal session then exits -- the changes now belong to the GUI,
+// so keeping a second editor on them would just invite two editors racing to
+// write the same file.
+
+// GUIHandoffFunc launches the host's graphical editor on a session file written
+// by :gui. It returns once the GUI has been asked to take the session over (it
+// does not wait for the user to finish editing). A nil hook means this host has
+// no graphical editor to hand off to, and :gui reports that.
+type GUIHandoffFunc func(sessionPath string) error
+
+// SetGUIHandoff installs the hook :gui uses (see GUIHandoffFunc). Hosts without
+// a graphical editor -- every host but the macOS terminal frontend today --
+// simply leave it unset.
+func (e *Engine) SetGUIHandoff(fn GUIHandoffFunc) { e.guiHandoff = fn }
+
+// exGui implements :gui.
+func (e *Engine) exGui(c *exCmd) error {
+	if strings.TrimSpace(c.arg) != "" {
+		return fmt.Errorf("Usage: gui")
+	}
+	if e.guiHandoff == nil {
+		return fmt.Errorf("No graphical editor is available from this session")
+	}
+	f, err := os.CreateTemp("", "govi-session-*.json")
+	if err != nil {
+		return fmt.Errorf("gui: %v", err)
+	}
+	path := f.Name()
+	f.Close()
+	if err := e.WriteSession(path); err != nil {
+		os.Remove(path)
+		return fmt.Errorf("gui: %v", err)
+	}
+	if err := e.guiHandoff(path); err != nil {
+		os.Remove(path)
+		return fmt.Errorf("gui: %v", err)
+	}
+	// Drop the advisory edit lock now rather than at process exit: the GUI is
+	// opening the same file, and a lock still held here would make it open the
+	// file read-only. A failed handoff above keeps the lock, because that
+	// session goes on editing.
+	e.releaseLock()
+	// The session belongs to the GUI now. Exit without the "No write since last
+	// change" guard (the changes are not being discarded, they are moving) and
+	// without leaving a recovery file behind for changes another editor now
+	// holds.
+	e.removeRecovery()
+	e.quit = true
+	return nil
+}

@@ -57,6 +57,7 @@ var exCmdMeta = map[string]exCmdUsage{
 	"exusage":      {"display ex command usage", ":exu[sage] [command]"},
 	"file":         {"display or set the file name", ":f[ile] [name]"},
 	"global":       {"execute commands on matching lines", ":[range] g[lobal] /pattern/ commands"},
+	"gui":          {"hand the session to the GUI editor", ":gui"},
 	"help":         {"display help statement", ":he[lp]"},
 	"insert":       {"insert text before line", ":[line] insert"},
 	"join":         {"join lines", ":[range] join"},
