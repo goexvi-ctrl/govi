@@ -433,40 +433,70 @@ func (e *Engine) joinLines(m *vimode) {
 	m.count, m.haveCount = 0, false
 
 	e.beginChange()
-	for k := 0; k < joins; k++ {
-		if s.cursor.Line >= s.store.Lines() {
-			break
-		}
-		a := cloneR(s.lineRunes(s.cursor.Line))
-		b := s.lineRunes(s.cursor.Line + 1)
-		i := 0
-		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
-			i++
-		}
-		b = b[i:]
-		var sep []rune
-		if len(a) > 0 && a[len(a)-1] != ' ' && a[len(a)-1] != '\t' && (len(b) == 0 || b[0] != ')') {
-			if c := a[len(a)-1]; c == '.' || c == '?' || c == '!' {
-				sep = []rune{' ', ' '}
-			} else {
-				sep = []rune{' '}
-			}
-		}
-		// nvi leaves the cursor just before the second line's text in the joined
-		// line -- on the separator it added, or, when the first line already ended
-		// in a blank (no separator), on that trailing blank.
-		joinCol := len(a) + len(sep) - 1
+	// A count reaching past the end joins through the last line.
+	n := int64(joins)
+	if avail := s.store.Lines() - s.cursor.Line; n > avail {
+		n = avail
+	}
+	if n > 0 {
+		lastA, lastSep := s.joinRange(s.cursor.Line, n, false)
+		// nvi leaves the cursor just before the last joined line's text -- on
+		// the separator it added, or, when the first part already ended in a
+		// blank (no separator), on that trailing blank.
+		joinCol := lastA + lastSep - 1
 		if joinCol < 0 {
 			joinCol = 0
 		}
-		nl := append(append(a, sep...), b...)
-		s.setLine(s.cursor.Line, nl)
-		s.deleteLine(s.cursor.Line + 1)
 		s.cursor.Col = joinCol
 	}
 	e.endChange()
 	s.clampCursor()
 	m.changed = true
+}
+
+// joinRange joins line first with the n lines after it (n >= 1, all of which
+// must exist) into one line, for :join and J. The result is what joining the
+// lines one pair at a time gives: each following line loses its leading
+// blanks, and unless noSep (:join!) a separator goes between the text joined
+// so far and the next line -- none when that text is empty or already ends in
+// a blank, or when the next line starts with ')'; two spaces after '.', '?'
+// or '!'; one space otherwise.
+//
+// The joined line is built once, then stored with one setLine and the n
+// following lines removed through deleteLine, so marks and a running :g's
+// line list are fixed up exactly as the pairwise joins fixed them, and one u
+// restores the original lines. (Joining pairwise re-copied the growing line
+// and logged it for undo once per joined line: quadratic.)
+//
+// It returns, for the last join, the length of the text before the join point
+// and the length of the separator added there; the callers place the cursor
+// from them.
+func (s *screen) joinRange(first, n int64, noSep bool) (lastA, lastSep int) {
+	acc := cloneR(s.lineView(first))
+	for k := int64(1); k <= n; k++ {
+		b := s.lineView(first + k)
+		i := 0
+		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
+			i++
+		}
+		b = b[i:]
+		lastA, lastSep = len(acc), 0
+		if !noSep && len(acc) > 0 && acc[len(acc)-1] != ' ' && acc[len(acc)-1] != '\t' && (len(b) == 0 || b[0] != ')') {
+			if c := acc[len(acc)-1]; c == '.' || c == '?' || c == '!' {
+				acc = append(acc, ' ', ' ')
+				lastSep = 2
+			} else {
+				acc = append(acc, ' ')
+				lastSep = 1
+			}
+		}
+		acc = append(acc, b...)
+	}
+	s.setLine(first, acc)
+	for k := int64(0); k < n; k++ {
+		s.deleteLine(first + 1)
+	}
+	return lastA, lastSep
 }
 
 // toggleCase implements ~: toggle case of count chars, advancing the cursor.

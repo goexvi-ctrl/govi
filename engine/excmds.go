@@ -149,36 +149,15 @@ func (e *Engine) exJoin(c *exCmd) error {
 	}
 	s := e.scr
 	e.beginChange()
-	// Join l1..l2 into one line, tracking the column of the last join boundary so
-	// the cursor lands there (nvi/vi J: on the inserted separator, or the last
-	// char of the first part when no separator is added with !).
+	// Join l1..l2 into one line, placing the cursor at the last join boundary
+	// (nvi/vi J: on the inserted separator, or the last char of the first part
+	// when no separator is added with !).
+	lastA, lastSep := s.joinRange(l1, l2-l1, c.force)
 	joinCol := 0
-	for l1 < l2 {
-		a := cloneR(s.lineRunes(l1))
-		b := s.lineRunes(l1 + 1)
-		i := 0
-		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
-			i++
-		}
-		b = b[i:]
-		var sep []rune
-		if !c.force && len(a) > 0 && a[len(a)-1] != ' ' && a[len(a)-1] != '\t' && (len(b) == 0 || b[0] != ')') {
-			if ch := a[len(a)-1]; ch == '.' || ch == '?' || ch == '!' {
-				sep = []rune{' ', ' '}
-			} else {
-				sep = []rune{' '}
-			}
-		}
-		if len(sep) > 0 {
-			joinCol = len(a) // the inserted blank
-		} else if len(a) > 0 {
-			joinCol = len(a) - 1 // last char of the first part
-		} else {
-			joinCol = 0
-		}
-		s.setLine(l1, append(append(a, sep...), b...))
-		s.deleteLine(l1 + 1)
-		l2--
+	if lastSep > 0 {
+		joinCol = lastA // the inserted blank
+	} else if lastA > 0 {
+		joinCol = lastA - 1 // last char of the first part
 	}
 	e.endChange()
 	s.cursor = Pos{Line: clampLine(s, l1), Col: joinCol}
