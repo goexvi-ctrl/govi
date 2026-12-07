@@ -308,6 +308,39 @@ func (e *Engine) exLineNumber(c *exCmd) error {
 	return nil
 }
 
+// checkWriteAddrs verifies the addresses given to the write commands (w, wn,
+// wq, xit; nvi E_ADDR2_ALL|E_ADDR_ZERODEF) the way nvi's ex parser does before
+// any of them runs (ex/ex.c:1243-1285 addr_verify, ex_badaddr): an explicit
+// address of 0, or one past the end of the file, is an error. Only the
+// default range may be the zero line of an empty file.
+func (e *Engine) checkWriteAddrs(c *exCmd) error {
+	if c.addrCount == 0 {
+		return nil
+	}
+	n := e.scr.store.Lines()
+	check := func(a int64) error {
+		switch {
+		case a == 0:
+			name := "write"
+			if c.def != nil {
+				name = c.def.full
+			}
+			return fmt.Errorf("The %s command doesn't permit an address of 0", name)
+		case a > n && n == 0:
+			return fmt.Errorf("Illegal address: the file is empty")
+		case a > n:
+			return fmt.Errorf("Illegal address: only %d lines in the file", n)
+		}
+		return nil
+	}
+	if c.addrCount == 2 {
+		if err := check(c.addr2); err != nil {
+			return err
+		}
+	}
+	return check(c.addr1)
+}
+
 // moreFilesCheck is nvi's ex_ncheck (ex/ex_util.c:96-117), run by :q, :wq, :x
 // and ZZ: an unforced quit with files left in the argument list is refused
 // with "N more files to edit". Historic practice: a quit issued as the very
@@ -343,10 +376,15 @@ func (e *Engine) withWriteMsg(err error) error {
 }
 
 func (e *Engine) exWrite(c *exCmd) error {
+	if err := e.checkWriteAddrs(c); err != nil {
+		return err
+	}
 	arg := strings.TrimSpace(c.arg)
 	// :[range]w !cmd pipes the addressed lines (default the whole file) to a
 	// shell command's standard input; the buffer is not written or modified.
-	if strings.HasPrefix(arg, "!") {
+	// Only :write has this form (nvi exwr: cmd == WRITE); for :wq, :wn and :x
+	// a leading '!' is part of a file name.
+	if strings.HasPrefix(arg, "!") && (c.def == nil || c.def.full == "write") {
 		cmd := strings.TrimSpace(arg[1:])
 		if cmd == "" {
 			return fmt.Errorf("Usage: [range]w !command")
@@ -408,6 +446,16 @@ func (e *Engine) exWrite(c *exCmd) error {
 	l1, l2 := int64(1), e.scr.lineCount()
 	if c.addrCount > 0 {
 		l1, l2 = c.addr1, c.addr2
+	}
+	// nvi partial-file guard (common/exf.c:814-823): unless forced, appending,
+	// or `writeany` is set, a range that is not the whole file (FS_ALL,
+	// ex/ex_write.c:189) is not written over the buffer's own existing file.
+	partial := l1 > 1 || l2 < e.scr.store.Lines()
+	if partial && !c.force && !appendMode && !e.scr.opts.Bool("writeany") &&
+		(arg == "" || e.samePath(arg, e.scr.name)) && e.scr.name != "" {
+		if _, err := os.Stat(e.resolvePath(e.scr.name)); err == nil {
+			return fmt.Errorf("Partial file, not written%s", c.overrideHint())
+		}
 	}
 	if appendMode || l1 != 1 || l2 != e.scr.lineCount() {
 		target := arg
@@ -565,6 +613,10 @@ func (e *Engine) samePath(a, b string) bool {
 }
 
 func (e *Engine) exWriteQuit(c *exCmd) error {
+	// Addresses are verified before the command runs (nvi ex parser).
+	if err := e.checkWriteAddrs(c); err != nil {
+		return err
+	}
 	// :wq in a comedit window just closes it; the history buffer has no
 	// backing file to write (see exQuit).
 	if e.scr.comedit {
@@ -650,6 +702,21 @@ func (e *Engine) exAt(c *exCmd) error {
 
 // exXit implements :x and ZZ -- write only if the buffer was modified, then quit.
 func (e *Engine) exXit(c *exCmd) error {
+	// Addresses and the optional single file name are checked when nvi parses
+	// the command (syntax "!f1o", ex/ex_cmd.c:442-445), whether or not the
+	// buffer is modified.
+	if err := e.checkWriteAddrs(c); err != nil {
+		return err
+	}
+	if arg := strings.TrimSpace(c.arg); arg != "" {
+		names, err := e.expandFileArgs(arg)
+		if err != nil {
+			return err
+		}
+		if len(names) > 1 {
+			return fmt.Errorf("Usage: [line [,line]] x[it][!] [file]")
+		}
+	}
 	// :x/ZZ in a comedit window just closes it; the history buffer has no
 	// backing file to write (see exQuit).
 	if e.scr.comedit {
@@ -676,6 +743,11 @@ func (e *Engine) exXit(c *exCmd) error {
 }
 
 func (e *Engine) exQuit(c *exCmd) error {
+	// :quit takes no address (nvi ex/ex.c:926-928: a command without address
+	// flags given one is a usage error).
+	if c.addrCount > 0 {
+		return fmt.Errorf("Usage: q[uit][!]")
+	}
 	// A colon command-line edit window closes silently, without the modified
 	// warning: in nvi the ccl screen holds a permanent extra reference to the
 	// history file, so its quit is never the last reference and file_m2 stays

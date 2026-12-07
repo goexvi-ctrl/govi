@@ -127,6 +127,127 @@ func TestWriteNextOnLastFileWrites(t *testing.T) {
 	}
 }
 
+// D109: a partial range is not written over the buffer's own file unless
+// forced or writeany is set; :wq / :wn / :x with such a range stay put.
+func TestPartialWriteOwnFileRefused(t *testing.T) {
+	const body = "one\ntwo\nthree\n"
+	for _, cmd := range []string{":1,2w\r", ":2,3w\r", ":1,2wq\r", ":1,2wn\r", ":1,2w %\r", "x:1,2x\r"} {
+		e, paths := openArgsEngine(t, [2]string{"a.txt", body}, [2]string{"b.txt", "B\n"})
+		drive(e, cmd)
+		if got := msgOf(e); got != "Partial file, not written; use ! to override" {
+			t.Fatalf("%q message = %q", cmd, got)
+		}
+		if got := readFile(t, paths[0]); got != body {
+			t.Fatalf("%q changed the file to %q", cmd, got)
+		}
+		if e.ShouldQuit() || e.scr.name != paths[0] {
+			t.Fatalf("%q left the file (quit=%v name=%q)", cmd, e.ShouldQuit(), e.scr.name)
+		}
+	}
+	// Forced, writeany, the whole range, and an append all write.
+	e, paths := openArgsEngine(t, [2]string{"a.txt", body})
+	drive(e, ":1,2w!\r")
+	if got := readFile(t, paths[0]); got != "one\ntwo\n" {
+		t.Fatalf(":1,2w! wrote %q", got)
+	}
+	e, paths = openArgsEngine(t, [2]string{"a.txt", body})
+	drive(e, ":set writeany\r:2,3w\r")
+	if got := readFile(t, paths[0]); got != "two\nthree\n" {
+		t.Fatalf("writeany :2,3w wrote %q", got)
+	}
+	e, paths = openArgsEngine(t, [2]string{"a.txt", body})
+	drive(e, ":1,3w\r:1w >> %\r")
+	if got := readFile(t, paths[0]); got != body+"one\n" {
+		t.Fatalf(":1,3w then :1w >> %% gave %q", got)
+	}
+}
+
+// D111 / D234: an address of 0 or past the end of the file is refused before
+// any write command runs, and :q takes no address at all.
+func TestWriteCommandAddressChecks(t *testing.T) {
+	cases := []struct{ cmd, want string }{
+		{"0w z.txt", "The write command doesn't permit an address of 0"},
+		{"1,9w z.txt", "Illegal address: only 2 lines in the file"},
+		{"9w z.txt", "Illegal address: only 2 lines in the file"},
+		{"9w", "Illegal address: only 2 lines in the file"},
+		{"5,9w", "Illegal address: only 2 lines in the file"},
+		{"9w!", "Illegal address: only 2 lines in the file"},
+		{"0w", "The write command doesn't permit an address of 0"},
+		{"9w !cat", "Illegal address: only 2 lines in the file"},
+		{"9wq", "Illegal address: only 2 lines in the file"},
+		{"3x", "Illegal address: only 2 lines in the file"},
+		{"0x", "The xit command doesn't permit an address of 0"},
+		{"0wn", "The wn command doesn't permit an address of 0"},
+		{"3wq", "Illegal address: only 2 lines in the file"},
+		{"3q", "Usage: q[uit][!]"},
+		{"1q", "Usage: q[uit][!]"},
+	}
+	for _, c := range cases {
+		e, paths := openArgsEngine(t, [2]string{"t", "a\nb\n"})
+		err := e.exExecute(c.cmd)
+		if err == nil || err.Error() != c.want {
+			t.Fatalf(":%s err = %v, want %q", c.cmd, err, c.want)
+		}
+		if e.ShouldQuit() {
+			t.Fatalf(":%s quit", c.cmd)
+		}
+		if got := readFile(t, paths[0]); got != "a\nb\n" {
+			t.Fatalf(":%s changed the file to %q", c.cmd, got)
+		}
+		if _, err := os.Stat(filepath.Join(filepath.Dir(paths[0]), "z.txt")); err == nil {
+			t.Fatalf(":%s created z.txt", c.cmd)
+		}
+	}
+	// An empty file has no line 1 to address; the default range still writes.
+	e, paths := openArgsEngine(t, [2]string{"e.txt", ""})
+	if err := e.exExecute("1w z"); err == nil || err.Error() != "Illegal address: the file is empty" {
+		t.Fatalf(":1w on an empty file err = %v", err)
+	}
+	if err := e.exExecute("w"); err != nil {
+		t.Fatalf(":w on an empty file: %v", err)
+	}
+	if got := readFile(t, paths[0]); got != "" {
+		t.Fatalf(":w on an empty file wrote %q", got)
+	}
+}
+
+// D112: only :write has the "!cmd" filter form; for :wq, :wn and :x the
+// argument is a file name, so "!cat > out" is three names and is refused.
+func TestWriteQuitBangIsAFileName(t *testing.T) {
+	e, paths := openArgsEngine(t, [2]string{"a.txt", "aaa\n"})
+	dir := filepath.Dir(paths[0])
+	out := filepath.Join(dir, "out.txt")
+	for _, c := range []struct{ cmd, want string }{
+		{"wq !cat > " + out, "!cat > " + out + ": expanded into too many file names"},
+		{"wn !cat > " + out, "!cat > " + out + ": expanded into too many file names"},
+		{"x !cat > " + out, "Usage: [line [,line]] x[it][!] [file]"},
+	} {
+		err := e.exExecute(c.cmd)
+		if err == nil || err.Error() != c.want {
+			t.Fatalf(":%s err = %v, want %q", c.cmd, err, c.want)
+		}
+		if e.ShouldQuit() {
+			t.Fatalf(":%s quit", c.cmd)
+		}
+		if _, err := os.Stat(out); err == nil {
+			t.Fatalf(":%s ran the command", c.cmd)
+		}
+	}
+	// A single "!name" word is written as a file of that name.
+	if err := e.exExecute("cd " + dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.exExecute("wq !bang"); err != nil {
+		t.Fatalf(":wq !bang: %v", err)
+	}
+	if got := readFile(t, filepath.Join(dir, "!bang")); got != "aaa\n" {
+		t.Fatalf(":wq !bang wrote %q", got)
+	}
+	if !e.ShouldQuit() {
+		t.Fatal(":wq !bang should quit after writing")
+	}
+}
+
 // D107 in ex mode: each ex command counts, so "q" twice in a row quits.
 func TestExModeQuitWithMoreFilesToEdit(t *testing.T) {
 	e, _ := openArgsEngine(t, abc...)
