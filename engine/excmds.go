@@ -308,6 +308,40 @@ func (e *Engine) exLineNumber(c *exCmd) error {
 	return nil
 }
 
+// moreFilesCheck is nvi's ex_ncheck (ex/ex_util.c:96-117), run by :q, :wq, :x
+// and ZZ: an unforced quit with files left in the argument list is refused
+// with "N more files to edit". Historic practice: a quit issued as the very
+// next command after that refusal (two quits in succession, ZZ counting as a
+// quit) does not check again.
+func (e *Engine) moreFilesCheck(force bool) error {
+	s := e.scr
+	left := len(s.argv) - s.argIdx - 1
+	if force || left <= 0 || (s.qArmed && s.ccnt == s.qCcnt+1) {
+		return nil
+	}
+	s.qCcnt, s.qArmed = s.ccnt, true
+	return fmt.Errorf("%d more files to edit", left)
+}
+
+// withWriteMsg reports err after the write message a command just produced:
+// nvi shows both, joined by "; " on the vi message line (vi/vs_msg.c), e.g.
+// "c.txt: 2 lines, 9 characters; No more files to edit". In ex mode the write
+// message is printed on its own line first.
+func (e *Engine) withWriteMsg(err error) error {
+	msg := e.scr.msg
+	if msg == "" {
+		return err
+	}
+	e.scr.msg, e.scr.msgKind = "", MsgNone
+	if e.scr.mode == ModeExText {
+		if !e.exSilent {
+			e.exEcho(msg)
+		}
+		return err
+	}
+	return fmt.Errorf("%s; %s", msg, err.Error())
+}
+
 func (e *Engine) exWrite(c *exCmd) error {
 	arg := strings.TrimSpace(c.arg)
 	// :[range]w !cmd pipes the addressed lines (default the whole file) to a
@@ -348,7 +382,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 	// when another process holds the file), unless forced. Writing to a different
 	// name is allowed -- readonly is a property of the edit session's file.
 	if !c.force && (arg == "" || e.samePath(arg, e.scr.name)) && e.scr.opts.Bool("readonly") {
-		return fmt.Errorf("Read-only file, not written; use ! to override")
+		return fmt.Errorf("Read-only file, not written%s", c.overrideHint())
 	}
 	// nvi overwrite guard (common/exf.c file_write): refuse to clobber an
 	// existing file that is not the buffer's own file (or whose name was changed
@@ -363,7 +397,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 		noname := arg == "" || e.samePath(arg, e.scr.name)
 		if target != "" && (!noname || e.scr.nameChanged) {
 			if _, err := os.Stat(e.resolvePath(target)); err == nil {
-				return fmt.Errorf("%s exists, not written; use ! to override", target)
+				return fmt.Errorf("%s exists, not written%s", target, c.overrideHint())
 			}
 		}
 	}
@@ -547,18 +581,25 @@ func (e *Engine) exWriteQuit(c *exCmd) error {
 	if err := e.exWrite(c); err != nil {
 		return err
 	}
+	// nvi ex_wq (ex/ex_write.c:73): files left in the argument list stop the
+	// quit, after the write.
+	if err := e.moreFilesCheck(c.force); err != nil {
+		return e.withWriteMsg(err)
+	}
 	e.finishQuit()
 	return nil
 }
 
 // exWriteNext implements :wn[ext] -- write the current file, then edit the next
-// file in the argument list (nvi ex_next.c, the write-and-advance form).
+// file in the argument list. nvi ex_wn (ex/ex_write.c:42-53) writes first and
+// only then (in ex_next) finds there is no next file, so on the last file the
+// write still happens.
 func (e *Engine) exWriteNext(c *exCmd) error {
-	if e.scr.argIdx+1 >= len(e.scr.argv) {
-		return fmt.Errorf("No more files to edit")
-	}
 	if err := e.exWrite(c); err != nil {
 		return err
+	}
+	if e.scr.argIdx+1 >= len(e.scr.argv) {
+		return e.withWriteMsg(fmt.Errorf("No more files to edit"))
 	}
 	e.scr.argIdx++
 	return e.Open(e.scr.argv[e.scr.argIdx])
@@ -625,6 +666,11 @@ func (e *Engine) exXit(c *exCmd) error {
 			return err
 		}
 	}
+	// nvi ex_xit / v_zexit (ex/ex_write.c:114, vi/v_zexit.c:47): files left in
+	// the argument list stop the quit, after any write.
+	if err := e.moreFilesCheck(c.force); err != nil {
+		return e.withWriteMsg(err)
+	}
 	e.finishQuit()
 	return nil
 }
@@ -643,6 +689,10 @@ func (e *Engine) exQuit(c *exCmd) error {
 	}
 	if e.scr.dirty() && !c.force {
 		return fmt.Errorf("No write since last change (use ! to override)")
+	}
+	// nvi ex_quit (ex/ex_quit.c:39): file_m2 || ex_ncheck.
+	if err := e.moreFilesCheck(c.force); err != nil {
+		return err
 	}
 	e.finishQuit() // close just this screen if others are displayed, else exit
 	return nil

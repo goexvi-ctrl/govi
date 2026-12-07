@@ -116,6 +116,13 @@ func (m *vimode) pendingState() bool {
 
 // key is the entry point for every keystroke while not on the colon line.
 func (m *vimode) key(e *Engine, ev KeyEvent) {
+	// A key arriving with no command in progress starts a new command: count
+	// it (nvi vi/vi.c:226 ++sp->ccnt; see moreFilesCheck). A '.' replay is
+	// part of the '.' command, already counted; a lone <escape> is no command
+	// (nvi v_cmd returns before the count).
+	if m.idle() && !m.replaying && ev.Key != KeyEscape {
+		e.scr.ccnt++
+	}
 	if !m.replaying {
 		if !m.inserting && m.pending == 0 && !m.awaitReg && m.idle() {
 			m.rec = m.rec[:0]
@@ -753,8 +760,9 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		m.doMotion(e, markLineMotion, c)
 	case 'Z':
 		switch c {
-		case 'Z': // ZZ: write if modified, then quit
-			if err := e.exExecute("x"); err != nil {
+		case 'Z': // ZZ: write if modified, then quit (nvi v_zexit)
+			def, _ := findCmd("xit")
+			if err := e.exXit(&exCmd{def: def, noBang: true}); err != nil {
 				e.scr.msg, e.scr.msgKind = err.Error(), MsgError
 			}
 		default:

@@ -1,0 +1,142 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Regression tests for the write/quit command family against nvi's rules
+// (ex/ex_write.c, ex/ex_quit.c, ex/ex_util.c ex_ncheck, vi/v_zexit.c,
+// common/exf.c file_init/file_write). NVI_OPERATIONS_DIVERGENCES.md
+// D107-D112, D234.
+
+// openArgsEngine starts an engine on an argument list of files in a fresh dir.
+func openArgsEngine(t *testing.T, files ...[2]string) (*Engine, []string) {
+	t.Helper()
+	dir := t.TempDir()
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, writeTemp(t, dir, f[0], f[1]))
+	}
+	e := New(&captureFrontend{}, Options{})
+	if err := e.OpenArgs(paths); err != nil {
+		t.Fatal(err)
+	}
+	e.Resize(10, 200)
+	return e, paths
+}
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func msgOf(e *Engine) string { m, _ := (view{e.scr}).Message(); return m }
+
+var abc = [][2]string{{"a.txt", "aaa\nbbb\n"}, {"b.txt", "B\n"}, {"c.txt", "C\n"}}
+
+// D107: :q, :x, :wq and ZZ refuse while files remain in the argument list; the
+// same quit issued as the very next command goes through.
+func TestQuitWithMoreFilesToEdit(t *testing.T) {
+	for _, quit := range []string{":q\r", ":x\r", ":wq\r", "ZZ"} {
+		e, _ := openArgsEngine(t, abc...)
+		drive(e, quit)
+		if e.ShouldQuit() {
+			t.Fatalf("%q with 2 files left quit at once", quit)
+		}
+		if got := msgOf(e); !strings.HasSuffix(got, "2 more files to edit") {
+			t.Fatalf("%q message = %q, want \"2 more files to edit\"", quit, got)
+		}
+		drive(e, quit)
+		if !e.ShouldQuit() {
+			t.Fatalf("second %q in succession should quit", quit)
+		}
+	}
+
+	// Any command in between re-arms the check (ex_ncheck's q_ccnt test).
+	e, _ := openArgsEngine(t, abc...)
+	drive(e, ":q\rj:q\r")
+	if e.ShouldQuit() {
+		t.Fatal(":q j :q should still refuse")
+	}
+	// ZZ counts as a quit for the succession rule.
+	drive(e, "ZZ")
+	if !e.ShouldQuit() {
+		t.Fatal(":q then ZZ in succession should quit")
+	}
+
+	// A forced quit never checks; neither does the last file of the list.
+	e, _ = openArgsEngine(t, abc...)
+	drive(e, ":q!\r")
+	if !e.ShouldQuit() {
+		t.Fatal(":q! should quit")
+	}
+	e, _ = openArgsEngine(t, abc...)
+	drive(e, ":n\r:n\r:q\r")
+	if !e.ShouldQuit() {
+		t.Fatal(":q on the last file should quit")
+	}
+}
+
+// D107: a modified buffer is written first, then the quit is refused, and both
+// messages show (nvi joins them on the message line).
+func TestWriteQuitMoreFilesWritesFirst(t *testing.T) {
+	for _, quit := range []string{":wq\r", ":x\r", "ZZ"} {
+		e, paths := openArgsEngine(t, abc...)
+		drive(e, "x"+quit)
+		if e.ShouldQuit() {
+			t.Fatalf("x%q quit with files left", quit)
+		}
+		if got := readFile(t, paths[0]); got != "aa\nbbb\n" {
+			t.Fatalf("x%q wrote %q", quit, got)
+		}
+		if got := msgOf(e); !strings.HasSuffix(got, ": 2 lines, 7 characters; 2 more files to edit") {
+			t.Fatalf("x%q message = %q", quit, got)
+		}
+	}
+}
+
+// D108: :wn on the last file writes the buffer, then reports there is no next
+// file; on an earlier file it writes and advances.
+func TestWriteNextOnLastFileWrites(t *testing.T) {
+	e, paths := openArgsEngine(t, [2]string{"a.txt", "aaa\n"})
+	drive(e, "x:wn\r")
+	if got := readFile(t, paths[0]); got != "aa\n" {
+		t.Fatalf(":wn on the last file wrote %q, want %q", got, "aa\n")
+	}
+	if got := msgOf(e); got != "a.txt: 1 lines, 3 characters; No more files to edit" {
+		t.Fatalf(":wn message = %q", got)
+	}
+	if e.scr.dirty() {
+		t.Fatal(":wn should leave the buffer clean after writing")
+	}
+
+	e, paths = openArgsEngine(t, abc...)
+	drive(e, "x:wn\r")
+	if got := readFile(t, paths[0]); got != "aa\nbbb\n" {
+		t.Fatalf(":wn wrote %q", got)
+	}
+	if e.scr.name != paths[1] {
+		t.Fatalf(":wn moved to %q, want %q", e.scr.name, paths[1])
+	}
+}
+
+// D107 in ex mode: each ex command counts, so "q" twice in a row quits.
+func TestExModeQuitWithMoreFilesToEdit(t *testing.T) {
+	e, _ := openArgsEngine(t, abc...)
+	drive(e, "Q")
+	drive(e, "q\r")
+	if e.ShouldQuit() {
+		t.Fatal("ex-mode q with 2 files left quit at once")
+	}
+	drive(e, "q\r")
+	if !e.ShouldQuit() {
+		t.Fatal("a second q in succession should quit")
+	}
+}

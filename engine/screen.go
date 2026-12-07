@@ -73,6 +73,13 @@ type screen struct {
 	altFile       string   // alternate file (^^ / #), the previously edited file
 	tagStack      []tagLoc // tag jump stack for ^T
 
+	// ccnt counts the commands run in this screen and qCcnt records its value
+	// at the last quit refused for "N more files to edit" (nvi sp->ccnt and
+	// sp->q_ccnt, ex/ex_util.c ex_ncheck): a quit issued as the very next
+	// command is allowed through. qArmed is false until a quit was refused.
+	ccnt, qCcnt uint64
+	qArmed      bool
+
 	// tagMatches holds the candidate locations of the most recent :tag or
 	// :cscope find that produced one or more results (nvi's head TAGQ);
 	// :tagnext/:tagprev step through them and tagMatchIdx is the current one.

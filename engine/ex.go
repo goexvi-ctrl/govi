@@ -23,6 +23,16 @@ type exCmd struct {
 	pipeRest     string // text after an unescaped '|' separator, run as the next command
 	autoprint    bool   // handler requests autoprint for this invocation (the
 	// range form of :!, nvi ex_bang setting E_AUTOPRINT dynamically)
+	noBang bool // run for vi's ZZ, which has no ! form (nvi v_zexit: no FS_POSSIBLE)
+}
+
+// overrideHint is the "; use ! to override" tail of nvi's write refusals,
+// left off when the command has no ! form (ZZ; common/exf.c FS_POSSIBLE).
+func (c *exCmd) overrideHint() string {
+	if c.noBang {
+		return ""
+	}
+	return "; use ! to override"
 }
 
 // exCmdDef describes one ex command: its full name, the minimum number of
@@ -133,6 +143,11 @@ func (e *Engine) runColon(line string) {
 }
 
 func (e *Engine) exExecute(line string) error {
+	// In ex mode every ex command counts as a command (nvi ex/ex.c:1345-1346;
+	// see moreFilesCheck). From vi the ':' key was already counted.
+	if e.scr.mode == ModeExText {
+		e.scr.ccnt++
+	}
 	c, err := e.parseEx(line)
 	if err != nil {
 		return err
