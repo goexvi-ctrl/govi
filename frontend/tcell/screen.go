@@ -47,6 +47,12 @@ type Frontend struct {
 	forceSync    bool // ^L/^R: next paint calls Sync() to recover a corrupted tty
 	lastPaintAt  time.Time
 	paintTimer   *time.Timer // reused by processEvents while a paint is pending
+
+	// frame is the screen being composed by paintNow, frameW x frameH cells,
+	// row-major. Every writer draws into it with setCell; present then hands
+	// each cell to tcell exactly once. See flushFrame.
+	frame          []frameCell
+	frameW, frameH int
 }
 
 // New returns a Frontend over the terminal. Call Attach with the engine, then
@@ -454,16 +460,19 @@ func (f *Frontend) Render(v engine.View, cs engine.ChangeSet) {
 	f.ensurePainted()
 }
 
-// paintNow performs a full-screen repaint. Phase 2 always clears and redraws;
-// ChangeSet incremental drawing is a later phase. With split screens it draws
-// each pane in its own row/column band, every pane carrying its own status line
-// (reverse video as a divider when split); the cursor goes in the active pane.
+// paintNow performs a full-screen repaint. It composes the whole screen into
+// the frame buffer (blank, then every pane, overlay and status line) and present
+// hands each cell to tcell once, so tcell's diff against what is on the
+// terminal sends only the cells that changed; ChangeSet incremental composing
+// is a later phase. With split screens it draws each pane in its own row/column
+// band, every pane carrying its own status line (reverse video as a divider
+// when split); the cursor goes in the active pane.
 func (f *Frontend) paintNow(v engine.View) {
 	if !f.inited || f.closed || f.suspended {
 		return // ex line mode (screen never started or suspended) or shut down
 	}
-	f.scr.Clear()
 	w, h := f.scr.Size()
+	f.beginFrame(w, h)
 
 	if v.Mode() == engine.ModeExText {
 		f.renderExMode(v, w, h)
@@ -485,11 +494,13 @@ func (f *Frontend) paintNow(v engine.View) {
 	f.present()
 }
 
-// present flushes the back buffer to the terminal. Normally Show() emits only
-// the cells that changed; after ^L/^R (forceSync) Sync() redraws every cell from
-// scratch, discarding tcell's model of the on-screen contents so output another
-// program wrote to the tty is overwritten.
+// present copies the composed frame into tcell's back buffer and flushes it to
+// the terminal. Normally Show() emits only the cells that changed; after ^L/^R
+// (forceSync) Sync() redraws every cell from scratch, discarding tcell's model
+// of the on-screen contents so output another program wrote to the tty is
+// overwritten.
 func (f *Frontend) present() {
+	f.flushFrame()
 	if f.forceSync {
 		f.scr.Sync()
 	} else {
@@ -539,10 +550,12 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 			}
 			for j := i; j < i+w && j < len(cells); j++ {
 				// Continuation cells (Rune == 0) belong to a preceding wide
-				// glyph; tcell draws the wide rune spanning both columns, so skip
-				// them but still advance the column.
-				if cells[j].Rune != 0 {
-					f.scr.SetContent(x, roff+row, cells[j].Rune, nil, styleFor(cells[j].Style))
+				// glyph; tcell draws the wide rune spanning both columns.
+				// Mark them so flushFrame leaves the glyph intact.
+				if cells[j].Rune == 0 {
+					f.setContinuation(x, roff+row)
+				} else {
+					f.setCell(x, roff+row, cells[j].Rune, styleFor(cells[j].Style))
 				}
 				x++
 			}
@@ -554,12 +567,12 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	}
 	// Tildes for map rows past the end of the buffer.
 	for ; row < mapRows; row++ {
-		f.scr.SetContent(coff, roff+row, '~', nil, tc.StyleDefault)
+		f.setCell(coff, roff+row, '~', tc.StyleDefault)
 	}
 	// Blank filler below a reduced z[count] map.
 	for ; row < rows; row++ {
 		for x := 0; x < cols; x++ {
-			f.scr.SetContent(coff+x, roff+row, ' ', nil, tc.StyleDefault)
+			f.setCell(coff+x, roff+row, ' ', tc.StyleDefault)
 		}
 	}
 
@@ -570,7 +583,7 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	// terminal edge and gets none.
 	if coff+cols < termW {
 		for r := roff; r < statusRow; r++ {
-			f.scr.SetContent(coff+cols, r, '|', nil, tc.StyleDefault)
+			f.setCell(coff+cols, r, '|', tc.StyleDefault)
 		}
 	}
 
@@ -621,7 +634,7 @@ func (f *Frontend) renderOutput(lines []string, prompt string, first bool, w, h 
 	// Clear the block rows, then draw divider / lines / prompt.
 	for r := top; r < h; r++ {
 		for x := 0; x < w; x++ {
-			f.scr.SetContent(x, r, ' ', nil, tc.StyleDefault)
+			f.setCell(x, r, ' ', tc.StyleDefault)
 		}
 	}
 	row := top
@@ -650,7 +663,7 @@ func (f *Frontend) drawText(s string, row, w int) {
 		if x >= w {
 			break
 		}
-		f.scr.SetContent(x, row, r, nil, tc.StyleDefault)
+		f.setCell(x, row, r, tc.StyleDefault)
 		x++
 	}
 }
@@ -666,14 +679,14 @@ func (f *Frontend) drawGutter(lno int64, coff, row, gutter int) {
 	pad := gutter - 1 - len(label)
 	x := coff
 	for i := 0; i < pad; i++ {
-		f.scr.SetContent(x, row, ' ', nil, tc.StyleDefault)
+		f.setCell(x, row, ' ', tc.StyleDefault)
 		x++
 	}
 	for _, r := range label {
-		f.scr.SetContent(x, row, r, nil, tc.StyleDefault)
+		f.setCell(x, row, r, tc.StyleDefault)
 		x++
 	}
-	f.scr.SetContent(x, row, ' ', nil, tc.StyleDefault)
+	f.setCell(x, row, ' ', tc.StyleDefault)
 }
 
 // drawStatus draws a screen's status/colon/message line at (coff, row), cols
@@ -693,7 +706,7 @@ func (f *Frontend) drawStatus(sv engine.ScreenView, coff, row, cols int, split b
 				st = st.Reverse(true)
 			}
 		}
-		f.scr.SetContent(coff+x, row, r, nil, st)
+		f.setCell(coff+x, row, r, st)
 	}
 }
 
