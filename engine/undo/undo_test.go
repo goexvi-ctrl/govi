@@ -177,3 +177,27 @@ func parseSeed(s string) [][]rune {
 	}
 	return out
 }
+
+// OnLine reports each line Undo/Redo inserts or deletes, in replay order, so
+// line-numbered state outside the log (other screens on the file) can follow.
+func TestOnLineHook(t *testing.T) {
+	store := buffer.NewMemFromLines([][]rune{rs("a"), rs("b"), rs("c")})
+	l := New(store)
+	l.Begin(Pos{Line: 1})
+	l.Delete(1)
+	l.Insert(2, rs("x"))
+	l.Set(1, rs("B"))
+	l.End(Pos{Line: 1})
+
+	var got []string
+	l.OnLine = func(lno, delta int64) { got = append(got, fmt.Sprintf("%d%+d", lno, delta)) }
+	l.Undo()
+	if want := "[2-1 1+1]"; fmt.Sprint(got) != want {
+		t.Fatalf("undo events = %v, want %s", got, want)
+	}
+	got = nil
+	l.Redo()
+	if want := "[1-1 2+1]"; fmt.Sprint(got) != want {
+		t.Fatalf("redo events = %v, want %s", got, want)
+	}
+}

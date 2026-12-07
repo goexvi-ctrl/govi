@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"govi/engine/buffer"
-	"govi/engine/mark"
-	"govi/engine/undo"
 )
 
 // Split-screen support. This mirrors nvi's multi-window subsystem (vi/vs_split.c,
@@ -34,11 +32,7 @@ func (e *Engine) setCur(i int) {
 // in later by splitHoriz; the buffer is filled in by the caller.
 func (e *Engine) newSiblingScreen() *screen {
 	parent := e.scr
-	store := buffer.NewMem()
 	ns := &screen{
-		store:         store,
-		log:           undo.New(store),
-		marks:         mark.New(),
 		regs:          parent.regs, // shared cut buffers (nvi WIN cutq)
 		maps:          parent.maps, // shared maps (nvi GS seq); struct of maps
 		opts:          parent.opts.clone(),
@@ -48,6 +42,7 @@ func (e *Engine) newSiblingScreen() *screen {
 		mode:          ModeCommand,
 		showModeLabel: "Command",
 	}
+	attachExf(ns, newExf(buffer.NewMem(), ""))
 	return ns
 }
 
@@ -341,9 +336,8 @@ func (e *Engine) discardCurrentScreen(toBackground bool) {
 
 	if toBackground {
 		e.bg = append(e.bg, s)
-	} else if s.file != nil {
-		s.file.Close()
-		s.file = nil
+	} else {
+		e.releaseExf(s) // closes the file unless another screen shows it
 	}
 	e.removeScreen(s)
 
@@ -364,6 +358,10 @@ func (e *Engine) discardCurrentScreen(toBackground bool) {
 	target.defScroll = 0
 	target.clampCursor()
 	target.scrollToCursor()
+	// The joined screen gets a fresh status line (nvi vs_join sets SC_STATUS),
+	// so it reports the current state -- e.g. a file left modified through a
+	// screen that shared it.
+	e.setStatusMsg(target)
 	for i, sc := range e.screens {
 		if sc == target {
 			e.setCur(i)
@@ -401,17 +399,23 @@ func (e *Engine) vsplitNewScreen(name string) error {
 // given split function, then sets both screens' transient status line.
 func (e *Engine) newScreenEdit(name string, split func(*Engine, *screen) error) error {
 	name = strings.TrimSpace(name)
-	if name == "" {
-		name = e.scr.name
-	}
 	parent := e.scr
 	ns := e.newSiblingScreen()
-	e.loadScreenFile(ns, name)
+	if name == "" && parent.name != "" && !parent.tempFile && !parent.comedit {
+		// No name: the new screen shares the current file, cursor and all
+		// (nvi ex_edit attach -> ex_N_edit copies sp->ep, lno and cno).
+		attachExf(ns, parent.exf)
+		ns.cursor = parent.cursor
+		ns.top = parent.cursor.Line // nvi vs_split: _HMAP(new)->lno = sp->lno
+	} else {
+		if name == "" {
+			name = parent.name
+		}
+		e.loadScreenFile(ns, name)
+	}
 	if err := split(e, ns); err != nil {
 		// Splitting failed (screen too small): drop the new screen and report.
-		if ns.file != nil {
-			ns.file.Close()
-		}
+		e.releaseExf(ns)
 		return err
 	}
 	// Both screens show the transient status line after the split (nvi sets
@@ -433,6 +437,12 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 		return // keep the empty buffer from newSiblingScreen
 	}
 	resolved := e.canonicalPath(name)
+	// A file already open in another screen is shared, not read again
+	// (common/exf.c file_init: same device and inode).
+	if x := e.findExf(s, resolved); x != nil {
+		attachExf(s, x)
+		return
+	}
 	store, fh, err := buffer.NewPagedFile(resolved)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -444,9 +454,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 		}
 		return
 	}
-	s.store = store
+	attachExf(s, newExf(store, name))
 	s.file = fh
-	s.log = undo.New(store)
-	s.dlReady = false
 	setOpenReadonly(s, resolved, true)
 }

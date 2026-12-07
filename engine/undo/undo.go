@@ -63,6 +63,18 @@ type Log struct {
 	// reaches must assume everything changed.
 	journal []Change
 	jbase   uint64
+
+	// OnLine, when set, is called for each line Undo or Redo inserts (delta
+	// +1) or deletes (delta -1) at lno, after the store changed, so a caller
+	// can keep line-numbered state elsewhere in step (nvi's undo goes through
+	// db_insert/db_delete, which update every screen on the file).
+	OnLine func(lno, delta int64)
+}
+
+func (l *Log) lineChanged(lno, delta int64) {
+	if l.OnLine != nil {
+		l.OnLine(lno, delta)
+	}
 }
 
 // ChangeKind classifies a journaled store mutation.
@@ -315,9 +327,11 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 		case recInsert:
 			l.store.Delete(r.lno)
 			l.note(LineDeleted, r.lno)
+			l.lineChanged(r.lno, -1)
 		case recDelete:
 			l.store.Insert(r.lno, r.before)
 			l.note(LineInserted, r.lno)
+			l.lineChanged(r.lno, 1)
 		}
 	}
 	l.redo = append(l.redo, cs)
@@ -357,9 +371,11 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 		case recInsert:
 			l.store.Insert(r.lno, r.after)
 			l.note(LineInserted, r.lno)
+			l.lineChanged(r.lno, 1)
 		case recDelete:
 			l.store.Delete(r.lno)
 			l.note(LineDeleted, r.lno)
+			l.lineChanged(r.lno, -1)
 		}
 	}
 	l.undo = append(l.undo, cs)

@@ -510,11 +510,14 @@ func (m *vimode) doUndoCommand(e *Engine, fromDot bool) {
 	}
 	var cur undo.Pos
 	var ok bool
+	// Lines the step inserts or deletes move the other screens on the file.
+	s.log.OnLine = s.linesChanged
 	if redo {
 		cur, ok = s.log.Redo()
 	} else {
 		cur, ok = s.log.Undo()
 	}
+	s.log.OnLine = nil
 	if !ok {
 		e.fe.Bell()
 		return // leave the direction unchanged at a history boundary
@@ -1051,6 +1054,8 @@ func (m *vimode) restoreLine(e *Engine) {
 	line := s.cursor.Line
 	var cur undo.Pos
 	undid := false
+	s.log.OnLine = s.linesChanged // see doUndoCommand
+	defer func() { s.log.OnLine = nil }()
 	for {
 		c, ok := s.log.UndoLineOnly(line)
 		if !ok {

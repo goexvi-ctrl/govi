@@ -765,7 +765,9 @@ func (e *Engine) exQuit(c *exCmd) error {
 	if err := e.tempExitWarning(c.force); err != nil {
 		return err
 	}
-	if e.scr.dirty() && !c.force {
+	// nvi file_m2: a modified file is no reason to refuse while another
+	// screen still shows it -- the changes stay reachable there.
+	if e.scr.dirty() && !c.force && !e.exfSurvivesQuit(e.scr) {
 		return fmt.Errorf("No write since last change (use ! to override)")
 	}
 	// nvi ex_quit (ex/ex_quit.c:39): file_m2 || ex_ncheck.

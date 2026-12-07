@@ -185,7 +185,8 @@ func (e *Engine) exEdit(c *exCmd) error {
 			return fmt.Errorf("No current filename")
 		}
 	}
-	if e.scr.dirty() && !c.force {
+	// nvi file_m2: no error while another screen shows the modified file.
+	if e.scr.dirty() && !c.force && !e.exfShared(e.scr) {
 		return fmt.Errorf("No write since last change (use :e! to override)")
 	}
 	// Re-editing the current file (":e!" to discard changes) restores the cursor
@@ -234,6 +235,9 @@ func (e *Engine) checkModified(force bool, msg string) error {
 	}
 	if e.scr.opts.Bool("autowrite") && !e.scr.opts.Bool("readonly") {
 		return e.Save("")
+	}
+	if e.exfShared(e.scr) {
+		return nil // nvi file_m1: ep->refcnt > 1, the changes stay reachable
 	}
 	return fmt.Errorf("%s", msg)
 }

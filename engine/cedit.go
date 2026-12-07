@@ -91,8 +91,9 @@ func (e *Engine) ceditOpen() {
 	e.ceditHistoryInit()
 	parent := e.scr
 	ns := e.newSiblingScreen()
-	ns.store = e.cclStore
-	ns.log = e.cclLog
+	// The window shows the history buffer: its own file state over the
+	// shared history store and log (the fresh sibling file is dropped).
+	attachExf(ns, &exf{store: e.cclStore, log: e.cclLog, marks: ns.marks})
 	ns.comedit = true
 	last := e.cclStore.Lines()
 	if last < 1 {

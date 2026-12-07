@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"govi/engine/buffer"
-	"govi/engine/mark"
 	"govi/engine/register"
 	"govi/engine/undo"
 )
@@ -158,11 +157,7 @@ func New(fe Frontend, _ Options) *Engine {
 // at New.
 func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 	e.scr = &screen{
-		store:         store,
-		log:           undo.New(store),
-		marks:         mark.New(),
 		regs:          register.New(),
-		name:          name,
 		cursor:        Pos{Line: 1, Col: 0},
 		top:           1,
 		mode:          ModeCommand,
@@ -170,6 +165,7 @@ func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 		opts:          defaultOptions(),
 		maps:          newMapTable(),
 	}
+	attachExf(e.scr, newExf(store, name))
 	e.screens = []*screen{e.scr}
 	e.cur = 0
 	e.vi = newVimode()
@@ -178,24 +174,24 @@ func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 // replaceBuffer swaps the file being edited while preserving editor-global
 // state (options, maps, registers) and geometry, as vi does across :e / :n.
 func (e *Engine) replaceBuffer(store buffer.LineStore, name string) {
+	e.switchExf(newExf(store, name)) // fresh undo log and marks
+}
+
+// switchExf makes the active screen show file x: a freshly read one, or one
+// already open in another screen (nvi file_init sharing an EXF).
+func (e *Engine) switchExf(x *exf) {
 	e.removeRecovery() // discard the previous file's recovery state
 	s := e.scr
-	if s.file != nil {
-		s.file.Close()
-		s.file = nil
+	if s.exf != x {
+		// The screen leaves its file; the old file (and its handle) lives on
+		// if another screen still shows it (nvi file_end with refcnt > 1).
+		e.releaseExf(s)
+		attachExf(s, x) // drops the display memo
 	}
-	s.store = store
-	s.log = undo.New(store)
-	s.dlReady = false // new buffer + fresh log (gen restarts at 0): drop the memo
-	s.marks = mark.New()
-	s.name = name
-	s.nameChanged = false
-	s.tempFile = false
 	s.cursor = Pos{Line: 1, Col: 0}
 	s.top = 1
 	s.mode = ModeCommand
 	s.showModeLabel = "Command"
-	s.modified = false
 	s.colon = nil
 	// Keep the vi state machine across the file switch. nvi's :n reuses the
 	// same screen and only swaps the underlying file, so the vi-private state
@@ -220,6 +216,13 @@ func (e *Engine) Open(path string) error {
 	// Remember the file we are leaving as the alternate file.
 	if e.scr != nil && e.scr.name != "" && e.scr.name != name {
 		e.scr.altFile = e.scr.name
+	}
+	// A file already open in another screen is shared, not read again
+	// (common/exf.c file_init: same device and inode -> postinit).
+	if x := e.findExf(e.scr, resolved); x != nil {
+		e.switchExf(x)
+		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
+		return nil
 	}
 	store, fh, err := buffer.NewPagedFile(resolved)
 	if err != nil {

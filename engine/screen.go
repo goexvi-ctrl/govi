@@ -1,10 +1,6 @@
 package engine
 
 import (
-	"os"
-
-	"govi/engine/buffer"
-	"govi/engine/mark"
 	"govi/engine/register"
 	"govi/engine/undo"
 )
@@ -14,10 +10,13 @@ import (
 // nvi's SCR (common/screen.h). One Engine drives one screen in Phase 2; split
 // screens and multiple buffers arrive in later phases.
 type screen struct {
-	store buffer.LineStore
-	log   *undo.Log
-	marks *mark.Set
-	regs  *register.Set
+	// exf is the file this screen shows: text, undo log, marks, name and
+	// modified state, shared with any other screen on the same file (nvi
+	// sp->ep). Its fields are promoted, so s.store, s.log, s.marks, s.name,
+	// s.modified, s.file, ... refer to the shared file.
+	*exf
+
+	regs *register.Set
 
 	// dlCache memoizes DisplayLines so a redraw need not recompute every
 	// visible row on each input event (a cursor-only move changes no content).
@@ -39,11 +38,6 @@ type screen struct {
 	// cursorVisibleFast.
 	vis visMemo
 
-	name        string // file path, or "" for an unnamed buffer
-	modified    bool
-	nameChanged bool // :f renamed the buffer; cleared on write (nvi FR_NAMECHANGE)
-	tempFile    bool // backed by a throwaway temp file (govi -g, no file); discarded on exit
-
 	cursor     Pos   // 1-based line, 0-based rune column
 	top        int64 // first buffer line shown (1-based)
 	rows       int   // full text rows (nvi t_maxrows); the status row sits just below
@@ -59,10 +53,6 @@ type screen struct {
 	// (unsplit) screen roff and coff are 0.
 	roff int
 	coff int
-
-	// file is the paged-file handle backing this screen's buffer, if any (nvi's
-	// per-screen EXF). nil for an in-memory buffer.
-	file *os.File
 
 	// Per-screen file-list and navigation state (nvi keeps argv/cargv, the
 	// alternate name, and the tag stack in each SCR). A new split screen starts
@@ -284,18 +274,21 @@ func (s *screen) insertLine(lno int64, runes []rune) {
 	s.log.Insert(lno, runes)
 	s.marks.LinesInserted(lno, 1)
 	s.gMarksInserted(lno)
+	s.linesChanged(lno, 1)
 }
 
 func (s *screen) appendLine(lno int64, runes []rune) {
 	s.log.Append(lno, runes)
 	s.marks.LinesInserted(lno+1, 1)
 	s.gMarksInserted(lno + 1)
+	s.linesChanged(lno+1, 1)
 }
 
 func (s *screen) deleteLine(lno int64) {
 	s.log.Delete(lno)
 	s.marks.LinesDeleted(lno, 1)
 	s.gMarksDeleted(lno)
+	s.linesChanged(lno, -1)
 }
 
 // gMarksInserted/gMarksDeleted mirror mark.Set's line fixups for the transient
