@@ -601,10 +601,12 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		s.gLastEdit = target
 		// nvi makes each matched line current before running the body
 		// (ex.c:2151 sp->lno = rp->start), so a body that fails leaves the
-		// cursor on the line it failed on.
+		// cursor on the line it failed on. The body runs as written: an
+		// address-less command defaults to the current line, and one with an
+		// address uses it (":g/x/1d" deletes line 1, not line "<n>1").
 		s.cursor.Line = target
 		s.clampCursor()
-		if err := e.exExecute(fmt.Sprintf("%d%s", target, cmd)); err != nil {
+		if err := e.exExecute(cmd); err != nil {
 			return err
 		}
 	}

@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -359,6 +361,41 @@ func TestExGlobalNestedIsError(t *testing.T) {
 		}
 		if got := bufText(e); got != "three\nfive" {
 			t.Errorf("%s: following :g/o/d left %q", c.cmd, got)
+		}
+	}
+}
+
+// A :g body with its own address uses that address; only an address-less body
+// defaults to the matched line (nvi ex.c sets sp->lno and runs the body as
+// written). govi used to prefix the matched line number to the body, so on
+// line 2 ":g/x/1d" ran "21d" and deleted line 21.
+func TestExGlobalBodyAddress(t *testing.T) {
+	var b strings.Builder
+	for i := 1; i <= 30; i++ {
+		if i == 2 || i == 5 {
+			fmt.Fprintf(&b, "%d x\n", i)
+		} else {
+			fmt.Fprintf(&b, "%d\n", i)
+		}
+	}
+	cases := []struct{ cmd, first3 string }{
+		{"g/x/1d", "3\n4\n5 x"},      // line 1, then the new line 1 ("2 x")
+		{"g/x/$d", "1\n2 x\n3"},      // the last line, twice
+		{"g/x/.,+1j", "1\n2 x 3\n4"}, // address-less forms still use the match
+		{"g/x/d", "1\n3\n4"},
+	}
+	for _, c := range cases {
+		e, _, _ := newTestEngine(t, b.String())
+		if err := e.exExecute(c.cmd); err != nil {
+			t.Errorf("%s: %v", c.cmd, err)
+			continue
+		}
+		got := bufText(e)
+		if lines := strings.SplitN(got, "\n", 4); strings.Join(lines[:3], "\n") != c.first3 {
+			t.Errorf("%s: buffer starts %q, want %q", c.cmd, strings.Join(lines[:3], "\n"), c.first3)
+		}
+		if c.cmd == "g/x/1d" && !strings.Contains(got, "\n21\n") {
+			t.Errorf("%s: line 21 was deleted", c.cmd)
 		}
 	}
 }
