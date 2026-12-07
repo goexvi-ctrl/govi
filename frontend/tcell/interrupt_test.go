@@ -5,8 +5,6 @@ import (
 	"time"
 
 	tc "github.com/gdamore/tcell/v2"
-
-	"govi/engine"
 )
 
 func TestIsInterruptEvent(t *testing.T) {
@@ -32,11 +30,11 @@ func TestForwardInterruptsOutOfBand(t *testing.T) {
 		t.Fatal(err)
 	}
 	sim.SetSize(40, 10)
-	eng := engine.New(fe, engine.Options{})
+	eng := newTestEngine(t, fe)
 	fe.Attach(eng)
 
 	raw := make(chan tc.Event)
-	out := make(chan tc.Event) // deliberately never read: main loop is "busy"
+	out := make(chan []tc.Event) // deliberately never read: main loop is "busy"
 	go fe.forwardInterrupts(raw, out)
 
 	// A normal key first (it will queue, since out is not drained), then ^C.
@@ -67,10 +65,10 @@ func TestForwardInterruptsClosesOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fe.Attach(engine.New(fe, engine.Options{}))
+	fe.Attach(newTestEngine(t, fe))
 
 	raw := make(chan tc.Event)
-	out := make(chan tc.Event, 4)
+	out := make(chan []tc.Event, 4)
 	done := make(chan struct{})
 	go func() { fe.forwardInterrupts(raw, out); close(done) }()
 	close(raw)
@@ -79,6 +77,70 @@ func TestForwardInterruptsClosesOut(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("forwardInterrupts did not return after raw closed")
 	}
+	if _, ok := <-out; ok {
+		t.Fatal("out not closed after raw closed")
+	}
+}
+
+// TestForwardInterruptsBatches: events that queue while the main loop is busy
+// are handed over together, in order, in one send.
+func TestForwardInterruptsBatches(t *testing.T) {
+	sim := tc.NewSimulationScreen("")
+	fe, err := NewWithScreen(sim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng := newTestEngine(t, fe)
+	fe.Attach(eng)
+
+	raw := make(chan tc.Event) // unbuffered: each send returns once the forwarder has the event
+	out := make(chan []tc.Event)
+	go fe.forwardInterrupts(raw, out)
+
+	const n = 100
+	for i := 0; i < n; i++ {
+		raw <- tc.NewEventKey(tc.KeyRune, rune('a'+i%26), 0)
+	}
+	raw <- tc.NewEventKey(tc.KeyCtrlC, 0, tc.ModCtrl)
+	// The forwarder records the ^C just after receiving it.
+	deadline := time.Now().Add(2 * time.Second)
+	for !eng.Interrupted() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !eng.Interrupted() {
+		t.Fatal("^C behind a queued burst did not set the interrupt flag")
+	}
+
+	var got []tc.Event
+	select {
+	case b := <-out:
+		got = b
+	case <-time.After(2 * time.Second):
+		t.Fatal("no batch delivered")
+	}
+	if len(got) != n+1 {
+		t.Fatalf("first batch has %d events, want all %d queued while the main loop was busy", len(got), n+1)
+	}
+	for i := 0; i < n; i++ {
+		k, ok := got[i].(*tc.EventKey)
+		if !ok || k.Rune() != rune('a'+i%26) {
+			t.Fatalf("event %d = %v, want %q (order lost)", i, got[i], rune('a'+i%26))
+		}
+	}
+	if !isInterruptEvent(got[n]) {
+		t.Fatalf("last event = %v, want the ^C", got[n])
+	}
+
+	// A later key arrives in a fresh batch; the delivered one is not reused.
+	raw <- tc.NewEventKey(tc.KeyRune, 'z', 0)
+	b := <-out
+	if len(b) != 1 || b[0].(*tc.EventKey).Rune() != 'z' {
+		t.Fatalf("second batch = %v, want just 'z'", b)
+	}
+	if k := got[0].(*tc.EventKey); k.Rune() != 'a' {
+		t.Fatalf("first batch was overwritten: got[0] = %q", k.Rune())
+	}
+	close(raw)
 	if _, ok := <-out; ok {
 		t.Fatal("out not closed after raw closed")
 	}

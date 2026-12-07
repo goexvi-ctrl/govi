@@ -8,12 +8,10 @@ import (
 	"govi/engine"
 )
 
-// During fast input (paste or autorepeat) coalesce repaints in processEvents on
-// the main goroutine. Semantic handling stays per-key. The refresh option sets
-// the minimum interval between paints during a burst; refresh=0 repaints after
-// every event.
-const burstRelayWait = 3 * time.Millisecond
-
+// minRenderPeriod returns the refresh option: the minimum interval between
+// paints during a burst. During fast input (paste or autorepeat)
+// processEvents coalesces repaints on the main goroutine; semantic handling
+// stays per-key. refresh=0 repaints after every event.
 func (f *Frontend) minRenderPeriod() time.Duration {
 	if f.eng == nil {
 		return engine.DefaultRefresh()
@@ -63,10 +61,22 @@ func (f *Frontend) ensurePainted() {
 	f.markPainted()
 }
 
-// processEvents handles one or more tcell events from a burst. Repaints are
-// driven here (not from background timers) so tcell stays on one goroutine.
-// closed is true when the events channel has shut down.
-func (f *Frontend) processEvents(events <-chan tc.Event, first tc.Event) (closed bool) {
+// processEvents handles a burst of input. first is a batch of events taken
+// from events; further batches already queued, or arriving while a paint is
+// pending, are handled in the same burst. Repaints are driven here (not from
+// background timers) so tcell stays on one goroutine. closed is true when the
+// events channel has shut down.
+//
+// Throttling: the first event after a pause paints at once. After that a paint
+// is due when refresh has elapsed since the last one; until then the screen is
+// only marked pending, and processEvents waits for the next batch or the rest
+// of the interval, whichever comes first. The due check runs between the
+// events of a batch, so a long paste delivered as one batch still repaints at
+// the refresh rate. Urgent changes (mode, message, ex output; see
+// renderUrgent) paint at once. refresh=0 paints after every event. The burst
+// ends when no paint is pending and no batch is queued, so nothing is left
+// unpainted.
+func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (closed bool) {
 	if first == nil {
 		return true
 	}
@@ -81,68 +91,59 @@ func (f *Frontend) processEvents(events <-chan tc.Event, first tc.Event) (closed
 
 	period := f.minRenderPeriod()
 
-	handle := func(ev tc.Event) {
-		f.handleEvent(ev)
-		f.paintPending = true
+	handle := func(batch []tc.Event) {
+		for _, ev := range batch {
+			f.handleEvent(ev)
+			f.paintPending = true
+			if f.paintUrgent || f.paintDue(period) {
+				f.ensurePainted()
+			}
+		}
 	}
 
 	handle(first)
-
 	for {
-		if f.paintPending && (f.paintUrgent || f.paintDue(period)) {
-			f.ensurePainted()
-		}
-
-		if f.paintPending && period > 0 && !f.scr.HasPendingEvent() {
+		if !f.paintPending {
+			// Screen is current: continue with a batch that is already
+			// queued, otherwise the burst is over.
 			select {
-			case ev := <-events:
-				if ev == nil {
+			case b := <-events:
+				if b == nil {
 					return true
 				}
-				handle(ev)
+				handle(b)
 				continue
 			default:
-				f.ensurePainted()
 				return false
 			}
 		}
-
-		if f.paintPending && period > 0 {
-			wait := f.paintWait(period)
-			select {
-			case ev := <-events:
-				if ev == nil {
-					return true
-				}
-				handle(ev)
-				continue
-			case <-time.After(wait):
-				continue
-			}
+		wait := f.paintWait(period)
+		if wait <= 0 {
+			f.ensurePainted()
+			continue
 		}
-
+		t := f.burstTimer(wait)
 		select {
-		case ev := <-events:
-			if ev == nil {
+		case b := <-events:
+			t.Stop()
+			if b == nil {
 				return true
 			}
-			handle(ev)
-		default:
-			if f.scr.HasPendingEvent() {
-				select {
-				case ev := <-events:
-					if ev == nil {
-						return true
-					}
-					handle(ev)
-				case <-time.After(burstRelayWait):
-					if !f.scr.HasPendingEvent() {
-						return false
-					}
-				}
-				continue
-			}
-			return false
+			handle(b)
+		case <-t.C:
+			f.ensurePainted()
 		}
 	}
+}
+
+// burstTimer returns the frontend's reusable paint timer, reset to fire after
+// d. Since Go 1.23 Reset and Stop leave no stale tick in the channel, so a
+// timer stopped early (an event arrived first) is safe to reuse.
+func (f *Frontend) burstTimer(d time.Duration) *time.Timer {
+	if f.paintTimer == nil {
+		f.paintTimer = time.NewTimer(d)
+	} else {
+		f.paintTimer.Reset(d)
+	}
+	return f.paintTimer
 }

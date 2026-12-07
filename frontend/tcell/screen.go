@@ -46,6 +46,7 @@ type Frontend struct {
 	paintUrgent  bool // mode/message/overlay: paint immediately mid-burst
 	forceSync    bool // ^L/^R: next paint calls Sync() to recover a corrupted tty
 	lastPaintAt  time.Time
+	paintTimer   *time.Timer // reused by processEvents while a paint is pending
 }
 
 // New returns a Frontend over the terminal. Call Attach with the engine, then
@@ -150,9 +151,9 @@ func (f *Frontend) Run() {
 // runVisual is the full-screen event loop. It returns true when the host should
 // exit immediately (fatal signal).
 func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
-	events := make(chan tc.Event)
+	events := make(chan []tc.Event)
 	quit := make(chan struct{})
-	raw := make(chan tc.Event)
+	raw := make(chan tc.Event, rawEventBuffer)
 	go f.scr.ChannelEvents(raw, quit)
 	go f.forwardInterrupts(raw, events)
 	defer func() {
@@ -179,8 +180,8 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 		// processEvents drains input bursts without selecting on sigCh; signals
 		// wait until the burst ends (bursts are short in practice).
 		select {
-		case ev := <-events:
-			if f.processEvents(events, ev) {
+		case batch := <-events:
+			if f.processEvents(events, batch) {
 				return false // events channel closed
 			}
 		case sig := <-sigCh:
@@ -287,14 +288,21 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	}
 }
 
+// rawEventBuffer is the capacity of the channel tcell's ChannelEvents fills, so
+// a burst of input (a paste) can queue without a goroutine handoff per key.
+const rawEventBuffer = 1024
+
 // forwardInterrupts relays polled tcell events from raw to the main loop's
 // channel, but first records the user's ^C out of band via eng.Interrupt(). It
 // runs on its own goroutine and, once anything is queued, never blocks solely on
 // the outgoing channel: it keeps draining raw via select even while the main
 // goroutine is stuck inside a long Engine.Input. That way a ^C is seen -- and
 // the interrupt flag set -- immediately, even if typed-ahead events sit in front
-// of it. It closes out when raw closes so the main loop still detects shutdown.
-func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- tc.Event) {
+// of it. Everything queued is handed over as one batch per send (never empty;
+// the receiver owns the slice), so a paste costs one handoff per batch rather
+// than one per key. It closes out when raw closes so the main loop still
+// detects shutdown.
+func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event) {
 	var queue []tc.Event
 	note := func(ev tc.Event) {
 		if isInterruptEvent(ev) {
@@ -310,11 +318,24 @@ func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- tc.Event) {
 				return
 			}
 			note(ev)
-			continue
+		}
+		// Take whatever else is already buffered before offering the batch.
+	drain:
+		for {
+			select {
+			case ev, ok := <-raw:
+				if !ok {
+					close(out) // shutdown: drop any tail, the main loop is exiting
+					return
+				}
+				note(ev)
+			default:
+				break drain
+			}
 		}
 		select {
-		case out <- queue[0]:
-			queue = queue[1:]
+		case out <- queue:
+			queue = nil // the receiver owns the sent slice
 		case ev, ok := <-raw:
 			if !ok {
 				close(out) // shutdown: drop any tail, the main loop is exiting
