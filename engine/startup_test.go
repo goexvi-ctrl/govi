@@ -3,8 +3,10 @@
 package engine
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -141,6 +143,127 @@ func TestExSource(t *testing.T) {
 	}
 	if !e.scr.opts.Bool("autoindent") {
 		t.Fatal("source should run set ai")
+	}
+}
+
+// sourceEngine opens main.txt (text) in a fresh dir that is also the engine's
+// cwd and $HOME, and writes s.ex there holding src.
+func sourceEngine(t *testing.T, text, src string) *Engine {
+	t.Helper()
+	e, _, path := newTestEngine(t, text)
+	dir := filepath.Dir(path)
+	if err := os.WriteFile(filepath.Join(dir, "s.ex"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", dir)
+	e.cwd = dir
+	return e
+}
+
+// TestExSourceStopsAtError covers D127: the first failing line of a sourced
+// file ends it (nvi ex_run_str + ex.c:1596 discarding pending commands), the
+// error names the file and line, and the rest of the command line after the
+// :so is discarded too.
+func TestExSourceStopsAtError(t *testing.T) {
+	const text = "one\ntwo\nthree\nfour\n"
+	e := sourceEngine(t, text, "set nu\nbogus\n3d\n")
+	err := e.exExecute("so s.ex|1d")
+	if err == nil || err.Error() != "s.ex, 2: The bogus command is unknown" {
+		t.Fatalf("err = %v", err)
+	}
+	var se *SourceError
+	if !errors.As(err, &se) {
+		t.Errorf("err %T is not a *SourceError", err)
+	}
+	if !e.scr.opts.Bool("number") {
+		t.Error("line 1 (set nu) should have run")
+	}
+	if got := bufText(e); got != "one\ntwo\nthree\nfour" {
+		t.Errorf("buffer = %q; neither 3d nor the |1d should have run", got)
+	}
+
+	// Success runs the rest of the command line.
+	e = sourceEngine(t, text, "3d\n")
+	if err := e.exExecute("so s.ex|1d"); err != nil {
+		t.Fatal(err)
+	}
+	if got := bufText(e); got != "two\nfour" {
+		t.Errorf("buffer = %q, want two/four", got)
+	}
+}
+
+// TestExSourceRecursion covers D126: a file that sources itself ends at the
+// first error instead of hanging, and an endless self-source stops at the
+// nesting bound instead of overflowing the stack. The error is reported at the
+// innermost file and line, once.
+func TestExSourceRecursion(t *testing.T) {
+	e := sourceEngine(t, "one\ntwo\n", "2d\nso s.ex\n")
+	err := e.exExecute("so s.ex")
+	if err == nil || !strings.HasPrefix(err.Error(), "s.ex, 1: ") || strings.Count(err.Error(), "s.ex,") != 1 {
+		t.Fatalf("err = %v, want one s.ex, 1: error", err)
+	}
+	if got := bufText(e); got != "one" {
+		t.Errorf("buffer = %q, want one", got)
+	}
+	if e.sourcing != 0 {
+		t.Errorf("sourcing depth %d after return", e.sourcing)
+	}
+
+	e = sourceEngine(t, "one\n", "so s.ex\n")
+	err = e.exExecute("so s.ex")
+	if err == nil || err.Error() != "s.ex, 1: s.ex: too many nested source commands" {
+		t.Fatalf("endless self-source: err = %v", err)
+	}
+}
+
+// TestExSourceArgs covers D127's argument handling (nvi ex_cmd.c:331 "f1r"):
+// no address, one file name, and %/~ expansion.
+func TestExSourceArgs(t *testing.T) {
+	const text = "one\ntwo\nthree\n"
+	const usage = "Usage: so[urce] file"
+	e := sourceEngine(t, text, "3d\n")
+	for _, cmd := range []string{"1so s.ex", "so", "%so s.ex"} {
+		if err := e.exExecute(cmd); err == nil || err.Error() != usage {
+			t.Errorf("%s: err = %v, want %q", cmd, err, usage)
+		}
+	}
+	if err := e.exExecute("so nofile"); err == nil || err.Error() != "nofile: No such file or directory" {
+		t.Errorf("so nofile: err = %v", err)
+	}
+	if got := bufText(e); got != "one\ntwo\nthree" {
+		t.Fatalf("buffer changed to %q", got)
+	}
+	if err := e.exExecute("so ~/s.ex"); err != nil {
+		t.Fatalf("so ~/s.ex: %v", err)
+	}
+	if got := bufText(e); got != "one\ntwo" {
+		t.Errorf("so ~/s.ex: buffer = %q", got)
+	}
+	// % is the current file: main.txt's first line is not a command.
+	err := e.exExecute("so %")
+	if err == nil || !strings.HasSuffix(err.Error(), ", 1: The one command is unknown") {
+		t.Errorf("so %%: err = %v", err)
+	}
+}
+
+// TestExSourceOutput: :p output of a sourced file is shown (it is no longer
+// swallowed like startup-file output), and in ex mode a bare address line only
+// moves the cursor (nvi E_NOPRDEF, ex_init.c:284 / ex.c:1301).
+func TestExSourceOutput(t *testing.T) {
+	e := sourceEngine(t, "one\ntwo\nthree\n", "p\n2p\n")
+	if err := e.exExecute("so s.ex"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.scr.pendingOutput, "|"); got != "one|two" {
+		t.Errorf("vi overlay = %q, want one|two", got)
+	}
+
+	e = sourceEngine(t, "one\ntwo\nthree\n", "3\n1p\n")
+	e.EnterEx()
+	e.TakeMessage() // drain the file-load message
+	out := e.ExFeedLine("so s.ex")
+	if got := strings.Join(out, "|"); got != "one" {
+		t.Errorf("ex output = %q, want only one", got)
 	}
 }
 

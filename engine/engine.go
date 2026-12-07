@@ -116,6 +116,7 @@ type Engine struct {
 
 	startup   bool // true while reading EXINIT / exrc startup information
 	inGlobal  bool // a :g/:v body is running (nvi SC_EX_GLOBAL)
+	sourcing  int  // nesting depth of running :source commands
 	launchCtx LaunchContext
 	cwd       string // per-instance working directory (:cd, relative :read/:write)
 

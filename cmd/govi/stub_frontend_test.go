@@ -213,6 +213,24 @@ func TestRun_exBatchAbortsOnError(t *testing.T) {
 	}
 }
 
+// TestRun_exBatchSourceError: a failure inside a :source'd file is reported
+// at that file's line ("s.ex, 2: ..."), not as "script, N:", and aborts.
+func TestRun_exBatchSourceError(t *testing.T) {
+	file := writeFixture(t, "a\nb\nc\n")
+	src := filepath.Join(filepath.Dir(file), "s.ex")
+	if err := os.WriteFile(src, []byte("1d\nbogus\n1d\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false,
+		"so "+src+"\n%p\n")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	if want := src + ", 2: The bogus command is unknown\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}
+
 // TestRun_scriptedStdinImpliesBatch checks nvi's G_SCRIPTED rule: in ex mode a
 // redirected stdin batches even without -s.
 func TestRun_scriptedStdinImpliesBatch(t *testing.T) {

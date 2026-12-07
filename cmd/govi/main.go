@@ -15,6 +15,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -312,7 +313,14 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 			fmt.Fprintln(stdout, o)
 		}
 		if err != nil {
-			fmt.Fprintf(stdout, "script, %d: %v\n", lineno, err)
+			// A failure inside a :source'd file is reported at that file's
+			// line, not the script's (nvi msgq uses the innermost if_name).
+			var se *engine.SourceError
+			if errors.As(err, &se) {
+				fmt.Fprintln(stdout, err)
+			} else {
+				fmt.Fprintf(stdout, "script, %d: %v\n", lineno, err)
+			}
 			return 1
 		}
 	}
