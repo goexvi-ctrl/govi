@@ -45,7 +45,7 @@ func setup(t *testing.T, content string, w, h int) (*engine.Engine, tc.Simulatio
 		t.Fatal(err)
 	}
 	sim.SetSize(w, h)
-	eng := engine.New(fe, engine.Options{})
+	eng := newTestEngine(t, fe)
 	fe.Attach(eng)
 	if err := eng.Open(path); err != nil {
 		t.Fatal(err)
@@ -222,7 +222,7 @@ func TestSplitGridMatchesTcell(t *testing.T) {
 				t.Fatal(err)
 			}
 			sim.SetSize(w, h)
-			eng := engine.New(fe, engine.Options{})
+			eng := newTestEngine(t, fe)
 			fe.Attach(eng)
 			if err := eng.Open(a); err != nil {
 				t.Fatal(err)
@@ -300,7 +300,7 @@ func TestRedrawForcesSync(t *testing.T) {
 		t.Fatal(err)
 	}
 	sim.SetSize(20, 6)
-	eng := engine.New(fe, engine.Options{})
+	eng := newTestEngine(t, fe)
 	fe.Attach(eng)
 	if err := eng.Open(path); err != nil {
 		t.Fatal(err)
@@ -330,4 +330,17 @@ func TestRedrawForcesSync(t *testing.T) {
 			t.Fatalf("key after ^%c still called Sync()", 'A'+(r-'a'))
 		}
 	}
+}
+
+// newTestEngine builds an engine for fe whose recovery files go to a per-test
+// temp dir. recdir otherwise defaults to /var/tmp/vi.recover (the engine reads
+// GOTERM_ORACLE_PRESERVE once, at package init), and a test that edits a file
+// and never quits would leave a recover.* file there.
+func newTestEngine(t *testing.T, fe engine.Frontend) *engine.Engine {
+	t.Helper()
+	eng := engine.New(fe, engine.Options{})
+	if err := eng.RunEx("set recdir=" + t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	return eng
 }
