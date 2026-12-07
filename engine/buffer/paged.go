@@ -16,7 +16,20 @@ import (
 // This is the large-file counterpart to Mem and replaces nvi's recno DB paging.
 type Paged struct {
 	orig *original
-	add  [][]rune // append-only; span indices into this stay valid forever
+	// add holds every line written by Set/Insert. It only grows, so span
+	// indices into it stay valid forever. Each index is referenced by at most
+	// one span: addSpan makes a fresh single-line span per stored line, split
+	// never divides a single-line span, and nothing copies a span. So when a
+	// line comes from add, its slot is private to that line, and Set may point
+	// the slot at a new slice (and Delete may clear it) without affecting any
+	// other line. The slices themselves are never modified in place, so a
+	// slice handed out by Set/Insert/View stays valid and unchanged.
+	//
+	// A slot's slice may have spare capacity (Extend grows lines in place).
+	// The slot is the only full-capacity reference to it: Set/Insert return
+	// exact-size copies and View/Extend clip what they hand out, so the runes
+	// past a slot's length have never been visible outside the store.
+	add  [][]rune
 	root *node
 }
 
@@ -153,9 +166,9 @@ func newPaged(src sourceAt) *Paged {
 }
 
 // addSpan appends a copy of line to the add buffer and returns a single-line
-// span referring to it along with the stored copy. The add buffer is
-// append-only and never mutated, so the returned slice is safe to retain
-// read-only (the undo log keeps it as the record's after-image).
+// span referring to it along with the stored copy. Stored slices are never
+// mutated, so the returned slice is safe to retain read-only (the undo log
+// keeps it as the record's after-image).
 func (p *Paged) addSpan(line []rune) (span, []rune) {
 	c := cloneRunes(line)
 	p.add = append(p.add, c)
@@ -175,15 +188,67 @@ func (p *Paged) Get(lno int64) ([]rune, error) {
 	return p.orig.line(sp.start + off)
 }
 
+// View returns the stored line without copying it (see LineStore.View). An
+// edited line is the add buffer's own slice; an unedited one is the original's
+// cached decode, which is likewise never modified.
+func (p *Paged) View(lno int64) ([]rune, error) {
+	if lno < 1 || lno > p.Lines() {
+		return nil, ErrNoSuchLine
+	}
+	sp, off := locate(p.root, lno-1)
+	if sp.fromAdd {
+		return clip(p.add[sp.start+off]), nil
+	}
+	r, err := p.orig.view(sp.start + off)
+	return clip(r), err
+}
+
+// Set replaces line lno. A line that already lives in the add buffer has a
+// slot of its own (see Paged), so the slot is simply pointed at the new copy:
+// no tree surgery, and the superseded copy is no longer referenced by the
+// store. Repeated edits of one line (typing in insert mode) therefore keep one
+// stored copy, not one per edit. An original line is split out of its span and
+// replaced by a new add-buffer span.
 func (p *Paged) Set(lno int64, line []rune) []rune {
 	if lno < 1 || lno > p.Lines() {
 		return nil
+	}
+	if sp, off := locate(p.root, lno-1); sp.fromAdd {
+		c := cloneRunes(line)
+		p.add[sp.start+off] = c
+		return c
 	}
 	left, rest := split(p.root, lno-1)
 	_, right := split(rest, 1) // drop the old single line
 	sp, stored := p.addSpan(line)
 	p.root = merge(merge(left, newNode(sp)), right)
 	return stored
+}
+
+// Extend appends suffix to line lno. A line living in the add buffer grows in
+// its own slot: the slot's slice is the only full-capacity reference to its
+// backing array (everything handed out is clipped to the length at the time),
+// so runes past its length have never been seen and appending there cannot
+// change any slice handed out earlier. append's geometric growth makes a run
+// of single-rune extensions amortized O(1) each. An original line goes through
+// Set, which moves it into the add buffer.
+func (p *Paged) Extend(lno int64, suffix []rune) []rune {
+	if lno < 1 || lno > p.Lines() {
+		return nil
+	}
+	sp, off := locate(p.root, lno-1)
+	if !sp.fromAdd {
+		cur, err := p.orig.view(sp.start + off)
+		if err != nil {
+			return nil
+		}
+		nl := make([]rune, 0, len(cur)+len(suffix))
+		nl = append(append(nl, cur...), suffix...)
+		return p.Set(lno, nl)
+	}
+	l := append(p.add[sp.start+off], suffix...)
+	p.add[sp.start+off] = l
+	return clip(l)
 }
 
 func (p *Paged) Insert(lno int64, line []rune) []rune {
@@ -205,6 +270,12 @@ func (p *Paged) Append(lno int64, line []rune) []rune { return p.Insert(lno+1, l
 func (p *Paged) Delete(lno int64) {
 	if lno < 1 || lno > p.Lines() {
 		return
+	}
+	// The deleted line's add slot (if any) is referenced by no other span, so
+	// drop the store's reference to its content. An undo re-inserts the line
+	// into a fresh slot.
+	if sp, off := locate(p.root, lno-1); sp.fromAdd {
+		p.add[sp.start+off] = nil
 	}
 	left, rest := split(p.root, lno-1)
 	_, right := split(rest, 1)

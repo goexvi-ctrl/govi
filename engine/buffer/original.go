@@ -110,19 +110,31 @@ func newOriginal(src sourceAt) (*original, error) {
 	return o, nil
 }
 
-// line returns the runes of 0-based original line oln (without the trailing
-// newline). It seeks via the nearest checkpoint and scans forward, reading at
-// most indexStride lines worth of bytes.
+// line returns a copy of the runes of 0-based original line oln (without the
+// trailing newline). See view for how the line is found: it seeks via the
+// nearest checkpoint and scans forward, reading at most indexStride lines
+// worth of bytes.
 func (o *original) line(oln int64) ([]rune, error) {
+	r, err := o.view(oln)
+	if err != nil {
+		return nil, err
+	}
+	// Hand back a private copy to preserve the Get contract (callers may treat
+	// its result as their own) and protect the cached slice from mutation.
+	return cloneRunes(r), nil
+}
+
+// view is line without the copy: it returns the cache's own decode, which is
+// never modified (the cache replaces or drops entries, never edits them), so
+// the caller may read it but must not write to it.
+func (o *original) view(oln int64) ([]rune, error) {
 	if oln < 0 || oln >= o.nlines {
 		return nil, ErrNoSuchLine
 	}
 
-	// The original is immutable, so a cached decode is always valid. Hand back a
-	// private copy to preserve the LineStore contract (callers may treat Get's
-	// result as their own) and protect the cached slice from mutation.
+	// The original is immutable, so a cached decode is always valid.
 	if r, ok := o.cache.get(oln); ok {
-		return cloneRunes(r), nil
+		return r, nil
 	}
 
 	// Pick the closest known line start at or before oln: the sparse checkpoint,
@@ -181,5 +193,5 @@ func (o *original) line(oln int64) ([]rune, error) {
 
 	decoded := []rune(string(content))
 	o.cache.put(oln, decoded)
-	return cloneRunes(decoded), nil
+	return decoded, nil
 }

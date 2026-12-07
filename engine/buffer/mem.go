@@ -3,7 +3,8 @@ package buffer
 // Mem is an in-memory LineStore backed by a slice of lines. It is used for
 // scratch buffers, small files, and as the reference implementation that the
 // paged store is differential-tested against. Each stored line owns its rune
-// slice (callers' slices are copied on the way in and out is read-only).
+// slice: callers' slices are copied on the way in, Get hands out a copy, and
+// View hands out the stored slice itself, which is never modified in place.
 type Mem struct {
 	lines [][]rune
 }
@@ -26,7 +27,14 @@ func (m *Mem) Get(lno int64) ([]rune, error) {
 	if lno < 1 || lno > int64(len(m.lines)) {
 		return nil, ErrNoSuchLine
 	}
-	return m.lines[lno-1], nil
+	return cloneRunes(m.lines[lno-1]), nil
+}
+
+func (m *Mem) View(lno int64) ([]rune, error) {
+	if lno < 1 || lno > int64(len(m.lines)) {
+		return nil, ErrNoSuchLine
+	}
+	return clip(m.lines[lno-1]), nil
 }
 
 func (m *Mem) Set(lno int64, line []rune) []rune {
@@ -36,6 +44,19 @@ func (m *Mem) Set(lno int64, line []rune) []rune {
 	c := cloneRunes(line)
 	m.lines[lno-1] = c
 	return c
+}
+
+// Extend grows line lno in place when its backing array has room. Mem never
+// hands out its stored slice with spare capacity (Set/Insert store exact-size
+// copies, View and Extend clip what they return), so the runes past a stored
+// line's length have never been visible to anyone and may be written.
+func (m *Mem) Extend(lno int64, suffix []rune) []rune {
+	if lno < 1 || lno > int64(len(m.lines)) {
+		return nil
+	}
+	l := append(m.lines[lno-1], suffix...)
+	m.lines[lno-1] = l
+	return clip(l)
 }
 
 func (m *Mem) Insert(lno int64, line []rune) []rune {
@@ -66,6 +87,10 @@ func (m *Mem) Delete(lno int64) {
 	m.lines[len(m.lines)-1] = nil
 	m.lines = m.lines[:len(m.lines)-1]
 }
+
+// clip returns r with its capacity limited to its length, so an append by a
+// caller reallocates instead of writing into a store-owned backing array.
+func clip(r []rune) []rune { return r[:len(r):len(r)] }
 
 func cloneRunes(r []rune) []rune {
 	if r == nil {

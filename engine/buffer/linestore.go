@@ -24,10 +24,20 @@ type LineStore interface {
 	// Lines returns the number of lines currently stored.
 	Lines() int64
 
-	// Get returns the runes of line lno. The returned slice must not be
-	// retained or mutated by the caller; copy if you need to keep it. Returns
-	// ErrNoSuchLine if lno is not in [1, Lines()].
+	// Get returns a copy of the runes of line lno. The copy belongs to the
+	// caller, who may modify or retain it. Returns ErrNoSuchLine if lno is not
+	// in [1, Lines()].
 	Get(lno int64) ([]rune, error)
+
+	// View returns the store's own copy of line lno without cloning it. The
+	// slice is immutable: the store never writes into a slice it has handed
+	// out (Set/Insert replace a line with a new slice), so the caller may read
+	// it and even retain it read-only, and it stays valid and unchanged after
+	// later edits. The caller must never modify it, nor append to it in a way
+	// that could write into its backing array; its capacity is clipped to its
+	// length so a plain append reallocates. Use Get for a line you intend to
+	// modify. Returns ErrNoSuchLine if lno is not in [1, Lines()].
+	View(lno int64) ([]rune, error)
 
 	// Set replaces line lno with a copy of line and returns that stored copy.
 	// The returned slice is owned by the store and is immutable: later edits
@@ -35,6 +45,15 @@ type LineStore interface {
 	// log does this to record the after-image without an extra copy). It must
 	// not be modified.
 	Set(lno int64, line []rune) []rune
+
+	// Extend appends a copy of suffix to line lno and returns the stored
+	// result (same ownership rules as Set). It is Set(lno, line+suffix)
+	// without the caller having to build the whole new line: a store may grow
+	// the line in place, into spare capacity that it has never handed out, so
+	// typing at the end of a long line costs amortized O(len(suffix)), not
+	// O(len(line)). Slices handed out earlier are unaffected: they end before
+	// the appended runes. Returns nil if lno is not in [1, Lines()].
+	Extend(lno int64, suffix []rune) []rune
 
 	// Insert inserts a copy of line before line lno (so it becomes the new
 	// line lno) and returns that stored copy (same ownership rules as Set).
