@@ -145,9 +145,12 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case '$':
+		// A count moves down count-1 lines first, failing past the end of
+		// the file like j (nvi v_right.c v_dollar calls v_down).
 		line := cur.Line + int64(count) - 1
 		if line > s.lineCount() {
-			line = s.lineCount()
+			e.downErr(cur.Line)
+			return motion{}, false
 		}
 		col := s.lineLen(line) - 1
 		if col < 0 {
@@ -157,17 +160,36 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			e.vi.setEOL = true // the cursor sticks to EOL for following j/k
 		}
 		return motion{to: Pos{Line: line, Col: col}, inclusive: true}, true
+	// The line motions fail, rather than clamp, when the count runs past
+	// either end of the file (nvi v_scroll.c v_down / v_up); a pending
+	// operator is then cancelled with the buffer untouched.
 	case 'j':
 		target := cur.Line + int64(count)
+		if target > s.lineCount() {
+			e.downErr(cur.Line)
+			return motion{}, false
+		}
 		return e.verticalMotion(target), true
 	case 'k':
 		target := cur.Line - int64(count)
+		if target < 1 {
+			e.upErr(cur.Line)
+			return motion{}, false
+		}
 		return e.verticalMotion(target), true
 	case '+':
 		line := cur.Line + int64(count)
+		if line > s.lineCount() {
+			e.downErr(cur.Line)
+			return motion{}, false
+		}
 		return motion{to: Pos{Line: line, Col: s.firstNonBlank(line)}, linewise: true}, true
 	case '-':
 		line := cur.Line - int64(count)
+		if line < 1 {
+			e.upErr(cur.Line)
+			return motion{}, false
+		}
 		return motion{to: Pos{Line: line, Col: s.firstNonBlank(line)}, linewise: true}, true
 	case 'G':
 		line := s.lineCount()
@@ -267,6 +289,32 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		return motion{}, false
 	}
 	return motion{}, false
+}
+
+// downErr and upErr report a line motion that ran past the end or the start
+// of the file (nvi v_util.c v_eof / v_sof). Both are M_BERR messages, which in
+// vi mode only ring the bell unless verbose is set; the caller rings the bell
+// for a failed motion, so they only set the verbose message.
+func (e *Engine) downErr(from int64) {
+	if !e.scr.opts.Bool("verbose") {
+		return
+	}
+	msg := "Movement past the end-of-file"
+	if from >= e.scr.lineCount() {
+		msg = "Already at end-of-file"
+	}
+	e.scr.msg, e.scr.msgKind = msg, MsgError
+}
+
+func (e *Engine) upErr(from int64) {
+	if !e.scr.opts.Bool("verbose") {
+		return
+	}
+	msg := "Movement past the beginning of the file"
+	if from <= 1 {
+		msg = "Already at the beginning of the file"
+	}
+	e.scr.msg, e.scr.msgKind = msg, MsgError
 }
 
 func clampLine(s *screen, line int64) int64 {

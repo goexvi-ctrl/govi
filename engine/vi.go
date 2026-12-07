@@ -197,6 +197,10 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	}
 
 	if ev.Mods&ModCtrl != 0 {
+		if u, ok := noCountCtrlUsage[ev.Rune]; ok && m.haveCount {
+			m.rejectCount(e, u)
+			return
+		}
 		m.ctrlKey(e, ev.Rune)
 		return
 	}
@@ -235,6 +239,11 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	if r >= '1' && r <= '9' || (r == '0' && m.haveCount) {
 		m.count = m.count*10 + int(r-'0')
 		m.haveCount = true
+		return
+	}
+
+	if u, ok := noCountUsage[r]; ok && m.haveCount {
+		m.rejectCount(e, u)
 		return
 	}
 
@@ -327,6 +336,70 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	m.editKey(e, r)
 }
 
+// noCountUsage and noCountCtrlUsage list the vi commands that take no count:
+// the vikeys[] entries without V_CNT in nvi's vi/v_cmd.c, with their usage
+// strings. (0 is a count digit once a count has started, and '.' takes a
+// count, so neither appears.) The control-key table is keyed by the letter
+// of the KeyEvent, as ctrlKey sees it.
+var noCountUsage = map[rune]string{
+	'&':  "&",
+	'\'': "'['a-z]",
+	'/':  "/RE[/ offset]",
+	':':  ":command [| command] ...",
+	'?':  "?RE[? offset]",
+	'N':  "n", // sic: nvi's N entry reuses n's usage string
+	'Q':  "Q",
+	'U':  "U",
+	'Z':  "ZZ",
+	'`':  "`[`a-z]",
+	'm':  "m[a-z]",
+	'n':  "n",
+	'u':  "u",
+}
+
+var noCountCtrlUsage = map[rune]string{
+	'g':  "^G",
+	'l':  "^L",
+	'r':  "^R",
+	't':  "^T",
+	'w':  "^W",
+	'z':  "^Z",
+	'\\': "^\\",
+	']':  "^]",
+	'^':  "^^",
+}
+
+// opUsage is the usage string of an operator, reported when its motion
+// carries an illegal count (nvi vi/vi.c v_cmd usage: label, which names the
+// motion's parent command).
+func opUsage(op rune) string {
+	switch op {
+	case 'c', 'd', 'y':
+		return "[buffer][count]" + string(op) + "[count]motion"
+	case '!':
+		return "[count]![count]motion command(s)"
+	case '~':
+		return "[count]~[count]motion" // nvi tmotion (tildeop)
+	}
+	return "[count]" + string(op) + "[count]motion"
+}
+
+// rejectCount implements nvi's illegal-count check (vi/vi.c v_cmd, "Check for
+// illegal count": a count without V_CNT in the command's vikeys[] flags goes
+// to usage). The command is not run: the count, any buffer and any pending
+// operator are discarded and the command key is consumed, so the keys that
+// follow run as new commands ("3mj" reports the usage, then j moves down).
+// For a motion, nvi reports the operator's usage.
+func (m *vimode) rejectCount(e *Engine, usage string) {
+	if m.op != 0 {
+		usage = opUsage(m.op)
+	}
+	e.scr.msg, e.scr.msgKind = "Usage: "+usage, MsgError
+	m.op, m.opCount, m.opReg = 0, 0, 0
+	m.reg = 0
+	m.count, m.haveCount = 0, false
+}
+
 // cancelCommand implements <ESC> in vi command mode (nvi v_cmd's esc: handling).
 // It abandons a partially entered command so the next key starts fresh: any
 // pending operator, register selection, and count are discarded. nvi silently
@@ -366,10 +439,10 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		m.scrollDown(e, count)
 	case 'y': // scroll viewport up one line (nvi v_lineup)
 		m.scrollUp(e, count)
-	case 'j', 'n': // move down (aliases for j)
-		m.moveVertical(e, s.cursor.Line+int64(count))
-	case 'p': // move up (alias for k)
-		m.moveVertical(e, s.cursor.Line-int64(count))
+	case 'j', 'n': // ^J ^N: j (nvi v_down), as a motion and as a target
+		m.doMotion(e, 'j', 0)
+	case 'p': // ^P: k (nvi v_up)
+		m.doMotion(e, 'k', 0)
 	case 'g': // file information
 		e.fileInfo()
 	case 'a': // search forward for the word under the cursor
@@ -444,15 +517,6 @@ func (m *vimode) doUndoCommand(e *Engine, fromDot bool) {
 	s.modified = true
 	m.lastStepRedo = redo
 	m.dotUndo = true
-}
-
-// moveVertical moves the cursor to targetLine keeping the maintained display
-// column, marking the command as column-preserving.
-func (m *vimode) moveVertical(e *Engine, targetLine int64) {
-	s := e.scr
-	s.cursor.Line = clampLine(s, targetLine)
-	s.cursor.Col = s.maintainedCol(s.cursor.Line)
-	m.preserveCol = true
 }
 
 // pageOffset is the ^F/^B scroll distance (nvi v_pagedown/v_pageup):
@@ -1041,6 +1105,13 @@ func (m *vimode) repeatDot(e *Engine) {
 		}
 		m.key(e, saved[i])
 		i++
+		// The recorded keys are one command, which stays pending until its
+		// last key. If it is over before that, it failed (56. of a C past
+		// the end): nvi's '.' re-runs the one command and stops there, so
+		// the keys left are dropped rather than run as new commands.
+		if i < len(saved) && !m.pendingState() {
+			break
+		}
 	}
 	m.replaying = false
 }

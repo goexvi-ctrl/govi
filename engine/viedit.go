@@ -585,6 +585,14 @@ func (e *Engine) synthLineOperator(m *vimode, op rune) {
 	total := effCount(m.count)
 	m.count, m.haveCount = 0, false
 	l2 := e.scr.cursor.Line + int64(total) - 1
+	// Y and S are y_ and c_ (nvi vi.c v_alias): a count past the end of the
+	// file fails the _ motion (v_cfirst -> v_down), leaving the buffer alone.
+	if l2 > e.scr.lineCount() {
+		m.consumeReg()
+		e.downErr(e.scr.cursor.Line)
+		e.fe.Bell()
+		return
+	}
 	reg := m.consumeReg()
 	m.operate(e, op, reg, lineMotion(e.scr.cursor.Line, l2))
 }

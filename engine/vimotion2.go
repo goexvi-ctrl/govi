@@ -164,6 +164,12 @@ func (e *Engine) paragraphBack(count int) (motion, bool) {
 func (e *Engine) underscoreMotion(count int) (motion, bool) {
 	s := e.scr
 	lno := s.cursor.Line + int64(count) - 1
+	// A count moves down count-1 lines, failing past the end of the file like
+	// j (nvi v_left.c v_cfirst calls v_down).
+	if lno > s.lineCount() {
+		e.downErr(s.cursor.Line)
+		return motion{}, false
+	}
 	lno = clampLine(s, lno)
 	return motion{to: Pos{Line: lno, Col: s.firstNonBlank(lno)}, linewise: true}, true
 }
