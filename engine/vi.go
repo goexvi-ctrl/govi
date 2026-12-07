@@ -1031,8 +1031,16 @@ func (m *vimode) repeatDot(e *Engine) {
 
 	saved := append([]KeyEvent(nil), events...)
 	m.replaying = true
-	for _, ev := range saved {
-		m.key(e, ev)
+	for i := 0; i < len(saved); {
+		// Typed text in the replayed insert goes in as one splice per run
+		// of plain keys, not a line copy per key (see plainKeyRun).
+		if n := m.plainKeyRun(e, saved[i:]); n > 0 {
+			m.typeRuns(e, saved[i:i+n])
+			i += n
+			continue
+		}
+		m.key(e, saved[i])
+		i++
 	}
 	m.replaying = false
 }

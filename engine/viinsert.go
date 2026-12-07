@@ -1,6 +1,9 @@
 package engine
 
-import "unicode/utf8"
+import (
+	"slices"
+	"unicode/utf8"
+)
 
 // noOrig marks an overtyped slot that had no original character (R-mode typing
 // past the original end of line, i.e. an append); backspace there deletes rather
@@ -112,10 +115,8 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 				e.scr.msg, e.scr.msgKind = err.Error(), MsgError
 			}
 		case '@': // NUL: replay the previous insertion
-			for _, r := range m.savedInsert {
-				m.insertRune(e, r)
-				m.insertText = append(m.insertText, r)
-			}
+			m.insertRunes(e, m.savedInsert)
+			m.insertText = append(m.insertText, m.savedInsert...)
 		default:
 			// An unhandled control key (^A ^B ^G ^K ^P ...) is inserted literally,
 			// rendered in caret notation (nvi vi/v_txt.c: a control with no insert
@@ -182,7 +183,7 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 	default:
 		return
 	}
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	dl := makeDisplayLine(line, s.opts.Int("tabstop"), s.opts.Bool("list"))
 	if DisplayColumn(dl, col) <= breakCol {
@@ -204,7 +205,7 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 
 func (m *vimode) insertRune(e *Engine, r rune) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	if m.replaceMode && col < len(line) {
 		m.overtyped = append(m.overtyped, line[col]) // remember the original for backspace
@@ -215,11 +216,18 @@ func (m *vimode) insertRune(e *Engine, r rune) {
 		if m.replaceMode {
 			m.overtyped = append(m.overtyped, noOrig) // appended past EOL: nothing to restore
 		}
-		nl := make([]rune, 0, len(line)+1)
-		nl = append(nl, line[:col]...)
-		nl = append(nl, r)
-		nl = append(nl, line[col:]...)
-		s.setLine(s.cursor.Line, nl)
+		if col == len(line) {
+			// Typing at the end of the line (the common case, and every
+			// paste): let the store append in place instead of copying the
+			// whole line per keystroke.
+			s.extendLine(s.cursor.Line, []rune{r})
+		} else {
+			nl := make([]rune, 0, len(line)+1)
+			nl = append(nl, line[:col]...)
+			nl = append(nl, r)
+			nl = append(nl, line[col:]...)
+			s.setLine(s.cursor.Line, nl)
+		}
 	}
 	s.cursor.Col = col + 1
 
@@ -232,6 +240,101 @@ func (m *vimode) insertRune(e *Engine, r rune) {
 			s.matchPos = mp
 		}
 	}
+}
+
+// insertRunes inserts text at the cursor exactly as calling insertRune for
+// each rune in turn does, but splices the line once: O(len(line)+len(text))
+// rather than a copy of the line per rune. It is used where a run of runes is
+// inserted with no per-key processing in between -- the repeats of a counted
+// insert, ^@, and the plain-key runs of a '.' replay (typeRuns) -- so
+// insertRune's only effects are the splice and the cursor advance. The two
+// cases where insertRune does more fall back to it rune by rune: replace mode
+// (each rune overtypes and is remembered for backspace) and showmatch with a
+// ')' or '}' in the text (each one moves the match flash).
+func (m *vimode) insertRunes(e *Engine, text []rune) {
+	s := e.scr
+	if insertRuneByRune || m.replaceMode || s.opts.Bool("showmatch") && slices.ContainsFunc(text, isShowmatchRune) {
+		for _, r := range text {
+			m.insertRune(e, r)
+		}
+		return
+	}
+	if len(text) == 0 {
+		return
+	}
+	line := s.lineView(s.cursor.Line)
+	col := clampIdx(s.cursor.Col, len(line))
+	if col == len(line) {
+		s.extendLine(s.cursor.Line, text)
+	} else {
+		nl := make([]rune, 0, len(line)+len(text))
+		nl = append(nl, line[:col]...)
+		nl = append(nl, text...)
+		nl = append(nl, line[col:]...)
+		s.setLine(s.cursor.Line, nl)
+	}
+	s.cursor.Col = col + len(text)
+}
+
+// insertRuneByRune disables insertRunes' splice and plainKeyRun's batching,
+// restoring the rune-at-a-time path they replace. Tests set it to compare the
+// two; it is never set otherwise.
+var insertRuneByRune bool
+
+// isShowmatchRune reports the runes insertRune flashes a match for.
+func isShowmatchRune(r rune) bool { return r == ')' || r == '}' }
+
+// plainKeyRun returns how many leading events of evs insertKey would handle
+// purely by inserting their rune (the "ev.Rune != 0" branch), with nothing
+// else happening: no abbreviation can expand, no wrapmargin break, no ^D
+// arming that a later key in the run could see, no showmatch flash. It
+// returns 0 when the insert state itself rules batching out (not inserting,
+// replace mode, a pending ^V or ^X). The events it counts can go to typeRuns
+// instead of one insertKey each.
+func (m *vimode) plainKeyRun(e *Engine, evs []KeyEvent) int {
+	s := e.scr
+	if insertRuneByRune || !m.inserting || m.replaceMode || m.literalNext || m.hexMode || len(s.maps.abbrev) > 0 {
+		return 0
+	}
+	// maybeWrapMargin returns at once in exactly this case.
+	if wm := s.opts.Int("wrapmargin"); (wm > 0 && s.cols > 0) || s.opts.Int("wraplen") > 0 {
+		return 0
+	}
+	showmatch := s.opts.Bool("showmatch")
+	n := 0
+	for _, ev := range evs {
+		r := ev.Rune
+		if ev.Key != KeyNone || ev.Mods&ModCtrl != 0 || r == 0 ||
+			r == '\r' || r == '\n' || r == 0x7f || r == '\b' || showmatch && isShowmatchRune(r) {
+			break
+		}
+		n++
+	}
+	return n
+}
+
+// typeRuns is insertKey applied to each of evs, which plainKeyRun has
+// vetted: the runes go in as one splice (insertRunes) and are recorded in the
+// insert text. The only per-key state insertKey leaves behind is the ^^D/0^D
+// arming, which each key resets and only the last key's can survive; it is
+// computed for the last key at the column insertKey would see.
+func (m *vimode) typeRuns(e *Engine, evs []KeyEvent) {
+	s := e.scr
+	text := make([]rune, len(evs))
+	for i, ev := range evs {
+		text[i] = ev.Rune
+	}
+	col0 := clampIdx(s.cursor.Col, s.lineLen(s.cursor.Line))
+	lastCol := s.cursor.Col // the cursor column insertKey sees for the last key
+	if len(evs) > 1 {
+		lastCol = col0 + len(evs) - 1
+	}
+	m.aiCarat = 0
+	if last := text[len(text)-1]; (last == '^' || last == '0') && s.opts.Bool("autoindent") && lastCol <= m.aiCount {
+		m.aiCarat = last
+	}
+	m.insertRunes(e, text)
+	m.insertText = append(m.insertText, text...)
 }
 
 // insertArrowHoriz and insertArrowVert move the cursor during insert mode when
@@ -279,7 +382,7 @@ func (m *vimode) insertArrowReset(e *Engine, changedLine bool) {
 
 func (m *vimode) insertNewline(e *Engine) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	head := cloneR(line[:col])
 	tail := cloneR(line[col:])
@@ -318,7 +421,7 @@ func (m *vimode) insertBackspace(e *Engine) {
 		}
 		orig := m.overtyped[len(m.overtyped)-1]
 		m.overtyped = m.overtyped[:len(m.overtyped)-1]
-		line := s.lineRunes(s.cursor.Line)
+		line := s.lineView(s.cursor.Line)
 		col := clampIdx(s.cursor.Col, len(line))
 		if orig == noOrig {
 			s.setLine(s.cursor.Line, append(cloneR(line[:col-1]), line[col:]...)) // delete the appended char
@@ -331,7 +434,7 @@ func (m *vimode) insertBackspace(e *Engine) {
 		return
 	}
 	if s.cursor.Col > 0 {
-		line := s.lineRunes(s.cursor.Line)
+		line := s.lineView(s.cursor.Line)
 		col := clampIdx(s.cursor.Col, len(line))
 		nl := append(cloneR(line[:col-1]), line[col:]...)
 		s.setLine(s.cursor.Line, nl)
@@ -341,7 +444,7 @@ func (m *vimode) insertBackspace(e *Engine) {
 	if s.cursor.Line > 1 {
 		prev := s.cursor.Line - 1
 		prevLen := s.lineLen(prev)
-		merged := append(cloneR(s.lineRunes(prev)), s.lineRunes(s.cursor.Line)...)
+		merged := append(cloneR(s.lineView(prev)), s.lineView(s.cursor.Line)...)
 		s.setLine(prev, merged)
 		s.deleteLine(s.cursor.Line)
 		s.cursor = Pos{Line: prev, Col: prevLen}
@@ -360,7 +463,7 @@ func (m *vimode) insertBackspace(e *Engine) {
 // cannot delete text that predates the insertion.
 func (m *vimode) insertWordErase(e *Engine) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	blank := func(r rune) bool { return r == ' ' || r == '\t' }
 	lo := 0
@@ -407,7 +510,7 @@ func (m *vimode) insertWordErase(e *Engine) {
 // start).
 func (m *vimode) insertLineErase(e *Engine) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	lo := 0
 	if s.cursor.Line == m.insertEnter.Line && m.insertEnter.Col <= col {
@@ -426,7 +529,7 @@ func (m *vimode) insertLineErase(e *Engine) {
 // from vim, which shifts the line's leading indent regardless of the cursor.
 func (m *vimode) insertIndent(e *Engine) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	ts, sw := s.opts.Int("tabstop"), s.opts.Int("shiftwidth")
 	scrcol := func(n int) int {
@@ -495,7 +598,7 @@ func (m *vimode) insertCtrlD(e *Engine, carat rune) {
 			literal()
 			return
 		}
-		m.aiRestore = cloneR(s.lineRunes(s.cursor.Line)[:m.aiCount])
+		m.aiRestore = cloneR(s.lineView(s.cursor.Line)[:m.aiCount])
 		m.eraseToLeftMargin(e)
 	case '0': // 0^D: erase all the indent.
 		if m.aiCount == 0 || s.cursor.Col > m.aiCount+1 {
@@ -517,7 +620,7 @@ func (m *vimode) insertCtrlD(e *Engine, carat rune) {
 // This is nvi's txt() "leftmargin" step for the 0^D / ^^D forms.
 func (m *vimode) eraseToLeftMargin(e *Engine) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	s.setLine(s.cursor.Line, cloneR(line[col:]))
 	s.cursor.Col = 0
@@ -529,7 +632,7 @@ func (m *vimode) eraseToLeftMargin(e *Engine) {
 // the cursor is autoindent whitespace, so it is replaced wholesale.
 func (m *vimode) insertDedent(e *Engine) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	ts, sw := s.opts.Int("tabstop"), s.opts.Int("shiftwidth")
 	if sw <= 0 {
@@ -634,13 +737,19 @@ func (m *vimode) finishInsert(e *Engine) {
 		if m.insertCmd == 'R' {
 			m.replaceMode = false
 		}
-		for i := 1; i < m.insertCount; i++ {
-			if openEach {
+		if openEach {
+			for i := 1; i < m.insertCount; i++ {
 				m.insertNewline(e)
+				m.insertRunes(e, m.insertText)
 			}
-			for _, r := range m.insertText {
-				m.insertRune(e, r)
+		} else {
+			// The repeats go in one after another at the cursor: insert them
+			// as one run.
+			rep := make([]rune, 0, len(m.insertText)*(m.insertCount-1))
+			for i := 1; i < m.insertCount; i++ {
+				rep = append(rep, m.insertText...)
 			}
+			m.insertRunes(e, rep)
 		}
 	}
 
