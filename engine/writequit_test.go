@@ -248,6 +248,88 @@ func TestWriteQuitBangIsAFileName(t *testing.T) {
 	}
 }
 
+// D110: a file without write permission opens with readonly set, so the
+// unforced writes refuse. A forced write replaces the file (decided 2026-12-07;
+// nvi says "Permission denied") and the file keeps its mode.
+func TestReadonlyAtOpenForUnwritableFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write a mode-0444 file")
+	}
+	dir := t.TempDir()
+	ro := writeTemp(t, dir, "ro.txt", "alpha\nbeta\n")
+	other := writeTemp(t, dir, "other.txt", "other\n")
+	rw := writeTemp(t, dir, "rw.txt", "rw\n")
+	for _, p := range []string{ro, other} {
+		if err := os.Chmod(p, 0o444); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := New(&captureFrontend{}, Options{})
+	if err := e.OpenArgs([]string{ro}); err != nil {
+		t.Fatal(err)
+	}
+	e.Resize(10, 200)
+	if !e.scr.opts.Bool("readonly") {
+		t.Fatal("a mode-0444 file should open with readonly set")
+	}
+	if got := e.fileStatus(); !strings.Contains(got, "readonly") {
+		t.Fatalf("^G = %q, want readonly", got)
+	}
+	for _, c := range []struct{ keys, want string }{
+		{"x:w\r", "Read-only file, not written; use ! to override"},
+		{":wq\r", "Read-only file, not written; use ! to override"},
+		{":x\r", "Read-only file, not written; use ! to override"},
+		{"ZZ", "Read-only file, not written"},
+	} {
+		drive(e, c.keys)
+		if got := msgOf(e); got != c.want {
+			t.Fatalf("%q message = %q, want %q", c.keys, got, c.want)
+		}
+		if e.ShouldQuit() {
+			t.Fatalf("%q quit", c.keys)
+		}
+	}
+	if got := readFile(t, ro); got != "alpha\nbeta\n" {
+		t.Fatalf("an unforced write changed the 0444 file to %q", got)
+	}
+
+	mode := func(p string) os.FileMode {
+		fi, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Mode().Perm()
+	}
+	drive(e, ":w!\r")
+	if got := readFile(t, ro); got != "lpha\nbeta\n" {
+		t.Fatalf(":w! left the 0444 file as %q (msg %q)", got, msgOf(e))
+	}
+	if m := mode(ro); m != 0o444 {
+		t.Fatalf(":w! changed the file mode to %o", m)
+	}
+	if e.scr.modified {
+		t.Fatal(":w! left the buffer modified")
+	}
+	drive(e, ":w! "+other+"\r")
+	if got := readFile(t, other); got != "lpha\nbeta\n" {
+		t.Fatalf(":w! other left the 0444 target as %q (msg %q)", got, msgOf(e))
+	}
+	if m := mode(other); m != 0o444 {
+		t.Fatalf(":w! other changed the target's mode to %o", m)
+	}
+
+	// Editing a writable file drops the readonly that the permissions set.
+	drive(e, ":e! "+rw+"\r")
+	if e.scr.opts.Bool("readonly") {
+		t.Fatal(":e of a writable file should clear readonly")
+	}
+	// ...but not a readonly the user asked for (-R / :set readonly).
+	drive(e, ":set readonly\r:e! "+ro+"\r:e! "+rw+"\r")
+	if !e.scr.opts.Bool("readonly") {
+		t.Fatal(":set readonly should survive editing files")
+	}
+}
+
 // D107 in ex mode: each ex command counts, so "q" twice in a row quits.
 func TestExModeQuitWithMoreFilesToEdit(t *testing.T) {
 	e, _ := openArgsEngine(t, abc...)

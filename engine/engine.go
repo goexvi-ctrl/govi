@@ -225,6 +225,7 @@ func (e *Engine) Open(path string) error {
 	if err != nil {
 		if os.IsNotExist(err) {
 			e.replaceBuffer(buffer.NewMem(), name)
+			setOpenReadonly(e.scr, resolved, false)
 			if len(e.scr.argv) > 1 {
 				e.scr.showFileCount = true
 			}
@@ -237,6 +238,7 @@ func (e *Engine) Open(path string) error {
 	e.releaseLock()              // drop any lock held on the previous file
 	e.replaceBuffer(store, name) // closes the previous per-screen file handle
 	e.scr.file = fh
+	setOpenReadonly(e.scr, resolved, true)
 	if len(e.scr.argv) > 1 {
 		e.scr.showFileCount = true
 	}
@@ -261,6 +263,33 @@ func (e *Engine) Open(path string) error {
 		e.scr.msgKind = MsgInfo
 	}
 	return nil
+}
+
+// setOpenReadonly applies nvi's file_init readonly rule (common/exf.c:396-402)
+// to a file just loaded into s: an existing file with no write permission bits,
+// or one the process cannot write (access(2)), is edited with `readonly` set,
+// so an unforced :w, :wq, :x or ZZ refuses to replace it. nvi clears the option
+// again for the next writable file; here only a readonly this rule set is
+// cleared, so -R / view and an explicit :set readonly are left alone.
+func setOpenReadonly(s *screen, resolved string, exists bool) {
+	ro := false
+	if exists {
+		if fi, err := os.Stat(resolved); err == nil && fi.Mode().Perm()&0o222 == 0 {
+			ro = true
+		} else if !canWriteFile(resolved) {
+			ro = true
+		}
+	}
+	switch {
+	case ro:
+		if !s.opts.Bool("readonly") {
+			s.opts.b["readonly"] = true
+			s.roFromPerm = true
+		}
+	case s.roFromPerm:
+		s.opts.b["readonly"] = false
+		s.roFromPerm = false
+	}
 }
 
 // OpenArgs sets the file argument list and opens the first file. With no

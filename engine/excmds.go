@@ -575,6 +575,12 @@ func (e *Engine) Save(path string) error {
 	if err := e.makeBackup(target); err != nil {
 		return err
 	}
+	// A forced write replaces a file that has no write permission (decided
+	// 2026-12-07; nvi fails with "Permission denied" there): the temp file +
+	// rename needs only the directory to be writable, and writeFile copies the
+	// old file's mode, so the file keeps its 0444. The unforced writes were
+	// already refused by the readonly guard, which setOpenReadonly sets for
+	// such a file at open.
 	n, b, err := e.writeFile(target)
 	if err != nil {
 		return err

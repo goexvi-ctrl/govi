@@ -35,3 +35,9 @@ func tryFileLock(f *os.File) lockResult {
 	}
 	return lockFailed
 }
+
+// canWriteFile reports whether access(2) permits this process to write path
+// (nvi file_init's access(frp->name, W_OK) readonly test, common/exf.c).
+func canWriteFile(path string) bool {
+	return unix.Access(path, unix.W_OK) == nil
+}

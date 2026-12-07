@@ -80,6 +80,11 @@ type screen struct {
 	ccnt, qCcnt uint64
 	qArmed      bool
 
+	// roFromPerm records that `readonly` was set at open because the file
+	// was not writable (nvi file_init, common/exf.c), so opening a writable
+	// file later clears it again without undoing a -R or :set readonly.
+	roFromPerm bool
+
 	// tagMatches holds the candidate locations of the most recent :tag or
 	// :cscope find that produced one or more results (nvi's head TAGQ);
 	// :tagnext/:tagprev step through them and tagMatchIdx is the current one.

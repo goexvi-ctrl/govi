@@ -42,6 +42,7 @@ func (e *Engine) newSiblingScreen() *screen {
 		regs:          parent.regs, // shared cut buffers (nvi WIN cutq)
 		maps:          parent.maps, // shared maps (nvi GS seq); struct of maps
 		opts:          parent.opts.clone(),
+		roFromPerm:    parent.roFromPerm, // goes with the cloned readonly value
 		cursor:        Pos{Line: 1, Col: 0},
 		top:           1,
 		mode:          ModeCommand,
@@ -447,4 +448,5 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	s.file = fh
 	s.log = undo.New(store)
 	s.dlReady = false
+	setOpenReadonly(s, resolved, true)
 }
