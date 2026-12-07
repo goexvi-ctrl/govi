@@ -1,6 +1,6 @@
 # parity.md review (2026-07-01) -- evidence, corrections, and fixes
 
-A full row-by-row verification of [`parity.md`](parity.md) against nvi 1.81.6
+A full row-by-row verification of [`parity.md`](../docs/parity.md) against nvi 1.81.6
 (`/opt/homebrew/bin/nvi`, the reference the matrix is defined against) through
 the goterm headless-terminal harness (`~/src/goterm`). Every vi command, ex
 command, and option row was either exercised by an existing battery, exercised

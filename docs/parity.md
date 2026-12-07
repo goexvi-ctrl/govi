@@ -417,5 +417,6 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
   the `-g`/`-G` GUI launchers.
 - **Evidence:** every row of this matrix was verified against nvi 1.81.6 through
   the goterm harness (or by source reading where the PTY model cannot drive a
-  feature) in the 2026-07 review; see [`parity-review.md`](parity-review.md) for
-  the row-by-row evidence and what the review fixed.
+  feature) in the 2026-07 review; see the historical
+  [`parity-review.md`](../historical/parity-review.md) for the row-by-row
+  evidence and what the review fixed.
