@@ -115,6 +115,7 @@ type Engine struct {
 	lastBang string
 
 	startup   bool // true while reading EXINIT / exrc startup information
+	inGlobal  bool // a :g/:v body is running (nvi SC_EX_GLOBAL)
 	launchCtx LaunchContext
 	cwd       string // per-instance working directory (:cd, relative :read/:write)
 

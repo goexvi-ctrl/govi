@@ -542,6 +542,15 @@ func (e *Engine) exGlobal(c *exCmd) error  { return e.global(c, c.force) }
 func (e *Engine) exVglobal(c *exCmd) error { return e.global(c, true) }
 
 func (e *Engine) global(c *exCmd, invert bool) error {
+	// A :g or :v cannot run inside another one's body (nvi ex_global.c:80
+	// ex_g_setup, SC_EX_GLOBAL). The name is the command's own: "global" or "v".
+	if e.inGlobal {
+		name := "global"
+		if c.def != nil && c.def.full == "vglobal" {
+			name = "v"
+		}
+		return fmt.Errorf("The %s command can't be used as part of a global or v command", name)
+	}
 	s := e.scr
 	l1, l2 := c.addr1, c.addr2
 	if c.addrCount == 0 {
@@ -573,7 +582,8 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 	}
 	s.gMarks = matches
 	s.gLastEdit = 0
-	defer func() { s.gMarks = nil }()
+	e.inGlobal = true
+	defer func() { s.gMarks, e.inGlobal = nil, false }()
 
 	// Run the whole global as one undo group: nvi undoes an entire :g with a
 	// single u. beginChange/endChange nest, so the per-line sub-commands collapse
@@ -589,6 +599,11 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 			continue // visited line was deleted by an earlier body command
 		}
 		s.gLastEdit = target
+		// nvi makes each matched line current before running the body
+		// (ex.c:2151 sp->lno = rp->start), so a body that fails leaves the
+		// cursor on the line it failed on.
+		s.cursor.Line = target
+		s.clampCursor()
 		if err := e.exExecute(fmt.Sprintf("%d%s", target, cmd)); err != nil {
 			return err
 		}

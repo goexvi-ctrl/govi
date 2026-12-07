@@ -326,3 +326,39 @@ func TestExGlobalCursor(t *testing.T) {
 		t.Errorf(":g/drop/d cursor line %d, want 2", e3.scr.cursor.Line)
 	}
 }
+
+// TestExGlobalNestedIsError covers D093: a :g or :v inside a :g/:v body is an
+// error naming the inner command (nvi ex_global.c:80), not a crash; nothing is
+// changed, the cursor is left on the matched line whose body failed (nvi
+// ex.c:2151), and a later :g still works.
+func TestExGlobalNestedIsError(t *testing.T) {
+	const text = "one\ntwo\nthree\nfour\nfive\n"
+	cases := []struct {
+		cmd, want string
+		line      int64
+	}{
+		{"g/e/g/o/d", "The global command can't be used as part of a global or v command", 1},
+		{"g/e/v/o/d", "The v command can't be used as part of a global or v command", 1},
+		{"v/e/g/o/d", "The global command can't be used as part of a global or v command", 2},
+		{"g!/e/v/o/d", "The v command can't be used as part of a global or v command", 2},
+	}
+	for _, c := range cases {
+		e, _, _ := newTestEngine(t, text)
+		err := e.exExecute(c.cmd)
+		if err == nil || err.Error() != c.want {
+			t.Errorf("%s: err = %v, want %q", c.cmd, err, c.want)
+		}
+		if got := bufText(e); got != "one\ntwo\nthree\nfour\nfive" {
+			t.Errorf("%s: buffer changed to %q", c.cmd, got)
+		}
+		if e.scr.cursor.Line != c.line {
+			t.Errorf("%s: cursor line %d, want %d", c.cmd, e.scr.cursor.Line, c.line)
+		}
+		if err := e.exExecute("g/o/d"); err != nil {
+			t.Errorf("%s: a following :g failed: %v", c.cmd, err)
+		}
+		if got := bufText(e); got != "three\nfive" {
+			t.Errorf("%s: following :g/o/d left %q", c.cmd, got)
+		}
+	}
+}
