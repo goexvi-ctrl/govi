@@ -49,6 +49,12 @@ func (s *Set) Get(name rune) (Mark, bool) {
 	return mk, true
 }
 
+// Deleted reports whether mark name was set but its line has since been deleted.
+func (s *Set) Deleted(name rune) bool {
+	mk, ok := s.m[normName(name)]
+	return ok && mk.Deleted
+}
+
 // Set records mark name at the given position, clearing any deleted state.
 func (s *Set) Set(name rune, mk Mark) {
 	mk.Deleted = false

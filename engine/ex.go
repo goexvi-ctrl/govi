@@ -470,6 +470,19 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 			p.absAddr = true
 			return mk.Line, true
 		}
+		if name == '\'' || name == '`' {
+			// nvi sets the context mark when a file is loaded (exf.c:621), so
+			// it is never "not set" there; an unset one here keeps resolving
+			// to the current line as before.
+			return 0, false
+		}
+		// An unset or deleted mark is an error, and the command does not run
+		// (nvi ex.c:1886 ex_line -> mark_get, mark.c:117-124).
+		if p.e.scr.marks.Deleted(name) {
+			p.err = fmt.Errorf("Mark %s: the line was deleted", keyDisplay(name))
+		} else {
+			p.err = fmt.Errorf("Mark %s: not set", keyDisplay(name))
+		}
 		return 0, false
 	case r == '/' || r == '?':
 		// Search address: /pat/ scans forward from the line after the current

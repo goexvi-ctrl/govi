@@ -399,3 +399,53 @@ func TestExGlobalBodyAddress(t *testing.T) {
 		}
 	}
 }
+
+// TestExMarkAddressUnset covers D075: an unset (or deleted) mark used as an ex
+// address is an error and the command does not run (nvi ex.c:1886 ->
+// mark_get, mark.c:117-124), instead of falling back to the current line.
+func TestExMarkAddressUnset(t *testing.T) {
+	const text = "aa foo\nbb bar\ncc foo\ndd\n"
+	for _, c := range []struct{ cmd, want string }{
+		{"'ad", "Mark a: not set"},
+		{"'ap", "Mark a: not set"},
+		{"1,'bd", "Mark b: not set"},
+		{"'a,2d", "Mark a: not set"},
+	} {
+		e, _, _ := newTestEngine(t, text)
+		err := e.exExecute(c.cmd)
+		if err == nil || err.Error() != c.want {
+			t.Errorf("%s: err = %v, want %q", c.cmd, err, c.want)
+		}
+		if got := bufText(e); got != "aa foo\nbb bar\ncc foo\ndd" {
+			t.Errorf("%s: buffer changed to %q", c.cmd, got)
+		}
+	}
+
+	// A mark whose line was deleted.
+	e, _, _ := newTestEngine(t, text)
+	drive(e, "jma")
+	if err := e.exExecute("2d"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.exExecute("'ad"); err == nil || err.Error() != "Mark a: the line was deleted" {
+		t.Errorf("deleted mark: err = %v", err)
+	}
+	if got := bufText(e); got != "aa foo\ncc foo\ndd" {
+		t.Errorf("deleted mark: buffer changed to %q", got)
+	}
+
+	// Guards: a set mark still addresses its line, and the context mark ''
+	// still resolves before anything has set it.
+	e, _, _ = newTestEngine(t, text)
+	drive(e, "jjma")
+	if err := e.exExecute("'ad"); err != nil {
+		t.Fatal(err)
+	}
+	if got := bufText(e); got != "aa foo\nbb bar\ndd" {
+		t.Errorf("'ad with a set mark: %q", got)
+	}
+	e, _, _ = newTestEngine(t, text)
+	if err := e.exExecute("''d"); err != nil {
+		t.Errorf("'' before any jump: %v", err)
+	}
+}
