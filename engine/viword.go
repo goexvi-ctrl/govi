@@ -17,7 +17,7 @@ func isWordRune(r rune) bool {
 }
 
 func (s *screen) classAt(p Pos) int {
-	ln := s.lineRunes(p.Line)
+	ln := s.lineView(p.Line)
 	if p.Col >= len(ln) {
 		return clNL
 	}

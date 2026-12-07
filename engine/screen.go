@@ -21,16 +21,23 @@ type screen struct {
 
 	// dlCache memoizes DisplayLines so a redraw need not recompute every
 	// visible row on each input event (a cursor-only move changes no content).
-	// It is keyed by 1-based line number and valid only while dlGen matches the
-	// undo log's edit generation and the tabstop/list options are unchanged --
-	// the three inputs makeDisplayLine depends on. Any edit (including undo/redo)
-	// bumps the generation; an option change is caught by dlTab/dlList; both
-	// force a rebuild. See displayLine.
-	dlCache map[int64]DisplayLine
+	// It is keyed by 1-based line number and describes the buffer as of
+	// generation dlGen of log dlLog, rendered with tabstop dlTab and list
+	// dlList -- the inputs makeDisplayLine depends on. When the log has moved
+	// on, displayLine replays the log's change journal to drop just the entries
+	// the edits touched (falling back to a full clear when the journal does not
+	// reach back far enough); a different log (a new buffer) or an option
+	// change clears it. See displayLine.
+	dlCache map[int64]*dlEntry
+	dlLog   *undo.Log
 	dlGen   uint64
 	dlTab   int
 	dlList  bool
 	dlReady bool
+
+	// vis memoizes the visibility test scrollFull starts with; see
+	// cursorVisibleFast.
+	vis visMemo
 
 	name        string // file path, or "" for an unnamed buffer
 	modified    bool
@@ -184,13 +191,28 @@ func (s *screen) lineRunes(lno int64) []rune {
 	return r
 }
 
+// lineView is lineRunes without the copy: it returns the store's own
+// immutable slice (buffer.LineStore.View). The caller may read it, and keep it
+// read-only, but must never modify it or append to it in place; a caller that
+// builds a new line from it must copy first (cloneR) or use lineRunes.
+func (s *screen) lineView(lno int64) []rune {
+	if lno < 1 || lno > s.store.Lines() {
+		return nil
+	}
+	r, err := s.store.View(lno)
+	if err != nil {
+		return nil
+	}
+	return r
+}
+
 // lineLen returns the rune length of buffer line lno.
-func (s *screen) lineLen(lno int64) int { return len(s.lineRunes(lno)) }
+func (s *screen) lineLen(lno int64) int { return len(s.lineView(lno)) }
 
 // firstNonBlank returns the column of the first non-blank rune on line lno, or
 // 0 if the line is empty or all blanks.
 func (s *screen) firstNonBlank(lno int64) int {
-	r := s.lineRunes(lno)
+	r := s.lineView(lno)
 	for i, c := range r {
 		if c != ' ' && c != '\t' {
 			return i
@@ -216,6 +238,20 @@ func (s *screen) setLine(lno int64, runes []rune) {
 		return
 	}
 	s.log.Set(lno, runes)
+}
+
+// extendLine appends suffix to line lno: setLine(lno, line+suffix) without
+// building the new line, letting the store grow it in place (insert-mode
+// typing at the end of a line).
+func (s *screen) extendLine(lno int64, suffix []rune) {
+	if lno < 1 {
+		return
+	}
+	if s.store.Lines() == 0 {
+		s.log.Insert(1, suffix)
+		return
+	}
+	s.log.Extend(lno, suffix)
 }
 
 // setLineKnown is setLine for callers that already hold the current content of
@@ -290,7 +326,7 @@ func (s *screen) clampCursor() {
 	if s.cursor.Line > n {
 		s.cursor.Line = n
 	}
-	llen := len(s.lineRunes(s.cursor.Line))
+	llen := s.lineLen(s.cursor.Line)
 	max := llen - 1
 	if s.mode == ModeInsert || s.mode == ModeReplace {
 		max = llen // insert mode may sit just past the end
@@ -316,51 +352,190 @@ func (s *screen) textCols() int {
 	return w
 }
 
-// dlCacheCap bounds the memo so extensive navigation of a very large file
-// (which never edits, so never resets the cache via the generation) cannot grow
-// it without limit. On overflow the cache is cleared; the next paint simply
-// refills the visible rows.
-const dlCacheCap = 1 << 16
+// dlCacheMin is the smallest bound on the display memo; see dlCacheLimit.
+const dlCacheMin = 512
+
+// dlCacheLimit bounds the memo so navigating a large file (which never edits,
+// so never invalidates anything) cannot grow it without limit. On overflow
+// the cache is cleared; the next paint simply refills the visible rows. The
+// bound is a few screens' worth of lines, which covers a repaint plus the
+// scroll math around it: an inserted or deleted line costs one pass over the
+// cache (see dlApplyChanges), so the cache must stay small for that to be
+// cheap.
+func (s *screen) dlCacheLimit() int {
+	if n := 4 * s.rows; n > dlCacheMin {
+		return n
+	}
+	return dlCacheMin
+}
+
+// dlEntry is one display memo entry: the DisplayLine handed out, the full
+// widths slice behind it, and the line's total display width.
+//
+// widths may have spare capacity; dl.Widths is the same slice clipped to its
+// length, so nothing outside the memo can write past it. A stale entry is one
+// whose line was Set since it was built; it is kept only as a starting point
+// for extendEntry and is never returned as is.
+type dlEntry struct {
+	dl     DisplayLine
+	widths []int8
+	width  int // DisplayLineWidth(dl)
+	stale  bool
+}
 
 // displayLine returns the DisplayLine for line lno, memoized across input events.
 // DisplayLine is a pure function of the line's runes, the tabstop, and the list
-// option; the cache is reset whenever any of those change (edit generation,
-// tabstop, or list), so a returned DisplayLine is always current.
-func (s *screen) displayLine(lno int64) DisplayLine {
-	tab := s.opts.Int("tabstop")
-	list := s.opts.Bool("list")
-	gen := s.log.Gen()
-	if !s.dlReady || s.dlGen != gen || s.dlTab != tab || s.dlList != list {
-		if s.dlCache == nil {
-			s.dlCache = make(map[int64]DisplayLine)
-		} else {
-			clear(s.dlCache)
-		}
-		s.dlGen = gen
-		s.dlTab = tab
-		s.dlList = list
-		s.dlReady = true
-	} else if dl, ok := s.dlCache[lno]; ok {
-		return dl
-	}
-	if len(s.dlCache) >= dlCacheCap {
-		clear(s.dlCache)
-	}
-	dl := makeDisplayLine(s.lineRunes(lno), tab, list)
-	s.dlCache[lno] = dl
-	return dl
-}
+// option. The memo is brought up to date with the buffer on every call (see
+// dlSync), so a returned DisplayLine is always current.
+func (s *screen) displayLine(lno int64) DisplayLine { return s.dlLookup(lno).dl }
 
 // displayWidth returns the total display width (columns) of line lno, with tabs
-// and control characters expanded per the tabstop and list option.
-func (s *screen) displayWidth(lno int64) int {
-	return DisplayLineWidth(s.displayLine(lno))
+// and control characters expanded per the tabstop and list option. It is
+// memoized with the DisplayLine, so the scroll math can ask for it per line on
+// every keystroke without rescanning long lines.
+func (s *screen) displayWidth(lno int64) int { return s.dlLookup(lno).width }
+
+func (s *screen) dlLookup(lno int64) *dlEntry {
+	tab := s.opts.Int("tabstop")
+	list := s.opts.Bool("list")
+	if s.dlSync(tab, list) {
+		if ent, ok := s.dlCache[lno]; ok {
+			if !ent.stale {
+				return ent
+			}
+			// The line was edited since ent was built. ent still describes the
+			// old content exactly; if the line merely grew at its end
+			// (insert-mode typing), extend ent instead of rebuilding it.
+			if cur := s.lineView(lno); extendsLine(cur, ent.dl.Text) {
+				extendEntry(ent, cur, tab, list)
+				return ent
+			}
+			delete(s.dlCache, lno)
+		}
+	}
+	if len(s.dlCache) >= s.dlCacheLimit() {
+		clear(s.dlCache)
+	}
+	// The line is the store's immutable slice: makeDisplayLine keeps it as
+	// Text, and neither the memo nor any frontend writes to Text.
+	dl := makeDisplayLine(s.lineView(lno), tab, list)
+	ent := &dlEntry{dl: dl, widths: dl.Widths, width: DisplayLineWidth(dl)}
+	ent.dl.Widths = clipWidths(ent.widths)
+	s.dlCache[lno] = ent
+	return ent
+}
+
+// extendsLine reports whether cur is old with zero or more runes appended,
+// sharing old's storage. Both are store slices (buffer.LineStore.View), and the
+// store never writes into a slice it has handed out: it only appends past the
+// end of everything it has handed out (Extend) or installs a new slice. So if
+// cur starts at the same address as old and is at least as long, cur[:len(old)]
+// holds exactly old's runes, and only the tail needs examining. The memo entry
+// holding old keeps old's array alive, so the address cannot have been
+// recycled for unrelated content.
+func extendsLine(cur, old []rune) bool {
+	return len(old) > 0 && len(cur) >= len(old) && &cur[0] == &old[0]
+}
+
+// extendEntry updates ent, built for a prefix of cur, to describe cur: it
+// computes widths only for the appended runes, starting at the display column
+// where the old text ended. ent.widths is extended with append; its spare
+// capacity has never been handed out (dl.Widths is always clipped) and the
+// memo is the only holder of the full slice, so the write cannot disturb a
+// DisplayLine returned earlier.
+func extendEntry(ent *dlEntry, cur []rune, tab int, list bool) {
+	col := ent.width
+	if list {
+		col-- // the trailing $ is not part of the text
+	}
+	w := ent.widths
+	for _, r := range cur[len(ent.dl.Text):] {
+		rw := runeWidth(r, col, tab, list)
+		w = append(w, int8(rw))
+		col += rw
+	}
+	if list {
+		col++
+	}
+	ent.widths = w
+	ent.dl.Text = cur
+	ent.dl.Widths = clipWidths(w)
+	ent.width = col
+	ent.stale = false
+}
+
+func clipWidths(w []int8) []int8 { return w[:len(w):len(w)] }
+
+// dlSync makes dlCache describe the current buffer, log, and options, and
+// reports whether it may still hold entries (false after a full reset). It
+// replays the log's change journal since dlGen; a change of log (a new or
+// swapped buffer), a log that cannot account for every change since dlGen,
+// or a tabstop/list change clears the cache instead.
+func (s *screen) dlSync(tab int, list bool) bool {
+	gen := s.log.Gen()
+	if s.dlReady && s.dlLog == s.log && s.dlTab == tab && s.dlList == list {
+		if s.dlGen == gen {
+			return true
+		}
+		if changes, ok := s.log.ChangesSince(s.dlGen); ok {
+			s.dlApplyChanges(changes)
+			s.dlGen = gen
+			return true
+		}
+	}
+	if s.dlCache == nil {
+		s.dlCache = make(map[int64]*dlEntry)
+	} else {
+		clear(s.dlCache)
+	}
+	s.dlLog = s.log
+	s.dlGen = gen
+	s.dlTab = tab
+	s.dlList = list
+	s.dlReady = true
+	return false
+}
+
+// dlApplyChanges invalidates the memo entries that a run of store mutations
+// affected. Each change's line is numbered as the buffer was when that change
+// was applied. Let m be the lowest line any insert or delete in the run named.
+// Every line numbered m or higher may have been renumbered, so those entries
+// are dropped. A line k below m is never renumbered (an insert or delete only
+// renumbers the lines at or after its own position, which is at least m), so
+// every change that names k means the same line throughout the run: entry k
+// is out of date exactly when some Set in the run names it. Such an entry is
+// marked stale rather than dropped, so dlLookup can extend it if the line only
+// grew (see extendsLine).
+func (s *screen) dlApplyChanges(changes []undo.Change) {
+	if len(s.dlCache) == 0 {
+		return
+	}
+	m := int64(-1)
+	for _, c := range changes {
+		if c.Kind != undo.LineChanged && (m < 0 || c.Line < m) {
+			m = c.Line
+		}
+	}
+	for _, c := range changes {
+		if c.Kind == undo.LineChanged && (m < 0 || c.Line < m) {
+			if ent, ok := s.dlCache[c.Line]; ok {
+				ent.stale = true
+			}
+		}
+	}
+	if m >= 0 {
+		for k := range s.dlCache {
+			if k >= m {
+				delete(s.dlCache, k)
+			}
+		}
+	}
 }
 
 // displayColOf returns the display column at which rune index col begins on line
 // lno.
 func (s *screen) displayColOf(lno int64, col int) int {
-	runes := s.lineRunes(lno)
+	runes := s.lineView(lno)
 	list := s.opts.Bool("list")
 	tab := s.opts.Int("tabstop")
 	c := 0
@@ -379,7 +554,7 @@ func (s *screen) displayCursorColOf(lno int64, col int) int {
 // colAtDisplay returns the rune index whose cell span contains display column
 // dcol on line lno (clamped to the last rune when dcol is past the line end).
 func (s *screen) colAtDisplay(lno int64, dcol int) int {
-	runes := s.lineRunes(lno)
+	runes := s.lineView(lno)
 	list := s.opts.Bool("list")
 	tab := s.opts.Int("tabstop")
 	c := 0
@@ -497,7 +672,7 @@ func (s *screen) rowStartCol(a rowAddr) int {
 // nonblank with a starting offset; H/M/L land on the next nonblank of their
 // screen row).
 func (s *screen) nnbFrom(lno int64, off int) int {
-	r := s.lineRunes(lno)
+	r := s.lineView(lno)
 	if len(r) == 0 {
 		return 0
 	}
@@ -591,6 +766,9 @@ func (s *screen) scrollToCursor() {
 // the cursor line. This is why a forward jump to an off-screen line (e.g. 20G)
 // lands mid-screen rather than on the bottom row.
 func (s *screen) scrollFull() {
+	if s.cursorVisibleFast() {
+		return // already visible
+	}
 	top := s.top
 	c := s.cursor.Line
 	bottom := s.bottomLine(top)
@@ -628,6 +806,84 @@ func (s *screen) scrollFull() {
 	if s.top < 1 {
 		s.top = 1
 	}
+}
+
+// visMemo records, for the viewport top and cursor line of the last
+// scrollFull, the screen rows taken by lines top..line, so that the common
+// keystroke -- one that leaves top and the cursor line alone and edits at most
+// the cursor line -- can repeat the visibility test without walking every
+// visible line. Every input the row count depends on is recorded with it.
+type visMemo struct {
+	ok         bool
+	log        *undo.Log
+	gen        uint64
+	top, line  int64
+	used       int // screen rows of lines top..line, at most mapH
+	lineRows   int // screen rows of line itself
+	mapH, cols int
+	gutter     int
+	tab        int
+	list       bool
+}
+
+// cursorVisibleFast reports whether the cursor line is certainly visible from
+// the current top, that is, whether scrollFull would find top <= cursor line
+// <= bottomLine(top). A false result means "not known to be visible": the
+// caller runs the full test. bottomLine includes line c (c > top) exactly when
+// lines top..c fit in the map, so the test is rows(top..c) <= mapH. The sum is
+// memoized and reused while top, the cursor line, the geometry, the tabstop,
+// list and number options and the log are unchanged and the only edits since
+// were Sets of the cursor line itself, whose new row count is substituted.
+// Anything else recomputes the sum.
+func (s *screen) cursorVisibleFast() bool {
+	v := &s.vis
+	c := s.cursor.Line
+	mapH := s.effectiveMapRows()
+	g := s.gutterW()
+	tab := s.opts.Int("tabstop")
+	list := s.opts.Bool("list")
+	if c < s.top || c > s.lineCount() || mapH <= 0 {
+		v.ok = false
+		return false
+	}
+	gen := s.log.Gen()
+	if v.ok && v.log == s.log && v.top == s.top && v.line == c && v.mapH == mapH &&
+		v.cols == s.cols && v.gutter == g && v.tab == tab && v.list == list {
+		if v.gen == gen {
+			return true
+		}
+		if changes, ok := s.log.ChangesSince(v.gen); ok && onlySetsOf(changes, c) {
+			r := s.screenLines(c)
+			v.used += r - v.lineRows
+			v.lineRows = r
+			v.gen = gen
+			if v.used <= mapH {
+				return true
+			}
+			v.ok = false
+			return c == s.top
+		}
+	}
+	// Recompute. rowsBetween saturates at its cap, so a sum above mapH (the
+	// cursor line is off the bottom) is never memoized.
+	used := s.rowsBetween(s.top, c+1, mapH+1)
+	if used > mapH {
+		v.ok = false
+		return c == s.top
+	}
+	*v = visMemo{ok: true, log: s.log, gen: gen, top: s.top, line: c, used: used,
+		lineRows: s.screenLines(c), mapH: mapH, cols: s.cols, gutter: g, tab: tab, list: list}
+	return true
+}
+
+// onlySetsOf reports whether every change is a Set of line lno.
+func onlySetsOf(changes []undo.Change, lno int64) bool {
+	for _, ch := range changes {
+		if ch.Kind != undo.LineChanged || ch.Line != lno {
+			return false
+		}
+	}
+	return true
 }
 
 // rowsBetween returns the number of screen rows spanned by buffer lines [a, b)

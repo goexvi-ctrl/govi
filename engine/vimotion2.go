@@ -11,7 +11,7 @@ const (
 )
 
 func (s *screen) runeAtPos(p Pos) rune {
-	ln := s.lineRunes(p.Line)
+	ln := s.lineView(p.Line)
 	if p.Col >= len(ln) {
 		return '\n'
 	}
@@ -46,7 +46,7 @@ func isOpenBracket(r rune) bool { return r == '(' || r == '[' || r == '{' || r =
 // match, tracking nesting across lines. Inclusive for operators.
 func (e *Engine) matchMotion() (motion, bool) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	start := -1
 	var ch rune
 	for i := s.cursor.Col; i < len(line); i++ {
@@ -207,7 +207,7 @@ func vcsLineEmpty(line []rune) bool {
 
 // csInit positions a stream cursor at (lno, cno); mirrors cs_init.
 func (s *screen) csInit(lno int64, cno int) *vcs {
-	c := &vcs{s: s, lno: lno, cno: cno, line: s.lineRunes(lno)}
+	c := &vcs{s: s, lno: lno, cno: cno, line: s.lineView(lno)}
 	if len(c.line) == 0 || vcsLineEmpty(c.line) {
 		c.cno = 0
 		c.flags = csEMP
@@ -225,7 +225,7 @@ func (s *screen) csInit(lno int64, cno int) *vcs {
 // retry from a remembered sentence end.
 func (c *vcs) seek(lno int64, cno int) {
 	c.lno = lno
-	c.line = c.s.lineRunes(lno)
+	c.line = c.s.lineView(lno)
 	if len(c.line) == 0 || vcsLineEmpty(c.line) {
 		c.cno = 0
 		c.flags = csEMP
@@ -249,7 +249,7 @@ func (c *vcs) next() {
 			c.flags = csEOF
 			break
 		}
-		c.line = c.s.lineRunes(c.lno)
+		c.line = c.s.lineView(c.lno)
 		if len(c.line) == 0 || vcsLineEmpty(c.line) {
 			c.cno = 0
 			c.flags = csEMP
@@ -279,7 +279,7 @@ func (c *vcs) prev() {
 			break
 		}
 		c.lno--
-		c.line = c.s.lineRunes(c.lno)
+		c.line = c.s.lineView(c.lno)
 		if len(c.line) == 0 || vcsLineEmpty(c.line) {
 			c.cno = 0
 			c.flags = csEMP
@@ -559,7 +559,7 @@ func (e *Engine) sentenceBack(count int) (motion, bool) {
 }
 
 func (s *screen) isSectionStart(lno int64) bool {
-	ln := s.lineRunes(lno)
+	ln := s.lineView(lno)
 	if len(ln) == 0 {
 		return false
 	}

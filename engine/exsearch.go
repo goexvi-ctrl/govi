@@ -75,7 +75,7 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 			e.endChange() // balance beginChange; keep the subs already made
 			return errInterrupted
 		}
-		in := s.lineRunes(lno)
+		in := s.lineView(lno)
 		out, n, replaced, lastStart := substituteLine(re, in, replRunes, global, s.opts.Bool("magic"))
 		if replaced {
 			any = true
@@ -158,7 +158,7 @@ func (e *Engine) substConfirmAdvance() bool {
 	s := e.scr
 	sc := s.subConfirm
 	for sc.lno <= sc.end {
-		in := s.lineRunes(sc.lno)
+		in := s.lineView(sc.lno)
 		for {
 			m, ok := sc.re.MatchAt(in, sc.pos)
 			if !ok {
@@ -223,7 +223,7 @@ func (e *Engine) substConfirmKey(ev KeyEvent) {
 func (e *Engine) substConfirmApply() {
 	s := e.scr
 	sc := s.subConfirm
-	in := s.lineRunes(sc.lno)
+	in := s.lineView(sc.lno)
 	m := sc.m
 	exp := buildReplacement(sc.repl, in, m, s.opts.Bool("magic"))
 	full := make([]rune, 0, len(in)+len(exp)-(m.End-m.Start))
@@ -289,7 +289,7 @@ func (e *Engine) repeatSubst() error {
 	}
 	global := strings.ContainsRune(s.lastSubstFlags, 'g')
 	lno := s.cursor.Line
-	in := s.lineRunes(lno)
+	in := s.lineView(lno)
 	orig := s.cursor
 	out, _, replaced, lastStart := substituteLine(re, in, []rune(s.lastSubstRepl), global, s.opts.Bool("magic"))
 	if !replaced {
@@ -332,7 +332,7 @@ func (e *Engine) exAmp(c *exCmd) error {
 			e.endChange() // balance beginChange; keep the subs already made
 			return errInterrupted
 		}
-		in := s.lineRunes(lno)
+		in := s.lineView(lno)
 		out, _, replaced, _ := substituteLine(re, in, replRunes, global, s.opts.Bool("magic"))
 		if replaced {
 			any = true
@@ -565,7 +565,7 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		if e.Interrupted() {
 			return errInterrupted
 		}
-		_, ok := re.MatchAt(s.lineRunes(ln), 0)
+		_, ok := re.MatchAt(s.lineView(ln), 0)
 		if ok != invert {
 			matches = append(matches, ln)
 		}

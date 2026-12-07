@@ -134,7 +134,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		col := s.firstNonBlank(cur.Line)
 		// On a line with no non-blank, nvi's ^ stops on the last blank rather than
 		// column 0 (firstNonBlank returns 0 for an all-blank line).
-		if line := s.lineRunes(cur.Line); len(line) > 0 && col == 0 && (line[0] == ' ' || line[0] == '\t') {
+		if line := s.lineView(cur.Line); len(line) > 0 && col == 0 && (line[0] == ' ' || line[0] == '\t') {
 			col = len(line) - 1
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
@@ -298,7 +298,7 @@ func reverseFind(cmd rune) rune {
 // operators.
 func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 	s := e.scr
-	line := s.lineRunes(s.cursor.Line)
+	line := s.lineView(s.cursor.Line)
 	col := s.cursor.Col
 	switch cmd {
 	case 'f', 't':

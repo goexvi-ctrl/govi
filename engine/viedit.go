@@ -40,7 +40,7 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 			dir = -1
 		}
 		origLine, origCol := s.cursor.Line, s.cursor.Col
-		oldLead := len(leadingWhitespace(s.lineRunes(l1)))
+		oldLead := len(leadingWhitespace(s.lineView(l1)))
 		e.shiftLines(l1, l2, dir)
 		// nvi keeps the cursor on the same character, moved by the change in the
 		// line's indent, rather than snapping to the first non-blank -- so ">>"
@@ -50,7 +50,7 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 		// non-blank of the top line.
 		col := s.firstNonBlank(l1)
 		if origLine == l1 {
-			newLead := len(leadingWhitespace(s.lineRunes(l1)))
+			newLead := len(leadingWhitespace(s.lineView(l1)))
 			col = origCol + newLead - oldLead
 			if col < 0 {
 				col = 0
@@ -128,7 +128,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled boo
 		// autoindent characters (nvi TXT_AICHARS), so ^D can then erase them.
 		var indent []rune
 		if s.opts.Bool("autoindent") {
-			indent = leadingWhitespace(s.lineRunes(l1))
+			indent = leadingWhitespace(s.lineView(l1))
 		}
 		e.deleteLines(l1, l2)
 		// Leave one line (the kept indent, if any) to type into.
@@ -213,7 +213,7 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 func (e *Engine) collectLines(l1, l2 int64) register.Text {
 	var lines [][]rune
 	for i := l1; i <= l2; i++ {
-		src := e.scr.lineRunes(i)
+		src := e.scr.lineView(i)
 		cp := make([]rune, len(src))
 		copy(cp, src)
 		lines = append(lines, cp)
@@ -225,17 +225,17 @@ func (e *Engine) collectLines(l1, l2 int64) register.Text {
 func (e *Engine) collectChars(p1, p2 Pos) register.Text {
 	s := e.scr
 	if p1.Line == p2.Line {
-		line := s.lineRunes(p1.Line)
+		line := s.lineView(p1.Line)
 		a, b := clampRange(p1.Col, p2.Col, len(line))
 		return register.Text{Kind: register.CharWise, Lines: [][]rune{cloneR(line[a:b])}}
 	}
-	first := s.lineRunes(p1.Line)
+	first := s.lineView(p1.Line)
 	a := clampIdx(p1.Col, len(first))
 	lines := [][]rune{cloneR(first[a:])}
 	for i := p1.Line + 1; i < p2.Line; i++ {
-		lines = append(lines, cloneR(s.lineRunes(i)))
+		lines = append(lines, cloneR(s.lineView(i)))
 	}
-	last := s.lineRunes(p2.Line)
+	last := s.lineView(p2.Line)
 	b := clampIdx(p2.Col, len(last))
 	lines = append(lines, cloneR(last[:b]))
 	return register.Text{Kind: register.CharWise, Lines: lines}
@@ -245,15 +245,15 @@ func (e *Engine) collectChars(p1, p2 Pos) register.Text {
 func (e *Engine) deleteChars(p1, p2 Pos) {
 	s := e.scr
 	if p1.Line == p2.Line {
-		line := s.lineRunes(p1.Line)
+		line := s.lineView(p1.Line)
 		a, b := clampRange(p1.Col, p2.Col, len(line))
 		nl := append(cloneR(line[:a]), line[b:]...)
 		s.setLine(p1.Line, nl)
 		return
 	}
-	first := s.lineRunes(p1.Line)
+	first := s.lineView(p1.Line)
 	a := clampIdx(p1.Col, len(first))
-	last := s.lineRunes(p2.Line)
+	last := s.lineView(p2.Line)
 	b := clampIdx(p2.Col, len(last))
 	merged := append(cloneR(first[:a]), last[b:]...)
 	s.setLine(p1.Line, merged)
@@ -507,7 +507,7 @@ func (e *Engine) openLine(m *vimode, below bool) {
 	s := e.scr
 	var indent []rune
 	if s.opts.Bool("autoindent") && s.store.Lines() > 0 {
-		indent = leadingWhitespace(s.lineRunes(s.cursor.Line))
+		indent = leadingWhitespace(s.lineView(s.cursor.Line))
 	}
 	e.beginChange()
 	if s.store.Lines() == 0 {

@@ -124,7 +124,7 @@ func (e *Engine) searchFrom(re *regex.Regex, from Pos, dir searchDir) (pos Pos, 
 				lno -= n // wrap
 				wrapped = true
 			}
-			line := s.lineRunes(lno)
+			line := s.lineView(lno)
 			if m, ok := re.MatchAt(line, startCol); ok {
 				return Pos{Line: lno, Col: m.Start}, wrapped, true
 			}
@@ -147,7 +147,7 @@ func (e *Engine) searchFrom(re *regex.Regex, from Pos, dir searchDir) (pos Pos, 
 			}
 			wrapped = true
 		}
-		line := s.lineRunes(lno)
+		line := s.lineView(lno)
 		limit := len(line)
 		if i == 0 {
 			limit = from.Col - 1
@@ -206,7 +206,7 @@ func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (int64, error)
 	e.scr.lastSearchDir = dir
 	var from Pos
 	if dir == searchFwd {
-		from = Pos{Line: cur, Col: len(e.scr.lineRunes(cur))} // skip the rest of cur
+		from = Pos{Line: cur, Col: len(e.scr.lineView(cur))} // skip the rest of cur
 	} else {
 		from = Pos{Line: cur, Col: 0} // backward: limit -1 skips cur
 	}
@@ -377,7 +377,7 @@ func (e *Engine) fileInfo() {
 // wordAt returns the word (sequence of word runes) covering or following column
 // col on the given line, or "" if none.
 func (s *screen) wordAt(lno int64, col int) string {
-	line := s.lineRunes(lno)
+	line := s.lineView(lno)
 	if len(line) == 0 {
 		return ""
 	}
@@ -407,7 +407,7 @@ func (s *screen) wordAt(lno int64, col int) string {
 // cursor plus the following run of word runes. The bool reports whether the
 // keyword's first char is a word rune. ok is false past end-of-line.
 func (s *screen) curKeyword(lno int64, col int) (kw string, firstWord, ok bool) {
-	line := s.lineRunes(lno)
+	line := s.lineView(lno)
 	for col < len(line) && (line[col] == ' ' || line[col] == '\t') {
 		col++
 	}
