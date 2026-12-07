@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"govi/engine"
 )
@@ -210,6 +211,35 @@ func TestRun_exBatchAbortsOnError(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(file); string(got) != "a\n" {
 		t.Errorf("file = %q; the script should have aborted before s/// and wq", got)
+	}
+}
+
+// TestRun_exBatchBangNoRange covers D103: a :! with no range in batch mode
+// gives the utility the editor's stdin (nvi ex_exec_proc), so !! repeating a
+// filter command (tr, which reads its input) completes instead of waiting on
+// a pty nobody types on. Its stdout joins the script output.
+func TestRun_exBatchBangNoRange(t *testing.T) {
+	file := writeFixture(t, "one\ntwo\nthree\nfour\n")
+	type result struct {
+		code           int
+		stdout, stderr string
+	}
+	done := make(chan result, 1)
+	go func() {
+		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+			"2,3!tr a-z A-Z\n!!\n!echo hi\n%p\n")
+		done <- result{code, stdout, stderr}
+	}()
+	select {
+	case r := <-done:
+		if r.code != 0 {
+			t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+		}
+		if want := "hi\none\nTWO\nTHREE\nfour\n"; r.stdout != want {
+			t.Errorf("stdout = %q, want %q", r.stdout, want)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("batch !! did not complete")
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -173,7 +174,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	var fe editorHost
 	if batch {
-		fe = nullHost{}
+		fe = nullHost{stdin: stdin, stderr: stderr}
 	} else {
 		var err error
 		fe, err = newEditorFrontend()
@@ -291,8 +292,12 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 }
 
 // nullHost is the editor host for ex batch mode: there is no terminal, and
-// all output flows through ExFeedLine's return values.
-type nullHost struct{}
+// all output flows through ExFeedLine's return values. stdin and stderr are
+// the editor's own streams, handed to a :! utility (see RunBang).
+type nullHost struct {
+	stdin  io.Reader
+	stderr io.Writer
+}
 
 func (nullHost) Render(engine.View, engine.ChangeSet) {}
 func (nullHost) Bell()                                {}
@@ -300,6 +305,21 @@ func (nullHost) SetTitle(string)                      {}
 func (nullHost) Close()                               {}
 func (nullHost) Attach(*engine.Engine)                {}
 func (nullHost) Run()                                 {}
+
+// RunBang runs :!cmd (no line range) for batch mode. There is no terminal, so
+// the utility inherits the editor's standard input and error, as the child of
+// nvi's ex_exec_proc (ex/ex_shell.c) does; its standard output is returned for
+// the script's output. The default pty path would give the utility a terminal
+// nobody types on, and a command that reads its input (e.g. a repeated filter
+// via !!) would wait forever.
+func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error) {
+	c := exec.Command(shell, "-c", cmd)
+	c.Dir = cwd
+	c.Stdin = h.stdin
+	c.Stderr = h.stderr
+	out, err := c.Output()
+	return string(out), err
+}
 
 // runBatch drives ex mode from a script: each stdin line is an ex command (or
 // a/i/c input text), explicit output goes to stdout with no prompts and no
