@@ -1,0 +1,483 @@
+package regex
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+	"unicode"
+)
+
+// Differential tests for the optimised MatchAt / MatchLast (start-position
+// prefilter, pure-literal fast path, reused machine, inline literal runs).
+// The reference below is the matcher as it was before those changes, kept
+// verbatim except that node dispatch is a type switch here (so later changes
+// to the node methods cannot leak into the reference): a fresh machine per
+// call, the backtracker tried at every start position, MatchLast built on
+// MatchAt.
+
+type refMachine struct {
+	in    []rune
+	ic    bool
+	caps  []int
+	intr  func() bool
+	steps int
+}
+
+func (m *refMachine) poll() {
+	if m.intr == nil {
+		return
+	}
+	if m.steps++; m.steps%pollEvery == 0 && m.intr() {
+		panic(matchInterrupted{})
+	}
+}
+
+func (m *refMachine) eq(a, b rune) bool {
+	if m.ic {
+		return unicode.ToLower(a) == unicode.ToLower(b)
+	}
+	return a == b
+}
+
+func refMatch(n node, m *refMachine, pos int, k func(int) bool) bool {
+	switch n := n.(type) {
+	case emptyNode:
+		return k(pos)
+	case *litNode:
+		if pos < len(m.in) && m.eq(m.in[pos], n.r) {
+			return k(pos + 1)
+		}
+		return false
+	case anyNode:
+		if pos < len(m.in) {
+			return k(pos + 1)
+		}
+		return false
+	case *classNode:
+		if pos >= len(m.in) {
+			return false
+		}
+		ch := m.in[pos]
+		matched := n.pred(ch)
+		if m.ic && !matched {
+			matched = n.pred(unicode.ToLower(ch)) || n.pred(unicode.ToUpper(ch))
+		}
+		if matched != n.neg {
+			return k(pos + 1)
+		}
+		return false
+	case *concatNode:
+		var rec func(i, pos int) bool
+		rec = func(i, pos int) bool {
+			if i == len(n.nodes) {
+				return k(pos)
+			}
+			return refMatch(n.nodes[i], m, pos, func(p int) bool { return rec(i+1, p) })
+		}
+		return rec(0, pos)
+	case *altNode:
+		for _, a := range n.alts {
+			m.poll()
+			if refMatch(a, m, pos, k) {
+				return true
+			}
+		}
+		return false
+	case *starNode:
+		var rec func(pos int) bool
+		rec = func(pos int) bool {
+			m.poll()
+			if refMatch(n.sub, m, pos, func(p int) bool {
+				if p == pos {
+					return false
+				}
+				return rec(p)
+			}) {
+				return true
+			}
+			return k(pos)
+		}
+		return rec(pos)
+	case *intervalNode:
+		var rec func(count, pos int) bool
+		rec = func(count, pos int) bool {
+			m.poll()
+			if n.hi == -1 || count < n.hi {
+				if refMatch(n.sub, m, pos, func(p int) bool {
+					if p == pos && count >= n.lo {
+						return false
+					}
+					return rec(count+1, p)
+				}) {
+					return true
+				}
+			}
+			if count >= n.lo {
+				return k(pos)
+			}
+			return false
+		}
+		return rec(0, pos)
+	case *groupNode:
+		o1, o2 := m.caps[2*n.idx], m.caps[2*n.idx+1]
+		m.caps[2*n.idx] = pos
+		if refMatch(n.sub, m, pos, func(p int) bool {
+			save := m.caps[2*n.idx+1]
+			m.caps[2*n.idx+1] = p
+			if k(p) {
+				return true
+			}
+			m.caps[2*n.idx+1] = save
+			return false
+		}) {
+			return true
+		}
+		m.caps[2*n.idx], m.caps[2*n.idx+1] = o1, o2
+		return false
+	case *backrefNode:
+		if 2*n.idx+1 >= len(m.caps) {
+			return false
+		}
+		s, e := m.caps[2*n.idx], m.caps[2*n.idx+1]
+		if s < 0 || e < 0 {
+			return false
+		}
+		length := e - s
+		if pos+length > len(m.in) {
+			return false
+		}
+		for i := 0; i < length; i++ {
+			if !m.eq(m.in[pos+i], m.in[s+i]) {
+				return false
+			}
+		}
+		return k(pos + length)
+	case bolNode:
+		if pos == 0 {
+			return k(pos)
+		}
+		return false
+	case eolNode:
+		if pos == len(m.in) {
+			return k(pos)
+		}
+		return false
+	case wordStartNode:
+		cur := pos < len(m.in) && isWordRune(m.in[pos])
+		prev := pos > 0 && isWordRune(m.in[pos-1])
+		if cur && !prev {
+			return k(pos)
+		}
+		return false
+	case wordEndNode:
+		prev := pos > 0 && isWordRune(m.in[pos-1])
+		cur := pos < len(m.in) && isWordRune(m.in[pos])
+		if prev && !cur {
+			return k(pos)
+		}
+		return false
+	}
+	panic(fmt.Sprintf("refMatch: unknown node %T", n))
+}
+
+func refMatchAt(re *Regex, in []rune, start int) (mm Match, ok bool) {
+	if start < 0 {
+		start = 0
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			if _, isIntr := r.(matchInterrupted); !isIntr {
+				panic(r)
+			}
+			mm, ok = Match{}, false
+		}
+	}()
+	m := &refMachine{in: in, ic: re.ic, caps: make([]int, 2*(re.ngroups+1)), intr: re.intr}
+	bestCaps := make([]int, len(m.caps))
+	for s := start; s <= len(in); s++ {
+		for i := range m.caps {
+			m.caps[i] = -1
+		}
+		m.caps[0] = s
+		best := -1
+		refMatch(re.root, m, s, func(p int) bool {
+			if p > best {
+				best = p
+				copy(bestCaps, m.caps)
+			}
+			return p == len(in)
+		})
+		if best >= 0 {
+			groups := make([][2]int, re.ngroups+1)
+			groups[0] = [2]int{s, best}
+			for g := 1; g <= re.ngroups; g++ {
+				groups[g] = [2]int{bestCaps[2*g], bestCaps[2*g+1]}
+			}
+			return Match{Start: s, End: best, Groups: groups}, true
+		}
+	}
+	return Match{}, false
+}
+
+func refMatchLast(re *Regex, in []rune, start int) (Match, bool) {
+	if start > len(in) {
+		start = len(in)
+	}
+	for s := start; s >= 0; s-- {
+		if re.intr != nil && re.intr() {
+			break
+		}
+		if mm, ok := refMatchAt(re, in, s); ok && mm.Start == s {
+			return mm, true
+		}
+	}
+	return Match{}, false
+}
+
+func sameMatch(a Match, aok bool, b Match, bok bool) bool {
+	if aok != bok {
+		return false
+	}
+	if !aok {
+		return true
+	}
+	return a.Start == b.Start && a.End == b.End && slices.Equal(a.Groups, b.Groups)
+}
+
+// Pattern material. Plain letters dominate so that many patterns are pure
+// literals or start with a literal prefix (the fast paths); the rest cover
+// every node type, anchors in and out of position, and the parse quirks.
+var (
+	breTokens = []string{
+		"a", "a", "b", "b", "A", "x", " ", "_", "ab", "ba", "aa", "bab",
+		".", "[ab]", "[^a]", "[[:alpha:]]", "[A-Z]", "*", "*", `\{1,2\}`, `\{0,1\}`, `\{2,\}`,
+		`\(`, `\(`, `\)`, `\)`, `\1`, `\2`, "^", "^", "$", "$", `\<`, `\>`, `\.`, `\*`, `\|`, "[[:<:]]",
+	}
+	ereTokens = []string{
+		"a", "a", "b", "b", "A", "x", " ", "_", "ab", "ba", "aa", "bab",
+		".", "[ab]", "[^a]", "[A-Z]", "*", "+", "?", "{1,2}", "{0,1}",
+		"(", "(", ")", ")", "|", "^", "^", "$", "$", `\<`, `\>`, `\.`, `\1`,
+	}
+	inputRunes = []rune("aabbABx _.*^$|")
+)
+
+func randPattern(rng *rand.Rand, toks []string) string {
+	var b strings.Builder
+	for n := 1 + rng.IntN(6); n > 0; n-- {
+		b.WriteString(toks[rng.IntN(len(toks))])
+	}
+	return b.String()
+}
+
+func randInput(rng *rand.Rand) []rune {
+	in := make([]rune, rng.IntN(13))
+	for i := range in {
+		in[i] = inputRunes[rng.IntN(len(inputRunes))]
+	}
+	return in
+}
+
+// TestMatchDifferential compares MatchAt and MatchLast against the reference
+// over randomized patterns, options, inputs and start positions, reusing each
+// compiled Regex across many inputs (machine reuse must not leak state).
+func TestMatchDifferential(t *testing.T) {
+	rng := rand.New(rand.NewPCG(2026, 12))
+	compiled, literal, prefixed, anchored := 0, 0, 0, 0
+	for iter := 0; iter < 40000; iter++ {
+		opts := Options{
+			Magic:      rng.IntN(5) != 0,
+			IgnoreCase: rng.IntN(3) == 0,
+			Extended:   rng.IntN(3) == 0,
+			Alt:        rng.IntN(4) == 0,
+		}
+		toks := breTokens
+		if opts.Extended {
+			toks = ereTokens
+		}
+		pat := randPattern(rng, toks)
+		re, err := Compile(pat, opts)
+		if err != nil {
+			continue
+		}
+		compiled++
+		if re.pf.literal {
+			literal++
+		}
+		if len(re.pf.prefix) > 0 {
+			prefixed++
+		}
+		if re.pf.anchored {
+			anchored++
+		}
+		for k := 0; k < 12; k++ {
+			in := randInput(rng)
+			if k == 0 {
+				in = []rune(strings.Repeat(pat, 1+rng.IntN(2))) // often matches itself
+			}
+			start := rng.IntN(len(in)+3) - 1
+			got, gok := re.MatchAt(in, start)
+			want, wok := refMatchAt(re, in, start)
+			if !sameMatch(got, gok, want, wok) {
+				t.Fatalf("MatchAt %q %+v on %q from %d: got %+v %v, want %+v %v (pf %+v)",
+					pat, opts, string(in), start, got, gok, want, wok, re.pf)
+			}
+			got, gok = re.MatchLast(in, start)
+			want, wok = refMatchLast(re, in, start)
+			if !sameMatch(got, gok, want, wok) {
+				t.Fatalf("MatchLast %q %+v on %q from %d: got %+v %v, want %+v %v (pf %+v)",
+					pat, opts, string(in), start, got, gok, want, wok, re.pf)
+			}
+			for s := 0; s <= len(in)+1; s++ {
+				if got, want := re.possibleAt(in, s), re.candidate(in, s) == s; got != want {
+					t.Fatalf("possibleAt %q %+v on %q at %d = %v, candidate says %v (pf %+v)",
+						pat, opts, string(in), s, got, want, re.pf)
+				}
+			}
+		}
+	}
+	t.Logf("%d patterns compiled: %d pure literal, %d with a literal prefix, %d anchored", compiled, literal, prefixed, anchored)
+	if literal == 0 || prefixed == 0 || anchored == 0 {
+		t.Fatal("generator no longer reaches the fast paths")
+	}
+}
+
+// TestMatchDifferentialLongLines repeats the comparison on longer lines built
+// from words, where the prefilter skips most start positions.
+func TestMatchDifferentialLongLines(t *testing.T) {
+	rng := rand.New(rand.NewPCG(9, 9))
+	words := []string{"the", "quick", "brown", "fox", "Foo", "foo", "FOO", "lazy", "dog;", "foobar", "  ", "\t", "x"}
+	pats := []string{
+		"foo", "Foo", "quick", "lazy dog", `\<foo`, `foo\>`, "^the", "dog;$", "^\tx$", `fo*`, `f[o]o`,
+		`\(foo\)bar`, `fo\{2\}`, `o\{1,\}b`, "q.ick", `\(o\)\1`, "x$", "^", "$", "^$", "oo", `[[:alpha:]]*`,
+	}
+	for iter := 0; iter < 400; iter++ {
+		var b strings.Builder
+		for n := rng.IntN(40); n > 0; n-- {
+			b.WriteString(words[rng.IntN(len(words))])
+			b.WriteByte(' ')
+		}
+		in := []rune(b.String())
+		for _, p := range pats {
+			for _, ic := range []bool{false, true} {
+				re, err := Compile(p, Options{Magic: true, IgnoreCase: ic})
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Walk the line like :s///g does.
+				for pos := 0; pos <= len(in); {
+					got, gok := re.MatchAt(in, pos)
+					want, wok := refMatchAt(re, in, pos)
+					if !sameMatch(got, gok, want, wok) {
+						t.Fatalf("%q ic=%v on %q from %d: got %+v %v, want %+v %v", p, ic, string(in), pos, got, gok, want, wok)
+					}
+					if !gok {
+						break
+					}
+					pos = max(got.End, got.Start+1)
+				}
+				start := rng.IntN(len(in) + 1)
+				got, gok := re.MatchLast(in, start)
+				want, wok := refMatchLast(re, in, start)
+				if !sameMatch(got, gok, want, wok) {
+					t.Fatalf("MatchLast %q ic=%v on %q from %d: got %+v %v, want %+v %v", p, ic, string(in), start, got, gok, want, wok)
+				}
+			}
+		}
+	}
+}
+
+// TestMatchConcurrentAndReentrant uses one Regex from several goroutines and
+// from inside its own Interrupt hook. Each call must get its own match state:
+// the results must equal the reference's. Run under -race this also checks
+// the spare-machine handoff.
+func TestMatchConcurrentAndReentrant(t *testing.T) {
+	var re *Regex
+	var inner []string
+	hook := func() bool {
+		// Re-entrant use while the outer match holds the spare machine.
+		m, ok := re.MatchAt([]rune("xxaab"), 0)
+		inner = append(inner, fmt.Sprint(m.Start, m.End, m.Groups, ok))
+		return false
+	}
+	var err error
+	re, err = Compile(`\(a*\)*b`, Options{Magic: true, Interrupt: hook})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := []rune(strings.Repeat("a", 14) + "c")
+	got, gok := re.MatchAt(in, 0)
+	hookOff := re.intr
+	re.intr = nil
+	want, wok := refMatchAt(re, in, 0)
+	re.intr = hookOff
+	if !sameMatch(got, gok, want, wok) {
+		t.Fatalf("outer match: got %+v %v, want %+v %v", got, gok, want, wok)
+	}
+	if len(inner) == 0 {
+		t.Fatal("the hook never ran; the test does not exercise re-entrancy")
+	}
+	re.intr = nil
+	m, ok := refMatchAt(re, []rune("xxaab"), 0)
+	re.intr = hookOff
+	for _, s := range inner {
+		if want := fmt.Sprint(m.Start, m.End, m.Groups, ok); s != want {
+			t.Fatalf("re-entrant match: got %s, want %s", s, want)
+		}
+	}
+
+	var shared []*Regex
+	for _, p := range []string{`\(a\)\(b*\)\1`, "ab", `b\{1,\}a`, "^a", `[ab]*x`} {
+		re, err := Compile(p, Options{Magic: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		shared = append(shared, re)
+	}
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			rng := rand.New(rand.NewPCG(uint64(g), 1))
+			for i := 0; i < 3000; i++ {
+				re := shared[rng.IntN(len(shared))]
+				in := randInput(rng)
+				got, gok := re.MatchAt(in, 0)
+				want, wok := refMatchAt(re, in, 0)
+				if !sameMatch(got, gok, want, wok) {
+					t.Errorf("goroutine %d: %q: got %+v %v, want %+v %v", g, string(in), got, gok, want, wok)
+					return
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+}
+
+// TestMatchLastLongLineLinear: a backward search on a long line whose only
+// prefix occurrence is at the start tests each start position in O(1). When
+// matchHere scanned forward to the next prefix occurrence from every position,
+// this took tens of seconds; the bound leaves wide room for -race and slow
+// machines.
+func TestMatchLastLongLineLinear(t *testing.T) {
+	const n = 400000
+	in := []rune("foo" + strings.Repeat("a", n))
+	for _, opts := range []Options{{Magic: true}, {Magic: true, IgnoreCase: true}} {
+		re, err := Compile(`foo\(a\)`, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		begin := time.Now()
+		m, ok := re.MatchLast(in, len(in))
+		if el := time.Since(begin); el > 3*time.Second {
+			t.Errorf("MatchLast %+v on a %d-rune line took %v", opts, len(in), el)
+		}
+		if !ok || m.Start != 0 || m.End != 4 {
+			t.Errorf("MatchLast %+v = %+v %v, want [0,4)", opts, m, ok)
+		}
+	}
+}

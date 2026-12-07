@@ -1,0 +1,232 @@
+package regex
+
+import "unicode"
+
+// Start-position prefilter and pure-literal fast path.
+//
+// MatchAt tries the backtracker at every start position in turn. Most
+// patterns typed in vi begin with ordinary characters ("foo", "\<word",
+// "^#include"), and at a position where those characters are absent no match
+// can begin, so trying the backtracker there is wasted work. Compile analyses
+// the pattern once (analyse) and MatchAt skips such positions. The analysis
+// only ever rules out positions where the backtracker could not match, so the
+// leftmost(-longest) match, its captures and every other result are unchanged.
+//
+// When the whole pattern is a literal string (optionally anchored with ^
+// and/or $, with no groups), the comparison that finds a candidate position
+// already decides the match, and the backtracker is not run at all.
+
+// prefilter is the compile-time summary of what every match must look like at
+// its start.
+type prefilter struct {
+	// anchored: every match must begin at offset 0 (the pattern starts with
+	// a ^ anchor, possibly inside groups). No other start can match.
+	anchored bool
+	// prefix lists runes that every match begins with, in order. Under
+	// ignorecase they are stored lower-cased and compared lower-cased, which
+	// is exactly the machine's eq.
+	prefix []rune
+	// literal: the pattern is precisely [^]prefix[$] with no groups, so a
+	// match exists at s iff the prefix occurs at s and the anchors hold, and
+	// it is [s, s+len(prefix)).
+	literal bool
+	eol     bool // literal pattern ends with $
+}
+
+// nodeInfo describes how a node starts.
+//
+//	pre:  runes any match of the node begins with.
+//	cont: the node always consumes exactly pre (it is literal runes and
+//	      zero-width assertions only), so the prefix may continue with the
+//	      next node of an enclosing concatenation.
+//	pure: the node is literal runes only, with no assertion or capture: it
+//	      matches at pos iff pre occurs at pos.
+type nodeInfo struct {
+	pre        []rune
+	cont, pure bool
+}
+
+func describe(n node) nodeInfo {
+	switch n := n.(type) {
+	case *litNode:
+		return nodeInfo{pre: []rune{n.r}, cont: true, pure: true}
+	case emptyNode:
+		return nodeInfo{cont: true, pure: true}
+	case bolNode, eolNode, wordStartNode, wordEndNode:
+		// Zero-width: consumes nothing, so what follows still starts the
+		// match; but it constrains the match, so it is not pure.
+		return nodeInfo{cont: true}
+	case *concatNode:
+		info := nodeInfo{cont: true, pure: true}
+		for _, c := range n.nodes {
+			ci := describe(c)
+			info.pre = append(info.pre, ci.pre...)
+			info.pure = info.pure && ci.pure
+			if !ci.cont {
+				info.cont, info.pure = false, false
+				break
+			}
+		}
+		return info
+	case *groupNode:
+		// A group consumes what its body consumes; it records captures, so
+		// it is never pure.
+		ci := describe(n.sub)
+		return nodeInfo{pre: ci.pre, cont: ci.cont}
+	case *intervalNode:
+		// At least one repetition is required, so a match begins with a
+		// match of the operand; how many follow is unknown.
+		if n.lo >= 1 {
+			return nodeInfo{pre: describe(n.sub).pre}
+		}
+	}
+	// *, \{0,n\}, ., [...], back-references and alternation: no known start.
+	return nodeInfo{}
+}
+
+// anchoredAtStart reports whether every match of n must begin at offset 0.
+func anchoredAtStart(n node) bool {
+	switch n := n.(type) {
+	case bolNode:
+		return true
+	case *concatNode:
+		return len(n.nodes) > 0 && anchoredAtStart(n.nodes[0])
+	case *groupNode:
+		return anchoredAtStart(n.sub)
+	case *altNode:
+		for _, a := range n.alts {
+			if !anchoredAtStart(a) {
+				return false
+			}
+		}
+		return len(n.alts) > 0
+	}
+	return false
+}
+
+// analyse builds the prefilter for a compiled pattern.
+func analyse(root node, ngroups int, ic bool) prefilter {
+	pf := prefilter{anchored: anchoredAtStart(root), prefix: describe(root).pre}
+	if ic {
+		for i, r := range pf.prefix {
+			pf.prefix[i] = unicode.ToLower(r)
+		}
+	}
+	if ngroups == 0 {
+		pf.literal, pf.eol = literalShape(root)
+	}
+	return pf
+}
+
+// literalShape reports whether root is [^] literal-runes [$]: a lone literal,
+// a lone ^ or $, or a concatenation of literals with at most a leading ^ and
+// a trailing $. eol reports the trailing $.
+func literalShape(root node) (ok, eol bool) {
+	nodes := []node{root}
+	if c, isConcat := root.(*concatNode); isConcat {
+		nodes = c.nodes
+	}
+	for i, n := range nodes {
+		switch n.(type) {
+		case *litNode:
+		case bolNode:
+			if i != 0 {
+				return false, false
+			}
+		case eolNode:
+			if i != len(nodes)-1 {
+				return false, false
+			}
+			eol = true
+		default:
+			return false, false
+		}
+	}
+	return true, eol
+}
+
+// prefixAt reports whether the prefix occurs at in[s:].
+func (re *Regex) prefixAt(in []rune, s int) bool {
+	p := re.pf.prefix
+	if s+len(p) > len(in) {
+		return false
+	}
+	if re.ic {
+		for i, r := range p {
+			if unicode.ToLower(in[s+i]) != r {
+				return false
+			}
+		}
+		return true
+	}
+	for i, r := range p {
+		if in[s+i] != r {
+			return false
+		}
+	}
+	return true
+}
+
+// possibleAt reports whether a match could begin exactly at s: the same answer
+// as candidate(in, s) == s, but it tests only s, so it costs O(len(prefix))
+// rather than a scan to the next occurrence of the prefix. MatchLast calls it
+// for every start position, and a scan per position would be quadratic.
+func (re *Regex) possibleAt(in []rune, s int) bool {
+	if s < 0 || s > len(in) || re.pf.anchored && s > 0 {
+		return false
+	}
+	return len(re.pf.prefix) == 0 || re.prefixAt(in, s)
+}
+
+// candidate returns the first start position at or after s where a match
+// could begin, or -1 if there is none. s is in [0, len(in)].
+func (re *Regex) candidate(in []rune, s int) int {
+	if s > len(in) || re.pf.anchored && s > 0 {
+		return -1
+	}
+	p := re.pf.prefix
+	if len(p) == 0 {
+		return s
+	}
+	last := len(in) - len(p) // last start the prefix fits at
+	if re.pf.anchored && last > 0 {
+		last = 0
+	}
+	if re.ic {
+		for ; s <= last; s++ {
+			if re.prefixAt(in, s) {
+				return s
+			}
+		}
+		return -1
+	}
+	r0 := p[0]
+	for ; s <= last; s++ {
+		if in[s] == r0 && re.prefixAt(in, s) {
+			return s
+		}
+	}
+	return -1
+}
+
+// matchLiteral is MatchAt for a pure-literal pattern (pf.literal).
+func (re *Regex) matchLiteral(in []rune, start int) (Match, bool) {
+	k := len(re.pf.prefix)
+	s := start
+	if re.pf.eol {
+		// The match must end at len(in), so it can only start there - k.
+		if s > len(in)-k {
+			return Match{}, false
+		}
+		s = len(in) - k
+		if re.pf.anchored && s != 0 {
+			return Match{}, false
+		}
+		if !re.prefixAt(in, s) {
+			return Match{}, false
+		}
+	} else if s = re.candidate(in, s); s < 0 {
+		return Match{}, false
+	}
+	return Match{Start: s, End: s + k, Groups: [][2]int{{s, s + k}}}, true
+}

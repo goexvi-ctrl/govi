@@ -2,7 +2,10 @@ package regex
 
 import "unicode"
 
-// machine holds the input and capture state for one match attempt.
+// machine holds the input and capture state for one match attempt. A Regex
+// keeps one spare machine and reuses it across MatchAt calls (see
+// Regex.getMachine), so everything here is reset per call or per start
+// position.
 type machine struct {
 	in   []rune
 	ic   bool  // ignore case
@@ -10,6 +13,26 @@ type machine struct {
 
 	intr  func() bool // optional host interrupt check (vi ^C); nil = never
 	steps int         // quantifier iterations since the attempt started
+
+	// Leftmost-longest bookkeeping for the start position being tried: the
+	// longest end reached so far (-1 for none) and the captures of the first
+	// walk that reached it. accept is the top-level continuation recording
+	// them; it is the method value m.record, made once per machine.
+	best     int
+	bestCaps []int
+	accept   func(int) bool
+}
+
+// record is the continuation run when the whole pattern has matched up to p.
+// It always declines (returns false) so the backtracker explores every way to
+// match at this start, keeping the first longest; exploration stops early once
+// a match runs to the end of the input, since nothing can be longer.
+func (m *machine) record(p int) bool {
+	if p > m.best {
+		m.best = p
+		copy(m.bestCaps, m.caps)
+	}
+	return p == len(m.in)
 }
 
 // matchInterrupted unwinds a match attempt when the host's interrupt check

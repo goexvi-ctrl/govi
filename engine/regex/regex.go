@@ -29,7 +29,10 @@
 //     this package in the search/substitute layer.
 package regex
 
-import "fmt"
+import (
+	"fmt"
+	"sync/atomic"
+)
 
 // Options controls compilation.
 type Options struct {
@@ -53,12 +56,21 @@ type Options struct {
 	Interrupt func() bool
 }
 
-// Regex is a compiled pattern.
+// Regex is a compiled pattern. It may be used from several goroutines at
+// once, and re-entrantly (an Interrupt hook may itself match with it).
 type Regex struct {
 	root    node
 	ngroups int
 	ic      bool
 	intr    func() bool
+	pf      prefilter // where a match can start (prefilter.go)
+
+	// spare is a machine (match state and capture buffers) kept for reuse,
+	// so a run of MatchAt calls -- a search or substitute over many lines --
+	// allocates it once. A call takes it with an atomic swap and puts it back
+	// when done; a call that finds it taken (concurrent or re-entrant use)
+	// makes its own.
+	spare atomic.Pointer[machine]
 }
 
 // Match is the result of a successful match: rune offsets into the input.
@@ -89,7 +101,13 @@ func Compile(pattern string, opts Options) (*Regex, error) {
 	if _, ok := root.(omitNode); ok {
 		return nil, fmt.Errorf("empty (sub)expression")
 	}
-	return &Regex{root: root, ngroups: p.ngroups, ic: opts.IgnoreCase, intr: opts.Interrupt}, nil
+	return &Regex{
+		root:    root,
+		ngroups: p.ngroups,
+		ic:      opts.IgnoreCase,
+		intr:    opts.Interrupt,
+		pf:      analyse(root, p.ngroups, opts.IgnoreCase),
+	}, nil
 }
 
 // MatchAt returns the leftmost-longest match beginning at or after start, or
@@ -98,11 +116,18 @@ func Compile(pattern string, opts Options) (*Regex, error) {
 // way to match at that position (the continuation always declines) and keeps
 // the captures from the first walk that reached the longest end; exploration
 // stops early once a match runs to the end of the input, since nothing can be
-// longer.
+// longer. Start positions where the pattern's leading literal runes (or its ^
+// anchor) rule a match out are skipped without running the backtracker, and a
+// pattern that is entirely literal is matched by comparison alone (see
+// prefilter.go).
 func (re *Regex) MatchAt(in []rune, start int) (mm Match, ok bool) {
 	if start < 0 {
 		start = 0
 	}
+	if re.pf.literal {
+		return re.matchLiteral(in, start)
+	}
+	m := re.getMachine(in)
 	// An interrupt during the match unwinds as a matchInterrupted panic from
 	// machine.poll; report it as no match -- the search/substitute layers see
 	// the failure with the interrupt flag set and message "Interrupted".
@@ -113,36 +138,89 @@ func (re *Regex) MatchAt(in []rune, start int) (mm Match, ok bool) {
 			}
 			mm, ok = Match{}, false
 		}
+		re.putMachine(m)
 	}()
-	m := &machine{in: in, ic: re.ic, caps: make([]int, 2*(re.ngroups+1)), intr: re.intr}
-	bestCaps := make([]int, len(m.caps))
 	for s := start; s <= len(in); s++ {
-		for i := range m.caps {
-			m.caps[i] = -1
+		if s = re.candidate(in, s); s < 0 {
+			break
 		}
-		m.caps[0] = s
-		best := -1
-		re.root.match(m, s, func(p int) bool {
-			if p > best {
-				best = p
-				copy(bestCaps, m.caps)
-			}
-			return p == len(in) // longest possible: stop exploring
-		})
-		if best >= 0 {
-			groups := make([][2]int, re.ngroups+1)
-			groups[0] = [2]int{s, best}
-			for g := 1; g <= re.ngroups; g++ {
-				groups[g] = [2]int{bestCaps[2*g], bestCaps[2*g+1]}
-			}
-			return Match{Start: s, End: best, Groups: groups}, true
+		if mm, ok = re.tryAt(m, s); ok {
+			return mm, true
 		}
 	}
 	return Match{}, false
 }
 
+// tryAt runs the backtracker for a match beginning exactly at s.
+func (re *Regex) tryAt(m *machine, s int) (Match, bool) {
+	for i := range m.caps {
+		m.caps[i] = -1
+	}
+	m.caps[0] = s
+	m.best = -1
+	re.root.match(m, s, m.accept)
+	if m.best < 0 {
+		return Match{}, false
+	}
+	groups := make([][2]int, re.ngroups+1)
+	groups[0] = [2]int{s, m.best}
+	for g := 1; g <= re.ngroups; g++ {
+		groups[g] = [2]int{m.bestCaps[2*g], m.bestCaps[2*g+1]}
+	}
+	return Match{Start: s, End: m.best, Groups: groups}, true
+}
+
+// matchHere returns the match beginning exactly at s, if there is one: what
+// MatchAt(in, s) returns when its match starts at s.
+func (re *Regex) matchHere(in []rune, s int) (mm Match, ok bool) {
+	if !re.possibleAt(in, s) {
+		return Match{}, false
+	}
+	if re.pf.literal {
+		// matchLiteral finds the first match at or after s; only one at s
+		// counts here.
+		if mm, ok = re.matchLiteral(in, s); ok && mm.Start == s {
+			return mm, true
+		}
+		return Match{}, false
+	}
+	m := re.getMachine(in)
+	defer func() {
+		if r := recover(); r != nil {
+			if _, isIntr := r.(matchInterrupted); !isIntr {
+				panic(r)
+			}
+			mm, ok = Match{}, false
+		}
+		re.putMachine(m)
+	}()
+	return re.tryAt(m, s)
+}
+
+// getMachine returns a machine ready to match in: the Regex's spare one if it
+// is free, else a new one.
+func (re *Regex) getMachine(in []rune) *machine {
+	m := re.spare.Swap(nil)
+	if m == nil {
+		n := 2 * (re.ngroups + 1)
+		m = &machine{ic: re.ic, intr: re.intr, caps: make([]int, n), bestCaps: make([]int, n)}
+		m.accept = m.record
+	}
+	m.in = in
+	m.steps = 0
+	return m
+}
+
+// putMachine returns m for reuse. It drops the input so a kept machine does
+// not pin the caller's line.
+func (re *Regex) putMachine(m *machine) {
+	m.in = nil
+	re.spare.Store(m)
+}
+
 // MatchLast returns the rightmost match beginning at or before start (used for
-// backward search). It scans starts downward.
+// backward search). It tries starts downward; a match found at s is the one
+// MatchAt(in, s) would return.
 func (re *Regex) MatchLast(in []rune, start int) (Match, bool) {
 	if start > len(in) {
 		start = len(in)
@@ -151,7 +229,7 @@ func (re *Regex) MatchLast(in []rune, start int) (Match, bool) {
 		if re.intr != nil && re.intr() {
 			break // interrupted: stop rescanning earlier positions
 		}
-		if mm, ok := re.MatchAt(in, s); ok && mm.Start == s {
+		if mm, ok := re.matchHere(in, s); ok {
 			return mm, true
 		}
 	}
