@@ -100,14 +100,14 @@ func (e *Engine) writeRecovery(path string) {
 	w := bufio.NewWriterSize(tmp, 64<<10)
 	abs := e.resolvePath(e.scr.name) // resolve against the editor's cwd, not the process cwd
 	n := e.scr.store.Lines()
+	var lineBuf []byte
 	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, abs, time.Now().Unix(), n)
 	for i := int64(1); i <= n; i++ {
 		line, _ := e.scr.store.Get(i)
-		// Write the runes straight to the buffer; WriteRune fast-paths ASCII to
-		// a single byte, so this avoids allocating a string per line.
-		for _, r := range line {
-			w.WriteRune(r)
-		}
+		// Write the line's file bytes: raw-byte runes go back to the bytes
+		// they came from (rawbyte.go), so a recovered file keeps them.
+		lineBuf = buffer.AppendEncoded(lineBuf[:0], line)
+		w.Write(lineBuf)
 		w.WriteByte('\n')
 	}
 	if w.Flush() != nil || tmp.Close() != nil {
@@ -170,7 +170,7 @@ func parseRecovery(path string) (*recoveredFile, error) {
 		}
 		rec.lines = make([][]rune, len(parts))
 		for i, p := range parts {
-			rec.lines[i] = []rune(p)
+			rec.lines[i] = buffer.DecodeString(p)
 		}
 	}
 	return rec, nil

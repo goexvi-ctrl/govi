@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"govi/engine/buffer"
 )
 
 // Shell filtering: the ! operator (and :range!cmd) pipe a range of lines through
@@ -329,7 +331,7 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	}
 	var in strings.Builder
 	for i := l1; i <= l2; i++ {
-		in.WriteString(string(s.lineRunes(i)))
+		in.Write(buffer.EncodeRunes(s.lineRunes(i))) // raw-byte runes as their bytes
 		in.WriteByte('\n')
 	}
 	out, err := e.runShellCmd(cmd, in.String(), e.bangCols(), e.bangRows())
@@ -391,7 +393,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 	}
 	var in strings.Builder
 	for i := l1; i <= l2; i++ {
-		in.WriteString(string(s.lineRunes(i)))
+		in.Write(buffer.EncodeRunes(s.lineRunes(i))) // raw-byte runes as their bytes
 		in.WriteByte('\n')
 	}
 	out, err := e.runShellCmd(cmd, in.String(), e.bangCols(), e.bangRows())
@@ -466,7 +468,7 @@ func splitOutputLines(s string) [][]rune {
 	}
 	out := make([][]rune, len(parts))
 	for i, p := range parts {
-		out[i] = []rune(p)
+		out[i] = buffer.DecodeString(p) // keep undecodable bytes (rawbyte.go)
 	}
 	return out
 }

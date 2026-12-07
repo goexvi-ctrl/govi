@@ -191,7 +191,9 @@ func (o *original) view(oln int64) ([]rune, error) {
 	o.seqLine = oln + 1
 	o.seqPos = pos
 
-	decoded := []rune(string(content))
+	// Undecodable bytes become raw-byte runes so a write puts them back
+	// unchanged (rawbyte.go).
+	decoded := DecodeBytes(content)
 	o.cache.put(oln, decoded)
 	return decoded, nil
 }

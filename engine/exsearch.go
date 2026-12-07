@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"govi/engine/buffer"
 	"govi/engine/regex"
 )
 
@@ -753,7 +754,7 @@ func readFileLines(path string) ([][]rune, error) {
 	}
 	out := make([][]rune, len(parts))
 	for i, p := range parts {
-		out[i] = []rune(p)
+		out[i] = buffer.DecodeString(p) // keep undecodable bytes (rawbyte.go)
 	}
 	return out, nil
 }

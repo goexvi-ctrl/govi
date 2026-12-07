@@ -120,14 +120,14 @@ func (e *Engine) ExStep() (text string, ok bool) {
 		return "at end-of-file", false
 	}
 	e.scr.cursor = Pos{Line: next, Col: 0}
-	return string(e.scr.lineRunes(next)), true
+	return FormatRawBytes(e.scr.lineRunes(next)), true
 }
 
 // exPrintLines prints lines [l1, l2] to the ex output and sets the current line
 // to the last one printed -- the ex behavior for a bare line address.
 func (e *Engine) exPrintLines(l1, l2 int64) error {
 	for ln := l1; ln <= l2; ln++ {
-		e.printLine(string(e.scr.lineRunes(ln)))
+		e.printLine(FormatRawBytes(e.scr.lineRunes(ln)))
 	}
 	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: 0}
 	return nil
@@ -388,7 +388,7 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 		if useList {
 			text = FormatListLine(runes)
 		} else {
-			text = string(runes)
+			text = FormatRawBytes(runes) // raw file bytes as \xNN (nvi ex_prchars)
 		}
 		if number {
 			text = fmt.Sprintf("%6d  %s", ln, text)

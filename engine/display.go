@@ -2,6 +2,8 @@ package engine
 
 import (
 	"golang.org/x/text/width"
+
+	"govi/engine/buffer"
 )
 
 // numberGutter is the fixed width of the :set number line-number gutter, matching
@@ -32,7 +34,8 @@ func GutterWidth(lineCount int64, number bool) int {
 // Control characters render as a two-cell ^X form; East Asian wide and
 // fullwidth runes (e.g. 日) occupy two columns; other runes occupy one. This is
 // the editor's wcwidth equivalent and is independent of the rune's UTF-8 byte
-// length (the buffer already holds decoded runes).
+// length (the buffer already holds decoded runes). A raw file byte that is not
+// valid UTF-8 (buffer.RawByte) occupies four columns, \xNN, as in nvi.
 func runeWidth(r rune, col, tabstop int, list bool) int {
 	switch {
 	case r == '\t':
@@ -46,12 +49,46 @@ func runeWidth(r rune, col, tabstop int, list bool) int {
 		return 2 // ^?
 	case r < 0x80:
 		return 1 // printable ASCII: skip the East Asian width trie (hot path)
+	case r >= rawByteRuneMin:
+		if _, ok := buffer.RawByte(r); ok {
+			return 4 // an undecodable file byte, shown as \xNN
+		}
 	}
 	switch width.LookupRune(r).Kind() {
 	case width.EastAsianWide, width.EastAsianFullwidth:
 		return 2
 	}
 	return 1
+}
+
+// rawByteRuneMin is the first rune buffer.RawByte can accept; runeWidth tests
+// it before the call so ordinary text takes no extra branch.
+const rawByteRuneMin = buffer.RawByteBase + 0x80
+
+// rawByteName returns the \xNN form nvi shows for a byte that is not a
+// printable character (common/key.c v_key_name: "\\x" and two lowercase hex
+// digits), or false when r does not stand for a raw file byte.
+func rawByteName(r rune) ([4]rune, bool) {
+	c, ok := buffer.RawByte(r)
+	if !ok {
+		return [4]rune{}, false
+	}
+	const hex = "0123456789abcdef"
+	return [4]rune{'\\', 'x', rune(hex[c>>4]), rune(hex[c&0xf])}, true
+}
+
+// FormatRawBytes returns runes as a string with each raw-byte rune written as
+// \xNN and everything else unchanged (ex :print output).
+func FormatRawBytes(runes []rune) string {
+	out := make([]rune, 0, len(runes))
+	for _, r := range runes {
+		if nm, ok := rawByteName(r); ok {
+			out = append(out, nm[:]...)
+			continue
+		}
+		out = append(out, r)
+	}
+	return string(out)
 }
 
 // DisplayStringColumns returns how many terminal columns string s occupies when
@@ -188,6 +225,14 @@ func DisplayCells(dl DisplayLine) []Cell {
 			cells = append(cells, Cell{Rune: '?', Style: st})
 			col += 2
 		default:
+			if nm, ok := rawByteName(r); ok {
+				// An undecodable file byte: four cells, \xNN.
+				for _, c := range nm {
+					cells = append(cells, Cell{Rune: c, Style: st})
+				}
+				col += 4
+				continue
+			}
 			// A rune may occupy more than one column (East Asian wide). Emit the
 			// glyph followed by continuation cells (Rune == 0) so the flat cell
 			// list length equals the line's display width.
@@ -221,6 +266,10 @@ func FormatVisibleControls(runes []rune) string {
 		case r == 0x7f:
 			out = append(out, '^', '?')
 		default:
+			if nm, ok := rawByteName(r); ok {
+				out = append(out, nm[:]...)
+				continue
+			}
 			out = append(out, r)
 		}
 	}
@@ -250,6 +299,11 @@ func FormatColonLine(runes []rune, tabstop int, list bool) string {
 			out = append(out, '^', '?')
 			col += 2
 		default:
+			if nm, ok := rawByteName(r); ok {
+				out = append(out, nm[:]...)
+				col += 4
+				continue
+			}
 			out = append(out, r)
 			col += runeWidth(r, col, tabstop, list)
 		}

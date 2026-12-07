@@ -759,7 +759,7 @@ func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, 
 			return 0, 0, errInterrupted
 		}
 		line, _ := s.store.Get(i)
-		b := []byte(string(line))
+		b := buffer.EncodeRunes(line) // raw-byte runes back to their bytes
 		f.Write(b)
 		f.Write([]byte{'\n'})
 		bytesOut += int64(len(b)) + 1
@@ -807,7 +807,7 @@ func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int6
 			return 0, 0, errInterrupted
 		}
 		line, _ := s.store.Get(i)
-		buf = append(buf, []byte(string(line))...)
+		buf = buffer.AppendEncoded(buf, line)
 		buf = append(buf, '\n')
 		n++
 	}
@@ -851,7 +851,7 @@ func (e *Engine) writeFile(path string) (lines, bytes int64, err error) {
 			return 0, 0, errInterrupted
 		}
 		line, _ := s.store.Get(i)
-		b := []byte(string(line))
+		b := buffer.EncodeRunes(line) // raw-byte runes back to their bytes
 		tmp.Write(b)
 		tmp.Write([]byte{'\n'})
 		bytesOut += int64(len(b)) + 1
