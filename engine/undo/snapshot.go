@@ -61,7 +61,9 @@ func (l *Log) Restore(s Snapshot) {
 	l.redo = importSets(s.Redo)
 	l.cur = nil
 	l.open = 0
-	l.gen++
+	// The store is untouched, but a restored history is a new log as far as
+	// any generation-keyed cache can tell: make every consumer start over.
+	l.resetJournal()
 }
 
 func exportSets(sets []changeset) []ChangeSet {

@@ -49,11 +49,42 @@ type Log struct {
 	undo []changeset
 	redo []changeset
 
-	// gen counts content mutations. It increments on every store change
-	// (including undo/redo) so callers can cheaply detect "did the buffer
-	// content change since I last looked" -- e.g. to invalidate a display cache.
+	// gen counts content mutations. It increments once per store mutation
+	// (including each line undo/redo restores) so callers can cheaply detect
+	// "did the buffer content change since I last looked" -- e.g. to invalidate
+	// a display cache.
 	gen uint64
+
+	// journal lists the most recent store mutations in the order they were
+	// applied: journal[i] is the mutation that took the generation from
+	// jbase+i to jbase+i+1, so gen == jbase+len(journal) always. ChangesSince
+	// serves it to caches that want to invalidate only what changed. It is
+	// bounded (see journalMax); a caller further behind than the journal
+	// reaches must assume everything changed.
+	journal []Change
+	jbase   uint64
 }
+
+// ChangeKind classifies a journaled store mutation.
+type ChangeKind uint8
+
+const (
+	LineChanged  ChangeKind = iota // line Line's content was replaced
+	LineInserted                   // a line was inserted at Line; lines >= Line moved down one
+	LineDeleted                    // line Line was removed; lines > Line moved up one
+)
+
+// Change is one store mutation, with Line numbered as the buffer was at the
+// moment the mutation was applied.
+type Change struct {
+	Kind ChangeKind
+	Line int64
+}
+
+// journalMax bounds the journal. A consumer that falls further behind (a large
+// :%s, a big undo) gets ok=false from ChangesSince and starts over, which is
+// what it would choose anyway for that many changes.
+const journalMax = 1024
 
 // New returns a Log that edits store.
 func New(store buffer.LineStore) *Log { return &Log{store: store} }
@@ -61,6 +92,41 @@ func New(store buffer.LineStore) *Log { return &Log{store: store} }
 // Gen returns the current edit generation. It changes whenever any line content
 // is mutated through this log (edits, undo, or redo).
 func (l *Log) Gen() uint64 { return l.gen }
+
+// ChangesSince returns the store mutations applied after generation since, in
+// order, so that a cache built at generation since can be brought up to date.
+// ok is false when the journal no longer reaches back that far (or since is
+// not a generation of this log); the caller must then treat every line as
+// changed. The returned slice aliases the journal and is valid only until the
+// next mutation.
+func (l *Log) ChangesSince(since uint64) (changes []Change, ok bool) {
+	if since < l.jbase || since > l.gen {
+		return nil, false
+	}
+	return l.journal[since-l.jbase:], true
+}
+
+// note journals one store mutation and advances the generation. Every store
+// mutation made through the log goes through here.
+func (l *Log) note(kind ChangeKind, lno int64) {
+	if len(l.journal) >= journalMax {
+		// Drop the older half; consumers that far behind start over.
+		half := len(l.journal) / 2
+		n := copy(l.journal, l.journal[half:])
+		l.journal = l.journal[:n]
+		l.jbase += uint64(half)
+	}
+	l.journal = append(l.journal, Change{kind, lno})
+	l.gen++
+}
+
+// resetJournal advances the generation without describing the change, so every
+// consumer starts over. Used when the log's history is replaced wholesale.
+func (l *Log) resetJournal() {
+	l.gen++
+	l.journal = l.journal[:0]
+	l.jbase = l.gen
+}
 
 // Begin opens a change set; cursor is where the cursor was before the edits.
 // Begin/End nest: a command implemented by running sub-commands (e.g. :g, which
@@ -99,51 +165,118 @@ func (l *Log) End(cursor Pos) {
 	l.cur = nil
 }
 
-func clone(r []rune) []rune {
-	out := make([]rune, len(r))
-	copy(out, r)
-	return out
+// beforeImage returns the current content of line lno for an undo record.
+// It is the store's own slice (buffer.LineStore.View), not a copy: stored
+// lines are immutable -- Set and Insert replace a line with a new slice and
+// Extend only writes past the length of anything handed out -- so the slice
+// keeps the line's content as of now for as long as the record holds it. The
+// log never modifies a record's images; undo and redo hand them to the
+// store's Set/Insert, which copy.
+func (l *Log) beforeImage(lno int64) []rune {
+	before, _ := l.store.View(lno)
+	return before
 }
 
-// Set replaces line lno, recording the change. The after-image is taken from
-// the store's own immutable copy (Set's return), so it costs no extra clone.
+// Set replaces line lno, recording the change. Both images alias store-owned
+// immutable slices (beforeImage, and Set's return for the after-image), so
+// recording costs no copy of the line.
 func (l *Log) Set(lno int64, line []rune) {
-	before, _ := l.store.Get(lno)
-	beforeCopy := clone(before)
+	if l.coalesceSet(lno, line) {
+		return
+	}
+	before := l.beforeImage(lno)
 	stored := l.store.Set(lno, line)
-	l.record(rec{recSet, lno, beforeCopy, stored})
-	l.gen++
+	l.record(rec{recSet, lno, before, stored})
+	l.note(LineChanged, lno)
 }
 
 // SetKnown is Set for callers that already hold the current content of lno
 // (e.g. the substitute loop, which just read the line to compute the
-// replacement). before must equal the line being replaced; it is copied into
-// the undo record, so the caller may keep using before. This skips the
-// redundant store.Get that Set performs.
+// replacement). before must equal the line being replaced. The record takes
+// its before-image from the store, as Set does, not from before, so the
+// caller may keep using (and even modify) before.
 func (l *Log) SetKnown(lno int64, before, line []rune) {
-	beforeCopy := clone(before)
-	stored := l.store.Set(lno, line)
-	l.record(rec{recSet, lno, beforeCopy, stored})
-	l.gen++
+	l.Set(lno, line)
+}
+
+// Extend appends suffix to line lno, recording the change exactly as
+// Set(lno, line+suffix) would. The store may grow the line in place (see
+// buffer.LineStore.Extend), so with coalescing (below) typing at the end of a
+// line costs amortized O(1) per rune in both copying and retained memory.
+func (l *Log) Extend(lno int64, suffix []rune) {
+	if last := l.coalescible(lno); last != nil {
+		last.after = l.store.Extend(lno, suffix)
+		l.note(LineChanged, lno)
+		return
+	}
+	before := l.beforeImage(lno)
+	stored := l.store.Extend(lno, suffix)
+	l.record(rec{recSet, lno, before, stored})
+	l.note(LineChanged, lno)
+}
+
+// coalesceSet folds a Set of lno into the open change set's last record when
+// coalescible allows it, and reports whether it did.
+func (l *Log) coalesceSet(lno int64, line []rune) bool {
+	last := l.coalescible(lno)
+	if last == nil {
+		return false
+	}
+	last.after = l.store.Set(lno, line)
+	l.note(LineChanged, lno)
+	return true
+}
+
+// coalescible returns the open change set's last record if a new Set of lno
+// may be folded into it, else nil. That is the case when the record already
+// set or inserted the same line. Insert mode sets the current line once per
+// typed character; recording each one would keep a before-image per keystroke
+// for the life of the session (O(L^2) memory for a line of length L). The
+// fold is exact: the last record is the most recent mutation, so nothing has
+// renumbered or touched lno since, and replaying the merged record forward
+// (redo) or backward (undo) gives the same buffer as replaying the two. Undo
+// of a Set restores the first record's before-image; undo of an Insert deletes
+// the line whatever it holds; redo writes the latest after-image either way.
+// Every record keeps its line number, so UndoLineOnly (U) sees the same set of
+// lines. Only an open change set is folded: an unbracketed edit is committed
+// as its own change set at once, so there is no "last record" to extend.
+func (l *Log) coalescible(lno int64) *rec {
+	if l.open == 0 || len(l.cur) == 0 {
+		return nil
+	}
+	last := &l.cur[len(l.cur)-1]
+	if last.lno != lno || (last.kind != recSet && last.kind != recInsert) {
+		return nil
+	}
+	return last
 }
 
 // Insert inserts line before lno, recording the change. The after-image aliases
 // the store's own immutable copy (Insert's return).
 func (l *Log) Insert(lno int64, line []rune) {
+	// The store clamps an out-of-range lno (e.g. Append(1) on an empty
+	// buffer); clamp here too so the undo record and the change journal name
+	// the line the store actually wrote.
+	if n := l.store.Lines(); lno > n+1 {
+		lno = n + 1
+	} else if lno < 1 {
+		lno = 1
+	}
 	stored := l.store.Insert(lno, line)
 	l.record(rec{recInsert, lno, nil, stored})
-	l.gen++
+	l.note(LineInserted, lno)
 }
 
 // Append inserts line after lno, recording the change.
 func (l *Log) Append(lno int64, line []rune) { l.Insert(lno+1, line) }
 
-// Delete removes line lno, recording the change.
+// Delete removes line lno, recording the change. The before-image aliases
+// the store's immutable slice (beforeImage); the store drops its own
+// reference on delete, so the record ends up the line's only holder.
 func (l *Log) Delete(lno int64) {
-	before, _ := l.store.Get(lno)
-	l.record(rec{recDelete, lno, clone(before), nil})
+	l.record(rec{recDelete, lno, l.beforeImage(lno), nil})
 	l.store.Delete(lno)
-	l.gen++
+	l.note(LineDeleted, lno)
 }
 
 func (l *Log) record(r rec) {
@@ -178,14 +311,16 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 		switch r.kind {
 		case recSet:
 			l.store.Set(r.lno, r.before)
+			l.note(LineChanged, r.lno)
 		case recInsert:
 			l.store.Delete(r.lno)
+			l.note(LineDeleted, r.lno)
 		case recDelete:
 			l.store.Insert(r.lno, r.before)
+			l.note(LineInserted, r.lno)
 		}
 	}
 	l.redo = append(l.redo, cs)
-	l.gen++
 	return cs.before, true
 }
 
@@ -218,13 +353,15 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 		switch r.kind {
 		case recSet:
 			l.store.Set(r.lno, r.after)
+			l.note(LineChanged, r.lno)
 		case recInsert:
 			l.store.Insert(r.lno, r.after)
+			l.note(LineInserted, r.lno)
 		case recDelete:
 			l.store.Delete(r.lno)
+			l.note(LineDeleted, r.lno)
 		}
 	}
 	l.undo = append(l.undo, cs)
-	l.gen++
 	return cs.after, true
 }
