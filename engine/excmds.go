@@ -106,6 +106,9 @@ func (e *Engine) exPut(c *exCmd) error {
 	at := c.addr2
 	if c.addrCount == 0 {
 		at = s.cursor.Line
+		if s.store.Lines() == 0 {
+			at = 0 // an empty file's default address is 0 (E_ADDR_ZERODEF)
+		}
 	}
 	txt := s.regs.Get(c.buffer)
 	if txt.Empty() {
@@ -300,7 +303,7 @@ func makeIndent(width, tabstop int) []rune {
 func (e *Engine) exLineNumber(c *exCmd) error {
 	n := c.addr2
 	if c.addrCount == 0 {
-		n = e.scr.lineCount()
+		n = e.scr.store.Lines() // the last line; 0 in an empty file (nvi ex_equal)
 	}
 	// nvi ex_equal emits the number as ex output (ex_printf), not a status
 	// message, so := still prints in batch mode where messages are silenced.
@@ -845,6 +848,9 @@ func (e *Engine) exRead(c *exCmd) error {
 	at := c.addr2
 	if c.addrCount == 0 {
 		at = s.cursor.Line
+		if s.store.Lines() == 0 {
+			at = 0 // an empty file's default address is 0 (E_ADDR_ZERODEF)
+		}
 	}
 	e.beginChange()
 	for i, ln := range data {

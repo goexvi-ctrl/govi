@@ -351,16 +351,17 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	outLines := splitOutputLines(out)
 
 	e.beginChange()
-	for i := l2; i >= l1; i-- {
+	// Only real lines are deleted: the vi ! operator on an empty file filters
+	// its one phantom line, which is not in the store.
+	for i := min(l2, s.store.Lines()); i >= l1; i-- {
 		s.deleteLine(i)
 	}
 	at := l1 - 1
 	for i, ln := range outLines {
 		s.appendLine(at+int64(i), ln)
 	}
-	if s.store.Lines() == 0 {
-		s.log.Insert(1, []rune{})
-	}
+	// No output leaves the file empty (0 lines), as in nvi, so a later :w
+	// writes 0 bytes rather than a phantom "\n".
 	e.endChange()
 	tl := clampLine(s, l1)
 	s.cursor = Pos{Line: tl, Col: s.firstNonBlank(tl)}

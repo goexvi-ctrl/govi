@@ -52,7 +52,22 @@ type exCmdDef struct {
 	// ~), so '|' inside the RE is literal and only a '|' after the flags splits.
 	wholeLine bool
 	substArg  bool
+	addr      exAddr // the address forms the command takes (nvi E_ADDR*)
 }
+
+// exAddr is the address form an ex command takes: nvi's E_ADDR* command flags
+// (ex/ex.h, ex/ex_cmd.c). checkEmptyFileAddrs uses it to default and verify
+// the addresses of a command run on an empty file the way nvi does.
+type exAddr uint8
+
+const (
+	addr1       exAddr = 1 << iota // E_ADDR1: one address, default the current line
+	addr2                          // E_ADDR2: two addresses, default the current line
+	addr2All                       // E_ADDR2_ALL: two addresses, default the whole file
+	addr2None                      // E_ADDR2_NONE: two addresses, default no lines
+	addrZero                       // E_ADDR_ZERO: 0 is a legal address
+	addrZeroDef                    // E_ADDR_ZERODEF: an empty file's default address is 0
+)
 
 // exCmds is populated in init() rather than as a static initializer: some
 // command handlers (global) call back into exExecute -> findCmd -> exCmds, and
@@ -61,25 +76,25 @@ var exCmds []exCmdDef
 
 func init() {
 	exCmds = []exCmdDef{
-		{full: "delete", min: 1, fn: (*Engine).exDelete, autoprint: true},
-		{full: "move", min: 1, fn: (*Engine).exMove, autoprint: true},
-		{full: "copy", min: 2, fn: (*Engine).exCopy, autoprint: true},
-		{full: "t", min: 1, fn: (*Engine).exCopy, autoprint: true},
-		{full: "yank", min: 1, fn: (*Engine).exYank},
-		{full: "put", min: 2, fn: (*Engine).exPut, autoprint: true},
-		{full: "join", min: 1, fn: (*Engine).exJoin, autoprint: true},
-		{full: "write", min: 1, fn: (*Engine).exWrite},
-		{full: "wn", min: 2, fn: (*Engine).exWriteNext},
-		{full: "wq", min: 2, fn: (*Engine).exWriteQuit},
-		{full: "xit", min: 1, fn: (*Engine).exXit},
+		{full: "delete", min: 1, fn: (*Engine).exDelete, autoprint: true, addr: addr2},
+		{full: "move", min: 1, fn: (*Engine).exMove, autoprint: true, addr: addr2},
+		{full: "copy", min: 2, fn: (*Engine).exCopy, autoprint: true, addr: addr2},
+		{full: "t", min: 1, fn: (*Engine).exCopy, autoprint: true, addr: addr2},
+		{full: "yank", min: 1, fn: (*Engine).exYank, addr: addr2},
+		{full: "put", min: 2, fn: (*Engine).exPut, autoprint: true, addr: addr1 | addrZero | addrZeroDef},
+		{full: "join", min: 1, fn: (*Engine).exJoin, autoprint: true, addr: addr2},
+		{full: "write", min: 1, fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
+		{full: "wn", min: 2, fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
+		{full: "wq", min: 2, fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
+		{full: "xit", min: 1, fn: (*Engine).exXit, addr: addr2All | addrZeroDef},
 		{full: "quit", min: 1, fn: (*Engine).exQuit},
-		{full: "read", min: 1, fn: (*Engine).exRead},
-		{full: ">", min: 1, fn: (*Engine).exShiftRight, autoprint: true},
-		{full: "<", min: 1, fn: (*Engine).exShiftLeft, autoprint: true},
-		{full: "=", min: 1, fn: (*Engine).exLineNumber},
-		{full: "substitute", min: 1, fn: (*Engine).exSubstitute, substArg: true},
-		{full: "global", min: 1, fn: (*Engine).exGlobal, wholeLine: true},
-		{full: "vglobal", min: 1, fn: (*Engine).exVglobal, wholeLine: true},
+		{full: "read", min: 1, fn: (*Engine).exRead, addr: addr1 | addrZero | addrZeroDef},
+		{full: ">", min: 1, fn: (*Engine).exShiftRight, autoprint: true, addr: addr2},
+		{full: "<", min: 1, fn: (*Engine).exShiftLeft, autoprint: true, addr: addr2},
+		{full: "=", min: 1, fn: (*Engine).exLineNumber, addr: addr1 | addrZero | addrZeroDef},
+		{full: "substitute", min: 1, fn: (*Engine).exSubstitute, substArg: true, addr: addr2 | addrZero},
+		{full: "global", min: 1, fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
+		{full: "vglobal", min: 1, fn: (*Engine).exVglobal, wholeLine: true, addr: addr2All},
 		{full: "set", min: 2, fn: (*Engine).exSet},
 		{full: "source", min: 2, fn: (*Engine).exSource},
 		{full: "map", min: 3, fn: (*Engine).exMap},
@@ -108,30 +123,30 @@ func init() {
 		{full: "suspend", min: 3, fn: (*Engine).exStop},
 		{full: "gui", min: 3, fn: (*Engine).exGui},
 		{full: "version", min: 2, fn: (*Engine).exVersion},
-		{full: "!", min: 1, fn: (*Engine).exBang, wholeLine: true},
-		{full: "&", min: 1, fn: (*Engine).exAmp},
-		{full: "~", min: 1, fn: (*Engine).exTilde},
-		{full: "k", min: 1, fn: (*Engine).exMark},
-		{full: "mark", min: 2, fn: (*Engine).exMark},
-		{full: "print", min: 1, fn: (*Engine).exPrint},
-		{full: "number", min: 2, fn: (*Engine).exNumber},
-		{full: "list", min: 1, fn: (*Engine).exList},
-		{full: "visual", min: 2, fn: (*Engine).exVisual, newScreen: true, wholeLine: true},
+		{full: "!", min: 1, fn: (*Engine).exBang, wholeLine: true, addr: addr2None},
+		{full: "&", min: 1, fn: (*Engine).exAmp, addr: addr2 | addrZero},
+		{full: "~", min: 1, fn: (*Engine).exTilde, addr: addr2 | addrZero},
+		{full: "k", min: 1, fn: (*Engine).exMark, addr: addr1},
+		{full: "mark", min: 2, fn: (*Engine).exMark, addr: addr1},
+		{full: "print", min: 1, fn: (*Engine).exPrint, addr: addr2},
+		{full: "number", min: 2, fn: (*Engine).exNumber, addr: addr2},
+		{full: "list", min: 1, fn: (*Engine).exList, addr: addr2},
+		{full: "visual", min: 2, fn: (*Engine).exVisual, newScreen: true, wholeLine: true, addr: addr1 | addrZeroDef},
 		{full: "vsplit", min: 2, fn: (*Engine).exVsplit, wholeLine: true},
 		{full: "bg", min: 2, fn: (*Engine).exBg},
 		{full: "fg", min: 2, fn: (*Engine).exFg, newScreen: true},
 		{full: "resize", min: 3, fn: (*Engine).exResize},
 		{full: "display", min: 2, fn: (*Engine).exDisplay},
-		{full: "append", min: 1, fn: (*Engine).exAppend},
-		{full: "insert", min: 1, fn: (*Engine).exInsert},
-		{full: "change", min: 1, fn: (*Engine).exChange},
+		{full: "append", min: 1, fn: (*Engine).exAppend, addr: addr1 | addrZero | addrZeroDef},
+		{full: "insert", min: 1, fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
+		{full: "change", min: 1, fn: (*Engine).exChange, addr: addr2 | addrZeroDef},
 		{full: "help", min: 2, fn: (*Engine).exHelp},
 		{full: "exusage", min: 3, fn: (*Engine).exExusage},
 		{full: "viusage", min: 3, fn: (*Engine).exViusage},
 		{full: "undo", min: 1, fn: (*Engine).exUndo, autoprint: true},
-		{full: "@", min: 1, fn: (*Engine).exAt},
+		{full: "@", min: 1, fn: (*Engine).exAt, addr: addr2},
 		{full: "*", min: 1, fn: (*Engine).exAt},
-		{full: "#", min: 1, fn: (*Engine).exNumber},
+		{full: "#", min: 1, fn: (*Engine).exNumber, addr: addr2},
 	}
 }
 
@@ -154,6 +169,9 @@ func (e *Engine) exExecute(line string) error {
 	}
 	if c == nil {
 		return nil
+	}
+	if err := e.checkEmptyFileAddrs(c); err != nil {
+		return err
 	}
 	// A non-relative address (number, $, 'mark, /?) records the previous context
 	// at the pre-command position, whether the command is a bare goto (:15) or an
@@ -193,6 +211,82 @@ func (e *Engine) exExecute(line string) error {
 	return nil
 }
 
+// checkEmptyFileAddrs is nvi's address defaulting and verification (ex/ex.c
+// ex_cmd: "Set the default addresses", then addr_verify) for a file with no
+// lines, where db_last is 0 and no line number exists. Only the address 0 can
+// pass, and only for a command that permits it (E_ADDR_ZERO) or takes it as
+// its default (E_ADDR_ZERODEF); vi's bare address (":0", ":$", E_USELASTCMD)
+// also may be 0. Any other address is "Illegal address: the file is empty".
+// A file with lines is left to the commands' own checks.
+func (e *Engine) checkEmptyFileAddrs(c *exCmd) error {
+	s := e.scr
+	if s.store.Lines() != 0 {
+		return nil
+	}
+	flags, name, useLast := addr2, "print", false // a bare address is print
+	if c.def != nil {
+		flags, name = c.def.addr, c.def.full
+		if name == "vglobal" {
+			name = "v"
+		}
+	} else {
+		useLast = true
+	}
+	zero := flags&addrZero != 0
+	zeroDef := flags&addrZeroDef != 0
+	a1, a2, n := c.addr1, c.addr2, c.addrCount
+	switch {
+	case flags&addr1 != 0:
+		switch n {
+		case 0:
+			n, a1 = 1, s.cursor.Line
+			if zeroDef {
+				a1, zero = 0, true
+			}
+		case 2:
+			n, a1 = 1, a2 // lose the first address
+		}
+	case flags&addr2None != 0:
+		if n == 0 {
+			return nil // default to no lines
+		}
+	case flags&addr2All != 0:
+		if n == 0 {
+			n, a1, a2 = 2, 1, 0 // the entire (empty) file
+			if zeroDef {
+				a1, zero = 0, true
+			}
+		}
+	case flags&addr2 != 0:
+		if n == 0 {
+			n, a1 = 2, s.cursor.Line
+			if zeroDef && a1 == 1 {
+				a1, zero = 0, true
+			}
+			a2 = a1
+		}
+	default:
+		return nil // takes no address; the command reports a misuse itself
+	}
+	check := func(a int64) error {
+		switch {
+		case a == 0:
+			if !zero && (s.mode == ModeExText || !useLast) {
+				return fmt.Errorf("The %s command doesn't permit an address of 0", name)
+			}
+		case a > 0:
+			return fmt.Errorf("Illegal address: the file is empty")
+		}
+		return nil
+	}
+	if n == 2 {
+		if err := check(a2); err != nil {
+			return err
+		}
+	}
+	return check(a1)
+}
+
 type exParser struct {
 	e       *Engine
 	s       []rune
@@ -218,10 +312,14 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	c := &exCmd{}
 	cur := e.scr.cursor.Line
 
-	// '%' is shorthand for the whole file (1,$).
+	// '%' is shorthand for the whole file (1,$); in an empty file it is 0,0
+	// (nvi ex.c ex_range: "If it's an empty file, the first line is 0").
 	if p.peek() == '%' {
 		p.next()
-		c.addr1, c.addr2, c.addrCount = 1, e.scr.lineCount(), 2
+		c.addr1, c.addr2, c.addrCount = 1, e.scr.store.Lines(), 2
+		if c.addr2 == 0 {
+			c.addr1 = 0
+		}
 	} else {
 		if a1, ok := p.parseAddr(cur); ok {
 			c.addr1, c.addr2, c.addrCount = a1, a1, 1
@@ -471,11 +569,16 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 		return n, true
 	case r == '.':
 		p.next()
+		// In an empty file '.' is 0, not 1 (nvi ex.c ex_line).
+		if cur == 1 && p.e.scr.store.Lines() == 0 {
+			return 0, true
+		}
 		return cur, true
 	case r == '$':
 		p.next()
 		p.absAddr = true
-		return p.e.scr.lineCount(), true
+		// The last line: 0 in an empty file (nvi ex_line, db_last).
+		return p.e.scr.store.Lines(), true
 	case r == '\'':
 		p.next()
 		if p.eof() {

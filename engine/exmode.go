@@ -241,6 +241,8 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 		at := s.cursor.Line
 		if c.addrCount > 0 {
 			at = c.addr2
+		} else if s.store.Lines() == 0 {
+			at = 0 // an empty file's default address is 0 (E_ADDR_ZERODEF)
 		}
 		st.at = at
 	case 'i':
@@ -248,8 +250,17 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 		if c.addrCount > 0 {
 			at = c.addr2
 		}
-		st.at = at - 1 // insert before the line = append after the previous one
+		if at > 0 {
+			at-- // insert before the line = append after the previous one
+		}
+		st.at = at
 	case 'c':
+		if s.store.Lines() == 0 {
+			// :c on an empty file changes the 0,0 default range: nothing is
+			// deleted and the text is appended (nvi E_ADDR_ZERODEF).
+			st.delL1, st.delL2 = 1, 0
+			break
+		}
 		l1, l2, err := e.rangeOf(c)
 		if err != nil {
 			return err
@@ -301,10 +312,8 @@ func (e *Engine) exInputFinish() {
 		st.at = st.delL1 - 1
 	}
 	last := e.insertLinesAfter(st.at, st.lines)
-	if s.store.Lines() == 0 {
-		s.log.Insert(1, []rune{})
-		last = 1
-	}
+	// No text after :c of every line leaves the file empty (0 lines), as in
+	// nvi, so a later :w writes 0 bytes.
 	e.endChange()
 	if last < 1 {
 		last = 1
