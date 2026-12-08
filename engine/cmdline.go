@@ -86,6 +86,13 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		if opts.onEscape != nil {
 			opts.onEscape()
 		}
+		// On a vi prompt (: / ? !) the interrupt cancels the line and is
+		// reported, as nvi's vi loop reports it ("236|Interrupted"). nvi
+		// goes on to run the line, as <escape> would (TXT_ESCAPE), which
+		// govi does not copy (D204, D291).
+		if opts.prompt {
+			s.msg, s.msgKind = "Interrupted", MsgError
+		}
 		return
 	}
 

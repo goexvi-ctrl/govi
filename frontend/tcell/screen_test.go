@@ -371,3 +371,35 @@ func TestSetLinesColumnsResizes(t *testing.T) {
 		}
 	}
 }
+
+// D297: ex output in a split screen is drawn inside the screen that ran the
+// command, with the "+=+=" divider and the screen's bottom row in inverse
+// video (nvi vs_divider, cl_addstr).
+func TestSplitOutputPaintedInScreen(t *testing.T) {
+	eng, sim := setup(t, strings.Repeat("line\n", 30), 40, 16)
+	eng.RunEx("E")
+	eng.Input(engine.KeyEvent{Rune: 'w', Mods: engine.ModCtrl}) // the top screen
+	for _, r := range ":1,3p" {
+		eng.Input(engine.KeyEvent{Rune: r})
+	}
+	eng.Input(engine.KeyEvent{Key: engine.KeyEnter})
+	rows := rowsOf(t, sim)
+	want := map[int]string{3: "+=+=+=+=+=+=+=+", 4: "line", 6: "line", 7: "Press any key"}
+	for y, w := range want {
+		if !strings.HasPrefix(rows[y], w) {
+			t.Errorf("row %d = %q, want %q", y, rows[y], w)
+		}
+	}
+	cells, w, _ := sim.GetContents()
+	reverse := func(x, y int) bool {
+		_, _, attr := cells[y*w+x].Style.Decompose()
+		return attr&tc.AttrReverse != 0
+	}
+	if !reverse(0, 3) || !reverse(0, 7) || reverse(0, 4) {
+		t.Errorf("inverse video: divider %v, prompt %v, output line %v; want true, true, false",
+			reverse(0, 3), reverse(0, 7), reverse(0, 4))
+	}
+	if strings.HasPrefix(rows[15], "Press") {
+		t.Errorf("the prompt is on the terminal's bottom row: %q", rows[15])
+	}
+}

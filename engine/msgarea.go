@@ -60,6 +60,7 @@ type msgRow struct {
 // row above the prompt, which is on the bottom row.
 type msgPage struct {
 	lines   []string
+	errs    []bool // the lines written as error messages (inverse video)
 	divider bool
 	prompt  string
 	wtype   swType
@@ -336,7 +337,7 @@ func (a *msgArea) wait(wtype swType) {
 		prompt = promptLastPage
 	}
 	pg := msgPage{prompt: prompt, wtype: wtype}
-	pg.lines, pg.divider = a.block()
+	pg.lines, pg.errs, pg.divider = a.block()
 	a.pages = append(a.pages, pg)
 	a.scr[a.lastLine()] = msgRow{text: prompt, kind: mrText}
 	a.totalcount++
@@ -344,8 +345,9 @@ func (a *msgArea) wait(wtype swType) {
 }
 
 // block returns the rows the area covers above the bottom row: the divider
-// (reported by the flag, not as a line) and the lines below it.
-func (a *msgArea) block() (lines []string, divider bool) {
+// (reported by the flag, not as a line) and the lines below it, with which of
+// them are error messages.
+func (a *msgArea) block() (lines []string, errs []bool, divider bool) {
 	k := 0
 	for k < a.lastLine() && a.scr[k].kind == mrScreen {
 		k++
@@ -357,8 +359,9 @@ func (a *msgArea) block() (lines []string, divider bool) {
 	lines = []string{}
 	for ; k < a.lastLine(); k++ {
 		lines = append(lines, a.scr[k].text)
+		errs = append(errs, a.scr[k].err)
 	}
-	return lines, divider
+	return lines, errs, divider
 }
 
 // setColonRow puts the text of the colon command line on the bottom row of a
@@ -371,28 +374,35 @@ func (a *msgArea) setColonRow(line string) {
 // --- engine side ---
 
 // msgAreaFor returns the screen's live message area, starting one when there
-// is none.
+// is none. The area is the screen's own rows, its status row the bottom one:
+// in a split screen nvi writes the output inside the screen that ran the
+// command (vs_output and vs_scroll work in the screen's rows).
 func (e *Engine) msgAreaFor(s *screen) *msgArea {
 	if s.marea == nil {
-		rows, cols := e.termH, e.termCols
-		if rows < 1 {
-			rows = s.rows + 1
+		rows, cols := s.rows+1, s.cols
+		if s.rows < 1 {
+			rows = e.termH
 		}
 		if cols < 1 {
-			cols = s.cols
+			cols = e.termCols
 		}
 		s.marea = newMsgArea(rows, cols)
 	}
 	return s.marea
 }
 
+// msgCols is the width of the screen's message area (nvi sp->cols).
+func (e *Engine) msgCols(s *screen) int {
+	if s.cols > 0 {
+		return s.cols
+	}
+	return e.termCols
+}
+
 // msgFits reports whether msg can stay on the status row by itself: nvi
 // splits a message longer than the screen width less one (vs_msg maxcols).
 func (e *Engine) msgFits(msg string) bool {
-	cols := e.termCols
-	if cols < 1 {
-		cols = e.scr.cols
-	}
+	cols := e.msgCols(e.scr)
 	if cols < 1 {
 		return true
 	}
@@ -440,7 +450,7 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 		case len(out) == 0 && len(msgs) == 1 && e.msgFits(msgs[0].text):
 			s.msg, s.msgKind = msgs[0].text, msgs[0].kind
 			return
-		case len(out) == 1 && len(msgs) == 0 && msgWidth(msgDisplayText(out[0])) <= e.termCols:
+		case len(out) == 1 && len(msgs) == 0 && msgWidth(msgDisplayText(out[0])) <= e.msgCols(s):
 			s.msg, s.msgKind = msgDisplayText(out[0]), MsgInfo
 			s.pendingOutput = nil
 			return
@@ -608,12 +618,17 @@ func (e *Engine) areaKey(ev Event) bool {
 	if !ok {
 		return false
 	}
+	if k, isKey := ev.(KeyEvent); isKey && colonInterrupt(k) {
+		r = 0x03
+	}
 	pg := a.pages[a.cur]
 	a.cur++
 	switch {
 	case pg.wtype == swQuit && (r == 'q' || r == 0x03):
-		// q (or an interrupt) ends the output.
+		// q (or an interrupt) ends the output: it sets the interrupt flag
+		// (nvi vs_wait CH_QUIT, G_INTERRUPTED), which the vi loop reports.
 		e.dismissArea(s)
+		s.msg, s.msgKind = "Interrupted", MsgError
 	case a.waiting():
 		// The next screenful.
 	case pg.wtype == swEx && r == ':':
@@ -633,14 +648,20 @@ func (e *Engine) areaKey(ev Event) bool {
 // bottom row, whether the first is the divider, and the prompt ("" when the
 // colon line is on the bottom row).
 func (s *screen) areaPage() (lines []string, divider bool, prompt string) {
+	lines, _, divider, prompt = s.areaPageErrs()
+	return lines, divider, prompt
+}
+
+// areaPageErrs is areaPage with which lines are error messages.
+func (s *screen) areaPageErrs() (lines []string, errs []bool, divider bool, prompt string) {
 	a := s.marea
 	if a == nil {
-		return nil, false, ""
+		return nil, nil, false, ""
 	}
 	if a.waiting() {
 		pg := a.pages[a.cur]
-		return pg.lines, pg.divider, pg.prompt
+		return pg.lines, pg.errs, pg.divider, pg.prompt
 	}
-	lines, divider = a.block()
-	return lines, divider, ""
+	lines, errs, divider = a.block()
+	return lines, errs, divider, ""
 }

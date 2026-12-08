@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -216,4 +217,78 @@ func TestPtyDelIsNotCtrlH(t *testing.T) {
 	if want := "alpa\x7f\nbeta\n"; string(got) != want {
 		t.Errorf("file = %q, want %q", got, want)
 	}
+}
+
+// numberedFixture writes n lines "line 1".."line n" for the pty sessions.
+func numberedFixture(t *testing.T, n int) string {
+	t.Helper()
+	var b strings.Builder
+	for i := 1; i <= n; i++ {
+		b.WriteString("line " + strconv.Itoa(i) + "\n")
+	}
+	path := filepath.Join(t.TempDir(), "n.txt")
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// exBottom is the cursor move to the start of the bottom row of the 24-row
+// pty, where nvi starts ex (cl/cl_screen.c cl_screen).
+const exBottom = "\x1b[24;1H"
+
+// D176: ex mode -- Q from vi, or a session started with -e -- starts on the
+// bottom row of the terminal, so its prompt and output scroll up from there.
+func TestPtyExModeStartsAtBottom(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) })
+	s.send("Q")
+	s.waitOutput(func(o string) bool {
+		i := strings.LastIndex(o, rmcup)
+		return i >= 0 && strings.Contains(o[i:], exBottom+":")
+	})
+	s.send("q\n")
+	s.waitExit()
+
+	s = startPtySession(t, "govi", "-e", exFixture(t))
+	s.waitOutput(func(o string) bool {
+		i := strings.Index(o, exBottom)
+		return i >= 0 && strings.Contains(o[i:], "f.txt") && strings.HasSuffix(o, ":")
+	})
+	s.send("q\n")
+	s.waitExit()
+}
+
+// D288: ^D at the start of the ex ":" line scrolls (nvi's ^D command); it
+// does not leave ex mode.
+func TestPtyExCtrlDScrolls(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", "-e", numberedFixture(t, 40))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, ":") })
+	s.send("1\n")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "line 1") && strings.HasSuffix(o, ":") })
+	s.send("\x04")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "line 12") && strings.HasSuffix(o, ":") })
+	if o := s.output(); strings.Contains(o, smcup) {
+		t.Fatalf("^D left ex mode: %q", o)
+	}
+	s.send("q\n")
+	s.waitExit()
+}
+
+// D204: ^C at the ex ":" prompt starts a new line and prompts again, with
+// no message and no bell (nvi ex.c).
+func TestPtyExInterruptAtPrompt(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", "-e", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, ":") })
+	before := len(s.output())
+	s.send("abc\x03")
+	s.waitOutput(func(o string) bool { return len(o) > before && strings.HasSuffix(o, "\n:") })
+	if tail := s.output()[before:]; strings.Contains(tail, "\a") || strings.Contains(tail, "Interrupted") {
+		t.Errorf("^C at the prompt: %q", tail)
+	}
+	s.send("q\n")
+	s.waitExit()
 }

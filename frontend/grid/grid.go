@@ -123,7 +123,7 @@ func ComposeSel(v engine.View, rows, cols int, sel *Selection) Grid {
 	// divider, the output lines, and a continue prompt on the last row, with the
 	// buffer still visible above (nvi vs_msg).
 	if out := v.PendingOutput(); out != nil {
-		g.composeOverlay(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput())
+		g.composeOverlay(v, out)
 	}
 	return g
 }
@@ -288,37 +288,38 @@ func (g *Grid) placeCursorPane(sv engine.ScreenView, coff, roff, statusRow, gutt
 // divideStr is nvi's ex-output divider (vs_divider DIVIDESTR).
 const divideStr = "+=+=+=+=+=+=+=+"
 
-// composeOverlay overlays one page of command output at the bottom: a divider
-// (only where the output begins), the lines, then a continue prompt on the last
-// row. The cursor is hidden.
+// composeOverlay overlays one page of command output on the current screen
+// (the whole grid unless it is split; see engine.OutputBox): a divider in
+// inverse video (only where the output begins), the lines, then a continue
+// prompt on the screen's bottom row, as the terminal frontend does. Error
+// messages are in inverse video, and so is the bottom row of a split screen.
 //
-// input marks the ex input screen of an a/i/c typed from vi: the last row is
-// the text line being typed, with the cursor at its end.
-func (g *Grid) composeOverlay(lines []string, prompt string, first, input bool) {
+// The ex input screen of an a/i/c typed from vi (PendingOutputInput) has the
+// text line being typed on the last row, with the cursor at its end.
+func (g *Grid) composeOverlay(v engine.View, lines []string) {
+	prompt, first, input := v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput()
+	errs := v.PendingOutputErrors()
+	x0, top0, bw, last, split := engine.OutputBox(v, g.Cols, g.Rows)
 	// The block ends above the bottom row, which holds the continue prompt,
 	// or the colon line when prompt == "".
-	bottom := g.Rows - 2
+	bottom := last - 1
 	n := len(lines)
 	sep := 0
 	if first {
 		sep = 1
 	}
 	top := bottom - (n + sep) + 1
-	if top < 0 {
-		top = 0
+	if top < top0 {
+		top = top0
 	}
-	for y := top; y <= bottom && y < g.Rows; y++ {
-		for x := 0; x < g.Cols; x++ {
-			g.set(x, y, ' ', engine.StyleNormal) // clear the block row
+	for y := top; y <= bottom; y++ {
+		for x := 0; x < bw; x++ {
+			g.set(x0+x, y, ' ', engine.StyleNormal) // clear the block row
 		}
 	}
 	y := top
 	if first && y <= bottom {
-		d := divideStr
-		if len(d) > g.Cols {
-			d = d[:g.Cols]
-		}
-		g.drawText(d, y)
+		g.drawTextAt(divideStr, x0, y, bw, engine.StyleReverse)
 		y++
 	}
 	skip := n - (bottom - y + 1)
@@ -326,33 +327,45 @@ func (g *Grid) composeOverlay(lines []string, prompt string, first, input bool) 
 		skip = 0
 	}
 	for i := skip; i < n && y <= bottom; i++ {
-		g.drawText(lines[i], y)
+		st := engine.StyleNormal
+		if i < len(errs) && errs[i] {
+			st = engine.StyleReverse
+		}
+		g.drawTextAt(lines[i], x0, y, bw, st)
 		y++
 	}
-	if input {
-		for x := 0; x < g.Cols; x++ {
-			g.set(x, g.Rows-1, ' ', engine.StyleNormal)
-		}
-		g.drawText(prompt, g.Rows-1)
-		g.CursorX = engine.DisplayStringColumns(prompt, 8)
-		g.CursorY = g.Rows - 1
-		g.CursorVisible = true
-		return
-	}
-	if prompt == "" {
+	if !input && prompt == "" {
 		return // the colon line and its cursor are drawn as usual
 	}
-	for x := 0; x < g.Cols; x++ {
-		g.set(x, g.Rows-1, ' ', engine.StyleNormal)
+	for x := 0; x < bw; x++ {
+		g.set(x0+x, last, ' ', engine.StyleNormal)
 	}
-	g.drawText(prompt, g.Rows-1)
-	// The cursor waits just after the prompt (nvi vs_wait).
-	g.CursorX = engine.DisplayStringColumns(prompt, 8)
-	if g.CursorX > g.Cols-1 {
-		g.CursorX = g.Cols - 1
+	st := engine.StyleNormal
+	if split && !input {
+		st = engine.StyleReverse
 	}
-	g.CursorY = g.Rows - 1
+	g.drawTextAt(prompt, x0, last, bw, st)
+	// The cursor waits just after the prompt (nvi vs_wait), or at the end of
+	// the text line being typed.
+	cx := engine.DisplayStringColumns(prompt, 8)
+	if !input && cx > bw-1 {
+		cx = bw - 1
+	}
+	g.CursorX = x0 + cx
+	g.CursorY = last
 	g.CursorVisible = true
+}
+
+// drawTextAt draws s on row y from column x0, at most w columns, in style st.
+func (g *Grid) drawTextAt(s string, x0, y, w int, st engine.Style) {
+	x := 0
+	for _, r := range s {
+		if x >= w {
+			break
+		}
+		g.set(x0+x, y, r, st)
+		x++
+	}
 }
 
 // composeExMode renders ex (Q) mode the way a GUI equivalent of nvi's line

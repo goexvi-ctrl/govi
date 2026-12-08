@@ -811,11 +811,7 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 		colwidth = 0
 	}
 
-	type shown struct {
-		name string
-		disp string
-		fits bool
-	}
+	type shown = optShown
 	var opts []shown
 	for i := range optDefs {
 		d := &optDefs[i]
@@ -842,6 +838,52 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 	// their names.
 	sort.Slice(opts, func(i, j int) bool { return opts[i].name < opts[j].name })
 
+	// The options nvi lists come first, laid out as nvi lays them out; the
+	// options it does not show follow as a listing of their own, so that
+	// the nvi part reads (and pages) as nvi's does.
+	var nviOpts, extra []shown
+	for _, o := range opts {
+		if optNotInNvi(o.name) {
+			extra = append(extra, o)
+		} else {
+			nviOpts = append(nviOpts, o)
+		}
+	}
+	out := optsColumns(nviOpts, colwidth, numcols)
+	out = append(out, optsColumns(extra, colwidth, numcols)...)
+	// On the screen a control character in a value shows as ^X (nvi names
+	// each character of a message); the padding above counted it as one, as
+	// nvi does.
+	if e.scr.mode != ModeExText {
+		for i, l := range out {
+			out[i] = FormatVisibleControls([]rune(l))
+		}
+	}
+	return out
+}
+
+// optNotInNvi reports an option nvi's :set does not list: govi's own
+// options, and the encodings (nvi lists them only when built with wide
+// character support).
+func optNotInNvi(name string) bool {
+	switch name {
+	case "fileencoding", "inputencoding", "tooltip", "tooltipdelay", "tooltipfile":
+		return true
+	}
+	d := optByName[name]
+	return d != nil && d.govi
+}
+
+// optShown is an option as optsDump lists it.
+type optShown = struct {
+	name string
+	disp string
+	fits bool
+}
+
+// optsColumns lays options out as nvi's opts_dump does: those that fit in a
+// column column by column, then the others one per line.
+func optsColumns(opts []optShown, colwidth, numcols int) []string {
 	var short, long []string
 	for _, o := range opts {
 		if o.fits {
@@ -869,14 +911,5 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 			out = append(out, b.String())
 		}
 	}
-	out = append(out, long...)
-	// On the screen a control character in a value shows as ^X (nvi names
-	// each character of a message); the padding above counted it as one, as
-	// nvi does.
-	if e.scr.mode != ModeExText {
-		for i, l := range out {
-			out[i] = FormatVisibleControls([]rune(l))
-		}
-	}
-	return out
+	return append(out, long...)
 }

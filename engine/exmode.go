@@ -291,6 +291,31 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	return e.exOut, nil
 }
 
+// ExInterrupt handles an interrupt that a line host took while it waited for
+// a line in ex mode. An a/i/c command collecting text ends, keeping the
+// lines entered, and "Interrupted" is returned to be printed; at the ":"
+// prompt nothing is done (nvi ex.c starts a new line and prompts again).
+// No bell is rung, as in nvi's ex.
+func (e *Engine) ExInterrupt() string {
+	if e.scr.exInput == nil {
+		return ""
+	}
+	e.exInputInterrupt()
+	return "Interrupted"
+}
+
+// ExScroll runs the ex ^D command, which a line host reads when ^D is typed
+// at the start of the ":" line (nvi C_SCROLL): the lines after the current
+// one, as many as the scroll option says, are printed. It returns the
+// output, or the error when the current line is the last.
+func (e *Engine) ExScroll() ([]string, error) {
+	e.exOut = nil
+	e.exLineMode = true
+	defer func() { e.exLineMode = false }()
+	err := e.exExecute("\x04")
+	return e.exOut, err
+}
+
 // SetScriptLine records that the next batch command is line n of the script
 // on standard input, so an error message it shows without failing (a :!
 // utility's exit status) starts with "script, n: " as in nvi (ex/ex.c sets
@@ -324,15 +349,19 @@ func (e *Engine) ExStep() (text string, ok bool) {
 		return fmt.Sprintf("Illegal address: only %d lines in the file", n), false
 	}
 	e.scr.cursor = Pos{Line: next, Col: 0}
-	return FormatRawBytes(e.scr.lineRunes(next)), true
+	return e.exLineText(next, e.scr.opts.Bool("number"), false), true
 }
 
 // exPrintLines prints lines [l1, l2] to the ex output and sets the current line
 // to the last one printed -- the ex behavior for a bare line address.
 func (e *Engine) exPrintLines(l1, l2 int64) error {
+	// This is nvi's default print command, which the number option
+	// numbers like any print (ex.c E_C_HASH).
+	var out []string
 	for ln := l1; ln <= l2; ln++ {
-		e.printLine(FormatRawBytes(e.scr.lineRunes(ln)))
+		out = append(out, e.exLineText(ln, e.scr.opts.Bool("number"), false))
 	}
+	e.presentExLines(out)
 	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: 0}
 	return nil
 }
@@ -447,13 +476,18 @@ func (e *Engine) showOutput(lines []string) {
 	if e.startup {
 		return
 	}
+	// A line wider than the screen comes broken into several (exLineText).
+	var split []string
+	for _, l := range lines {
+		split = append(split, strings.Split(l, "\n")...)
+	}
 	if e.scr.mode == ModeExText {
-		for _, l := range lines {
+		for _, l := range split {
 			e.exEcho(l)
 		}
 		return
 	}
-	e.scr.pendingOutput = append(e.scr.pendingOutput, lines...)
+	e.scr.pendingOutput = append(e.scr.pendingOutput, split...)
 }
 
 // printLine emits a line of command output: to the transcript in ex mode, or to
@@ -877,7 +911,9 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 	if !c.takeFlags(c.arg) {
 		return fmt.Errorf("Usage: %s", printUsage[c.def.full])
 	}
-	number = number || c.flags.hash
+	// The number option numbers the lines of every print command (nvi ex.c
+	// sets E_C_HASH in the command's flags when O_NUMBER is set).
+	number = number || c.flags.hash || e.scr.opts.Bool("number")
 	list = list || c.flags.list
 	c.flags.hash, c.flags.list, c.flags.print = false, false, false
 	var out []string
@@ -889,20 +925,107 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 	return nil
 }
 
-// exLineText is line ln as ex prints it (nvi ex_print): numbered with "#",
-// in list form with "l" or the list option.
+// exLineText is line ln as ex prints it (nvi ex_print): numbered with "#"
+// or the number option (the caller decides), in list form with "l" or the
+// list option. Tabs are expanded and control characters named as nvi's
+// ex_prchars does, and a line wider than the screen is broken with
+// <newline>s at the screen width; presentExLines splits it into lines.
+//
+// With the list option nvi's ex_ldisplay leaves off the "$" (it tests the
+// command's flags only); govi prints it, as the documentation says (D072).
 func (e *Engine) exLineText(ln int64, number, list bool) string {
-	runes := e.scr.printSet().expand(e.scr.lineRunes(ln))
-	var text string
-	if list || e.scr.opts.Bool("list") {
-		text = FormatListLine(runes)
-	} else {
-		text = FormatRawBytes(runes) // raw file bytes as \xNN (nvi ex_prchars)
+	s := e.scr
+	list = list || s.opts.Bool("list")
+	p := exPrinter{cols: e.exCols(), ts: s.opts.Int("tabstop"), list: list}
+	if p.ts < 1 {
+		p.ts = 8
 	}
 	if number {
-		text = fmt.Sprintf("%6d  %s", ln, text)
+		if ln <= 999999 {
+			p.chars([]rune(fmt.Sprintf("%6d  ", ln)), false)
+		} else {
+			p.chars([]rune("TOOBIG  "), false)
+		}
 	}
-	return text
+	runes := s.printSet().expand(s.lineRunes(ln))
+	p.chars(runes, list)
+	if list {
+		p.chars([]rune{'$'}, list)
+	}
+	return p.b.String()
+}
+
+// exCols is the width ex output is formatted for (nvi sp->cols): the
+// screen's, else the columns option (ex batch mode has no screen).
+func (e *Engine) exCols() int {
+	if c := e.scr.cols; c > 0 {
+		return c
+	}
+	if c := e.scr.opts.Int("columns"); c > 0 {
+		return c
+	}
+	return 80
+}
+
+// exPrinter is nvi's ex_prchars: it writes characters for ex output,
+// keeping the output column.
+type exPrinter struct {
+	b        strings.Builder
+	col      int
+	cols, ts int
+	list     bool
+}
+
+// chars writes runes. A <tab> (unless list) becomes spaces to the next tab
+// stop, but never past the last column. Any other character is written by
+// its name (^X, \xNN); when the name does not fit before the last column,
+// it is written a character at a time, going to a new line at the screen
+// width. nvi counts a multibyte character by its bytes; govi counts its
+// screen columns.
+func (p *exPrinter) chars(runes []rune, list bool) {
+	for _, r := range runes {
+		if r == '\t' && !list {
+			for n := p.ts - p.col%p.ts; p.col < p.cols && n > 0; n-- {
+				p.b.WriteByte(' ')
+				p.col++
+			}
+			continue
+		}
+		name := exCharName(r)
+		w := 0
+		for _, c := range name {
+			w += runeWidth(c, 0, 8, false)
+		}
+		if p.col+w < p.cols {
+			p.b.WriteString(name)
+			p.col += w
+			continue
+		}
+		for _, c := range name {
+			cw := runeWidth(c, 0, 8, false)
+			if p.col > 0 && p.col+cw > p.cols {
+				p.b.WriteByte('\n')
+				p.col = 0
+			}
+			p.b.WriteRune(c)
+			p.col += cw
+		}
+	}
+}
+
+// exCharName is how ex output shows r (nvi KEY_NAME): ^X for a control
+// character, ^? for <del>, \xNN for a raw file byte, else the character.
+func exCharName(r rune) string {
+	switch {
+	case r < 0x20:
+		return string([]rune{'^', r + '@'})
+	case r == 0x7f:
+		return "^?"
+	}
+	if nm, ok := rawByteName(r); ok {
+		return string(nm[:])
+	}
+	return string(r)
 }
 
 // presentExLines shows ex command output: echoed to the transcript in ex (Q)
@@ -913,11 +1036,16 @@ func (e *Engine) presentExLines(lines []string) {
 	if e.startup || len(lines) == 0 {
 		return
 	}
+	// A line wider than the screen comes broken into several (exLineText).
+	var split []string
+	for _, l := range lines {
+		split = append(split, strings.Split(l, "\n")...)
+	}
 	if e.scr.mode == ModeExText {
-		for _, l := range lines {
+		for _, l := range split {
 			e.exEcho(l)
 		}
 		return
 	}
-	e.scr.pendingOutput = append(e.scr.pendingOutput, lines...)
+	e.scr.pendingOutput = append(e.scr.pendingOutput, split...)
 }

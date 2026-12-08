@@ -196,6 +196,10 @@ func init() {
 		{full: "@", min: 1, fn: (*Engine).exAt, addr: addr2},
 		{full: "*", min: 1, fn: (*Engine).exAt},
 		{full: "#", min: 1, fn: (*Engine).exNumber, addr: addr2},
+		// ^D scrolls: it prints the scroll option's number of lines after
+		// the current one (nvi C_SCROLL, ex_pr). Ex reads it as the command
+		// when ^D is typed at the start of the ":" line.
+		{full: "\x04", min: 1, fn: (*Engine).exPrint, addr: addr2},
 	}
 }
 
@@ -275,6 +279,9 @@ func (e *Engine) exExecute(line string) error {
 	if err := e.needFileYet(c); err != nil {
 		return err
 	}
+	if c.def != nil && c.def.full == "\x04" {
+		e.scrollAddrs(c)
+	}
 	if err := e.checkAddrs(c); err != nil {
 		return err
 	}
@@ -333,13 +340,28 @@ func (e *Engine) exExecute(line string) error {
 		e.presentExLines([]string{e.exLineText(ln, c.flags.hash, c.flags.list)})
 	} else if (c.def.autoprint || c.autoprint) && e.scr.mode == ModeExText && e.scr.gMarks == nil && !e.exSilent &&
 		e.scr.opts.Bool("autoprint") && e.scr.store.Lines() > 0 {
-		e.printLine(string(e.scr.lineRunes(e.scr.cursor.Line)))
+		e.presentExLines([]string{e.exLineText(e.scr.cursor.Line, false, false)})
 	}
 	// Run any command after a '|' separator (nvi ex.c command loop).
 	if c.pipeRest != "" {
 		return e.exExecute(c.pipeRest)
 	}
 	return nil
+}
+
+// scrollAddrs sets the addresses of the ^D command: "The ^D scroll command
+// historically scrolled the value of the scroll option or to EOF. It was an
+// error if the cursor was already at EOF. (Leading addresses were permitted,
+// but were then ignored.)" (nvi ex.c).
+func (e *Engine) scrollAddrs(c *exCmd) {
+	s := e.scr
+	lno := s.cursor.Line
+	n := int64(max(s.opts.Int("scroll"), 1))
+	c.addrCount = 2
+	c.addr1, c.addr2 = lno+1, lno+n
+	if last := s.store.Lines(); last != 0 && last > lno && c.addr2 > last {
+		c.addr2 = last
+	}
 }
 
 // nviUsage is nvi's usage text for the commands whose table entry takes no
@@ -841,7 +863,7 @@ func (p *exParser) parseName() string {
 		return ""
 	}
 	switch p.peek() {
-	case '<', '>', '=', '&', '~', '#', '*', '!', '@':
+	case '<', '>', '=', '&', '~', '#', '*', '!', '@', '\x04':
 		return string(p.next())
 	}
 	var b strings.Builder

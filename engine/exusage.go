@@ -31,6 +31,7 @@ func (c *exCmd) usageError() error {
 
 // exCmdMeta maps canonical ex command names to usage strings.
 var exCmdMeta = map[string]exCmdUsage{
+	"\x04":         {"scroll lines", "^D"},
 	"!":            {"filter lines through a shell command", ":[range] !cmd\n:!cmd"},
 	"@":            {"execute a buffer", ":@ [buffer]"},
 	"*":            {"execute a buffer", ":* [buffer]"},
@@ -295,7 +296,11 @@ func (e *Engine) exExusage(c *exCmd) error {
 			if err != nil {
 				continue
 			}
-			lines = append(lines, fmt.Sprintf("%-16s%s", name+":", d.summary))
+			shown := name
+			if name == "\x04" {
+				shown = "^D" // the ^D command has an unprintable name (nvi)
+			}
+			lines = append(lines, fmt.Sprintf("%-16s%s", shown+":", d.summary))
 		}
 		e.showOutput(lines)
 		return nil

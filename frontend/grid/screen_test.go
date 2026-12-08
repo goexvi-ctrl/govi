@@ -225,8 +225,9 @@ type fakeViewExInput struct {
 	fakeViewOverlay
 }
 
-func (f *fakeViewExInput) PendingOutputFirst() bool { return false }
-func (f *fakeViewExInput) PendingOutputInput() bool { return true }
+func (f *fakeViewExInput) PendingOutputFirst() bool    { return false }
+func (f *fakeViewExInput) PendingOutputErrors() []bool { return nil }
+func (f *fakeViewExInput) PendingOutputInput() bool    { return true }
 
 // The ex input screen of an a/i/c typed from vi (D101): no divider, the line
 // being typed on the last row (even when empty, never the continue prompt),

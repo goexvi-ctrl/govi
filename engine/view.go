@@ -60,6 +60,14 @@ func (v view) PendingOutputPrompt() string {
 	return v.s.pendingOutputPrompt()
 }
 
+func (v view) PendingOutputErrors() []bool {
+	if v.PendingOutputInput() {
+		return nil
+	}
+	_, errs, _, _ := v.s.areaPageErrs()
+	return errs
+}
+
 func (v view) PendingOutputFirst() bool {
 	return !v.PendingOutputInput() && v.s.pendingOutputFirst()
 }

@@ -48,11 +48,13 @@ func TestSetAllSortedByOptionName(t *testing.T) {
 	}
 
 	// Reconstruct the first grid column and confirm it is sorted by bare name.
+	// The grid ends at the first single-entry long-value line (govi's own
+	// options follow as a listing of their own).
 	var col1 []string
 	for _, line := range out {
 		f := strings.Fields(line)
-		if len(f) < 2 { // skip the trailing single-entry long-value lines
-			continue
+		if len(f) < 2 {
+			break
 		}
 		col1 = append(col1, sortKey(f[0]))
 	}

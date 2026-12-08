@@ -32,16 +32,12 @@ func (e *Engine) presentBangOutput(out string) {
 	out = strings.ReplaceAll(out, "\r\n", "\n")
 	out = strings.ReplaceAll(out, "\r", "\n")
 	out = strings.TrimRight(out, "\n")
-	if out == "" {
-		// Ex mode signals completion with its closing "!" instead (nvi).
-		if e.scr.mode != ModeExText {
-			e.scr.msg, e.scr.msgKind = "(command completed)", MsgInfo
-		}
-		return
+	if out != "" {
+		e.showOutput(strings.Split(out, "\n"))
 	}
-	e.showOutput(strings.Split(out, "\n"))
 	// nvi runs the command on the terminal and always waits for a key after
-	// it (SC_SCR_EXWROTE), even for one line of output.
+	// it (SC_SCR_EXWROTE), even for one line of output or none (:!true).
+	// Ex mode signals completion with its closing "!" instead.
 	e.exWaitYes = true
 	if e.scr.mode == ModeExText {
 		// Ex line mode: showOutput queued the lines for the line host to print;
@@ -68,7 +64,13 @@ func (e *Engine) runBangNoRange(cmd string) error {
 				return err
 			}
 		} else if e.scr.opts.Bool("warn") {
-			e.bangEcho("File modified since last write.")
+			// nvi ex_exec_proc writes it on the terminal before running
+			// the utility, so it heads the output.
+			if e.scr.mode == ModeExText || e.startup || e.exSilent {
+				e.bangEcho("File modified since last write.")
+			} else {
+				e.showOutput([]string{"File modified since last write."})
+			}
 		}
 	}
 	cols, rows := e.bangCols(), e.bangRows()

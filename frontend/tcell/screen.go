@@ -238,13 +238,15 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 // visual/vi or quits. When entered from vi (Q), the full-screen display is
 // suspended around it; when the session started in ex mode there is no screen
 // to leave.
+//
+// Like nvi (cl/cl_screen.c cl_screen), ex starts on the last line of the
+// terminal, so the prompt and the output scroll up from the bottom row.
 func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	if f.inited {
 		if err := f.scr.Suspend(); err != nil {
 			return
 		}
 		f.suspended = true
-		fmt.Fprintln(os.Stdout) // separate from the full-screen display we just left
 	}
 	// Resume the full-screen display only when going back to vi mode. On quit
 	// (or a fatal signal) the screen has been finalized -- Fini is once-only,
@@ -259,6 +261,11 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 
 	in := bufio.NewReader(os.Stdin)
 	out := os.Stdout
+	tty := term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+	if tty {
+		_, h := termSize()
+		fmt.Fprintf(out, "\x1b[%d;1H", h)
+	}
 
 	// A message queued before the REPL starts (the file-load line at an
 	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does.
@@ -266,43 +273,78 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		fmt.Fprintln(out, m)
 	}
 
+	// One line is read at a time, by a goroutine, so that a signal can be
+	// taken while the read waits. A read is only started when the previous
+	// one has been taken, so nothing is read from the terminal after ex
+	// mode is left.
+	type readResult struct {
+		line string
+		err  error
+	}
+	readCh := make(chan readResult, 1)
+	reading := false
+	eofs := 0
 	for f.eng.ExActive() && !f.eng.ShouldQuit() {
 		prompt := f.eng.ExPrompt()
 		fmt.Fprint(out, prompt)
-		type readResult struct {
-			line string
-			err  error
+		if !reading {
+			reading = true
+			go func() {
+				line, err := in.ReadString('\n')
+				readCh <- readResult{line, err}
+			}()
 		}
-		readCh := make(chan readResult, 1)
-		go func() {
-			line, err := in.ReadString('\n')
-			readCh <- readResult{line, err}
-		}()
 		var line string
 		var err error
-		select {
-		case res := <-readCh:
-			line, err = res.line, res.err
-		case sig := <-sigCh:
-			if f.handleSignal(sig) {
-				return
+		interrupted := false
+	wait:
+		for {
+			select {
+			case res := <-readCh:
+				reading = false
+				line, err = res.line, res.err
+				break wait
+			case sig := <-sigCh:
+				// An interrupt while a line is read: the terminal has
+				// dropped what was typed of it. At the ":" prompt ex starts
+				// a new line and prompts again (nvi ex.c: "if
+				// (INTERRUPTED(sp)) { ex_puts("\n") ..."); an a/i/c text
+				// line ends the text input with "Interrupted".
+				if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
+					fmt.Fprintln(out, f.eng.ExInterrupt())
+					interrupted = true
+					break wait
+				}
+				// Another signal handled: go on waiting for the line.
+				if f.handleSignal(sig) {
+					return
+				}
 			}
-			// Non-fatal signal handled; wait for the read to finish or retry.
-			res := <-readCh
-			line, err = res.line, res.err
+		}
+		if interrupted {
+			continue
 		}
 		// A ^D at the start of an a/i/c text line reaches us as an EOF
 		// from the tty; ex reads it as the autoindent key (nvi ex_txt), so
 		// redraw the line with the new indent and keep reading.
-		if err != nil && line == "" && term.IsTerminal(int(os.Stdin.Fd())) && f.eng.ExInputEOF() {
+		if err != nil && line == "" && tty && f.eng.ExInputEOF() {
 			fmt.Fprint(out, "\r\x1b[K")
 			continue
 		}
-		if err != nil { // EOF (^D) or read error: return to visual mode
+		// A ^D at the start of the ":" line is the ex ^D command, which
+		// scrolls (nvi cl_read turns the tty's EOF into the VEOF
+		// character; only fifty in a row are an end of file).
+		if err != nil && line == "" && tty && prompt == ":" && eofs < 50 {
+			eofs++
+			f.exScroll(out)
+			continue
+		}
+		if err != nil { // EOF or read error: return to visual mode
 			fmt.Fprintln(out)
 			f.eng.RunEx("visual")
 			return
 		}
+		eofs = 0
 		line = strings.TrimRight(line, "\r\n")
 
 		// A bare <enter> at the ":" prompt steps to the next line. nvi replaces
@@ -325,6 +367,23 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			f.shutdown(f.eng.ExitMessage())
 			return
 		}
+	}
+}
+
+// exScroll runs the ex ^D command typed at the start of the ":" line. The
+// terminal echoed no newline: when the command prints, its output replaces
+// the prompt line, as on nvi's screen; an error goes on the line below the
+// prompt.
+func (f *Frontend) exScroll(out *os.File) {
+	lines, err := f.eng.ExScroll()
+	if err != nil {
+		fmt.Fprintln(out)
+		fmt.Fprintln(out, err.Error())
+		return
+	}
+	fmt.Fprint(out, "\r\x1b[K")
+	for _, o := range lines {
+		fmt.Fprintln(out, o)
 	}
 }
 
@@ -538,7 +597,7 @@ func (f *Frontend) paintNow(v engine.View) {
 	// buffer: a "+=+=" divider, the output lines, and a continue prompt on the
 	// last row -- the buffer stays visible above (nvi vs_msg).
 	if out := v.PendingOutput(); out != nil {
-		f.renderOutput(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput(), layoutW, layoutH)
+		f.renderOutput(v, out, layoutW, layoutH)
 	}
 	f.wrapColonLine(v, w, h)
 	f.present()
@@ -725,39 +784,42 @@ func (f *Frontend) renderExMode(v engine.View, w, h int) {
 // screen width.
 const divideStr = "+=+=+=+=+=+=+=+"
 
-// renderOutput overlays one page of command output at the bottom of the screen:
-// a divider line (only where the output begins), the lines, and a continue
-// prompt on the last row (nvi vs_msg / vs_divider). The buffer drawn above stays
-// visible; the block is anchored to the bottom.
+// renderOutput overlays one page of command output on the current screen (the
+// whole terminal unless it is split; see engine.OutputBox): a divider line in
+// inverse video (only where the output begins), the lines, and a continue
+// prompt on the screen's bottom row (nvi vs_msg / vs_divider). The buffer
+// drawn above stays visible; the block is anchored to the bottom. Error
+// messages are in inverse video, and so is the bottom row of a split screen
+// (nvi cl_addstr).
 //
-// input marks the ex input screen of an a/i/c typed from vi: the last row is
-// the text line being typed, with the cursor at its end.
-func (f *Frontend) renderOutput(lines []string, prompt string, first, input bool, w, h int) {
+// The ex input screen of an a/i/c typed from vi (PendingOutputInput) has the
+// text line being typed on the last row, with the cursor at its end.
+func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
+	prompt, first, input := v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput()
+	errs := v.PendingOutputErrors()
+	x0, top0, bw, last, split := engine.OutputBox(v, w, h)
 	// The block ends above the bottom row, which holds the continue prompt,
 	// or the colon line when prompt == "".
-	bottom := h - 2
+	bottom := last - 1
 	n := len(lines)
 	sep := 0
 	if first {
 		sep = 1
 	}
 	top := bottom - (n + sep) + 1
-	if top < 0 {
-		top = 0
+	if top < top0 {
+		top = top0
 	}
 	// Clear the block rows, then draw divider / lines / prompt.
-	for r := top; r <= bottom && r < h; r++ {
-		for x := 0; x < w; x++ {
-			f.setCell(x, r, ' ', tc.StyleDefault)
+	for r := top; r <= bottom; r++ {
+		for x := 0; x < bw; x++ {
+			f.setCell(x0+x, r, ' ', tc.StyleDefault)
 		}
 	}
+	inverse := tc.StyleDefault.Reverse(true)
 	row := top
 	if first && row <= bottom {
-		d := divideStr
-		if len(d) > w {
-			d = d[:w]
-		}
-		f.drawText(d, row, w)
+		f.drawTextAt(divideStr, x0, row, bw, inverse)
 		row++
 	}
 	skip := n - (bottom - row + 1)
@@ -765,30 +827,43 @@ func (f *Frontend) renderOutput(lines []string, prompt string, first, input bool
 		skip = 0
 	}
 	for i := skip; i < n && row <= bottom; i++ {
-		f.drawText(lines[i], row, w)
+		st := tc.StyleDefault
+		if i < len(errs) && errs[i] {
+			st = inverse
+		}
+		f.drawTextAt(lines[i], x0, row, bw, st)
 		row++
 	}
-	if input {
-		for x := 0; x < w; x++ {
-			f.setCell(x, h-1, ' ', tc.StyleDefault)
-		}
-		f.drawText(prompt, h-1, w)
-		f.scr.ShowCursor(engine.DisplayStringColumns(prompt, 8), h-1)
-		return
-	}
-	if prompt == "" {
+	if !input && prompt == "" {
 		return // the colon line and its cursor are drawn as usual
 	}
-	for x := 0; x < w; x++ {
-		f.setCell(x, h-1, ' ', tc.StyleDefault)
+	for x := 0; x < bw; x++ {
+		f.setCell(x0+x, last, ' ', tc.StyleDefault)
 	}
-	f.drawText(prompt, h-1, w)
-	// The cursor waits just after the prompt (nvi vs_wait).
+	st := tc.StyleDefault
+	if split && !input {
+		st = inverse
+	}
+	f.drawTextAt(prompt, x0, last, bw, st)
+	// The cursor waits just after the prompt (nvi vs_wait), or at the end
+	// of the text line being typed.
 	x := engine.DisplayStringColumns(prompt, 8)
-	if x > w-1 {
-		x = w - 1
+	if !input && x > bw-1 {
+		x = bw - 1
 	}
-	f.scr.ShowCursor(x, h-1)
+	f.scr.ShowCursor(x0+x, last)
+}
+
+// drawTextAt draws s on row from column x0, at most w columns, in style st.
+func (f *Frontend) drawTextAt(s string, x0, row, w int, st tc.Style) {
+	x := 0
+	for _, r := range s {
+		if x >= w {
+			break
+		}
+		f.setCell(x0+x, row, r, st)
+		x++
+	}
 }
 
 func (f *Frontend) drawText(s string, row, w int) {

@@ -3,6 +3,28 @@ package engine
 // The output overlay is the message area's view (msgarea.go): the frontends
 // draw its rows over the bottom of the screen.
 
+// OutputBox is where the frontends draw the output overlay of view v on a
+// w x h terminal: columns [x, x+width), from row top down to the bottom row,
+// which holds the continue prompt or the colon line. It is the current
+// screen's band of the terminal -- in a split screen nvi writes ex output
+// inside the screen that ran the command -- and split reports that the
+// screen is one of several, whose bottom row nvi writes in inverse video.
+func OutputBox(v View, w, h int) (x, top, width, bottom int, split bool) {
+	x, top, width, bottom = 0, 0, w, h-1
+	if !v.Split() {
+		return x, top, width, bottom, false
+	}
+	for _, sv := range v.Screens() {
+		if sv.Active() {
+			x, top, width, bottom = sv.Coff(), sv.Roff(), sv.Cols(), sv.Roff()+sv.Rows()
+			break
+		}
+	}
+	width = min(width, w-x)
+	bottom = min(bottom, h-1)
+	return x, top, width, bottom, true
+}
+
 // pendingPageLines returns the lines the frontends draw for the message area,
 // nil when it is not on the screen.
 func (s *screen) pendingPageLines() []string {

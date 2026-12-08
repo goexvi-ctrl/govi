@@ -42,6 +42,7 @@ func (f *fakeView) ExTranscript() []string      { return f.transcript }
 func (f *fakeView) PendingOutput() []string     { return nil }
 func (f *fakeView) PendingOutputPrompt() string { return "" }
 func (f *fakeView) PendingOutputFirst() bool    { return true }
+func (f *fakeView) PendingOutputErrors() []bool { return nil }
 func (f *fakeView) PendingOutputInput() bool    { return false }
 func (f *fakeView) MatchHighlight() (engine.Pos, bool) {
 	return engine.Pos{}, false

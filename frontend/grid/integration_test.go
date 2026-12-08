@@ -192,3 +192,50 @@ func row(g *grid.Grid, y int) string {
 	}
 	return string(out[:end])
 }
+
+// D297: in a split screen, ex output is drawn inside the screen that ran
+// the command, the "+=+=" divider and the screen's bottom row in inverse
+// video (nvi vs_divider, cl_addstr).
+func TestSplitOutputDrawnInScreen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "n.txt")
+	var b strings.Builder
+	for i := 1; i <= 30; i++ {
+		b.WriteString("line\n")
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := engine.New(noopFrontend{}, engine.Options{})
+	if err := e.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	e.Resize(15, 40)                                          // a 16-row terminal
+	feed(e, ":E\r")                                           // two screens of 7 text rows
+	e.Input(engine.KeyEvent{Rune: 'w', Mods: engine.ModCtrl}) // the top one
+	feed(e, ":1,3p\r")
+
+	g := compose(e, 16, 40)
+	want := map[int]string{3: "+=+=+=+=+=+=+=+", 4: "line", 5: "line", 6: "line",
+		7: "Press any key to continue [: to enter"}
+	for y, w := range want {
+		if got := row(&g, y); !strings.HasPrefix(got, w) {
+			t.Errorf("row %d = %q, want %q", y, got, w)
+		}
+	}
+	if g.At(0, 3).Style&engine.StyleReverse == 0 {
+		t.Error("the divider is not in inverse video")
+	}
+	if g.At(0, 7).Style&engine.StyleReverse == 0 {
+		t.Error("the prompt on the split screen's bottom row is not in inverse video")
+	}
+	if g.At(0, 4).Style&engine.StyleReverse != 0 {
+		t.Error("an output line is in inverse video")
+	}
+	// The bottom screen is untouched.
+	if got := row(&g, 15); got == "" || strings.HasPrefix(got, "Press") {
+		t.Errorf("bottom screen's status row = %q", got)
+	}
+	if g.CursorY != 7 {
+		t.Errorf("cursor row = %d, want 7", g.CursorY)
+	}
+}

@@ -118,6 +118,9 @@ type View interface {
 	PendingOutput() []string
 	// PendingOutputPrompt is the continue message on the overlay's last row.
 	PendingOutputPrompt() string
+	// PendingOutputErrors reports, for each line PendingOutput returns,
+	// whether it is an error message, which nvi writes in inverse video.
+	PendingOutputErrors() []bool
 	// PendingOutputFirst reports whether the first overlay page is showing, so
 	// the frontend draws the "+=+=" divider only where the ex output begins.
 	PendingOutputFirst() bool

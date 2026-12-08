@@ -73,8 +73,8 @@ func TestExAutoprint(t *testing.T) {
 		{"copy", []string{"1t3"}, "aaa"},
 		{"join", []string{"2,3j"}, "bbb ccc"},
 		{"put", []string{"2y", "4put"}, "bbb"},
-		{"shiftr", []string{"set sw=8 ts=8", "2>"}, "\tbbb"}, // one tab, shown as 8 spaces
-		{"undo", []string{"2d", "u"}, ""},                    // undo is E_AUTOPRINT; line depends on its cursor
+		{"shiftr", []string{"set sw=8 ts=8", "2>"}, "        bbb"}, // one tab, printed as 8 spaces (nvi ex_prchars)
+		{"undo", []string{"2d", "u"}, ""},                          // undo is E_AUTOPRINT; line depends on its cursor
 	}
 	for _, c := range cases {
 		e := enterEx("aaa\nbbb\nccc\nddd\neee\n")

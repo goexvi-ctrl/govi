@@ -725,6 +725,9 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		m.reg = 0
 		s.msg, s.msgKind = "Interrupted", MsgError
+		// "Historically, vi beeped on command level interrupts" (nvi
+		// vi.c v_cmd E_INTERRUPT).
+		e.fe.Bell()
 	case 'w': // ^W: switch to the next split screen (nvi v_screen)
 		if s.comedit {
 			// You can't leave a colon command-line edit window (nvi
