@@ -51,7 +51,7 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 
 	// ^X hex entry works as in insert mode (nvi v_txt K_HEXCHAR, txt_hex):
 	// the ^X and its digits show on the line; up to 6 digits (2 with
-	// hexbyte) make one character, and the first other key ends it. With no
+	// nounicode) make one character, and the first other key ends it. With no
 	// digits the ^X stays, a literal character, and an erase key erases it.
 	if s.cmdHexMode {
 		if ev.Key == KeyNone && ev.Mods&(ModCtrl|ModAlt) == 0 && isHexDigit(ev.Rune) {
@@ -268,7 +268,7 @@ func (s *screen) cmdlineFinishHex() rune {
 	if len(s.cmdHexBuf) == 0 {
 		return 0x18
 	}
-	r := hexEntryRune(s.cmdHexBuf, s.opts.Bool("hexbyte"))
+	r := hexEntryRune(s.cmdHexBuf, s.opts.Bool("unicode"))
 	s.cmdHexBuf = s.cmdHexBuf[:0]
 	return r
 }

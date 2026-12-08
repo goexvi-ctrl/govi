@@ -94,8 +94,8 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	}
 
 	// ^X collects up to 6 hex digits -- enough for any Unicode code point -- and
-	// inserts that character; with the hexbyte option, as in nvi, it takes at
-	// most 2 digits and enters that byte (see hexEntryRune). It ends at the
+	// inserts that character; with nounicode, as in nvi, it takes at most 2
+	// digits and enters that byte (see hexEntryRune). It ends at the
 	// most digits or on the first non-hex key.
 	// While it is pending the line shows ^X and the digits (nvi puts them in
 	// the line). An erase key erases the ^X when no digit follows it, else
@@ -1125,10 +1125,10 @@ func isHexDigit(r rune) bool {
 }
 
 // hexEntryMax is the most hex digits a ^X entry takes: 6 by default, enough
-// for any Unicode code point, or 2 with the hexbyte option (nvi v_txt.c ends
+// for any Unicode code point, or 2 with nounicode (nvi v_txt.c ends
 // the entry after sizeof(CHAR_T) * 2 digits, 2 in its 8-bit build).
 func hexEntryMax(o options) int {
-	if o.Bool("hexbyte") {
+	if !o.Bool("unicode") {
 		return 2
 	}
 	return 6
@@ -1141,16 +1141,16 @@ func hexEntryMax(o options) int {
 // of nvi's ^X -- 2 digits for Latin-1, 4 for the BMP, 6 for astral planes. An
 // out-of-range or surrogate value gives U+FFFD.
 //
-// With hexbyte the value is a byte, as in nvi (txt_hex stores it in the line
+// With nounicode the value is a byte, as in nvi (txt_hex stores it in the line
 // as one CHAR_T): below 0x80 that ASCII character, else the raw-byte rune
 // buffer.RawByteBase+b, which is written to the file as the single byte b and
 // displayed as \xNN like any byte that is not valid UTF-8.
-func hexEntryRune(digits []rune, hexbyte bool) rune {
+func hexEntryRune(digits []rune, unicode bool) rune {
 	v := 0
 	for _, r := range digits {
 		v = v*16 + hexVal(r)
 	}
-	if hexbyte {
+	if !unicode {
 		if v < utf8.RuneSelf {
 			return rune(v)
 		}
@@ -1174,7 +1174,7 @@ func (m *vimode) finishHex(e *Engine) {
 		m.insertText = append(m.insertText, 0x18)
 		return
 	}
-	r := hexEntryRune(m.hexBuf, e.scr.opts.Bool("hexbyte"))
+	r := hexEntryRune(m.hexBuf, e.scr.opts.Bool("unicode"))
 	m.hexBuf = m.hexBuf[:0]
 	m.insertRune(e, r)
 	m.insertText = append(m.insertText, r)

@@ -398,7 +398,7 @@ func TestSetCarriageReturnIsNotBlank(t *testing.T) {
 	}
 }
 
-// govi's own options (foreground, background, mode, refresh, hexbyte) are
+// govi's own options (foreground, background, mode, refresh, unicode) are
 // found by full name or abbreviation only, never by a prefix, so a prefix
 // means what it means in nvi: "h" is hardtabs, "fo" and "ref" are no option.
 func TestSetPrefixSkipsGoviOptions(t *testing.T) {
@@ -408,9 +408,8 @@ func TestSetPrefixSkipsGoviOptions(t *testing.T) {
 		{"set h?", "hardtabs=0"},
 		{"set fo?", "set: no fo option: 'set all' gives all option values"},
 		{"set ref?", "set: no ref option: 'set all' gives all option values"},
-		{"set hexb?", "set: no hexb option: 'set all' gives all option values"},
-		{"set hb?", "nohexbyte"},
-		{"set hexbyte?", "nohexbyte"},
+		{"set uni?", "set: no uni option: 'set all' gives all option values"},
+		{"set unicode?", "unicode"},
 		{"set fg?", `foreground=""`},
 		{"set refresh?", `refresh="20ms"`},
 	} {

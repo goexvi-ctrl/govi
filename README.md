@@ -321,7 +321,7 @@ These are the authoritative references; the summaries below match them.
 | **`^U`** | Erase input line (nvi); not implemented in govi insert mode |
 | **`^V`** | Quote next character |
 | **`^D` `^T`** | Shift left / right (with autoindent) |
-| **`^X`** *hex* | Insert a Unicode code point — up to 6 hex digits (2/4/6 for Latin-1 / BMP / astral); ends at 6 digits or a non-hex key. With **`hexbyte`** set, nvi's form: up to 2 digits, entering that byte |
+| **`^X`** *hex* | Insert a Unicode code point — up to 6 hex digits (2/4/6 for Latin-1 / BMP / astral); ends at 6 digits or a non-hex key. With **`nounicode`**, nvi's form: up to 2 digits, entering that byte |
 | **`^@`** (NUL) | Replay previous insertion |
 | **`^Z`** | Inserted literally, as in nvi (suspend from command mode) |
 
@@ -498,7 +498,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **tags** | | tags | ctags file path |
 | **shell** | sh | `$SHELL` | Shell for **`!`** and **`:shell`** (from `$SHELL`; **`/bin/sh`** if unset) |
 | **filec** | | tab | File-name completion trigger on the colon line; empty disables |
-| **hexbyte** | hb | off | govi only. **`^X`** *hex* in text input (insert, **`R`**, the colon and search lines, ex mode) enters a byte, as in nvi: at most 2 hex digits, so **`^X414`** gives `A4`; a value of `80`–`ff` is that raw byte, written to the file as is and shown as `\xNN`. Off, **`^X`** takes up to 6 digits and enters that Unicode code point (written as UTF-8) |
+| **unicode** | | on | govi only. **`^X`** *hex* in text input (insert, **`R`**, the colon and search lines, ex mode) takes up to 6 hex digits and enters that Unicode code point (written as UTF-8). Off, it works as in nvi: at most 2 hex digits entering a byte, so **`^X414`** gives `A4`; a value of `80`–`ff` is that raw byte, written to the file as is and shown as `\xNN` |
 | **readonly** | ro | off | Treat buffer as read-only |
 | **exrc** | | off | Read **`.exrc`** in the current directory at startup |
 | **recdir** | | /var/tmp/vi.recover | Recovery file directory |

@@ -99,10 +99,6 @@ var optDefs = []optDef{
 	{name: "foreground", typ: optStr, govi: true},
 	{name: "background", typ: optStr, govi: true},
 	{name: "hardtabs", typ: optNum},
-	// hexbyte (govi only) makes text input's ^X enter a byte, as nvi's does:
-	// at most 2 hex digits, a value of 0x80 or more being that raw byte. Off,
-	// ^X takes up to 6 digits and enters that Unicode code point.
-	{name: "hexbyte", typ: optBool, govi: true},
 	{name: "iclower", typ: optBool},
 	{name: "ignorecase", typ: optBool},
 	{name: "inputencoding", typ: optStr, dS: localeCodeset()},
@@ -166,6 +162,10 @@ var optDefs = []optDef{
 	{name: "tooltipdelay", typ: optNum, dN: 500},
 	{name: "tooltipfile", typ: optStr},
 	{name: "ttywerase", typ: optBool},
+	// unicode (govi only, default on): text input's ^X takes up to 6 hex
+	// digits and enters that Unicode code point. Off, ^X works as nvi's: at
+	// most 2 hex digits, entering a byte (0x80 or more as that raw byte).
+	{name: "unicode", typ: optBool, dB: true, govi: true},
 	{name: "verbose", typ: optBool},
 	{name: "warn", typ: optBool, dB: true},
 	// Static default mirrors nvi (default lines - 1); Resize re-derives it
@@ -179,7 +179,7 @@ var optDefs = []optDef{
 }
 
 // optAbbrevs is nvi's abbreviation list (common/options.c abbrev[]), plus
-// govi's fg / bg / hb. An abbreviation is looked up before the full names, so "to"
+// govi's fg / bg. An abbreviation is looked up before the full names, so "to"
 // is timeout although "to" is also a prefix of tildeop.
 var optAbbrevs = map[string]string{
 	"ai": "autoindent", "ap": "autoprint", "aw": "autowrite", "bf": "beautify",
@@ -192,7 +192,7 @@ var optAbbrevs = map[string]string{
 	"to": "timeout", "ts": "tabstop", "tty": "term", "ttytype": "term",
 	"w": "window", "wa": "writeany", "wi": "window", "wl": "wraplen",
 	"wm": "wrapmargin", "ws": "wrapscan",
-	"fg": "foreground", "bg": "background", "hb": "hexbyte",
+	"fg": "foreground", "bg": "background",
 }
 
 // optByName resolves a full option name to its definition.

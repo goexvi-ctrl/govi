@@ -289,18 +289,19 @@ func TestWrapMarginIndentAndBlanks(t *testing.T) {
 	curAt(t, e, 4, 9, "wl=10 ai cursor while inserting")
 }
 
-// TestInsertHexByte covers the hexbyte option (D051, D243): with it, ^X
+// TestInsertHexByte covers the unicode option (D051, D243): with nounicode, ^X
 // takes at most 2 hex digits, as nvi's does, and the third is an ordinary
 // key; the value is a byte, and one of 0x80 or more is the raw byte, which
-// :w writes as that single byte. Without it ^X enters the Unicode code point
-// of up to 6 digits. Expected bytes are nvi's for the hexbyte cases.
+// :w writes as that single byte. With unicode (the default) ^X enters the
+// Unicode code point of up to 6 digits. Expected bytes are nvi's for the
+// nounicode cases.
 func TestInsertHexByte(t *testing.T) {
 	cases := []struct {
-		name    string
-		hexbyte bool
-		initial string
-		keys    string
-		want    string // the file after :w
+		name      string
+		nounicode bool
+		initial   string
+		keys      string
+		want      string // the file after :w
 	}{
 		{"^X ff", true, "x\n", "A\x18ff\x1b", "x\xff\n"},
 		{"^X 414", true, "x\n", "A\x18414\x1b", "xA4\n"},
@@ -328,8 +329,8 @@ func TestInsertHexByte(t *testing.T) {
 	}
 	for _, c := range cases {
 		e, _, path := newTestEngine(t, c.initial)
-		if c.hexbyte {
-			driveTerm(e, ":set hb\r")
+		if c.nounicode {
+			driveTerm(e, ":set nounicode\r")
 		}
 		driveTerm(e, c.keys)
 		if err := e.exExecute("w!"); err != nil {
@@ -343,7 +344,7 @@ func TestInsertHexByte(t *testing.T) {
 	// The pending ^X and its digit show in the line; the byte entered shows
 	// as \xNN, like any raw byte.
 	e, _, _ := newTestEngine(t, "x\n")
-	driveTerm(e, ":set hexbyte\rA\x18f")
+	driveTerm(e, ":set nounicode\rA\x18f")
 	if got := string(e.scr.lineView(1)); got != "x\x18f" {
 		t.Errorf("pending ^Xf: line %q", got)
 	}
@@ -359,14 +360,14 @@ func TestInsertHexByte(t *testing.T) {
 
 	// The colon line: the second digit ends the entry.
 	e, _, _ = newTestEngine(t, "x\n")
-	driveTerm(e, ":set hb\r:ab\x18414")
+	driveTerm(e, ":set nounicode\r:ab\x18414")
 	if got := string(e.scr.colon); got != "abA4" {
 		t.Errorf("colon line after ^X414 = %q, want %q", got, "abA4")
 	}
 
 	// Ex mode reads its command line the same way.
 	e, _, path := newTestEngine(t, "x\n")
-	driveTerm(e, ":set hb\r")
+	driveTerm(e, ":set nounicode\r")
 	e.enterExMode()
 	driveTerm(e, "s/x/\x18e9/\r")
 	if err := e.exExecute("w!"); err != nil {
@@ -377,48 +378,48 @@ func TestInsertHexByte(t *testing.T) {
 	}
 }
 
-// TestHexByteOption covers setting, querying, listing and saving hexbyte.
-func TestHexByteOption(t *testing.T) {
+// TestUnicodeOption covers setting, querying, listing and saving unicode.
+func TestUnicodeOption(t *testing.T) {
 	e := argFixture(t, "main.txt")
-	if got := setShown(t, e, "set hexbyte?"); got != "nohexbyte" {
+	if got := setShown(t, e, "set unicode?"); got != "unicode" {
 		t.Errorf("default: %q", got)
 	}
-	if got := setShown(t, e, "set hb hb?"); got != "hexbyte" {
-		t.Errorf("after set hb: %q", got)
+	if got := setShown(t, e, "set nounicode unicode?"); got != "nounicode" {
+		t.Errorf("after set nounicode: %q", got)
 	}
-	if got := setShown(t, e, "set all"); !strings.Contains(got, " hexbyte ") && !strings.HasPrefix(got, "hexbyte ") && !strings.Contains(got, "\nhexbyte ") {
-		t.Errorf("set all lacks hexbyte:\n%s", got)
+	if got := setShown(t, e, "set all"); !strings.Contains(got, "nounicode") {
+		t.Errorf("set all lacks nounicode:\n%s", got)
 	}
-	if got := setShown(t, e, "set"); !strings.Contains(got, "hexbyte") {
-		t.Errorf("set (changed options) lacks hexbyte: %q", got)
-	}
-	if err := e.exExecute("mkexrc on.rc"); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile("on.rc")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), "\nset hardtabs=0  \nset hexbyte\nset noiclower\n") {
-		t.Errorf("on.rc lacks set hexbyte:\n%s", data)
-	}
-	f := New(&captureFrontend{}, Options{})
-	f.runStartupScript("on.rc", string(data))
-	if out := f.TakeStartupOutput(); len(out) != 0 || !f.scr.opts.Bool("hexbyte") {
-		t.Errorf("sourcing on.rc: output %q, hexbyte %v", out, f.scr.opts.Bool("hexbyte"))
-	}
-
-	if got := setShown(t, e, "set nohb hexbyte?"); got != "nohexbyte" {
-		t.Errorf("after set nohb: %q", got)
+	if got := setShown(t, e, "set"); !strings.Contains(got, "nounicode") {
+		t.Errorf("set (changed options) lacks nounicode: %q", got)
 	}
 	if err := e.exExecute("mkexrc off.rc"); err != nil {
 		t.Fatal(err)
 	}
-	data, err = os.ReadFile("off.rc")
+	data, err := os.ReadFile("off.rc")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(data), "hexbyte") {
-		t.Errorf("off.rc has hexbyte, which nvi does not know:\n%s", data)
+	if !strings.Contains(string(data), "\nset nounicode\n") {
+		t.Errorf("off.rc lacks set nounicode:\n%s", data)
+	}
+	f := New(&captureFrontend{}, Options{})
+	f.runStartupScript("off.rc", string(data))
+	if out := f.TakeStartupOutput(); len(out) != 0 || f.scr.opts.Bool("unicode") {
+		t.Errorf("sourcing off.rc: output %q, unicode %v", out, f.scr.opts.Bool("unicode"))
+	}
+
+	if got := setShown(t, e, "set unicode unicode?"); got != "unicode" {
+		t.Errorf("after set unicode: %q", got)
+	}
+	if err := e.exExecute("mkexrc on.rc"); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile("on.rc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "unicode") {
+		t.Errorf("on.rc has unicode, which nvi does not know:\n%s", data)
 	}
 }
