@@ -66,6 +66,8 @@ type optDef struct {
 	dN     int
 	dS     string
 	noZero bool // numeric option may not be set to 0 (nvi OPT_NOZERO)
+	// noUnset: boolean option that may not be turned off (nvi OPT_NOUNSET).
+	noUnset bool
 }
 
 // optDefs is the option table. Defaults follow nvi's. A boolean shown without
@@ -123,7 +125,7 @@ var optDefs = []optDef{
 	{name: "ruler", typ: optBool},
 	{name: "scroll", abbr: "scr", typ: optNum},
 	{name: "searchincr", typ: optBool},
-	{name: "secure", typ: optBool},
+	{name: "secure", typ: optBool, noUnset: true},
 	{name: "sections", abbr: "sect", typ: optStr, dS: "NHSHH HUnhsh"},
 	// mode (GoVi GUI only) is the selection mode: whether a mouse selection
 	// captures typed/pasted input — terminal (copy-only), gui (always replaces),
@@ -253,12 +255,15 @@ func (e *Engine) exSet(c *exCmd) error {
 		e.showOptions(true)
 		return nil
 	}
+	// nvi common/options.c opts_set: an error in one argument does not stop
+	// the others; :set still fails (so the rest of a | chain is dropped).
+	var first error
 	for _, tok := range strings.Fields(arg) {
-		if err := e.setOne(tok); err != nil {
-			return err
+		if err := e.setOne(tok); err != nil && first == nil {
+			first = err
 		}
 	}
-	return nil
+	return first
 }
 
 // resolveOpt finds an option by abbreviation, full name, or unique prefix
@@ -283,8 +288,37 @@ func resolveOpt(name string) (*optDef, error) {
 	return found, nil
 }
 
+// checkNoUnset refuses to turn off a noUnset option (secure). nvi
+// common/options.c opts_set checks OPT_NOUNSET before it looks at "=value" or
+// "?", and whether or not the option is on, so "nosecure", "nosecure?" and
+// "nosecure=1" all fail with message 291. govi also takes a "name!" toggle
+// (nvi does not; D137); toggling a set noUnset option off is refused too.
+func (e *Engine) checkNoUnset(tok string) error {
+	name, bang := tok, false
+	if i := strings.IndexAny(name, "=?"); i >= 0 {
+		name = name[:i]
+	} else if strings.HasSuffix(name, "!") {
+		name, bang = name[:len(name)-1], true
+	}
+	off := false
+	if _, err := resolveOpt(name); err != nil && strings.HasPrefix(name, "no") {
+		name, off = name[2:], true
+	}
+	d, err := resolveOpt(name)
+	if err != nil || !d.noUnset {
+		return nil
+	}
+	if off || (bang && e.scr.opts.Bool(d.name)) {
+		return fmt.Errorf("set: the %s option may not be turned off", name)
+	}
+	return nil
+}
+
 func (e *Engine) setOne(tok string) error {
 	o := &e.scr.opts
+	if err := e.checkNoUnset(tok); err != nil {
+		return err
+	}
 
 	// name=value
 	if i := strings.IndexByte(tok, '='); i >= 0 {
@@ -375,6 +409,17 @@ func (e *Engine) setOne(tok string) error {
 // f_reformat for tabstop).
 func (e *Engine) afterOptSet(d *optDef) {
 	switch d.name {
+	case "secure":
+		// secure is global in nvi (OPT_GLOBAL, common/options.c opts_init):
+		// setting it in one screen sets it in every screen, displayed or
+		// in the background.
+		v := e.scr.opts.b["secure"]
+		for _, s := range e.screens {
+			s.opts.b["secure"] = v
+		}
+		for _, s := range e.bg {
+			s.opts.b["secure"] = v
+		}
 	case "tabstop", "list", "number", "shiftwidth", "foreground", "background", "ruler", "showmode":
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
 	case "window":
