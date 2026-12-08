@@ -291,6 +291,24 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	return e.exOut, nil
 }
 
+// SetScriptLine records that the next batch command is line n of the script
+// on standard input, so an error message it shows without failing (a :!
+// utility's exit status) starts with "script, n: " as in nvi (ex/ex.c sets
+// if_name to "script" when G_SCRIPTED; common/msg.c msgq adds the prefix).
+// The commands that fail are prefixed by the batch runner itself.
+func (e *Engine) SetScriptLine(n int) {
+	e.ifName, e.ifLine = "script", n
+}
+
+// msgWhere is the "name, line: " prefix nvi's msgq puts on an error message
+// from a command the user did not type, or "" for a typed command.
+func (e *Engine) msgWhere() string {
+	if e.ifName == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s, %d: ", e.ifName, e.ifLine)
+}
+
 // ExStep advances to the next line for a bare <enter> at the ex prompt, the way
 // ex steps through a file. It returns the next line's text and ok=true, or the
 // end-of-file message with ok=false. On a successful step the line replaces the

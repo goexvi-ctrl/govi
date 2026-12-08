@@ -456,6 +456,7 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 		return 0, nil, nil
 	})
 	for lineno := 1; !eng.ShouldQuit() && sc.Scan(); lineno++ {
+		eng.SetScriptLine(lineno)
 		out, err := eng.ExBatchLine(sc.Text())
 		for _, o := range out {
 			fmt.Fprintln(stdout, o)

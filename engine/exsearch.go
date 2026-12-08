@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -65,6 +66,11 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 	// that is an nvi bug (catalog D027), and govi records the RE actually
 	// used, so & repeats this substitution.
 	first := pattern != ""
+	if !first && s.lastPattern == "" {
+		// nvi ex_s: an empty pattern with no previous RE is EXM_NOPREVRE,
+		// not the search code's "No previous search pattern".
+		return fmt.Errorf("No previous regular expression")
+	}
 	re, err := e.compilePattern(pattern)
 	if err != nil {
 		return err
@@ -269,7 +275,7 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 		if s.gMarks != nil {
 			return nil
 		}
-		return fmt.Errorf("No match on lines %d,%d", l1, l2)
+		return errNoMatchFound
 	}
 	e.substFinalCursor(orig, lastLine, lastCol)
 	// A substitution that changed something autoprints in ex mode unless a
@@ -279,6 +285,10 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 	}
 	return nil
 }
+
+// errNoMatchFound is nvi's message when a substitution (outside a :g)
+// matched nothing in its range (ex_subst.c s(): msgq "No match found").
+var errNoMatchFound = errors.New("No match found")
 
 // substFinalCursor sets the cursor after a substitution. nvi tracks the last
 // substituted position (line, start of the last replaced match) and moves to
@@ -322,7 +332,7 @@ func (e *Engine) startSubstConfirm(re *regex.Regex, repl []rune, global bool, l1
 	s.subConfirm = &substConfirm{re: re, repl: repl, global: global, lno: l1, end: l2, prevEnd: -1}
 	e.beginChange()
 	if !e.substConfirmAdvance() {
-		return fmt.Errorf("No match on lines %d,%d", l1, l2)
+		return errNoMatchFound
 	}
 	return nil
 }

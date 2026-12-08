@@ -30,6 +30,25 @@ func TestCompileErrors(t *testing.T) {
 		{`a\{256\}`, "invalid repetition count(s)"},
 		{`a\{2x\}`, "invalid repetition count(s)"},
 		{`a\{2`, "braces not balanced"},
+		{`a\{1,`, "braces not balanced"},
+		{`a\{1,2`, "braces not balanced"},
+		{`a\{1x`, "braces not balanced"},
+		// D198: a bad count is REG_BADBR before the missing close is
+		// noticed (Spencer p_count / "count <= count2" run first), and a
+		// "\(" that ends the pattern is REG_EPAREN, not REG_EMPTY.
+		{`a\{`, "invalid repetition count(s)"},
+		{`a\{x`, "invalid repetition count(s)"},
+		{`a\{,2\}`, "invalid repetition count(s)"},
+		{`a\{2,1`, "invalid repetition count(s)"},
+		{`a\{300`, "invalid repetition count(s)"},
+		{`a\{1,300`, "invalid repetition count(s)"},
+		{`a\{1,2,3\}`, "invalid repetition count(s)"},
+		{`a\{99999999999999999999\}`, "invalid repetition count(s)"},
+		{`\(`, "parentheses not balanced"},
+		{`a\(`, "parentheses not balanced"},
+		{`\(\(a\)`, "parentheses not balanced"},
+		{`\(a\)\2`, "invalid backreference number"},
+		{`[[.foo.]]`, "invalid collating element"},
 		// Spencer repeat REP(0,0) drops the operand; a pattern left empty is
 		// REG_EMPTY. \{0,\} / \{0,n>0\} stay valid.
 		{`a\{0\}`, "empty (sub)expression"},
@@ -240,6 +259,14 @@ func TestERECompileErrors(t *testing.T) {
 		{"(a", "parentheses not balanced"},
 		{"a{3,1}", "invalid repetition count(s)"},
 		{"a{2", "braces not balanced"},
+		// D198: Spencer's order of checks, as in the BRE cases.
+		{"(", "parentheses not balanced"},
+		{"a(", "parentheses not balanced"},
+		{"a{2,1", "invalid repetition count(s)"},
+		{"a{300", "invalid repetition count(s)"},
+		{"a{1,2,3}", "invalid repetition count(s)"},
+		{"a{1,", "braces not balanced"},
+		{"a{1x", "braces not balanced"},
 	}
 	for _, tc := range cases {
 		_, err := Compile(tc.pat, ere)

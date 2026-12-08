@@ -352,6 +352,31 @@ func TestRun_exBatchBangNoRange(t *testing.T) {
 	}
 }
 
+// TestRun_exBatchBangStatusPrefix covers D198: a :! utility that exits
+// nonzero is reported as an error message, which nvi's msgq starts with the
+// script position ("script, N: " or the :source'd file's "name, N: "), and
+// the script goes on (ex_bang does not fail).
+func TestRun_exBatchBangStatusPrefix(t *testing.T) {
+	file := writeFixture(t, "a\nb\n")
+	src := filepath.Join(filepath.Dir(file), "s.ex")
+	if err := os.WriteFile(src, []byte("1p\n!false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+		"1\n!false\nso "+src+"\n!false\n")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	want := "a\n" +
+		"script, 2: false: exited with status 1\n" +
+		"a\n" +
+		src + ", 2: false: exited with status 1\n" +
+		"script, 4: false: exited with status 1\n"
+	if stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}
+
 // TestRun_exBatchSourceError: a failure inside a :source'd file is reported
 // at that file's line ("s.ex, 2: ..."), not as "script, N:", and aborts.
 func TestRun_exBatchSourceError(t *testing.T) {

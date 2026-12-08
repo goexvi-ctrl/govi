@@ -83,9 +83,10 @@ func (e *Engine) compileRE(p, icp string, ere bool) (*regex.Regex, error) {
 		Interrupt:  e.Interrupted,
 	})
 	if err != nil {
-		// nvi re_error: msgq "RE error: %s" with the regerror text (msgq
-		// supplies the trailing period).
-		return nil, fmt.Errorf("RE error: %v.", err)
+		// nvi re_error: msgq "RE error: %s" with the regerror text, which
+		// has no period. (nvi's vi screen adds one to the last message of a
+		// colon command, vs_ex_resolve; govi does not do that yet, D192.)
+		return nil, fmt.Errorf("RE error: %v", err)
 	}
 	return re, nil
 }

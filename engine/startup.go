@@ -159,12 +159,14 @@ func (e *Engine) exSource(c *exCmd) error {
 	}
 
 	e.sourcing++
-	defer func() { e.sourcing-- }()
+	oldName, oldLine := e.ifName, e.ifLine
+	defer func() { e.sourcing--; e.ifName, e.ifLine = oldName, oldLine }()
 	for i, raw := range strings.Split(string(data), "\n") {
 		line := rcLine(raw)
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
+		e.ifName, e.ifLine = name, i+1
 		if err := e.exExecute(line); err != nil {
 			var se *SourceError
 			if errors.As(err, &se) || errors.Is(err, errInterrupted) || err == errSilent {

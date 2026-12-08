@@ -157,6 +157,14 @@ type Engine struct {
 	exOut      []string
 	exSilent   bool // batch script (nvi -s / SC_EX_SILENT): suppress autoprint etc.
 
+	// ifName and ifLine are where the running ex command came from when the
+	// user did not type it: "script" and its line in batch mode, or a
+	// :source'd file and its line (nvi wp->excmd.if_name / if_lno). nvi's
+	// msgq puts "name, line: " in front of an error message from such a
+	// command. ifName is empty for a command the user typed.
+	ifName string
+	ifLine int
+
 	// lastBang is the previous (expanded) shell command run by :! or :r !,
 	// substituted for an unescaped '!' in the next bang argument (nvi
 	// exp->lastbcomm). Empty means no previous command.

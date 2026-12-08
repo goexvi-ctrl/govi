@@ -185,7 +185,11 @@ func (p *parser) intervalOp() bool {
 const dupMax = 255
 
 // parseInterval parses \{m,n\} (BRE) or {m,n} (ERE). Error texts are Spencer's
-// regerror strings (REG_BADBR, REG_EBRACE).
+// regerror strings (REG_BADBR, REG_EBRACE), reported in the order Spencer's
+// p_simp_re / p_ere_exp finds them: a missing or too large count, or m > n,
+// is REG_BADBR at once (p_count, "count <= count2"); only when the counts are
+// good is a missing close REG_EBRACE (at the end of the pattern) or REG_BADBR
+// (a close further on).
 func (p *parser) parseInterval() (int, int, error) {
 	// Consume the opener.
 	if p.extended {
@@ -194,7 +198,10 @@ func (p *parser) parseInterval() (int, int, error) {
 		p.next() // \
 		p.next() // {
 	}
-	badbr := func() (int, int, error) {
+	badCount := func() (int, int, error) {
+		return 0, 0, fmt.Errorf("invalid repetition count(s)")
+	}
+	badClose := func() (int, int, error) {
 		if p.extended {
 			for !p.eof() && p.peek() != '}' {
 				p.next()
@@ -214,14 +221,14 @@ func (p *parser) parseInterval() (int, int, error) {
 	}
 	lo, hadLo := p.parseInt()
 	if !hadLo || lo > dupMax {
-		return badbr()
+		return badCount()
 	}
 	hi := lo
 	if p.peek() == ',' {
 		p.next()
 		if n, had := p.parseInt(); had {
 			if n > dupMax || lo > n {
-				return badbr()
+				return badCount()
 			}
 			hi = n
 		} else {
@@ -230,12 +237,12 @@ func (p *parser) parseInterval() (int, int, error) {
 	}
 	if p.extended {
 		if p.peek() != '}' {
-			return badbr()
+			return badClose()
 		}
 		p.next()
 	} else {
 		if !(p.peek() == '\\' && p.peekAt(1) == '}') {
-			return badbr()
+			return badClose()
 		}
 		p.next()
 		p.next()
@@ -243,10 +250,13 @@ func (p *parser) parseInterval() (int, int, error) {
 	return lo, hi, nil
 }
 
+// parseInt reads a count. Like Spencer's p_count it stops once the value
+// passes dupMax (the caller reports that), so a long run of digits cannot
+// overflow.
 func (p *parser) parseInt() (int, bool) {
 	start := p.pos
 	n := 0
-	for !p.eof() && p.peek() >= '0' && p.peek() <= '9' {
+	for !p.eof() && p.peek() >= '0' && p.peek() <= '9' && n <= dupMax {
 		n = n*10 + int(p.next()-'0')
 	}
 	return n, p.pos > start
@@ -322,6 +332,11 @@ func (p *parser) parseAtom(first, anchorOK bool) (node, error) {
 // parseGroupERE parses an ERE "(...)" capturing group.
 func (p *parser) parseGroupERE() (node, error) {
 	p.next() // (
+	// Spencer p_ere_exp: REQUIRE(MORE(), REG_EPAREN) -- a "(" that ends the
+	// pattern is unbalanced, not empty.
+	if p.eof() {
+		return nil, fmt.Errorf("parentheses not balanced")
+	}
 	idx := p.ngroups + 1
 	p.ngroups++
 	var sub node
@@ -394,6 +409,12 @@ func (p *parser) parseEscape() (node, error) {
 	// ---- BRE escapes ----
 	switch e {
 	case '(':
+		// Spencer p_simp_re parses the group body only when more follows
+		// ("the MORE here is an error heuristic"), so a "\(" that ends the
+		// pattern is REG_EPAREN, not REG_EMPTY.
+		if p.eof() {
+			return nil, fmt.Errorf("parentheses not balanced")
+		}
 		idx := p.ngroups + 1
 		p.ngroups++
 		var sub node

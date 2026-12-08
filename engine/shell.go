@@ -248,7 +248,7 @@ func (e *Engine) bangEcho(s string) {
 // message, not a command error -- the ! commands never fail once the utility
 // has run, so ex's closing "!" and autoprint still happen (nvi ex_bang).
 func (e *Engine) bangError(cmd string, err error) {
-	msg := bangErrorMsg(cmd, err)
+	msg := e.msgWhere() + bangErrorMsg(cmd, err)
 	if e.scr.mode == ModeExText {
 		if !e.startup {
 			e.exEcho(msg)
