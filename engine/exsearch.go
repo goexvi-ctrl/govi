@@ -13,55 +13,200 @@ import (
 
 // Regex-dependent ex commands: :s (substitute) and :g / :v (global).
 
-// exSubstitute implements :[range]s/pattern/replacement/[flags][count].
+// Usage messages of the substitute family (nvi ex_cmd.c). ":s g" and ":sg"
+// are nvi's C_SUBSTITUTE entry run as ex_subagain, so they report the s usage.
+const (
+	usageSubst = "Usage: [line [,line]] s [[/;]RE[/;]repl[/;] [cgr] [count] [#lp]]"
+	usageAmp   = "Usage: [line [,line]] & [cgr] [count] [#lp]"
+	usageTilde = "Usage: [line [,line]] ~ [cgr] [count] [#lp]"
+)
+
+// exSubstitute implements :[range]s/pattern/replacement/[flags][count]
+// (nvi ex_subst.c ex_s).
 func (e *Engine) exSubstitute(c *exCmd) error {
-	// A bare :s (no pattern/delimiter) repeats the last substitution, like :&
-	// (nvi). The current line is the default range.
-	if strings.TrimSpace(c.arg) == "" {
-		return e.exAmp(c)
+	arg := strings.TrimLeft(c.arg, " \t")
+	// A bare :s repeats the last substitution, like :& (nvi). The current
+	// line is the default range.
+	if arg == "" {
+		return e.subAgain(c, "", usageSubst)
+	}
+	// An alphanumeric or '|' where the delimiter would be is ":s g" -- flags
+	// for a repeat of the last substitution (nvi ex.c, the C_SUBSTITUTE case
+	// of the argument parser: the command becomes ex_subagain).
+	switch d := []rune(arg)[0]; {
+	case d == '|' || d < 0x80 && (unicode.IsLetter(d) || unicode.IsDigit(d)):
+		return e.subAgain(c, arg, usageSubst)
+	case d == '\\':
+		// nvi ex_s: a backslash delimiter takes only flags, and the r flag
+		// is required (SUB_MUSTSETR): the last RE with the last replacement.
+		l1, l2, err := e.rangeNoCount(c)
+		if err != nil {
+			return err
+		}
+		return e.subst(c, nil, arg[1:], l1, l2, subMustSetR, usageSubst)
 	}
 	l1, l2, err := e.rangeNoCount(c)
 	if err != nil {
 		return err
 	}
-	pattern, repl, rawFlags, err := splitSubst(c.arg)
+	pattern, repl, rawFlags, err := splitSubst(arg)
 	if err != nil {
 		return err
 	}
-	flags, count, hasCount, err := splitFlagsCount(rawFlags)
-	if err != nil {
-		return err
-	}
-	// A trailing count applies the substitution to count lines starting at the
-	// last addressed line (nvi/POSIX).
-	if hasCount {
-		l1 = l2
-		l2 = l1 + count - 1
-		if l2 > e.scr.lineCount() {
-			return fmt.Errorf("Invalid address")
-		}
-	}
+	s := e.scr
+	// The full substitute command resets the remembered c and g suffixes,
+	// even under edcompatible (nvi ex_s).
+	s.lastSubstFlags = ""
+	// An empty pattern uses the last RE. A pattern sets both the search RE
+	// and the substitute RE (nvi ex_s: "substitutes set ... both substitute
+	// and search RE's"). After an empty pattern nvi leaves the substitute RE
+	// alone, so a later & pairs an older pattern with the new replacement;
+	// that is an nvi bug (catalog D027), and govi records the RE actually
+	// used, so & repeats this substitution.
+	first := pattern != ""
 	re, err := e.compilePattern(pattern)
 	if err != nil {
 		return err
 	}
-	global := strings.ContainsRune(flags, 'g')
-
-	s := e.scr
+	s.lastSubstRE = s.lastPattern
 	// An unescaped ~ in the replacement stands for the previous replacement text
 	// (historic vi; under nomagic the sense flips and \~ expands). Expand it
 	// textually against the prior replacement before it becomes the new
 	// "previous"; a literal tilde is left for the per-match stage.
-	repl = expandReplTilde(repl, s.lastSubstRepl, s.opts.Bool("magic"))
-	s.lastSubstRepl = repl
-	s.lastSubstFlags = flags
-	replRunes := []rune(repl) // decode once, not per line
+	s.lastSubstRepl = expandReplTilde(repl, s.lastSubstRepl, s.opts.Bool("magic"))
+	var fl uint
+	if first {
+		fl = subFirst
+	}
+	return e.subst(c, re, rawFlags, l1, l2, fl, usageSubst)
+}
+
+// subAgain runs the last substitution again with new flags: :&, a bare :s,
+// ":s g", ":sg" and vi's & (nvi ex_subagain). It uses the last substitute RE,
+// or with the r flag the last RE of any kind.
+func (e *Engine) subAgain(c *exCmd, flags, usage string) error {
+	l1, l2, err := e.rangeNoCount(c)
+	if err != nil {
+		return err
+	}
+	s := e.scr
+	if s.lastSubstRE == "" {
+		return fmt.Errorf("No previous substitution")
+	}
+	re, err := e.compileSaved(s.lastSubstRE)
+	if err != nil {
+		return err
+	}
+	return e.subst(c, re, flags, l1, l2, 0, usage)
+}
+
+// exAmp implements :[range]& [cgr] [count] [#lp].
+func (e *Engine) exAmp(c *exCmd) error { return e.subAgain(c, c.arg, usageAmp) }
+
+// exTilde implements :[range]~ [cgr] [count] [#lp]: the last substitution's
+// replacement with the last RE of any kind, e.g. a later search (nvi
+// ex_subtilde).
+func (e *Engine) exTilde(c *exCmd) error {
+	l1, l2, err := e.rangeNoCount(c)
+	if err != nil {
+		return err
+	}
+	if e.scr.lastPattern == "" {
+		return fmt.Errorf("No previous regular expression")
+	}
+	re, err := e.compileSaved(e.scr.lastPattern)
+	if err != nil {
+		return err
+	}
+	return e.subst(c, re, c.arg, l1, l2, 0, usageTilde)
+}
+
+// repeatSubst implements vi's &: :& on the cursor line with no flags (nvi
+// v_again builds a C_SUBAGAIN command with an empty argument).
+func (e *Engine) repeatSubst() error {
+	c := &exCmd{addr1: e.scr.cursor.Line, addr2: e.scr.cursor.Line, addrCount: 1}
+	return e.subAgain(c, "", usageAmp)
+}
+
+// Flags to subst (nvi ex_subst.c SUB_FIRST, SUB_MUSTSETR).
+const (
+	subFirst    = 1 << iota // a pattern was given: the r flag is meaningless
+	subMustSetR             // the r flag is required (":s\r")
+)
+
+// subst parses the flags of a substitute command and performs it over l1..l2
+// with re and the last replacement (nvi ex_subst.c s()). The flags come in any
+// order: c and g toggle the remembered suffixes, which start out clear unless
+// edcompatible is set (so "&" after ":s///g" changes one match, and under
+// edcompatible "&g" turns the inherited g off); r swaps in the last RE of any
+// kind; a count makes the range count lines from the last address; # l p
+// (and the + - print offsets) are print flags.
+func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl uint, usageText string) error {
+	s := e.scr
+	usage := fmt.Errorf("%s", usageText)
+	if !s.opts.Bool("edcompatible") {
+		s.lastSubstFlags = ""
+	}
+	toggle := func(f rune) {
+		if strings.ContainsRune(s.lastSubstFlags, f) {
+			s.lastSubstFlags = strings.ReplaceAll(s.lastSubstFlags, string(f), "")
+		} else {
+			s.lastSubstFlags += string(f)
+		}
+	}
+	rflag, printed, hasCount := false, false, false
+	rs := []rune(flags)
+	for i := 0; i < len(rs); i++ {
+		switch r := rs[i]; r {
+		case ' ', '\t', '+', '-':
+		case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+			if hasCount {
+				return usage
+			}
+			hasCount = true
+			var count int64
+			for ; i < len(rs) && rs[i] >= '0' && rs[i] <= '9'; i++ {
+				count = count*10 + int64(rs[i]-'0')
+			}
+			i--
+			// A count applies the substitution to count lines starting at
+			// the last addressed line (nvi/POSIX).
+			l1 = l2
+			l2 = l1 + count - 1
+			if l2 > s.lineCount() {
+				return fmt.Errorf("Invalid address")
+			}
+		case '#', 'l', 'p':
+			printed = true
+		case 'c', 'g':
+			toggle(r)
+		case 'r':
+			if fl&subFirst != 0 {
+				return fmt.Errorf("Regular expression specified; r flag meaningless")
+			}
+			if s.lastPattern == "" {
+				return fmt.Errorf("No previous regular expression")
+			}
+			var err error
+			if re, err = e.compileSaved(s.lastPattern); err != nil {
+				return err
+			}
+			rflag = true
+		default:
+			return usage
+		}
+	}
+	if !rflag && fl&subMustSetR != 0 {
+		return usage
+	}
+	global := strings.ContainsRune(s.lastSubstFlags, 'g')
+	replRunes := []rune(s.lastSubstRepl) // decode once, not per line
 	// The c flag asks about each replacement (nvi "Confirm change? [n]"). The
 	// command returns to the event loop with the prompt up and the y/n/q
 	// answers arrive as later keys (substConfirmKey). Inside a :g the body
 	// runs synchronously and cannot pause for input, so the flag is ignored
 	// there and the substitution is applied unconditionally.
-	if strings.ContainsRune(flags, 'c') && s.gMarks == nil {
+	if strings.ContainsRune(s.lastSubstFlags, 'c') && s.gMarks == nil {
 		return e.startSubstConfirm(re, replRunes, global, l1, l2)
 	}
 	e.beginChange()
@@ -77,7 +222,7 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 			return errInterrupted
 		}
 		in := s.lineView(lno)
-		out, n, replaced, lastStart := substituteLine(re, in, replRunes, global, s.opts.Bool("magic"))
+		out, _, replaced, lastStart := substituteLine(re, in, replRunes, global, s.opts.Bool("magic"))
 		if replaced {
 			any = true
 			lastLine = lno
@@ -92,18 +237,23 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 			added := int64(len(segs) - 1)
 			end += added
 			lno += added
-			_ = n
 		}
 		lno++
 	}
 	e.endChange()
 	if !any {
+		// Inside a :g a line with no match is not an error, so the :g goes
+		// on to its other lines (nvi s(): "If not in a global command, and
+		// nothing matched, say so.").
+		if s.gMarks != nil {
+			return nil
+		}
 		return fmt.Errorf("No match on lines %d,%d", l1, l2)
 	}
 	e.substFinalCursor(orig, lastLine, lastCol)
 	// A substitution that changed something autoprints in ex mode unless a
 	// print flag already showed the line (nvi ex_subst.c: E_AUTOPRINT).
-	if !strings.ContainsAny(flags, "pl#") {
+	if !printed {
 		c.autoprint = true
 	}
 	return nil
@@ -281,90 +431,6 @@ func (e *Engine) finishSubstConfirm() {
 		s.msg, s.msgKind = "", MsgNone
 	}
 }
-
-// repeatSubst implements & (and :&): repeat the last substitute on the current
-// line.
-func (e *Engine) repeatSubst() error {
-	s := e.scr
-	if s.lastPattern == "" {
-		return fmt.Errorf("No previous substitution")
-	}
-	re, err := e.compilePattern("")
-	if err != nil {
-		return err
-	}
-	global := strings.ContainsRune(s.lastSubstFlags, 'g')
-	lno := s.cursor.Line
-	in := s.lineView(lno)
-	orig := s.cursor
-	out, _, replaced, lastStart := substituteLine(re, in, []rune(s.lastSubstRepl), global, s.opts.Bool("magic"))
-	if !replaced {
-		return fmt.Errorf("No match")
-	}
-	e.beginChange()
-	segs := splitRunes(out, '\n')
-	s.setLineKnown(lno, in, segs[0])
-	for i := 1; i < len(segs); i++ {
-		s.appendLine(lno+int64(i-1), segs[i])
-	}
-	e.endChange()
-	e.substFinalCursor(orig, lno, lastStart)
-	return nil
-}
-
-// exAmp implements :[range]& -- repeat the last substitute over the range.
-func (e *Engine) exAmp(c *exCmd) error {
-	l1, l2, err := e.rangeNoCount(c)
-	if err != nil {
-		return err
-	}
-	s := e.scr
-	if s.lastPattern == "" {
-		return fmt.Errorf("No previous substitution")
-	}
-	re, err := e.compilePattern("")
-	if err != nil {
-		return err
-	}
-	global := strings.ContainsRune(s.lastSubstFlags, 'g')
-	replRunes := []rune(s.lastSubstRepl) // decode once, not per line
-	e.beginChange()
-	any := false
-	var last int64
-	lno := l1
-	end := l2
-	for lno <= end {
-		if e.Interrupted() {
-			e.endChange() // balance beginChange; keep the subs already made
-			return errInterrupted
-		}
-		in := s.lineView(lno)
-		out, _, replaced, _ := substituteLine(re, in, replRunes, global, s.opts.Bool("magic"))
-		if replaced {
-			any = true
-			last = lno
-			segs := splitRunes(out, '\n')
-			s.setLineKnown(lno, in, segs[0])
-			for i := 1; i < len(segs); i++ {
-				s.appendLine(lno+int64(i-1), segs[i])
-			}
-			end += int64(len(segs) - 1)
-			lno += int64(len(segs) - 1)
-		}
-		lno++
-	}
-	e.endChange()
-	if !any {
-		return fmt.Errorf("No match")
-	}
-	s.cursor = Pos{Line: clampLine(s, last), Col: s.firstNonBlank(clampLine(s, last))}
-	return nil
-}
-
-// exTilde implements :[range]~ -- repeat the last substitution using the last
-// regular expression used in any context. govi keeps a single lastPattern that
-// both search and substitute update, so this resolves to the same repeat as :&.
-func (e *Engine) exTilde(c *exCmd) error { return e.exAmp(c) }
 
 // substituteLine applies re to a single line, replacing the first match or all
 // matches (global). It returns the new line runes (which may contain '\n'), the
@@ -626,53 +692,6 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		s.clampCursor()
 	}
 	return nil
-}
-
-// splitFlagsCount splits a substitute's trailing flags into the flag letters and
-// an optional repeat count (nvi: [cgr][count][#lp]). An unknown flag letter is a
-// usage error -- nvi rejects it and makes NO change, rather than silently
-// substituting (so :s/foo//n errors instead of deleting).
-func splitFlagsCount(s string) (flags string, count int64, hasCount bool, err error) {
-	usage := fmt.Errorf("Usage: [range]s[ubstitute] [/pattern/replace/] [cgr] [count] [#lp]")
-	rs := []rune(s)
-	i := 0
-	var fb strings.Builder
-	for i < len(rs) {
-		r := rs[i]
-		if r == ' ' || r == '\t' {
-			i++
-			continue
-		}
-		if r >= '0' && r <= '9' {
-			break
-		}
-		switch r {
-		case 'c', 'g', 'r', '#', 'l', 'p':
-			fb.WriteRune(r)
-			i++
-		default:
-			return "", 0, false, usage
-		}
-	}
-	for i < len(rs) && (rs[i] == ' ' || rs[i] == '\t') {
-		i++
-	}
-	start := i
-	for i < len(rs) && rs[i] >= '0' && rs[i] <= '9' {
-		count = count*10 + int64(rs[i]-'0')
-		i++
-	}
-	hasCount = i > start
-	// Trailing print flags (#lp) may follow the count.
-	for i < len(rs) {
-		switch rs[i] {
-		case ' ', '\t', '#', 'l', 'p':
-			i++
-		default:
-			return "", 0, false, usage
-		}
-	}
-	return fb.String(), count, hasCount, nil
 }
 
 // splitSubst parses pattern/replacement/flags from a substitute argument whose

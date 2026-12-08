@@ -40,7 +40,29 @@ var batchOutputCases = []struct {
 	// file it is editing a second time and says so.
 	{"read-current-file", "a\nb\n", []string{"set nolock", "1r", ".=", "%p"}},
 	{"read-file-cursor", "a\nb\nc\n", []string{"set nolock", "0r buf.txt", ".="}},
+	// Substitute flag forms and the & / ~ repeats (D089, D092): ! as the
+	// delimiter, ":sg" and ":s g", the c and g suffixes as toggles that &
+	// does not inherit (unless edcompatible), & with flags over a range, &
+	// using the substitute RE and ~ / r the last search RE.
+	{"subst-bang-delim", substFixture, []string{"%s!foo!X!"}},
+	{"subst-sg", substFixture, []string{"1s/foo/X/", "2sg", "%p"}},
+	{"subst-s-blank-g", substFixture, []string{"1s/foo/X/", "2s g", "%p"}},
+	{"subst-s-blank-r", substFixture, []string{"1s/foo/X/", "/qux/", "3s r"}},
+	{"subst-gg", substFixture, []string{"1s/o/0/gg"}},
+	{"subst-amp-no-g", substFixture, []string{"1s/o/0/g", "2&"}},
+	{"subst-amp-g-range", substFixture, []string{"1s/foo/X/", "%&g"}},
+	{"subst-amp-after-search", substFixture, []string{"1s/foo/X/", "/baz/", "&"}},
+	{"subst-tilde-after-search", substFixture, []string{"1s/foo/X/", "/baz/", "~"}},
+	{"subst-amp-r", substFixture, []string{"1s/foo/X/", "/baz/", "2&r"}},
+	{"subst-ed-g-off", substFixture, []string{"set edcompatible", "1s/o/0/g", "2&g"}},
+	{"subst-ed-g-on", substFixture, []string{"set edcompatible", "1s/o/0/", "2&g"}},
+	{"subst-ed-inherit", substFixture, []string{"set edcompatible", "1s/o/0/g", "2&"}},
+	{"subst-in-global", substFixture, []string{"g/o/s/foo/X/"}},
+	{"subst-amp-in-global", substFixture, []string{"1s/foo/X/", "g/o/&g"}},
 }
+
+// substFixture is the catalog's "fs" fixture.
+const substFixture = "foo bar foo\nfoo baz\nqux foo foo foo\nnone\nHello World\n"
 
 // TestExBatchBinaryConformance runs the ex conformance scripts through BOTH
 // real binaries in batch mode -- `nvi -e -s FILE` vs `govi -e -s FILE`, the

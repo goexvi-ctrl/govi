@@ -1029,10 +1029,10 @@ func (m *vimode) editKey(e *Engine, r rune) {
 			e.toggleCase(m)
 		}
 	case '&':
+		// & does not set dot (nvi v_cmd.c: no V_DOT), so "&." repeats the
+		// command before it, if any.
 		if err := e.repeatSubst(); err != nil {
 			s.msg, s.msgKind = err.Error(), MsgError
-		} else {
-			m.changed = true
 		}
 	case 'i':
 		e.enterInsert(m, s.cursor, false, 'i')

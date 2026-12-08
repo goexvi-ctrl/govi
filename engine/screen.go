@@ -125,7 +125,8 @@ type screen struct {
 	lastPattern    string
 	lastSearchDir  searchDir
 	lastSubstRepl  string
-	lastSubstFlags string
+	lastSubstRE    string // the last substitute RE, used by & (nvi sp->subre)
+	lastSubstFlags string // the remembered c and g suffixes (nvi c_suffix, g_suffix)
 
 	opts options
 	maps mapTable

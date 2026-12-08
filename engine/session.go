@@ -85,6 +85,7 @@ type SessionBuffer struct {
 	LastPattern    string `json:"lastPattern,omitempty"`
 	LastSearchBack bool   `json:"lastSearchBack,omitempty"`
 	LastSubstRepl  string `json:"lastSubstRepl,omitempty"`
+	LastSubstRE    string `json:"lastSubstRE,omitempty"`
 	LastSubstFlags string `json:"lastSubstFlags,omitempty"`
 
 	// Marks are the valid marks, keyed by their single-rune name ("a", "'").
@@ -146,6 +147,7 @@ func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 		LastPattern:    sc.lastPattern,
 		LastSearchBack: sc.lastSearchDir == searchBack,
 		LastSubstRepl:  sc.lastSubstRepl,
+		LastSubstRE:    sc.lastSubstRE,
 		LastSubstFlags: sc.lastSubstFlags,
 		Undo:           sc.log.Snapshot(),
 	}
@@ -261,6 +263,10 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 		sc.lastSearchDir = searchBack
 	}
 	sc.lastSubstRepl = b.LastSubstRepl
+	sc.lastSubstRE = b.LastSubstRE
+	if sc.lastSubstRE == "" && b.LastSubstRepl != "" {
+		sc.lastSubstRE = b.LastPattern // a session saved before LastSubstRE
+	}
 	sc.lastSubstFlags = b.LastSubstFlags
 	if sc.regs != nil {
 		sc.regs.Restore(s.Registers)

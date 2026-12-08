@@ -29,19 +29,37 @@ func (e *Engine) compilePattern(p string) (*regex.Regex, error) {
 		}
 		p = e.scr.lastPattern
 	}
-	magic := e.scr.opts.Bool("magic")
-	// iclower (nvi re_compile): the search is case-insensitive as long as no
-	// upper-case letter appears in the pattern. Scanned before ~ expansion,
-	// like nvi, which computes the flags on the pattern as passed in.
-	ic := e.scr.opts.Bool("ignorecase")
-	if !ic && e.scr.opts.Bool("iclower") && !strings.ContainsFunc(p, unicode.IsUpper) {
-		ic = true
-	}
 	// nvi re_conv: a ~ in a pattern stands for the last substitute replacement
 	// text, spliced in verbatim before compiling. The expanded pattern is what
 	// gets saved, so a later empty pattern reuses the expansion (nvi saves the
-	// converted RE the same way).
-	p = expandPatternTilde(p, e.scr.lastSubstRepl, magic)
+	// converted RE the same way). iclower is decided on the pattern as passed
+	// in, before the expansion, like nvi.
+	exp := expandPatternTilde(p, e.scr.lastSubstRepl, e.scr.opts.Bool("magic"))
+	re, err := e.compileRE(exp, p)
+	if err != nil {
+		return nil, err
+	}
+	e.scr.lastPattern = exp
+	return re, nil
+}
+
+// compileSaved recompiles a saved pattern (the last RE, or the last
+// substitute RE) without saving it again or expanding ~ a second time (nvi
+// re_compile with no ptrnp: no re_conv).
+func (e *Engine) compileSaved(p string) (*regex.Regex, error) {
+	return e.compileRE(p, p)
+}
+
+// compileRE compiles p with the engine's current options; icp is the text
+// the iclower option looks at for upper-case letters.
+func (e *Engine) compileRE(p, icp string) (*regex.Regex, error) {
+	magic := e.scr.opts.Bool("magic")
+	// iclower (nvi re_compile): the search is case-insensitive as long as no
+	// upper-case letter appears in the pattern.
+	ic := e.scr.opts.Bool("ignorecase")
+	if !ic && e.scr.opts.Bool("iclower") && !strings.ContainsFunc(icp, unicode.IsUpper) {
+		ic = true
+	}
 	// The Interrupt hook lets ^C break a match that blows up inside ONE line
 	// (pathological nested quantifiers); the per-line poll in the search
 	// loops cannot see those.
@@ -56,7 +74,6 @@ func (e *Engine) compilePattern(p string) (*regex.Regex, error) {
 		// supplies the trailing period).
 		return nil, fmt.Errorf("RE error: %v.", err)
 	}
-	e.scr.lastPattern = p
 	return re, nil
 }
 

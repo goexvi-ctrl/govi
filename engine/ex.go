@@ -346,7 +346,14 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 
 	def, err := findCmd(name)
 	if err != nil {
-		return nil, err
+		// Historic vi let any of the c, g and r flags follow the s command
+		// directly: ":sgc3p" is ":s" with flags (nvi ex.c, ex_cmd). nvi looks
+		// the name up first, so "sc" and "scr" are its :script.
+		if !substFlagName(name) {
+			return nil, err
+		}
+		p.pos -= len(name) - 1
+		def, _ = findCmd("s")
 	}
 	// The capitalized form resolved to a command that cannot open a new screen
 	// (e.g. :P -> print); run it normally, like nvi (which drops the new-screen
@@ -361,7 +368,11 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	// (":!!" reruns the previous bang command via argument expansion). :read
 	// has no force flag either (its ex_cmd.c syntax is "s"): ":r!cmd" is the
 	// filter form, the same as ":r !cmd".
-	if p.peek() == '!' && def.full != "!" && def.full != "read" {
+	// The substitute commands have no force flag either (syntax "s" in nvi's
+	// ex_cmd.c): in ":s!a!b!" the '!' is the delimiter, and ":&!" is a usage
+	// error.
+	if p.peek() == '!' && def.full != "!" && def.full != "read" &&
+		def.full != "substitute" && def.full != "&" && def.full != "~" {
 		p.next()
 		c.force = true
 	}
@@ -579,6 +590,16 @@ func (p *exParser) parseName() string {
 		break
 	}
 	return b.String()
+}
+
+// substFlagName reports whether an unknown command name is "s" followed by
+// c, g and r flags (nvi ex.c, ex_cmd). "sc" and "scr" are prefixes of nvi's
+// :script, which govi does not have.
+func substFlagName(name string) bool {
+	if len(name) < 2 || name[0] != 's' || strings.HasPrefix("script", name) {
+		return false
+	}
+	return strings.Trim(name[1:], "cgr") == ""
 }
 
 func findCmd(name string) (*exCmdDef, error) {
