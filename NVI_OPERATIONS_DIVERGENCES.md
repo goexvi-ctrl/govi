@@ -258,8 +258,8 @@ Notes on the reading:
 63. [FIXED] [D137](#D137) -- `:set` parsing: stops at the first error, backslash-blank in values, `ai!`, a range -- `set ai bogus sw=2` leaves sw unset and `tags=a\ b` is stored wrong; changes what an .exrc line does. Excluded: w300 / w1200 / w9600 ([OUT OF SCOPE])
 64. [FIXED] [D183](#D183) -- Errors in EXINIT / .exrc are silently ignored and the rest still runs -- nvi reports the error and drops the rest of the file; option state differs with no hint (not fixed by today's :so rewrite: per commit 224efcb only :so left the startup-file path)
 65. [FIXED] [D115](#D115) -- A directory as file argument or in `:e dir` is loaded as raw bytes -- garbage on screen instead of nvi's warning and an empty buffer; `vi somedir` by mistake is easy
-66. [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
-67. [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
+66. [FIXED] [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
+67. [FIXED (^A)] [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
 68. [FIXED] [D074](#D074) -- `:ka` (mark name attached to the command) is not accepted -- "The ka command is unknown" and the mark is not set, so a later `'a` fails; old ex habit, also used inside `:g`
 69. [D216](#D216) + [D218](#D218) + [D033](#D033) -- Wrapped lines and lines taller than the screen: viewport, cursor, scrolling by screen rows -- govi positions the screen by logical line: on a line taller than the screen `$` shows the head with the cursor on the status row, ^E / ^D / ^F jump, and `:set nu` / `ts` shift the top; common with prose and logs; architectural (no screen-row map), a large fix
 70. [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
@@ -267,7 +267,7 @@ Notes on the reading:
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
 73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
 74. [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
-75. [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
+75. [FIXED (incremental search)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
@@ -278,9 +278,9 @@ Notes on the reading:
 83. [FIXED] [D123](#D123) -- A new screen from :Next / :Edit does not inherit the argument list -- `:args`, `:rew`, `:q` behave as if there were no list
 84. [FIXED] [D117](#D117) -- `:f` does not expand # or %, or check its arguments -- `:f #` names the buffer "#"; `:f a b` is accepted
 85. [FIXED] [D128](#D128) -- `:mkexrc` is not implemented -- "The mkexrc command is unknown"
-86. [D229](#D229) -- [[:graph:]] matches a blank -- wrong `:s` and search results with that class; regression; small fix
-87. [D188](#D188) -- With nomagic, \[ \] are not bracket expressions -- "Pattern not found"; nomagic users only
-88. [D186](#D186) -- Search offsets: /pat/0, ++, blanks, out-of-range, `e` / `b` offsets -- line offsets land elsewhere, range errors are missing, and govi accepts vim-style `/pat/e` (an earlier decision supports removing it). Sub-case: a failing `;` chain moving the cursor is an nvi bug (keep govi)
+86. [FIXED] [D229](#D229) -- [[:graph:]] matches a blank -- wrong `:s` and search results with that class; regression; small fix
+87. [FIXED] [D188](#D188) -- With nomagic, \[ \] are not bracket expressions -- "Pattern not found"; nomagic users only
+88. [FIXED] [D186](#D186) -- Search offsets: /pat/0, ++, blanks, out-of-range, `e` / `b` offsets -- line offsets land elsewhere, range errors are missing, and govi accepts vim-style `/pat/e` (an earlier decision supports removing it). Sub-case: a failing `;` chain moving the cursor is an nvi bug (keep govi)
 89. [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then <BS> inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
 90. [D221](#D221) -- Insert mode drops ^Z and ^_; `:s` turns ^_ into NUL -- wrong character stored; rare input
 91. [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
@@ -294,7 +294,7 @@ Notes on the reading:
 99. [FIXED] [D162](#D162) -- Input maps do not apply on the ex command line -- nvi applies `map!` there
 100. [FIXED (#N maps)] [D163](#D163) -- `#N` function-key maps and unrecognized escape sequences -- terminal dependent, low value
 101. [D095](#D095) -- `:g` with a / i / c -- text input and the `:g/s/c` result differ. Sub-case: nvi's error after `:g/a/a|X` is an nvi bug; append after every match without the error
-102. [D097](#D097) -- `:g//` after a :g that ran an :s reuses the wrong pattern -- the lines are left untouched
+102. [FIXED] [D097](#D097) -- `:g//` after a :g that ran an :s reuses the wrong pattern -- the lines are left untouched
 103. [D091](#D091) -- `:s` and `:&` with a count -- the count is ignored on `&`; past EOF it is an error instead of clamping
 104. [FIXED] [D232](#D232) -- `:g` running an `:s` with an unclosed replacement drops its trailing blanks -- `:g/b/s/b/  ` loses the blanks
 105. [D214](#D214) -- `:pu` of a characterwise buffer opens a new line -- nvi puts it after the cursor character like p. Not nvi-bug reviewed: nvi's `:0pu` "unable to retrieve line 0" looks like a quirk, do not copy it
@@ -542,6 +542,7 @@ the user says otherwise.
 | [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
 | [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
 | [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
+| [D189](#D189) | `^A` under nomagic never matches: v_searchw's `[[:<:]]` / `[[:>:]]` go through re_conv, which escapes their `[` (`:set nomagic` `5G^A` on d.txt: nvi "Pattern not found", govi finds it) | likely (fix agent, from the source) | keep govi |
 | [D051](#D051) | KEEP | multi-digit ^X | earlier session |
 | [D141](#D141) | KEEP | filec default | earlier session |
 | [D017](#D017) | KEEP | counted p | earlier session |
@@ -2011,7 +2012,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D097"></a>
 
-### D097 -- :g with an empty pattern after a :g that ran an :s
+### D097 -- :g with an empty pattern after a :g that ran an :s [FIXED]
 - Kind: behavioral
 - Operation(s): `:g//`
 - Fixture: `f8`
@@ -2019,6 +2020,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the second `:g` reuses `a` (the previous `:g` pattern) and changes the `a` in lines 7 and 8 (`"YtZ seven"`).
 - govi: lines 7 and 8 are untouched (it reuses another RE).
 - Reproduced: 2/2
+- Fixed (2026-12-07): already matching at 251bfbb (probably ef7f2cd): `:g//` uses the last RE, the `:s` pattern. Correction to the nvi line above: nvi reuses `e` (the `:s` pattern, sp->re in ex_global.c), not `a`; lines 3, 7 and 8 change, the lines that still contain `e`. Test (regression): engine/searchaddr_test.go TestGlobalEmptyPatternAfterSubst.
 - Found by: exedit "g -- empty pattern after an s inside the previous :g"
 
 <a id="D098"></a>
@@ -2111,6 +2113,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: ^X consumes itself and the next character (`":ab"`, cursor col 3). ^Q/^S are inserted literally (`":ab^Qc"`). `ESC[D`, `ESC[H`, `ESC[3~`, and `ESC[A` act as cursor/history keys inside the line. A long line scrolls horizontally in one row (39 chars, cursor (11,39)).
 - Reproduced: 3/3 (the ^S wedge was seen once, and ^S was then excluded)
 - Notes: neither editor has `^P`/`^N` history. ESC executing the line is the same behavior as [D185](#D185).
+- Fixed (2026-12-07), the <Esc> item only: <Esc> runs the line, as in [D185](#D185). The arrow keys, ^X, ^Q, ^S and long lines still differ.
 - Found by: normmisc ": command line -- ^X, ^Q, ^S, arrows, long lines, ^W display"
 
 <a id="D105"></a>
@@ -2666,7 +2669,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D144"></a>
 
-### D144 -- searchincr has no effect in govi
+### D144 -- searchincr has no effect in govi [FIXED (incremental search)]
 - Kind: behavioral
 - Operation(s): `searchincr`, `/` `?`
 - Fixture: options `["alpha beta gamma","beta delta","gamma alpha"]` ; modesearch `d.txt`
@@ -2675,6 +2678,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the cursor stays on the prompt (23,4). `<Esc>` returns to (0,0). `"/zzz\r"` -> "Pattern not found".
 - Reproduced: 3/3
 - nvi-bug review (nb3): **possibly nvi bug**, confidence low. nvi's doc says a not-found incremental search beeps and stays on the prompt, but on <CR> nvi accepts the partial match (v_txt.c:680-688). Decide which to follow if searchincr is implemented. Recommendation: needs a decision. It matters only if govi implements searchincr.
+- Fixed (2026-12-07): searchincr is a port of nvi's txt_isrch (engine/searchincr.go); the frontends show the cursor on the match (View.SearchIncrCursor). Open, for a decision: <CR> (or <Esc>, or a trailing unquoted `\`) after a partial match. nvi takes the partial match with no message (v_txt.c:680-689, 878-881); govi runs the full search ("Pattern not found", cursor back), which is closer to nvi's documentation. Either way the last RE is the whole line. Tests: engine/searchincr_test.go TestSearchIncr, TestSearchIncrMotion.
 - Found by: options "searchincr -- no incremental search"; modesearch "searchincr option is inert in govi"
 
 <a id="D145"></a>
@@ -3226,7 +3230,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D185"></a>
 
-### D185 -- ESC at a / ? : prompt runs the line in nvi and cancels it in govi
+### D185 -- ESC at a / ? : prompt runs the line in nvi and cancels it in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `<Esc>` on the `/`, `?`, and `:` lines
 - Fixture: modesearch `s.txt` / `d.txt` / `a.txt`
@@ -3235,11 +3239,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: ESC cancels the prompt; nothing happens.
 - Reproduced: 3/3
 - Notes: the same nvi behavior appears in [D104](#D104) (`":ab\x1b[Dc"`).
+- Fixed (2026-12-07): <Esc> on the `:` `/` `?` `!` lines runs the line, as nvi's v_tcmd TXT_ESCAPE does. On an empty line, `/` and `?` repeat the last search and `:` and `!` do nothing. With filec set to <Esc>, the key completes and does not run the line. Left: the `:s/foo/X/<Esc>` message is [D198](#D198)'s text, and the cedit window status line is [D155](#D155). Tests: engine/searchaddr_test.go TestPromptEscapeRunsLine, TestPromptEscapeFilec.
 - Found by: modesearch "ESC at a / ? : prompt executes in nvi, cancels in govi"
 
 <a id="D186"></a>
 
-### D186 -- Search offsets (/pat/off)
+### D186 -- Search offsets (/pat/off) [FIXED]
 - Kind: behavioral
 - Operation(s): `/pat/` and `?pat?` with an offset, and `;` chaining
 - Fixture: `s.txt` (`"the quick brown fox"`, `"jumps over the lazy dog"`, ... 11 lines) ; `d.txt` (with `path` on line 1)
@@ -3257,6 +3262,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `+N`, `-N`, `+`, `-`, a valid `;` chain, and `n` after an offset match.
 - nvi-bug review (nb3): **likely nvi bug**, confidence high. The `;` sub-case is an nvi bug. v_search.c:166-170 says a failing `;` chain must leave the cursor unmoved, but ex_range has already moved sp->lno/cno and err2 restores only vp->m_final. govi's unmoved cursor is the intended behavior. Recommendation: govi keeps its current behavior (the cursor does not move).
 - **Earlier decision (supports fixing):** GOTERM_DIVERGENCES.md #30 decided not to add `/pat/e` and `/pat/b` because nvi has no such offsets. govi now accepts them, so that decision supports removing them, not keeping them.
+- Fixed (2026-12-07): a vi search line is parsed as nvi's ex address list (v_exaddr, ex_range with E_VISEARCH, ex_line). Offsets add up (`++`, `2 2`, `^`, blanks); a delta of 0 goes to the first nonblank; `;` chains any address; the range errors and "Characters after search string, line offset and/or z command" are given (so `/pat/e` and the other e/s/b forms are errors now); a trailing z command works; a motion with a delta is linewise. The failing-`;` sub-case keeps govi's behavior (nvi bug). Tests: engine/searchaddr_test.go TestSearchLineAddresses, TestSearchLineAddressZero, TestSearchLineOffsetMotion.
 - Found by: modesearch "Search offsets (/pat/off)"
 
 <a id="D187"></a>
@@ -3277,7 +3283,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D188"></a>
 
-### D188 -- With nomagic, \[ \] are not bracket expressions in govi
+### D188 -- With nomagic, \[ \] are not bracket expressions in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `/` with `nomagic`
 - Fixture: `s.txt` (`"... [d] ..."` on line 7)
@@ -3286,11 +3292,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "Pattern not found".
 - Reproduced: 3/3
 - Notes: with nomagic, `.`, `*`, `\.`, `\*`, `~`, `^`, `$`, and a plain `[d]` all match.
+- Fixed (2026-12-07): nomagic is nvi's re_conv, a textual rewrite before parsing that ignores brackets (`\[d\]` is `[d\]`, `\[.]` is `[\.]`) (engine/regex/regex.go reConv). Test: engine/regex/regex_test.go TestNomagicBracket.
 - Found by: modesearch "nomagic: \\[ \\] are the bracket-expression operators"
 
 <a id="D189"></a>
 
-### D189 -- ^A (and ^]) with the cursor on a non-word character, a blank, or an empty line
+### D189 -- ^A (and ^]) with the cursor on a non-word character, a blank, or an empty line [FIXED (^A)]
 - Kind: behavioral
 - Operation(s): `^A`, `^]`
 - Fixture: `d.txt`: line 3 `"foo foobar foo"`, line 4 `"  foo-bar baz_qux"`, line 5 `"--- ### foo"`, line 8 empty
@@ -3301,6 +3308,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: resolved conflict (recheck 3/3): modesearch's "blank line" was whitespace-only (`"  "`), normmisc's was empty; both described nvi correctly for their line. govi stays put with "Cursor not in a word" (no bell) in both cases. Plain-word `^A` (count, mid-word, wrap, nowrap, ic, after d) matches.
 - Added from the re-check of earlier documents (section 12): **Regression** (NVI_CORRECTNESS_FIXPLAN E DONE, commit d66c1bd): a keyword that is a non-word character followed by word characters (`^foo`, `.foo`, `-foo`, `*foo`, `$foo`, `\foo`, `#include`, `@foo`). Fixture `["^foo bar", "x ^foo y", "foo"]`, `"\x01"`: nvi finds the next `^foo` at (1,2); govi "Pattern not found". With `:set extended`, govi reports RE errors ("repetition-operator operand invalid", "parentheses not balanced", "empty (sub)expression") for `+foo`, `(foo`, `?foo`, `|foo`, where nvi finds the match. govi builds `\^\([^[:alnum:]_]\|$\)`, which neither BRE engine supports (corr, 3/3).
 - Correction from the re-check of earlier documents (section 12): Notes say plain-word `^A` "after d" matches. `d^A`, `y^A`, and `c^A` diverge ([D228](#D228)).
+- Fixed (2026-12-07): for ^A: the keyword is nvi's v_curword (skip blanks and move to the keyword; any first character plus word characters), the pattern is v_searchw's ERE, it is reused as an ERE by `n` and empty patterns, and an empty or blank line is M_BERR (bell; the message only with verbose). `d^A` ([D228](#D228)) uses the same keyword and ERE. Test: engine/searchaddr_test.go TestCtrlAKeyword. Open: `^]` (engine/tags.go tagJumpWord) still uses wordAt (on `-foo` it looks up `foo`, nvi `-foo`) and shows "Cursor not in a word" where nvi only rings the bell. Under nomagic nvi's ^A never matches; govi's does (nvi-bug table).
 - Found by: modesearch "^A word search on non-word / blank cursor"; normmisc Cosmetic ("^] on blank line")
 
 <a id="D190"></a>
@@ -3315,6 +3323,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the RE error wording also differs ([D198](#D198)).
 - nvi-bug review (nb3): **possibly nvi bug**, confidence low. Possibly an nvi artifact: re_compile saves the new pattern before regcomp validates it, so an invalid RE displaces the last good one. Nothing documents this. Recommendation: needs a decision (low impact). govi's behavior is the more useful one.
+- nvi source: re_compile (ex/ex_subst.c:918-988) stores the new pattern in sp->re before regcomp, so a failed compile leaves the bad pattern as the last RE; search_init then recompiles it for `n` and fails again. `?\(` then `n` keeps the old direction (SEARCH_SET applies only after a good compile). Also: for `/\(` govi says "empty (sub)expression" where nvi says "parentheses not balanced"; the cause is the order of checks in engine/regex/parse.go parseEscape (a one-line fix, [D198](#D198) text).
 - Found by: modesearch "search after an invalid regex"
 
 ## 11. Cross-cutting message and report differences
@@ -3880,7 +3889,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D229"></a>
 
-### D229 -- [[:graph:]] matches a blank
+### D229 -- [[:graph:]] matches a blank [FIXED]
 - Kind: behavioral
 - Operation(s): bracket class `[:graph:]` in `/` and `:s`
 - Fixture: `["a b"]` ; `["a\tb"]` ; `["ab12-_ X\t,"]`
@@ -3891,6 +3900,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: **Regression** (or never true): NVI_CORRECTNESS_REVIEW #7 NOT PRESENT ("each POSIX class maps to its own predicate").
 - Notes: the other 11 classes match, and a tab is correctly not graph, so `graph` probably behaves as `print`.
 - **Not protected:** a comment in `engine/regex/regex_diff_test.go:40` calls govi's `[[:class:]]` handling a deliberate divergence from a broken nvi. That is stale against the current oracle (11 of 12 classes match); `[[:graph:]]` matching a blank is a govi defect.
+- Fixed (2026-12-07): `[:graph:]` is C isgraph (no blank) and `[:punct:]` is C ispunct (the ASCII symbols `$ + < = > ^ | ~` and the backquote were missing too). All 12 classes now match nvi on every printable ASCII character. Test: engine/regex/regex_test.go TestPosixClassGraphPunct. The stale comment cited above no longer exists.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #7
 
 <a id="D230"></a>
