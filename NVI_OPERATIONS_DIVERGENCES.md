@@ -269,7 +269,7 @@ Notes on the reading:
 74. [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
 75. [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
-77. [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
+77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
 79. [D158](#D158) + [D169](#D169) + [D165](#D165) -- `:map` and `:ab` listings, and the map / unmap / abbreviate error messages, are missing -- `:map` and `:ab` print nothing; bad definitions fail silently
 80. [FIXED] [D124](#D124) -- `:tag!` / `:tagpop!` / ^] do not override a modified buffer -- "No write since last change" where nvi forces; the safe direction
@@ -285,14 +285,14 @@ Notes on the reading:
 90. [D221](#D221) -- Insert mode drops ^Z and ^_; `:s` turns ^_ into NUL -- wrong character stored; rare input
 91. [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
 92. [D022](#D022) -- r with ^V or a control character -- `r^V^A` replaces with "v" and then runs ^A; bare control characters become letters
-93. [D166](#D166) -- An abbreviation at the insert start, right after a word character, is not expanded -- nvi expands it (it looks only at the inserted text)
-94. [D167](#D167) -- Abbreviations with a count, dot repeat, chaining, self-reference, a non-word first character -- `.` re-inserts the unexpanded word; no chaining. Sub-case: `3Ateh<Esc>` not expanding is an nvi bug: decide, do not copy
-95. [D168](#D168) -- Abbreviations do not expand on the ex command line or in :a text -- nvi expands them there
-96. [D225](#D225) -- Abbreviations in Replace mode and with wrapmargin / wraplen -- the expansion is inserted instead of overwriting; wrapping uses the unexpanded width
-97. [D170](#D170) -- A map! rhs containing an abbreviation drops its trailing blank -- rare
+93. [FIXED] [D166](#D166) -- An abbreviation at the insert start, right after a word character, is not expanded -- nvi expands it (it looks only at the inserted text)
+94. [FIXED] [D167](#D167) -- Abbreviations with a count, dot repeat, chaining, self-reference, a non-word first character -- `.` re-inserts the unexpanded word; no chaining. Sub-case: `3Ateh<Esc>` not expanding is an nvi bug: decide, do not copy
+95. [FIXED] [D168](#D168) -- Abbreviations do not expand on the ex command line or in :a text -- nvi expands them there
+96. [FIXED] [D225](#D225) -- Abbreviations in Replace mode and with wrapmargin / wraplen -- the expansion is inserted instead of overwriting; wrapping uses the unexpanded width
+97. [FIXED] [D170](#D170) -- A map! rhs containing an abbreviation drops its trailing blank -- rare
 98. [FIXED] [D161](#D161) -- map! with a ^V-quoted control-character lhs; ^V before a mapped key -- such maps never fire, and ^V does not suppress a map
-99. [D162](#D162) -- Input maps do not apply on the ex command line -- nvi applies `map!` there
-100. [D163](#D163) -- `#N` function-key maps and unrecognized escape sequences -- terminal dependent, low value
+99. [FIXED] [D162](#D162) -- Input maps do not apply on the ex command line -- nvi applies `map!` there
+100. [FIXED (#N maps)] [D163](#D163) -- `#N` function-key maps and unrecognized escape sequences -- terminal dependent, low value
 101. [D095](#D095) -- `:g` with a / i / c -- text input and the `:g/s/c` result differ. Sub-case: nvi's error after `:g/a/a|X` is an nvi bug; append after every match without the error
 102. [D097](#D097) -- `:g//` after a :g that ran an :s reuses the wrong pattern -- the lines are left untouched
 103. [D091](#D091) -- `:s` and `:&` with a count -- the count is ignored on `&`; past EOF it is an error instead of clamping
@@ -415,7 +415,7 @@ numbered list when the list is next renumbered.
 - level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
 - level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
 - level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
-- level 4: [D272](#D272) -- `.` expands abbreviations again
+- [FIXED] level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
 - level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
 - level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
@@ -602,6 +602,8 @@ is the right one and the divergence should be accepted, not fixed.
 |---|---|---|---|
 | [D175](#D175) | batch: a bare-address line after `p` makes nvi abort (SIGABRT, exit 134) | likely, high | keep govi |
 | [D043](#D043) | counted R keeps text typed and then erased (`3Rxy<BS><Esc>` gives `xxxypha`, unlike `3Rx<Esc>`) | confirmed, user decided 2026-12-07 | keep govi |
+| [D225](#D225) | R mode with an abbreviation shorter than its word: nvi drops characters from the end of the line | likely (fix agent, from the source: txt_abbrev does not move the overwrite characters) | keep govi |
+| [D167](#D167) | `.` after an abbreviation word edited while typing or ended with ^V^J, and ^C right after an abbreviation | likely (fix agent) | keep govi |
 | [D233](#D233) | `:s///c`: after a `y` the cursor column omits the search offset (on "four score" `y`,`y` ends on the unchanged "s") | likely (fix agent, from the source), user decided 2026-12-07 | keep govi |
 | [D003](#D003) | `dw`/`yw`/`cw` on an empty line: the register gets the whole next line, and the last line is lost when the empty line is next-to-last | likely, high | decide: copy only the intended effect (remove the line break). govi has the same last-line loss on `cw` (`["abc","","def"]` `"jcwZ"`), a govi bug to fix |
 | [D010](#D010) | `U` after `cc`/`S` empties the line instead of restoring it | likely, high | keep govi for `ccU`/`SU` |
@@ -2752,7 +2754,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D151"></a>
 
-### D151 -- Map and escape timeouts: keytime, timeout, and escapetime are not honored
+### D151 -- Map and escape timeouts: keytime, timeout, and escapetime are not honored [FIXED]
 - Kind: behavioral
 - Operation(s): `keytime` `timeout` `escapetime`; map prefix resolution
 - Fixture: options' fixture ; `F`
@@ -2761,6 +2763,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: a fixed timeout of about 0.6-1 s whatever keytime, timeout, or escapetime say; ESC then `[A` are two keys. The `ab` prefix takes about 250-300 ms, then gives the same result.
 - Reproduced: 1/1 (unverified) for options' staged timing cases; 3/3 for insmap's latency case
 - Notes: the default keytime/escapetime behavior matches.
+- Fixed (2026-12-07): the map timeout is keytime tenths of a second (escapetime when the pending keys begin with <Esc>), with no timeout for notimeout or 0, in the terminal and the macOS / iOS hosts (Engine.MapTimeout, GoviMapTimeoutMS). A map whose left side is a prefix of another's runs at once, as nvi's seq_find takes the shorter one. Left: escapetime for terminal escape sequences (the tcell fork's fixed 60 ms delay). Tests: engine/abbrevnvi_test.go TestMapTimeoutOptions; engine/maps_test.go TestMapPrefixAmbiguity, TestMapTimeout.
 - Found by: options "timeout / keytime / escapetime -- not honored"; insmap "map prefix timeout"
 
 <a id="D152"></a>
@@ -2899,7 +2902,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D162"></a>
 
-### D162 -- Input maps do not apply on the ex command line in govi
+### D162 -- Input maps do not apply on the ex command line in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `:map!` on the `:` line
 - Fixture: `F`
@@ -2907,11 +2910,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `map!` applies to text typed on the `:` line (`s/a/y` -> `"ylpha beta gamma"`; `"alXha"`).
 - govi: no mapping (`"xlpha"`, `"alaha"`).
 - Reproduced: 3/3
+- Fixed (2026-12-07): map! applies on the : / ? ! prompt; a line starting `unmap!` turns input maps off for the rest of it (txt_unmap), so a map can still be removed. Test: engine/abbrevnvi_test.go TestInputMapPrompt.
 - Found by: insmap "input maps do not apply on the ex command line in govi"
 
 <a id="D163"></a>
 
-### D163 -- A function-key map (#N) and an unrecognized terminal escape sequence
+### D163 -- A function-key map (#N) and an unrecognized terminal escape sequence [FIXED (#N maps)]
 - Kind: behavioral
 - Operation(s): `:map #1`
 - Fixture: `F` (TERM=goterm, which defines no kf1)
@@ -2920,6 +2924,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: silently swallows the whole sequence as an unmapped function key (no change).
 - Reproduced: 3/3
 - Notes: depends on the terminal; insmap rated this low value.
+- Fixed (2026-12-07) for `#N`: `:map #N` / `:map! #N` bind function key N (SEQ_FUNCMAP) and no longer match the typed characters "#N". Left (terminal dependent): govi's tcell decodes known escape sequences itself, so an unmapped function key is ignored where nvi without kfN in terminfo sees the raw bytes; `#1` typed in command mode gives nvi a usage message, govi nothing. Test: engine/abbrevnvi_test.go TestFuncKeyMap.
 - Found by: insmap "function-key map (#N) with a terminal escape sequence"
 
 <a id="D164"></a>
@@ -2950,7 +2955,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D166"></a>
 
-### D166 -- An abbreviation at the insert start, glued after a word character, is not expanded
+### D166 -- An abbreviation at the insert start, glued after a word character, is not expanded [FIXED]
 - Kind: behavioral
 - Operation(s): `:ab` expansion
 - Fixture: `F` (line 1 ends in `a`)
@@ -2959,11 +2964,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: not expanded (`"gammateh "`, `"...lineaa"`).
 - Reproduced: 3/3
 - Notes: on fixture G (whose line ends in a blank), every trigger form matches.
+- Fixed (2026-12-07): the abbreviation word is found as nvi's txt_abbrev finds it, bounded by the start of the inserted text. Test: engine/abbrevnvi_test.go TestAbbrevInsertStart.
 - Found by: insmap ":abbreviate -- expansion at the insert start after a word character"
 
 <a id="D167"></a>
 
-### D167 -- Abbreviations with a count, dot repeat, chaining, self-reference, and a non-word first character
+### D167 -- Abbreviations with a count, dot repeat, chaining, self-reference, and a non-word first character [FIXED]
 - Kind: behavioral
 - Operation(s): `:ab` with `[count]A`, `.`, `u`
 - Fixture: `G`
@@ -2972,11 +2978,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"start the teh teh "` ; `"start thetehteh"` (expands the first copy) ; dot re-inserts the raw `"teh"` ; no chaining (`"bb"`) ; `"aa aa"` ; `-a` not expanded ; cursor (0,0) after `u`.
 - Reproduced: 3/3
 - nvi-bug review (nb3): **likely nvi bug**, confidence medium. nvi bug for count + Esc: v_txt.c:844-869 starts the count replay before the Esc abbreviation check (LINE_RESOLVE at :883), so `3Ateh<Esc>` never expands while `Ateh<Esc>` does. The consistent result would be "thethethe". Recommendation: needs a decision. Do not copy "tehtehteh". The result consistent with nvi's space-trigger and dot rules would be "thethethe". govi's "thetehteh" is not that either.
+- Fixed (2026-12-07): the expansion is fed back as input, as nvi does (CH_ABBREVIATED), so abbreviations chain, `ab aa aa aa` stops at nvi's 256-key limit with its message, and `-a` expands by nvi's word rule. The recorded keys hold the expansion in place of the word, so a count, `.` and `.` with a count insert the expansion, even after the abbreviation is redefined. Open, needs a decision: `3Ateh<Esc>` gives "tehtehteh" as in nvi (the nvi-bug sub-case; copied by the 79b313f insert-count fix); "thethethe" is a one-line change. Not copied (nvi bugs): ^C right after an abbreviation keeps nvi in insert mode and inserts a stale character; `.` after a word edited while typing (`Atx<BS>eh `) or ended with ^V^J inserts "txthe" / "tthe" in nvi. Test: engine/abbrevnvi_test.go TestAbbrevExpansionIsInput.
 - Found by: insmap ":abbreviate -- count and dot repeat, recursion, self abbrev, non-word first char"
 
 <a id="D168"></a>
 
-### D168 -- Abbreviations do not expand on the ex command line or in :a text
+### D168 -- Abbreviations do not expand on the ex command line or in :a text [FIXED]
 - Kind: behavioral
 - Operation(s): `:ab` on the `:` line and in ex text input
 - Fixture: `G`
@@ -2984,6 +2991,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: abbreviations expand while typing on the `:` line (`"stthe rt"`, `"stthert"`). Abbreviating a command name (`ab p x`, then `:p`) makes the command fail. In `:a` text, `"teh "` expands.
 - govi: no expansion (`"stteh rt"`); `:p` still prints; `:a` text keeps `"teh"`.
 - Reproduced: 3/3
+- Fixed (2026-12-07): abbreviations expand on the : / ? ! prompt (v_tcmd), and are off for the rest of a line whose first word is an :ab or :unab command name. The :ab argument is read as nvi's "W" syntax (^V quoting, trailing blanks kept). Correction to the entry: nvi does not expand in :a text (ex_txt); `:ab p x` then `:p` runs `:x` in nvi, and in govi now too. Test: engine/abbrevnvi_test.go TestAbbrevPrompt.
 - Found by: insmap ":abbreviate in ex command line / ex text"
 
 <a id="D169"></a>
@@ -3000,7 +3008,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D170"></a>
 
-### D170 -- A map! rhs containing an abbreviation drops its trailing blank
+### D170 -- A map! rhs containing an abbreviation drops its trailing blank [FIXED]
 - Kind: behavioral
 - Operation(s): `:map!` + `:ab`
 - Fixture: `G`
@@ -3008,6 +3016,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `"start foo "` (the trailing blank of the rhs is kept)
 - govi: `"start foo"`
 - Reproduced: 3/3
+- Fixed (2026-12-07): already matched at the base commit; covered now by engine/abbrevnvi_test.go TestMapRhsWithAbbrev.
 - Found by: insmap ":abbreviate -- map! rhs containing an abbreviation"
 
 ## 9. Modes and startup
@@ -3806,7 +3815,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D225"></a>
 
-### D225 -- Abbreviations in Replace mode and with wrapmargin / wraplen
+### D225 -- Abbreviations in Replace mode and with wrapmargin / wraplen [FIXED]
 - Kind: behavioral
 - Operation(s): `:ab` expansion in `R` mode; `wm`/`wraplen` with an expanded abbreviation
 - Fixture: `["abcdefgh"]` ; `["abcdefghijklmnop"]` ; empty buffer, 12x40
@@ -3816,6 +3825,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: NVI_CORRECTNESS_REVIEW #31 (abbreviations); no status given for these cases.
 - Notes: other abbreviation differences are [D166](#D166)-[D170](#D170).
+- Fixed (2026-12-07): in R mode the word's overwritten characters come back and the expansion overwrites like typed text; wrapmargin and wraplen see the expanded width. Not copied (nvi bug): with an expansion shorter than the word nvi drops characters from the end of the line (`:ab xx h`, `Rxx ` on "abcdefghijklmnop" gives "h cdefghijklmno"); the nvi column above records that value. Test: engine/abbrevnvi_test.go TestAbbrevReplaceAndWrap.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #31
 
 <a id="D226"></a>
@@ -4486,7 +4496,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D272"></a>
 
-### D272 -- . expands abbreviations again
+### D272 -- . expands abbreviations again [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after an insert that typed an abbreviation
 - Fixture: any, with `:ab foo foobar`
@@ -4494,6 +4504,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: replays with TXT_REPLAY, so abbreviations are off during `.`.
 - govi: replays the raw keys, so the abbreviation is expanded during `.`.
 - Reproduced: from nvi's source and the insert-count fix agent's notes; no exact key string recorded
+- Fixed (2026-12-07): `.` replays with abbreviations off (TXT_REPLAY): `Ax foo<Esc>`, `:ab foo foobar`, `j0.` gives "x foo". Test: engine/abbrevnvi_test.go TestAbbrevDotNoExpansion.
 - Found by: D222/D044/D043 fix agent
 
 <a id="D273"></a>
