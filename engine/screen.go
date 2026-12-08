@@ -57,12 +57,14 @@ type screen struct {
 
 	// Per-screen file-list and navigation state (nvi keeps argv/cargv, the
 	// alternate name, and the tag stack in each SCR). A new split screen starts
-	// with an empty argument list and no alternate/tag history.
+	// with an empty argument list and no alternate file; it gets a copy of
+	// the tag stack (nvi screen_init -> ex_tag_copy).
 	argv          []string // file argument list
 	argIdx        int      // index of the current file in argv
 	showFileCount bool     // next :f/^G shows "N files to edit" (nvi SC_STATUS_CNT)
 	altFile       string   // alternate file (^^ / #), the previously edited file
 	tagStack      []tagLoc // tag jump stack for ^T
+	lastTag       string   // the last tag looked up, for a bare :tag (nvi tag_last)
 
 	// ccnt counts the commands run in this screen and qCcnt records its value
 	// at the last quit refused for "N more files to edit" (nvi sp->ccnt and

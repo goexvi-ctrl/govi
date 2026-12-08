@@ -17,25 +17,30 @@ func TestRun_help(t *testing.T) {
 	}
 }
 
+// TestRun_unknownFlag is D182: a bad option exits 1 with getopt's message
+// and nvi's two-line usage (cl_usage), not the full help.
 func TestRun_unknownFlag(t *testing.T) {
-	code, _, stderr := captureRun(t, []string{"-not-a-flag"}, nil)
-	if code != 2 {
-		t.Fatalf("run(-not-a-flag) = %d, want 2", code)
+	code, _, stderr := captureRun(t, []string{"-Z", "a.txt"}, nil)
+	if code != 1 {
+		t.Fatalf("run(-Z) = %d, want 1", code)
 	}
-	if !strings.Contains(stderr, "unknown option") {
-		t.Fatalf("stderr = %q, want unknown-flag message", stderr)
+	want := "govi: illegal option -- Z\n" + usageText
+	if stderr != want {
+		t.Fatalf("stderr = %q, want %q", stderr, want)
 	}
 }
 
 // TestRun_wFlagRemoved pins that the old boolean -w (GUI wait, renamed -G) is
 // gone: nvi spells -w as "-w size" and the letter must stay free for that.
 func TestRun_wFlagRemoved(t *testing.T) {
-	code, _, stderr := captureRun(t, []string{"-w"}, nil)
-	if code != 2 {
-		t.Fatalf("run(-w) = %d, want 2", code)
-	}
-	if !strings.Contains(stderr, "-w") {
-		t.Fatalf("stderr = %q", stderr)
+	for _, flag := range []string{"w", "c", "t"} {
+		code, _, stderr := captureRun(t, []string{"-" + flag}, nil)
+		if code != 1 {
+			t.Fatalf("run(-%s) = %d, want 1", flag, code)
+		}
+		if want := "govi: option requires an argument -- " + flag + "\n" + usageText; stderr != want {
+			t.Fatalf("stderr = %q, want %q", stderr, want)
+		}
 	}
 }
 
@@ -59,15 +64,47 @@ func TestRun_guiDelegatesToLauncher(t *testing.T) {
 	}
 }
 
-// TestRun_flagConflicts checks the nvi argument-consistency errors.
+// TestRun_flagConflicts checks the nvi argument-consistency errors, which
+// exit 1 (common/main.c), including a second -t (D179).
 func TestRun_flagConflicts(t *testing.T) {
-	code, _, stderr := captureRun(t, []string{"-c", "q", "-c", "wq"}, nil)
-	if code != 2 || !strings.Contains(stderr, "only one -c") {
-		t.Errorf("two -c: code %d stderr %q", code, stderr)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-c", "q", "-c", "wq"}, "govi: only one -c command may be specified.\n"},
+		{[]string{"-r", "-t", "x"}, "govi: only one of -r and -t may be specified.\n"},
+		{[]string{"-t", "x", "-r"}, "govi: only one of -r and -t may be specified.\n"},
+		{[]string{"-t", "gam", "-t", "beeq"}, "govi: only one tag file may be specified.\n"},
+		{[]string{"-tgam", "-tbeeq", "a.txt"}, "govi: only one tag file may be specified.\n"},
+	} {
+		code, _, stderr := captureRun(t, c.args, nil)
+		if code != 1 || stderr != c.want {
+			t.Errorf("%v: code %d stderr %q, want 1 %q", c.args, code, stderr, c.want)
+		}
 	}
-	code, _, stderr = captureRun(t, []string{"-r", "-t", "x"}, nil)
-	if code != 2 || !strings.Contains(stderr, "only one of -r and -t") {
-		t.Errorf("-r with -t: code %d stderr %q", code, stderr)
+}
+
+// TestScanFlags pins the getopt walk that finds the last of -e / -v and
+// counts -t options.
+func TestScanFlags(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		mode byte
+		tags int
+	}{
+		{[]string{"-v", "-e", "a"}, 'e', 0},
+		{[]string{"-e", "-v", "a"}, 'v', 0},
+		{[]string{"-ve"}, 'e', 0},
+		{[]string{"-c", "-e", "-v"}, 'v', 0}, // "-e" is -c's argument
+		{[]string{"-ce", "-v"}, 'v', 0},
+		{[]string{"-t", "x", "-tv", "-e"}, 'e', 2}, // -tv: v is the tag
+		{[]string{"-v", "--", "-e"}, 'v', 0},
+		{[]string{"-v", "f", "-e"}, 'v', 0}, // parsing stops at a file
+	} {
+		mode, tags := scanFlags(c.args)
+		if mode != c.mode || tags != c.tags {
+			t.Errorf("%v: mode %q tags %d, want %q %d", c.args, mode, tags, c.mode, c.tags)
+		}
 	}
 }
 
@@ -238,6 +275,18 @@ func TestRun_recoverNamedFile(t *testing.T) {
 	}
 	if !ran {
 		t.Fatal("runEditor was not called after recover")
+	}
+}
+
+// TestRun_recoverMissingFile checks -r with a file that has no recovery
+// data: nvi rcv_read's message, with no program prefix, and exit 1 (D182).
+func TestRun_recoverMissingFile(t *testing.T) {
+	t.Setenv("EXINIT", "set recdir="+t.TempDir())
+	t.Setenv("NEXINIT", "")
+	t.Setenv("HOME", t.TempDir())
+	code, _, stderr := captureRun(t, []string{"-r", "a.txt"}, useStubFrontend)
+	if code != 1 || stderr != "No files named a.txt, readable by you, to recover\n" {
+		t.Fatalf("run(-r a.txt) = %d, stderr %q", code, stderr)
 	}
 }
 

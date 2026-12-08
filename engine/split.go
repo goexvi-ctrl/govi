@@ -41,6 +41,12 @@ func (e *Engine) newSiblingScreen() *screen {
 		top:           1,
 		mode:          ModeCommand,
 		showModeLabel: "Command",
+		// nvi screen_init copies the tag stack, the current tag group and
+		// the last tag (ex_tag_copy).
+		tagStack:    append([]tagLoc(nil), parent.tagStack...),
+		tagMatches:  parent.tagMatches,
+		tagMatchIdx: parent.tagMatchIdx,
+		lastTag:     parent.lastTag,
 	}
 	attachExf(ns, newExf(buffer.NewMem(), ""))
 	return ns

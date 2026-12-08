@@ -38,9 +38,6 @@ func (e *Engine) cscopeFind(arg string, force bool) error {
 		return err
 	}
 
-	// Save the current location so ^T can return here once we jump.
-	ret := tagLoc{file: e.scr.name, line: e.scr.cursor.Line, col: e.scr.cursor.Col, tag: pattern}
-
 	var matches []tagMatch
 	for _, c := range e.cscopes {
 		ms, err := c.find(num, pattern)
@@ -55,10 +52,7 @@ func (e *Engine) cscopeFind(arg string, force bool) error {
 		return nil
 	}
 
-	e.scr.tagStack = append(e.scr.tagStack, ret)
-	e.scr.tagMatches = matches
-	e.scr.tagMatchIdx = 0
-	return e.gotoTagMatch(matches[0], force)
+	return e.tagqPush(pattern, matches, force, false)
 }
 
 // errCscopeFindUsage signals that "cscope find" was given no/!malformed type or

@@ -67,6 +67,26 @@ func TestRun_goexStartsInExMode(t *testing.T) {
 	}
 }
 
+// TestRun_lastModeFlagWins is D181: of -e and -v the last one given wins, as
+// each clears the other in nvi's getopt loop (common/main.c).
+func TestRun_lastModeFlagWins(t *testing.T) {
+	for _, c := range []struct {
+		prog string
+		args []string
+		ex   bool
+	}{
+		{"govi", []string{"-v", "-e", "-n"}, true},
+		{"govi", []string{"-e", "-v", "-n"}, false},
+		{"govi", []string{"-nve"}, true},
+		{"goex", []string{"-e", "-v", "-n"}, false},
+		{"goex", []string{"-v", "-e", "-n"}, true},
+	} {
+		if eng := startEngineAs(t, c.prog, c.args); eng.ExActive() != c.ex {
+			t.Errorf("%s %v: ex mode %v, want %v", c.prog, c.args, eng.ExActive(), c.ex)
+		}
+	}
+}
+
 // TestRun_eFlagStartsInExMode checks -e (start in ex mode) under the normal
 // program name.
 func TestRun_eFlagStartsInExMode(t *testing.T) {
@@ -145,6 +165,95 @@ func TestRun_windowFlag(t *testing.T) {
 			t.Errorf("-w 5 after Resize: MapRows = %d, want 5", got)
 		}
 	})
+}
+
+// TestRun_windowFlagNotNumber is D180: a -w size that is not a number does
+// not stop the editor; nvi's opts_set message is shown before the first
+// screen.
+func TestRun_windowFlagNotNumber(t *testing.T) {
+	file := writeFixture(t, "one\ntwo\nthree\n")
+	for _, size := range []string{"abc", "-3", "3x"} {
+		eng := startEngineAs(t, "govi", []string{"-n", "-w", size, file})
+		out := eng.TakeStartupOutput()
+		want := "set: window option: " + size + " is an illegal number"
+		if len(out) != 1 || out[0] != want {
+			t.Errorf("-w %s: startup output %q, want %q", size, out, want)
+		}
+	}
+}
+
+// TestRun_tagFlagWithFiles is D179: the -t tag's file is edited first and the
+// file arguments follow it in the argument list; :tagpop right after -t is a
+// quiet no-op (nvi tagq_push: no file to return to, istmp).
+func TestRun_tagFlagWithFiles(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"a.txt": "alpha\nbeta\ngamma\ndelta\nepsilon\n",
+		"b.txt": "b1\nb2\nb3\n",
+		"tags":  "beeq\tb.txt\t2\ngam\ta.txt\t/^gamma/\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	t.Setenv("EXINIT", "set nolock")
+	t.Setenv("NEXINIT", "")
+	t.Setenv("HOME", dir)
+
+	eng := startEngineAs(t, "govi", []string{"-t", "gam", "b.txt"})
+	if err := eng.RunEx("n"); err != nil {
+		t.Fatalf("-t gam b.txt, :n: %v", err)
+	}
+	eng.WithView(func(v engine.View) {
+		if v.Name() != "b.txt" {
+			t.Errorf("-t gam b.txt, :n: in %s, want b.txt", v.Name())
+		}
+	})
+
+	eng = startEngineAs(t, "govi", []string{"-t", "gam"})
+	if err := eng.RunEx("tagpop"); err != nil {
+		t.Fatalf("-t gam, :tagpop: %v", err)
+	}
+	eng.WithView(func(v engine.View) {
+		if v.Name() != "a.txt" || v.Cursor().Line != 3 {
+			t.Errorf("-t gam, :tagpop: at %s line %d, want a.txt line 3", v.Name(), v.Cursor().Line)
+		}
+	})
+	eng.TakeMessage()
+	if err := eng.RunEx("args"); err != nil {
+		t.Fatal(err)
+	}
+	if msg, _ := eng.TakeMessage(); msg != "No file list to display" {
+		t.Errorf("-t gam, :args: %q", msg)
+	}
+
+	// A tag that is not found leaves the files to be edited as usual, with
+	// the error on the message line.
+	eng = startEngineAs(t, "govi", []string{"-t", "zzz", "b.txt"})
+	if msg, _ := eng.TakeMessage(); msg != "zzz: tag not found" {
+		t.Errorf("-t zzz b.txt: message %q", msg)
+	}
+	eng.WithView(func(v engine.View) {
+		if v.Name() != "b.txt" {
+			t.Errorf("-t zzz b.txt: in %s", v.Name())
+		}
+	})
+}
+
+// TestRun_commandPastEOF is D173: -c N past the end of the file reports
+// nvi's error before the first screen (batch: stops with exit 1), and the
+// address is not clamped.
+func TestRun_commandPastEOF(t *testing.T) {
+	file := writeFixture(t, "one\ntwo\nthree\n")
+	eng := startEngineAs(t, "govi", []string{"-n", "-c", "99", file})
+	if out := eng.TakeStartupOutput(); len(out) != 1 || out[0] != "-c option, 1: Illegal address: only 3 lines in the file" {
+		t.Errorf("-c 99: startup output %q", out)
+	}
+	code, stdout, _ := runBatchIO(t, "ex", []string{"-s", "+99", file}, false, "p\n")
+	if code != 1 || stdout != "-c option, 1: Illegal address: only 3 lines in the file\n" {
+		t.Errorf("ex -s +99: code %d stdout %q", code, stdout)
+	}
 }
 
 // TestRun_tagFlag checks -t starts at the named tag.

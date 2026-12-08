@@ -227,7 +227,7 @@ func (e *Engine) findRecovery(name string) (*recoveredFile, error) {
 		}
 	}
 	if best == nil {
-		return nil, fmt.Errorf("no recovery file for %s", name)
+		return nil, fmt.Errorf("No files named %s, readable by you, to recover", name) // nvi rcv_read
 	}
 	return best, nil
 }

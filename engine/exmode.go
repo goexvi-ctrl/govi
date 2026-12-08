@@ -141,6 +141,12 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	return err == nil
 }
 
+// AddStartupMessage queues a startup error found by the host (a bad -w size)
+// to be shown with the startup output (see TakeStartupOutput).
+func (e *Engine) AddStartupMessage(msg string) {
+	e.startupOut = append(e.startupOut, msg)
+}
+
 // TakeStartupOutput returns and clears what the -c/+cmd command printed (see
 // RunStartupCmd). A terminal host prints it before starting the screen and,
 // when there is any, waits for Enter ("Press Enter to continue: ", nvi

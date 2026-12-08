@@ -2,11 +2,11 @@
 // embeddable engine to the tcell terminal frontend. The engine carries no
 // terminal dependency; this command is just one host for it.
 //
-// Invoked as ex, nex, or goex (or with -e), the session starts in ex mode
-// instead of vi mode, following nvi's program-name convention; -v forces vi
-// mode back on, and view/nview/goview start with the readonly option set. In
-// ex mode, -s (or a redirected stdin) selects nvi's batch mode: the ex script
-// on stdin runs headlessly with no terminal.
+// Invoked as ex, nex, or goex, the session starts in ex mode instead of vi
+// mode, following nvi's program-name convention; -e and -v choose the mode
+// too, the last one given winning. view/nview/goview start with the readonly
+// option set. In ex mode, -s (or a redirected stdin) selects nvi's batch
+// mode: the ex script on stdin runs headlessly with no terminal.
 //
 // With -g (or -G, which also waits for the files to be closed), govi instead
 // opens the named files in the GoVi.app macOS GUI (see launch_darwin.go) and
@@ -23,9 +23,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/pborman/getopt/v2"
 	"github.com/pborman/options"
 	"golang.org/x/term"
 
@@ -52,8 +54,8 @@ type cliOptions struct {
 	Secure    bool     `getopt:"-S set the secure option: shell access disabled"`
 	Silent    bool     `getopt:"-s ex batch mode: run the ex commands on standard input (ex only; implied when stdin is not a terminal)"`
 	Tag       string   `getopt:"-t=tag start editing at the tag"`
-	Vi        bool     `getopt:"-v start in vi mode (overrides an ex program name; wins over -e)"`
-	Window    int      `getopt:"-w=size set the window option to size lines"`
+	Vi        bool     `getopt:"-v start in vi mode (overrides an ex program name; the last of -e and -v wins)"`
+	Window    string   `getopt:"-w=size set the window option to size lines"`
 }
 
 // editorHost is the terminal frontend run() drives. Tests substitute a
@@ -134,14 +136,86 @@ func obsArgs(args []string) []string {
 	return out
 }
 
+// usageText is nvi's short usage (cl/cl_funcs.c cl_usage), printed after a
+// command-line error, with govi's own flags (-n, -g, -G, -h) added.
+const usageText = `usage: ex [-eFnRrSsv] [-c command] [-t tag] [-w size] [file ...]
+usage: vi [-eFGghlnRrSv] [-c command] [-t tag] [-w size] [file ...]
+`
+
+// scanFlags walks the option arguments the way getopt(3) does and reports
+// what pborman/options does not keep: which of -e and -v came last (nvi
+// common/main.c: each one clears the other, so the last wins; 0 if neither)
+// and how many -t options there were.
+func scanFlags(args []string) (mode byte, tags int) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" || len(a) < 2 || a[0] != '-' {
+			break
+		}
+		for j := 1; j < len(a); j++ {
+			switch c := a[j]; c {
+			case 'e', 'v':
+				mode = c
+			case 'c', 't', 'w':
+				if c == 't' {
+					tags++
+				}
+				if j == len(a)-1 {
+					i++ // the argument is the next word
+				}
+				j = len(a)
+			}
+		}
+	}
+	return mode, tags
+}
+
+// getoptMessage renders a pborman/getopt error in the words of the BSD
+// getopt(3) nvi uses.
+func getoptMessage(err error) string {
+	var ge *getopt.Error
+	if errors.As(err, &ge) {
+		name := strings.TrimPrefix(ge.Name, "-")
+		switch ge.ErrorCode {
+		case getopt.UnknownOption:
+			return "illegal option -- " + name
+		case getopt.MissingParameter:
+			return "option requires an argument -- " + name
+		}
+	}
+	return err.Error()
+}
+
+// windowArg checks a -w size the way nvi's opts_set checks "window=size":
+// digits, optionally followed by blanks. The second result is nvi's error
+// message for anything else; nvi starts anyway and shows it (D180).
+func windowArg(val string) (int, string) {
+	illegal := fmt.Sprintf("set: window option: %s is an illegal number", val)
+	end := 0
+	for end < len(val) && val[end] >= '0' && val[end] <= '9' {
+		end++
+	}
+	if end == 0 || strings.TrimLeft(val[end:], " \t") != "" {
+		return 0, illegal
+	}
+	n, err := strconv.Atoi(val[:end])
+	if err != nil {
+		return 0, fmt.Sprintf("set: window option: %s: value overflow", val)
+	}
+	return n, ""
+}
+
 func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdout, stderr io.Writer) int {
 	vopts, set := options.RegisterNew(progname, &cliOptions{})
 	opts := vopts.(*cliOptions)
 	set.SetParameters("[file ...]")
-	if err := set.Getopt(append([]string{progname}, obsArgs(args)...), nil); err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", progname, err)
-		set.PrintUsage(stderr)
-		return 2
+	args = obsArgs(args)
+	// nvi (common/main.c) exits 1 on every command-line error, with getopt's
+	// message and the short usage for a bad option.
+	if err := set.Getopt(append([]string{progname}, args...), nil); err != nil {
+		fmt.Fprintf(stderr, "%s: %s\n", progname, getoptMessage(err))
+		fmt.Fprint(stderr, usageText)
+		return 1
 	}
 	if opts.Help {
 		set.PrintUsage(stdout)
@@ -150,13 +224,18 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	if opts.NoSnap {
 		fmt.Fprintf(stderr, "%s: -F option no longer supported.\n", progname)
 	}
+	lastMode, nTags := scanFlags(args)
 	if len(opts.Commands) > 1 {
 		fmt.Fprintf(stderr, "%s: only one -c command may be specified.\n", progname)
-		return 2
+		return 1
 	}
 	if opts.Recover && opts.Tag != "" {
 		fmt.Fprintf(stderr, "%s: only one of -r and -t may be specified.\n", progname)
-		return 2
+		return 1
+	}
+	if nTags > 1 {
+		fmt.Fprintf(stderr, "%s: only one tag file may be specified.\n", progname)
+		return 1
 	}
 
 	if opts.GUI || opts.GUIWait {
@@ -166,7 +245,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// Ex batch mode (nvi -s): the session is an ex script on stdin, run with
 	// no terminal at all. As in nvi, redirected stdin implies it in ex mode,
 	// and asking for it in vi mode is an error.
-	exMode := (opts.Ex || exProgname(progname)) && !opts.Vi
+	exMode := exProgname(progname)
+	switch lastMode {
+	case 'e':
+		exMode = true
+	case 'v':
+		exMode = false
+	}
 	if opts.Silent && !exMode {
 		fmt.Fprintf(stderr, "%s: -s option is only applicable to ex.\n", progname)
 		return 1
@@ -206,8 +291,14 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	if opts.Secure {
 		_ = eng.RunEx("set secure")
 	}
-	if opts.Window > 0 {
-		eng.SetStartupWindow(opts.Window)
+	if opts.Window != "" {
+		// nvi sets "window=size" before the startup files; a bad size is
+		// reported before the first screen, and the editor starts anyway.
+		if n, msg := windowArg(opts.Window); msg != "" {
+			eng.AddStartupMessage(msg)
+		} else {
+			eng.SetStartupWindow(n)
+		}
 	}
 
 	if !opts.NoStartup && !batch {
@@ -221,8 +312,19 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		}
 	}
 
+	// nvi order (common/main.c): the -t tag is looked up before any file is
+	// loaded (ex_tag_first). When it is found its file is edited first, and
+	// the file arguments follow it in the argument list; when it is not, the
+	// files are edited as usual and the tag error stays on the message line.
 	openArgs := set.Args()
-	if opts.Recover {
+	tagLoaded := false
+	var tagErr error
+	if opts.Tag != "" {
+		tagLoaded, tagErr = eng.StartupTag(opts.Tag, openArgs)
+	}
+	if tagLoaded {
+		// The tag's file is loaded.
+	} else if opts.Recover {
 		if len(openArgs) == 0 {
 			fe.Close()
 			entries, err := eng.ListRecoverable()
@@ -241,7 +343,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		}
 		if err := eng.Recover(openArgs[0]); err != nil {
 			fe.Close()
-			fmt.Fprintf(stderr, "govi: %v\n", err)
+			fmt.Fprintln(stderr, err) // nvi rcv_read's message has no prefix
 			return 1
 		}
 	} else if len(openArgs) == 0 {
@@ -267,13 +369,12 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return 1
 	}
 
-	// nvi order: the -t tag is looked up first, then the -c/+cmd command runs
-	// (c_option), on the last line of the file. Either may quit the editor
-	// (e.g. -c wq). A tag error shows on the status line; the -c command's
-	// output and errors are shown before the first screen (the frontend's
-	// "Press Enter to continue"), or, in batch mode, on standard output.
-	if opts.Tag != "" {
-		eng.RunStartupEx("tag " + opts.Tag)
+	// Then the -c/+cmd command runs (c_option), on the last line of the
+	// file. It may quit the editor (e.g. -c wq). Its output and errors are
+	// shown before the first screen (the frontend's "Press Enter to
+	// continue"), or, in batch mode, on standard output.
+	if tagErr != nil {
+		eng.ShowError(tagErr.Error())
 	}
 	cmdOK := true
 	for _, cmd := range opts.Commands {

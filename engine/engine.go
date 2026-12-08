@@ -521,12 +521,6 @@ func (e *Engine) ClearQuit() { e.quit = false }
 // configuration), as if typed on the colon line without the leading ':'.
 func (e *Engine) RunEx(cmd string) error { return e.exExecute(cmd) }
 
-// RunStartupEx runs a command-line startup ex command (the -t tag lookup)
-// after the initial file is opened, reporting failure on the status line
-// rather than returning the error to the host. The -c/+cmd command has its
-// own entry point, RunStartupCmd.
-func (e *Engine) RunStartupEx(cmd string) { e.runColon(cmd) }
-
 // curView builds the read-only View over the editor state: a plain single-screen
 // view when unsplit, or a renderView enumerating every screen when split. All
 // Render calls and WithView use it.
