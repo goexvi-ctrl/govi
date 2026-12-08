@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 281 (D001-D281). D258-D281 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 282 (D001-D282). D258-D282 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -252,12 +252,12 @@ Notes on the reading:
 57. [D160](#D160) -- A map whose rhs has ^V<CR> (or a plain <CR>) is not executed -- `:map x :s/a/b/^V^M` leaves the command typed on the ex line; ex commands in maps are the main use of :map (only the interactively typed form was tested, not an .exrc)
 58. [D164](#D164) -- The character argument of r, m, ' and of operators goes through :map -- with `:map x dd`, `rx` replaces with "d" and `dx` deletes the line; bites anyone who maps a letter key
 59. [D254](#D254) -- Mapped keys are not discarded after a failed command -- after a failing search in a map the rest (say `dd`) still runs, on the wrong line; from nvi's source, not run
-60. [D114](#D114) -- `:n file ...` does not replace the argument list; `+cmd` is ignored -- acts as a plain `:next`; `:n *.c` is the classic way to load a new file list
+60. [FIXED] [D114](#D114) -- `:n file ...` does not replace the argument list; `+cmd` is ignored -- acts as a plain `:next`; `:n *.c` is the classic way to load a new file list
 61. [D010](#D010) -- U (undo line changes) -- after `dd`, `o...<Esc>`, `J`, `yyjp` the result of U differs, and the cursor after `xxxU`. Sub-case: `ccU` / `SU` is an nvi bug (keep govi)
 62. [D136](#D136) -- `:set` queries -- `:set sw` (a bare name) is an error instead of showing the value, several queries show only the last, `:set noXXX?` and `ic ?` fail; `:se ts` is old habit
 63. [D137](#D137) -- `:set` parsing: stops at the first error, backslash-blank in values, `ai!`, a range -- `set ai bogus sw=2` leaves sw unset and `tags=a\ b` is stored wrong; changes what an .exrc line does. Excluded: w300 / w1200 / w9600 ([OUT OF SCOPE])
-64. [D183](#D183) -- Errors in EXINIT / .exrc are silently ignored and the rest still runs -- nvi reports the error and drops the rest of the file; option state differs with no hint (not fixed by today's :so rewrite: per commit 224efcb only :so left the startup-file path)
-65. [D115](#D115) -- A directory as file argument or in `:e dir` is loaded as raw bytes -- garbage on screen instead of nvi's warning and an empty buffer; `vi somedir` by mistake is easy
+64. [FIXED] [D183](#D183) -- Errors in EXINIT / .exrc are silently ignored and the rest still runs -- nvi reports the error and drops the rest of the file; option state differs with no hint (not fixed by today's :so rewrite: per commit 224efcb only :so left the startup-file path)
+65. [FIXED] [D115](#D115) -- A directory as file argument or in `:e dir` is loaded as raw bytes -- garbage on screen instead of nvi's warning and an empty buffer; `vi somedir` by mistake is easy
 66. [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
 67. [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
 68. [D074](#D074) -- `:ka` (mark name attached to the command) is not accepted -- "The ka command is unknown" and the mark is not set, so a later `'a` fails; old ex habit, also used inside `:g`
@@ -275,9 +275,9 @@ Notes on the reading:
 80. [D124](#D124) -- `:tag!` / `:tagpop!` / ^] do not override a modified buffer -- "No write since last change" where nvi forces; the safe direction
 81. [D237](#D237) -- autowrite is not honored by ^T / :tagpop -- regression; govi refuses instead of writing and popping
 82. [D125](#D125) -- Tags: paths relative to the tags file, `:tagp` arguments, the stack after `:Ta`, unsorted files, line past EOF -- a tags file in another directory resolves against cwd and opens a nonexistent file. Excluded: the `:display t` format ([DISCUSS FIRST])
-83. [D123](#D123) -- A new screen from :Next / :Edit does not inherit the argument list -- `:args`, `:rew`, `:q` behave as if there were no list
-84. [D117](#D117) -- `:f` does not expand # or %, or check its arguments -- `:f #` names the buffer "#"; `:f a b` is accepted
-85. [D128](#D128) -- `:mkexrc` is not implemented -- "The mkexrc command is unknown"
+83. [FIXED] [D123](#D123) -- A new screen from :Next / :Edit does not inherit the argument list -- `:args`, `:rew`, `:q` behave as if there were no list
+84. [FIXED] [D117](#D117) -- `:f` does not expand # or %, or check its arguments -- `:f #` names the buffer "#"; `:f a b` is accepted
+85. [FIXED] [D128](#D128) -- `:mkexrc` is not implemented -- "The mkexrc command is unknown"
 86. [D229](#D229) -- [[:graph:]] matches a blank -- wrong `:s` and search results with that class; regression; small fix
 87. [D188](#D188) -- With nomagic, \[ \] are not bracket expressions -- "Pattern not found"; nomagic users only
 88. [D186](#D186) -- Search offsets: /pat/0, ++, blanks, out-of-range, `e` / `b` offsets -- line offsets land elsewhere, range errors are missing, and govi accepts vim-style `/pat/e` (an earlier decision supports removing it). Sub-case: a failing `;` chain moving the cursor is an nvi bug (keep govi)
@@ -307,7 +307,7 @@ Notes on the reading:
 112. [D101](#D101) -- `:a` / `:i` / `:c` from vi: no ex input screen; erase keys and <Esc> act as in vi -- the resulting text matches in normal use
 113. [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
 114. [D106](#D106) -- ^V^J inside a `:s` replacement splits the line -- nvi keeps the line whole
-115. [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
+115. [FIXED (e file)] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
 116. [D173](#D173) -- -c N / +N past the end of the file -- silently goes to the last line; nvi reports and does not move
 117. [D179](#D179) -- -t with file arguments, a second -t, `:tagpop` after -t -- the file arguments are dropped
 118. [D182](#D182) -- Command-line usage errors: exit code 2 (nvi: 1) and text -- matters to scripts that test the exit code
@@ -403,7 +403,7 @@ numbered list when the list is next renumbered.
 
 - [FIXED] level 3: [D259](#D259) -- a filter does not save the replaced lines into the default buffer -- `yy:%!cmd` then `p` puts the wrong text
 - [FIXED] level 4: [D258](#D258) -- `:w other` does not clear the modified flag, so `:n` / `:q` refuse where nvi allows them -- decided: follow nvi
-- level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
+- [FIXED] level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
 - [FIXED] level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
 - level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
 - level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
@@ -425,6 +425,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Fixed with a nesting limit (user decision)
 - level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
 - level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
+- level 4: [D282](#D282) -- in `-e -s` batch mode `:args`, `:f` and `:set ts?` print nothing -- nvi prints them
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -458,7 +459,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D281, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D282, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -2224,7 +2225,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D114"></a>
 
-### D114 -- :n file ... does not replace the argument list; +cmd is ignored
+### D114 -- :n file ... does not replace the argument list; +cmd is ignored [FIXED]
 - Kind: behavioral
 - Operation(s): `:n` / `:next` with file arguments
 - Fixture: `M`, `B`, `C` on disk; start `vi main.txt`, or args `M B C`
@@ -2233,11 +2234,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: treats the command as a plain `:next`. With a one-file list: "No more files to edit", staying on main.txt. From `M B C`: moves to b.txt, and `:args` still shows `"main.txt [b.txt] c.txt"`. `+cmd` is ignored.
 - Reproduced: 3/3
 - Notes: nvi `ex/ex_args.c ex_next` replaces argv via ex_buildargv when argc > 0.
+- Fixed (2026-12-07): `:n [+cmd] file ...` expands its names (%, #, globs), runs the modified check, then replaces the argument list and edits the first name; `+cmd` runs from the last line, placed as for `:e`. `:N file ...` opens the first name in a new screen with the names as its list. Not copied (nvi bug; the user may decide otherwise): nvi's ex_buildargv puts the first name in every slot, so `:N a.txt c.txt` gives the list "[a.txt] a.txt"; govi gives "[a.txt] c.txt". Per-file cursor memory (D041) still works. Tests: engine/arglist_test.go TestNextFileArgsReplaceList, TestNextFileArgsModified, TestNextPlusCmd, TestNextFileArgsCursorMemory, TestNewScreenNextFileArgs.
 - Found by: exfile "n / next -- file arguments ignored (arglist not replaced), +cmd ignored"
 
 <a id="D115"></a>
 
-### D115 -- A directory as :e argument or command-line file is loaded as raw bytes
+### D115 -- A directory as :e argument or command-line file is loaded as raw bytes [FIXED]
 - Kind: behavioral
 - Operation(s): `:e dir`; `vi dir`
 - Fixture: `M` plus a directory `sub/` ; modesearch directory `d/`
@@ -2245,6 +2247,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "Warning: sub is not a regular file." with "sub: unmodified, UNLOCKED: line 1" (an overlay with 2 files) and an empty buffer. `:w` -> "Error: d: Is a directory." `:r sub` -> "Only regular files and named pipes may be read".
 - govi: replaces the buffer with the directory's raw bytes ("sub: 1 lines, 128 characters"), and the screen shows garbage or blanks. `:w` -> "rename .../.govi-NNN .../d: file exists". `:r sub` -> "read /.../sub: is a directory" (cosmetic).
 - Reproduced: 3/3
+- Fixed (2026-12-07): a directory (file argument, `:e`, `:E`) is edited as an empty buffer with "Warning: d is not a regular file"; a write to it fails with "Error: d: Is a directory"; `:r` of a file that is not a regular file or FIFO fails with "Only regular files and named pipes may be read". nvi's "UNLOCKED" status text is not copied ([D193](#D193)). Test: engine/arglist_test.go TestDirectoryAsFile.
 - Found by: exfile "edit -- `:e directory` loads the raw directory bytes"; modesearch "directory given as the file argument"
 
 <a id="D116"></a>
@@ -2264,7 +2267,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D117"></a>
 
-### D117 -- :f does not expand # or %, and does not check its arguments
+### D117 -- :f does not expand # or %, and does not check its arguments [FIXED]
 - Kind: behavioral
 - Operation(s): `:f[ile]`
 - Fixture: start `M`, then `":e b.txt"`
@@ -2272,6 +2275,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: renames to the alternate file name ("main.txt: name changed, unmodified: line 1 of 2 [50%]."). `:1f`, `:f a b`, and `:f! zz` -> "Usage: f[ile] [name]."
 - govi: renames the buffer to the literal `"#"`. It accepts all the others (`:f a b` renames to `"a b"`).
 - Reproduced: 3/3
+- Fixed (2026-12-07): `:f` expands % / # / globs; an address, ! or two names give "Usage: f[ile] [name]"; every rename sets name-changed; naming a temporary buffer makes it an ordinary file. Tests: engine/arglist_test.go TestFileCommandArguments, TestFileCommandNamesTemporary.
 - Found by: exfile "file -- % and # not expanded; argument-count checks missing"
 
 <a id="D118"></a>
@@ -2341,7 +2345,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D123"></a>
 
-### D123 -- A new screen from :Next / :Edit does not inherit the argument list
+### D123 -- A new screen from :Next / :Edit does not inherit the argument list [FIXED]
 - Kind: behavioral
 - Operation(s): `:Next` `:Edit` + `:args` `:rew` `:q`
 - Fixture: args `M B C`
@@ -2349,6 +2353,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the new screen has the arg list (`:args` shows `"[b.txt]"`, and `:q` reports "2 more files to edit."); `:rew` rewinds.
 - govi: `:args` -> "No files"; `:rew` -> "No files to edit"; `:Next ^W :q` leaves a different screen.
 - Reproduced: 3/3
+- Fixed (2026-12-07): every new screen (`:E`, `:N`, `:P`, `:vs`) has the argument list [its file] (nvi ex_N_edit). `:args` with no list says "No file list to display", `:rew` says "No previous files to rewind", and `:args` shows names as given (with directories). Tests: engine/arglist_test.go TestNewScreenInheritsArgList, TestArgsAndRewindWithoutList, TestArgsShowsNamesAsGiven.
 - Found by: exfile "Next/Edit split -- file list not inherited by the new screen"
 
 <a id="D124"></a>
@@ -2414,7 +2419,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D128"></a>
 
-### D128 -- :mkexrc is not implemented in govi
+### D128 -- :mkexrc is not implemented in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `:mkexrc`
 - Fixture: `M`
@@ -2422,6 +2427,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: writes x.rc with `set` lines plus map/abbreviate lines ("New exrc file: x.rc"). An existing file without `!` -> "b.txt exists, not written; use ! to override". No argument or two arguments -> "Usage: mkexrc[!] file".
 - govi: "The mkexrc command is unknown".
 - Reproduced: 3/3
+- Fixed (2026-12-07): `:mkexrc[!] file` writes abbreviations, maps, input maps and every saveable option in nvi's order and format (ex_mkexrc, seq_save, opts_save); govi's GUI options and nvi's NOSAVE options are left out so nvi can read the file. Reading the file back needs the backslash-blank in `set paragraphs=...` ([D137](#D137)). Code: engine/mkexrc.go. Test: engine/arglist_test.go TestMkexrc.
 - Found by: exfile "mkexrc -- command missing"
 
 <a id="D129"></a>
@@ -3069,7 +3075,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D177"></a>
 
-### D177 -- Ex mode: :e file and :vi file switch to vi; Esc and s
+### D177 -- Ex mode: :e file and :vi file switch to vi; Esc and s [FIXED (e file)]
 - Kind: behavioral
 - Operation(s): ex-mode `e`, `vi`, `<Esc>`, `s`
 - Fixture: `a.txt`, `b.txt` ; `numbered 5`
@@ -3079,6 +3085,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: ex-mode `^D` is in [D081](#D081).
 - Note (2026-12-07, from the D174 and D113 fixes): in a batch `-e -s` script, after `e b.txt` (also `n`, `wn`) govi leaves ex mode, so later `.=` and `p` print nothing; nvi stays in ex mode and starts the new file on its last line. Whoever fixes this entry should give the file switch the D174 last-line rule. The `s` autoprint part is fixed by the D172 change.
+- Fixed (2026-12-07), `e file` (and any file switch) in ex mode: govi stays in ex mode, with the cursor on the last line as in nvi; this also fixes lost batch output after `:e`. Left: `vi file` from ex mode, <Esc>, `s`. Test: engine/arglist_test.go TestExModeFileSwitchStaysInEx.
 - Found by: modesearch "ex mode `:e file` / `vi file` / ^D"; normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode" (Notes)
 
 <a id="D178"></a>
@@ -3147,7 +3154,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D183"></a>
 
-### D183 -- Errors in startup scripts (EXINIT, ~/.exrc) are silently ignored
+### D183 -- Errors in startup scripts (EXINIT, ~/.exrc) are silently ignored [FIXED]
 - Kind: behavioral
 - Operation(s): EXINIT, `$HOME/.exrc`
 - Fixture: options' fixture; HOME = the test dir
@@ -3156,6 +3163,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no message; continues, applying the remaining rc lines (`set ai` takes effect).
 - Reproduced: 3/3
 - Notes: EXINIT/NEXINIT precedence, `|`- and newline-separated EXINIT, ~/.exrc vs ~/.nexrc, "EXINIT set => HOME rc skipped", and `set exrc` all match.
+- Fixed (2026-12-07): the first failing command ends its startup source; the error ("EXINIT, 1: ..." / "<path>, N: ...", plus "Ex command failed: pending commands discarded" when commands remain) is shown before the first screen with "Press Enter to continue". Before a file is read in, commands that need a file, and addresses, fail as in nvi. Left: `:set` accepts a trailing ^M (CRLF .exrc), the D137 area; the GUI does not show these startup messages. Tests: engine/arglist_test.go TestStartupScriptStopsAtError, TestStartupScriptNoFileYet.
 - Found by: options "startup scripts -- errors silently ignored"
 
 <a id="D184"></a>
@@ -4292,7 +4300,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D260"></a>
 
-### D260 -- -c on a file that does not exist
+### D260 -- -c on a file that does not exist [FIXED]
 - Kind: behavioral
 - Operation(s): `-c cmd`, `+cmd`
 - Fixture: a missing file name, then another file in the argument list
@@ -4300,6 +4308,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the command is kept for the next file that is loaded.
 - govi: runs it on the empty buffer and reports an error.
 - Reproduced: D174 fix agent
+- Fixed (2026-12-07): -c / +cmd on a new first file, or with no file at all, waits for the next existing file that is loaded (common/exf.c file_cinit, !FR_NEWFILE); so `vi -c 'q!'` with no file stays in the editor, as in nvi. Not copied (nvi bug; the user may decide otherwise): nvi runs the held command when that file comes from `:e` but loses it when it comes from `:n` (only the cursor moves to the last line); govi runs it either way. Tests: engine/arglist_test.go TestStartupCmdWaitsForExistingFile; cmd/govi TestRun_commandCanQuit now passes an existing file.
 - Found by: D174 fix agent
 
 <a id="D261"></a>
@@ -4569,6 +4578,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: misc fix agent (goterm)
 - Notes: the NUL case looks like an nvi bug; do not copy it. Not nvi-bug reviewed.
 - Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
+
+<a id="D282"></a>
+
+### D282 -- Batch mode: :args, :f and :set queries print nothing
+- Kind: behavioral
+- Operation(s): `:args` `:f` `:set opt?` in `-e -s` batch mode
+- Fixture: any file
+- Keys: batch `args`, `f`, `set ts?`
+- nvi: prints `[f]`, `f: unmodified: line 2 of 2 [100%]` and `tabstop=8` (on stdout).
+- govi: prints nothing for these commands.
+- Reproduced: files fix agent and main session (batch, 2-line file)
+- Notes: not nvi-bug reviewed.
+- Found by: D114/D123/D117/D115/D183/D128/D260 fix agent
 
 ## Excluded / not counted
 
