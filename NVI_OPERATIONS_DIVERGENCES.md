@@ -254,8 +254,8 @@ Notes on the reading:
 59. [D254](#D254) -- Mapped keys are not discarded after a failed command -- after a failing search in a map the rest (say `dd`) still runs, on the wrong line; from nvi's source, not run
 60. [FIXED] [D114](#D114) -- `:n file ...` does not replace the argument list; `+cmd` is ignored -- acts as a plain `:next`; `:n *.c` is the classic way to load a new file list
 61. [D010](#D010) -- U (undo line changes) -- after `dd`, `o...<Esc>`, `J`, `yyjp` the result of U differs, and the cursor after `xxxU`. Sub-case: `ccU` / `SU` is an nvi bug (keep govi)
-62. [D136](#D136) -- `:set` queries -- `:set sw` (a bare name) is an error instead of showing the value, several queries show only the last, `:set noXXX?` and `ic ?` fail; `:se ts` is old habit
-63. [D137](#D137) -- `:set` parsing: stops at the first error, backslash-blank in values, `ai!`, a range -- `set ai bogus sw=2` leaves sw unset and `tags=a\ b` is stored wrong; changes what an .exrc line does. Excluded: w300 / w1200 / w9600 ([OUT OF SCOPE])
+62. [FIXED] [D136](#D136) -- `:set` queries -- `:set sw` (a bare name) is an error instead of showing the value, several queries show only the last, `:set noXXX?` and `ic ?` fail; `:se ts` is old habit
+63. [FIXED] [D137](#D137) -- `:set` parsing: stops at the first error, backslash-blank in values, `ai!`, a range -- `set ai bogus sw=2` leaves sw unset and `tags=a\ b` is stored wrong; changes what an .exrc line does. Excluded: w300 / w1200 / w9600 ([OUT OF SCOPE])
 64. [FIXED] [D183](#D183) -- Errors in EXINIT / .exrc are silently ignored and the rest still runs -- nvi reports the error and drops the rest of the file; option state differs with no hint (not fixed by today's :so rewrite: per commit 224efcb only :so left the startup-file path)
 65. [FIXED] [D115](#D115) -- A directory as file argument or in `:e dir` is loaded as raw bytes -- garbage on screen instead of nvi's warning and an empty buffer; `vi somedir` by mistake is easy
 66. [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
@@ -270,7 +270,7 @@ Notes on the reading:
 75. [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
-78. [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
+78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
 79. [D158](#D158) + [D169](#D169) + [D165](#D165) -- `:map` and `:ab` listings, and the map / unmap / abbreviate error messages, are missing -- `:map` and `:ab` print nothing; bad definitions fail silently
 80. [D124](#D124) -- `:tag!` / `:tagpop!` / ^] do not override a modified buffer -- "No write since last change" where nvi forces; the safe direction
 81. [D237](#D237) -- autowrite is not honored by ^T / :tagpop -- regression; govi refuses instead of writing and popping
@@ -328,12 +328,12 @@ Notes on the reading:
 133. [D053](#D053) -- 0^D and ^^D in a counted insert; cursor after ^^D -- the repeated lines differ
 134. [D224](#D224) -- ^T in Replace mode inserts the indent instead of overwriting -- rare
 135. [D054](#D054) -- showmatch with a counted insert: final cursor -- two columns off
-136. [D147](#D147) -- ttywerase and altwerase both set -- nvi: the last one set wins
-137. [D148](#D148) -- beautify does not strip control characters -- the option has no effect on vi input
-138. [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
+136. [FIXED] [D147](#D147) -- ttywerase and altwerase both set -- nvi: the last one set wins
+137. [FIXED] [D148](#D148) -- beautify does not strip control characters -- the option has no effect on vi input
+138. [FIXED (noprint)] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
 139. [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
-140. [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
-141. [D242](#D242) -- The directory option is not implemented -- temp files ignore it
+140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
+141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
 142. [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
 143. [D156](#D156) -- filec: file-name completion display on the ex line -- unverified (1/1)
 144. [D154](#D154) -- shell: $0 of the shell that runs :! commands -- "/bin/sh" where nvi gives "sh"
@@ -2427,7 +2427,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: writes x.rc with `set` lines plus map/abbreviate lines ("New exrc file: x.rc"). An existing file without `!` -> "b.txt exists, not written; use ! to override". No argument or two arguments -> "Usage: mkexrc[!] file".
 - govi: "The mkexrc command is unknown".
 - Reproduced: 3/3
-- Fixed (2026-12-07): `:mkexrc[!] file` writes abbreviations, maps, input maps and every saveable option in nvi's order and format (ex_mkexrc, seq_save, opts_save); govi's GUI options and nvi's NOSAVE options are left out so nvi can read the file. Reading the file back needs the backslash-blank in `set paragraphs=...` ([D137](#D137)). Code: engine/mkexrc.go. Test: engine/arglist_test.go TestMkexrc.
+- Fixed (2026-12-07): `:mkexrc[!] file` writes abbreviations, maps, input maps and every saveable option in nvi's order and format (ex_mkexrc, seq_save, opts_save); govi's GUI options and nvi's NOSAVE options are left out so nvi can read the file. Code: engine/mkexrc.go. Test: engine/arglist_test.go TestMkexrc.
+- Fixed (2026-12-07), reading back: `:set` now takes the backslash-blank ([D137](#D137)), and `set nosecure` is left out of the file. Not copied (nvi bug): nvi writes `set nosecure`, which its own :set refuses ("the secure option may not be turned off"), so sourcing nvi's :mkexrc file stops at that line and discards the rest; govi's file reads back whole. Test: engine/arglist_test.go TestMkexrc sources the whole file.
 - Found by: exfile "mkexrc -- command missing"
 
 <a id="D129"></a>
@@ -2539,7 +2540,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D136"></a>
 
-### D136 -- :set queries: several queries at once, noXXX?, a bare non-boolean name, "ic ?"
+### D136 -- :set queries: several queries at once, noXXX?, a bare non-boolean name, "ic ?" [FIXED]
 - Kind: behavioral
 - Operation(s): `:set opt?` forms
 - Fixture: any
@@ -2547,11 +2548,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: shows every queried value on one status line, in option order, in 16-col columns (`"noautoindent    shiftwidth=8    tabstop=8"`). `noXXX?` queries XXX. A bare non-boolean name displays its value (`"shiftwidth=8"`, `tags="tags"`, `"wraplen=0"`). `"ts?sw?"` shows `tabstop=8`. `"ic ?"` shows `noignorecase`/`ignorecase`. `paragraphs? sections?` opens a two-line overlay with "Press any key".
 - govi: shows only the last query (`"tabstop=8"`). `:set nowrapscan?` -> "set: no nowrapscan option: 'set all' gives all option values". A bare name -> "set: shiftwidth is not a boolean option". `"ts?sw?"` -> error. `"ic ?"` -> "set: : ambiguous". `paragraphs? sections?` prints both on one line.
 - Reproduced: 3/3
+- Fixed (2026-12-07): `:set` is a port of nvi's opts_set / opts_dump (common/options.c): queries are collected and shown together, in option order and nvi's column layout; a bare non-boolean name and `noXXX?` are queries; `?` may be a separate word; the list is command output, so it also appears in ex mode and in -s batch. Tests: engine/setopts_test.go TestSetQueries, TestSetQueryExOutput.
 - Found by: exfile "set -- syntax differences"; options "multiple queries / query forms" and Cosmetic (`:set sw` bare); normmisc ":set with \" ?\""; insmap ":set wraplen (query without = or ?)"; motion "{ } [[ ]]" (paragraphs?/sections? display)
 
 <a id="D137"></a>
 
-### D137 -- :set parsing: continuing after an error, backslash escapes, ! suffixes, a range [OUT OF SCOPE (w300/w1200/w9600)]
+### D137 -- :set parsing: continuing after an error, backslash escapes, ! suffixes, a range [OUT OF SCOPE (w300/w1200/w9600)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:set` argument parsing
 - Fixture: any
@@ -2561,22 +2563,24 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided -- out of scope -- do not implement without asking:** Baud-rate window sizing is out of scope; accepting the names silently, as nvi does, does not conflict. Decided by: unclear. Source: historical/parity-new.md; docs/parity.md.
 - Note (2026-12-07): the first key (continuing after an error) is fixed by the D145 change; TestSetContinuesAfterError covers it, but the key itself was not re-run against nvi.
+- Fixed (2026-12-07), except the [OUT OF SCOPE] w300 / w1200 / w9600: words are split as nvi's argv_exp3 after ex.c's backslash rewrite (`tags=a\ b` is "a b"); there is no `name!` toggle and no `:set!` ("no ai! option", "no ! option"); `:1set`, `:set =`, `:set ts =4` give the usage line; every bad word is reported and the others still apply; a <CR> is part of a word. Not copied (nvi bug): nvi reads `\\` as a literal ^V, so it cannot read back a backslash from its own :mkexrc; govi reads one backslash. Left: a CRLF .exrc or :so file is still accepted, because the startup reader strips the CR from every line. Tests: engine/setopts_test.go TestSetBackslashQuotes, TestSetBangAndAddress, TestSetSeveralErrors, TestSetReadsMkexrcLines, TestSetCarriageReturnIsNotBlank.
 - Found by: exfile "set -- syntax differences"; options "set parsing -- escapes and odd tokens"
 
 <a id="D138"></a>
 
-### D138 -- Option names: govi does prefix matching with "ambiguous" errors and resolves some names to the wrong option
+### D138 -- Option names: govi does prefix matching with "ambiguous" errors and resolves some names to the wrong option [FIXED]
 - Kind: behavioral
 - Operation(s): `:set` name lookup
 - Fixture: any
 - Keys -> nvi | govi: `":set ex?"` -> `noexrc` | "set: ex: ambiguous" ; `":set li?"` -> `lines=24` | ambiguous ; `":set tag?"` -> `tags="tags"` | ambiguous ; `":set wi?"` -> `window=23` | ambiguous ; `":set tty?"` / `":set ttytype?"` -> `term="goterm"` | `nottywerase` (wrong option) / no such option ; `":set to?"` -> timeout | `notildeop` (wrong option) ; `":set fe?"` / `":set ie?"` -> empty | `fileencoding="UTF-8"` ; `":set auto?"` -> no such option | ambiguous
 - Reproduced: 3/3
 - Notes: these abbreviations match: ai ap aw bf co ed eb ic opt para ro scr sect sh sm smd slow ts tl w wm wl ws wa re nu.
+- Fixed (2026-12-07): names are looked up as nvi's opts_search does: its abbreviation list, then full names, then a unique prefix; an ambiguous prefix is just "no such option"; `to` is timeout. Left: `fe?` / `ie?` print nothing in the oracle only because it is built without USE_WIDECHAR; govi keeps showing them, as a wide-character nvi does. Test: engine/setopts_test.go TestSetOptionNames.
 - Found by: options "abbreviation / name matching -- govi does prefix matching with \"ambiguous\" errors; nvi does not"
 
 <a id="D139"></a>
 
-### D139 -- Option values nvi rejects are stored silently by govi [OUT OF SCOPE (lisp, sourceany, modeline, msgcat)]
+### D139 -- Option values nvi rejects are stored silently by govi [OUT OF SCOPE (lisp, sourceany, modeline, msgcat)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:set opt=value` validation
 - Fixture: any
@@ -2586,11 +2590,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): `":set sourceany\r"`: nvi "set: the sourceany option may never be turned on." and it stays off; govi stores it (`:set sourceany?` -> `sourceany`). `":set msgcat=/nonexist\r"`: nvi "Error: /nonexist: record not found."; govi silent (pnew, 3/3).
 - **Decided -- out of scope -- do not implement without asking:** The features behind `lisp`, `modeline`, `sourceany` ("security hazard; will never be implemented") and message catalogs are out of scope. Copying nvi's refusal/error messages for them does not conflict and was never decided either way -- ask. Decided by: unclear. Source: commit b571974; historical/parity-new.md; docs/parity.md.
+- Fixed (2026-12-07), with nvi's messages and the old value kept: numbers must start with a digit (`-1`, `+4`, `0x10` refused) and overflow is refused; `sidescroll=0`; columns 20-500 and lines 1-500; paragraphs / sections of odd length. Left, needs a decision: `term=foo` (nvi ends the session; govi stores the value). lisp, sourceany, modeline, msgcat stay [OUT OF SCOPE] (nvi: "The lisp option is not implemented" but sets it; sourceany / modeline "may never be turned on"). Test: engine/setopts_test.go TestSetRejectedValues.
 - Found by: options "option value validation -- govi accepts values nvi rejects (silently)"; exfile "set -- syntax differences" (`sw=-1`, `lisp`)
 
 <a id="D140"></a>
 
-### D140 -- The print / noprint string options
+### D140 -- The print / noprint string options [FIXED (noprint)]
 - Kind: behavioral
 - Operation(s): `:set print=` `:set noprint=`
 - Fixture: any
@@ -2598,6 +2603,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `print` and `noprint` are string options; `noprint=b` makes `b` display as `\x62` in the text.
 - govi: `print=` is stored with no display effect. `noprint` -> "no noprint option".
 - Reproduced: 3/3
+- Fixed (2026-12-07) for noprint: it is an option, and its characters show as \xNN (\ooo with octal) on the screen and in :p / :l / :#. Left: `print` is stored but has no display effect (nvi sends the raw character to the terminal; needs a decision); noprint is not applied to messages or the colon line. Test: engine/setopts_test.go TestSetNoprintDisplay.
 - Found by: options "set parsing -- escapes and odd tokens"
 
 <a id="D141"></a>
@@ -2613,6 +2619,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: options classed this as behavioral (display contents); exfile and modesearch classed it as cosmetic.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): the `filec` default of `<Tab>` in govi (completion on out of the box) is intentional. Completion itself matches when both editors set the same character. The other listing differences were not part of that decision.
 - **Decided -- keep govi's behavior:** `filec` defaults to `<Tab>` in govi. The other listing differences were not part of the decision; the `w300`/`w1200`/`w9600`, `modeline` and `sourceany` lines are out of scope as options (see the bullets in D137/D139). Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted; qa/CEDIT.md P12b; qa/REPORT.md set-all.
+- Note (2026-12-07): `:set` with no arguments now matches nvi (values from the environment and the screen size count as defaults; term is always listed; nvi's opts_dump layout). `:set all` still differs in the decided items: govi-only options, fileencoding / inputencoding, modeline, filec ([KEEP]), paging. Test: engine/setopts_test.go TestSetChangedUsesEnvDefaults.
 - Found by: exfile "set -- syntax differences" and "set all -- layout and content"; options ":set listing (`:set`, `:set all`) -- contents differ"; modesearch "-l and :set (no args) listing of changed options"
 
 <a id="D142"></a>
@@ -2681,7 +2688,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D147"></a>
 
-### D147 -- ttywerase and altwerase both set
+### D147 -- ttywerase and altwerase both set [FIXED]
 - Kind: behavioral
 - Operation(s): `^W` with `ttywerase` + `altwerase`
 - Fixture: options' own fixture ; `F`
@@ -2690,11 +2697,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"alpha beta gamma x"` ; `"alpha beta gamma"` (the whole `foo.bar` erased)
 - Reproduced: 3/3
 - Notes: ttywerase alone, altwerase alone, and the defaults match.
+- Fixed (2026-12-07): setting altwerase clears ttywerase and the other way round (common/options_f.c). Test: engine/setopts_test.go TestSetWeraseLastWins.
 - Found by: options "ttywerase+altwerase both set"; insmap "^W with both ttywerase and altwerase"
 
 <a id="D148"></a>
 
-### D148 -- beautify does not strip control characters in vi input
+### D148 -- beautify does not strip control characters in vi input [FIXED]
 - Kind: behavioral
 - Operation(s): `beautify`
 - Fixture: `["x"]`
@@ -2703,6 +2711,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"xa^Ab^Bc"`
 - Reproduced: 3/3
 - Notes: `^V`-quoted characters, ^L, ^_, and ESC match. `bf` in `:a` input was not comparable.
+- Fixed (2026-12-07): with beautify, unquoted control characters other than tab and form feed are dropped from vi input with a bell (a message with verbose); ^V-quoted ones still go in. Not copied (looks like an nvi bug): nvi's `.` of an insert holding a control character with beautify set inserts nothing and leaves the cursor past the end of the line; govi just drops the character. Test: engine/setopts_test.go TestBeautifyDropsControls.
 - Found by: options "beautify -- control chars not stripped in vi input"
 
 <a id="D149"></a>
@@ -3530,6 +3539,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "set: no such option: 'set all' gives all option values." ; "set: sw option isn't a boolean." ; "set: [no]ai option doesn't take a value." ; "set: the ts option may never be set to 0." ; "sw option: abc is an illegal number." ; `:set no` -> `noprint=""` ; `:set =` / `:set ts =4` -> usage line ; `:set ts& ts?` appends the next query to the error line.
 - govi: "set: no nosuch option: ..." ; "set: shiftwidth is not a boolean option" ; "set: autoindent is not a settable-value option" (`nonumber=1`: "no nonumber option") ; "set: tabstop: may not be zero" ; `shiftwidth: illegal value "abc"` ; `:set no` / `:set =` -> "set: : ambiguous".
 - Reproduced: 3/3
+- Note (2026-12-07): the :set error texts are nvi's since the options port (D137 / D139); the trailing "." of nvi's vi-mode messages is not copied.
 - Found by: exfile "set error texts -- cosmetic"; options Cosmetic
 
 <a id="D211"></a>
@@ -4024,7 +4034,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D242"></a>
 
-### D242 -- The directory option is not implemented
+### D242 -- The directory option is not implemented [FIXED]
 - Kind: behavioral
 - Operation(s): `directory`
 - Fixture: default ; `EXINIT='set nolock directory=<dir>/nope'` (missing) and `directory=<dir>/tmpd` (exists)
@@ -4033,6 +4043,7 @@ additions and 11 corrections (listed at the end of this section).
 - govi: ignores the option (temp files stay under $TMPDIR); `:e` works.
 - Reproduced: 2/2 (each case)
 - Earlier status: docs/parity.md lists `directory` as inert.
+- Fixed (2026-12-07): the temp file for a session with no file is made in `directory`, and editing a file that does not exist fails as in nvi when no temp file can be made there ("Error: Unable to create temporary file: ...", "No directory edit option specified"); the default is $TMPDIR as it is. Left: GoVi.app's launcher still makes its temp in $TMPDIR. Test: engine/setopts_test.go TestDirectoryOption.
 - Found by: parity: docs/parity.md `directory` row
 
 <a id="D243"></a>
@@ -4590,6 +4601,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints nothing for these commands.
 - Reproduced: files fix agent and main session (batch, 2-line file)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-07) for `:set ts?` (the options port prints queries as command output). Left: `:args` and `:f`.
 - Found by: D114/D123/D117/D115/D183/D128/D260 fix agent
 
 ## Excluded / not counted
