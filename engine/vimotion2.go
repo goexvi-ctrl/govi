@@ -120,6 +120,15 @@ func (s *screen) isBlankLine(lno int64) bool {
 	return vcsLineEmpty(s.lineView(lno))
 }
 
+// isFormFeedLine reports whether a line starts with a form feed (^L), which
+// nvi's { and } treat as a paragraph boundary while in text, whatever the
+// paragraphs option holds (vi/v_paragraph.c INTEXT_CHECK). Such a line counts
+// as one transition but does not switch the scan to blank lines.
+func (s *screen) isFormFeedLine(lno int64) bool {
+	ln := s.lineView(lno)
+	return len(ln) > 0 && ln[0] == '\f'
+}
+
 // paraNonblank is nvi's nonblank() (common/util.c): the first non-blank
 // column, or the last column of a line holding only blanks.
 func (s *screen) paraNonblank(lno int64) int {
@@ -158,12 +167,19 @@ func (e *Engine) paragraphFwd(count int) (motion, bool) {
 	}
 	for lno := cur.Line + 1; lno <= last; lno++ {
 		blank := s.isBlankLine(lno)
-		if inText != blank {
-			continue // no transition
-		}
-		inText = !blank
-		if cnt--; cnt > 0 {
-			continue
+		if inText && !blank && s.isFormFeedLine(lno) {
+			// A ^L line counts as a transition but stays text.
+			if cnt--; cnt > 0 {
+				continue
+			}
+		} else {
+			if inText != blank {
+				continue // no transition
+			}
+			inText = !blank
+			if cnt--; cnt > 0 {
+				continue
+			}
 		}
 		if !isOp {
 			return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
@@ -211,6 +227,13 @@ func (e *Engine) paragraphBack(count int) (motion, bool) {
 	}
 	for lno := cur.Line - 1; lno >= 1; lno-- {
 		blank := s.isBlankLine(lno)
+		if inText && !blank && s.isFormFeedLine(lno) {
+			// A ^L line counts as a transition but stays text.
+			if cnt--; cnt == 0 {
+				return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
+			}
+			continue
+		}
 		if inText != blank {
 			continue // no transition
 		}

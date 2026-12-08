@@ -103,12 +103,18 @@ func ComposeSel(v engine.View, rows, cols int, sel *Selection) Grid {
 		// This mirrors the terminal frontend's paintScreen so a GUI split renders
 		// identically. The buffer selection is in the active screen's coordinates,
 		// so it is applied only to the active pane.
+		// A pane gets a divider only when another pane follows it inside
+		// the layout, which ":set columns=N" can make narrower than the grid.
+		layoutW := 0
+		for _, sv := range v.Screens() {
+			layoutW = max(layoutW, sv.Coff()+sv.Cols())
+		}
 		for _, sv := range v.Screens() {
 			var paneSel *Selection
 			if sv.Active() {
 				paneSel = sel
 			}
-			g.composeScreen(sv, cols, paneSel)
+			g.composeScreen(sv, min(cols, layoutW), paneSel)
 		}
 	} else {
 		g.composeEditor(v, sel)

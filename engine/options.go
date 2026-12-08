@@ -613,6 +613,13 @@ func (e *Engine) afterOptSet(d *optDef) {
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
 	case "tabstop", "list", "number", "shiftwidth", "foreground", "background", "ruler", "showmode":
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
+	case "lines", "columns":
+		// nvi cl_optchange: a new lines or columns value restarts the
+		// screen at that size (vi/vi.c v_init sizes it from O_LINES and
+		// O_COLUMNS). Before the first Resize there is no screen yet.
+		if e.termH > 0 {
+			e.resizeToOptions()
+		}
 	case "window":
 		// nvi f_window clamps to the text rows, then the vi map (and hence
 		// ^F/^B paging) uses the new size immediately, growing like a z[count]
@@ -628,6 +635,24 @@ func (e *Engine) afterOptSet(d *optDef) {
 		s.minMapRows = s.mapRows
 		s.scrollToCursor()
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
+	}
+}
+
+// resizeToOptions lays the screen out at the size the lines and columns
+// options give, as if the terminal had that size; rows past it stay blank.
+// The options keep the values set (lines=1 still shows one text row and the
+// status line), and their defaults stay the terminal's, so :set lists them as
+// changed. The next real terminal resize sets them back.
+func (e *Engine) resizeToOptions() {
+	o := e.scr.opts
+	lines, cols := o.i["lines"], o.i["columns"]
+	dl, dc := o.di["lines"], o.di["columns"]
+	e.Resize(max(lines-1, 1), cols)
+	// nvi f_lines: the ^D / ^U size becomes (lines - 1) / 2.
+	e.scr.defScroll = max((lines-1)/2, 1)
+	for _, s := range e.screens {
+		s.opts.i["lines"], s.opts.i["columns"] = lines, cols
+		s.opts.di["lines"], s.opts.di["columns"] = dl, dc
 	}
 }
 

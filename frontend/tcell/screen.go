@@ -511,15 +511,24 @@ func (f *Frontend) paintNow(v engine.View) {
 	}
 
 	split := v.Split()
+	// The screens' right and bottom edges: inside the terminal after
+	// ":set columns=N" or "lines=N" (nvi then lays the screen out at that
+	// size, and the rest of the terminal stays blank).
+	layoutW, layoutH := 1, 1
 	for _, sv := range v.Screens() {
-		f.paintScreen(sv, split, w)
+		layoutW = max(layoutW, sv.Coff()+sv.Cols())
+		layoutH = max(layoutH, sv.Roff()+sv.Rows()+1)
+	}
+	layoutW, layoutH = min(w, layoutW), min(h, layoutH)
+	for _, sv := range v.Screens() {
+		f.paintScreen(sv, split, layoutW)
 	}
 
 	// An ex-output overlay (e.g. :p, :set all) is drawn over the bottom of the
 	// buffer: a "+=+=" divider, the output lines, and a continue prompt on the
 	// last row -- the buffer stays visible above (nvi vs_msg).
 	if out := v.PendingOutput(); out != nil {
-		f.renderOutput(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput(), w, h)
+		f.renderOutput(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput(), layoutW, layoutH)
 	}
 	f.present()
 }
@@ -540,7 +549,8 @@ func (f *Frontend) present() {
 
 // paintScreen draws one screen (split pane): its text band [roff, roff+rows),
 // its status/colon/message line at roff+rows, and the cursor when it is the
-// active pane. split selects the reverse-video status divider.
+// active pane. split selects the reverse-video status divider. termW is the
+// right edge of the screen layout; a pane ending before it gets a divider.
 func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	roff := sv.Roff()
 	coff := sv.Coff()

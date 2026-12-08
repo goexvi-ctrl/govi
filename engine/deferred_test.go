@@ -10,7 +10,9 @@ func TestIncrement(t *testing.T) {
 	viCase(t, "increment", "x = 41;\n", "f4#+", "x = 42;")
 	viCase(t, "decrement", "n = 100\n", "f1#-", "n = 99")
 	viCase(t, "increment-count", "v 5\n", "f53#+", "v 8")
-	viCase(t, "increment-negative", "t -3\n", "f3#+", "t -2")
+	// The number starts at the cursor: the - before it is not part of it.
+	viCase(t, "increment-negative", "t -3\n", "f3#+", "t -4")
+	viCase(t, "increment-negative-on-sign", "t -3\n", "f-#+", "t -2")
 }
 
 func TestTildeop(t *testing.T) {

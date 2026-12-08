@@ -344,3 +344,30 @@ func newTestEngine(t *testing.T, fe engine.Frontend) *engine.Engine {
 	}
 	return eng
 }
+
+// TestSetLinesColumnsResizes covers D142: ":set lines=N columns=M" lays the
+// screen out at that size, as nvi restarts its screen from O_LINES and
+// O_COLUMNS (cl_optchange); the rest of the terminal stays blank and a single
+// screen gets no split divider.
+func TestSetLinesColumnsResizes(t *testing.T) {
+	eng, sim := setup(t, strings.Repeat("0123456789", 6)+"\nb\nc\nd\ne\nf\ng\nh\n", 60, 12)
+	for _, r := range ":set li=6 co=40\r" {
+		eng.Input(engine.KeyEvent{Rune: r})
+	}
+	rows := rowsOf(t, sim)
+	want := []string{
+		"0123456789012345678901234567890123456789",
+		"01234567890123456789",
+		"b", "c", "d",
+	}
+	for i, w := range want {
+		if rows[i] != w {
+			t.Errorf("row %d = %q, want %q", i, rows[i], w)
+		}
+	}
+	for i := 6; i < 12; i++ {
+		if rows[i] != "" {
+			t.Errorf("row %d = %q, want blank", i, rows[i])
+		}
+	}
+}

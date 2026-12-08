@@ -165,9 +165,24 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		// On a line with no nonblank, nvi's ^ stops on the last blank.
 		return motion{to: Pos{Line: cur.Line, Col: s.nviNonblank(cur.Line)}}, true
 	case '|':
-		col := count - 1
-		if col < 0 {
-			col = 0
+		// nvi vi/v_left.c v_ncol: the count is a screen column (vs_colpos),
+		// so a column inside a tab lands on the tab. As an operator target
+		// | fails when the cursor would not move: with a count, "No cursor
+		// movement made" (v_nomove); without one, from column 0, "Already
+		// in the first column" (v_sol).
+		col := 0
+		if count > 1 {
+			col = s.colAtDisplay(cur.Line, count-1)
+		}
+		if e.vi.op != 0 && col == cur.Col {
+			if s.opts.Bool("verbose") {
+				if count > 1 {
+					s.msg, s.msgKind = "No cursor movement made", MsgError
+				} else {
+					s.msg, s.msgKind = "Already in the first column", MsgError
+				}
+			}
+			return motion{}, false
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case '$':

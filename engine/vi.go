@@ -377,6 +377,19 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		return
 	}
 
+	// A buffer before a command that takes none goes to usage, and the
+	// command does not run (nvi vi/vi.c v_cmd, "Illegal buffer": no V_OBUF
+	// in the command's vikeys[] flags). ~ takes no buffer, also as the
+	// tildeop operator (tmotion).
+	if r == '~' && m.reg != 0 && m.op == 0 {
+		if s.opts.Bool("tildeop") {
+			m.rejectCount(e, opUsage('~'))
+		} else {
+			m.rejectCount(e, "[count]~")
+		}
+		return
+	}
+
 	// A buffer named after the operator, before its motion, fails the whole
 	// command; the keys after the '"' are new commands (nvi vi/vi.c
 	// v_key_parse: VIM_COMBUF when reading a motion).

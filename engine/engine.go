@@ -1001,6 +1001,10 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		// leading colons are stripped before blanks are: ": :2d" is an
 		// unknown command and ": \"x" is not a comment (nvi ex.c ex_cmd).
 		e.runColon(":" + line)
+		// The ex command's cursor is final, and its column becomes the
+		// sticky column (nvi vi/v_ex.c v_ex_done sets VM_RCM_SET).
+		e.scr.desiredCol = e.scr.displayCursorColOf(e.scr.cursor.Line, e.scr.cursor.Col)
+		e.scr.desiredEOL = false
 		if !e.mappedKeysWaiting() {
 			e.settleUndo() // the vi loop after the ':' command (nvi vi/vi.c)
 		}
