@@ -144,7 +144,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 270 (D001-D270). D258-D270 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 272 (D001-D272). D258-D272 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -197,9 +197,9 @@ Notes on the reading:
 9. [FIXED] [D045](#D045) -- autoindent: the indent stays on a line that is left empty -- `o<Esc>`, `<CR><CR>`, `S<Esc>` under `ai` leave a tab where nvi leaves an empty line; puts trailing whitespace into files all day for anyone with `set ai`, and the cursor column differs
 10. [FIXED] [D059](#D059) -- { } do not stop at whitespace-only lines -- `}` runs on to the next truly empty line or the end of the file, and `d}` / `y}` / `!}` take everything up to it; `}` is daily and such lines are common (D045 makes more of them)
 11. [FIXED] [D042](#D042) + [D047](#D047) + [D048](#D048) -- Insert-mode erase limits: <BS> eats text from before the insert and joins lines; ^W / ^U do not cross a typed line break; R-mode ^W / ^U / <BS> do not restore -- nvi never erases past the insert start and restores overwritten text; holding <BS> in govi destroys existing text; <BS> is the most used insert key
-12. [D222](#D222) -- ^C in insert mode inserts a literal ^C -- nvi ends the insert like <Esc>; in govi the ^C and the commands typed after it go into the text; constant for users who leave insert mode with ^C, never seen by others (the ^S / ^Q sub-case is tty behavior, low value)
+12. [FIXED] [D222](#D222) -- ^C in insert mode inserts a literal ^C -- nvi ends the insert like <Esc>; in govi the ^C and the commands typed after it go into the text; constant for users who leave insert mode with ^C, never seen by others (the ^S / ^Q sub-case is tty behavior, low value)
 13. [FIXED] [D011](#D011) + [D012](#D012) -- `.` and counts: a new count is not kept for later dots, and it multiplies the motion count instead of replacing it -- `x3..` and `d2j3.` act on the wrong amount, and `c2wX<Esc>.` over-deletes even with no count on the dot; dot is daily, counted dots weekly
-14. [D044](#D044) + [D043](#D043) -- Counted inserts: `3o<Esc>` opens one line, multi-line text is inserted once, erased text is replayed -- `3o<Esc>` (open N blank lines) and `2oab<CR>cd<Esc>` give fewer lines than nvi; `3ix<BS>y<Esc>` repeats the keys instead of the final text; common idiom
+14. [FIXED] [D044](#D044) + [D043](#D043) -- Counted inserts: `3o<Esc>` opens one line, multi-line text is inserted once, erased text is replayed -- `3o<Esc>` (open N blank lines) and `2oab<CR>cd<Esc>` give fewer lines than nvi; `3ix<BS>y<Esc>` repeats the keys instead of the final text; common idiom
 15. [FIXED] [D078](#D078) -- A missing address before or after , and ; -- `:,$d` deletes the whole buffer (nvi: from the current line), `:,d` and `:,+1d` do nothing; classic ex ranges, and the wrong lines go
 16. [FIXED] [D129](#D129) -- `:r!cmd` without a blank fails; `:r` with no file; cursor after `:r` -- `:r!date` gives "expanded into too many file names"; that is a very common way to type it. Sub-case: the cursor after a multi-line `:r !cmd` is a possible nvi bug (POSIX agrees with govi): decide
 17. [FIXED] [D062](#D062) -- d% / y% / c% over whole lines is not made linewise -- `d%` on a `{` line leaves an empty line and `y%P` pastes inside a line; common in C-style code
@@ -413,6 +413,8 @@ numbered list when the list is next renumbered.
 - level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
 - level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
 - level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
+- level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
+- level 4: [D272](#D272) -- `.` expands abbreviations again
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -446,7 +448,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D270, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D272, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1202,7 +1204,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D043"></a>
 
-### D043 -- Erase keys inside a counted insert: the repeat replays the text before it was erased
+### D043 -- Erase keys inside a counted insert: the repeat replays the text before it was erased [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]i` / `A` / `R` combined with `<BS>`, `^W`, `^U`
 - Fixture: `F`
@@ -1211,11 +1213,13 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"yxyxyalpha beta gamma"` ; `"ababcabcalpha"` ; `"yyyalpha beta gamma"` ; `"xxyxylpha beta gamma"` ; `"alpha beta gammafoo xfoo barxfoo barx"` ; `"alpha beta gammaxfooxfoox"`
 - Reproduced: 3/3
 - Note (2026-12-07, D042 fix): `3A<BS><BS>x` now gives `gammaxxx` (was `gamxxx`, which destroyed existing text); nvi `gammax`. The replay-of-keys difference stands.
+- Fixed (2026-12-07) for i/a/I/A/o/O/s/c: the erase keys act again in each repetition, so `3ix<BS>y` gives `yyy` and `3i<BS>y` gives `y`. Repeats are silent (no erase bell) and run with abbreviations off; an abbreviation expanded while typing is repeated expanded. Test: engine/inscount_test.go TestCountedInsertErase.
+- Not copied (looks like an nvi bug, user may decide): with a counted R, nvi keeps characters that were typed and then erased in the first pass (`3Rxy<BS>` gives `xxxypha`, `2Rx<CR>y<BS><BS><BS>` gives `xlpha`, `w3Rxy^W` gives `alpha xyta gamma`): its R-to-append switch at the counted <Esc> skips txt_Rresolve. govi restores the originals (`xxxlpha`, `alpha`, `alpha beta gamma`). Copying it would mean modelling nvi's overwrite region (about 40 lines).
 - Found by: insmap "<BS> with a count -- 3ix<BS>y" and "^W / ^U / <BS> with a count"
 
 <a id="D044"></a>
 
-### D044 -- Counted insert of multi-line or empty text (2oab<CR>cd, 3o<Esc>)
+### D044 -- Counted insert of multi-line or empty text (2oab<CR>cd, 3o<Esc>) [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]o` `O` `i` `A` with text containing `<CR>`, or with no text
 - Fixture: `F` ; `text6`
@@ -1224,6 +1228,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: inserts the text once (`ab/cd`; `"a/balpha"`; `"gammaa/b"`). `"3o<Esc>"`/`"3O<Esc>"` open 1 line (cursor (1,0)/(0,0)).
 - Reproduced: 3/3
 - Notes: the same gap appears with wrapmargin/wraplen (`"3ia b c d e f"` with wraplen=20, wm=60: nvi wraps each repetition, govi puts them on one long line).
+- Fixed (2026-12-07): a counted insert runs the typed keys again count-1 times as one insert (nvi v_txt.c K_ESCAPE rcount / TXT_REPLAY), so <CR>s, ^T/^D and wrapmargin/wraplen breaks repeat too, and o/O open a new line for each repetition even with no text (TXT_ADDNEWLINE). An arrow key applies the count at once (nvi's arrows are <Esc><motion>a), so `3ifoo<Left>bar<Esc>` gives `foofoofobaro`. An insert of only plain characters is still repeated as one splice, so very large counts stay fast. Tests: engine/inscount_test.go TestCountedInsertMultiLine, TestCountedInsertArrow.
 - Found by: insmap "count repeat of multi-line / empty insert text"; normmisc "3o<Esc> / 3O<Esc> with no text typed"
 
 <a id="D045"></a>
@@ -3665,7 +3670,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D222"></a>
 
-### D222 -- Insert-mode ^C ends the insert in nvi; ^S and ^Q are taken by the tty
+### D222 -- Insert-mode ^C ends the insert in nvi; ^S and ^Q are taken by the tty [FIXED]
 - Kind: behavioral
 - Operation(s): `^C` `^S` `^Q` in insert and replace mode
 - Fixture: default text (line 1 `"alpha beta gamma"`)
@@ -3675,6 +3680,9 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (`^C` with i, R, o, 3i); `^S`/`^Q`: gd1, count not stated
 - Earlier status: GOTERM #31 (gd1 filed these under the same tty cause as D104/D204); parity-gaps #4 `<interrupt>`.
 - Notes: [D038](#D038) is `^C` in normal mode, [D204](#D204) at prompts, [D104](#D104) `^Q`/`^S` on the `:` line, and [D050](#D050) `^V^Q`.
+- Fixed (2026-12-07) for ^C: ^C ends insert and replace mode like <Esc> but without applying a count, and shows "Interrupted" (nvi E_INTERRUPT goes to k_escape); `.` of such an insert puts the text in once, even as `3.`. The terminal (a Ctrl+c key) and the GUI hosts (rune 3) reach the same code. ^V^C still inserts a literal ^C, as in nvi. Test: engine/inscount_test.go TestInsertInterrupt.
+- ^S / ^Q: not changed. In nvi they are tty flow control (IXON); under `stty -ixon` nvi inserts them literally, as govi does, and dropping them would make them impossible to type in GoVi.app and on the iPad. Proposed for the decided list.
+- Left (tty timing, not copied): `ifoo^Cx` sent in one write loses the queued `x` in nvi because the tty discards input on SIGINT.
 - Found by: parity: parity-gaps-report #4 ("Insert-mode ^C"); gd1: GOTERM_DIVERGENCES.md #31
 
 <a id="D223"></a>
@@ -4357,6 +4365,30 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shifts the line.
 - Reproduced: exclusive-motion fix agent (goterm)
 - Found by: D001/D069/D213/D062 fix agent
+
+<a id="D271"></a>
+
+### D271 -- ^@ in insert mode does not ring the bell
+- Kind: cosmetic (bell)
+- Operation(s): insert-mode `^@` (insert the last inserted text)
+- Fixture: `F`
+- Keys: `"ifoo\x1bo\x00\x1b"` ; `"3ifoo\x1bo\x00\x1b"` ; `"3i\x00\x1b"`
+- nvi: the same text, and the bell rings once.
+- govi: no bell.
+- Reproduced: insert-count fix agent (goterm); not investigated
+- Found by: D222/D044/D043 fix agent
+
+<a id="D272"></a>
+
+### D272 -- . expands abbreviations again
+- Kind: behavioral
+- Operation(s): `.` after an insert that typed an abbreviation
+- Fixture: any, with `:ab foo foobar`
+- Keys: an insert typing `foo` where it is not expanded, then `.`
+- nvi: replays with TXT_REPLAY, so abbreviations are off during `.`.
+- govi: replays the raw keys, so the abbreviation is expanded during `.`.
+- Reproduced: from nvi's source and the insert-count fix agent's notes; no exact key string recorded
+- Found by: D222/D044/D043 fix agent
 
 ## Excluded / not counted
 
