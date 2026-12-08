@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 293 (D001-D293). D258-D293 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 297 (D001-D297). D258-D297 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -262,7 +262,7 @@ Notes on the reading:
 67. [FIXED] [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
 68. [FIXED] [D074](#D074) -- `:ka` (mark name attached to the command) is not accepted -- "The ka command is unknown" and the mark is not set, so a later `'a` fails; old ex habit, also used inside `:g`
 69. [FIXED (not O/P above a cut top line)] [D216](#D216) + [D218](#D218) + [D033](#D033) -- Wrapped lines and lines taller than the screen: viewport, cursor, scrolling by screen rows -- govi positions the screen by logical line: on a line taller than the screen `$` shows the head with the cursor on the status row, ^E / ^D / ^F jump, and `:set nu` / `ts` shift the top; common with prose and logs; architectural (no screen-row map), a large fix
-70. [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
+70. [FIXED] [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
 71. [FIXED] [D080](#D080) -- Addresses and counts past the end of the file, or 0 -- `:1t9` / `:1m7` silently go to the end instead of failing, `:ya 9` and `:5s/o/0/ 2` fail instead of clamping, `:0g`, `:0r`, `:0mark` are accepted. Sub-case: nvi's "unable to retrieve line N" for `:2d 9` is an nvi bug; clamp instead
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
 73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
@@ -305,9 +305,9 @@ Notes on the reading:
 110. [D248](#D248) -- `:g/pat/1` (a bare address as the body) prints the line -- leftover of the [FIXED] entry; nvi says "The  command is unknown", which looks like a quirk: check before matching. Checked 2026-12-07: an nvi bug (a read past the end of the body), keep govi (nvi-bug table)
 111. [FIXED] [D102](#D102) -- `:a` / `:i` / `:c` ignore autoindent; ^D in Q-mode input -- ex text input is flush left
 112. [FIXED] [D101](#D101) -- `:a` / `:i` / `:c` from vi: no ex input screen; erase keys and <Esc> act as in vi -- the resulting text matches in normal use
-113. [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
+113. [FIXED (^X, long lines, <Esc>)] [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
 114. [FIXED] [D106](#D106) -- ^V^J inside a `:s` replacement splits the line -- nvi keeps the line whole
-115. [FIXED (e file)] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
+115. [FIXED] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
 116. [FIXED] [D173](#D173) -- -c N / +N past the end of the file -- silently goes to the last line; nvi reports and does not move
 117. [FIXED] [D179](#D179) -- -t with file arguments, a second -t, `:tagpop` after -t -- the file arguments are dropped
 118. [FIXED] [D182](#D182) -- Command-line usage errors: exit code 2 (nvi: 1) and text -- matters to scripts that test the exit code
@@ -335,7 +335,7 @@ Notes on the reading:
 140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
 141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
 142. [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
-143. [D156](#D156) -- filec: file-name completion display on the ex line -- unverified (1/1)
+143. [FIXED] [D156](#D156) -- filec: file-name completion display on the ex line -- unverified (1/1)
 144. [FIXED] [D154](#D154) -- shell: $0 of the shell that runs :! commands -- "/bin/sh" where nvi gives "sh"
 145. [FIXED (buffer)] [D157](#D157) -- tildeop: `"a~w` should be refused; cursor after `~b` -- Sub-cases: `~j` / `~k` starting mid-line is an nvi bug (keep govi); the `~b` cursor is a possible one (decide)
 146. [FIXED] [D130](#D130) -- `:su` is parsed as substitute, not suspend -- "No previous substitution"
@@ -346,9 +346,9 @@ Notes on the reading:
 151. [FIXED] [D098](#D098) -- `g/foo/&` with no previous substitute; `g!foo!d` -- batch-only
 152. [FIXED (undecided sub-cases)] [D051](#D051) -- ^X hex entry: `^X g`, `^X<Esc>`, pending display -- Excluded: more than 2 hex digits ([KEEP]); the `R ^X 41` sub-case is an nvi bug (keep govi)
 153. [D223](#D223) -- Del, Insert, PgUp, PgDn, Home, End in insert mode -- nvi treats them as <Esc> plus keys; the entry says to ask before changing these. Excluded: arrow keys ([KEEP], user-approved)
-154. [D245](#D245) -- Q from a split screen, then vi -- both screens remain; uncertain, may be an oracle quirk
-155. [D235](#D235) -- Under secure, the vi ! command is refused only after its line is typed -- visible only in a burst
-156. [D038](#D038) -- ^C in normal mode does not flush typeahead -- visible only in a burst
+154. [FIXED] [D245](#D245) -- Q from a split screen, then vi -- both screens remain; uncertain, may be an oracle quirk
+155. [FIXED] [D235](#D235) -- Under secure, the vi ! command is refused only after its line is typed -- visible only in a burst
+156. [FIXED] [D038](#D038) -- ^C in normal mode does not flush typeahead -- visible only in a burst
 157. [FIXED] [D231](#D231) -- `: :2d` (a blank between colons) is accepted -- nvi: "Unknown command name"
 158. [D090](#D090) -- `:s` case modifiers \u\L and \L\u -- possible nvi bug, rare input: user decides
 159. [D190](#D190) -- After an invalid regex, n repeats the earlier valid pattern -- possible nvi bug, and govi's behavior is the more useful: user decides
@@ -437,6 +437,10 @@ numbered list when the list is next renumbered.
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it
 - level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
 - level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixable in frontend/tcell/screen.go inputKey, or with the tcell change of [D037](#D037)
+- level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display"
+- level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
+- level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message
+- level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -470,7 +474,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D293, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D297, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1201,7 +1205,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D038"></a>
 
-### D038 -- ^C in normal mode does not flush typeahead in govi
+### D038 -- ^C in normal mode does not flush typeahead in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `^C`
 - Fixture: `text6`
@@ -1210,6 +1214,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: runs `"jl"`, then `x` on line 2.
 - Reproduced: 3/3
 - Notes: depends on keys arriving in one burst. Sent in its own write, `^C` matches ("Interrupted").
+- Fixed (2026-12-07): a typed ^C drops the keys queued ahead of it, as the tty flush on SIGINT does. Tests: frontend/tcell TestForwardInterruptsFlushesTypeahead, TestForwardInterruptsBatches.
 - Found by: normmisc "^C in normal mode flushes typeahead in nvi"
 
 <a id="D039"></a>
@@ -1677,7 +1682,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D071"></a>
 
-### D071 -- A single line of ex output goes through the "+=+=" overlay and "Press any key"
+### D071 -- A single line of ex output goes through the "+=+=" overlay and "Press any key" [FIXED]
 - Kind: behavioral
 - Operation(s): `:p` `:nu` `:l` `:#` (one line), `:!cmd` output, and `:p` after `:s` + `^C`
 - Fixture: `f5` (also `["hello"]`, any file)
@@ -1687,6 +1692,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: govi `engine/exmode.go presentExLines` always appends to pendingOutput in vi mode. Output of 2+ lines uses the overlay in both and matches. `:=` is fine. The prompt cursor column is in [D197](#D197).
 - Correction from the re-check of earlier documents (section 12): Notes say output of 2+ lines "uses the overlay in both and matches". That holds only up to 22 lines on a 24-row screen ([D215](#D215)).
+- Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
 - Found by: exedit "p / nu / l / # -- one-line ex print goes through the \"+=+=\" overlay"; normmisc "single-line ex output (:p) and shell output use the overlay in govi"; modesearch "^C at a / or : prompt"
 
 <a id="D072"></a>
@@ -2140,7 +2146,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D104"></a>
 
-### D104 -- : command-line editing: ^X, ^Q, ^S, arrow keys, and long lines
+### D104 -- : command-line editing: ^X, ^Q, ^S, arrow keys, and long lines [FIXED (^X, long lines, <Esc>)]
 - Kind: behavioral
 - Operation(s): `:` line editing
 - Fixture: 5-line text; long-line cases at 12x40
@@ -2150,6 +2156,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3 (the ^S wedge was seen once, and ^S was then excluded)
 - Notes: neither editor has `^P`/`^N` history. ESC executing the line is the same behavior as [D185](#D185).
 - Fixed (2026-12-07), the <Esc> item only: <Esc> runs the line, as in [D185](#D185). The arrow keys, ^X, ^Q, ^S and long lines still differ.
+- Fixed (2026-12-07): ^X on the colon line is hex entry, as in insert mode, and a colon line wider than the screen wraps upward (tcell). ^Q/^S are kept (D222). Arrows/Home/Del are unchanged: nvi runs the line at the <Esc> and the rest of the sequence as vi commands. Tests: TestColonCtrlXHex. Left: the GUI (grid) frontend does not wrap the colon line yet.
 - Found by: normmisc ": command line -- ^X, ^Q, ^S, arrows, long lines, ^W display"
 
 <a id="D105"></a>
@@ -2866,11 +2873,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `":\tkk\r"` runs the recalled command. With `cedit=ESC`, `":1<Esc>"` leaves the cursor at (0,0). `cedit=q` opens the edit window.
 - govi: "The kk command is unknown". (1,0). The edit window does not open.
 - Reproduced: 1/1 (unverified)
+- Checked 2026-12-07: history recall, the <Esc> form and cedit=q match. Left: the cedit window's status line ('<tmp>/vi.XXXX: modified' vs '[No file]: unmodified'); needs a decision.
 - Found by: options Coverage ("cedit")
 
 <a id="D156"></a>
 
-### D156 -- filec: file-name completion on the ex line
+### D156 -- filec: file-name completion on the ex line [FIXED]
 - Kind: behavioral
 - Operation(s): `filec`
 - Fixture: `f.txt`
@@ -2879,6 +2887,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: shows `":e f.t?t"`.
 - Reproduced: 1/1 (unverified)
 - Notes: the default `filec` value also displays differently ([D141](#D141)).
+- Fixed (2026-12-07): several filec matches are listed in columns, as in nvi txt_fc_col, the word is extended to the common prefix without a bell, and the list goes away at the next key. A single completion already matched; the rest is the D141 default. Tests: TestColonFileCompleteAmbiguous.
 - Found by: options Coverage ("filec")
 
 <a id="D157"></a>
@@ -3160,7 +3169,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D177"></a>
 
-### D177 -- Ex mode: :e file and :vi file switch to vi; Esc and s [FIXED (e file)]
+### D177 -- Ex mode: :e file and :vi file switch to vi; Esc and s [FIXED]
 - Kind: behavioral
 - Operation(s): ex-mode `e`, `vi`, `<Esc>`, `s`
 - Fixture: `a.txt`, `b.txt` ; `numbered 5`
@@ -3171,6 +3180,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: ex-mode `^D` is in [D081](#D081).
 - Note (2026-12-07, from the D174 and D113 fixes): in a batch `-e -s` script, after `e b.txt` (also `n`, `wn`) govi leaves ex mode, so later `.=` and `p` print nothing; nvi stays in ex mode and starts the new file on its last line. Whoever fixes this entry should give the file switch the D174 last-line rule. The `s` autoprint part is fixed by the D172 change.
 - Fixed (2026-12-07), `e file` (and any file switch) in ex mode: govi stays in ex mode, with the cursor on the last line as in nvi; this also fixes lost batch output after `:e`. Left: `vi file` from ex mode, <Esc>, `s`. Test: engine/arglist_test.go TestExModeFileSwitchStaysInEx.
+- Fixed (2026-12-07): in ex mode, `vi file` gives nvi's C_VISUAL_EX usage message and stays in ex mode; `[line]vi` enters vi on that line. <Esc> and `s` already matched. Left: placement (D176); a bare `s` message text belongs to :s. Tests: TestExModeVisualForms, TestExModeFileSwitchStaysInEx.
 - Found by: modesearch "ex mode `:e file` / `vi file` / ^D"; normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode" (Notes)
 
 <a id="D178"></a>
@@ -3437,7 +3447,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D196"></a>
 
-### D196 -- Long or multiple messages: overlay (nvi) vs truncation (govi)
+### D196 -- Long or multiple messages: overlay (nvi) vs truncation (govi) [FIXED]
 - Kind: cosmetic
 - Operation(s): any long message; `:args` with a long list; `:wn` with two messages
 - Fixture: args `M B C` ; a narrow terminal ; `a.txt` + `b.txt`
@@ -3446,11 +3456,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: one status row, truncated with a leading `"..."`; `:wn` shows one message.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): a second editor on a locked file: nvi shows a 2-line overlay ("<path> already locked, session is read-only." / "<path>: unmodified, readonly: line 1") and "Press any key to continue:"; govi one status line "<path>: already locked, session is read-only". Because nvi waits for a key, a following `x` lands differently. Read-only behavior matches (gd2, GOTERM #45, 2/2; gd1, 3/3).
+- Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
 - Found by: exfile "Systematic cosmetic differences"; modesearch "minor cosmetic"
 
 <a id="D197"></a>
 
-### D197 -- Continue-prompt cursor column and text
+### D197 -- Continue-prompt cursor column and text [FIXED]
 - Kind: cosmetic
 - Operation(s): the "Press any key to continue" prompt
 - Fixture: `f5` ; any
@@ -3458,6 +3469,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: cursor (23,57), right after "...commands]:"
 - govi: cursor (23,79) (end of row), with a trailing space ("]: "). Long `:set all` pages end with "[q to quit]".
 - Reproduced: 3/3
+- Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
 - Found by: exedit "continue prompt -- cursor column and text"; normmisc "single-line ex output ..." (Notes); options Cosmetic
 
 <a id="D198"></a>
@@ -3728,7 +3740,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D215"></a>
 
-### D215 -- Ex print of more than 22 lines: nvi scrolls, govi pages through the overlay
+### D215 -- Ex print of more than 22 lines: nvi scrolls, govi pages through the overlay [FIXED]
 - Kind: behavioral
 - Operation(s): `:p` `:nu` `:l` `:%p` over more lines than the screen holds
 - Fixture: `"001".."030"` ; `"001".."040"` ; `"001".."060"`
@@ -3738,6 +3750,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #17 FIXED 2026-06-28 ("the overlay uses vs_msg layout"; only `:1,3p/l/#` were verified).
 - Notes: 22 lines or fewer match. The prompt column alone is [D197](#D197).
+- Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
 - Found by: gd1: GOTERM_DIVERGENCES.md #17
 
 <a id="D216"></a>
@@ -4039,7 +4052,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D235"></a>
 
-### D235 -- Under secure, the vi ! command is refused only after its line is typed
+### D235 -- Under secure, the vi ! command is refused only after its line is typed [FIXED]
 - Kind: behavioral
 - Operation(s): vi `!` (`!!`, `!motion`) with `secure`
 - Fixture: gd1 `["alpha beta gamma", "the quick brown fox", "  indented line here", "punct: foo, bar; baz.", "", "last line of file"]` ; gd2 `["c", "b", "a"]`
@@ -4049,6 +4062,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #41 FIXED 2026-06-28 (secure blocks the `!` filter path; that still holds in both editors).
 - Notes: visible only when the keys arrive in one burst. The message texts are [D184](#D184); turning secure off is [D145](#D145). `:%!sort`, `:!cmd`, `:r !`, `:w !`, `:sh` match apart from messages.
+- Fixed (2026-12-07): under secure, vi `!` (and `.` of it) is refused as soon as it is typed, and the following keys run as commands. Test: TestSecureBangRefusedAtOnce.
 - Found by: gd1: GOTERM_DIVERGENCES.md #41; gd2: GOTERM_DIVERGENCES.md #41
 
 <a id="D236"></a>
@@ -4187,7 +4201,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D245"></a>
 
-### D245 -- Q (ex mode) from a split screen, then vi
+### D245 -- Q (ex mode) from a split screen, then vi [FIXED]
 - Kind: behavioral
 - Operation(s): `Q` + `vi` with two screens
 - Fixture: `["one", "two", "three", "four"]`, 24x80, steps sent separately
@@ -4197,6 +4211,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: NVI_CORRECTNESS_REVIEW #24-#27 N/A ("single-screen").
 - Notes: uncertain; may be an oracle quirk. `Q` + `vi` and `Q` + `q` without a split match. Ex-mode layout is [D176](#D176).
+- Fixed (2026-12-07): not an oracle quirk. Leaving vi for ex sends the other screens to the background, as in nvi v_dtoh ('N screens backgrounded; use :display to list them'). :vi returns to the one screen at full size. An ex-mode :q that brings a background screen back keeps its status line. Test: TestQBackgroundsOtherScreens.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #24/#25
 
 <a id="D246"></a>
@@ -4874,6 +4889,58 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: leftovers fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Found by: D283/D189/D037 fix agent
+
+<a id="D294"></a>
+
+### D294 -- `:ab` messages: a single argument, and no abbreviations
+- Kind: behavioral
+- Operation(s): `:ab`
+- Fixture: any
+- Keys: `:ab x<CR>` ; `:ab<CR>` with no abbreviations defined
+- nvi: "Usage: ab[brev] [word replace]." ; "No abbreviations to display".
+- govi: shows nothing in both cases.
+- Reproduced: exoutput fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
+
+<a id="D295"></a>
+
+### D295 -- `:map` with no arguments lists nothing
+- Kind: behavioral
+- Operation(s): `:map`
+- Fixture: any
+- Keys: `:map a b<CR>:map<CR>` ; batch `map a b` then `map`
+- nvi: lists the maps: the terminal's cursor-key maps (`^[[A  k     cursor up`, ...) and `a     b`.
+- govi: prints nothing, even after a user map, in vi and in batch mode.
+- Reproduced: exoutput fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
+
+<a id="D296"></a>
+
+### D296 -- `:r file` shows no line and character count
+- Kind: behavioral
+- Operation(s): `:r file` from vi
+- Fixture: any, plus a one-line file `fa1`
+- Keys: `:r fa1<CR>`
+- nvi: "fa1: 1 lines, 1 characters."
+- govi: no message.
+- Reproduced: exoutput fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
+
+<a id="D297"></a>
+
+### D297 -- Ex output in a split screen is drawn at the bottom of the terminal
+- Kind: behavioral
+- Operation(s): ex output in a split screen
+- Fixture: two screens (`:split`)
+- Keys: several lines of ex output typed in the top screen after `:split` (exact keys not recorded by the agent)
+- nvi: draws the output inside the screen that ran the command.
+- govi: draws the output block at the bottom of the terminal. The divider row is also not in reverse video.
+- Reproduced: exoutput fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 ## Excluded / not counted
 
