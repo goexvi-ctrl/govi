@@ -447,7 +447,7 @@ numbered list when the list is next renumbered.
 - level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi
 - level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified) -- keep for now, research
 - level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty" -- [FIXED] 2026-12-08
-- level 5: [D304](#D304) -- error messages are not in reverse video
+- level 5: [D304](#D304) -- error messages are not in reverse video -- [FIXED] 2026-12-08 (option `inverseerrors`)
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0
 - level 5: [D306](#D306) -- Q then `vi` rings a bell
 - level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs -- fixed 2026-12-08
@@ -5144,7 +5144,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D304"></a>
 
-### D304 -- Error messages are not in reverse video
+### D304 -- Error messages are not in reverse video [FIXED]
 - Kind: cosmetic
 - Operation(s): error messages on the status row and in ex mode
 - Fixture: any
@@ -5152,6 +5152,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the error text ("Interrupted", "Movement past the end-of-file") is in reverse video.
 - govi: the same text, not in reverse video.
 - Reproduced: ex-output fix agent (goterm attributes), 2026-12-08
+- Fixed (2026-12-08, user: follow nvi, consider an option): error messages (M_ERR, and M_BERR when shown) are in inverse video as in nvi (vi/vs_msg.c vs_msg/vs_output SA_INVERSE). On the status row only the message text is inverse; in a "; " join the error's text and its `;` or final `.` are, not the blank; each line of a split or overlaid error is. In Q, in the startup output and on the terminal after `:!`, the line and its newline are written in standout, and only when stdin is a tty (nvi cl_ex_init), so batch output has no escape codes. The `+=+=+` divider and a split screen's status row were already inverse. New govi-only option `inverseerrors` (on) turns it off. The grid marks these cells StyleReverse, so GoVi.app draws them in its highlight style. Checked: 27 goterm probes compared cell by cell; 24 match, the other 3 differ only in temp file names, [D323](#D323) and [D193](#D193) (the status line after `-c`). Tests: engine/errinverse_test.go (TestErrorInverseStatusRow, TestErrorInverseInterrupted, TestErrorInverseJoined, TestErrorInverseOverlay, TestErrorInverseExMode, TestErrorInverseExTranscript, TestErrorInverseStartup, TestErrorInverseTerminal, TestInverseErrorsMkexrc); frontend/tcell TestErrorInversePainted, TestPrintMsgLine; frontend/grid TestGridErrorInverse.
 - Found by: Level 5 ex-output fix agent
 
 <a id="D305"></a>
