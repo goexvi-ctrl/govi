@@ -516,8 +516,9 @@ Tags:
 - A tag with a parenthesis applies only to that sub-case; the rest of the entry is an
   ordinary divergence.
 
-Three decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
-2026-12-07, forced writes of read-only files (D110) and byte preservation (D243). The
+Five decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
+2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
+with erased text (D043) and ^S / ^Q in insert mode (D222). The
 others were made by earlier sessions with no recorded user sign-off; they stand until
 the user says otherwise.
 
@@ -526,6 +527,8 @@ the user says otherwise.
 | [D223](#D223) | KEEP | arrow keys | user |
 | [D110](#D110) | KEEP | a forced write replaces a read-only file; keep the atomic save | user (2026-12-07) |
 | [D243](#D243) | KEEP | only bytes the user edits may change | user (2026-12-07) |
+| [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
+| [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
 | [D051](#D051) | KEEP | multi-digit ^X | earlier session |
 | [D141](#D141) | KEEP | filec default | earlier session |
 | [D017](#D017) | KEEP | counted p | earlier session |
@@ -587,6 +590,7 @@ is the right one and the divergence should be accepted, not fixed.
 | Entry | nvi defect (sub-case) | Verdict, confidence | Course for govi |
 |---|---|---|---|
 | [D175](#D175) | batch: a bare-address line after `p` makes nvi abort (SIGABRT, exit 134) | likely, high | keep govi |
+| [D043](#D043) | counted R keeps text typed and then erased (`3Rxy<BS><Esc>` gives `xxxypha`, unlike `3Rx<Esc>`) | confirmed, user decided 2026-12-07 | keep govi |
 | [D003](#D003) | `dw`/`yw`/`cw` on an empty line: the register gets the whole next line, and the last line is lost when the empty line is next-to-last | likely, high | decide: copy only the intended effect (remove the line break). govi has the same last-line loss on `cw` (`["abc","","def"]` `"jcwZ"`), a govi bug to fix |
 | [D010](#D010) | `U` after `cc`/`S` empties the line instead of restoring it | likely, high | keep govi for `ccU`/`SU` |
 | [D017](#D017) | counted `p` with a characterwise buffer interleaves the copies (stale column) | likely, high | keep govi's `p`; fix govi's `P` to match nvi |
@@ -1209,7 +1213,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D043"></a>
 
-### D043 -- Erase keys inside a counted insert: the repeat replays the text before it was erased [FIXED]
+### D043 -- Erase keys inside a counted insert: the repeat replays the text before it was erased [FIXED] [KEEP (counted R)]
 - Kind: behavioral
 - Operation(s): `[count]i` / `A` / `R` combined with `<BS>`, `^W`, `^U`
 - Fixture: `F`
@@ -1219,7 +1223,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Note (2026-12-07, D042 fix): `3A<BS><BS>x` now gives `gammaxxx` (was `gamxxx`, which destroyed existing text); nvi `gammax`. The replay-of-keys difference stands.
 - Fixed (2026-12-07) for i/a/I/A/o/O/s/c: the erase keys act again in each repetition, so `3ix<BS>y` gives `yyy` and `3i<BS>y` gives `y`. Repeats are silent (no erase bell) and run with abbreviations off; an abbreviation expanded while typing is repeated expanded. Test: engine/inscount_test.go TestCountedInsertErase.
-- Not copied (looks like an nvi bug, user may decide): with a counted R, nvi keeps characters that were typed and then erased in the first pass (`3Rxy<BS>` gives `xxxypha`, `2Rx<CR>y<BS><BS><BS>` gives `xlpha`, `w3Rxy^W` gives `alpha xyta gamma`): its R-to-append switch at the counted <Esc> skips txt_Rresolve. govi restores the originals (`xxxlpha`, `alpha`, `alpha beta gamma`). Copying it would mean modelling nvi's overwrite region (about 40 lines).
+- **Decided -- keep govi's behavior (counted R):** nvi bug, not copied. With a count, nvi keeps characters typed and then erased in the first pass, so `3Rxy<BS><Esc>` gives `xxxypha` where `3Rx<Esc>` gives `xxxlpha`; without a count nvi treats `Rxy<BS><Esc>` and `Rx<Esc>` alike. Its R-to-append switch at the counted <Esc> skips txt_Rresolve. govi gives `xxxlpha` for both, as `3Rx<Esc>` does. Decided by: user (2026-12-07: "`3Rxy<BS><ESC>` should be the same as `3Rx<ESC>`"), confirmed in goterm (also `2Rxy<BS>`, `3Rxyz<BS><BS>`).
 - Found by: insmap "<BS> with a count -- 3ix<BS>y" and "^W / ^U / <BS> with a count"
 
 <a id="D044"></a>
@@ -3680,7 +3684,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D222"></a>
 
-### D222 -- Insert-mode ^C ends the insert in nvi; ^S and ^Q are taken by the tty [FIXED]
+### D222 -- Insert-mode ^C ends the insert in nvi; ^S and ^Q are taken by the tty [FIXED] [KEEP (^S/^Q)]
 - Kind: behavioral
 - Operation(s): `^C` `^S` `^Q` in insert and replace mode
 - Fixture: default text (line 1 `"alpha beta gamma"`)
@@ -3691,7 +3695,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: GOTERM #31 (gd1 filed these under the same tty cause as D104/D204); parity-gaps #4 `<interrupt>`.
 - Notes: [D038](#D038) is `^C` in normal mode, [D204](#D204) at prompts, [D104](#D104) `^Q`/`^S` on the `:` line, and [D050](#D050) `^V^Q`.
 - Fixed (2026-12-07) for ^C: ^C ends insert and replace mode like <Esc> but without applying a count, and shows "Interrupted" (nvi E_INTERRUPT goes to k_escape); `.` of such an insert puts the text in once, even as `3.`. The terminal (a Ctrl+c key) and the GUI hosts (rune 3) reach the same code. ^V^C still inserts a literal ^C, as in nvi. Test: engine/inscount_test.go TestInsertInterrupt.
-- ^S / ^Q: not changed. In nvi they are tty flow control (IXON); under `stty -ixon` nvi inserts them literally, as govi does, and dropping them would make them impossible to type in GoVi.app and on the iPad. Proposed for the decided list.
+- **Decided -- keep govi's behavior (^S / ^Q):** govi inserts them. In nvi they are tty flow control (IXON); under `stty -ixon` nvi inserts them literally, as govi does, and dropping them would make them impossible to type in GoVi.app and on the iPad. Decided by: user (2026-12-07).
 - Left (tty timing, not copied): `ifoo^Cx` sent in one write loses the queued `x` in nvi because the tty discards input on SIGINT.
 - Found by: parity: parity-gaps-report #4 ("Insert-mode ^C"); gd1: GOTERM_DIVERGENCES.md #31
 

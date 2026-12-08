@@ -64,6 +64,11 @@ func TestCountedInsertErase(t *testing.T) {
 		{":set ai\rj3ofoo\x15\x15x\x1b", "alpha beta gamma\n\tindented line\nx\n  two spaces\nlast", 3, 0, 0},
 		{"3Rx\b\by\x1b", "ylpha beta gamma\n" + rest, 1, 0, 1},
 		{"3R\bx\x1b", "xlpha beta gamma\n" + rest, 1, 0, 1},
+		// Counted R: text typed and then erased is gone, so 3Rxy<BS> is
+		// 3Rx (decided 2026-12-07; nvi keeps the erased y, an nvi bug).
+		{"3Rxy\b\x1b", "xxxlpha beta gamma\n" + rest, 1, 2, 0},
+		{"2Rxy\b\x1b", "xxlpha beta gamma\n" + rest, 1, 1, 0},
+		{"3Rxyz\b\b\x1b", "xxxlpha beta gamma\n" + rest, 1, 2, 0},
 		{"3ix\by\x1bj.", "yyyalpha beta gamma\nyyy\tindented line\n  two spaces\nlast", 2, 2, 0},
 	})
 }
