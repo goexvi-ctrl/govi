@@ -22,7 +22,8 @@ type motion struct {
 	endFlag bool
 	// doubled marks the doubled-operator current-line form (dd, cc, yy). nvi
 	// leaves the cursor on the first non-blank of the landing line for these, but
-	// at column 0 for a linewise d over a real motion (dj, d2j, d'a).
+	// at column 0 for a linewise d over a real motion (dj, d2j, d'a). A
+	// linewise d} to the end of the file sets it too (nvi VM_RCM_SETFNB).
 	doubled bool
 	// exact marks an exclusive end that is already final (the operator word
 	// motions, opWordForward): operate does not back it up from column 0.

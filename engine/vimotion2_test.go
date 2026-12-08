@@ -45,6 +45,83 @@ func TestParagraphMotions(t *testing.T) {
 	curAt(t, e, 3, 0, "{ back to first blank")
 }
 
+// TestParagraphNvi checks { and } against nvi vi/v_paragraph.c: lines
+// holding only blanks are paragraph boundaries (D059), counts cross
+// text/blank transitions rather than single blank lines, and at the end of
+// the file an operator from at or before the first non-blank cuts whole lines,
+// while one from the last character of the last line fails (D061). Lines are
+// 1-based here; the cursor wants are what nvi shows.
+func TestParagraphNvi(t *testing.T) {
+	const (
+		ws    = "a b\nc d\n   \ne f\ng h\n"
+		para2 = "a b\nc d\n\ne f\ng h\n"
+		runs  = "a\n\n\nb\n\nc\nd\n"
+		ind   = "  a b\n  c d\n\n  e f\n  g h\n"
+		text6 = "alpha beta gamma delta\nthree four five six\nseven\neight\nnine\nten\n"
+	)
+	cases := []struct {
+		name, content, keys, want string
+		line                      int64
+		col, bells                int
+	}{
+		// D059: whitespace-only lines end a paragraph.
+		{"ws }", ws, "}", "", 3, 0, 0},
+		{"ws G{", ws, "G{", "", 3, 0, 0},
+		{"ws d}", ws, "d}", "   \ne f\ng h", 1, 0, 0},
+		{"ws >}", ws, ">}", "\ta b\n\tc d\n   \ne f\ng h", 1, 1, 0},
+		{"tab }", "a\n\t\nb\n", "}", "", 2, 0, 0},
+		{"ws y}P", ws, "y}GP", "a b\nc d\n   \ne f\na b\nc d\ng h", 5, 0, 0},
+		// A run of blank lines is one boundary; counts cross transitions.
+		{"runs j}", runs, "j}", "", 5, 0, 0},
+		{"runs 2}", runs, "2}", "", 5, 0, 0},
+		{"runs 3}", runs, "3}", "", 7, 0, 0},
+		{"runs G2{", runs, "G2{", "", 3, 0, 0},
+		{"runs G3{", runs, "G3{", "", 1, 0, 0},
+		{"runs 3G{", runs, "3G{", "", 1, 0, 0},
+		{"runs jd}", runs, "jd}", "a\n\nc\nd", 2, 0, 0},
+		{"runs Gd3{", runs, "Gd3{", "d", 1, 0, 0},
+		// D061: operators running into the end of the file.
+		{"text6 Gd}", text6, "Gd}", "alpha beta gamma delta\nthree four five six\nseven\neight\nnine", 5, 0, 0},
+		{"para2 Gd}", para2, "Gd}", "a b\nc d\n\ne f", 4, 0, 0},
+		{"para2 4Gd}", para2, "4Gd}", "a b\nc d\n", 3, 0, 0},
+		{"para2 4Gd}u", para2, "4Gd}u", "a b\nc d\n\ne f\ng h", 4, 0, 0},
+		{"para2 G$d}", para2, "G$d}", "a b\nc d\n\ne f\ng h", 5, 2, 1},
+		{"para2 G$}", para2, "G$}", "", 5, 2, 1},
+		{"para2 Gy}P", para2, "Gy}P", "a b\nc d\n\ne f\ng h\ng h", 5, 0, 0},
+		{"para2 4Gc}", para2, "4Gc}X\x1b", "a b\nc d\n\nX", 4, 0, 0},
+		{"para2 4Gd}.", "a b\nc d\n\ne f\ng h\n\ni j\n", "4Gd}.", "a b\nc d\n", 3, 0, 0},
+		{"ind 4Gd}", ind, "4Gd}", "  a b\n  c d\n", 3, 0, 0},
+		{"ind Gd}", ind, "Gd}", "  a b\n  c d\n\n  e f", 4, 2, 0},
+		{"one char d}", "x\n", "d}", "x", 1, 0, 1},
+		{"blank tail jd}", "a\n\n\n", "jd}", "a", 1, 0, 0},
+		// Kept govi behavior (nvi bug, v_paragraphf uses the zeroed len of the
+		// line past EOF): } goes to the end of the last line, and a
+		// characterwise d} cuts through it.
+		{"text6 }", text6, "}", "", 6, 2, 0},
+		{"text6 wd}", text6, "wd}", "alpha ", 1, 5, 0},
+		// { from line 1 column 0: a motion stays put, an operator fails.
+		{"sof {", para2, "{", "", 1, 0, 0},
+		{"sof d{", para2, "d{", "a b\nc d\n\ne f\ng h", 1, 0, 1},
+	}
+	for _, c := range cases {
+		e, fe, _ := newTestEngine(t, c.content)
+		drive(e, c.keys)
+		want := c.want
+		if want == "" && c.keys != "" && !strings.ContainsAny(c.keys, "dcyP><") {
+			want = strings.TrimSuffix(c.content, "\n")
+		}
+		if got := bufText(e); got != want {
+			t.Errorf("%s: buffer = %q, want %q", c.name, got, want)
+		}
+		if e.scr.cursor.Line != c.line || e.scr.cursor.Col != c.col {
+			t.Errorf("%s: cursor at %+v, want line %d col %d", c.name, e.scr.cursor, c.line, c.col)
+		}
+		if fe.bells != c.bells {
+			t.Errorf("%s: bells = %d, want %d", c.name, fe.bells, c.bells)
+		}
+	}
+}
+
 func TestSectionMotions(t *testing.T) {
 	e, _, _ := newTestEngine(t, "code\n{\nblock\n}\nmore\n")
 	drive(e, "]]")

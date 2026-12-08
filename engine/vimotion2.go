@@ -114,49 +114,112 @@ func (e *Engine) findOpenMatch(p Pos) (Pos, bool) {
 	}
 }
 
+// isBlankLine reports whether a line ends a paragraph: empty, or holding only
+// spaces and tabs (nvi v_paragraph.c: len == 0 || v_isempty()).
 func (s *screen) isBlankLine(lno int64) bool {
-	return s.lineLen(lno) == 0
+	return vcsLineEmpty(s.lineView(lno))
 }
 
-// paragraphFwd implements }: move to the next paragraph boundary (a blank line)
-// below the cursor, or the last line. Exclusive.
+// paraNonblank is nvi's nonblank() (common/util.c): the first non-blank
+// column, or the last column of a line holding only blanks.
+func (s *screen) paraNonblank(lno int64) int {
+	ln := s.lineView(lno)
+	for i, r := range ln {
+		if !isCsBlank(r) {
+			return i
+		}
+	}
+	return max(0, len(ln)-1)
+}
+
+// paragraphFwd implements }, after nvi v_paragraphf. Starting in text it
+// crosses 2*count-1 text/blank transitions, starting on a blank line 2*count,
+// and lands on the blank line where the last one happens. Running off the end
+// of the file goes to the end of the last line.
+//
+// As an operator target the range ends on the line before that blank line,
+// and is whole lines when the cursor is at or before the line's first
+// non-blank (VM_LMODE).
 func (e *Engine) paragraphFwd(count int) (motion, bool) {
 	s := e.scr
-	lno := s.cursor.Line
-	for n := 0; n < count; n++ {
-		lno++
-		for lno < s.lineCount() && !s.isBlankLine(lno) {
-			lno++
-		}
-		if lno >= s.lineCount() {
-			lno = s.lineCount()
-			break
-		}
+	cur := s.cursor
+	last := s.lineCount()
+	if s.store.Lines() == 0 {
+		// An empty file: } historically worked there.
+		return motion{to: Pos{Line: 1, Col: 0}, promote: true}, true
 	}
-	if lno >= s.lineCount() {
-		// Land at end of last line.
-		last := s.lineCount()
-		return motion{to: Pos{Line: last, Col: max(0, s.lineLen(last))}, promote: true}, true
+	isOp := e.vi.op != 0
+	lmode := cur.Col == 0 || cur.Col <= s.paraNonblank(cur.Line)
+
+	cnt := 2 * count
+	inText := !s.isBlankLine(cur.Line)
+	if inText {
+		cnt--
 	}
-	return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
+	for lno := cur.Line + 1; lno <= last; lno++ {
+		blank := s.isBlankLine(lno)
+		if inText != blank {
+			continue // no transition
+		}
+		inText = !blank
+		if cnt--; cnt > 0 {
+			continue
+		}
+		if !isOp {
+			return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
+		}
+		// The motion component ends at the end of the previous line.
+		if lmode {
+			return motion{to: Pos{Line: lno - 1}, linewise: true}, true
+		}
+		return motion{to: Pos{Line: lno - 1, Col: s.lineLen(lno - 1)}}, true
+	}
+
+	// EOF is a movement sink, except from the last character of the last
+	// line, where nvi reports "Already at end-of-file" (and an operator fails).
+	if cur.Line == last && cur.Col >= s.lineLen(last)-1 {
+		e.downErr(last)
+		return motion{}, false
+	}
+	if isOp && lmode {
+		// nvi deletes whole lines to EOF, then puts the cursor on the first
+		// non-blank (VM_RCM_SETFNB), as dd does.
+		return motion{to: Pos{Line: last}, linewise: true, doubled: true}, true
+	}
+	// nvi's } goes to column 0 of the last line when it starts above it, and a
+	// characterwise d} leaves the last line's tail: it uses the length of the
+	// line past EOF (zeroed by the failed db_get) where its comment says the
+	// end of the last line. govi goes to, and cuts through, the end of the
+	// last line, as the comment intends.
+	return motion{to: Pos{Line: last, Col: s.lineLen(last)}, promote: true}, true
 }
 
-// paragraphBack implements {: move to the previous blank line above the cursor,
-// or line 1. Exclusive.
+// paragraphBack implements {, after nvi v_paragraphb: the mirror image of },
+// landing on column 0 of the blank line, or of line 1. As an operator target
+// from line 1 column 0 it fails.
 func (e *Engine) paragraphBack(count int) (motion, bool) {
 	s := e.scr
-	lno := s.cursor.Line
-	for n := 0; n < count; n++ {
-		lno--
-		for lno > 1 && !s.isBlankLine(lno) {
-			lno--
+	cur := s.cursor
+	if e.vi.op != 0 && cur.Line == 1 && cur.Col == 0 {
+		e.upErr(1)
+		return motion{}, false
+	}
+	cnt := 2 * count
+	inText := !s.isBlankLine(cur.Line)
+	if inText {
+		cnt--
+	}
+	for lno := cur.Line - 1; lno >= 1; lno-- {
+		blank := s.isBlankLine(lno)
+		if inText != blank {
+			continue // no transition
 		}
-		if lno <= 1 {
-			lno = 1
-			break
+		inText = !blank
+		if cnt--; cnt == 0 {
+			return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
 		}
 	}
-	return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
+	return motion{to: Pos{Line: 1, Col: 0}, promote: true}, true
 }
 
 // underscoreMotion implements _: count-1 lines down, to the first non-blank.
