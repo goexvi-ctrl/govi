@@ -554,9 +554,11 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	}
 
 	// Draw logical lines from `top` into the active map (nvi t_rows); rows below
-	// the map stay blank until j expands the map.
+	// the map stay blank until j expands the map. The first vp.TopSub rows of
+	// the top line are above the screen (nvi HMAP->soff).
 	row := 0
 	lno := top
+	skip := vp.TopSub
 	for row < mapRows && lno <= sv.LineCount() {
 		cells := engine.DisplayCells(sv.Line(lno))
 		// Emit at least one row even for an empty line. The gutter occupies
@@ -567,6 +569,12 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 			w, x := textW, coff+gutter
 			if !first {
 				w, x = cols, coff
+			}
+			if skip > 0 {
+				skip--
+				i += w
+				first = false
+				continue
 			}
 			if gutter > 0 && first {
 				f.drawGutter(lno, coff, roff+row, gutter)
@@ -743,11 +751,17 @@ func (f *Frontend) placeCursor(sv engine.ScreenView, coff, roff, statusRow, gutt
 	if mp, ok := sv.MatchHighlight(); ok {
 		cur = mp // showmatch: flash the cursor at the matching bracket
 	}
-	top := sv.Viewport().Top
+	vp := sv.Viewport()
+	top := vp.Top
+	if cur.Line < top {
+		f.scr.HideCursor()
+		return
+	}
 
 	// Screen row within the pane: sum the wrapped row counts of lines
-	// [top, cur.Line) then add the cursor's wrapped row within its own line.
-	y := 0
+	// [top, cur.Line) then add the cursor's wrapped row within its own line,
+	// less the rows of the top line above the screen.
+	y := -vp.TopSub
 	for ln := top; ln < cur.Line; ln++ {
 		y += wrapRowsOf(sv.Line(ln), cols, gutter)
 	}

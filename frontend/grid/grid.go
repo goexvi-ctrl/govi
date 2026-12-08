@@ -150,6 +150,7 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 
 	row := 0
 	lno := top
+	skip := vp.TopSub // rows of the top line above the screen
 	for row < mapRows && lno <= sv.LineCount() {
 		dl := sv.Line(lno)
 		cells := engine.DisplayCells(dl)
@@ -161,6 +162,12 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 			w, x := textW, coff+gutter
 			if !first {
 				w, x = cols, coff
+			}
+			if skip > 0 {
+				skip--
+				i += w
+				first = false
+				continue
 			}
 			if gutter > 0 && first {
 				g.drawGutter(lno, coff, roff+row, gutter)
@@ -245,7 +252,8 @@ func (g *Grid) placeCursorPane(sv engine.ScreenView, coff, roff, statusRow, gutt
 	if mp, ok := sv.MatchHighlight(); ok {
 		cur = mp // showmatch: flash the cursor at the matching bracket
 	}
-	top := sv.Viewport().Top
+	vp := sv.Viewport()
+	top := vp.Top
 	if cur.Line < top {
 		// GUI scrolling can move the viewport below the cursor line; there is
 		// no cell to draw the cursor on.
@@ -253,7 +261,7 @@ func (g *Grid) placeCursorPane(sv engine.ScreenView, coff, roff, statusRow, gutt
 		return
 	}
 
-	y := 0
+	y := -vp.TopSub // rows of the top line above the screen
 	for ln := top; ln < cur.Line; ln++ {
 		y += wrapRowsOf(sv.Line(ln), cols, gutter)
 	}
@@ -354,6 +362,7 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 
 	row := 0
 	lno := top
+	skip := vp.TopSub // rows of the top line above the screen
 	for row < mapRows && lno <= v.LineCount() {
 		dl := v.Line(lno)
 		cells := engine.DisplayCells(dl)
@@ -365,6 +374,12 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 			w, x := textW, gutter
 			if !first {
 				w, x = g.Cols, 0
+			}
+			if skip > 0 {
+				skip--
+				i += w
+				first = false
+				continue
 			}
 			if gutter > 0 && first {
 				g.drawGutter(lno, 0, row, gutter)
@@ -434,7 +449,8 @@ func (g *Grid) placeCursor(v engine.View, mapRows, statusRow, gutter, cols int) 
 	if mp, ok := v.MatchHighlight(); ok {
 		cur = mp // showmatch: flash the cursor at the matching bracket
 	}
-	top := v.Viewport().Top
+	vp := v.Viewport()
+	top := vp.Top
 	if cur.Line < top {
 		// GUI scrolling can move the viewport below the cursor line; there is
 		// no cell to draw the cursor on.
@@ -442,7 +458,7 @@ func (g *Grid) placeCursor(v engine.View, mapRows, statusRow, gutter, cols int) 
 		return
 	}
 
-	y := 0
+	y := -vp.TopSub // rows of the top line above the screen
 	for ln := top; ln < cur.Line; ln++ {
 		y += wrapRowsOf(v.Line(ln), cols, gutter)
 	}
@@ -503,8 +519,9 @@ func Locate(v engine.View, rows, cols, x, y int) engine.Pos {
 	}
 	gutter := engine.GutterWidth(v.LineCount(), v.Number())
 
-	row := 0
-	lno := v.Viewport().Top
+	vp := v.Viewport()
+	row := -vp.TopSub // rows of the top line above the screen
+	lno := vp.Top
 	for lno <= v.LineCount() {
 		dl := v.Line(lno)
 		segs := wrapRowsOf(dl, cols, gutter)
@@ -543,11 +560,12 @@ func Locate(v engine.View, rows, cols, x, y int) engine.Pos {
 func CellOf(v engine.View, rows, cols int, p engine.Pos) (x, y int, visible bool) {
 	tr := textRows(rows)
 	gutter := engine.GutterWidth(v.LineCount(), v.Number())
-	top := v.Viewport().Top
+	vp := v.Viewport()
+	top := vp.Top
 	if p.Line < top {
 		return 0, 0, false
 	}
-	row := 0
+	row := -vp.TopSub // rows of the top line above the screen
 	for lno := top; lno <= v.LineCount(); lno++ {
 		dl := v.Line(lno)
 		if lno == p.Line {

@@ -255,15 +255,15 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		if max := s.effectiveMapRows() - 1; n > max {
 			n = max
 		}
-		a, _ := s.advanceRows(rowAddr{lno: s.top}, n)
+		a, _ := s.advanceRows(s.hmap(), n)
 		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'L':
 		// The bottom screen row; when the file ends within the screen this is
 		// its last real row (nvi P_BOTTOM backs up to the last line).
-		a, _ := s.advanceRows(rowAddr{lno: s.top}, s.effectiveMapRows()-1)
+		a, _ := s.advanceRows(s.hmap(), s.effectiveMapRows()-1)
 		a, _ = s.retreatRows(a, count-1)
-		if a.lno < s.top {
-			a = rowAddr{lno: s.top}
+		if h := s.hmap(); rowAfter(h, a) {
+			a = h
 		}
 		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'M':
@@ -271,14 +271,14 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		// real rows when the file ends within the screen (nvi P_MIDDLE, which
 		// also ignores any count).
 		mapH := s.effectiveMapRows()
-		_, filled := s.advanceRows(rowAddr{lno: s.top}, mapH-1)
+		_, filled := s.advanceRows(s.hmap(), mapH-1)
 		var n int
 		if filled == mapH-1 {
 			n = (mapH - 1) / 2
 		} else {
 			n = filled - filled/2
 		}
-		a, _ := s.advanceRows(rowAddr{lno: s.top}, n)
+		a, _ := s.advanceRows(s.hmap(), n)
 		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'w':
 		return e.wordForward(cur, count, false, false), true

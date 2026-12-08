@@ -77,7 +77,10 @@ func (e *Engine) vsSplit(ns *screen, ccl bool) error {
 
 	// 0-based screen row of the cursor within the current screen. A ccl
 	// window never takes the top (nvi: splitup = !ccl && ...).
-	curRow := s.screenRowOf(s.cursor.Line, s.top)
+	curRow := -1 // nvi: a cursor off the map counts as row 0
+	if i, ok := s.smCursor(s.smap()); ok {
+		curRow = i
+	}
 	splitup := !ccl && curRow+1 >= half // cursor is in the bottom half
 
 	ns.cols = s.cols
@@ -98,7 +101,7 @@ func (e *Engine) vsSplit(ns *screen, ccl bool) error {
 	for _, sc := range []*screen{s, ns} {
 		sc.mapRows = sc.rows
 		sc.minMapRows = sc.rows
-		sc.defScroll = 0
+		sc.defScroll = splitScroll(sc.rows)
 		sc.clampCursor()
 		sc.scrollToCursor()
 	}
@@ -124,15 +127,27 @@ func (e *Engine) vsplitVert(ns *screen) error {
 	s.cols = cols // left part
 	s.cursor.Col = 0
 
+	// nvi vs_vsplit: the new screen takes the parent's ^D/^U size; the
+	// parent keeps its own.
+	ns.defScroll = s.defScroll
 	for _, sc := range []*screen{s, ns} {
 		sc.mapRows = sc.rows
 		sc.minMapRows = sc.rows
-		sc.defScroll = 0
 		sc.clampCursor()
 		sc.scrollToCursor()
 	}
 	e.insertScreen(ns)
 	return nil
+}
+
+// splitScroll is the ^D/^U size nvi gives a screen whose height a split,
+// join or swap set (vs_split, vs_join, vs_swap: defscroll = t_maxrows / 2,
+// at least 1). An unsplit screen uses (window + 1) / 2 instead (halfPage).
+func splitScroll(rows int) int {
+	if rows/2 < 1 {
+		return 1
+	}
+	return rows / 2
 }
 
 // minScreenCols mirrors nvi's MINIMUM_SCREEN_COLS: a vertical split needs each
@@ -361,7 +376,7 @@ func (e *Engine) discardCurrentScreen(toBackground bool) {
 
 	target.mapRows = target.rows
 	target.minMapRows = target.rows
-	target.defScroll = 0
+	target.defScroll = splitScroll(target.rows)
 	target.clampCursor()
 	target.scrollToCursor()
 	// The joined screen gets a fresh status line (nvi vs_join sets SC_STATUS),

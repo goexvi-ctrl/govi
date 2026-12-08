@@ -281,10 +281,9 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 	// session written against a file that has since changed on disk must still
 	// land somewhere valid.
 	sc.cursor = clampPos(sc, b.Cursor)
-	sc.top = b.Top
-	setScreenTop(sc, sc.top)
+	setScreenTop(sc, b.Top)
 	if sc.cursor.Line < sc.top {
-		sc.top = sc.cursor.Line
+		sc.setTop(sc.cursor.Line)
 	}
 	return nil
 }

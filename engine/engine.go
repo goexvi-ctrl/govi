@@ -245,7 +245,7 @@ func (e *Engine) switchExf(x *exf) {
 		attachExf(s, x) // drops the display memo
 	}
 	s.cursor = Pos{Line: 1, Col: 0}
-	s.top = 1
+	s.setTop(1)
 	// The initial column is also the sticky column (common/exf.c
 	// file_cinit: sp->rcm = sp->cno).
 	s.desiredCol = 0
@@ -604,15 +604,24 @@ func (e *Engine) RefreshInterval() time.Duration {
 // (rows+1) so it can lay out split screens, each of which carries its own status
 // row.
 func (e *Engine) Resize(rows, cols int) {
+	first := e.termH == 0
 	e.termH = rows + 1
 	e.termCols = cols
 	if len(e.screens) <= 1 {
 		s := e.scr
+		resized := s.rows != rows || s.cols != cols
 		s.roff, s.coff = 0, 0
 		s.rows = rows
 		s.cols = cols
 		s.applyWindowOption()
-		s.defScroll = 0 // re-derive the half-page size from the new height
+		switch {
+		case first:
+			// nvi common/main.c: the default ^D/^U size is (window + 1) / 2,
+			// after -w and the startup files had their chance to set window.
+			s.defScroll = (s.windowVal() + 1) / 2
+		case resized:
+			s.defScroll = 0 // re-derive the half-page size from the new height
+		}
 		// Keep the columns/lines options in step with the terminal geometry.
 		s.opts.setGeomDefault("columns", cols)
 		s.opts.setGeomDefault("lines", rows+1)
@@ -727,6 +736,7 @@ func (e *Engine) finishRelayout(s *screen) {
 type snap struct {
 	cursor Pos
 	top    int64
+	topSub int
 	mode   Mode
 	msg    string
 	kind   MessageKind
@@ -734,7 +744,7 @@ type snap struct {
 
 func (e *Engine) snap() snap {
 	s := e.scr
-	return snap{cursor: s.cursor, top: s.top, mode: s.mode, msg: s.msg, kind: s.msgKind}
+	return snap{cursor: s.cursor, top: s.top, topSub: s.topSub, mode: s.mode, msg: s.msg, kind: s.msgKind}
 }
 
 // Input feeds one event to the engine and repaints as needed.
@@ -802,7 +812,7 @@ func (e *Engine) diff(b snap) ChangeSet {
 	return ChangeSet{
 		Sync:           sync,
 		CursorMoved:    a.cursor != b.cursor,
-		Scrolled:       a.top != b.top,
+		Scrolled:       a.top != b.top || a.topSub != b.topSub,
 		ModeChanged:    a.mode != b.mode,
 		MessageChanged: a.msg != b.msg || a.kind != b.kind,
 	}

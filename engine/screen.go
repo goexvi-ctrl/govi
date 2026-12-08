@@ -40,13 +40,23 @@ type screen struct {
 	vis visMemo
 
 	cursor     Pos   // 1-based line, 0-based rune column
-	top        int64 // first buffer line shown (1-based)
+	top        int64 // first buffer line shown (1-based; nvi HMAP->lno)
+	topSub     int   // wrapped rows of line top above the screen (nvi HMAP->soff - 1)
 	rows       int   // full text rows (nvi t_maxrows); the status row sits just below
 	mapRows    int   // active scroll-map height (nvi t_rows)
 	minMapRows int   // minimum map height after z[count] (nvi t_minrows)
 	cols       int   // columns available
 	defScroll  int   // ^D/^U half-page size (nvi defscroll); 0 = derive from rows
 	winUserSet bool  // window option was set explicitly (survives resizes)
+
+	// smLog, smTop, smTopText and smTopRows record the buffer, the top line,
+	// its text (the store's immutable view, not a copy) and the rows it had
+	// on the screen at the last scrollToCursor, so that an edit of a partly
+	// shown top line can be seen at the next (smTopEdited).
+	smLog     *undo.Log
+	smTop     int64
+	smTopText []rune
+	smTopRows int
 
 	// Split-screen placement in the display (nvi SCR roff/coff). A screen
 	// occupies display rows [roff, roff+rows) for text and row roff+rows for its
@@ -812,96 +822,36 @@ func (s *screen) effectiveMapRows() int {
 	return s.mapRows
 }
 
-// scrollToCursor adjusts top so the cursor's line is fully visible, accounting
-// for line wrapping (a long line occupies several screen rows). In a reduced
-// z[count] map (nvi IS_SMALL), the map grows line-by-line as the cursor moves
-// down instead of scrolling top while the rest of the screen stays blank.
+// scrollToCursor moves the screen map so the cursor is on the screen (nvi
+// vs_paint section 6, see paintPosition). centerNext asks for the cursor line
+// in the middle of the map instead (SC_SCR_CENTER on a reformat).
 func (s *screen) scrollToCursor() {
 	if s.rows <= 0 {
 		return
 	}
 	if s.top < 1 {
-		s.top = 1
+		s.setTop(1)
 	}
+	defer s.smRecord()
+	if s.topSub > 0 && s.smTopEdited() {
+		s.topSub = 0
+	}
+	// The top line may have lost the row the screen started on (vs_sm_fill
+	// OOBLNO P_TOP on a reformat).
+	s.smFillTopOOB()
 	if s.centerNext {
 		s.centerNext = false
-		s.top = s.topForMiddle(s.cursor.Line)
+		s.smFillMiddle(s.cursor.Line)
+		s.paintAdjust()
 		return
 	}
-
-	// Small map: expand toward full height until the cursor fits (vs_refresh.c).
-	if s.minMapRows < s.rows {
-		// Cursor above the viewport: bring its line to the top.
-		if s.cursor.Line < s.top {
-			s.top = s.cursor.Line
-			return
-		}
-		for {
-			if s.screenRowOf(s.cursor.Line, s.top) < s.effectiveMapRows() {
-				return
-			}
-			if s.mapRows < s.rows {
-				s.mapRows++
-				continue
-			}
-			break
-		}
-		if newTop := s.topForBottom(s.cursor.Line); newTop > s.top {
-			s.top = newTop
-		}
+	// The common keystroke leaves the cursor on a line that is wholly on a
+	// full-height screen, where nvi does nothing.
+	if s.topSub == 0 && !s.isSmall() && s.cursorVisibleFast() &&
+		(s.cursor.Line != s.top || s.screenLines(s.top) <= s.mapH()) {
 		return
 	}
-
-	s.scrollFull()
-}
-
-// scrollFull repositions a full-height viewport around the cursor, following
-// nvi's vs_refresh.c section 6: an on-screen cursor doesn't scroll; a cursor
-// within half a text screen of an edge scrolls minimally to that edge; a farther
-// jump puts the file boundary at the edge when close to it, otherwise centers
-// the cursor line. This is why a forward jump to an off-screen line (e.g. 20G)
-// lands mid-screen rather than on the bottom row.
-func (s *screen) scrollFull() {
-	if s.cursorVisibleFast() {
-		return // already visible
-	}
-	top := s.top
-	c := s.cursor.Line
-	bottom := s.bottomLine(top)
-	if c >= top && c <= bottom {
-		return // already visible
-	}
-	half := s.rows / 2
-	if half < 1 {
-		half = 1
-	}
-
-	if c > bottom {
-		// Below the screen.
-		if s.rowsBetween(bottom, c, half) < half {
-			s.top = s.topForBottom(c) // scroll the cursor to the bottom row
-			return
-		}
-		// Far below: snap the last line to the bottom if near EOF, else center.
-		if last := s.lineCount(); s.rowsBetween(c, last+1, s.rows) < half {
-			s.top = s.topForBottom(last)
-		} else {
-			s.top = s.topForMiddle(c)
-		}
-		return
-	}
-
-	// Above the screen.
-	if s.rowsBetween(c, top, half) < half {
-		s.top = c // scroll the cursor to the top row
-	} else if s.rowsBetween(1, c, half) < half {
-		s.top = 1 // near SOF: snap the first line to the top
-	} else {
-		s.top = s.topForMiddle(c)
-	}
-	if s.top < 1 {
-		s.top = 1
-	}
+	s.paintPosition()
 }
 
 // visMemo records, for the viewport top and cursor line of the last
@@ -1030,61 +980,4 @@ func (s *screen) halfPage() int {
 		return 1
 	}
 	return (s.rows + 1) / 2
-}
-
-// topForBottom returns the topmost line such that lines [top, bottom] fit within
-// the active map when wrapped (bottom shown at the map's last row).
-func (s *screen) topForBottom(bottom int64) int64 {
-	return s.topForBottomRows(bottom, s.effectiveMapRows())
-}
-
-func (s *screen) topForBottomRows(bottom int64, mapH int) int64 {
-	used := 0
-	top := bottom
-	for ln := bottom; ln >= 1; ln-- {
-		r := s.screenLines(ln)
-		if used+r > mapH {
-			break
-		}
-		used += r
-		top = ln
-	}
-	return top
-}
-
-// topForMiddle returns the topmost line such that line target's first screen row
-// sits near the middle of the map when wrapped (nvi P_MIDDLE / vs_sm_fill).
-func (s *screen) topForMiddle(target int64) int64 {
-	return s.topForMiddleRows(target, s.effectiveMapRows())
-}
-
-func (s *screen) topForMiddleRows(target int64, mapH int) int64 {
-	if mapH <= 0 {
-		return 1
-	}
-	mid := mapH / 2
-	used := 0
-	top := target
-	for ln := target - 1; ln >= 1; ln-- {
-		r := s.screenLines(ln)
-		if used+r > mid {
-			break
-		}
-		used += r
-		top = ln
-	}
-	if top < 1 {
-		top = 1
-	}
-	return top
-}
-
-// screenRowOf returns the 0-based screen row where line's first row appears when
-// top is the first buffer line shown.
-func (s *screen) screenRowOf(line, top int64) int {
-	row := 0
-	for ln := top; ln < line; ln++ {
-		row += s.screenLines(ln)
-	}
-	return row
 }

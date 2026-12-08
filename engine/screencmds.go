@@ -102,7 +102,7 @@ func (e *Engine) replaceScreen(s, nsp *screen) {
 	nsp.roff, nsp.coff, nsp.rows, nsp.cols = s.roff, s.coff, s.rows, s.cols
 	nsp.mapRows = nsp.rows
 	nsp.minMapRows = nsp.rows
-	nsp.defScroll = 0
+	nsp.defScroll = splitScroll(nsp.rows)
 	for i, sc := range e.screens {
 		if sc == s {
 			e.screens[i] = nsp

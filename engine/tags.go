@@ -67,7 +67,7 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 	// nvi centers the target line in the screen when the jump changes files
 	// (ex_tag_nswitch sets SC_SCR_CENTER; a same-file jump just moves the cursor).
 	if switched {
-		e.scr.top = e.scr.topForMiddle(e.scr.cursor.Line)
+		e.scr.smFillMiddle(e.scr.cursor.Line)
 	}
 	return nil
 }
@@ -101,7 +101,7 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 		} else {
 			e.applyTagAddress(m.addr, tag)
 		}
-		e.scr.top = e.scr.topForMiddle(e.scr.cursor.Line)
+		e.scr.smFillMiddle(e.scr.cursor.Line)
 	} else if err := e.gotoTagMatch(m, tag, force); err != nil {
 		return err
 	}

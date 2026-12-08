@@ -149,7 +149,7 @@ func TestZScreenPosition(t *testing.T) {
 	if e.scr.top != 3 {
 		t.Fatalf("z.: top = %d, want 3", e.scr.top)
 	}
-	if row := e.scr.screenRowOf(5, e.scr.top); row != 2 {
+	if row := mapRowOf(e.scr, 5); row != 2 {
 		t.Fatalf("z.: line 5 at screen row %d, want 2 (middle of 5)", row)
 	}
 }
@@ -163,11 +163,13 @@ func TestZScreenPositionWrap(t *testing.T) {
 	drive(e, "2G")
 	drive(e, "z.")
 
-	if e.scr.top != 2 {
-		t.Fatalf("z. wrap: top = %d, want 2", e.scr.top)
+	// nvi vs_sm_fill P_MIDDLE counts screen rows: line 2 goes on row 2 of
+	// the 4, under the last two rows of the long line.
+	if e.scr.top != 1 || e.scr.topSub != 1 {
+		t.Fatalf("z. wrap: top = %d/%d, want 1/1", e.scr.top, e.scr.topSub)
 	}
-	if row := e.scr.screenRowOf(2, e.scr.top); row != 0 {
-		t.Fatalf("z. wrap: line 2 at screen row %d, want 0", row)
+	if row := mapRowOf(e.scr, 2); row != 2 {
+		t.Fatalf("z. wrap: line 2 at screen row %d, want 2", row)
 	}
 
 	// Ten single-line rows: target should land near the vertical center.
@@ -179,7 +181,7 @@ func TestZScreenPositionWrap(t *testing.T) {
 	e.Resize(10, 40)
 	drive(e, "5G")
 	drive(e, "z.")
-	if row := e.scr.screenRowOf(5, e.scr.top); row < 4 || row > 5 {
+	if row := mapRowOf(e.scr, 5); row < 4 || row > 5 {
 		t.Fatalf("z. center: line 5 at screen row %d, want 4 or 5", row)
 	}
 }
@@ -194,7 +196,7 @@ func TestZScreenPositionLineAndWindow(t *testing.T) {
 	if e.scr.cursor.Line != 10 {
 		t.Fatalf("12z.: cursor line = %d, want 10", e.scr.cursor.Line)
 	}
-	if row := e.scr.screenRowOf(10, e.scr.top); row < 4 || row > 5 {
+	if row := mapRowOf(e.scr, 10); row < 4 || row > 5 {
 		t.Fatalf("12z.: line 10 at screen row %d, want near center", row)
 	}
 
@@ -204,7 +206,7 @@ func TestZScreenPositionLineAndWindow(t *testing.T) {
 		t.Fatalf("8z<CR>: top=%d cursor=%d, want 8/8", e.scr.top, e.scr.cursor.Line)
 	}
 
-	// 8z3.: line 8 at top in a 3-row map (vs_crel); type is ignored.
+	// 8z3.: a 3-row map (vs_crel) with line 8 in its middle.
 	drive(e, "8z3.")
 	if e.scr.rows != 10 {
 		t.Fatalf("8z3.: full rows = %d, want 10", e.scr.rows)
@@ -212,18 +214,18 @@ func TestZScreenPositionLineAndWindow(t *testing.T) {
 	if e.scr.mapRows != 3 {
 		t.Fatalf("8z3.: mapRows = %d, want 3", e.scr.mapRows)
 	}
-	if e.scr.top != 8 || e.scr.cursor.Line != 8 {
-		t.Fatalf("8z3.: top=%d cursor=%d, want 8/8", e.scr.top, e.scr.cursor.Line)
+	if e.scr.top != 7 || e.scr.cursor.Line != 8 {
+		t.Fatalf("8z3.: top=%d cursor=%d, want 7/8", e.scr.top, e.scr.cursor.Line)
 	}
-	if row := e.scr.screenRowOf(8, e.scr.top); row != 0 {
-		t.Fatalf("8z3.: line 8 at screen row %d, want 0 (top)", row)
+	if row := mapRowOf(e.scr, 8); row != 1 {
+		t.Fatalf("8z3.: line 8 at screen row %d, want 1 (middle)", row)
 	}
 
-	// z3-, z3<enter> match z3.
+	// z3- puts the line at the bottom of the small map, z3<enter> at the top.
 	drive(e, "5G")
 	drive(e, "z3-")
-	if e.scr.mapRows != 3 || e.scr.top != 5 {
-		t.Fatalf("z3-: mapRows=%d top=%d, want 3/5", e.scr.mapRows, e.scr.top)
+	if e.scr.mapRows != 3 || e.scr.top != 3 {
+		t.Fatalf("z3-: mapRows=%d top=%d, want 3/3", e.scr.mapRows, e.scr.top)
 	}
 	drive(e, "6G")
 	drive(e, "z3\r")

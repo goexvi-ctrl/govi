@@ -634,23 +634,27 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 	count := effCount(m.count)
 	switch r {
 	case 'f': // forward a full screen (nvi v_pagedown)
-		m.pageDown(e, pageOffset(count, s.windowVal()), true)
+		m.scrollMap(e, pageOffset(count, s.windowVal()), scrollCtrlF)
 	case 'b': // back a full screen (nvi v_pageup)
-		m.pageUp(e, pageOffset(count, s.windowVal()), true)
+		m.scrollMap(e, pageOffset(count, s.windowVal()), scrollCtrlB)
 	case 'd': // down half a screen (nvi v_hpagedown)
 		if m.haveCount {
 			s.defScroll = count
 		}
-		m.pageDown(e, s.halfPage(), false)
+		m.scrollMap(e, s.halfPage(), scrollCtrlD)
 	case 'u': // up half a screen (nvi v_hpageup)
 		if m.haveCount {
 			s.defScroll = count
 		}
-		m.pageUp(e, s.halfPage(), false)
-	case 'e': // scroll viewport down one line (nvi v_linedown)
-		m.scrollDown(e, count)
-	case 'y': // scroll viewport up one line (nvi v_lineup)
-		m.scrollUp(e, count)
+		m.scrollMap(e, s.halfPage(), scrollCtrlU)
+	case 'e': // scroll the screen down by rows (nvi v_linedown)
+		// ^E and ^Y leave the remembered column alone (no VM_RCM flag); a
+		// cursor pushed off the screen goes to it.
+		m.scrollMap(e, count, scrollCtrlE)
+		m.preserveCol = true
+	case 'y': // scroll the screen up by rows (nvi v_lineup)
+		m.scrollMap(e, count, scrollCtrlY)
+		m.preserveCol = true
 	case 'j', 'n': // ^J ^N: j (nvi v_down), as a motion and as a target
 		m.doMotion(e, 'j', 0)
 	case 'p': // ^P: k (nvi v_up)
@@ -792,128 +796,32 @@ func pageOffset(count, window int) int {
 	return off - 2
 }
 
-// pageDown scrolls the viewport toward EOF by offset physical screen rows
-// (nvi vs_sm_up): a wrapped line counts one row per sub-row, so the paging
-// distance and the cursor's landing line are computed in screen rows, not
-// buffer lines. The screen scrolls as far as the file allows; the cursor
-// moves down by the full row count from its own screen row (nvi's SMAP
-// pointer keeps its row index while the map shifts underneath, then walks the
-// remainder), capped at the bottom row of the final screen. A full page (^F)
-// that scrolls completely instead puts the cursor on the new top row.
-func (m *vimode) pageDown(e *Engine, offset int, full bool) {
+// scrollMap runs a screen-map scroll for a vi command (nvi vs_sm_scroll)
+// and moves the cursor where the scroll puts it. A scroll that cannot move
+// fails with nvi's v_eof / v_sof message and the bell.
+func (m *vimode) scrollMap(e *Engine, count int, cmd scrollCmd) bool {
 	s := e.scr
-	if offset < 1 {
-		offset = 1
+	if count < 1 {
+		count = 1
 	}
-	mapH := s.effectiveMapRows()
-	topA := rowAddr{lno: s.top}
-	curA := s.cursorRowAddr()
-
-	// Rows available below the current bottom row, capped at offset: the
-	// screen scrolls one row per existing row past the bottom.
-	_, walked := s.advanceRows(topA, mapH-1+offset)
-	scroll := walked - (mapH - 1)
-	if scroll < 0 {
-		scroll = 0 // the file already ends within the screen
+	to, keep, ok, err := s.smScroll(count, cmd)
+	if err != nil {
+		return false
 	}
-	newTopA, _ := s.advanceRows(topA, scroll)
-	// govi's viewport starts at a whole buffer line; when the scroll stops
-	// inside a wrapped line the whole line stays visible (cataloged #44: no
-	// sub-line top).
-	s.top = newTopA.lno
-
-	var target rowAddr
-	if full && scroll == offset {
-		target = newTopA // ^F full page: cursor to the top row of the new screen
-	} else {
-		target, _ = s.advanceRows(curA, offset)
-		if maxA, _ := s.advanceRows(rowAddr{lno: s.top}, mapH-1); rowAfter(target, maxA) {
-			target = maxA // nvi stops the cursor walk at the bottom map row
+	if !ok {
+		switch cmd {
+		case scrollCtrlB, scrollCtrlU, scrollCtrlY, scrollZCarat:
+			e.upErr(1)
+		default:
+			e.downErr(s.lineCount())
 		}
+		e.fe.Bell()
+		return false
 	}
-	s.cursor.Line = target.lno
-	if col := s.rowStartCol(target); col != 0 {
-		s.cursor.Col = col // landed on a continuation row: its first character
-	} else {
-		s.cursor.Col = s.firstNonBlank(target.lno)
+	if !keep {
+		s.cursor = to
 	}
-}
-
-// pageUp scrolls the viewport toward SOF by offset physical screen rows (nvi
-// vs_sm_down), the mirror of pageDown. A full page (^B) with a complete
-// scroll puts the cursor on the last row of the new screen; otherwise the
-// cursor moves up by the full row count, capped at the top row.
-func (m *vimode) pageUp(e *Engine, offset int, full bool) {
-	s := e.scr
-	if offset < 1 {
-		offset = 1
-	}
-	mapH := s.effectiveMapRows()
-	topA := rowAddr{lno: s.top}
-	curA := s.cursorRowAddr()
-
-	newTopA, scroll := s.retreatRows(topA, offset)
-	s.top = newTopA.lno // whole-line viewport top, as in pageDown
-
-	var target rowAddr
-	if full && scroll == offset {
-		// ^B full page: cursor to the last real row of the new screen.
-		target, _ = s.advanceRows(newTopA, mapH-1)
-	} else {
-		target, _ = s.retreatRows(curA, offset)
-		if rowAfter(newTopA, target) {
-			target = newTopA // nvi stops the cursor walk at the top map row
-		}
-	}
-	s.cursor.Line = target.lno
-	if col := s.rowStartCol(target); col != 0 {
-		s.cursor.Col = col
-	} else {
-		s.cursor.Col = s.firstNonBlank(target.lno)
-	}
-}
-
-// scrollDown implements ^E: roll the viewport down n lines, leaving the cursor
-// on its line until it would scroll off the top, then keeping it on the top row.
-func (m *vimode) scrollDown(e *Engine, n int) {
-	s := e.scr
-	if n < 1 {
-		n = 1
-	}
-	newTop := s.top + int64(n)
-	if maxTop := s.topForBottom(s.lineCount()); newTop > maxTop {
-		newTop = maxTop
-	}
-	if newTop < 1 {
-		newTop = 1
-	}
-	s.top = newTop
-	if s.cursor.Line < newTop {
-		// nvi vs_sm_up (CNTRL_E): the pushed cursor goes to the desired
-		// column, ignoring the end-of-line flag a $ set.
-		s.cursor.Line = newTop
-		s.cursor.Col = s.colAtDisplay(newTop, s.desiredCol)
-	}
-	m.preserveCol = true
-}
-
-// scrollUp implements ^Y: roll the viewport up n lines, leaving the cursor on
-// its line until it would scroll off the bottom, then keeping it on the bottom row.
-func (m *vimode) scrollUp(e *Engine, n int) {
-	s := e.scr
-	if n < 1 {
-		n = 1
-	}
-	newTop := s.top - int64(n)
-	if newTop < 1 {
-		newTop = 1
-	}
-	s.top = newTop
-	if bl := s.bottomLine(newTop); s.cursor.Line > bl {
-		s.cursor.Line = bl
-		s.cursor.Col = s.colAtDisplay(bl, s.desiredCol) // as for ^E (vs_sm_down)
-	}
-	m.preserveCol = true
+	return true
 }
 
 // consumeReg returns the selected register and clears the selection so it does
@@ -1235,11 +1143,18 @@ func validBufferName(name rune) bool {
 	return false
 }
 
-// screenPosition implements [line]z[window]<type> (nvi v_z.c / vs_sm_fill).
-// haveLine selects count1; haveWin with win>0 sets a small scroll map (vs_crel)
-// and always places the line at the top — z3., z3-, and z3<enter> are equivalent.
+// screenPosition implements [line]z[window]<type> (nvi v_z.c). The window
+// size, when given, shrinks the map to that many rows (vs_crel) before the
+// line is placed; it stays that small until the cursor moves far enough
+// away or the window option is set.
 func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, win int, haveWin bool) bool {
 	s := e.scr
+	switch typ {
+	case '\r', '\n', '+', '^', '.', '-':
+	default:
+		e.fe.Bell()
+		return false
+	}
 	target := s.cursor.Line
 	if haveLine {
 		if line < 1 {
@@ -1253,57 +1168,37 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 		s.clampCursor()
 	}
 	if haveWin && win > 0 {
-		max := s.rows
-		if w := s.opts.Int("window"); w > 0 && w < max {
-			max = w
+		if w := s.windowVal(); win > w {
+			win = w
 		}
-		if win > max {
-			win = max
+		if win > s.rows {
+			win = s.rows
 		}
 		s.minMapRows = win
 		s.mapRows = win
-		s.top = target
-		if s.top < 1 {
-			s.top = 1
-		}
-		return true
 	}
-	// z without a window size resets the map to the window-option default
-	// (nvi t_minrows), not necessarily the full screen.
-	s.mapRows = s.windowVal()
-	s.minMapRows = s.mapRows
 	switch typ {
 	case '\r', '\n':
-		s.top = target
+		s.smFillTop(target)
 	case '+':
-		// nvi v_z.c: [line]z+ puts the line at the top (like z<CR>); a bare z+
-		// scrolls forward one screen (Z_PLUS scrolls t_rows lines, vs. ^F's
-		// window-2), cursor to the new top line.
+		// [line]z+ puts the line at the top; a bare z+ scrolls forward a
+		// map (Z_PLUS, t_rows rows), the cursor to the first new line.
 		if !haveLine {
-			m.pageDown(e, s.effectiveMapRows(), true)
-			return true
+			return m.scrollMap(e, s.mapH(), scrollZPlus)
 		}
-		s.top = target
+		s.smFillTop(target)
 	case '^':
-		// nvi v_z.c: a bare z^ scrolls backward one screen (Z_CARAT, t_rows
-		// lines, vs. ^B's window-2), cursor to the new bottom line. [line]z^ puts
-		// the line at the bottom (the historic "previous screen" off-by-one of
-		// the line form is not replicated).
+		// A bare z^ scrolls backward a map (Z_CARAT). [line]z^ puts the line
+		// at the bottom; nvi's historic "previous screen" off-by-one of the
+		// line form is not replicated (catalog D035, kept).
 		if !haveLine {
-			m.pageUp(e, s.effectiveMapRows(), true)
-			return true
+			return m.scrollMap(e, s.mapH(), scrollZCarat)
 		}
-		s.top = s.topForBottom(target)
+		s.smFillBottom(target)
 	case '.':
-		s.top = s.topForMiddle(target)
+		s.smFillMiddle(target)
 	case '-':
-		s.top = s.topForBottom(target)
-	default:
-		e.fe.Bell()
-		return false
-	}
-	if s.top < 1 {
-		s.top = 1
+		s.smFillBottom(target)
 	}
 	return true
 }

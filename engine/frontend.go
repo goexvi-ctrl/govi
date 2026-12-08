@@ -38,6 +38,7 @@ type Pos struct {
 // the logical first visible line for those commands to behave correctly.
 type Viewport struct {
 	Top     int64 // first buffer line the engine wants visible (1-based)
+	TopSub  int   // wrapped rows of line Top above the screen: row 0 shows its row TopSub (nvi HMAP->soff - 1)
 	Rows    int   // full text rows available, as last set via Engine.Resize
 	MapRows int   // active map height (nvi t_rows); 0 means use Rows
 	Cols    int   // columns available, as last set via Engine.Resize

@@ -261,7 +261,7 @@ func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 	s = e.scr
 	switch place {
 	case plusTop:
-		s.top = clampLine(s, s.cursor.Line)
+		s.setTop(clampLine(s, s.cursor.Line))
 	case plusCenter:
 		s.centerNext = true
 		s.scrollToCursor()

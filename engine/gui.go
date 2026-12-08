@@ -112,7 +112,7 @@ func setScreenTop(s *screen, top int64) {
 	if n := s.store.Lines(); top > n {
 		top = n
 	}
-	s.top = top
+	s.setTop(top)
 }
 
 // ModeLabel returns the active screen's showmode label -- "Command",

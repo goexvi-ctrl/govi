@@ -270,7 +270,7 @@ func editorRowKindAt(v engine.View, rows, cols, y int) editorRowKind {
 	}
 	gutter := engine.GutterWidth(v.LineCount(), v.Number())
 
-	row := 0
+	row := -vp.TopSub // rows of the top line above the screen
 	lno := vp.Top
 	for row < mapRows && lno <= v.LineCount() {
 		segs := wrapRowsOf(v.Line(lno), cols, gutter)

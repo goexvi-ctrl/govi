@@ -31,10 +31,10 @@ func TestScrollAccountsForWrap(t *testing.T) {
 	if e.scr.cursor.Line != 5 {
 		t.Fatalf("G -> line %d", e.scr.cursor.Line)
 	}
-	// The cursor's line must be visible: top should be 5 (a single 3-row line
-	// fits in 4 rows; line 4 would need 6 rows total).
-	if e.scr.top != 5 {
-		t.Fatalf("after G, top = %d, want 5 (wrap-aware scroll)", e.scr.top)
+	// nvi puts the last row of the file on the bottom row (vs_sm_fill
+	// P_BOTTOM), so the screen starts with the last two rows of line 4.
+	if e.scr.top != 4 || e.scr.topSub != 1 {
+		t.Fatalf("after G, top = %d/%d, want 4/1 (wrap-aware scroll)", e.scr.top, e.scr.topSub)
 	}
 
 	drive(e, "gg") // there is no gg; use 1G
