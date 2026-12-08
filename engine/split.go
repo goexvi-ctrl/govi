@@ -372,11 +372,23 @@ func (e *Engine) discardCurrentScreen(toBackground bool) {
 
 // finishQuit ends an edit of the active screen: when other screens are
 // displayed it closes just this one (folding its space into a neighbor), as nvi
-// does for :q in a split; otherwise it marks the whole editor to exit. Callers
-// must have already done any write and dirty/force checks.
+// does for :q in a split; when it is the only displayed screen but screens are
+// in the background, the first background screen takes its place; otherwise it
+// marks the whole editor to exit. Callers must have already done any write and
+// dirty/force checks.
 func (e *Engine) finishQuit() {
 	if len(e.screens) > 1 {
 		e.closeCurrentScreen()
+		return
+	}
+	// nvi vi/vi.c vi(): on SC_EXIT, vs_discard finds no screen to join, so
+	// vs_swap(sp, &next, NULL) brings back the first hidden screen (vs_getbg:
+	// the head of gp->hq, i.e. the one backgrounded longest ago); only when
+	// there is none does the editor exit.
+	if nsp := e.takeBg(""); nsp != nil {
+		s := e.scr
+		e.replaceScreen(s, nsp)
+		e.releaseExf(s) // closes the file unless another screen shows it
 		return
 	}
 	e.removeRecovery()

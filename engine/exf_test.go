@@ -224,9 +224,10 @@ func TestSharedOnlySameFile(t *testing.T) {
 	}
 }
 
-// :q of the last displayed screen exits govi even with screens in the
-// background, so a background screen on the same modified file must not
-// waive the modified-file check (the changes would be lost).
+// :q of the last displayed screen when the only other screen on the modified
+// file is in the background: nvi file_m2 counts the background screen
+// (ep->refcnt), so :q closes this screen and the background one comes back
+// with the changes (D122).
 func TestSharedQuitWithOnlyBackgroundShare(t *testing.T) {
 	e, _, _ := newTestEngine(t, "one\ntwo\nthree\n")
 	drive(e, "x")
@@ -235,8 +236,22 @@ func TestSharedQuitWithOnlyBackgroundShare(t *testing.T) {
 	if len(e.screens) != 1 || len(e.bg) != 1 {
 		t.Fatalf("setup: screens=%d bg=%d", len(e.screens), len(e.bg))
 	}
+	hidden := e.bg[0]
 	typeColon(e, "q")
 	if e.ShouldQuit() {
-		t.Fatal(":q must refuse: the modified file is only in a background screen")
+		t.Fatal(":q must not exit: a background screen remains")
+	}
+	if e.scr != hidden || len(e.bg) != 0 {
+		t.Fatalf(":q should bring the background screen back, bg=%d", len(e.bg))
+	}
+	if !e.scr.dirty() || screenText(e.scr) != "ne\ntwo\nthree" {
+		t.Fatalf("restored screen lost the edit: dirty=%v text=%q", e.scr.dirty(), screenText(e.scr))
+	}
+	if e.scr.file == nil {
+		t.Fatal("the backing file must stay open while a screen still shows it")
+	}
+	typeColon(e, "q")
+	if e.ShouldQuit() {
+		t.Fatal(":q of the last screen on a modified file must refuse")
 	}
 }

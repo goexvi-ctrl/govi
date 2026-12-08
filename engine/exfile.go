@@ -165,10 +165,10 @@ func (e *Engine) exEdit(c *exCmd) error {
 		path = names[0]
 		// nvi set_alt_name rule 1: the target becomes the alternate name even if
 		// the edit then fails the modification check; a successful edit overrides
-		// this in Open (rule 2: alt = the file being left).
-		if !c.newScreen {
-			e.noteAltName(path)
-		}
+		// this in Open (rule 2: alt = the file being left). :E file sets it in
+		// the screen the command ran in, too (ex/ex_edit.c ex_edit), so ^^ there
+		// edits the file the new screen was opened on.
+		e.noteAltName(path)
 	}
 	// :E[dit] (capitalized) opens the file -- or the current file when no name is
 	// given -- in a new split screen, leaving the current screen untouched.

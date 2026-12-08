@@ -90,7 +90,15 @@ func (e *Engine) exFg(c *exCmd) error {
 		return e.noBgError(name)
 	}
 	s := e.scr
-	// The background screen takes over the current screen's geometry.
+	e.replaceScreen(s, nsp)
+	e.bg = append(e.bg, s) // the displaced screen goes to the background
+	return nil
+}
+
+// replaceScreen puts the background screen nsp (already taken off e.bg) on the
+// display in place of the active screen s, with s's geometry, and makes it the
+// active screen (nvi vs_swap). The caller decides what becomes of s.
+func (e *Engine) replaceScreen(s, nsp *screen) {
 	nsp.roff, nsp.coff, nsp.rows, nsp.cols = s.roff, s.coff, s.rows, s.cols
 	nsp.mapRows = nsp.rows
 	nsp.minMapRows = nsp.rows
@@ -101,13 +109,11 @@ func (e *Engine) exFg(c *exCmd) error {
 			break
 		}
 	}
-	e.bg = append(e.bg, s) // the displaced screen goes to the background
 	e.scr = nsp
 	e.sortScreens()
 	nsp.clampCursor()
 	nsp.scrollToCursor()
 	e.setStatusMsg(nsp)
-	return nil
 }
 
 // fgNewScreen brings a background screen back as a new horizontal split.

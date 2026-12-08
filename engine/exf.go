@@ -71,7 +71,7 @@ func detachExf(s *screen) {
 // background -- shows s's file (nvi ep->refcnt > 1). The modified-buffer
 // checks of :e and the file-switching commands are skipped then, because the
 // changes stay reachable through the other screen (common/exf.c file_m1,
-// file_m2); :q uses exfSurvivesQuit.
+// file_m2).
 func (e *Engine) exfShared(s *screen) bool {
 	if s == nil || s.exf == nil {
 		return false
@@ -84,15 +84,6 @@ func (e *Engine) exfShared(s *screen) bool {
 		}
 	}
 	return false
-}
-
-// exfSurvivesQuit is exfShared for :q of s: whether s's file stays open in
-// another screen once s is closed. govi exits the editor when the last
-// displayed screen quits, even with screens in the background, so those count
-// only while another screen stays displayed -- otherwise :q would exit and
-// lose the changes.
-func (e *Engine) exfSurvivesQuit(s *screen) bool {
-	return len(e.screens) > 1 && e.exfShared(s)
 }
 
 // findExf returns the file already open in some screen (displayed or in the

@@ -171,6 +171,9 @@ func (e *Engine) exVsplit(c *exCmd) error {
 			return c.usageError()
 		}
 		path = names[0]
+		// The file name becomes this screen's alternate name, as for :E file
+		// (nvi :vsplit is ex_edit, ex/ex_edit.c).
+		e.noteAltName(path)
 	}
 	return e.vsplitNewScreen(path)
 }
