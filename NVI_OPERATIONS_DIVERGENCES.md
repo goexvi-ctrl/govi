@@ -144,7 +144,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 272 (D001-D272). D258-D272 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 273 (D001-D273). D258-D273 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -209,8 +209,8 @@ Notes on the reading:
 21. [FIXED] [D227](#D227) -- J / :j with an indented ")" on the next line; `:j!` strips leading blanks -- joined text differs ("Hello )World" in nvi, "Hello)World" in govi) and `:j!` must append the line verbatim; J is daily and a closing paren on its own line is common in code. Not nvi-bug reviewed: check the ")" rule in nvi's ex_join.c before matching it
 22. [FIXED] [D014](#D014) -- `.` does not repeat `!!` / `!motion` -- `!}fmt` then `}.` is a standard idiom; the second paragraph is left unfiltered
 23. [FIXED] [D212](#D212) -- `.` after an operator with a search motion (d/pat, d?pat, dn, c/pat) -- `.` does nothing after `d/pat`; after `c/pat` it leaves a stray `/` prompt that takes the next keys; weekly for power users
-24. [D089](#D089) -- `:s` with `!` as delimiter, `:sg` / `:sr` / `:sc`, `:s g`, the r flag -- `:%s!a!b!` substitutes nothing and `:2s g` deletes text; `!` is a usual delimiter for paths
-25. [D027](#D027) + [D092](#D092) -- & and :& : the g flag is inherited, `&g` over a range, `&.`, `:&&`, edcompatible, & after a search -- `&` after `:s///g` changes every match where nvi changes one; `:%&g` applies g on the first line only. Sub-case: `&` after `:s//repl/` is an nvi bug (keep govi) (may be fixed: only the `3&` sub-case -- & is in today's no-count table, D028)
+24. [FIXED] [D089](#D089) -- `:s` with `!` as delimiter, `:sg` / `:sr` / `:sc`, `:s g`, the r flag -- `:%s!a!b!` substitutes nothing and `:2s g` deletes text; `!` is a usual delimiter for paths
+25. [FIXED] [D027](#D027) + [D092](#D092) -- & and :& : the g flag is inherited, `&g` over a range, `&.`, `:&&`, edcompatible, & after a search -- `&` after `:s///g` changes every match where nvi changes one; `:%&g` applies g on the first line only. Sub-case: `&` after `:s//repl/` is an nvi bug (keep govi) (may be fixed: only the `3&` sub-case -- & is in today's no-count table, D028)
 26. [FIXED] [D023](#D023) -- r<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
 27. [FIXED] [D046](#D046) -- <CR> inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
 28. [NOT REPRODUCED] [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
@@ -415,6 +415,7 @@ numbered list when the list is next renumbered.
 - level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
 - level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
 - level 4: [D272](#D272) -- `.` expands abbreviations again
+- nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -448,7 +449,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D272, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D273, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -994,7 +995,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D027"></a>
 
-### D027 -- & (normal mode): count, dot, g flag, and & after a search
+### D027 -- & (normal mode): count, dot, g flag, and & after a search [FIXED]
 - Kind: behavioral
 - Operation(s): `&` `[count]&` `&.`
 - Fixture: `["foo foo","foo foo","foo"]`
@@ -1004,6 +1005,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: see [D092](#D092) for the ex `:&` forms.
 - nvi-bug review (nb1): **likely nvi bug (the `"/u\r:s//Q/\rj&"` sub-case)**, confidence medium-high. The `:s//Q/` then `&` sub-case is an nvi bug: `:s` with an empty pattern never records it as the substitute RE, so `&` fails, or pairs an older :s pattern with the new replacement (`:s/foo/X/`, `/bar`, `:s//Y/`, `j&` -> "Y bar"). vi.ref says `&` reuses the previous substitute's pattern and replacement. Keep govi. Recommendation: govi keeps its current behavior for this sub-case. The other sub-cases should match nvi.
+- Fixed (2026-12-07): vi `&` is `:&` on the cursor line with no flags (nvi v_again), so it does not inherit g, and it does not set dot (`&.` repeats the command before it). `3&` had already been fixed with D028. Kept (nvi bug, per the fix order): `&` after `:s//repl/` repeats that substitution. Test: engine/substflags_test.go TestViAmpRepeat.
 - Found by: normedit "& -- count and dot" (and its cosmetic list); normmisc count list (`3&`)
 
 ## 2. Normal-mode screen and miscellaneous commands
@@ -1846,7 +1848,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D089"></a>
 
-### D089 -- :s: the r flag, the sg/sr/sc forms, "s g", and ! as a delimiter
+### D089 -- :s: the r flag, the sg/sr/sc forms, "s g", and ! as a delimiter [FIXED]
 - Kind: behavioral
 - Operation(s): `:s`
 - Fixture: `fs`
@@ -1854,6 +1856,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `s/foo/X/r` -> "Regular expression specified; r flag meaningless", buffer unchanged. `:2sg`, `:2sr`, and `:2sc` parse as `s` with flags (repeat the last `s` on line 2). `:2s g` == `:2s` with the g flag -> `"X baz"`. `!` is a valid delimiter, so all 3 lines are substituted.
 - govi: the `r` flag is accepted and the substitution performed. `:2sg`/`:2sr`/`:sc` -> "The sg command is unknown" (batch), or nothing (vi). `:2s g` deletes `"foo"` from line 2 (`" baz"`; `g` is taken as the delimiter). `:%s!foo!X!` does nothing (a "No match" message).
 - Reproduced: all runs (vi + batch)
+- Fixed (2026-12-07): `!` is the delimiter in `:s!a!b!` (s, & and ~ take no force flag; nvi ex_cmd.c syntax "s"). `:s` followed only by c, g and r letters, and `:s g` / `:s r`, repeat the last substitute with those flags (nvi ex.c, ex_subagain); a `\` there needs r. The r flag uses the last search pattern, and with a pattern given it is "Regular expression specified; r flag meaningless". c and g toggle (`:s/o/0/gg` is not global). Correction to this entry: nvi's `:sc` / `:scr` are `:script`, not `s` with flags; govi has no `:script`, so they stay unknown. Left: `:su` is substitute in govi and suspend in nvi. Tests: engine/substflags_test.go TestSubstFlagForms, TestSubstScriptPrefixUnknown; conformance subst-* cases.
 - Found by: exedit "s -- r flag, sg/sr/sc forms, \"s g\", delimiter '!'"
 
 <a id="D090"></a>
@@ -1880,11 +1883,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the count starts at the last address line and is clamped at the end of the file: `:5s/o/0/ 2` changes line 5; `:2& 2` acts on lines 3..4; `:2,3& 1` changes only line 3.
 - govi: a count past the end -> error, no substitution. The count on `&` is ignored: `:2& 2` leaves line 3 untouched; `:2,3& 1` substitutes both lines 2 and 3.
 - Reproduced: 4/4 (vi), batch
+- Note (2026-12-07, D092 fix): `:&` now applies its count as nvi does (`:2& 2`, `:2,3& 1` match). A count past the end of the file is still "Invalid address" where nvi clamps it.
 - Found by: exedit "s count"
 
 <a id="D092"></a>
 
-### D092 -- Ex :& / :~: g-flag inheritance, &g over a range, &&, and & after a search
+### D092 -- Ex :& / :~: g-flag inheritance, &g over a range, &&, and & after a search [FIXED]
 - Kind: behavioral
 - Operation(s): `:&` `:~` `:&&` `:&g`; `edcompatible`
 - Fixture: `fs`
@@ -1893,6 +1897,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `&` inherits `g` (batch). `:%&g` / `:2,3&g` apply `g` only on the first line of the range. `:&&` is accepted. `:&` after `/baz/` uses the search RE (`"foo X"`). With `edcompatible`, the g flag is not toggled (`"f00 baz"` / g off).
 - Reproduced: 3/3 (vi), batch
 - Notes: the normal-mode `&` is in [D027](#D027). Resolved conflict (recheck 3/3 in vi, burst and steps): govi treats `&g` like a plain `&` -- it inherits the previous `g`, ignores the explicit `g`, and `edcompatible` does not toggle it. options' edcompatible cases covered only `:set` and `:s` forms, which match (including `:s/f/F/g` after `s///g` under edcompatible).
+- Fixed (2026-12-07): `:&` and `:~` parse nvi's flags (c/g toggles, r, count, # l p, in any order). The c and g suffixes are cleared for each command unless `edcompatible` is set, so `&` does not inherit g and `&g` toggles it under edcompatible. `&g` applies to the whole range. `&&`, `&!` and `&x` are usage errors. `:&` uses the last substitute pattern, now kept apart from the search pattern (nvi subre), and `:~` and r use the last search pattern. Also fixed: inside `:g`, a line with no match is not an error, so `:g/o/s/foo/X/` no longer stops at the first such line. Tests: engine/substflags_test.go TestSubstFlagForms; conformance subst-amp-*, subst-tilde-after-search, subst-ed-*, subst-in-global, subst-amp-in-global.
 - Found by: exedit "& / ~ -- g flag inheritance, && and &g with a range, & after a search"
 
 <a id="D093"></a>
@@ -4393,6 +4398,19 @@ checked; entries checked only by reading nvi's source say so.
 - govi: replays the raw keys, so the abbreviation is expanded during `.`.
 - Reproduced: from nvi's source and the insert-count fix agent's notes; no exact key string recorded
 - Found by: D222/D044/D043 fix agent
+
+<a id="D273"></a>
+
+### D273 -- :s flags after a count: nvi drops the next character
+- Kind: behavioral
+- Operation(s): `:s/re/repl/[count][flags]`
+- Fixture: any line with several matches
+- Keys: `":s/o/0/3g\r"`
+- nvi: the character after the count is skipped by s()'s flag parsing, so the g is lost.
+- govi: count 3 plus g (before the D092 fix it was a usage error).
+- Reproduced: :s fix agent (batch)
+- Notes: looks like an nvi bug; keep govi. Not nvi-bug reviewed.
+- Found by: D089/D027/D092 fix agent
 
 ## Excluded / not counted
 
