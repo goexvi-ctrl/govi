@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 315 (D001-D315). D258-D315 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 316 (D001-D316). D258-D316 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -360,15 +360,15 @@ Notes on the reading:
 162. [D191](#D191) -- report: "N lines deleted / yanked / added / changed / joined / shifted / moved" is never printed -- no feedback after every large delete, yank, put, `:s`, `:g` or undo, and the `report` option does nothing; the most visible message gap (includes D065's `d99j` leftover)
 163. [D193](#D193) -- File-entry status message and "N files to edit" -- seen at every file open and switch: "a.txt: 5 lines, 55 characters" where nvi says "a.txt: unmodified: line 1"
 164. [D192](#D192) -- Trailing period and program prefix on messages -- cross-cutting; one pass over the message texts (includes the period leftovers of D075 and D093)
-165. [D150](#D150) -- showmode: the "*" appears too early; cw has no "$" marker -- the cw end marker is a visible vi habit
+165. [FIXED] [D150](#D150) -- showmode: the "*" appears too early; cw has no "$" marker -- the cw end marker is a visible vi habit
 166. [FIXED] [D176](#D176) -- Ex mode (Q, ^\, -e): output grows down from the top instead of scrolling up from the bottom -- the whole ex-mode screen layout; the contents match
 167. [D202](#D202) -- Empty-register and @ messages -- `p` with an empty buffer and `@@` say nothing
 168. [D199](#D199) -- Missing "No command to repeat", "No following lines to join" and # messages -- silent failures
 169. [D194](#D194) -- Refusing a modified buffer: message text -- "No write since last change" where nvi says "File modified since last complete write; ..."
 170. [FIXED] [D198](#D198) -- No-match, no-previous-pattern and RE error texts -- wording
 171. [FIXED] [D036](#D036) + [D133](#D133) -- z or Z followed by an unknown key (incl. ZQ): a bell instead of the usage message -- wording
-172. [D203](#D203) -- "X isn't a vi command" is missing for some unbound keys -- gf gt gT ^O ^X ^K ^@ ^_ ^?. Excluded: the bell-versus-message policy at boundaries ([KEEP - ASK FIRST]); counted k / - at the start of the file now ring anyway (D065 fix)
-173. [D201](#D201) -- "Search wrapped" shown on dn / cn / dN, missing on j^A; verbose shows one message of two -- Excluded: the typeahead rule ([KEEP]); `G/x` / `G^A` is an nvi bug (keep govi)
+172. [FIXED] [D203](#D203) -- "X isn't a vi command" is missing for some unbound keys -- gf gt gT ^O ^X ^K ^@ ^_ ^?. Excluded: the bell-versus-message policy at boundaries ([KEEP - ASK FIRST]); counted k / - at the start of the file now ring anyway (D065 fix)
+173. [FIXED (verbose, ! prompt)] [D201](#D201) -- "Search wrapped" shown on dn / cn / dN, missing on j^A; verbose shows one message of two -- Excluded: the typeahead rule ([KEEP]); `G/x` / `G^A` is an nvi bug (keep govi)
 174. [FIXED] [D204](#D204) -- "Interrupted" on ^C at prompts; ^C at the more-prompt shows the next page -- nvi ends the listing
 175. [FIXED] [D195](#D195) -- OS error messages, incl. a leaked temp-file name -- `:e nonexist`, `:w nodir/x`, `:w /tmp`
 176. [D211](#D211) -- Miscellaneous file-command messages -- `:r file` prints nothing; `:w>>`, `:vi`
@@ -385,13 +385,13 @@ Notes on the reading:
 187. [FIXED] [D141](#D141) -- `:set` and `:set all` listings -- `:set` lists cdpath, directory, scroll and shell as changed and so pages; column layout. Excluded: the filec default ([KEEP]); the w300 / modeline / sourceany lines (out of scope)
 188. [FIXED] [D072](#D072) -- Ex print of control characters and tabs -- show ^A / ^I forms and expand tabs by tabstop. Sub-case: nvi omitting "$" under `list` is an nvi bug (keep govi's "$")
 189. [FIXED] [D146](#D146) -- `number` is ignored by ex print commands -- no line numbers on `:p` output
-190. [D217](#D217) -- A tab that crosses the right margin of a wrapped line -- the drawn text and the cursor column differ on the continuation row
-191. [D070](#D070) -- Screen position after dH / dL -- same text, other top line
-192. [D246](#D246) -- Split screens: a long file name is not shortened on the left status row -- layout
-193. [D255](#D255) -- Splits: the old screen's view after the new screen takes the top -- govi recenters
-194. [D256](#D256) -- Other split-screen differences seen while fixing D121 -- status text (the first bullet follows from D100), stale status lines, ^W in insert mode
+190. [FIXED] [D217](#D217) -- A tab that crosses the right margin of a wrapped line -- the drawn text and the cursor column differ on the continuation row
+191. [FIXED] [D070](#D070) -- Screen position after dH / dL -- same text, other top line
+192. [FIXED] [D246](#D246) -- Split screens: a long file name is not shortened on the left status row -- layout
+193. [FIXED] [D255](#D255) -- Splits: the old screen's view after the new screen takes the top -- govi recenters
+194. [FIXED (status refresh, empty file)] [D256](#D256) -- Other split-screen differences seen while fixing D121 -- status text (the first bullet follows from D100), stale status lines, ^W in insert mode
 195. [FIXED (warning, wait)] [D149](#D149) -- warn: "File modified since last write." before :! -- the entry's own correction says the direction is unclear: recheck first
-196. [D153](#D153) -- tabstop larger than the screen width -- unverified (1/1)
+196. [FIXED] [D153](#D153) -- tabstop larger than the screen width -- unverified (1/1)
 197. [D208](#D208) -- Display while a command is pending -- visible only mid-command (includes D028's leftover: "Usage: ZZ" is cleared by the next key)
 198. [FIXED] [D112](#D112) -- `:wq !cat` (one word) message and the `:w !cmd` prompt -- leftover of the [FIXED] entry; message / prompt only
 199. [NOT REPRODUCED] [D247](#D247) -- `ex -F` prints a message nvi does not -- Excluded: -l lisp ([OUT OF SCOPE])
@@ -459,6 +459,7 @@ numbered list when the list is next renumbered.
 - level 5: [D313](#D313) -- `:pre` on an unchanged buffer
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi)
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing
+- level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -492,7 +493,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D315, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D316, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1705,7 +1706,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D070"></a>
 
-### D070 -- Screen position after an operator with H / L
+### D070 -- Screen position after an operator with H / L [FIXED]
 - Kind: behavioral
 - Operation(s): `dH` `dL` (screen display afterwards)
 - Fixture: 30 lines `"line N text"`, 10x40 screen
@@ -1714,6 +1715,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: shows line 21 at the top, cursor (0,0).
 - Reproduced: 3/3 (from motion's 1710-case sweep, re-run once)
 - Notes: bare `H`, `M`, `L`, `G`, and counts within the screen match.
+- Fixed (2026-12-08): the screen and cursor after GdH, Gd3H, GdM, 15GdL, dL match nvi (2 runs); only the report message differs ([D191](#D191)). Test: engine/bells_test.go TestHLCountPastScreen.
 - Found by: motion "H M L / G scrolling after operator"
 
 ## 5. Ex addresses and line-editing commands
@@ -2845,7 +2847,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D150"></a>
 
-### D150 -- showmode: the modified "*" appears too early; cw has no $ marker
+### D150 -- showmode: the modified "*" appears too early; cw has no $ marker [FIXED]
 - Kind: behavioral
 - Operation(s): `showmode`; `cw` display
 - Fixture: `["abc"]`
@@ -2854,6 +2856,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "*Insert" / "*Append" / "*Change" as soon as the insert starts or the word is deleted. `cw` blanks the word immediately.
 - Reproduced: 3/3
 - Notes: `x` then showmode matches.
+- Fixed (2026-12-08): showmode's `*` reflects the file's state when the input began; cw, c$, C, cl, s, 3s, c2w, cfc show the `$` end mark (nvi txt_emark); Rx, cc, S, o and the ^V placeholder match. Left: characters erased by BS ([D056](#D056), kept); a typed tab over a change that holds tabs (an nvi bug: txt_insch does not advance). Tests: engine/changeghost_test.go TestChangeEndMark, TestShowModeModifiedDuringInput.
 - Found by: options "showmode -- modified flag \"*\" appears too early; `cw` pre-marking"
 
 <a id="D151"></a>
@@ -2886,7 +2889,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D153"></a>
 
-### D153 -- tabstop larger than the screen width
+### D153 -- tabstop larger than the screen width [FIXED]
 - Kind: behavioral
 - Operation(s): `tabstop`
 - Fixture: `["a\tb\t\tc"]`
@@ -2894,6 +2897,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the cursor stays at col 0 on the later rows (the tab is wider than the screen).
 - govi: renders 20/60 columns of indent, cursor (3,60).
 - Reproduced: 1/1 (unverified)
+- Fixed (2026-12-08): a tabstop wider than the screen folds as in nvi (ts=100: rows and cursor match). Not copied: the phantom blank rows nvi leaves after such a line (vs_columns counts the whole tab), an nvi bug. Test: frontend/grid/tabfold_test.go TestTabstopWiderThanScreen.
 - Found by: options "EXINIT ts large / misc display"
 
 <a id="D154"></a>
@@ -3566,7 +3570,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D201"></a>
 
-### D201 -- "Search wrapped" shown in different places [KEEP (typeahead)]
+### D201 -- "Search wrapped" shown in different places [KEEP (typeahead)] [FIXED (verbose, ! prompt)]
 - Kind: cosmetic
 - Operation(s): `dN`, `^A`, `G/x`, `d/pat`
 - Fixture: `f1` ; normedit fixture
@@ -3577,6 +3581,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb3): **likely nvi bug**, confidence high. nvi bug for `G/x` / `G^A`: f_search wraps without setting `wrapped` when the search starts at the end of the last line (search.c:179-188), so the message is lost. `G0/pat` and `gg0?pat` both report the wrap. govi's message is the consistent one. Recommendation: govi keeps its current behavior ("Search wrapped" for `G/x`, `G^A`).
 - Added from the re-check of earlier documents (section 12): `"/apple\rdn"` and `"/apple\rcnX\x1b"` that wrap: nvi silent, govi "Search wrapped". `":set verbose\rjd/berry\r"`: nvi "Search wrapped; Search wrapped to original position", govi only the second message (gd2, GOTERM #61, 3/3).
 - **Decided -- keep govi's behavior:** "Search wrapped" is withheld only while a map, `@` buffer, or paste is replaying, not for OS typeahead -- so burst-typed cases differ from nvi by design. Other sub-cases (the `G/x` nvi bug, `dn`/`cn`, verbose) were not decided. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #61; commit 7a6e603; Tasks.md "Search wrap not reported".
+- Fixed (2026-12-08): with verbose a wrapped search says "Search wrapped; Search wrapped to original position"; in `!/pat` the wrap message is cleared once the ! prompt shows; j^A, 3j^A, dn, cn, dN match. Kept as govi: d / c search motions that delete or join screen lines (nvi's message is wiped by a vs_deleteln redraw, an nvi display bug), and the G/x end-of-file nvi bug. Test: engine/splitstatus_test.go TestSearchWrappedMessages.
 - Found by: normedit Cosmetic ("dN"); motion "messages (cosmetic)" (^A)
 
 <a id="D202"></a>
@@ -3594,7 +3599,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D203"></a>
 
-### D203 -- Unbound keys and boundary bells
+### D203 -- Unbound keys and boundary bells [FIXED]
 - Kind: cosmetic
 - Operation(s): unbound normal keys; scrolling and motions at a boundary
 - Fixture: `text6` ; `numbered 100`
@@ -3606,6 +3611,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Added from the re-check of earlier documents (section 12): `$l` at the last column and `x` on an empty buffer: nvi rings one bell, govi none (parity, 3/3).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** The bell-versus-message policy (see D200). Accepted but flagged for a future audit; the missing messages for unbound keys were not part of it. Decided by: earlier session. Source: qa/CEDIT.md P6.
 - **Decided (user, 2026-12-08):** follow nvi: the earlier KEEP - ASK FIRST on the bell-versus-message policy is withdrawn.
+- Fixed (2026-12-08): unbound keys say "X isn't a vi command" with no bell (v V g K q gv ^O ^X ^K ^@ ^_ ^? tab = * \\ g_); the boundary bells match nvi for h / 3h / ^H, X / 3X, b / B, [[, $l, w / W / e / E at the end of the file, G]], dh / db / yh, x / l / dl / cl on an empty line, and x / dd / yy / >> / << / Y on an empty buffer; H / L with a count past the screen match; cc / S / C on an empty file show "Append"; a bare `(` at the start of the file is silent. z / Z / @ failures ring no bell (their texts: [D036](#D036), [D133](#D133), [D202](#D202)). Left: gf / gt / gT ([D208](#D208), kept); `d(` at the start of the file deletes a character in nvi (nvi bug, not copied). New: [D316](#D316). Tests: engine/bells_test.go TestUnboundKeysNoBell, TestBoundaryBells, TestHLCountPastScreen, TestUnknownSecondKeyNoBell.
 - Found by: normmisc Cosmetic ("Unbound normal keys", "Bell vs nothing at boundaries")
 
 <a id="D204"></a>
@@ -3837,7 +3843,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D217"></a>
 
-### D217 -- A tab that crosses the right margin of a wrapped line
+### D217 -- A tab that crosses the right margin of a wrapped line [FIXED]
 - Kind: behavioral
 - Operation(s): display of tabs in wrapped lines
 - Fixture: 8x20: `["a\tb\tc\td\te\tf\tg\th", "x"]` ; corr: lines with tabs and a `tabstop` that does not divide the width
@@ -3847,6 +3853,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (gd1); corr saw the same with `ts=12` during its D218 runs
 - Earlier status: GOTERM #43 says non-wrapping and common cases MATCH.
 - Notes: [D153](#D153) is a tabstop wider than the screen.
+- Fixed (2026-12-08): a tab that crosses the right margin is cut there, and the next character starts at column 0 of the next row (nvi vs_columns); `$` on 8x20 gives (2,8) in both, and ts=12 matches. GoVi.app draws through the same frontend/grid code. Test: frontend/grid/tabfold_test.go TestTabCutAtMargin.
 - Found by: gd1: GOTERM_DIVERGENCES.md #43; corr: NVI_CORRECTNESS_REVIEW #18 (Notes)
 
 <a id="D218"></a>
@@ -4280,7 +4287,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D246"></a>
 
-### D246 -- Split screens: a long file name is not shortened on the left screen's status row
+### D246 -- Split screens: a long file name is not shortened on the left screen's status row [FIXED]
 - Kind: cosmetic
 - Operation(s): status rows of `:vsplit` / `:E` screens
 - Fixture: two files whose paths are longer than half the screen
@@ -4290,6 +4297,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #47 FIXED 2026-06-30 (split screens).
 - Notes: gd2 and corr saw the same with `:E` and `:vs`. [D193](#D193) is the file-entry message text.
+- Fixed (2026-12-08): split status messages are cut to each screen's width counting the trailing newline, as nvi's msgq_status does; `:vsplit` at 80 and 20 columns, `:E`, `:vsplit #`, `:vsplit t2` and ^W match. Test: engine/splitstatus_test.go TestTruncateSplitStatus.
 - Found by: gd1: GOTERM_DIVERGENCES.md #47; gd2: GOTERM_DIVERGENCES.md #47; corr: NVI_CORRECTNESS_REVIEW #26/#27
 
 <a id="D247"></a>
@@ -4443,23 +4451,25 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D255"></a>
 
-### D255 -- Splits: the old screen's view after the new screen takes the top
+### D255 -- Splits: the old screen's view after the new screen takes the top [FIXED]
 - Kind: display
 - Operation(s): `:E` / `:sp` when the new screen goes on top
 - nvi: the old screen keeps showing the lower part of what it had (vi/vs_split.c:105-110).
 - govi: recenters the old screen.
 - Reproduced: goterm probe `Edit-big-split` (shared fix agent), before and after the fixes
+- Fixed (2026-12-08): after a split the old screen keeps the lower part of its map (nvi vs_split.c); 15G / 30G / 50Gz- / 50G / z. / G / 95G then `:E`, `:set nu`, ^W and short files match. Test: engine/splitstatus_test.go TestSplitKeepsLowerPart.
 - Found by: shared fix agent
 
 <a id="D256"></a>
 
-### D256 -- Other split-screen differences seen while fixing D121
+### D256 -- Other split-screen differences seen while fixing D121 [FIXED (status refresh, empty file)]
 - Kind: display / behavioral (minor)
 - `:%d` then `^W`: govi's status says "empty file" where nvi says "line 1" (see [D100](#D100); not re-checked after the D100 fix).
 - After `dG` through the other screen's cursor, nvi keeps that screen pointing past the end of the file; govi corrects it when you switch to it.
 - nvi sometimes refreshes the other screen's status line after an edit (seen with vertical splits) and sometimes leaves it stale; govi does not refresh it until it is redrawn.
 - `Ohello` then `^W` (switch screens) while in insert mode: nvi keeps "hello"; govi erases it.
 - Reproduced: goterm probes (shared fix agent), not re-run individually
+- Fixed (2026-12-08): `:%d` then ^W says "line 1" as in nvi; the other screen's status gives way to its modeline on the second change to the lines it shows (VIP_S_MODELINE; a text input counts once at Esc, plus once at its start for o / O / cc / S); 34 key sequences match, including `:vsplit`. `Ohello^W` is word erase in insert mode ([D056](#D056)). Not copied (nvi bugs): the other screen's status row blanked after dd / `:1d`; after dG through the other screen's cursor, that screen points past the end of the file ("line 10 of 9 [111%]", then "Error: unable to retrieve line 10"). Test: engine/splitstatus_test.go TestOtherScreenStatusRefresh.
 - Found by: shared fix agent
 
 <a id="D257"></a>
@@ -5249,6 +5259,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: three small items from the wording agent.
 - Found by: Level 5 wording fix agent
+
+<a id="D316"></a>
+
+### D316 -- Bells and messages for f^A, [x, #x, U, u, ~ and o in corner cases
+- Kind: behavioral
+- Operation(s): `f^A` `t^A` `F^A` `T^A` ; `[x` `]x` ; `#x` ; `U` ; `u` ; `~` and `o` on an empty buffer
+- Fixture: any ; an empty buffer
+- Keys: `"f\x01"` (also t F T) ; `"[x"` ; `"]x"` ; `"#x"` ; `"U"` with nothing to undo ; `"GA\x1bu"` ; `"~"` and `"o"` on an empty buffer
+- nvi: `f^A` and the others find the ^A character ; "Usage: [[" / "Usage: ]]" with no bell ; `#x` no bell (its message is [D199](#D199)) ; `U` with nothing to undo: no bell ; `GA<Esc>u`: no bell ; `~` on an empty buffer: a bell ; `o` on an empty buffer shows "Insert".
+- govi: `f^A` searches for the letter "a" and rings ; `[x` / `]x` ring with no message ; `#x` rings ; `U` rings ; `GA<Esc>u` rings ; `~` on an empty buffer is silent ; `o` shows "*Insert".
+- Reproduced: Level 5 display fix agent (goterm), 2026-12-08
+- Notes: `r` on an empty buffer gives "Error: unable to retrieve line 1" in nvi (nvi bug, not copied).
+- Found by: Level 5 display fix agent
 
 ## Excluded / not counted
 
