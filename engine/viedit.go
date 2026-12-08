@@ -167,6 +167,16 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled boo
 		s.cursor = Pos{Line: tl, Col: col}
 		m.changed = true
 	case 'c':
+		// nvi v_change re-logs the cursor at the first line's column 0, or
+		// its first nonblank with autoindent (LOG_CORRECT), so u of cc, S
+		// or cj returns there, not to where the command was typed (except
+		// from inside a map).
+		if !e.mappedKeysWaiting() {
+			s.cursor = Pos{Line: l1}
+			if s.opts.Bool("autoindent") {
+				s.cursor.Col = s.nviNonblank(l1)
+			}
+		}
 		e.beginChange()
 		// c never fills the numbered buffers (nvi v_itxt.c v_change).
 		s.regs.StoreCut(reg, txt, false)

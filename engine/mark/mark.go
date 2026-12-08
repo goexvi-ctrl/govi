@@ -17,6 +17,10 @@ type Mark struct {
 	Line    int64
 	Col     int
 	Deleted bool
+
+	// byUndo marks a mark that an undo or redo put back (Restore) rather
+	// than the user set: nvi's LMARK without MARK_USERSET.
+	byUndo bool
 }
 
 // PrevContext is the previous-context mark name. nvi keeps a single "absolute"
@@ -58,7 +62,31 @@ func (s *Set) Deleted(name rune) bool {
 // Set records mark name at the given position, clearing any deleted state.
 func (s *Set) Set(name rune, mk Mark) {
 	mk.Deleted = false
+	mk.byUndo = false
 	s.m[normName(name)] = mk
+}
+
+// Restore puts mark name back at mk, as an undo or redo replaying a logged
+// mark does (nvi common/mark.c mark_set with userset 0): it happens only if
+// the mark is not set, has been deleted, or was itself put back by an undo; a
+// mark the user has set since is left alone.
+func (s *Set) Restore(name rune, mk Mark) {
+	name = normName(name)
+	if cur, ok := s.m[name]; ok && !cur.Deleted && !cur.byUndo {
+		return
+	}
+	mk.Deleted = false
+	mk.byUndo = true
+	s.m[name] = mk
+}
+
+// EachOn calls f for each valid mark on line lno.
+func (s *Set) EachOn(lno int64, f func(name rune, mk Mark)) {
+	for name, mk := range s.m {
+		if !mk.Deleted && mk.Line == lno {
+			f(name, mk)
+		}
+	}
 }
 
 // Clear removes mark name entirely.

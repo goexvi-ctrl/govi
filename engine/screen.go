@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"govi/engine/mark"
 	"govi/engine/register"
 	"govi/engine/undo"
 )
@@ -69,6 +70,10 @@ type screen struct {
 	// command is allowed through. qArmed is false until a quit was refused.
 	ccnt, qCcnt uint64
 	qArmed      bool
+	// uCcnt is ccnt as of the last vi u (nvi VIP(sp)->u_ccnt, vi/v_undo.c):
+	// a '.' that is the very next command repeats the undo rather than the
+	// last change (vi/vi.c v_cmd). 0 when there is none.
+	uCcnt uint64
 
 	// roFromPerm records that `readonly` was set at open because the file
 	// was not writable (nvi file_init, common/exf.c), so opening a writable
@@ -291,10 +296,45 @@ func (s *screen) appendLine(lno int64, runes []rune) {
 }
 
 func (s *screen) deleteLine(lno int64) {
+	// Log the marks the delete is about to invalidate, so an undo can put
+	// them back (nvi mark_insdel: MARK_DELETED and log_mark).
+	s.marks.EachOn(lno, func(name rune, mk mark.Mark) {
+		s.log.Mark(name, mk.Line, mk.Col)
+	})
 	s.log.Delete(lno)
 	s.marks.LinesDeleted(lno, 1)
 	s.gMarksDeleted(lno)
 	s.linesChanged(lno, -1)
+}
+
+// undoHooks keeps line-numbered state in step while u, U or :undo replays
+// the log. nvi's undo goes through db_insert/db_delete, so line_insdel moves
+// the marks and the :g lines and scr_update the other screens on the file
+// (common/vi_db.c), and it puts back the marks logged when their lines were
+// deleted (common/log.c LOG_MARK). The returned func removes the hooks.
+func (s *screen) undoHooks() func() {
+	s.log.OnLine = s.undoLineChanged
+	s.log.OnMark = func(name rune, lno int64, col int) {
+		s.marks.Restore(name, mark.Mark{Line: lno, Col: col})
+	}
+	return func() { s.log.OnLine, s.log.OnMark = nil, nil }
+}
+
+// undoLineChanged is the undo log's OnLine hook: delta is +1 for a line undo
+// or redo inserted at lno, -1 for one it deleted.
+func (s *screen) undoLineChanged(lno, delta int64) {
+	if delta > 0 {
+		// nvi mark_insdel: the first line added to an empty file replaces
+		// the empty line and moves no mark.
+		if lno != 1 || s.store.Lines() >= 2 {
+			s.marks.LinesInserted(lno, delta)
+		}
+		s.gMarksInserted(lno)
+	} else {
+		s.marks.LinesDeleted(lno, -delta)
+		s.gMarksDeleted(lno)
+	}
+	s.linesChanged(lno, delta)
 }
 
 // gMarksInserted/gMarksDeleted mirror mark.Set's line fixups for the transient

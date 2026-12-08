@@ -19,6 +19,7 @@ const (
 	KindSet    Kind = 0 // line replaced; Before and After both apply
 	KindInsert Kind = 1 // line inserted; only After applies
 	KindDelete Kind = 2 // line removed; only Before applies
+	KindMark   Kind = 3 // mark Mark was at (Line, Col) before its line was removed
 )
 
 // Record is one line mutation in a change set. Before is the line's content
@@ -31,6 +32,8 @@ type Record struct {
 	Line   int64  `json:"line"`
 	Before string `json:"before,omitempty"`
 	After  string `json:"after,omitempty"`
+	Mark   string `json:"mark,omitempty"` // KindMark: the mark's name
+	Col    int    `json:"col,omitempty"`  // KindMark: the mark's column
 }
 
 // ChangeSet is one undo unit: the records of a single command, plus the cursor
@@ -80,6 +83,9 @@ func exportSets(sets []changeset) []ChangeSet {
 				Before: string(r.before),
 				After:  string(r.after),
 			}
+			if r.kind == recMark {
+				recs[j].Mark, recs[j].Col = string(r.name), r.col
+			}
 		}
 		out[i] = ChangeSet{Records: recs, Before: cs.before, After: cs.after}
 	}
@@ -99,6 +105,12 @@ func importSets(sets []ChangeSet) []changeset {
 				lno:    r.Line,
 				before: []rune(r.Before),
 				after:  []rune(r.After),
+			}
+			if r.Kind == KindMark {
+				if name := []rune(r.Mark); len(name) > 0 {
+					recs[j].name = name[0]
+				}
+				recs[j].col = r.Col
 			}
 		}
 		out[i] = changeset{recs: recs, before: cs.Before, after: cs.After}

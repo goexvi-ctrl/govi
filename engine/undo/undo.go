@@ -15,19 +15,24 @@ type Pos struct {
 	Col  int
 }
 
-type recKind int
+type recKind uint8
 
 const (
 	recSet recKind = iota
 	recInsert
 	recDelete
+	recMark
 )
 
 // rec captures one line mutation. before holds the prior line (set, delete);
-// after holds the new line (set, insert).
+// after holds the new line (set, insert). A recMark rec changes no line: it
+// records mark name at (lno, col) as it was just before the line it was on was
+// deleted (nvi common/log.c LOG_MARK, logged by mark_insdel).
 type rec struct {
 	kind   recKind
+	name   rune
 	lno    int64
+	col    int
 	before []rune
 	after  []rune
 }
@@ -69,6 +74,18 @@ type Log struct {
 	// can keep line-numbered state elsewhere in step (nvi's undo goes through
 	// db_insert/db_delete, which update every screen on the file).
 	OnLine func(lno, delta int64)
+
+	// OnMark, when set, is called for each mark record Undo or Redo passes
+	// (see Mark), so the caller can put the mark back where it was before its
+	// line was deleted (nvi log_backward / log_forward LOG_MARK, mark_set with
+	// userset 0).
+	OnMark func(name rune, lno int64, col int)
+}
+
+func (l *Log) markRestored(r rec) {
+	if l.OnMark != nil {
+		l.OnMark(r.name, r.lno, r.col)
+	}
 }
 
 func (l *Log) lineChanged(lno, delta int64) {
@@ -198,7 +215,7 @@ func (l *Log) Set(lno int64, line []rune) {
 	}
 	before := l.beforeImage(lno)
 	stored := l.store.Set(lno, line)
-	l.record(rec{recSet, lno, before, stored})
+	l.record(rec{kind: recSet, lno: lno, before: before, after: stored})
 	l.note(LineChanged, lno)
 }
 
@@ -223,7 +240,7 @@ func (l *Log) Extend(lno int64, suffix []rune) {
 	}
 	before := l.beforeImage(lno)
 	stored := l.store.Extend(lno, suffix)
-	l.record(rec{recSet, lno, before, stored})
+	l.record(rec{kind: recSet, lno: lno, before: before, after: stored})
 	l.note(LineChanged, lno)
 }
 
@@ -275,7 +292,7 @@ func (l *Log) Insert(lno int64, line []rune) {
 		lno = 1
 	}
 	stored := l.store.Insert(lno, line)
-	l.record(rec{recInsert, lno, nil, stored})
+	l.record(rec{kind: recInsert, lno: lno, after: stored})
 	l.note(LineInserted, lno)
 }
 
@@ -286,9 +303,22 @@ func (l *Log) Append(lno int64, line []rune) { l.Insert(lno+1, line) }
 // the store's immutable slice (beforeImage); the store drops its own
 // reference on delete, so the record ends up the line's only holder.
 func (l *Log) Delete(lno int64) {
-	l.record(rec{recDelete, lno, l.beforeImage(lno), nil})
+	l.record(rec{kind: recDelete, lno: lno, before: l.beforeImage(lno)})
 	l.store.Delete(lno)
 	l.note(LineDeleted, lno)
+}
+
+// Mark records that mark name was at (lno, col) when the line it is on is about
+// to be deleted: the caller logs it just before the Delete, as nvi's
+// mark_insdel logs the mark before db_delete logs the line (common/mark.c,
+// common/vi_db.c). Undo then reinserts the line and hands the mark to OnMark,
+// which can restore it. It changes no line, so it is not journaled, and it is
+// dropped outside a change set (an unbracketed Delete is its own change set).
+func (l *Log) Mark(name rune, lno int64, col int) {
+	if l.open == 0 {
+		return
+	}
+	l.cur = append(l.cur, rec{kind: recMark, name: name, lno: lno, col: col})
 }
 
 func (l *Log) record(r rec) {
@@ -332,6 +362,8 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 			l.store.Insert(r.lno, r.before)
 			l.note(LineInserted, r.lno)
 			l.lineChanged(r.lno, 1)
+		case recMark:
+			l.markRestored(r)
 		}
 	}
 	l.redo = append(l.redo, cs)
@@ -376,6 +408,8 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 			l.store.Delete(r.lno)
 			l.note(LineDeleted, r.lno)
 			l.lineChanged(r.lno, -1)
+		case recMark:
+			l.markRestored(r)
 		}
 	}
 	l.undo = append(l.undo, cs)

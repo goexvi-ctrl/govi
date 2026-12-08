@@ -163,7 +163,7 @@ func (e *Engine) resolveMap(forced bool) {
 		if lhs := longestPrefixMap(table, s); lhs != "" {
 			rhs := table[lhs]
 			e.mapPending = []rune(s[len(lhs):])
-			e.replayRunes(decodeKeys(rhs))
+			e.replay(decodeKeys(rhs), true)
 			forced = false
 			continue
 		}
@@ -194,13 +194,28 @@ func (e *Engine) flushMapPending() {
 // replayRunes dispatches a run of queued input (a map RHS, an executed @
 // buffer, pasted text), maintaining the count of keys still waiting so a
 // command can consult keysWaiting (nvi KEYS_WAITING).
-func (e *Engine) replayRunes(rs []rune) {
+func (e *Engine) replayRunes(rs []rune) { e.replay(rs, false) }
+
+// replay dispatches rs; mapped marks them as a map's expansion (nvi pushes
+// those with CH_MAPPED). While each rune runs, mappedNext tells whether the
+// key after it is a mapped one: the next of rs, or the caller's next key
+// once rs is used up.
+func (e *Engine) replay(rs []rune, mapped bool) {
+	outer := e.mappedNext
 	e.queuedKeys += len(rs)
-	for _, r := range rs {
+	for i, r := range rs {
 		e.queuedKeys--
+		e.mappedNext = mapped && i+1 < len(rs) || i+1 == len(rs) && outer
 		e.dispatchRune(r)
 	}
+	e.mappedNext = outer
 }
+
+// mappedKeysWaiting reports whether the next key queued is part of a map's
+// expansion (nvi MAPPED_KEYS_WAITING, common/key.h): a command run from the
+// middle of a map does not re-log the cursor for undo (vi/v_itxt.c
+// LOG_CORRECT).
+func (e *Engine) mappedKeysWaiting() bool { return e.mappedNext }
 
 // keysWaiting reports whether more input is already queued ahead of the
 // command being executed: replay runes still to dispatch, or typed input held

@@ -60,6 +60,7 @@ type Engine struct {
 
 	mapPending []rune // runes accumulating toward a possible map LHS
 	queuedKeys int    // replay runes (map RHS, @ buffer, paste) not yet dispatched
+	mappedNext bool   // the next queued key comes from a map's RHS (see replay)
 
 	// cscopes are the running cscope subprocess connections (nvi exp->cscq),
 	// shared across all screens; cscopeInit records whether the CSCOPE_DIRS

@@ -107,14 +107,12 @@ type vimode struct {
 	dotPutReg rune
 
 	// undo state (nvi semantics). Undo/redo has a direction: a literal 'u'
-	// toggles the direction and takes one step, while '.' repeats the last
-	// command -- so after an undo/redo it takes another step in the SAME
-	// direction. Thus uuu... toggles undo/redo, and u then . . walks in one
-	// direction, until another 'u' flips it. lastStepRedo is the direction of
-	// the most recent step (true = redo/forward); dotUndo marks that the last
-	// command was an undo/redo so '.' continues stepping.
+	// toggles the direction and takes one step, while a '.' that immediately
+	// follows a 'u' (screen.uCcnt) takes another step in the SAME direction.
+	// Thus uuu... toggles undo/redo, and u then . . walks in one direction,
+	// until another 'u' flips it. lastStepRedo is the direction of the most
+	// recent step (true = redo/forward).
 	lastStepRedo bool
-	dotUndo      bool
 }
 
 // newVimode initializes the machine. lastStepRedo starts true so the first 'u'
@@ -201,11 +199,9 @@ func (m *vimode) finishCommand(e *Engine) {
 				m.dotPutReg = 0
 			}
 		}
-		// A new dot command ends the undo/redo sequence for '.' (nvi only
-		// repeats an undo when '.' immediately follows it). A change also
-		// means the next 'u' should undo (so reset direction to redo, which
-		// the 'u' toggle flips to undo); a yank leaves the direction alone.
-		m.dotUndo = false
+		// A change means the next 'u' should undo (so reset direction to
+		// redo, which the 'u' toggle flips to undo); a yank leaves the
+		// direction alone.
 		if m.changed {
 			m.lastStepRedo = true
 		}
@@ -565,14 +561,15 @@ func (m *vimode) doUndoCommand(e *Engine, fromDot bool) {
 	}
 	var cur undo.Pos
 	var ok bool
-	// Lines the step inserts or deletes move the other screens on the file.
-	s.log.OnLine = s.linesChanged
+	// Lines the step inserts or deletes move the marks and the other screens
+	// on the file, and marks deleted with their lines come back.
+	unhook := s.undoHooks()
 	if redo {
 		cur, ok = s.log.Redo()
 	} else {
 		cur, ok = s.log.Undo()
 	}
-	s.log.OnLine = nil
+	unhook()
 	if !ok {
 		e.fe.Bell()
 		return // leave the direction unchanged at a history boundary
@@ -581,7 +578,6 @@ func (m *vimode) doUndoCommand(e *Engine, fromDot bool) {
 	s.clampCursor()
 	s.modified = true
 	m.lastStepRedo = redo
-	m.dotUndo = true
 }
 
 // pageOffset is the ^F/^B scroll distance (nvi v_pagedown/v_pageup):
@@ -1029,6 +1025,7 @@ func (m *vimode) editKey(e *Engine, r rune) {
 	case 'U':
 		m.restoreLine(e)
 	case 'u':
+		s.uCcnt = s.ccnt // nvi v_undo: VIP(sp)->u_ccnt = sp->ccnt
 		m.doUndoCommand(e, false)
 	case '.':
 		m.repeatDot(e)
@@ -1081,6 +1078,12 @@ func (m *vimode) editKey(e *Engine, r rune) {
 	case 'A':
 		c := s.cursor
 		c.Col = s.lineLen(c.Line)
+		// nvi v_iA puts the cursor on the last character and re-logs it
+		// (LOG_CORRECT) before appending, so u returns there; not from
+		// inside a map.
+		if !e.mappedKeysWaiting() {
+			s.cursor.Col = max(c.Col-1, 0)
+		}
 		e.enterInsert(m, c, false, 'A')
 	case 'o':
 		e.openLine(m, true)
@@ -1116,12 +1119,10 @@ func (m *vimode) restoreLine(e *Engine) {
 	// U neither sets dot nor counts as an undo for '.' (nvi v_Undo has no
 	// V_DOT and leaves u_ccnt alone), so a following '.' repeats the last
 	// change: "xxU." deletes one character.
-	m.dotUndo = false
 	line := s.cursor.Line
 	var cur undo.Pos
 	undid := false
-	s.log.OnLine = s.linesChanged // see doUndoCommand
-	defer func() { s.log.OnLine = nil }()
+	defer s.undoHooks()() // see doUndoCommand
 	for {
 		c, ok := s.log.UndoLineOnly(line)
 		if !ok {
@@ -1143,17 +1144,39 @@ func (m *vimode) restoreLine(e *Engine) {
 // repeatDot replays the last buffer-changing command. A count before '.'
 // overrides the count baked into the recorded command.
 func (m *vimode) repeatDot(e *Engine) {
-	// If the last command was an undo/redo, '.' steps again in the current
-	// direction. The repeated command is 'u', which ignores any count, so a
+	// A '.' that is the very next command after a 'u' (or after a '.' that
+	// repeated one) steps again in the current direction (nvi vi/vi.c
+	// v_cmd: u_ccnt == ccnt). Any other command in between ends that, and
+	// '.' repeats the last change instead: "xuj." deletes on the next line.
+	// The repeated command is 'u', which ignores any count or buffer, so a
 	// leading count on '.' does a single step (matching nvi).
-	if m.dotUndo {
+	if s := e.scr; s.uCcnt != 0 && s.uCcnt+1 == s.ccnt {
 		m.count, m.haveCount = 0, false
+		m.reg = 0
+		s.uCcnt = s.ccnt
 		m.doUndoCommand(e, true)
 		return
 	}
 	if len(m.dot) == 0 {
 		e.fe.Bell()
 		return
+	}
+	// A buffer on '.' replaces the dot command's buffer and is kept for later
+	// dots (nvi vi/vi.c v_cmd: dp->buffer = vp->buffer). nvi then copies the
+	// whole saved command over the typed one, flags included, so a dot
+	// command that had no buffer still uses none: dw then "b. deletes into
+	// the unnamed buffer. The typed buffer never leaks into the replay.
+	if m.reg != 0 {
+		if ri, cmd := dotRegIndex(m.dot); ri >= 0 {
+			m.dot[ri].Rune = m.reg
+			// A repeated put of a numbered buffer puts the next one (nvi
+			// v_put inc_buf), from the new buffer too: "1p then "2. puts "3.
+			m.dotPutReg = 0
+			if p := m.dot[cmd]; (p.Rune == 'p' || p.Rune == 'P') && m.reg >= '1' && m.reg <= '9' {
+				m.dotPutReg = m.reg
+			}
+		}
+		m.reg = 0
 	}
 	// '.' after a numbered-register put walks the delete ring: "1p, ., . puts
 	// "1, "2, "3 (historic vi). Advance the register (capped at "9) and rewrite
@@ -1268,6 +1291,33 @@ func dotWithCount(events []KeyEvent, n int) []KeyEvent {
 	return append(out, events[rest:]...)
 }
 
+// dotRegIndex returns the index in the recorded dot command of its buffer
+// name, or -1 when it has none, and the index of the command key. The keys
+// are ["x][count]["x]cmd... as in dotWithCount.
+func dotRegIndex(events []KeyEvent) (reg, cmd int) {
+	plain := func(i int) rune {
+		if i < len(events) && events[i].Key == KeyNone && events[i].Mods == 0 {
+			return events[i].Rune
+		}
+		return 0
+	}
+	reg, i := -1, 0
+	if plain(0) == '"' && len(events) > 1 {
+		reg, i = 1, 2
+	}
+	if r := plain(i); r >= '1' && r <= '9' {
+		for i++; plain(i) >= '0' && plain(i) <= '9'; i++ {
+		}
+	}
+	if plain(i) == '"' && i+1 < len(events) {
+		reg, i = i+1, i+2
+	}
+	if i >= len(events) {
+		return -1, 0
+	}
+	return reg, i
+}
+
 func itoaRunes(n int) []rune {
 	if n <= 0 {
 		return nil
@@ -1298,7 +1348,7 @@ func (e *Engine) endChange() {
 	// finishCommand, so resetting here keeps the undo direction correct for them.
 	if e.vi != nil {
 		e.vi.lastStepRedo = true
-		e.vi.dotUndo = false
+		e.scr.uCcnt = 0
 	}
 }
 
