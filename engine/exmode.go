@@ -490,7 +490,7 @@ func (e *Engine) exVisual(c *exCmd) error {
 		e.exitExMode()
 		return nil
 	}
-	if strings.TrimSpace(c.arg) != "" {
+	if strings.TrimSpace(c.arg) != "" || c.plus {
 		if err := e.exEdit(c); err != nil {
 			return err
 		}
@@ -529,8 +529,7 @@ func exVisualArgOK(arg string) bool {
 // file (or the current file) in the new screen to the right (nvi vs_vsplit).
 func (e *Engine) exVsplit(c *exCmd) error {
 	// :vs takes the +cmd argument too (nvi's C_VSPLIT entry is ex_edit).
-	plusCmd, arg := splitPlusCmd(strings.TrimSpace(c.arg))
-	path := strings.TrimSpace(arg)
+	path := strings.TrimSpace(c.arg)
 	if path != "" {
 		names, err := e.expandFileArgs(path)
 		if err != nil {
@@ -547,7 +546,7 @@ func (e *Engine) exVsplit(c *exCmd) error {
 	if err := e.vsplitNewScreen(path); err != nil {
 		return err
 	}
-	return e.runPlusCmd(plusCmd, plusNewScreen)
+	return e.runPlusCmd(e.plusLine(c), plusNewScreen)
 }
 
 // exEcho emits a line of ex output: to the line-host buffer when one is driving

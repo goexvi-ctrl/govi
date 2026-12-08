@@ -29,6 +29,11 @@ type exCmd struct {
 	// flags are the print flags and line offset given after the arguments
 	// (nvi's "1" syntax: E_C_HASH, E_C_LIST, E_C_PRINT, flagoff).
 	flags exFlags
+	// plus is set when the command (edit, ex, next, vsplit, vi-mode visual)
+	// was given a "+cmd" first argument, and plusCmd is that command, ""
+	// for a bare "+" (see parseArgPipe and plusLine).
+	plus    bool
+	plusCmd string
 }
 
 // exFlags are the "+ - ^ # l p" flags of an ex command (nvi ex/ex.c ex_cmd,
@@ -87,15 +92,15 @@ type exCmdDef struct {
 	newScreen bool // capable of acting in a new screen when capitalized (nvi E_NEWSCREEN)
 	autoprint bool // print the new current line afterward in ex mode (nvi E_AUTOPRINT)
 	// wholeLine: '|' is not a command separator for this command -- it takes the
-	// rest of the line (nvi: !, global, v, and the first-arg-ex commands edit, ex,
-	// next, visual, vsplit; read/write are this way only for their '!' filter form,
-	// handled in code). substArg: the argument begins with a delimited RE (s / & /
-	// ~), so '|' inside the RE is literal and only a '|' after the flags splits.
+	// rest of the line (nvi: !, global and v; read/write are this way only for
+	// their '!' filter form, handled in code). substArg: the argument begins
+	// with a delimited RE (s), so '|' inside the RE is literal and only a '|'
+	// after the flags splits. See parseArgPipe.
 	wholeLine bool
 	substArg  bool
-	// mapArg: the argument keeps its blanks and ^V quotes, and only an
-	// unquoted '|' ends it (nvi ex.c QUOTING NOTE); the command splits it
-	// into words itself (nvi syntax "W", see splitMapWords).
+	// mapArg: the argument keeps its trailing blanks and its ^V quotes (but
+	// the one before a '|'); the command splits it into words itself (nvi
+	// syntax "W", see splitMapWords).
 	mapArg bool
 	addr   exAddr // the address forms the command takes (nvi E_ADDR*)
 }
@@ -151,9 +156,9 @@ func init() {
 		{full: "unmap", min: 3, fn: (*Engine).exUnmap, mapArg: true},
 		{full: "abbreviate", min: 2, fn: (*Engine).exAbbreviate, mapArg: true},
 		{full: "unabbreviate", min: 3, fn: (*Engine).exUnabbreviate},
-		{full: "edit", min: 1, fn: (*Engine).exEdit, newScreen: true, wholeLine: true},
-		{full: "ex", min: 2, fn: (*Engine).exEdit, newScreen: true, wholeLine: true}, // nvi: :ex is an alias of :edit (both are ex_edit)
-		{full: "next", min: 1, fn: (*Engine).exNext, newScreen: true, wholeLine: true},
+		{full: "edit", min: 1, fn: (*Engine).exEdit, newScreen: true},
+		{full: "ex", min: 2, fn: (*Engine).exEdit, newScreen: true}, // nvi: :ex is an alias of :edit (both are ex_edit)
+		{full: "next", min: 1, fn: (*Engine).exNext, newScreen: true},
 		{full: "previous", min: 4, fn: (*Engine).exPrev, newScreen: true},
 		{full: "rewind", min: 3, fn: (*Engine).exRewind},
 		{full: "args", min: 2, fn: (*Engine).exArgs},
@@ -180,8 +185,8 @@ func init() {
 		{full: "print", min: 1, fn: (*Engine).exPrint, addr: addr2},
 		{full: "number", min: 2, fn: (*Engine).exNumber, addr: addr2},
 		{full: "list", min: 1, fn: (*Engine).exList, addr: addr2},
-		{full: "visual", min: 2, fn: (*Engine).exVisual, newScreen: true, wholeLine: true, addr: addr1 | addrZeroDef},
-		{full: "vsplit", min: 2, fn: (*Engine).exVsplit, wholeLine: true},
+		{full: "visual", min: 2, fn: (*Engine).exVisual, newScreen: true, addr: addr1 | addrZeroDef},
+		{full: "vsplit", min: 2, fn: (*Engine).exVsplit},
 		{full: "bg", min: 2, fn: (*Engine).exBg},
 		{full: "fg", min: 2, fn: (*Engine).exFg, newScreen: true},
 		{full: "resize", min: 3, fn: (*Engine).exResize},
@@ -285,19 +290,20 @@ func withDiscard(err error) error {
 // exMoreCommands reports whether line has commands after the one that failed
 // (c, nil when the line did not parse): c's text after a '|'. For a line that
 // did not parse, nvi guesses (ex_cmd err:) by looking for a '|' or <newline>
-// with more text after it, a ^V-quoted one not counting.
-func exMoreCommands(c *exCmd, line string) bool {
+// with more text after it, a quoted one (see exEscape) not counting.
+func (e *Engine) exMoreCommands(c *exCmd, line string) bool {
 	if c != nil {
 		return c.pipeRest != ""
 	}
-	for i := 0; i < len(line); i++ {
-		switch line[i] {
-		case 0x16: // ^V
-			if i+1 < len(line)-1 {
+	rs := []rune(line)
+	for i := 0; i < len(rs); i++ {
+		switch r := rs[i]; {
+		case e.exEscape(r):
+			if i+1 < len(rs) {
 				i++
 			}
-		case '|', '\n':
-			return i+1 < len(line)
+		case r == '|' || r == '\n':
+			return i+1 < len(rs)
 		}
 	}
 	return false
@@ -410,7 +416,7 @@ func (e *Engine) exExecute(line string) error {
 	for {
 		c, err := e.exExecuteOne(line)
 		if err != nil {
-			if exMoreCommands(c, line) {
+			if e.exMoreCommands(c, line) {
 				err = withDiscard(err)
 			}
 			return err
@@ -931,12 +937,50 @@ loop:
 // bufferArgCmds are the commands whose argument starts with a buffer name.
 var bufferArgCmds = map[string]bool{"delete": true, "yank": true, "put": true, "@": true, "*": true}
 
-// parseArgPipe reads a command's argument, honoring '|' as a command separator
-// (nvi ex.c). Most commands end their argument at the first unescaped '|', with
-// the remainder returned as the next command; '\|' is a literal '|'. Commands
-// flagged wholeLine (and the '!' filter form of :read/:write) take the rest of
-// the line verbatim. A substitute keeps its delimited RE intact so a '|' inside
-// the pattern or replacement does not split -- only a '|' after the flags does.
+// exEscape reports whether r is nvi's IS_ESCAPE character (ex/ex.h): one that
+// quotes a following '|' or <newline> in an ex command line. It is the
+// literal-next character, ^V or ^Q, but only ^V in a command run from a
+// startup file, EXINIT, -c or a :source'd file (nvi ex_run_str's E_VLITONLY).
+func (e *Engine) exEscape(r rune) bool {
+	if r == 0x16 {
+		return true
+	}
+	return r == 0x11 && !(e.startup || e.sourcing > 0 || e.noPrintDefault)
+}
+
+// plusCmdCommand reports whether c takes a "+cmd" first argument: nvi's
+// edit, ex, next, vi-mode visual and vsplit (ex/ex.c ex_cmd, special case 2).
+// In ex mode :visual is nvi's C_VISUAL_EX, which takes no file and no +cmd.
+func (p *exParser) plusCmdCommand(c *exCmd) bool {
+	switch c.def.full {
+	case "edit", "ex", "next", "vsplit":
+		return true
+	case "visual":
+		return !(p.e.scr.mode == ModeExText && !c.newScreen)
+	}
+	return false
+}
+
+// parseArgPipe reads a command's argument and finds where the command ends,
+// the way nvi's ex_cmd does (ex/ex.c, "There are three normal termination
+// cases"). A command ends at the end of the line or at an unquoted '|' or
+// <newline>; the text after it is returned as the next command. A ^V (or ^Q,
+// see exEscape) quotes a following '|' or <newline> and is dropped; before
+// any other character it stays, for the command's own word split. A
+// backslash quotes nothing here. The special cases, as in nvi:
+//
+//   - :!, :global and :v take the rest of the line: '|' is a shell pipe or
+//     part of the global's command list.
+//   - :read whose first non-blank is '!', and :write with a blank and then a
+//     '!' (the filter forms), take the rest of the line too.
+//   - :edit, :ex, :next, :vsplit and vi-mode :visual first take a "+cmd"
+//     argument: up to the first unquoted blank, where ^V quotes a blank or a
+//     '|' and is dropped. It goes in c.plusCmd; the rest of the argument
+//     splits as usual (see plusLine for how the +cmd then runs).
+//   - :s skips its delimited RE and replacement first (a backslash quotes a
+//     delimiter there), so a '|' inside them does not end it. With an
+//     alphanumeric or '|' after the blanks it is the flags-only form, with
+//     no RE to skip.
 func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 	s := p.s
 	i := p.pos
@@ -956,6 +1000,11 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 		if c.def.substArg {
 			return v
 		}
+		// The map commands keep trailing blanks: they are part of the
+		// right-hand side (nvi syntax "W", see splitMapWords).
+		if c.def.mapArg {
+			return strings.TrimLeft(v, " \t")
+		}
 		// :set splits its words on blanks only (nvi argv_exp3 isblank), so
 		// a <carriage-return> (a CRLF .exrc line) is part of the last word.
 		if c.def.full == "set" {
@@ -972,55 +1021,76 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 	if c.def.wholeLine {
 		return whole()
 	}
-	if c.def.mapArg {
-		// A ^V before '|' is dropped, any other stays for the word split.
-		var b strings.Builder
-		for ; i < len(s); i++ {
-			if s[i] == 0x16 && i+1 < len(s) {
-				if s[i+1] != '|' {
-					b.WriteRune(s[i])
-				}
-				b.WriteRune(s[i+1])
-				i++
-				continue
-			}
-			if s[i] == '|' {
-				return strings.TrimLeft(b.String(), " \t"), string(s[i+1:])
-			}
-			b.WriteRune(s[i])
-		}
-		return strings.TrimLeft(b.String(), " \t"), ""
-	}
-	// :read !cmd and :write !cmd (a '!' as the first non-blank) are filters: the
-	// rest of the line is the shell command and '|' is a shell pipe.
+	// :read !cmd and :write !cmd are filters: the rest of the line is the
+	// shell command and '|' is a shell pipe. nvi tests this before it reads
+	// the force flag, so for :write the '!' must follow a blank (":w!cmd"
+	// and ":w! !cmd" write a file and do split); :read has no force flag.
 	if c.def.full == "read" || c.def.full == "write" {
 		j := i
 		for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
 			j++
 		}
-		if j < len(s) && s[j] == '!' {
+		if j < len(s) && s[j] == '!' && (c.def.full == "read" || !c.force) {
 			return whole()
 		}
 	}
 
 	var b strings.Builder
-	// A substitute's RE (up to two more delimiters) is copied verbatim first, so
-	// a '|' used as the RE delimiter or appearing inside the pattern is literal.
-	if c.def.substArg {
+	switch {
+	case c.def.substArg:
+		// The RE and replacement are copied verbatim first, so a '|' used
+		// as the delimiter or appearing inside them does not split.
 		i = copySubstRE(s, i, &b)
+	case p.plusCmdCommand(c) && i < len(s) && s[i] == '+':
+		var pb strings.Builder
+		for i++; i < len(s); i++ {
+			r := s[i]
+			if p.e.exEscape(r) && i+1 < len(s) {
+				i++
+				r = s[i]
+			} else if r == ' ' || r == '\t' {
+				break
+			}
+			pb.WriteRune(r)
+		}
+		c.plus, c.plusCmd = true, pb.String()
 	}
 	for ; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) && s[i+1] == '|' {
-			b.WriteRune('|')
-			i++
-			continue
-		}
-		if s[i] == '|' {
+		r := s[i]
+		if p.e.exEscape(r) && i+1 < len(s) {
+			if n := s[i+1]; n == '|' || n == '\n' {
+				b.WriteRune(n)
+				i++
+				continue
+			}
+		} else if r == '|' || r == '\n' {
 			return fin(b.String()), string(s[i+1:])
 		}
-		b.WriteRune(s[i])
+		b.WriteRune(r)
 	}
 	return fin(b.String()), ""
+}
+
+// plusLine returns the ex command line a "+cmd" argument runs after its
+// command has switched files, and takes the rest of c's line: nvi prepends
+// the +cmd to the commands after the '|' (ex/ex.c, "Prepend the + command
+// back into the current command"), with nothing between them, so
+// ":e +25 file|s/a/b/" runs "25s/a/b/". A +cmd ending in a ^V gets another,
+// so the ^V does not quote the first character of the rest. With no +cmd
+// (none given, or a bare "+") the rest runs as usual.
+func (e *Engine) plusLine(c *exCmd) string {
+	if c.plusCmd == "" {
+		return ""
+	}
+	cmd := c.plusCmd
+	if rest := c.pipeRest; rest != "" {
+		if rs := []rune(cmd); e.exEscape(rs[len(rs)-1]) {
+			cmd += "\x16"
+		}
+		cmd += rest
+		c.pipeRest = ""
+	}
+	return cmd
 }
 
 // copySubstRE copies a substitute's leading delimited RE (the /pattern/replace
@@ -1037,7 +1107,8 @@ func copySubstRE(s []rune, i int, b *strings.Builder) int {
 	}
 	delim := s[j]
 	// A bare repeat or a flags-only form (alnum or '|' next) has no RE to skip.
-	if delim == '|' || delim == '\\' || (delim >= 'a' && delim <= 'z') ||
+	// A backslash is a delimiter here, as in nvi, though :s then rejects it.
+	if delim == '|' || (delim >= 'a' && delim <= 'z') ||
 		(delim >= 'A' && delim <= 'Z') || (delim >= '0' && delim <= '9') {
 		return i
 	}

@@ -519,6 +519,17 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	default:
 		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
 	}
+	// A file entered earlier on a '|' line keeps its status line when a
+	// later command's message replaced it: nvi shows it last, whatever
+	// came after (vs_resolve, SC_STATUS). After a switch to a new screen
+	// nvi runs the rest of the line there, and the new screen shows its
+	// status line only when the rest wrote nothing.
+	switch {
+	case s == start && status == "" && e.statusMsg != "":
+		status = e.statusMsg
+	case s != start && (len(out) > 0 || len(msgs) > 0):
+		status = ""
+	}
 	e.statusMsg = ""
 	waitYes := e.exWaitYes
 	e.exWaitYes = false

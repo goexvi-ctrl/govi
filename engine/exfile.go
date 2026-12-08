@@ -153,42 +153,8 @@ func (e *Engine) exStatusLine(s string) {
 
 // exEdit implements :e[!] [file] -- edit a file, replacing the current buffer.
 // With no name it re-edits the current file (discarding changes with !).
-// splitPlusCmd peels a leading "+cmd" argument off an :edit/:next argument
-// (nvi FL_ALL / the +command form). It returns the ex command to run once the
-// file is loaded ("" when there is none) and the remaining argument (the file
-// name). A bare "+" means the last line ("$"), matching the command-line form.
-func splitPlusCmd(arg string) (cmd, rest string) {
-	if !strings.HasPrefix(arg, "+") {
-		return "", arg
-	}
-	rs := []rune(arg[1:])
-	var b strings.Builder
-	i := 0
-	for i < len(rs) {
-		if rs[i] == '\\' && i+1 < len(rs) { // \<space> keeps the space in the cmd
-			b.WriteRune(rs[i+1])
-			i += 2
-			continue
-		}
-		if rs[i] == ' ' || rs[i] == '\t' {
-			break
-		}
-		b.WriteRune(rs[i])
-		i++
-	}
-	cmd = b.String()
-	if cmd == "" {
-		cmd = "$"
-	}
-	for i < len(rs) && (rs[i] == ' ' || rs[i] == '\t') {
-		i++
-	}
-	return cmd, string(rs[i:])
-}
-
 func (e *Engine) exEdit(c *exCmd) error {
-	plusCmd, arg := splitPlusCmd(strings.TrimSpace(c.arg))
-	path := strings.TrimSpace(arg)
+	path := strings.TrimSpace(c.arg)
 	if path != "" {
 		// Expand %/# and shell metacharacters: ":e #" re-edits the alternate
 		// file, ":e %" the current one, ":e f*" the unique match (nvi
@@ -215,7 +181,7 @@ func (e *Engine) exEdit(c *exCmd) error {
 		if err := e.editNewScreen(path); err != nil {
 			return err
 		}
-		return e.runPlusCmd(plusCmd, plusNewScreen)
+		return e.runPlusCmd(e.plusLine(c), plusNewScreen)
 	}
 	if path == "" {
 		path = e.scr.name
@@ -241,7 +207,7 @@ func (e *Engine) exEdit(c *exCmd) error {
 	if sameFile || e.scr.centerNext {
 		place = plusCenter
 	}
-	return e.runPlusCmd(plusCmd, place)
+	return e.runPlusCmd(e.plusLine(c), place)
 }
 
 // plusPlace says where runPlusCmd puts the +cmd's landing line on the screen.
@@ -305,9 +271,8 @@ func (e *Engine) checkModified(force bool, msg string) error {
 // list, and the first of them is edited; with none, the next file in the list
 // is. A "+cmd" runs once the file is loaded, as for :edit.
 func (e *Engine) exNext(c *exCmd) error {
-	plusCmd, arg := splitPlusCmd(strings.TrimSpace(c.arg))
 	var names []string
-	if arg = strings.TrimSpace(arg); arg != "" {
+	if arg := strings.TrimSpace(c.arg); arg != "" {
 		var err error
 		if names, err = e.expandFileArgs(arg); err != nil {
 			return err
@@ -329,7 +294,7 @@ func (e *Engine) exNext(c *exCmd) error {
 		if err != nil {
 			return err
 		}
-		return e.runPlusCmd(plusCmd, plusNewScreen)
+		return e.runPlusCmd(e.plusLine(c), plusNewScreen)
 	}
 	if err := e.checkModified(c.force, "No write since last change (use :n! to override)"); err != nil {
 		return err
@@ -347,7 +312,7 @@ func (e *Engine) exNext(c *exCmd) error {
 	if e.scr.centerNext {
 		place = plusCenter
 	}
-	return e.runPlusCmd(plusCmd, place)
+	return e.runPlusCmd(e.plusLine(c), place)
 }
 
 // exPrev implements :prev[!] -- edit the previous file in the list. :Prev
