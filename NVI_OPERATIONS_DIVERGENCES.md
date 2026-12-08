@@ -92,7 +92,7 @@ Entries refer to these names.
 
 Crashes, hangs, data loss, and unsafe writes. Each item links to its full entry.
 
-All of these except D279 (found later) were fixed on 2026-12-07; the entries' "Fixed" bullets say what still
+All of these were fixed on 2026-12-07 (D279 was found and fixed later that day); the entries' "Fixed" bullets say what still
 differs. D065 is partial (H and L are unchanged, as decided). D126's final message,
 which differed because of [D100](#D100), matches since the D100 fix the same day.
 
@@ -125,7 +125,7 @@ which differed because of [D100](#D100), matches since the D100 fix the same day
 - [D234](#D234): `:9w`, `:5,9w`, `:9wq` with an address past the end **empty the file**;
   `:3x`, `:3wq`, `:3q` quit. nvi errors with "Illegal address".
 - [D265](#D265): Tab after an address on the colon line (`:$r f<Tab>`) **panics govi**. Fixed.
-- [D279](#D279): a register that runs itself (`"ayy@a` on a line `@a`) **crashes govi** with a Go stack overflow, losing unsaved work. Found after the fix pass; open, needs a decision.
+- [D279](#D279): a register that runs itself (`"ayy@a` on a line `@a`) **crashed govi** with a Go stack overflow, losing unsaved work. Found after the fix pass; fixed with a nesting limit.
 - [D243](#D243): `:w` **rewrites invalid UTF-8 bytes** (e.g. a Latin-1 file) as U+FFFD,
   even with no edit. nvi writes the bytes back unchanged.
 
@@ -234,17 +234,17 @@ Notes on the reading:
 42. [FIXED] [D019](#D019) -- A count before the register prefix (`3"a3yy`) -- the yank is lost (p: "The default buffer is empty"); both orders are normal vi
 43. [FIXED (cursor)] [D086](#D086) -- Cursor after `:>` / `:<` over a range -- nvi keeps a cursor that is inside the range, govi moves to the last line; `:.,+3>` is common in code (nvi's rule is deliberate, see the entry's review)
 44. [FIXED] [D007](#D007) -- Cursor after > < ! with a backward motion or mark, and after `$<<` -- nvi stays on the original line; govi moves to the first line of the range
-45. [FIXED (space indent)] [D171](#D171) -- Startup cursor is at column 0, not the first nonblank of line 1 -- the first `x` / `i` after opening a file with an indented first line hits another character. Excluded: the tab-indented case is [KEEP - ASK FIRST], though it is the same fix and the recorded reason was wrong: ask
+45. [FIXED] [D171](#D171) -- Startup cursor is at column 0, not the first nonblank of line 1 -- the first `x` / `i` after opening a file with an indented first line hits another character. Excluded: the tab-indented case is [KEEP - ASK FIRST], though it is the same fix and the recorded reason was wrong: ask
 46. [FIXED] [D018](#D018) -- Cursor after a counted linewise P -- nvi is on the first inserted line, govi on the last
 47. [FIXED] [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % ` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
 48. [FIXED] [D016](#D016) -- "A append of two characterwise yanks or deletes -- nvi makes the appended text a new line, govi concatenates; `"ap` gives other text
 49. [FIXED] [D008](#D008) -- Cursor column after dM and after a redo of dd -- on the tab or column 0 instead of the first nonblank
-50. [FIXED (message)] [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
+50. [FIXED] [KEEP (cursor after y)] [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
 51. [FIXED] [D076](#D076) -- `:N` / `:.` to the current line moves to the first nonblank -- nvi does not move the cursor
 52. [FIXED] [D066](#D066) -- `+ - _ G`, `d_` and `D` on a whitespace-only line -- nvi lands on the last blank, govi on column 0
 53. [FIXED] [D021](#D021) -- r with a count larger than the rest of the line -- nvi fails before reading the character, so the next key runs as a command; govi swallows it, and after `3r<Esc>` the count leaks into the next command
 54. [FIXED] [D020](#D020) -- A failed counted put leaves its count pending -- `3p<CR>` with an empty buffer moves 3 lines instead of 1
-55. [FIXED (newline)] [D039](#D039) -- @buffer: the newline of a linewise buffer acts as + (nvi: ^J); a self-referencing register -- the cursor column after `@a` differs
+55. [FIXED] [D039](#D039) -- @buffer: the newline of a linewise buffer acts as + (nvi: ^J); a self-referencing register -- the cursor column after `@a` differs
 56. [FIXED] [D187](#D187) -- `3dn`: a count on the operator before n / N -- leftover of the [FIXED: counted / ? n N] entry; govi still takes the Nth match (not fixed today, per its Fixed bullet); rare
 
 ### Level 4 -- less common commands and options, ex mode, startup flags, maps and abbreviations
@@ -422,7 +422,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
 - level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
 - level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
-- level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Needs a decision on what govi does instead
+- [FIXED] level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Fixed with a nesting limit (user decision)
 - level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
 - level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
 
@@ -525,9 +525,9 @@ Tags:
 - A tag with a parenthesis applies only to that sub-case; the rest of the entry is an
   ordinary divergence.
 
-Five decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
+Six decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
 2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
-with erased text (D043) and ^S / ^Q in insert mode (D222). The
+with erased text (D043), ^S / ^Q in insert mode (D222) and the `:s///c` cursor (D233). The
 others were made by earlier sessions with no recorded user sign-off; they stand until
 the user says otherwise.
 
@@ -538,13 +538,13 @@ the user says otherwise.
 | [D243](#D243) | KEEP | only bytes the user edits may change | user (2026-12-07) |
 | [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
 | [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
+| [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
 | [D051](#D051) | KEEP | multi-digit ^X | earlier session |
 | [D141](#D141) | KEEP | filec default | earlier session |
 | [D017](#D017) | KEEP | counted p | earlier session |
 | [D084](#D084) | KEEP | :*a | earlier session |
 | [D058](#D058) | KEEP - ASK FIRST | column-0 underflow | earlier session |
 | [D035](#D035) | KEEP - ASK FIRST | z^ count | earlier session |
-| [D171](#D171) | KEEP - ASK FIRST | tab line | earlier session |
 | [D201](#D201) | KEEP | typeahead | earlier session |
 | [D244](#D244) | KEEP | whole entry | earlier session |
 | [D132](#D132) | KEEP | format | earlier session |
@@ -600,6 +600,7 @@ is the right one and the divergence should be accepted, not fixed.
 |---|---|---|---|
 | [D175](#D175) | batch: a bare-address line after `p` makes nvi abort (SIGABRT, exit 134) | likely, high | keep govi |
 | [D043](#D043) | counted R keeps text typed and then erased (`3Rxy<BS><Esc>` gives `xxxypha`, unlike `3Rx<Esc>`) | confirmed, user decided 2026-12-07 | keep govi |
+| [D233](#D233) | `:s///c`: after a `y` the cursor column omits the search offset (on "four score" `y`,`y` ends on the unchanged "s") | likely (fix agent, from the source), user decided 2026-12-07 | keep govi |
 | [D003](#D003) | `dw`/`yw`/`cw` on an empty line: the register gets the whole next line, and the last line is lost when the empty line is next-to-last | likely, high | decide: copy only the intended effect (remove the line break). govi has the same last-line loss on `cw` (`["abc","","def"]` `"jcwZ"`), a govi bug to fix |
 | [D010](#D010) | `U` after `cc`/`S` empties the line instead of restoring it | likely, high | keep govi for `ccU`/`SU` |
 | [D017](#D017) | counted `p` with a characterwise buffer interleaves the copies (stale column) | likely, high | keep govi's `p`; fix govi's `P` to match nvi |
@@ -1128,6 +1129,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the column after `^D` `^U` `^F` `^B` matches.
 - Fixed (2026-12-07): a ^E / ^Y that pushes the cursor line moves it to the desired column and ignores the $ end-of-line flag; $ no longer changes the desired column (VM_RCM_SETLAST leaves sp->rcm alone); every z form ends on the first nonblank (v_z is VM_RCM_SETFNB). Left: in a file whose first line is tab-indented, `5^E` and `$5^E` still differ ((0,8) / (0,7)), only because of the tab case of [D171](#D171). Test: engine/nonblank_test.go TestScrollPushedCursorColumn.
+- Fixed (2026-12-07): the tab-file `5^E` / `$5^E` cases left above match since the D171 tab-line fix.
 - Found by: normmisc "^E / ^Y / z -- cursor column after the cursor line is pushed or recentered"
 
 <a id="D035"></a>
@@ -1183,7 +1185,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D039"></a>
 
-### D039 -- @buffer: a linewise buffer's trailing newline, and a self-referencing register [FIXED (newline)]
+### D039 -- @buffer: a linewise buffer's trailing newline, and a self-referencing register [FIXED]
 - Kind: behavioral
 - Operation(s): `@a`
 - Fixture: `["ll","  abcdef","abcdef","abcdef"]` ; `["l","abcdef",...]` ; an insert buffer `["ihello","world<Esc>"]` ; `a.txt` with line `"@a"`
@@ -1192,6 +1194,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the newline acts as `<CR>`/`+` (first column): (2,0), (2,0). The self-reference prints nothing, and the `i@a...` case ends with `"@aalpha beta"`.
 - Reproduced: 3/3
 - Fixed (2026-12-07), the newline: @ replays a buffer's newlines as ^J (in command mode: j, keeping the column), as v_at pushes '\n'; insert mode and the colon line still end the line there. Test: engine/atnewline_test.go TestExecBufferNewlineIsCtrlJ. The self-referencing register is open as [D279](#D279): govi crashes on it.
+- Fixed (2026-12-07), the self-referencing register: see [D279](#D279) (a nesting limit; govi no longer crashes and does not copy nvi's endless loop).
 - Found by: normmisc "@buffer -- trailing newline of a line-wise buffer acts as + not ^J" and its cosmetic list (self-referencing register)
 
 <a id="D040"></a>
@@ -2983,7 +2986,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D171"></a>
 
-### D171 -- Initial cursor is not on the first nonblank of line 1 [KEEP - ASK FIRST (tab line)] [FIXED (space indent)]
+### D171 -- Initial cursor is not on the first nonblank of line 1 [FIXED]
 - Kind: behavioral
 - Operation(s): startup (opening a file)
 - Fixture: `["  abc def"]` ; `["\tabc def"]`
@@ -2992,8 +2995,9 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: cursor (0,0) / (0,7)
 - Reproduced: 3/3
 - Notes: this throws off every later column-sensitive result for files with an indented first line.
-- **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** "Do not chase" the startup cursor on a leading tab. The reason given (a drawing difference that resolves after any motion) was wrong: it is a real cursor position (`x` right after startup deletes `a` in nvi, the tab in govi; re-run 2026-12-07). Ask first. Decided by: earlier session. Source: historical/NVI_CORRECTNESS_FIXPLAN.md "Not to do".
+- **Decided (user, 2026-12-07): match nvi for the tab line too.** The earlier decision was to keep govi's behavior: "Do not chase" the startup cursor on a leading tab. The reason given (a drawing difference that resolves after any motion) was wrong: it is a real cursor position (`x` right after startup deletes `a` in nvi, the tab in govi; re-run 2026-12-07). Ask first. Decided by: earlier session. Source: historical/NVI_CORRECTNESS_FIXPLAN.md "Not to do".
 - Fixed (2026-12-07) for space indents: a loaded file (startup, :e, :n) opens on line 1 at nonblank(), which is also the desired column (common/exf.c file_cinit); `:e` of an indented file was wrong too and now matches. The tab-indented case is still [KEEP - ASK FIRST] and opens in column 0. The fix agent found that the old reason (historical/NVI_CORRECTNESS_FIXPLAN.md: the cursor is drawn one cell apart, cosmetic, gone after any motion) is wrong: govi's cursor is on the tab (index 0), nvi's on the first nonblank, and it does not go away: on `"\tabc def"`, x deletes the tab in govi and `a` in nvi; l gives (0,8) / (0,9); j (1,7) / (1,8); i, dw and `:set ts=4` differ too; only h and ^ agree. Removing the tab check in screen.homeCursor (engine/engine.go) closes it; that build matched nvi on all 14 tab probes. Test: engine/nonblank_test.go TestStartupCursorFirstNonblank.
+- Fixed (2026-12-07), the tab line (user decision): homeCursor no longer skips a line whose indent holds a tab, so `"\tabc def"` opens at (0,8) on the `a`, as in nvi; the 14 tab probes and D034's tab-file `5^E` / `$5^E` cases match. Test: engine/nonblank_test.go TestStartupCursorFirstNonblank.
 - Found by: motion "(startup) -- initial cursor not on first non-blank of line 1"
 
 <a id="D172"></a>
@@ -3881,7 +3885,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D233"></a>
 
-### D233 -- :s///gc: cursor after confirming the last match; "Interrupted" on q [FIXED (message)]
+### D233 -- :s///gc: cursor after confirming the last match; "Interrupted" on q [FIXED] [KEEP (cursor after y)]
 - Kind: behavioral
 - Operation(s): `:s` with the `c` flag
 - Fixture: `["four score", "foo boo", "moo"]`
@@ -3892,6 +3896,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: GOTERM "Inconclusive" (confirm needed a send per prompt); now tested per prompt.
 - Notes: `y,n`, `n,n`, a single match, and `:%s///gc` sequences match.
 - Fixed (2026-12-07), the message: q, a ^C key or an interrupt at the confirm prompt quits with "Interrupted" (ex_subst.c lquit sets G_INTERRUPTED); before, ^C at the prompt acted as n. Test: engine/substquit_test.go TestSubstConfirmQuitInterrupted. Not fixed, proposed nvi bug (the user decides): after a `y`, nvi sets sp->cno = match[0].rm_so without adding the search offset, so on "four score" `y`,`y` (or `n`,`y`) leaves the cursor in column 5, on the "s", which is not a changed position; govi stays on the last change (column 7). Recommendation: keep govi and move this sub-case to the nvi-bug group.
+- **Decided (user, 2026-12-07): keep govi for the cursor after `y`** -- nvi's column (match[0].rm_so without the search offset) is an nvi bug; govi stays on the last change.
 - Found by: gd2: GOTERM_DIVERGENCES.md Inconclusive (`:s///c`)
 
 <a id="D234"></a>
@@ -4527,7 +4532,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D279"></a>
 
-### D279 -- A register that runs itself crashes govi
+### D279 -- A register that runs itself crashes govi [FIXED]
 - Kind: crash
 - Operation(s): `@` with a buffer whose text runs `@` on the same buffer
 - Fixture: a line reading `@a`
@@ -4536,6 +4541,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: recurses until Go stops with "fatal error: stack overflow". Unsaved work is lost and no recovery snapshot is written.
 - Reproduced: misc fix agent (goterm)
 - Notes: copying nvi's hang is not wanted. Options: a depth limit that fails the `@` with an error, or queue the keys as nvi does (v_at pushes them onto the input queue rather than recursing) and let ^C throw the queue away. Needs a decision. Found while fixing [D039](#D039).
+- Fixed (2026-12-07), user decision: not an nvi feature, so neither the crash nor nvi's endless loop. @ buffers may nest 10000 deep (real use nests a few levels; the deepest case peaks near 9 MB of stack); past that the @ fails with "@ buffers nested too deeply; execution stopped" and the keys every enclosing @ still had queued are dropped, so the editor returns to the user. Test: engine/atdepth_test.go TestExecBufferNestingLimit.
 - Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
 
 <a id="D280"></a>
