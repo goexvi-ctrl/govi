@@ -145,7 +145,7 @@ func (e *Engine) tagPopTo(k int, force bool) error {
 func (e *Engine) exTagNext(c *exCmd) error {
 	s := e.scr
 	if len(s.tagMatches) == 0 {
-		return fmt.Errorf("The tags stack is empty")
+		return e.infoFail(tagStackEmptyMsg) // nvi tag_msg TAG_EMPTY, M_INFO
 	}
 	if s.tagMatchIdx+1 >= len(s.tagMatches) {
 		return fmt.Errorf("Already at the last tag of this group")
@@ -162,7 +162,10 @@ func (e *Engine) exTagNext(c *exCmd) error {
 func (e *Engine) exTagPrev(c *exCmd) error {
 	s := e.scr
 	if len(s.tagMatches) == 0 {
-		return fmt.Errorf("The tags stack is empty")
+		// nvi ex_tag_prev reports it (M_INFO) and succeeds, unlike
+		// :tagnext, so a script goes on.
+		s.msg, s.msgKind = tagStackEmptyMsg, MsgInfo
+		return nil
 	}
 	if s.tagMatchIdx <= 0 {
 		return fmt.Errorf("Already at the first tag of this group")
@@ -187,7 +190,7 @@ func (e *Engine) curTagName() string {
 // to the oldest saved location (nvi ex_tag_top).
 func (e *Engine) exTagTop(c *exCmd) error {
 	if len(e.scr.tagStack) == 0 {
-		return fmt.Errorf("The tags stack is empty")
+		return e.infoFail(tagStackEmptyMsg) // nvi tag_msg TAG_EMPTY, M_INFO
 	}
 	return e.tagPopTo(0, c.force)
 }
@@ -205,7 +208,7 @@ func (e *Engine) exTagPop(c *exCmd) error {
 	}
 	n := len(s.tagStack)
 	if n == 0 {
-		return fmt.Errorf("The tags stack is empty")
+		return e.infoFail(tagStackEmptyMsg) // nvi tag_msg TAG_EMPTY, M_INFO
 	}
 	if len(args) == 0 {
 		return e.tagPopTo(n-1, c.force)
@@ -440,11 +443,15 @@ func tagConvPattern(excmd string) string {
 	return b.String()
 }
 
+// tagStackEmptyMsg is nvi's TAG_EMPTY message (ex_tag.c tag_msg), an M_INFO
+// message: a script does not show it.
+const tagStackEmptyMsg = "The tags stack is empty"
+
 // tagPop implements ^T: return to the location saved by the most recent tag
 // jump (nvi v_tagpop, an unforced :tagpop).
 func (e *Engine) tagPop() error {
 	if len(e.scr.tagStack) == 0 {
-		return fmt.Errorf("The tags stack is empty")
+		return &infoErr{tagStackEmptyMsg} // M_INFO: not in inverse video
 	}
 	return e.tagPopTo(len(e.scr.tagStack)-1, false)
 }

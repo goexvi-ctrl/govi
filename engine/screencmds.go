@@ -286,7 +286,7 @@ func (e *Engine) exDisplay(c *exCmd) error {
 func (e *Engine) displayTags() error {
 	s := e.scr
 	if len(s.tagStack) == 0 {
-		s.msg, s.msgKind = "The tags stack is empty", MsgInfo
+		s.msg, s.msgKind = tagStackEmptyMsg, MsgInfo
 		return nil
 	}
 	var lines []string

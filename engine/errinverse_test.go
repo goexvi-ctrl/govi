@@ -274,3 +274,46 @@ func TestInverseErrorsMkexrc(t *testing.T) {
 		t.Errorf("noinverseerrors: no \"set noinverseerrors\" line in its place:\n%s", got)
 	}
 }
+
+// TestInfoFailureNotInverse: a command that fails with an nvi M_INFO message
+// (an empty tag stack, :unmap of a key that is not mapped; D321) shows it as
+// information, not in inverse video, in vi, in ex mode and after -c, and
+// with no "-c option, 1: " prefix. The pending-commands report after it is
+// still an error.
+func TestInfoFailureNotInverse(t *testing.T) {
+	for _, k := range []string{":tagpop\r", ":unmap x\r", "\x14"} {
+		e := numberedEngine(t, 5)
+		v := view{e.scr}
+		keys(e, k)
+		if e.scr.msg == "" || e.scr.msgKind != MsgInfo || v.MessageInverse() != nil {
+			t.Errorf("%q: msg %q kind %v inverse %v, want an info message", k, e.scr.msg, e.scr.msgKind, v.MessageInverse())
+		}
+	}
+
+	e := numberedEngine(t, 5)
+	if k := msgKindOf(e.exExecuteErr(t, "tagpop|1")); k != MsgInfo {
+		t.Errorf("tagpop|1: first message kind %v, want MsgInfo", k)
+	}
+
+	e = numberedEngine(t, 5)
+	e.EnterEx()
+	e.TakeMessage()
+	if got, want := e.ExFeed("tagpop"), []ExLine{{tagStackEmptyMsg, false}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Q tagpop: got %+v, want %+v", got, want)
+	}
+
+	e = numberedEngine(t, 3)
+	e.RunStartupCmd("tagpop", false)
+	if got, want := e.TakeStartupLines(), []ExLine{{tagStackEmptyMsg, false}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("-c tagpop: got %+v, want %+v", got, want)
+	}
+}
+
+func (e *Engine) exExecuteErr(t *testing.T, line string) error {
+	t.Helper()
+	err := e.exExecute(line)
+	if err == nil {
+		t.Fatalf("%s: no error", line)
+	}
+	return err
+}

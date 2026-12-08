@@ -153,7 +153,14 @@ func RunBatchBinaryFull(bin string, s ExSession, timeout time.Duration) BatchOut
 	cmd.Stdin = strings.NewReader(script.String())
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	cmd.Env = append(os.Environ(), "NEXINIT=", "EXINIT=", "HOME="+dir, "TMPDIR="+dir)
+	base := os.Environ()
+	if s.Env != nil {
+		// The session sets the screen size: an inherited LINES or COLUMNS
+		// would override the terminfo size it tests.
+		base = withoutEnv(base, "LINES", "COLUMNS")
+	}
+	cmd.Env = append(base, "NEXINIT=", "EXINIT=", "HOME="+dir, "TMPDIR="+dir)
+	cmd.Env = append(cmd.Env, s.Env...)
 	runErr := cmd.Run()
 	out.Stdout = stripBatchNoise(stdout.String())
 	out.Stderr = stderr.String()
@@ -167,6 +174,21 @@ func RunBatchBinaryFull(bin string, s ExSession, timeout time.Duration) BatchOut
 	// as-written; a timeout may leave a partial write or the original.
 	if b, err := os.ReadFile(file); err == nil {
 		out.Content = string(b)
+	}
+	return out
+}
+
+// withoutEnv returns env less the variables named.
+func withoutEnv(env []string, names ...string) []string {
+	var out []string
+outer:
+	for _, kv := range env {
+		for _, n := range names {
+			if strings.HasPrefix(kv, n+"=") {
+				continue outer
+			}
+		}
+		out = append(out, kv)
 	}
 	return out
 }

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"govi/engine/buffer"
 )
@@ -273,7 +274,48 @@ func bangErrorMsg(cmd string, err error) string {
 	if code, ok := exitedNonzero(err); ok {
 		return fmt.Sprintf("%s: exited with status %d", cmd, code)
 	}
+	if sig, core, ok := killedBySignal(err); ok {
+		msg := fmt.Sprintf("%s: received signal: %s", cmd, sigMsg(sig))
+		if core {
+			msg += "; core dumped"
+		}
+		return msg
+	}
 	return fmt.Sprintf("%s: %v", cmd, err)
+}
+
+// killedBySignal reports whether err means a utility was killed by a signal,
+// which signal, and whether it dumped core (nvi proc_wait WIFSIGNALED).
+func killedBySignal(err error) (syscall.Signal, bool, bool) {
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		return 0, false, false
+	}
+	ws, ok := exitErr.Sys().(syscall.WaitStatus)
+	if !ok || !ws.Signaled() {
+		return 0, false, false
+	}
+	return ws.Signal(), ws.CoreDump(), true
+}
+
+// utilityFailed reports whether err means a utility ran and failed: it exited
+// nonzero or was killed by a signal. nvi's proc_wait returns 1 for both, and
+// a filter read or write fails with it (ex_filter.c).
+func utilityFailed(err error) bool {
+	if _, ok := exitedNonzero(err); ok {
+		return true
+	}
+	_, _, ok := killedBySignal(err)
+	return ok
+}
+
+// sigMsg is nvi's sigmsg (ex/ex_shell.c): the description of signal sig
+// from its sigs[] table (sigNames, per platform).
+func sigMsg(sig syscall.Signal) string {
+	if m, ok := sigNames[sig]; ok {
+		return m
+	}
+	return fmt.Sprintf("Unknown signal: %d", int(sig))
 }
 
 // exitStatusError reports that a shell command ran but exited nonzero. The
@@ -426,13 +468,19 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 		return err // ^C: nothing to show, report "Interrupted"
 	}
 	if err != nil {
-		// Like a filter, still show stdout/stderr when the utility exits
-		// non-zero; only a failure to launch is reported as an error.
-		if _, ok := exitedNonzero(err); !ok {
+		// Like a filter, still show stdout/stderr when the utility fails;
+		// only a failure to launch is reported before any output.
+		if !utilityFailed(err) {
 			return fmt.Errorf("%s: %v", cmd, err)
 		}
 	}
 	e.presentBangOutput(out)
+	if err != nil && e.scr.mode == ModeExText {
+		// nvi's write filter fails when the utility does (ex_filter.c
+		// proc_wait), so ex prints no closing "!" and a script stops
+		// (ex.c sets SC_EXIT_FORCE when G_SCRIPTED) (D301).
+		return errors.New(bangErrorMsg(cmd, err))
+	}
 	if e.scr.mode != ModeExText {
 		// nvi waits after a write filter even when the utility wrote
 		// nothing, "the visual cue that the program hadn't written
@@ -454,34 +502,48 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 }
 
 // readFromCommand implements :[line]r !cmd -- run cmd via the shell and return
-// its output as lines to insert into the buffer (nvi ex/ex_read.c).
-func (e *Engine) readFromCommand(cmd string) ([][]rune, error) {
+// its output as lines to insert into the buffer (nvi ex/ex_read.c). failed is
+// set, with err nil, when the utility ran and failed: its output is still
+// read in (ex_filter.c reads the pipe before proc_wait), but the command
+// fails in ex (see exRead).
+func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error) {
 	if e.scr.opts.Bool("secure") {
-		return nil, errors.New(secureReadMsg)
+		return nil, nil, errors.New(secureReadMsg)
 	}
 	cmd, modified, err := e.expandBang(cmd)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// nvi's read filter also sets the last bang command, and displays it
 	// before running: vi only when expansion changed it, ex always at least
-	// the "!" (ex_read.c R_FILTER).
+	// the "!" (ex_read.c R_FILTER). Unlike :! and :w !, ex shows it even in
+	// a -s script: ex_read.c does not test SC_EX_SILENT.
 	e.lastBang = cmd
-	if modified {
+	if e.scr.mode == ModeExText {
+		echo := "!"
+		if modified {
+			echo += cmd
+		}
+		e.exEcho(echo)
+	} else if modified {
 		e.bangEcho("!" + cmd)
-	} else if e.scr.mode == ModeExText {
-		e.bangEcho("!")
 	}
 	out, err := e.runShellCmd(cmd, "", e.bangCols(), e.bangRows())
 	if errors.Is(err, errInterrupted) {
-		return nil, err // ^C: insert nothing, report "Interrupted"
+		return nil, nil, err // ^C: insert nothing, report "Interrupted"
 	}
 	if err != nil {
-		if _, ok := exitedNonzero(err); !ok {
-			return nil, fmt.Errorf("%s: %v", cmd, err)
+		if !utilityFailed(err) {
+			return nil, nil, fmt.Errorf("%s: %v", cmd, err)
+		}
+		// In ex the command fails. In vi nvi fails it too, with no
+		// message (ex_filter.c: proc_wait is silent when SC_VI); govi's
+		// vi still lets it succeed.
+		if e.scr.mode == ModeExText {
+			failed = errors.New(bangErrorMsg(cmd, err))
 		}
 	}
-	return splitOutputLines(out), nil
+	return splitOutputLines(out), failed, nil
 }
 
 // bangUsage is the usage of the ! command (nvi ex/ex_cmd.c).

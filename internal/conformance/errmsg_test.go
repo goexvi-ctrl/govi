@@ -6,7 +6,7 @@ import "testing"
 // "script, N: " prefix, nvi's words for no match and no previous RE, and the
 // RE error that Spencer's parser reports first for a malformed pattern. A
 // failing command ends the script, so most of these exit 1; the :! cases do
-// not fail and the script goes on.
+// not fail and the script goes on, but a failing :r ! or :w ! does (D301).
 var errMsgCases = []struct {
 	name  string
 	input string
@@ -43,6 +43,32 @@ var errMsgCases = []struct {
 	{"re-ere-brace-unclosed", "abc\n", []string{"set extended", `g/a{1/d`}},
 	{"bang-status", "abc\ndef\n", []string{"1", "!false", "!false", "%p"}},
 	{"subst-usage", "abc\n", []string{"s/a/b/q"}},
+	// D301: a failing filter read or write fails the command, so the
+	// script stops; :r ! prints its "!" even under -s.
+	{"read-filter-ok", "abc\n", []string{"r !echo x", "%p"}},
+	{"read-filter-fail", "abc\n", []string{"r !false", "%p"}},
+	{"read-filter-fail-output", "abc\n", []string{"r !echo x; false", "%p"}},
+	{"read-filter-signal", "abc\n", []string{"r !kill -9 $$", "%p"}},
+	{"read-filter-in-global", "abc\ndef\n", []string{"g/./r !false", "%p"}},
+	{"write-filter-ok", "abc\n", []string{"w !cat", "%p"}},
+	{"write-filter-fail", "abc\ndef\n", []string{"w !cat; false", "%p"}},
+	{"write-filter-fail-range", "abc\ndef\n", []string{"2w !cat; exit 3", "%p"}},
+	{"bang-filter-fail", "abc\ndef\n", []string{"2!false", "%p"}},
+	{"bang-signal", "abc\n", []string{"!kill -TERM $$", "%p"}},
+	// D321: an M_INFO message is not shown in a script, but a command that
+	// fails with one still stops it; :tagprev on an empty stack succeeds.
+	{"tagpop-empty", "abc\n", []string{"tagpop", "%p"}},
+	{"tagpop-empty-force", "abc\n", []string{"tagpop!", "%p"}},
+	{"tagpop-empty-arg", "abc\n", []string{"tagpop 2", "%p"}},
+	{"tagtop-empty", "abc\n", []string{"tagtop", "%p"}},
+	{"tagnext-empty", "abc\n", []string{"tagnext", "%p"}},
+	{"tagprev-empty", "abc\n", []string{"tagprev", "%p"}},
+	{"tagpop-empty-bar", "abc\n", []string{"tagpop|1p", "%p"}},
+	{"tagpop-empty-global", "abc\ndef\n", []string{"g/./tagpop", "%p"}},
+	{"unmap-unmapped", "abc\n", []string{"unmap x", "%p"}},
+	{"unmap-unmapped-input", "abc\n", []string{"map x dd", "unmap! x", "%p"}},
+	{"unmap-mapped", "abc\n", []string{"map x dd", "unmap x", "%p"}},
+	{"display-tags-empty", "abc\n", []string{"display tags", "%p"}},
 }
 
 // TestBatchErrorMessages runs errMsgCases through both binaries and compares

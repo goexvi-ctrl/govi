@@ -1086,6 +1086,7 @@ func (e *Engine) exRead(c *exCmd) error {
 		return nil
 	}
 	filter := strings.HasPrefix(arg, "!")
+	var filterFailed error
 	switch {
 	case filter:
 		if e.scr.opts.Bool("secure") {
@@ -1095,12 +1096,17 @@ func (e *Engine) exRead(c *exCmd) error {
 		if cmd == "" {
 			return fmt.Errorf("Usage: [line] r[ead] [!cmd | [file]]")
 		}
-		lines, err := e.readFromCommand(cmd)
+		lines, failed, err := e.readFromCommand(cmd)
 		if err != nil {
 			return err
 		}
 		data = lines
-		c.autoprint = true // the filter form sets E_AUTOPRINT (ex_read.c)
+		// A failed utility's output is still read in, but the command
+		// then fails (below).
+		filterFailed = failed
+		if failed == nil {
+			c.autoprint = true // the filter form sets E_AUTOPRINT (ex_read.c)
+		}
 	case arg == "":
 		// No argument: read the current file (nvi R_ARG, sp->frp->name),
 		// without touching the alternate name. An unnamed buffer has no
@@ -1145,6 +1151,12 @@ func (e *Engine) exRead(c *exCmd) error {
 		s.rptCount(rptAdded, int64(len(data))) // nvi ex/ex_filter.c
 	}
 	e.endChange()
+	if filterFailed != nil {
+		// ex_read.c returns 1 when ex_filter does, before it moves the
+		// cursor, and a script stops there (D301).
+		s.clampCursor()
+		return filterFailed
+	}
 	// The new current line (ex_read.c, ex_filter.c FILTER_READ). ex: the
 	// last line read. vi: the first line read for a file, but the last line
 	// read for a filter (ex_filter.c FILTER_READ: "Historically, this behaves

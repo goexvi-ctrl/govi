@@ -289,6 +289,12 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	eng := engine.New(fe, engine.Options{})
 	fe.Attach(eng)
+	if batch {
+		// With no screen, the size comes from standard error's terminal,
+		// $TERM's terminfo entry or 24x80, overridden by LINES and COLUMNS,
+		// as in nvi (cl_ssize) (D305).
+		eng.SetExSize(batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv))
+	}
 	// :gui hands the live session (unwritten changes, undo history, marks,
 	// registers and all) to GoVi.app. Off macOS guiHandoff is nil and :gui says
 	// so instead.
@@ -489,6 +495,11 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 				// A system error (nvi M_SYSERR, "Error: name: reason")
 				// keeps its "Error: " in front of the place (common/msg.c).
 				for _, m := range strings.Split(err.Error(), "\n") {
+					if m == "" {
+						// A message nvi does not show in a script (an
+						// M_INFO one); the script still stops (D321).
+						continue
+					}
 					if rest, ok := strings.CutPrefix(m, "Error: "); ok {
 						fmt.Fprintf(stdout, "Error: script, %d: %s\n", lineno, rest)
 						continue

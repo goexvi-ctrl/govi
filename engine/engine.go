@@ -174,7 +174,7 @@ type Engine struct {
 	exLineMode bool
 	exOut      []string
 	exOutInv   []bool // which exOut lines are error messages (appendMarked)
-	exSilent   bool // batch script (nvi -s / SC_EX_SILENT): suppress autoprint etc.
+	exSilent   bool   // batch script (nvi -s / SC_EX_SILENT): suppress autoprint etc.
 
 	// ifName and ifLine are where the running ex command came from when the
 	// user did not type it: "script" and its line in batch mode, or a

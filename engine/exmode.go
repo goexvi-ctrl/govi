@@ -147,7 +147,16 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	cur := e.scr // the command may have switched screens
 	switch {
 	case err != nil:
-		for _, m := range strings.Split(err.Error(), "\n") {
+		for i, m := range strings.Split(err.Error(), "\n") {
+			if m == "" { // errQuiet: an M_INFO message the batch drops
+				continue
+			}
+			if i == 0 && msgKindOf(err) == MsgInfo {
+				// nvi msgq puts the "-c option, 1: " prefix and the inverse
+				// video only on M_ERR messages.
+				out, inv = appendMarked(out, inv, m, false)
+				continue
+			}
 			out, inv = appendMarked(out, inv, "-c option, 1: "+m, true)
 		}
 	case cur.msg != "" && !silent:
@@ -356,8 +365,9 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		if silent {
 			return e.exOut, err
 		}
-		for _, m := range strings.Split(err.Error(), "\n") {
-			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, true)
+		for i, m := range strings.Split(err.Error(), "\n") {
+			isErr := i > 0 || msgKindOf(err) == MsgError
+			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, isErr)
 		}
 	} else if e.scr.msg != "" && e.ExActive() {
 		// A command that put a vi screen in front (:q bringing back a
@@ -1054,6 +1064,20 @@ func (e *Engine) exLineText(ln int64, number, list bool) string {
 		p.chars([]rune{'$'}, list)
 	}
 	return p.b.String()
+}
+
+// SetExSize sizes a session that has no terminal (ex batch mode) at lines by
+// cols, the size nvi's cl_ssize finds there (the host works it out). The
+// options follow nvi's opts_init: lines and columns are the size, window is
+// lines - 1 and scroll (lines - 1) / 2, each at least 1 (common/options.c).
+func (e *Engine) SetExSize(lines, cols int) {
+	lines, cols = max(lines, 1), max(cols, 1)
+	e.Resize(max(lines-1, 1), cols)
+	s := e.scr
+	s.opts.setGeomDefault("lines", lines)
+	s.opts.setGeomDefault("columns", cols)
+	s.opts.setGeomDefault("scroll", max((lines-1)/2, 1))
+	s.defScroll = max((lines-1)/2, 1) // nvi f_lines
 }
 
 // exCols is the width ex output is formatted for (nvi sp->cols): the

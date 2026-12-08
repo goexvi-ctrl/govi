@@ -217,6 +217,40 @@ func (e *Engine) berr(msg string) error {
 	return errors.New(msg)
 }
 
+// errQuiet fails an ex command whose message nvi drops in a script: an
+// M_INFO message under SC_EX_SILENT (common/msg.c msgq). The command still
+// fails, so a script stops, and the commands it discards are still reported.
+var errQuiet = errors.New("")
+
+// infoFail fails an ex command with an nvi M_INFO message, which a script's
+// silent mode (nvi SC_EX_SILENT, set by -s or a script on standard input)
+// does not show; the command fails all the same (D321).
+func (e *Engine) infoFail(msg string) error {
+	if e.exSilent {
+		return errQuiet
+	}
+	return &infoErr{msg}
+}
+
+// infoErr is a failure reported with an nvi M_INFO message: shown like an
+// informational message (not in inverse video, D304), but the command fails.
+type infoErr struct{ msg string }
+
+func (e *infoErr) Error() string { return e.msg }
+
+// msgKindOf is the kind of the first message of an ex command's error:
+// MsgInfo for an infoFail, else MsgError. Any further messages (the
+// pending-commands report) are errors.
+func msgKindOf(err error) MessageKind {
+	if d, ok := err.(*discardErr); ok {
+		err = d.err
+	}
+	if _, ok := err.(*infoErr); ok {
+		return MsgInfo
+	}
+	return MsgError
+}
+
 // pendingDiscardedMsg is nvi's report that a failed ex command discarded the
 // commands still queued after it (ex/ex.c ex_cmd, "092|Ex command failed:
 // pending commands discarded"). It is an M_BERR message: in vi it only rings
@@ -230,7 +264,12 @@ const pendingDiscardedMsg = "Ex command failed: pending commands discarded"
 // error, then pendingDiscardedMsg on a line of its own.
 type discardErr struct{ err error }
 
-func (d *discardErr) Error() string { return d.err.Error() + "\n" + pendingDiscardedMsg }
+func (d *discardErr) Error() string {
+	if d.err == errQuiet {
+		return pendingDiscardedMsg
+	}
+	return d.err.Error() + "\n" + pendingDiscardedMsg
+}
 func (d *discardErr) Unwrap() error { return d.err }
 
 // withDiscard marks err as having discarded pending commands, once. An
@@ -305,14 +344,19 @@ func (e *Engine) runColon(line string) {
 		}
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
+		first := msgKindOf(err)
 		if len(msgs) > 1 {
 			e.queueMsg()
-			for _, m := range msgs[:len(msgs)-1] {
-				e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			for i, m := range msgs[:len(msgs)-1] {
+				k := MsgError
+				if i == 0 {
+					k = first
+				}
+				e.msgQueue = append(e.msgQueue, queuedMsg{m, k})
 			}
 			e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], MsgError
 		} else if len(msgs) == 1 {
-			e.scr.msg, e.scr.msgKind = msgs[0], MsgError
+			e.scr.msg, e.scr.msgKind = msgs[0], first
 			e.flushMappedKeys("Ex command failed: mapped keys discarded")
 		}
 	}

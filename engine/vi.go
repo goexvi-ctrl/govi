@@ -791,7 +791,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		}
 	case 't': // pop the tag stack
 		if err := e.tagPop(); err != nil {
-			s.msg, s.msgKind = err.Error(), MsgError
+			s.msg, s.msgKind = err.Error(), msgKindOf(err)
 		}
 	case 'c': // ^C: nvi's vi loop reports a consumed interrupt (vi.c "236|Interrupted")
 		// and the partial command is gone. This also keeps the message visible

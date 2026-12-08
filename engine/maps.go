@@ -49,11 +49,16 @@ func (e *Engine) exUnmap(c *exCmd) error {
 		return fmt.Errorf("unmap: missing argument")
 	}
 	key := string(decodeKeys(lhs))
+	m := e.scr.maps.command
 	if c.force {
-		delete(e.scr.maps.insert, key)
-	} else {
-		delete(e.scr.maps.command, key)
+		m = e.scr.maps.insert
 	}
+	if _, ok := m[key]; !ok {
+		// nvi ex_unmap: an M_INFO message, and the command fails, so a
+		// script stops there (silently) (D321).
+		return e.infoFail(`"` + lhs + `" isn't currently mapped`)
+	}
+	delete(m, key)
 	return nil
 }
 
