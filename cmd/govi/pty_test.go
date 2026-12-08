@@ -193,3 +193,27 @@ func TestPtyQuitFromExRestoresTerminal(t *testing.T) {
 	}
 	s.assertCooked()
 }
+
+// TestPtyDelIsNotCtrlH: in the terminal, DEL (0x7f, the Backspace key on most
+// keyboards) and ^H arrive as different keys, as nvi sees them: DEL in
+// command mode is "^? isn't a vi command", ^H moves left, and ^V DEL enters
+// a DEL. (The tcell fork reports DEL as KeyBackspace2 since v2.13.16.)
+func TestPtyDelIsNotCtrlH(t *testing.T) {
+	path := exFixture(t)
+	s := startPtySession(t, "govi", path)
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+	s.send("\x7f")
+	// The screen update may skip cells that already hold the right
+	// character, so look for the end of the message only.
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "n't a vi command") })
+	s.send("$\x08x")
+	s.send("A\x16\x7f\x1b:wq\r")
+	s.waitExit()
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "alpa\x7f\nbeta\n"; string(got) != want {
+		t.Errorf("file = %q, want %q", got, want)
+	}
+}
