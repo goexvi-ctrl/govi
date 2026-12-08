@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 323 (D001-D323). D258-D323 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 324 (D001-D324). D258-D324 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -459,7 +459,7 @@ numbered list when the list is next renumbered.
 - level 5: [D313](#D313) -- `:pre` on an unchanged buffer
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi) -- decided: keep govi
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing
-- level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases
+- level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases -- [FIXED] 2026-12-08
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal
 - level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name
@@ -467,6 +467,7 @@ numbered list when the list is next renumbered.
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences
 - nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
 - level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows
+- level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -500,7 +501,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D323, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D324, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5303,7 +5304,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D316"></a>
 
-### D316 -- Bells and messages for f^A, [x, #x, U, u, ~ and o in corner cases
+### D316 -- Bells and messages for f^A, [x, #x, U, u, ~ and o in corner cases [FIXED]
 - Kind: behavioral
 - Operation(s): `f^A` `t^A` `F^A` `T^A` ; `[x` `]x` ; `#x` ; `U` ; `u` ; `~` and `o` on an empty buffer
 - Fixture: any ; an empty buffer
@@ -5312,6 +5313,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `f^A` searches for the letter "a" and rings ; `[x` / `]x` ring with no message ; `#x` rings ; `U` rings ; `GA<Esc>u` rings ; `~` on an empty buffer is silent ; `o` shows "*Insert".
 - Reproduced: Level 5 display fix agent (goterm), 2026-12-08
 - Notes: `r` on an empty buffer gives "Error: unable to retrieve line 1" in nvi (nvi bug, not copied).
+- Fixed (2026-12-08, user: follow nvi): the character after f F t T m ` ' [ ] Z z # is read as typed, so `f^A` finds a ^A; a `^V` before it is skipped, `<Esc>` still cancels, and `^@` is NUL (nvi vi/vi.c KEY, v_key). `[x` and `]x` say "Usage: [[" or "Usage: ]]" with no bell. `U` with nothing logged fails silently (log_setline). An input that changed nothing is still a change for u and U (v_txt.c txt_resolve), so `GA<Esc>u` rings no bell; as in nvi, it also clears the redo chain. `~` in an empty file rings, or says "The file is empty" with verbose (v_ulcase). `o` and `O` in an empty file show "Insert". `#x` already matched ([D199](#D199)). Left: `r` in an empty file rings where nvi says "Error: unable to retrieve line 1" (nvi bug, not copied). Found, not changed: [D324](#D324). Tests: engine/cmdchar_test.go TestFindControlChar, TestBracketUsageNoBell, TestUndoEmptyInput, TestTildeEmptyFile, TestOpenEmptyFileShowMode.
 - Found by: Level 5 display fix agent
 
 <a id="D317"></a>
@@ -5402,6 +5404,18 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D192 fix agent (oracle probes, 12 cases), 2026-12-08
 - Notes: broader than the `-S -c wq` message position left in [D211](#D211).
 - Found by: D192 fix agent
+
+<a id="D324"></a>
+
+### D324 -- A text input in an empty file does not create line 1
+- Kind: behavioral
+- Operation(s): `i`, `a`, `o` and other text input in an empty file
+- Fixture: an empty file
+- Keys: `"i\x1b:w\r"` ; `"i\x1bu"` ; `"o\x1b\x07"`
+- nvi: any text input makes the file one empty line (v_txt.c txt_resolve db_sets line 1), so `:w` writes "\n" ("1 lines, 1 characters"); `u` after `i<Esc>` rings no bell and the line stays; `^G` after `o<Esc>` (also after `o<Esc>u`) says "modified: line 1 of 1 [100%]".
+- govi: `i<Esc>` leaves 0 lines, so `:w` writes 0 bytes; `i<Esc>u` rings; `^G` after `o<Esc>` says "modified: empty file", although `:w` then writes "\n".
+- Reproduced: D316 fix agent (goterm), 2026-12-08
+- Found by: D316 fix agent
 
 ## Excluded / not counted
 
