@@ -19,9 +19,11 @@ type vimode struct {
 	haveCount bool
 	reg       rune // selected register (0 = none)
 	awaitReg  bool // saw '"', next key is the register name
+	regLate   bool // reg was given after a count ("3"a"), so the command key is next
 	op        rune // pending operator (0 = none)
 	opCount   int
 	opReg     rune
+	cutReq    bool // the operator's motion is an nvi VM_CUTREQ one (motion.cutReq)
 	pending   rune // command awaiting a single char (f F t T r m ` ')
 
 	// search-as-motion: a / or ? typed while an operator is pending defers the
@@ -157,6 +159,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		m.awaitReg = false
 		if ev.Rune != 0 {
 			m.reg = ev.Rune
+			m.regLate = m.haveCount
 		}
 	case m.pending != 0:
 		m.charArg(e, ev)
@@ -266,8 +269,25 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		return
 	}
 
+	// nvi vi/vi.c v_cmd reads [buffer][count][buffer] and then the command
+	// key: after a count and a buffer, a digit or a second '"' is that key
+	// ("isn't a vi command"), and a buffer named twice is an error. Either
+	// way the partial command is discarded.
+	late := m.reg != 0 && m.op == 0 && m.regLate
+	if m.reg != 0 && m.op == 0 && (r == '"' || late && r >= '1' && r <= '9') {
+		if m.regLate {
+			s.msg = keyDisplay(r) + " isn't a vi command"
+		} else {
+			s.msg = "Only one buffer may be specified"
+		}
+		s.msgKind = MsgError
+		m.reg = 0
+		m.count, m.haveCount = 0, false
+		return
+	}
+
 	// Count digits. A leading '0' is the column-0 motion, not a count.
-	if r >= '1' && r <= '9' || (r == '0' && m.haveCount) {
+	if r >= '1' && r <= '9' || (r == '0' && m.haveCount && !late) {
 		m.count = m.count*10 + int(r-'0')
 		m.haveCount = true
 		return
@@ -378,11 +398,12 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 
 // noCountUsage and noCountCtrlUsage list the vi commands that take no count:
 // the vikeys[] entries without V_CNT in nvi's vi/v_cmd.c, with their usage
-// strings. (0 is a count digit once a count has started, and '.' takes a
-// count, so neither appears.) The control-key table is keyed by the letter
-// of the KeyEvent, as ctrlKey sees it.
+// strings. (0 is a count digit once a count has started, so it is checked
+// here only after "3"a"; '.' takes a count.) The control-key table is keyed
+// by the letter of the KeyEvent, as ctrlKey sees it.
 var noCountUsage = map[rune]string{
 	'&':  "&",
+	'0':  "0",
 	'\'': "'['a-z]",
 	'/':  "/RE[/ offset]",
 	':':  ":command [| command] ...",
@@ -733,6 +754,10 @@ func (m *vimode) doMotion(e *Engine, key rune, charArg rune) {
 	}
 	m.count = 0
 	m.haveCount = false
+	switch key {
+	case '%', markCharMotion, '(', ')', '{', '}':
+		mot.cutReq = true // nvi VM_CUTREQ
+	}
 	m.applyMotionOrOp(e, mot, ok)
 	if pureMotion && ok && cls != absNone {
 		e.setPrevContext(prev, e.scr.cursor, cls)

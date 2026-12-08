@@ -24,6 +24,7 @@ func minmaxLine(a, b int64) (int64, int64) {
 // operate applies an operator (d/c/y/!/</>/~) over the span described by mot.
 func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	s := e.scr
+	m.cutReq = mot.cutReq
 	p1, p2 := orderPos(s.cursor, mot.to)
 	lines := mot.linewise
 	switch {
@@ -152,7 +153,8 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled boo
 		m.yanked = true
 	case 'd':
 		e.beginChange()
-		s.regs.StoreDelete(reg, txt)
+		// A linewise d always fills "1 (nvi v_delete, CUT_NUMOPT|CUT_LINEMODE).
+		s.regs.StoreCut(reg, txt, true)
 		e.deleteLines(l1, l2)
 		e.endChange()
 		tl := clampLine(s, l1)
@@ -166,7 +168,8 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled boo
 		m.changed = true
 	case 'c':
 		e.beginChange()
-		s.regs.StoreDelete(reg, txt)
+		// c never fills the numbered buffers (nvi v_itxt.c v_change).
+		s.regs.StoreCut(reg, txt, false)
 		// With autoindent, cc/S keep the first line's leading whitespace as
 		// autoindent characters (nvi TXT_AICHARS), so ^D can then erase them.
 		var indent []rune
@@ -211,7 +214,10 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		m.yanked = true
 	case 'd':
 		e.beginChange()
-		s.regs.StoreDelete(reg, txt)
+		// nvi v_delete: a characterwise d fills "1 when it crosses a line
+		// (CUT_NUMOPT) or its motion is one of % ` / ? ( ) n N { }
+		// (VM_CUTREQ -> CUT_NUMREQ).
+		s.regs.StoreCut(reg, txt, m.cutReq || p1.Line != p2.Line)
 		e.deleteChars(p1, p2)
 		e.endChange()
 		s.cursor = p1
@@ -219,7 +225,7 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		m.changed = true
 	case 'c':
 		e.beginChange()
-		s.regs.StoreDelete(reg, txt)
+		s.regs.StoreCut(reg, txt, false) // c: unnamed only (nvi v_change)
 		e.deleteChars(p1, p2)
 		s.cursor = p1
 		m.startInsert(e, p1, false, 'c')
@@ -335,6 +341,8 @@ func (e *Engine) put(m *vimode, after bool) {
 	name := m.consumeReg()
 	m.putReg = name
 	txt := s.regs.Get(name)
+	count := effCount(m.count)
+	m.count, m.haveCount = 0, false // a failed put still uses up its count
 	if txt.Empty() {
 		// nvi names the empty buffer rather than just ringing the bell: the
 		// unnamed buffer is "the default buffer", others are "Buffer X".
@@ -345,13 +353,24 @@ func (e *Engine) put(m *vimode, after bool) {
 		}
 		return
 	}
-	count := effCount(m.count)
-	m.count, m.haveCount = 0, false
 
 	e.beginChange()
 	var firstStart Pos
 	firstSet := false
 	for i := 0; i < count; i++ {
+		if s.store.Lines() == 0 {
+			// A put into an empty file: the buffer's lines become the
+			// file and the cursor goes to (1,0), for p and P, linewise or
+			// not (common/put.c special case).
+			for j, ln := range txt.Lines {
+				s.appendLine(int64(j), cloneR(ln))
+			}
+			s.cursor = Pos{Line: 1}
+			if txt.Kind != register.LineWise && !firstSet {
+				firstStart, firstSet = s.cursor, true
+			}
+			continue
+		}
 		if txt.Kind == register.LineWise {
 			e.putLines(after, txt)
 		} else {
@@ -368,7 +387,10 @@ func (e *Engine) put(m *vimode, after bool) {
 				firstStart, firstSet = start, true
 			}
 		}
-		after = afterAfterFirstPut(after, txt)
+		// A linewise copy goes in relative to the first line the previous
+		// copy put, where putLines left the cursor (vi/v_put.c sets m_start
+		// to put()'s m_final): counted P stacks whole copies above it and
+		// ends on the topmost line, counted p puts each after it.
 	}
 	// nvi leaves the cursor on the FIRST character of a characterwise put
 	// (vi/v_put.c), unlike vim/POSIX which lands on the last. Linewise put
@@ -378,15 +400,6 @@ func (e *Engine) put(m *vimode, after bool) {
 	}
 	e.endChange()
 	m.changed = true
-}
-
-// afterAfterFirstPut keeps repeated linewise puts stacking below; characterwise
-// repeats continue from the new cursor.
-func afterAfterFirstPut(after bool, txt register.Text) bool {
-	if txt.Kind == register.LineWise {
-		return true
-	}
-	return after
 }
 
 func (e *Engine) putLines(after bool, txt register.Text) {

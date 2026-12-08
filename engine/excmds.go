@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"govi/engine/mark"
 	"govi/engine/register"
@@ -64,7 +65,43 @@ func leadingCount(s string) (int64, string, bool) {
 	return n, s[i:], true
 }
 
+// takeExBuffer takes an optional buffer name off the front of c.arg into
+// c.buffer, as nvi's ex parser does for a "b" argument (ex/ex.c ex_cmd): any
+// character but a digit names a buffer ("d2" is a count, not buffer 2), except
+// that + - ^ # are flags for a command that takes flags (withFlags).
+func takeExBuffer(c *exCmd, withFlags bool) {
+	a := strings.TrimLeft(c.arg, " \t")
+	if r, n := utf8.DecodeRuneInString(a); a != "" && (r < '0' || r > '9') &&
+		!(withFlags && strings.ContainsRune("+-^#", r)) {
+		c.buffer = r
+		a = a[n:]
+	}
+	c.arg = strings.TrimLeft(a, " \t")
+}
+
+// exBufferArg parses the "[buffer] [count] [flags]" argument of :d and :ya:
+// the buffer (takeExBuffer), then a check that only an optional nonzero count
+// and, withFlags, the flags + - ^ # l p follow; anything else is nvi's usage
+// error. The count is left in c.arg for rangeOf.
+func exBufferArg(c *exCmd, withFlags bool, usage string) error {
+	takeExBuffer(c, withFlags)
+	n, rest, ok := leadingCount(c.arg)
+	if ok && n == 0 {
+		return fmt.Errorf("Count may not be zero")
+	}
+	if withFlags {
+		rest = strings.TrimLeft(strings.TrimSpace(rest), "+-^#lp")
+	}
+	if strings.TrimSpace(rest) != "" {
+		return fmt.Errorf("Usage: %s", usage)
+	}
+	return nil
+}
+
 func (e *Engine) exDelete(c *exCmd) error {
+	if err := exBufferArg(c, true, "[line [,line]] d[elete][flags] [buffer] [count] [flags]"); err != nil {
+		return err
+	}
 	l1, l2, err := e.rangeOf(c)
 	if err != nil {
 		return err
@@ -73,7 +110,7 @@ func (e *Engine) exDelete(c *exCmd) error {
 	txt := e.collectLines(l1, l2)
 	txt.Kind = register.LineWise
 	e.beginChange()
-	s.regs.StoreDelete(c.buffer, txt)
+	s.regs.StoreCut(c.buffer, txt, false) // ex :d never fills "1 (nvi ex_delete.c)
 	e.deleteLines(l1, l2)
 	e.endChange()
 	// nvi's ex_delete sets only the line, leaving the column where it was
@@ -91,6 +128,9 @@ func (e *Engine) exDelete(c *exCmd) error {
 }
 
 func (e *Engine) exYank(c *exCmd) error {
+	if err := exBufferArg(c, false, "[line [,line]] ya[nk] [buffer] [count]"); err != nil {
+		return err
+	}
 	l1, l2, err := e.rangeOf(c)
 	if err != nil {
 		return err
@@ -102,6 +142,10 @@ func (e *Engine) exYank(c *exCmd) error {
 }
 
 func (e *Engine) exPut(c *exCmd) error {
+	takeExBuffer(c, false)
+	if strings.TrimSpace(c.arg) != "" {
+		return fmt.Errorf("Usage: [line] pu[t] [buffer]") // syntax "b": no count
+	}
 	s := e.scr
 	at := c.addr2
 	if c.addrCount == 0 {

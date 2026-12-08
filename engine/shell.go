@@ -351,6 +351,12 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	outLines := splitOutputLines(out)
 
 	e.beginChange()
+	// The replaced lines are cut into the default buffer first (nvi
+	// ex/ex_filter.c: cut(sp, NULL, fm, tm, CUT_LINEMODE) before del), not
+	// into "1.
+	if last := min(l2, s.store.Lines()); last >= l1 {
+		s.regs.StoreYank(0, e.collectLines(l1, last))
+	}
 	// Only real lines are deleted: the vi ! operator on an empty file filters
 	// its one phantom line, which is not in the store.
 	for i := min(l2, s.store.Lines()); i >= l1; i-- {

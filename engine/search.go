@@ -293,7 +293,7 @@ func (e *Engine) runSearchLine(line string, dir searchDir) error {
 	// linewise when the operator started at/before the first non-blank (POSIX vi
 	// exclusive-linewise rule), so d/pat deletes whole lines rather than leaving
 	// an empty first line.
-	mot := motion{to: target, linewise: linewise, promote: true}
+	mot := motion{to: target, linewise: linewise, promote: true, cutReq: true}
 	m.operate(e, op, m.searchOpReg, mot)
 	// The operator finishes here, after its command keys were taken, so
 	// finish the command now: that sets dot to the recorded keys (d/, y?),
@@ -555,7 +555,7 @@ func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 		return
 	}
 	s.cursor = start
-	m.operate(e, op, reg, motion{to: target, promote: true})
+	m.operate(e, op, reg, motion{to: target, promote: true, cutReq: true})
 }
 
 // searchWrapOriginErr reports a motion search that wrapped back to exactly the

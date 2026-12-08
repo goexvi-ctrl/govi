@@ -32,6 +32,9 @@ type motion struct {
 	// earlier end is at or before its line's first nonblank and only blanks
 	// follow the later end (nvi vi/v_match.c v_match).
 	wholeLines bool
+	// cutReq marks the motions whose d always fills the numbered buffer "1,
+	// even within a line: % ` / ? ( ) n N { } (nvi VM_CUTREQ, v_cmd.c).
+	cutReq bool
 }
 
 // Synthetic motion keys for the mark motions, which carry a char argument.

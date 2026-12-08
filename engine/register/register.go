@@ -70,26 +70,27 @@ func (s *Set) Get(name rune) Text {
 }
 
 // StoreYank records a yank. With no name it goes to the unnamed register; with
-// a name a-z it goes there (A-Z appends), leaving the numbered registers
+// a name it goes there too (A-Z appends), leaving the numbered registers
 // untouched (matching vi: yanks do not rotate the delete registers).
 func (s *Set) StoreYank(name rune, t Text) {
-	t = t.Clone()
-	s.unnamed = t
-	s.storeNamed(name, t)
+	s.StoreCut(name, t, false)
 }
 
-// StoreDelete records a delete. With no name and a linewise delete it rotates
-// the numbered registers (1 newest). With a name a-z it goes there (A-Z
-// appends). The unnamed register always reflects the most recent delete.
-func (s *Set) StoreDelete(name rune, t Text) {
+// StoreCut records a cut the way nvi's cut() (common/cut.c) does. When
+// numbered is set (nvi CUT_NUMREQ, or CUT_NUMOPT for a cut that is linewise
+// or crosses a line), the numbered registers rotate and "1 gets the text,
+// whether or not a buffer was named. A named buffer a-z or 1-9 is replaced
+// (nvi treats an explicitly named numeric buffer like any other), A-Z
+// appends. The unnamed register always holds just the cut text, not the
+// whole of a buffer appended to.
+func (s *Set) StoreCut(name rune, t Text, numbered bool) {
 	t = t.Clone()
 	s.unnamed = t
-	if name != 0 {
-		s.storeNamed(name, t)
-		return
+	if numbered {
+		copy(s.numbered[1:], s.numbered[:8]) // shift 1..8 -> 2..9 (cb_rotate)
 	}
-	if t.Kind == LineWise {
-		copy(s.numbered[1:], s.numbered[:8]) // shift 1..8 -> 2..9
+	s.storeNamed(name, t)
+	if numbered {
 		s.numbered[0] = t
 	}
 }
@@ -100,11 +101,15 @@ func (s *Set) storeNamed(name rune, t Text) {
 		s.named[name] = t
 	case name >= 'A' && name <= 'Z':
 		s.named[name-'A'+'a'] = appendText(s.named[name-'A'+'a'], t)
+	case name >= '1' && name <= '9':
+		s.numbered[name-'1'] = t
 	}
 }
 
-// appendText concatenates b onto a following vi's A-Z append semantics. If both
-// are characterwise the join is inline at the seam; otherwise lines accumulate.
+// appendText adds b to a for an A-Z append. nvi (common/cut.c) keeps the
+// buffer's text lines and adds b's lines after them, so appended text always
+// starts a new line, even when both are characterwise; the result is linewise
+// if either part is.
 func appendText(a, b Text) Text {
 	if a.Empty() {
 		return b
@@ -113,15 +118,9 @@ func appendText(a, b Text) Text {
 		return a
 	}
 	out := a.Clone()
-	bl := b.Clone().Lines
-	if a.Kind == CharWise && b.Kind == CharWise {
-		// Join b's first line onto a's last line.
-		last := len(out.Lines) - 1
-		out.Lines[last] = append(out.Lines[last], bl[0]...)
-		out.Lines = append(out.Lines, bl[1:]...)
-		return out
+	out.Lines = append(out.Lines, b.Clone().Lines...)
+	if b.Kind == LineWise {
+		out.Kind = LineWise
 	}
-	out.Kind = LineWise
-	out.Lines = append(out.Lines, bl...)
 	return out
 }
