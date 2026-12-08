@@ -52,7 +52,11 @@ type exCmdDef struct {
 	// ~), so '|' inside the RE is literal and only a '|' after the flags splits.
 	wholeLine bool
 	substArg  bool
-	addr      exAddr // the address forms the command takes (nvi E_ADDR*)
+	// mapArg: the argument keeps its blanks and ^V quotes, and only an
+	// unquoted '|' ends it (nvi ex.c QUOTING NOTE); the command splits it
+	// into words itself (nvi syntax "W", see splitMapWords).
+	mapArg bool
+	addr   exAddr // the address forms the command takes (nvi E_ADDR*)
 }
 
 // exAddr is the address form an ex command takes: nvi's E_ADDR* command flags
@@ -97,8 +101,8 @@ func init() {
 		{full: "vglobal", min: 1, fn: (*Engine).exVglobal, wholeLine: true, addr: addr2All},
 		{full: "set", min: 2, fn: (*Engine).exSet},
 		{full: "source", min: 2, fn: (*Engine).exSource},
-		{full: "map", min: 3, fn: (*Engine).exMap},
-		{full: "unmap", min: 3, fn: (*Engine).exUnmap},
+		{full: "map", min: 3, fn: (*Engine).exMap, mapArg: true},
+		{full: "unmap", min: 3, fn: (*Engine).exUnmap, mapArg: true},
 		{full: "abbreviate", min: 2, fn: (*Engine).exAbbreviate},
 		{full: "unabbreviate", min: 3, fn: (*Engine).exUnabbreviate},
 		{full: "edit", min: 1, fn: (*Engine).exEdit, newScreen: true, wholeLine: true},
@@ -161,6 +165,7 @@ func (e *Engine) runColon(line string) {
 			return
 		}
 		e.scr.msg, e.scr.msgKind = err.Error(), MsgError
+		e.flushMappedKeys("Ex command failed: mapped keys discarded")
 	}
 }
 
@@ -526,6 +531,25 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 
 	if c.def.wholeLine {
 		return whole()
+	}
+	if c.def.mapArg {
+		// A ^V before '|' is dropped, any other stays for the word split.
+		var b strings.Builder
+		for ; i < len(s); i++ {
+			if s[i] == 0x16 && i+1 < len(s) {
+				if s[i+1] != '|' {
+					b.WriteRune(s[i])
+				}
+				b.WriteRune(s[i+1])
+				i++
+				continue
+			}
+			if s[i] == '|' {
+				return strings.TrimLeft(b.String(), " \t"), string(s[i+1:])
+			}
+			b.WriteRune(s[i])
+		}
+		return strings.TrimLeft(b.String(), " \t"), ""
 	}
 	// :read !cmd and :write !cmd (a '!' as the first non-blank) are filters: the
 	// rest of the line is the shell command and '|' is a shell pipe.

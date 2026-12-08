@@ -207,9 +207,13 @@ func (e *Engine) searchFailErr(dir searchDir) error {
 // is also never shown for a plain ex address search, only the vi commands.
 func (e *Engine) noteSearchWrap(wrapped bool) {
 	if wrapped && !e.keysWaiting() {
-		e.scr.msg, e.scr.msgKind = "Search wrapped", MsgError
+		e.scr.msg, e.scr.msgKind = searchWrappedMsg, MsgError
 	}
 }
+
+// searchWrappedMsg is the "Search wrapped" notice: shown like an error, but
+// the search succeeded.
+const searchWrappedMsg = "Search wrapped"
 
 // searchAddr resolves an ex search line-address (/pat/ or ?pat?): it finds the
 // line matching pat searching from the line adjacent to cur in dir, wrapping per

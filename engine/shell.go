@@ -156,7 +156,7 @@ func (e *Engine) exShell(*exCmd) error {
 		return fmt.Errorf("The shell command is not supported when the secure edit option is set")
 	}
 	shell := e.shellProg()
-	runner, ok := e.fe.(ShellRunner)
+	runner, ok := e.host.(ShellRunner)
 	if !ok {
 		return fmt.Errorf("Shell not available")
 	}

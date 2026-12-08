@@ -91,7 +91,16 @@ type vimode struct {
 	aiAbove []int
 
 	// dot repeat
-	rec       []KeyEvent
+	rec []KeyEvent
+	// recMapped is set when a key of the command being recorded came from
+	// a map: nvi does not make such a command the dot command (vi/vi.c
+	// "commands which used mapped keys did not set the dot command"), D277.
+	recMapped bool
+	// cmdBells is the engine's bell count when the current command began,
+	// and atErr records an @ command that failed before running its
+	// buffer: what tells the vi loop a command failed (D254).
+	cmdBells  int
+	atErr     bool
 	dot       []KeyEvent
 	replaying bool
 	changed   bool // current command modified the buffer
@@ -143,11 +152,22 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 	if m.idle() && !m.replaying && ev.Key != KeyEscape {
 		e.scr.ccnt++
 	}
+	start := m.idle()
+	wasInserting := m.inserting
+	atName, rChar := m.pending == '@', m.pending == 'r'
 	if !m.replaying {
 		if !m.inserting && m.pending == 0 && !m.awaitReg && m.idle() {
 			m.rec = m.rec[:0]
+			m.recMapped = false
+			m.cmdBells = e.bells
+			m.atErr = false
 		}
 		m.rec = append(m.rec, ev)
+		// Keys read by text input do not count (nvi's v_txt does not set
+		// v_cmd's mapped flag).
+		if !m.inserting && e.curMapped {
+			m.recMapped = true
+		}
 	}
 
 	switch {
@@ -166,8 +186,29 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 	}
 
 	if !m.pendingState() {
+		failed := !m.replaying && !wasInserting && m.cmdFailed(e, ev, start, atName, rChar)
 		m.finishCommand(e)
+		if failed {
+			e.viCommandFailed()
+		}
 	}
+}
+
+// cmdFailed reports whether the vi command that ev completed failed, as nvi's
+// vi loop sees it (vi/vi.c goto err): it rang the bell or left an error
+// message, or <escape> cancelled it (v_cmd's esc: label returns GC_ERR,
+// except for a lone <escape>, GC_ERR_NOFLUSH, and r<escape>, which
+// v_replace accepts). An @ command fails only when it cannot run its buffer;
+// what the buffer's own commands do is theirs.
+func (m *vimode) cmdFailed(e *Engine, ev KeyEvent, start, atName, rChar bool) bool {
+	if ev.Key == KeyEscape {
+		return !start && !rChar
+	}
+	if atName {
+		return m.atErr
+	}
+	s := e.scr
+	return e.bells != m.cmdBells || s.msgKind == MsgError && s.msg != "" && s.msg != searchWrappedMsg
 }
 
 // finishCommand records the dot command when a buffer-changing command fully
@@ -189,7 +230,7 @@ func (m *vimode) finishCommand(e *Engine) {
 	m.setEOL = false
 
 	if m.changed || m.yanked {
-		if !m.replaying && len(m.rec) > 0 {
+		if !m.replaying && !m.recMapped && len(m.rec) > 0 {
 			m.dot = append(m.dot[:0], m.rec...)
 			// Remember whether this dot command is a numbered-register put, so
 			// a following '.' walks the delete ring rather than repeating "1.
@@ -859,7 +900,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			e.fe.Bell()
 		}
 	case '@':
-		e.execBuffer(c)
+		m.atErr = !e.execBuffer(c)
 	case 'z':
 		if c >= '0' && c <= '9' {
 			m.zCount2 = m.zCount2*10 + int(c-'0')
@@ -902,22 +943,23 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 // commands (nvi vi/v_at.c). @@ (or @*) repeats the last executed buffer. Only
 // the named (a-z, A-Z) and numbered (1-9) buffers are valid; any other name
 // (e.g. @:) is not a buffer and is a no-op, matching nvi's empty-buffer error.
-func (e *Engine) execBuffer(name rune) {
+// It reports false when the buffer could not be run.
+func (e *Engine) execBuffer(name rune) bool {
 	if name == '@' || name == '*' {
 		if e.scr.lastAtBuf == 0 {
 			e.fe.Bell()
-			return
+			return false
 		}
 		name = e.scr.lastAtBuf
 	}
 	if !validBufferName(name) {
 		e.fe.Bell()
-		return
+		return false
 	}
 	txt := e.scr.regs.Get(name)
 	if txt.Empty() {
 		e.fe.Bell()
-		return
+		return false
 	}
 	e.scr.lastAtBuf = name
 	var rs []rune
@@ -945,17 +987,18 @@ func (e *Engine) execBuffer(name rune) {
 		e.atAbort = true
 		e.scr.msg, e.scr.msgKind = "@ buffers nested too deeply; execution stopped", MsgError
 		e.fe.Bell()
-		return
+		return false
 	}
 	outer := e.atBufferRunes
 	e.atBufferRunes = true
 	e.atDepth++
-	e.replayRunes(rs)
+	e.replayAtBuffer(rs)
 	e.atDepth--
 	e.atBufferRunes = outer
 	if e.atDepth == 0 {
 		e.atAbort = false
 	}
+	return true
 }
 
 // maxAtDepth is how deeply @ buffers may run inside one another. Real use

@@ -73,9 +73,19 @@ type Engine struct {
 	termH    int
 	termCols int
 
-	mapPending []rune // runes accumulating toward a possible map LHS
-	queuedKeys int    // replay runes (map RHS, @ buffer, paste) not yet dispatched
-	mappedNext bool   // the next queued key comes from a map's RHS (see replay)
+	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
+	queuedKeys int        // replay runes (map RHS, @ buffer, paste) not yet dispatched
+	mappedNext bool       // the next queued key comes from a map's RHS (see replay)
+	curMapped  bool       // the key being dispatched comes from a map's RHS
+	// flushMapped is set when a vi command fails with mapped keys queued
+	// after it: the mapped replays drop the rest of their keys (D254).
+	flushMapped bool
+	// bells counts the bells rung (bellCounter), so the vi loop can tell a
+	// command that failed (nvi vi/vi.c goto err) from one that did not.
+	bells int
+	// host is the frontend as given to New; fe wraps it to count bells.
+	// Optional frontend interfaces are looked up on host.
+	host Frontend
 
 	// cscopes are the running cscope subprocess connections (nvi exp->cscq),
 	// shared across all screens; cscopeInit records whether the CSCOPE_DIRS
@@ -181,10 +191,11 @@ func (e *Engine) SetInPlaceWriteFallback(v bool) { e.inPlaceFallback = v }
 // feeding input.
 func New(fe Frontend, _ Options) *Engine {
 	e := &Engine{
-		fe:           fe,
+		host:         fe,
 		wordBoundary: DefaultWordBoundary,
 		interruptCh:  make(chan struct{}, 1),
 	}
+	e.fe = bellCounter{Frontend: fe, e: e}
 	e.poller, _ = fe.(InterruptPoller)
 	e.setBuffer(buffer.NewMem(), "")
 	return e
@@ -706,6 +717,7 @@ func (e *Engine) Input(ev Event) {
 	// an interrupt left over once the command is done, so it cannot leak into the
 	// next command.
 	defer e.clearInterrupt()
+	e.flushMapped = false
 
 	before := e.snap()
 
@@ -821,7 +833,15 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 			prefix := s.cmdPrefix
 			s.mode = ModeCommand
 			s.colon = nil
+			bells := e.bells
 			e.runCmdline(prefix, line)
+			// A failed search fails the vi command (vi/v_search.c returns
+			// the error to the vi loop). A failed ex command is handled
+			// in runColon (nvi ex_cmd discards the mapped keys itself).
+			if (prefix == '/' || prefix == '?') && (e.bells != bells ||
+				e.scr.msgKind == MsgError && e.scr.msg != "" && e.scr.msg != searchWrappedMsg) {
+				e.viCommandFailed()
+			}
 		},
 		onEscape: func() {
 			s.mode = ModeCommand

@@ -27,7 +27,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 
 	lines := strings.Split(text, "\n")
 	for i, raw := range lines {
-		line := strings.Trim(raw, " \t")
+		line := rcLine(raw)
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
@@ -82,6 +82,23 @@ var needFileCmds = map[string]bool{
 	"preserve": true, "print": true, "list": true, "number": true, "#": true,
 	"<": true, ">": true, "substitute": true, "&": true, "~": true,
 	"write": true, "wq": true, "wn": true, "xit": true,
+}
+
+// rcLine trims the blanks around a line of a startup or :source file, but
+// not a blank that a ^V quotes (nvi ex.c QUOTING NOTE; D160). A
+// <carriage-return> is not a blank: it stays, so a CR-LF file fails as in
+// nvi (D183, D137), and "map x :s/a/b/^V^M" keeps its <carriage-return>.
+func rcLine(raw string) string {
+	s := strings.TrimLeft(raw, " \t")
+	end := len(strings.TrimRight(s, " \t"))
+	q := 0
+	for q < end && s[end-1-q] == 0x16 {
+		q++
+	}
+	if q%2 == 1 && end < len(s) {
+		end++
+	}
+	return s[:end]
 }
 
 // maxSourceDepth bounds :source nesting. nvi has no limit -- a file that
@@ -144,7 +161,7 @@ func (e *Engine) exSource(c *exCmd) error {
 	e.sourcing++
 	defer func() { e.sourcing-- }()
 	for i, raw := range strings.Split(string(data), "\n") {
-		line := strings.TrimSpace(strings.TrimRight(raw, "\r"))
+		line := rcLine(raw)
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}

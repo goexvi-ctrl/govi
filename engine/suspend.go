@@ -13,7 +13,7 @@ func (e *Engine) doSuspend(force bool) error {
 			return err
 		}
 	}
-	sp, ok := e.fe.(Suspender)
+	sp, ok := e.host.(Suspender)
 	if !ok {
 		return fmt.Errorf("Suspend not supported")
 	}

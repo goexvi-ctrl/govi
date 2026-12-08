@@ -21,10 +21,15 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 
 	if s.cmdLiteralNext {
 		s.cmdLiteralNext = false
-		if r, ok := literalRune(ev); ok {
-			s.colon = appendColonRune(s.colon, r)
+		// A quoted <newline> still ends the line (nvi v_txt.c applies
+		// Q_VTHIS to every key but K_NL), so ":map ^V^J dd" runs ":map"
+		// and leaves " dd" to vi (D161). A quoted <Enter> stays literal.
+		if !isLinefeedEvent(ev) {
+			if r, ok := literalRune(ev); ok {
+				s.colon = appendColonRune(s.colon, r)
+			}
+			return
 		}
-		return
 	}
 
 	if s.cmdHexMode {
