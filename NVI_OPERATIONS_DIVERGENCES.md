@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 302 (D001-D302). D258-D302 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 303 (D001-D303). D258-D303 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -446,6 +446,7 @@ numbered list when the list is next renumbered.
 - level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing
 - level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi
 - level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified)
+- level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty"
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -479,7 +480,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D302, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D303, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -546,11 +547,12 @@ Tags:
 - A tag with a parenthesis applies only to that sub-case; the rest of the entry is an
   ordinary divergence.
 
-Nine decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
+Sixteen decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
 2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
 with erased text (D043), ^S / ^Q in insert mode (D222) and the `:s///c` cursor (D233);
 on 2026-12-08, the `unicode` option for ^X (D051), the cedit window's label (D155) and <CR>
-after a partial incremental match (D144). The
+after a partial incremental match (D144); and the Level 5 keeps: D193, D194, D205 (echo), D208,
+D291 (cursor), D299 and D302. The
 others were made by earlier sessions with no recorded user sign-off; they stand until
 the user says otherwise.
 
@@ -565,6 +567,13 @@ the user says otherwise.
 | [D051](#D051) | KEEP | ^X takes up to 6 digits by default (`unicode`); nvi's 2-digit byte entry with `nounicode` | user (2026-12-08) |
 | [D155](#D155) | KEEP | the cedit window's status line names the window, not nvi's temporary file | user (2026-12-08) |
 | [D144](#D144) | KEEP | <CR> after a partial incremental match runs the whole search ("Pattern not found") | user (2026-12-08) |
+| [D193](#D193) | KEEP | file-entry message "a.txt: 5 lines, 55 characters" | user (2026-12-08) |
+| [D194](#D194) | KEEP | "No write since last change" wording | user (2026-12-08) |
+| [D205](#D205) | KEEP | echo of the expanded ! command | user (2026-12-08) |
+| [D208](#D208) | KEEP | repaint while a command is pending | user (2026-12-08) |
+| [D291](#D291) | KEEP | cursor stays after ^C on the : / line | user (2026-12-08) |
+| [D299](#D299) | KEEP | `:s` count 0 substitutes nothing | user (2026-12-08) |
+| [D302](#D302) | KEEP | `:!false` exit-status message | user (2026-12-08) |
 | [D189](#D189) | `^A` under nomagic never matches: v_searchw's `[[:<:]]` / `[[:>:]]` go through re_conv, which escapes their `[` (`:set nomagic` `5G^A` on d.txt: nvi "Pattern not found", govi finds it) | likely (fix agent, from the source) | keep govi |
 | [D285](#D285) | `^W` / `^U` after `^T` under autoindent erase text from before the insert (`A^Tx^W^W` on `foo` leaves `f`) | likely (fix agent) | keep govi |
 | [D248](#D248) | `:g/x/1`: nvi reads the number past the end of its copy of the body ("The  command is unknown"; a bus error in batch); its own `:g/x/ 1` prints line 1 per match, as govi does | likely (fix agent, from the source) | keep govi |
@@ -580,7 +589,7 @@ the user says otherwise.
 | [D244](#D244) | KEEP | whole entry | earlier session |
 | [D132](#D132) | KEEP | format | earlier session |
 | [D200](#D200) | KEEP - ASK FIRST | whole entry | earlier session |
-| [D203](#D203) | KEEP - ASK FIRST | bell vs message | earlier session |
+| [D203](#D203) | (withdrawn) | bell vs message: the user decided on 2026-12-08 to follow nvi | earlier session |
 | [D065](#D065) | KEEP - ASK FIRST | H/L | earlier session |
 | [D236](#D236) | KEEP - ASK FIRST | whole entry | earlier session |
 | [D056](#D056) | KEEP - ASK FIRST | whole entry | earlier session |
@@ -3429,7 +3438,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D193"></a>
 
-### D193 -- File-entry status message, and "N files to edit"
+### D193 -- File-entry status message, and "N files to edit" [KEEP]
 - Kind: cosmetic
 - Operation(s): startup, `:e`, `:e!`, `:ex`, `:n`, `:N`, `:prev`, `:rew`, `:tag`, `^^`, `^G`, `+N`, `-c N`
 - Fixture: any; multi-file arg lists
@@ -3437,11 +3446,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "a.txt: unmodified: line 1"; with several args, "a.txt: 2 files to edit: unmodified: line 1" (also "+3: 2 files to edit: new file: line 1"). `^G` with 2 args: "a.txt: unmodified: line 1 of 2 [50%]".
 - govi: "a.txt: 5 lines, 55 characters" (the initial-load text, also after a file switch); never mentions "N files to edit" there. `^G` with 2 args inserts it instead: "a.txt: 2 files to edit: unmodified: line 1 of 2 [50%]".
 - Reproduced: 3/3
+- **Decided (user, 2026-12-08):** keep govi's "a.txt: 5 lines, 55 characters" on file entry.
 - Found by: exfile "Systematic cosmetic differences"; modesearch "initial file message"; normmisc Cosmetic (`^G` multi-file; file-entry status line); options Cosmetic (startup message)
 
 <a id="D194"></a>
 
-### D194 -- Refusing a modified buffer: message text
+### D194 -- Refusing a modified buffer: message text [KEEP]
 - Kind: cosmetic
 - Operation(s): `:e` `:n` `:N` `:prev` `:rew` `:recover` `:q` `:tag` `^^` on a modified buffer; `:q` / `:wq` on a temporary buffer
 - Fixture: any modified buffer
@@ -3449,6 +3459,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "File modified since last complete write; write or use ! to override." (for `^^`/`:e`: "...; write or use :edit! to override"). `:wq` on a temporary buffer: overlay "File is a temporary; exit will discard modifications.", then exits. `:q` on a modified temporary buffer: "File modified since last complete write".
 - govi: "No write since last change (use ! to override)" / "(use :e! to override)" / "(use :n! to override)" / "No write since last change". `:wq` on a temporary buffer: exits silently. `:q` on a modified temporary buffer: "File is a temporary; exit will discard modifications".
 - Reproduced: 3/3
+- **Decided (user, 2026-12-08):** keep govi's "No write since last change (use ! to override)" wording.
 - Found by: exfile "Systematic cosmetic differences" and "misc"; normmisc Cosmetic; modesearch "^^ cursor position" and "minor cosmetic"
 
 <a id="D195"></a>
@@ -3559,7 +3570,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D203"></a>
 
-### D203 -- Unbound keys and boundary bells [KEEP - ASK FIRST (bell vs message)]
+### D203 -- Unbound keys and boundary bells
 - Kind: cosmetic
 - Operation(s): unbound normal keys; scrolling and motions at a boundary
 - Fixture: `text6` ; `numbered 100`
@@ -3570,6 +3581,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `g` + the next key runs that key as a command in both. The bodies and cursors match, except for `DEL` ([D037](#D037)), `ESC[F`, `ESC O A/P`, and `ESC[1;5C` (normmisc lists these as differing; not characterized further).
 - Added from the re-check of earlier documents (section 12): `$l` at the last column and `x` on an empty buffer: nvi rings one bell, govi none (parity, 3/3).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** The bell-versus-message policy (see D200). Accepted but flagged for a future audit; the missing messages for unbound keys were not part of it. Decided by: earlier session. Source: qa/CEDIT.md P6.
+- **Decided (user, 2026-12-08):** follow nvi: the earlier KEEP - ASK FIRST on the bell-versus-message policy is withdrawn.
 - Found by: normmisc Cosmetic ("Unbound normal keys", "Bell vs nothing at boundaries")
 
 <a id="D204"></a>
@@ -3587,7 +3599,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D205"></a>
 
-### D205 -- ! filter messages
+### D205 -- ! filter messages [KEEP (echo of the expanded command)]
 - Kind: cosmetic
 - Operation(s): `!!`, `!`, ex `!`
 - Fixture: normedit fixture ; exedit `f5`
@@ -3595,6 +3607,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: does not echo the expanded command; empty command -> nothing; "The ! command doesn't permit an address of 0".
 - govi: echoes the expanded command on the status row (`"!echo hi"`); "Usage: [range]!command"; "Invalid address".
 - Reproduced: 3/3
+- **Decided (user, 2026-12-08):** keep govi's echo of the expanded command; use nvi's `:0!` message "The ! command doesn't permit an address of 0".
 - Found by: normedit Cosmetic; exedit "! filter -- batch-only/cosmetic"
 
 <a id="D206"></a>
@@ -3626,7 +3639,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D208"></a>
 
-### D208 -- Display while a command is pending (two-key commands, a bare count, ")
+### D208 -- Display while a command is pending (two-key commands, a bare count, ") [KEEP]
 - Kind: cosmetic
 - Operation(s): `` m ' ` f d y c < > ! z Z @ " [ ``, a bare count, with or without `showmode`
 - Fixture: `f1` ; any
@@ -3635,6 +3648,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: repaints at once; the status line is blank; `"j3"` cursor (1,7); after `"` with showmode it shows "Command".
 - Reproduced: 3/3
 - Notes: visible only if the screen is read in the middle of a command.
+- **Decided (user, 2026-12-08):** keep govi; govi repaints while a command is pending, nvi leaves a stale screen.
 - Found by: normmisc Cosmetic ("Pending two-key commands"); motion "messages (cosmetic)" (bare count); options Cosmetic (showmode after `"`)
 
 <a id="D209"></a>
@@ -4830,6 +4844,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: puts the default (unnamed) buffer.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-08):** `"` is a legal buffer name in nvi (vi.ref: nvi "permits the use of any character without another meaning in the position where a buffer name is expected"), so follow nvi: `""` names a buffer of its own, not the default buffer. See also [D303](#D303).
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D288"></a>
@@ -4873,7 +4888,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D291"></a>
 
-### D291 -- ^C on the : or / line leaves the cursor column
+### D291 -- ^C on the : or / line leaves the cursor column [KEEP (cursor)]
 - Kind: behavioral
 - Operation(s): `^C` on the `:` or `/` prompt
 - Fixture: `["alpha beta gamma","line two"]`
@@ -4882,6 +4897,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no message, the cursor stays (`5l:^Cx` deletes column 5).
 - Reproduced: vimisc fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-08):** keep govi's cursor (nvi's jump to column 0 makes `5l:^Cx` delete the wrong character); add nvi's "Interrupted" message.
 - Found by: D026/D067/D262/D157/D275/D142 fix agent
 
 <a id="D292"></a>
@@ -4979,7 +4995,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D299"></a>
 
-### D299 -- `:s` with a count of 0
+### D299 -- `:s` with a count of 0 [KEEP]
 - Kind: behavioral
 - Operation(s): `:s/a/b/ 0`
 - Fixture: any file with an `a` on the last line
@@ -4988,6 +5004,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "No match on lines 1,0" and no change (before D198's fix; the message is now "No match found").
 - Reproduced: D198 fix agent (goterm), 2026-12-08
 - Notes: not nvi-bug reviewed; nvi's behavior may be an accident of its count arithmetic.
+- **Decided (user, 2026-12-08):** keep govi; nvi's count of 0 running to the last line looks like an accident of its arithmetic.
 - Found by: D198 fix agent
 
 <a id="D300"></a>
@@ -5018,7 +5035,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D302"></a>
 
-### D302 -- `:!false` in vi mode: the exit-status message
+### D302 -- `:!false` in vi mode: the exit-status message [KEEP]
 - Kind: cosmetic
 - Operation(s): `:!false` in vi mode
 - Fixture: any
@@ -5027,7 +5044,21 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows "false: exited with status 1".
 - Reproduced: D198 fix agent (goterm), 2026-12-08; not looked into further
 - Notes: not nvi-bug reviewed; the screen state may depend on when the probe read it.
+- **Decided (user, 2026-12-08):** keep govi's exit-status message.
 - Found by: D198 fix agent
+
+<a id="D303"></a>
+
+### D303 -- A yank or delete into a punctuation buffer is lost
+- Kind: behavioral
+- Operation(s): `"<c>yy`, `"<c>dd`, `"<c>p` where <c> is not a letter or digit
+- Fixture: `["one","two","three"]`
+- Keys: `"%yyj"%p` ; `"!yyG"!p` ; `"-yyG"-p` ; `"<space>yyG"<space>p`
+- nvi: the text goes into a buffer of that name and `p` puts it back (`one|two|one|three`).
+- govi: the yank or delete does not reach the buffer: "Buffer % is empty" (`!`, `-`, space the same).
+- Reproduced: main session (goterm), 2026-12-08
+- Notes: nvi's vi.ref allows any character without another meaning as a buffer name; historic vi allowed only alphanumerics. `""` is [D287](#D287).
+- Found by: main session, checking D287
 
 ## Excluded / not counted
 
