@@ -196,12 +196,12 @@ func (e *Engine) noteSearchWrap(wrapped bool) {
 
 // searchAddr resolves an ex search line-address (/pat/ or ?pat?): it finds the
 // line matching pat searching from the line adjacent to cur in dir, wrapping per
-// wrapscan, and returns that line number. The current line is excluded at the
+// wrapscan, and returns the match position. The current line is excluded at the
 // start (it can only re-match after a wrap), matching nvi.
-func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (int64, error) {
+func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (Pos, error) {
 	re, err := e.compilePattern(pat)
 	if err != nil {
-		return 0, err
+		return Pos{}, err
 	}
 	e.scr.lastSearchDir = dir
 	var from Pos
@@ -214,9 +214,9 @@ func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (int64, error)
 	// SEARCH_WMSG only via E_SEARCH_WMSG, i.e. for the vi search commands).
 	pos, _, ok := e.searchFrom(re, from, dir)
 	if !ok {
-		return 0, e.searchFailErr(dir)
+		return Pos{}, e.searchFailErr(dir)
 	}
-	return pos.Line, nil
+	return pos, nil
 }
 
 // startSearch runs a / or ? search for pattern and moves the cursor to the

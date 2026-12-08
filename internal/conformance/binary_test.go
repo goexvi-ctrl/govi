@@ -22,6 +22,24 @@ var batchOutputCases = []struct {
 	{"start-delete", "a\nb\nc\n", []string{"d", ".="}},
 	{"start-append", "a\nb\n", []string{"a", "new", ".", "%p"}},
 	{"start-step", "a\nb\nc\n", []string{"1", "", "p"}},
+	// A missing address before or after , and ; is the current line, and ;
+	// makes the address before it current (nvi ex_range; D078).
+	{"range-comma-dollar", "a\nb\nc\nd\ne\n", []string{"2", ",$d"}},
+	{"range-comma-only", "a\nb\nc\nd\ne\n", []string{"2", ",d"}},
+	{"range-semicolon-only", "a\nb\nc\nd\ne\n", []string{"2", ";d"}},
+	{"range-comma-offset", "a\nb\nc\nd\ne\n", []string{"2", ",+1d"}},
+	{"range-trailing-comma", "a\nb\nc\nd\ne\n", []string{"2", "1,,p"}},
+	{"range-comma-start", "a\nb\nc\nd\ne\n", []string{",p", ",$p"}},
+	{"range-percent-semicolon", "a\nb\nc\nd\ne\n", []string{"%;p"}},
+	{"range-pair-semicolon", "a\nb\nc\nd\ne\n", []string{"2,4;p"}},
+	{"range-addr-comma-semicolon", "a\nb\nc\nd\ne\n", []string{"2,;p"}},
+	{"range-semicolon-search", "a\nb\nc\nd\ne\n", []string{"1;/c/p", "2;+1p", ".="}},
+	{"range-comma-percent", "a\nb\nc\n", []string{"2,%p"}},
+	// :r with no file reads the current file; the current line in ex is the
+	// last line read (nvi ex_read.c; D129). nolock: nvi cannot lock the
+	// file it is editing a second time and says so.
+	{"read-current-file", "a\nb\n", []string{"set nolock", "1r", ".=", "%p"}},
+	{"read-file-cursor", "a\nb\nc\n", []string{"set nolock", "0r buf.txt", ".="}},
 }
 
 // TestExBatchBinaryConformance runs the ex conformance scripts through BOTH

@@ -795,24 +795,38 @@ func (e *Engine) exQuit(c *exCmd) error {
 	return nil
 }
 
+// exRead implements :r (nvi ex/ex_read.c ex_read): ":r !cmd" (the '!' may
+// follow the r directly, as in ":r!cmd") reads a command's output, ":r file"
+// reads a file, and a bare ":r" reads the current file again.
 func (e *Engine) exRead(c *exCmd) error {
 	arg := strings.TrimSpace(c.arg)
-	if arg == "" {
-		return fmt.Errorf("Filename required")
-	}
 	// :[line]r !cmd inserts a shell command's output instead of a file.
 	var data [][]rune
-	if strings.HasPrefix(arg, "!") {
+	filter := strings.HasPrefix(arg, "!")
+	switch {
+	case filter:
 		cmd := strings.TrimSpace(arg[1:])
 		if cmd == "" {
-			return fmt.Errorf("Usage: [line]r !command")
+			return fmt.Errorf("Usage: [line] r[ead] [!cmd | [file]]")
 		}
 		lines, err := e.readFromCommand(cmd)
 		if err != nil {
 			return err
 		}
 		data = lines
-	} else {
+		c.autoprint = true // the filter form sets E_AUTOPRINT (ex_read.c)
+	case arg == "":
+		// No argument: read the current file (nvi R_ARG, sp->frp->name),
+		// without touching the alternate name. An unnamed buffer has no
+		// file: nvi reads its empty temporary file, so nothing is read.
+		if name := e.scr.name; name != "" {
+			lines, err := readFileLines(e.resolvePath(name))
+			if err != nil {
+				return err
+			}
+			data = lines
+		}
+	default:
 		// Expand %/#/glob characters in the source name (nvi ex_read.c calls
 		// argv_exp2). :r reads one file, so several matches is an error.
 		names, err := e.expandFileArgs(arg)
@@ -846,9 +860,25 @@ func (e *Engine) exRead(c *exCmd) error {
 		s.appendLine(at+int64(i), ln)
 	}
 	e.endChange()
-	if len(data) > 0 {
-		s.cursor = Pos{Line: clampLine(s, at+1), Col: 0}
+	// The new current line (ex_read.c, ex_filter.c FILTER_READ). ex: the
+	// last line read. vi: the first line read. Either way it is the address
+	// when nothing was read. In vi nvi puts a filter read on the last line
+	// read too (ex_filter.c), but POSIX says the first; govi keeps the first
+	// until that is decided (D129). A file read keeps the column (clamped);
+	// a filter read in vi goes to the first nonblank (ex_read.c R_FILTER).
+	n := int64(len(data))
+	lno := at
+	switch {
+	case s.mode == ModeExText:
+		lno = at + n
+	case n > 0:
+		lno = at + 1
 	}
+	s.cursor.Line = clampLine(s, lno)
+	if filter && s.mode != ModeExText {
+		s.cursor.Col = s.firstNonBlank(s.cursor.Line)
+	}
+	s.clampCursor()
 	// nvi reports the count when more than 'report' lines are added.
 	if n := len(data); n > s.opts.Int("report") {
 		s.msg = fmt.Sprintf("%d lines added", n)

@@ -294,6 +294,8 @@ type exParser struct {
 	pos     int
 	err     error // set by address parsing (e.g. a search address that fails)
 	absAddr bool  // a non-relative address base was seen (nvi E_ABSMARK)
+	col     int   // the column of the last address parsed (nvi MARK.cno)
+	curCol  int   // the column of the current line's position ('.')
 }
 
 func (e *Engine) parseEx(line string) (*exCmd, error) {
@@ -311,38 +313,7 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	}
 
 	c := &exCmd{}
-	cur := e.scr.cursor.Line
-
-	// '%' is shorthand for the whole file (1,$); in an empty file it is 0,0
-	// (nvi ex.c ex_range: "If it's an empty file, the first line is 0").
-	if p.peek() == '%' {
-		p.next()
-		c.addr1, c.addr2, c.addrCount = 1, e.scr.store.Lines(), 2
-		if c.addr2 == 0 {
-			c.addr1 = 0
-		}
-	} else {
-		if a1, ok := p.parseAddr(cur); ok {
-			c.addr1, c.addr2, c.addrCount = a1, a1, 1
-			p.skipBlanks()
-			for p.peek() == ',' || p.peek() == ';' {
-				sep := p.next()
-				if sep == ';' {
-					cur = c.addr1
-				}
-				p.skipBlanks()
-				if a2, ok := p.parseAddr(cur); ok {
-					c.addr1 = c.addr2
-					c.addr2 = a2
-					c.addrCount = 2
-				} else {
-					c.addr2 = cur
-					c.addrCount = 2
-				}
-				p.skipBlanks()
-			}
-		}
-	}
+	p.parseRange(c)
 	if p.err != nil {
 		return nil, p.err
 	}
@@ -387,14 +358,110 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	c.newScreen = newScreen
 
 	// A '!' after :! is not the force flag but the start of the shell command
-	// (":!!" reruns the previous bang command via argument expansion).
-	if p.peek() == '!' && def.full != "!" {
+	// (":!!" reruns the previous bang command via argument expansion). :read
+	// has no force flag either (its ex_cmd.c syntax is "s"): ":r!cmd" is the
+	// filter form, the same as ":r !cmd".
+	if p.peek() == '!' && def.full != "!" && def.full != "read" {
 		p.next()
 		c.force = true
 	}
 	p.skipBlanks()
 	c.arg, c.pipeRest = p.parseArgPipe(c)
 	return c, nil
+}
+
+// parseRange parses the addresses before the command name: nvi's ex_range
+// (ex/ex.c). A '%', an address, or a ',' or ';' separator may come in any
+// order, separated by blanks. An address missing before or after a separator
+// is the current line (",$" is ".,$"; "2," is "2,."), and extra addresses are
+// discarded from the front. A ';' makes the address before it the current line,
+// both for the addresses after it and for the editor: the cursor moves there
+// even when the command then fails, as in nvi (sp->lno and sp->cno are set).
+func (p *exParser) parseRange(c *exCmd) {
+	s := p.e.scr
+	const (
+		addrNone  = iota // nothing yet
+		addrNeed         // a separator was seen; an address may follow
+		addrFound        // an address (or %) was seen
+	)
+	state := addrNone
+	cur := s.cursor.Line
+	p.curCol = s.cursor.Col
+	var col1, col2 int // the columns of addr1 and addr2 (nvi MARK.cno)
+	// setDefault supplies the current line for a missing address.
+	setDefault := func() {
+		switch c.addrCount {
+		case 0:
+			c.addr1, col1, c.addrCount = cur, p.curCol, 1
+		case 2:
+			c.addr1, col1 = c.addr2, col2
+			fallthrough
+		case 1:
+			c.addr2, col2, c.addrCount = cur, p.curCol, 2
+		}
+	}
+loop:
+	for !p.eof() {
+		switch p.peek() {
+		case ' ', '\t':
+			p.next()
+		case '%':
+			if state == addrFound {
+				break loop // nvi: "Illegal address combination"; not yet here (D079)
+			}
+			p.next()
+			// The whole file; in an empty file it is 0,0 (nvi: "If it's
+			// an empty file, the first line is 0, not 1").
+			c.addr1, c.addr2, c.addrCount = 1, s.store.Lines(), 2
+			if c.addr2 == 0 {
+				c.addr1 = 0
+			}
+			col1, col2 = 0, 0
+			state = addrFound
+		case ',', ';':
+			sep := p.next()
+			if state != addrFound {
+				setDefault()
+			}
+			if sep == ';' {
+				if c.addrCount == 1 {
+					cur, p.curCol = c.addr1, col1
+				} else {
+					cur, p.curCol = c.addr2, col2
+				}
+				s.cursor = Pos{Line: clampLine(s, cur), Col: p.curCol}
+				s.clampCursor()
+			}
+			state = addrNeed
+		default:
+			if state == addrFound {
+				break loop // an address after an address: the same (D079)
+			}
+			a, ok := p.parseAddr(cur)
+			if !ok {
+				break loop // not an address: the command name, or an error
+			}
+			switch c.addrCount {
+			case 0:
+				c.addr1, col1, c.addrCount = a, p.col, 1
+			case 1:
+				c.addr2, col2, c.addrCount = a, p.col, 2
+			case 2:
+				c.addr1, col1 = c.addr2, col2
+				c.addr2, col2 = a, p.col
+			}
+			state = addrFound
+		}
+	}
+	if p.err != nil {
+		return
+	}
+	if state == addrNeed {
+		setDefault()
+	}
+	if c.addrCount == 1 {
+		c.addr2 = c.addr1
+	}
 }
 
 // parseArgPipe reads a command's argument, honoring '|' as a command separator
@@ -528,11 +595,12 @@ func findCmd(name string) (*exCmdDef, error) {
 
 func (p *exParser) parseAddr(cur int64) (int64, bool) {
 	p.skipBlanks()
+	p.col = 0
 	base, ok := p.parseAddrBase(cur)
 	if !ok {
 		// A bare +/- offset is relative to the current line.
 		if p.peek() == '+' || p.peek() == '-' {
-			base, ok = cur, true
+			base, ok, p.col = cur, true, p.curCol
 		} else {
 			return 0, false
 		}
@@ -570,6 +638,7 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 		return n, true
 	case r == '.':
 		p.next()
+		p.col = p.curCol
 		// In an empty file '.' is 0, not 1 (nvi ex.c ex_line).
 		if cur == 1 && p.e.scr.store.Lines() == 0 {
 			return 0, true
@@ -588,6 +657,7 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 		name := p.next()
 		if mk, ok := p.e.scr.marks.Get(name); ok {
 			p.absAddr = true
+			p.col = mk.Col
 			return mk.Line, true
 		}
 		if name == '\'' || name == '`' {
@@ -614,13 +684,14 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 			dir = searchBack
 		}
 		pat := p.readDelimited(delim)
-		lno, err := p.e.searchAddr(pat, cur, dir)
+		pos, err := p.e.searchAddr(pat, cur, dir)
 		if err != nil {
 			p.err = err
 			return 0, false
 		}
 		p.absAddr = true
-		return lno, true
+		p.col = pos.Col
+		return pos.Line, true
 	}
 	return 0, false
 }
