@@ -206,7 +206,7 @@ Notes on the reading:
 18. [FIXED] [D003](#D003) -- dw / cw / yw on an empty line -- `dw` does nothing (nvi removes the line) and `cw` also deletes the next line's first word; hit when repeating `dw`. Sub-case: nvi's register contents and its loss of the last line are nvi bugs; match only the intended effect, and fix govi's own `jcwZ` loss of the last line
 19. [FIXED] [D013](#D013) -- `.` after a yank, and after U -- nvi's y sets dot and U does not (V_DOT in nvi's vi/v_cmd.c); govi has it the other way round: after `x yy .` govi deletes again where nvi re-yanks, and after `xxU.` nvi repeats the `x` where govi does nothing; change, yank, dot is an everyday sequence. The entry's "Found by" title ("govi treats them as repeatable") says the opposite of its own outputs; go by the outputs
 20. [FIXED] [D061](#D061) -- d} from the last paragraph or the last line -- `4Gd}` leaves an extra empty line, `Gd}` empties the line instead of deleting it, `G$d}` deletes a character; deleting the last paragraph is common. Sub-case: bare `}` at EOF going to column 0 is an nvi bug (keep govi)
-21. [D227](#D227) -- J / :j with an indented ")" on the next line; `:j!` strips leading blanks -- joined text differs ("Hello )World" in nvi, "Hello)World" in govi) and `:j!` must append the line verbatim; J is daily and a closing paren on its own line is common in code. Not nvi-bug reviewed: check the ")" rule in nvi's ex_join.c before matching it
+21. [FIXED] [D227](#D227) -- J / :j with an indented ")" on the next line; `:j!` strips leading blanks -- joined text differs ("Hello )World" in nvi, "Hello)World" in govi) and `:j!` must append the line verbatim; J is daily and a closing paren on its own line is common in code. Not nvi-bug reviewed: check the ")" rule in nvi's ex_join.c before matching it
 22. [FIXED] [D014](#D014) -- `.` does not repeat `!!` / `!motion` -- `!}fmt` then `}.` is a standard idiom; the second paragraph is left unfiltered
 23. [FIXED] [D212](#D212) -- `.` after an operator with a search motion (d/pat, d?pat, dn, c/pat) -- `.` does nothing after `d/pat`; after `c/pat` it leaves a stray `/` prompt that takes the next keys; weekly for power users
 24. [D089](#D089) -- `:s` with `!` as delimiter, `:sg` / `:sr` / `:sc`, `:s g`, the r flag -- `:%s!a!b!` substitutes nothing and `:2s g` deletes text; `!` is a usual delimiter for paths
@@ -217,8 +217,8 @@ Notes on the reading:
 29. [D230](#D230) -- `:g/re/:cmd` with a leading colon does nothing -- silent no-op, a regression of an earlier fix (may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched)
 30. [D094](#D094) -- :g iterations: `.,+1j`, `=`, `.=`, `t.` inside :g, final cursor -- wrong lines joined or printed (may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching). Sub-case: nvi's abort in `g/e/t.` is an nvi bug; duplicate each matching line instead
 31. [D096](#D096) -- `:g` running `:s` with ^V^M in the replacement does not split the line -- the matched text is deleted and no line break is inserted; occasional
-32. [D024](#D024) -- ~ with a count past the end of the line stops there -- nvi goes on into the following lines; `99~` toggles less text; occasional
-33. [D017](#D017) -- Counted P of a characterwise buffer -- `yw3P` gives "abcabcabc   abc def" (nvi: "abc abc abc abc def"); occasional. Excluded: counted p ([KEEP], and an nvi bug)
+32. [FIXED] [D024](#D024) -- ~ with a count past the end of the line stops there -- nvi goes on into the following lines; `99~` toggles less text; occasional
+33. [FIXED (counted P)] [D017](#D017) -- Counted P of a characterwise buffer -- `yw3P` gives "abcabcabc   abc def" (nvi: "abc abc abc abc def"); occasional. Excluded: counted p ([KEEP], and an nvi bug)
 
 ### Level 3 -- common commands that leave a different cursor, register or mode
 
@@ -850,7 +850,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D017"></a>
 
-### D017 -- p / P with a count and a characterwise buffer [KEEP (counted p)]
+### D017 -- p / P with a count and a characterwise buffer [KEEP (counted p)] [FIXED (counted P)]
 - Kind: behavioral
 - Operation(s): `[count]p` `[count]P`
 - Fixture: `["abc def"]`; normmisc: `["alpha beta ...", ...]`
@@ -862,6 +862,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb1): **likely nvi bug (the `p` cases only; nvi's `P` is right)**, confidence high. The `p` half is an nvi bug (also in 1.81.6). put() uses the stale sp->cno for the return column (put.c:152), so the copies interleave (`yw3p` -> "aaabc abc bc bc def"), and `3P` gives clean copies. Keep govi's `p`; govi's `3P` is wrong and should match nvi. Recommendation: govi keeps its current `p` result (`"aabc abc abc bc def"`) and fixes its `P` to match nvi.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): govi's clean counted characterwise `p` was already accepted there as correct (nvi garbles it); the nvi-bug review above agrees. govi's `3P` was not covered by that decision.
 - **Decided -- keep govi's behavior:** govi's clean counted characterwise `p`. govi's `3P` was not covered. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted ("nvi appears buggy here; govi is correct -- do NOT match nvi").
+- Fixed (2026-12-07), counted P only: every copy of a characterwise P goes in at the original cursor (vi/v_put.c v_Put, common/put.c), so `yw3P` gives "abc abc abc abc def". Counted p is unchanged, as decided. Test: engine/joincaseput_test.go TestCountedPutCharwise (checks P and p). Still open: a multi-line characterwise counted p is off by one in govi (`["abc","def"]` `ly/e<CR>0k3p` gives "abc / dbbc / dcbc / d / def"; nvi's result is garbled too, so this needs a decision under the [KEEP]).
 - Found by: normedit "p / P with a count, characterwise buffer"; normmisc cosmetic list ("yw3p")
 
 <a id="D018"></a>
@@ -875,6 +876,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the cursor is on the last inserted line: (2,0) ; (1,0) ; (2,0)
 - Reproduced: 3/3
 - Notes: `"yy3p"` matches. See [D083](#D083) for the same pattern in ex `:pu`.
+- Note (2026-12-07): the text differs too, not only the cursor: a counted linewise P of a multi-line buffer groups the lines instead of repeating the buffer (`["ab cd","ef gh"]` `lyjj0l3P`: nvi three "ab cd / ef gh" pairs, govi four "ab cd" lines then four "ef gh").
 - Found by: normedit "p / P with a count, linewise -- cursor"
 
 <a id="D019"></a>
@@ -942,7 +944,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D024"></a>
 
-### D024 -- ~ with a count running past the end of the line
+### D024 -- ~ with a count running past the end of the line [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]~`
 - Fixture: `["abc","def","ghi"]` ; `text6`
@@ -951,6 +953,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: stops at the end of the line, cursor (0,2) / (0,21).
 - Reproduced: 3/3
 - Notes: `"$~"`, `"3~"`, and `~` within a line match. A non-ASCII case was excluded (see Excluded).
+- Fixed (2026-12-07): toggleCase follows vi/v_ulcase.c: the count goes on at the start of the following lines, and the end of the file takes what is left; the cursor, `.` and `u` match. Possible nvi bug, copied: nvi's comment says an empty line uses up one of the count, but its code stops there and uses up the rest, so `["abc","","def"]` `l9~` stops on the empty line. Following the comment instead is a one-line change. Test: engine/joincaseput_test.go TestTildeCountCrossesLines.
 - Found by: normedit "~ with a count running past end of line"; normmisc "~ with a count longer than the rest of the line"
 
 <a id="D025"></a>
@@ -3745,7 +3748,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D227"></a>
 
-### D227 -- J and :j drop the blanks before an indented ")"; :j! strips leading blanks
+### D227 -- J and :j drop the blanks before an indented ")"; :j! strips leading blanks [FIXED]
 - Kind: behavioral
 - Operation(s): `J` `:j` `:j!`
 - Fixture: `["Hello", "  )World"]` ; `["Hello", "\t)World"]` ; `["Hello.", "  )World"]` ; `["Hello", "  World"]` ; `["a", "   ", "b"]` ; `["a", "\tb"]` ; `["a", " b", "  c"]`
@@ -3755,6 +3758,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: NVI_CORRECTNESS_FIXPLAN B DONE (two spaces after `. ? !`); the `)` detail was left as an "optional nicety". REVIEW #13/#14.
 - Notes: `["Hello  ", "World"]` and `["a.", "b"]` match. [D025](#D025) (cursor) says the text matches "including `)`"; that holds only for an unindented `)`. [D085](#D085) is `:j` counts.
+- Fixed (2026-12-07): joinRange follows ex/ex_join.c: the ")" test is on the next line's first character before its blanks are stripped (so an indented ")" gets a separator and loses its blanks: "Hello )World"), `:j!` appends each line unchanged, an empty line adds nothing (`["a",""]` J gives "a", not "a "), and while the joined text is still empty the next line keeps its indent (`["","  cd"]` J gives "  cd"). The last two were not in the entry; the screen harness trims trailing blanks. On the ")" rule: nvi's code, comment and vi.ref agree, and nvi2 has the same code, so it looks intended; historic 4BSD ex dropped the blanks before the test ("Hello)World"). govi matches nvi. Left: J cursor columns ([D025](#D025)); `:j!` on the last line in ex mode says "Invalid address" where nvi says "No following lines to join" ([D199](#D199)). Tests: engine/joincaseput_test.go TestJoinNviRules; join_equiv_test.go's pairwise reference updated.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #13/#14
 
 <a id="D228"></a>
