@@ -70,6 +70,10 @@ type vimode struct {
 	aiCount   int
 	aiCarat   rune
 	aiRestore []rune
+	// aiAbove holds the aiCount of each line this insertion opened with <CR>
+	// above the cursor line, oldest first (nvi keeps tp->ai per TEXT in the
+	// input chain). <Esc> resolves them all (nvi txt_ai_resolve).
+	aiAbove []int
 
 	// dot repeat
 	rec       []KeyEvent

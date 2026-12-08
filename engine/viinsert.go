@@ -44,9 +44,12 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	// autoindent characters (nvi: tp->ai is 0 unless the line was auto-opened),
 	// so ^D there is a literal; o/O and insert-<CR> set aiCount afterward.
 	m.aiCount, m.aiCarat, m.aiRestore = 0, 0, nil
+	m.aiAbove = m.aiAbove[:0]
 }
 
 func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
+	defer m.aiTrack(e, e.scr.cursor.Line)
+
 	// ^V quotes the next key: insert it literally with no special handling.
 	if m.literalNext {
 		m.literalNext = false
@@ -201,6 +204,8 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 	s.setLine(s.cursor.Line, cloneR(line[:i]))
 	s.appendLine(s.cursor.Line, cloneR(line[i+1:]))
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: col - (i + 1)}
+	m.aiAbove = append(m.aiAbove, m.aiCount)
+	m.aiCount = 0
 }
 
 func (m *vimode) insertRune(e *Engine, r rune) {
@@ -363,6 +368,9 @@ func (m *vimode) insertArrowVert(e *Engine, dir int) {
 	if target < 1 || target > s.lineCount() {
 		return // at the first/last line the arrow is a no-op
 	}
+	// Leaving the line ends its autoindent as <Esc> would (nvi maps the
+	// arrows to <Esc><motion>a).
+	m.aiResolve(e)
 	col := s.cursor.Col
 	if max := s.lineLen(target); col > max {
 		col = max
@@ -388,6 +396,14 @@ func (m *vimode) insertNewline(e *Engine) {
 	tail := cloneR(line[col:])
 	s.setLine(s.cursor.Line, head)
 
+	// The <blank>s after the split are dropped: in R mode always (they are
+	// overwrite characters), otherwise with autoindent (nvi v_txt.c K_CR,
+	// "Historic practice ... was to delete <blank> characters following the
+	// inserted newline").
+	if m.replaceMode || s.opts.Bool("autoindent") {
+		tail = trimLeftBlanks(tail)
+	}
+
 	var indent []rune
 	if s.opts.Bool("autoindent") {
 		if m.aiRestore != nil {
@@ -395,14 +411,103 @@ func (m *vimode) insertNewline(e *Engine) {
 			// on the next autoindented line (nvi nochange).
 			indent = m.aiRestore
 		} else {
-			indent = leadingWhitespace(line)
+			// The indent comes from the part of the line before the cursor
+			// (nvi v_txt_auto(sp, OOBLNO, tp, tp->cno, ntp)).
+			indent = leadingWhitespace(head)
 		}
 	}
 	m.aiRestore = nil
 	newContent := append(cloneR(indent), tail...)
 	s.appendLine(s.cursor.Line, newContent)
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: len(indent)}
-	m.aiCount = len(indent) // the copied indent is autoindent for ^D
+	m.aiAbove = append(m.aiAbove, m.aiCount) // the line just ended keeps its ai count
+	m.aiCount = len(indent)                  // the copied indent is autoindent for ^D
+}
+
+// aiTrack keeps aiCount in step after an insert-mode key (deferred by
+// insertKey). An erase that joined back onto an earlier line of this insertion
+// takes up that line's count again (nvi txt_backup restores its TEXT), and an
+// erase into the autoindent shrinks the count (nvi K_VERASE "--tp->ai", and
+// K_VWERASE / K_VKILL reset tp->ai to 0 when they erase it all).
+func (m *vimode) aiTrack(e *Engine, line0 int64) {
+	if !m.inserting {
+		return
+	}
+	s := e.scr
+	if s.cursor.Line > line0 {
+		return
+	}
+	for l := line0; l > s.cursor.Line; l-- {
+		m.aiCount = 0
+		if n := len(m.aiAbove); n > 0 {
+			m.aiCount = m.aiAbove[n-1]
+			m.aiAbove = m.aiAbove[:n-1]
+		}
+	}
+	if m.aiCount > s.cursor.Col {
+		m.aiCount = s.cursor.Col
+	}
+}
+
+// aiResolve resolves the autoindent of every line of this insertion, as nvi's
+// txt_resolve does when <Esc> ends the input: the cursor line, then the lines
+// above it that the insertion opened.
+func (m *vimode) aiResolve(e *Engine) {
+	s := e.scr
+	if s.opts.Bool("autoindent") {
+		ln := s.cursor.Line
+		m.aiResolveLine(e, ln, m.aiCount, true)
+		for i := len(m.aiAbove) - 1; i >= 0 && ln > 1; i-- {
+			ln--
+			m.aiResolveLine(e, ln, m.aiAbove[i], false)
+		}
+	}
+	m.aiAbove = m.aiAbove[:0]
+	m.aiCount = 0
+}
+
+// aiResolveLine is nvi's txt_ai_resolve for one line with ai autoindent
+// characters: a line holding nothing but its autoindent is emptied, otherwise
+// its leading <blank>s are rewritten as the fewest tabs and spaces when that is
+// shorter ("historic practice"). isCursor says the cursor is on the line and
+// must follow the change.
+func (m *vimode) aiResolveLine(e *Engine, ln int64, ai int, isCursor bool) {
+	s := e.scr
+	line := s.lineView(ln)
+	lead := len(line) - len(trimLeftBlanks(line))
+	ai = min(ai, lead)
+	if len(line) == 0 || ai == 0 {
+		return
+	}
+	if len(line) <= ai {
+		s.setLine(ln, []rune{})
+		if isCursor {
+			s.cursor.Col = 0
+		}
+		return
+	}
+	ts := s.opts.Int("tabstop")
+	scno, spaces, tabAfterSp := 0, 0, false
+	for _, r := range line[:lead] {
+		if r == '\t' {
+			tabAfterSp = tabAfterSp || spaces > 0
+			scno += ts - scno%ts
+		} else {
+			spaces++
+			scno++
+		}
+	}
+	if spaces == 0 || !tabAfterSp && spaces < ts {
+		return // already minimal
+	}
+	indent := makeIndent(scno, ts)
+	if len(indent) == lead {
+		return
+	}
+	s.setLine(ln, append(indent, line[lead:]...))
+	if isCursor {
+		s.cursor.Col = max(s.cursor.Col-(lead-len(indent)), 0)
+	}
 }
 
 // insertBackspace implements ^H / Backspace in insert mode: erase the
@@ -754,6 +859,9 @@ func (m *vimode) finishInsert(e *Engine) {
 	}
 
 	changed := len(m.insertText) > 0 || m.insertCmd == 'o' || m.insertCmd == 'O' || m.insertCmd == 'c'
+
+	// A line left holding only its autoindent is emptied (nvi txt_ai_resolve).
+	m.aiResolve(e)
 
 	// Remember this insertion for a later NUL replay.
 	if len(m.insertText) > 0 {

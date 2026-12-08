@@ -333,12 +333,14 @@ func TestViInsertCtrlD(t *testing.T) {
 		{"dedent-two", "        x\n", "A\r" + D + D + "done\x1b", "        x\ndone"},
 		// 0^D and ^^D erase all the indent; ^^D reinstates it on the next line.
 		{"zero-ctrld", "        x\n", "A\r0" + D + "done\x1b", "        x\ndone"},
-		{"carat-ctrld", "        x\n", "A\r^" + D + "abc\rdef\x1b", "        x\nabc\n        def"},
+		// At <Esc> an autoindented line's 8 leading spaces become a tab (ts=8;
+		// nvi txt_ai_resolve), here and in past-indent and cc-keeps-indent.
+		{"carat-ctrld", "        x\n", "A\r^" + D + "abc\rdef\x1b", "        x\nabc\n\tdef"},
 		// Past the indent, or with no autoindent chars, ^D is a literal (0x04).
-		{"past-indent", "        x\n", "A\rxy" + D + "z\x1b", "        x\n        xy\x04z"},
+		{"past-indent", "        x\n", "A\rxy" + D + "z\x1b", "        x\n\txy\x04z"},
 		{"plain-a-literal", "        x\n", "A" + D + "z\x1b", "        x\x04z"},
 		// cc keeps the first line's indent as autoindent; ^D then dedents it.
-		{"cc-keeps-indent", "        x\n", "ccfoo\x1b", "        foo"},
+		{"cc-keeps-indent", "        x\n", "ccfoo\x1b", "\tfoo"},
 		{"cc-then-ctrld", "        x\n", "cc" + D + "foo\x1b", "    foo"},
 	}
 	for _, c := range cases {

@@ -403,10 +403,22 @@ func (e *Engine) replaceChar(c rune, count int, m *vimode) {
 		// line and the cursor lands at its start (nvi v_replace).
 		before := cloneR(line[:s.cursor.Col])
 		after := cloneR(line[s.cursor.Col+count:])
+		col := 0
+		// With autoindent, if text is left over its leading blanks are
+		// discarded, the indent of the first part is put in front of it, and
+		// the cursor lands on the last indent character (nvi v_replace).
+		if s.opts.Bool("autoindent") {
+			after = trimLeftBlanks(after)
+			if len(after) > 0 {
+				indent := leadingWhitespace(before)
+				after = append(indent, after...)
+				col = max(len(indent)-1, 0)
+			}
+		}
 		s.setLine(s.cursor.Line, before)
 		s.insertLine(s.cursor.Line+1, after)
 		s.cursor.Line++
-		s.cursor.Col = 0
+		s.cursor.Col = col
 		e.endChange()
 		s.clampCursor()
 		m.changed = true
@@ -563,6 +575,16 @@ func leadingWhitespace(line []rune) []rune {
 		i++
 	}
 	return cloneR(line[:i])
+}
+
+// trimLeftBlanks returns line without its leading spaces/tabs (sharing its
+// backing array).
+func trimLeftBlanks(line []rune) []rune {
+	i := 0
+	for i < len(line) && (line[i] == ' ' || line[i] == '\t') {
+		i++
+	}
+	return line[i:]
 }
 
 // synthOperator runs op over the motion given by motionKey, honoring the count.
