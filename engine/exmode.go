@@ -135,6 +135,11 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 			cur.mode = ModeCommand
 		}
 	}
+	// nvi file_cinit sets the previous-context mark after the command, at
+	// the cursor it left, unless the command set the mark itself.
+	if err == nil {
+		e.initPrevContext(s)
+	}
 	// Entering vi centers the cursor line (nvi vi.c v_init: SC_SCR_CENTER).
 	cur.centerNext = true
 	e.startupOut = append(e.startupOut, out...)

@@ -472,6 +472,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	if x := e.findExf(s, resolved); x != nil {
 		attachExf(s, x)
 		e.restoreFilePos(s)
+		e.initPrevContext(s)
 		return
 	}
 	// A directory is edited as an empty buffer, with nvi's warning (see Open).
@@ -495,4 +496,5 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	s.file = fh
 	setOpenReadonly(s, resolved, true)
 	e.restoreFilePos(s)
+	e.initPrevContext(s)
 }

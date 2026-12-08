@@ -2,6 +2,8 @@ package engine
 
 import (
 	"slices"
+	"strings"
+	"unicode"
 
 	"govi/engine/mark"
 	"govi/engine/register"
@@ -36,6 +38,10 @@ type vimode struct {
 	searchOpReg   rune
 	searchOpCount int
 	searchStart   Pos
+	// searchStop is where nvi's motion search ends for its "wrapped to
+	// the original position" check: the target line at the match's column
+	// (set by searchLine).
+	searchStop Pos
 
 	// z command: [line]z[window][type] (nvi v_z.c).
 	zLine      int64 // count1 line (0 = current line)
@@ -284,6 +290,10 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			m.rejectCount(e, u)
 			return
 		}
+		if m.op != 0 && !ctrlOpMotion(ev.Rune) {
+			m.rejectMotion(e, "^"+string(unicode.ToUpper(ev.Rune)), nviCtrlCmd(ev.Rune))
+			return
+		}
 		m.ctrlKey(e, ev.Rune)
 		return
 	}
@@ -305,11 +315,16 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	// a plain rune and goes through normalizeKey below. A preceding count
 	// applies as it would to the typed control key.
 	switch ev.Key {
-	case KeyPageUp:
-		m.ctrlKey(e, 'b')
-		return
-	case KeyPageDown:
-		m.ctrlKey(e, 'f')
+	case KeyPageUp, KeyPageDown:
+		r := 'b'
+		if ev.Key == KeyPageDown {
+			r = 'f'
+		}
+		if m.op != 0 {
+			m.rejectMotion(e, "^"+string(unicode.ToUpper(r)), true)
+			return
+		}
+		m.ctrlKey(e, r)
 		return
 	}
 
@@ -344,6 +359,18 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 
 	if u, ok := noCountUsage[r]; ok && m.haveCount {
 		m.rejectCount(e, u)
+		return
+	}
+
+	// After an operator, a command that is not a motion fails before it
+	// reads any character argument (nvi vi/vi.c v_cmd); z, Z, [ and ] read
+	// theirs first (charArg).
+	if m.op != 0 && r != m.op && !opMotionKey(r) {
+		if r == '.' {
+			m.rejectCount(e, "") // nvi: '.' as a motion goes to usage
+			return
+		}
+		m.rejectMotion(e, keyDisplay(r), strings.ContainsRune(nviPrintCmds, r))
 		return
 	}
 
@@ -449,14 +476,51 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		return
 	}
 
-	if m.op != 0 {
-		// Operator followed by a non-motion: abort the operator (vi beeps).
-		m.op, m.opCount, m.opReg = 0, 0, 0
-		e.fe.Bell()
-		return
-	}
-
 	m.editKey(e, r)
+}
+
+// opMotionKey reports whether r, typed after an operator, is a motion (nvi
+// V_MOVE) or the start of one: the plain motions, f F t T ` ' / ? n N, and
+// z Z [ ], which read a second character before nvi checks them. '"' keeps
+// its own handling.
+func opMotionKey(r rune) bool {
+	return isMotionKey(r) || strings.ContainsRune("fFtT`'/?nNzZ[]\"", r)
+}
+
+// nviPrintCmds are the printable keys that are nvi vi commands but not
+// motions (vikeys[] entries with a function and no V_MOVE, and the aliases
+// C D S Y); other printable keys are not vi commands.
+const nviPrintCmds = "!#&:<>@AIJOPQRUXZacdimoprsuxyz~CDSY"
+
+// ctrlOpMotion reports whether control key r (by its letter) is a motion
+// after an operator: ^A ^H ^J ^M ^N ^P (nvi V_MOVE). ^C keeps its interrupt
+// handling.
+func ctrlOpMotion(r rune) bool {
+	return strings.ContainsRune("ahjmnpc", r)
+}
+
+// nviCtrlCmd reports whether control key r (by its letter) is an nvi vi
+// command; ^I ^K ^O ^Q ^S ^V ^X ^_ are not.
+func nviCtrlCmd(r rune) bool {
+	return strings.ContainsRune("abdefghjlmnprtuwyz\\]^", r)
+}
+
+// rejectMotion fails a pending operator whose motion key is a command that
+// is not a motion: nvi vi/vi.c v_cmd reports "%s may not be used as a motion
+// command" (or "%s isn't a vi command" for a key with no command) and the
+// whole command is discarded, so ^F does not scroll and d^] does not push a
+// tag (D029).
+func (m *vimode) rejectMotion(e *Engine, name string, isCmd bool) {
+	msg := name + " may not be used as a motion command"
+	if !isCmd {
+		msg = name + " isn't a vi command"
+	}
+	e.scr.msg, e.scr.msgKind = msg, MsgError
+	m.op, m.opCount, m.opReg = 0, 0, 0
+	m.reg = 0
+	m.count, m.haveCount = 0, false
+	m.zLine = 0
+	m.zCount2, m.zCount2Set = 0, false
 }
 
 // noCountUsage and noCountCtrlUsage list the vi commands that take no count:
@@ -570,6 +634,10 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 	case 'g': // file information
 		e.fileInfo()
 	case 'a': // search forward for the word under the cursor
+		if m.op != 0 {
+			m.searchWordMotion(e)
+			break
+		}
 		if err := e.searchCurrentWord(false); err != nil {
 			s.msg, s.msgKind = err.Error(), MsgError
 		}
@@ -613,6 +681,40 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 	// Control commands consume any preceding count.
 	m.count = 0
 	m.haveCount = false
+}
+
+// searchWordMotion is ^A as an operator's motion (nvi vi/v_search.c
+// v_searchw is V_MOVE): the search for the cursor word is the target, an
+// exclusive search motion like d/pat (D228). As in nvi v_curword, blanks
+// under the cursor are skipped first and the range starts at the word.
+func (m *vimode) searchWordMotion(e *Engine) {
+	s := e.scr
+	op, reg := m.op, m.opReg
+	m.op, m.opCount, m.opReg = 0, 0, 0
+	pattern, col, err := s.curWordPattern()
+	if err != nil {
+		s.msg, s.msgKind = err.Error(), MsgError
+		return
+	}
+	s.cursor.Col = col
+	re, err := e.compilePattern(pattern)
+	if err != nil {
+		s.msg, s.msgKind = err.Error(), MsgError
+		return
+	}
+	s.lastSearchDir = searchFwd
+	start := s.cursor
+	target, wrapped, ok := e.searchFrom(re, start, searchFwd)
+	if !ok {
+		s.msg, s.msgKind = e.searchFailErr(searchFwd).Error(), MsgError
+		return
+	}
+	e.noteSearchWrap(wrapped)
+	if target == start {
+		e.searchWrapOriginErr()
+		return
+	}
+	m.operate(e, op, reg, motion{to: target, promote: true, cutReq: true})
 }
 
 // doUndoCommand implements nvi's undo. A literal 'u' (fromDot == false) toggles
@@ -895,6 +997,14 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 	case '\'':
 		m.doMotion(e, markLineMotion, c)
 	case 'Z':
+		if m.op != 0 {
+			if c == 'Z' {
+				m.rejectMotion(e, "Z", true)
+			} else {
+				m.rejectCount(e, "")
+			}
+			return
+		}
 		switch c {
 		case 'Z': // ZZ: write if modified, then quit (nvi v_zexit)
 			def, _ := findCmd("xit")
@@ -908,12 +1018,16 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 	case '[':
 		if c == '[' {
 			m.doMotion(e, sectionBackMotion, 0)
+		} else if m.op != 0 {
+			m.rejectCount(e, "") // nvi: the operator's usage
 		} else {
 			e.fe.Bell()
 		}
 	case ']':
 		if c == ']' {
 			m.doMotion(e, sectionFwdMotion, 0)
+		} else if m.op != 0 {
+			m.rejectCount(e, "")
 		} else {
 			e.fe.Bell()
 		}
@@ -924,6 +1038,11 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			m.zCount2 = m.zCount2*10 + int(c-'0')
 			m.zCount2Set = true
 			m.pending = 'z'
+			return
+		}
+		if m.op != 0 {
+			// nvi reads z's type character, then fails: z is no motion.
+			m.rejectMotion(e, "z", true)
 			return
 		}
 		prev := e.scr.cursor

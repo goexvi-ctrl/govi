@@ -37,6 +37,9 @@ type motion struct {
 	// earlier end is at or before its line's first nonblank and only blanks
 	// follow the later end (nvi vi/v_match.c v_match).
 	wholeLines bool
+	// sentFwd marks the ) motion, whose operator range follows nvi's
+	// v_sentencef rather than the general exclusive-motion adjustment.
+	sentFwd bool
 	// cutReq marks the motions whose d always fills the numbered buffer "1,
 	// even within a line: % ` / ? ( ) n N { } (nvi VM_CUTREQ, v_cmd.c).
 	cutReq bool
@@ -132,6 +135,18 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	cur := s.cursor
 
 	switch key {
+	case 'w', 'W', 'b', 'B', 'e', 'E':
+		// The word motions fail in an empty file (nvi vi/getc.c cs_init:
+		// "Empty file", M_BERR), so cw / dw there do nothing (D264).
+		if s.store.Lines() == 0 {
+			if s.opts.Bool("verbose") {
+				s.msg, s.msgKind = "Empty file", MsgError
+			}
+			return motion{}, false
+		}
+	}
+
+	switch key {
 	case 'h':
 		col := cur.Col - count
 		if col < 0 {
@@ -163,14 +178,28 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			e.downErr(cur.Line)
 			return motion{}, false
 		}
+		op := e.vi.op
+		// nvi v_dollar: as a motion, $ on an empty line fails, except for
+		// c (so C works on an empty line); with a count it fails when the
+		// last line is empty.
+		if op != 0 && op != 'c' && s.lineLen(line) == 0 {
+			if s.opts.Bool("verbose") {
+				s.msg, s.msgKind = "Already at end-of-line", MsgError
+			}
+			return motion{}, false
+		}
 		col := s.lineLen(line) - 1
 		if col < 0 {
 			col = 0
 		}
-		if e.vi.op == 0 {
+		if op == 0 {
 			e.vi.setEOL = true // the cursor sticks to EOL for following j/k
 		}
-		return motion{to: Pos{Line: line, Col: col}, inclusive: true}, true
+		// nvi v_dollar: a counted $ motion that starts at or before the
+		// first nonblank is a line motion, so 3d$ from column 0 deletes
+		// three whole lines (D269).
+		linewise := op != 0 && count != 1 && cur.Col <= s.nviNonblank(cur.Line)
+		return motion{to: Pos{Line: line, Col: col}, inclusive: !linewise, linewise: linewise}, true
 	// The line motions fail, rather than clamp, when the count runs past
 	// either end of the file (nvi v_scroll.c v_down / v_up); a pending
 	// operator is then cancelled with the buffer untouched.
@@ -280,7 +309,9 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	case '(':
 		return e.sentenceBack(count)
 	case ')':
-		return e.sentenceFwd(count)
+		mot, ok := e.sentenceFwd(count)
+		mot.sentFwd = true
+		return mot, ok
 	case '{':
 		return e.paragraphBack(count)
 	case '}':
@@ -292,12 +323,29 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	case sectionBackMotion:
 		return e.sectionBack(count)
 	case markCharMotion:
-		if mk, ok := s.marks.Get(charArg); ok {
-			// nvi vi/v_mark.c bmark: the column-0 back-up and the linewise
-			// promotion apply as for a search.
-			return motion{to: Pos{Line: mk.Line, Col: mk.Col}, promote: true}, true
+		mk, ok := s.marks.Get(charArg)
+		if !ok {
+			return motion{}, false
 		}
-		return motion{}, false
+		// nvi vi/v_mark.c mark(): "Historically, BQMARKS for character
+		// positions that no longer existed acted as FQMARKS": a ` to a
+		// column past the end of the mark's line goes to its first
+		// nonblank, and as an operator target it is linewise (D238).
+		if n := s.lineLen(clampLine(s, mk.Line)); mk.Col >= n && !(mk.Col == 0 && n == 0) {
+			return motion{to: Pos{Line: mk.Line, Col: s.nviNonblank(clampLine(s, mk.Line))}, linewise: true}, true
+		}
+		// "If a motion component to a BQMARK, the cursor has to move"
+		// (v_nomove, M_BERR): an operator with ` to the cursor's own
+		// position fails (D270).
+		if e.vi.op != 0 && mk.Line == cur.Line && mk.Col == cur.Col {
+			if s.opts.Bool("verbose") {
+				s.msg, s.msgKind = "No cursor movement made", MsgError
+			}
+			return motion{}, false
+		}
+		// nvi vi/v_mark.c bmark: the column-0 back-up and the linewise
+		// promotion apply as for a search.
+		return motion{to: Pos{Line: mk.Line, Col: mk.Col}, promote: true}, true
 	case markLineMotion:
 		if mk, ok := s.marks.Get(charArg); ok {
 			return motion{to: Pos{Line: mk.Line, Col: s.nviNonblank(clampLine(s, mk.Line))}, linewise: true}, true

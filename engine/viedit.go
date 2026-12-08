@@ -29,6 +29,24 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	lines := mot.linewise
 	switch {
 	case lines:
+	case mot.sentFwd:
+		// nvi vi/v_sentence.c v_sentencef: from column 0, a ) that ended
+		// on a line boundary (an empty or blank line, end of file) or in
+		// column 0 cuts whole lines, and an end in column 0 of a later
+		// line is moved back to the line before. Otherwise the range is
+		// exclusive and an end in column 0 is not moved back, so $d)
+		// before an empty line joins the lines. (nvi gets there by
+		// decrementing the column below 0, which wraps; that also puts the
+		// whole end line in the cut buffer, and at the last line deletes
+		// it. Neither is copied.) nvi also moves an end of file in
+		// mid-line back a line, so d3) keeps the last sentence; govi cuts
+		// through the last line (D058, nvi bugs).
+		if p1.Col == 0 && (mot.endFlag || p2.Col == 0) {
+			lines = true
+			if p2.Line > p1.Line && p2.Col == 0 {
+				p2.Line--
+			}
+		}
 	case mot.promote && mot.endFlag && s.cursor.Col == 0:
 		// nvi VM_LMODE (v_sentence.c): a sentence motion cuts whole lines
 		// when the cursor starts in column 0 and the motion ended on a line
@@ -721,7 +739,11 @@ func trimLeftBlanks(line []rune) []rune {
 func (e *Engine) synthOperator(m *vimode, op, motionKey rune) {
 	total := effCount(m.count)
 	m.count, m.haveCount = 0, false
+	// The motion runs as op's motion component (nvi v_alias), which the $
+	// rules look at: D fails on an empty line, C does not.
+	m.op = op
 	mot, ok := e.computeMotion(motionKey, total, true, 0)
+	m.op = 0
 	// D and C are d$ and c$ (nvi vi/vi.c v_alias): the $ is the operator's
 	// motion, so it does not make the sticky column end-of-line (v_motion
 	// drops the motion's VM_RCM flags for the operator's VM_RCM_SET).

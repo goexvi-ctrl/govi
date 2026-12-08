@@ -282,8 +282,15 @@ func (e *Engine) runSearchLine(line string, dir searchDir) error {
 		return nil
 	}
 	// A motion search that wrapped around to exactly its starting position
-	// fails (nvi v_correct: "Search wrapped to original position").
-	if target == m.searchStart {
+	// fails (nvi v_correct: "Search wrapped to original position"). With a
+	// line offset nvi compares the offset line at the match's column, not
+	// the first nonblank the cursor would go to, so d/re/+0 with the match
+	// later on the cursor's line deletes the line (D268).
+	stop := target
+	if linewise {
+		stop = m.searchStop
+	}
+	if stop == m.searchStart {
 		e.searchWrapOriginErr()
 		m.changed = false
 		m.count, m.haveCount = 0, false
@@ -390,6 +397,8 @@ func (e *Engine) searchLine(line string, dir searchDir) (Pos, bool, error) {
 			from = cur
 			continue
 		}
+		// nvi's m_stop for a motion: the offset line, the match's column.
+		e.vi.searchStop = Pos{Line: cur.Line, Col: pos.Col}
 		return cur, linewise, nil
 	}
 }
@@ -449,21 +458,36 @@ func (s *screen) curKeyword(lno int64, col int) (kw string, firstWord, ok bool) 
 	return string(line[start:end]), firstWord, true
 }
 
+// curWordPattern returns the ^A search pattern for the keyword at the
+// cursor (see searchCurrentWord) and the column the keyword starts at, past
+// any blanks under the cursor (nvi vi/v_util.c v_curword).
+func (s *screen) curWordPattern() (pattern string, col int, err error) {
+	kw, firstWord, ok := s.curKeyword(s.cursor.Line, s.cursor.Col)
+	if !ok {
+		return "", 0, fmt.Errorf("Cursor not in a word")
+	}
+	if firstWord {
+		pattern = `\<` + regexEscape(kw) + `\>`
+	} else {
+		pattern = regexEscape(kw) + `\([^[:alnum:]_]\|$\)`
+	}
+	line := s.lineView(s.cursor.Line)
+	col = s.cursor.Col
+	for col < len(line) && (line[col] == ' ' || line[col] == '\t') {
+		col++
+	}
+	return pattern, col, nil
+}
+
 // searchCurrentWord implements ^A: search for the keyword under the cursor.
 // A keyword starting on a word rune is matched as a whole word (\<...\>); one
 // starting on a non-word rune is matched literally followed by a non-keyword
 // (or end-of-line) delimiter, which makes repeated ^A idempotent. opposite
 // searches backward.
 func (e *Engine) searchCurrentWord(opposite bool) error {
-	kw, firstWord, ok := e.scr.curKeyword(e.scr.cursor.Line, e.scr.cursor.Col)
-	if !ok {
-		return fmt.Errorf("Cursor not in a word")
-	}
-	var pattern string
-	if firstWord {
-		pattern = `\<` + regexEscape(kw) + `\>`
-	} else {
-		pattern = regexEscape(kw) + `\([^[:alnum:]_]\|$\)`
+	pattern, _, err := e.scr.curWordPattern()
+	if err != nil {
+		return err
 	}
 	dir := searchFwd
 	if opposite {

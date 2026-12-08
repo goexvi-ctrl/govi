@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"govi/engine/buffer"
+	"govi/engine/mark"
 	"govi/engine/register"
 	"govi/engine/undo"
 )
@@ -287,7 +288,20 @@ func (e *Engine) Open(path string) error {
 	if e.deferredCmd != "" && e.fileExists(s.name) {
 		e.runDeferredStartupCmd()
 	}
+	e.initPrevContext(e.scr)
 	return nil
+}
+
+// initPrevContext sets the previous-context mark (the ' and ` mark) at the
+// cursor of a file just loaded, as nvi's common/exf.c file_cinit does
+// (ABSMARK1, set with userset 0 so a mark the user or a command has set
+// stays), unless the file is empty. So d followed by two quotes right after
+// startup deletes the first line (D068).
+func (e *Engine) initPrevContext(s *screen) {
+	if s.store.Lines() == 0 {
+		return
+	}
+	s.marks.Restore(mark.PrevContext, mark.Mark{Line: s.cursor.Line, Col: s.cursor.Col})
 }
 
 func (e *Engine) openFile(path string) error {
