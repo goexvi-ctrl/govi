@@ -186,9 +186,9 @@ func (e *Engine) wordEndOnce(p Pos, big bool) Pos {
 	}
 }
 
-// Operator word motions (c/d/y with w or W) follow nvi's fword (vi/v_word.c),
-// which walks a character-stream cursor (vcs, vi/getc.c) and differs from a
-// plain w:
+// Operator word motions (any operator with w or W) follow nvi's fword
+// (vi/v_word.c), which walks a character-stream cursor (vcs, vi/getc.c) and
+// differs from a plain w:
 //   - cw on a blank changes only that blank (count 1);
 //   - the last word of the count stops at the end of that word, so cw on a
 //     one-letter word or on a word's last letter changes just to the end of
@@ -208,7 +208,7 @@ func (c *vcs) fspace() {
 }
 
 // opWordForward is nvi's fword for an operator (ISMOTION) motion: op is the
-// operator ('c', 'd' or 'y'), big selects W.
+// operator (c, d and y have special cases; ! < > ~ do not), big selects W.
 func (e *Engine) opWordForward(cur Pos, count int, big bool, op rune) motion {
 	s := e.scr
 	c := s.csInit(cur.Line, cur.Col)
@@ -218,11 +218,10 @@ func (e *Engine) opWordForward(cur Pos, count int, big bool, op rune) motion {
 	// done is fword's "goto ret": c is the end of the motion.
 	done := false
 	if c.flags == csEMP || (c.flags == csOK && isCsBlank(c.ch)) {
-		if c.flags != csEMP && cnt == 1 {
-			if op == 'c' {
-				// cw on a blank changes only that blank.
-				return motion{to: Pos{Line: cur.Line, Col: cur.Col + 1}, exact: true}
-			}
+		if c.flags != csEMP && cnt == 1 && op == 'c' {
+			// cw on a blank changes only that blank.
+			return motion{to: Pos{Line: cur.Line, Col: cur.Col + 1}, exact: true}
+		} else if c.flags != csEMP && cnt == 1 && (op == 'd' || op == 'y') {
 			c.fspace()
 			done = true
 		} else {
@@ -279,20 +278,9 @@ func (e *Engine) opWordForward(cur Pos, count int, big bool, op rune) motion {
 }
 
 // useOpWord reports whether a w/W target of operator op goes through
-// opWordForward: always for c (D002), and for d and y when the cursor is on
-// an empty or all-blank line (D003). d and y elsewhere still use wordForward
-// and operate's column-0 adjustment, which differs from nvi only when the
-// motion crosses into an indented line (D001).
+// opWordForward: for every operator, as nvi runs fword for every motion
+// component (D002, D003, D001: the last word never takes the line break,
+// even when the next line is indented). An empty buffer keeps wordForward.
 func (e *Engine) useOpWord(op rune) bool {
-	s := e.scr
-	if s.store.Lines() == 0 {
-		return false
-	}
-	switch op {
-	case 'c':
-		return true
-	case 'd', 'y':
-		return vcsLineEmpty(s.lineView(s.cursor.Line))
-	}
-	return false
+	return op != 0 && e.scr.store.Lines() != 0
 }

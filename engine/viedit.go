@@ -21,14 +21,50 @@ func minmaxLine(a, b int64) (int64, int64) {
 	return b, a
 }
 
-// operate applies an operator (d/c/y/!/~) over the span described by mot.
+// operate applies an operator (d/c/y/!/</>/~) over the span described by mot.
 func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	s := e.scr
+	p1, p2 := orderPos(s.cursor, mot.to)
+	lines := mot.linewise
+	switch {
+	case lines:
+	case mot.promote && mot.endFlag && s.cursor.Col == 0:
+		// nvi VM_LMODE (v_sentence.c): a sentence motion cuts whole lines
+		// when the cursor starts in column 0 and the motion ended on a line
+		// boundary. The column-0-target case is handled below.
+		lines = true
+	case mot.inclusive:
+		p2.Col++
+		// nvi vi/v_match.c: % across lines is linewise when the earlier end
+		// is at or before its line's first nonblank and only blanks follow
+		// the later end.
+		if mot.wholeLines && p2.Line > p1.Line && p1.Col <= s.nviNonblank(p1.Line) &&
+			allBlank(s.lineView(p2.Line)[min(p2.Col, s.lineLen(p2.Line)):]) {
+			lines = true
+		}
+	case p2.Col == 0 && p2.Line > p1.Line && !mot.exact &&
+		(mot.promote || (op != '!' && op != '<' && op != '>')):
+		// Exclusive-motion adjustment (POSIX vi; nvi vi/v_search.c
+		// v_correct, vi/v_mark.c bmark, vi/v_paragraph.c): an exclusive
+		// motion ending in column 0 of a later line is pulled back to the
+		// end of the previous line, so e.g. d/pat does not swallow the
+		// newline and >/pat does not shift the target line. The only other
+		// motions that get here are b and B from column 0, which nvi does
+		// not back up (vi/v_word.c bword wraps the column below 0 instead):
+		// > < ! then keep the cursor line as in nvi, while d c y keep the
+		// back-up rather than nvi's wrapped range (D057).
+		p2.Line--
+		p2.Col = s.lineLen(p2.Line)
+		// For the line-oriented motions, if the start is at or before the
+		// first nonblank the whole span becomes linewise.
+		if mot.promote && p1.Col <= s.nviNonblank(p1.Line) {
+			lines = true
+		}
+	}
+	l1, l2 := clampLine(s, p1.Line), clampLine(s, p2.Line)
 	// The ! filter operator always works on whole lines and defers to the
 	// colon line for its command.
 	if op == '!' {
-		l1, l2 := minmaxLine(s.cursor.Line, mot.to.Line)
-		l1, l2 = clampLine(s, l1), clampLine(s, l2)
 		if m.replaying {
 			// '.' does not prompt: it runs the last bang command over the
 			// new lines, without echoing it (nvi vi/v_ex.c v_filter,
@@ -43,8 +79,6 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	}
 	// The < and > shift operators always work on whole lines.
 	if op == '>' || op == '<' {
-		l1, l2 := minmaxLine(s.cursor.Line, mot.to.Line)
-		l1, l2 = clampLine(s, l1), clampLine(s, l2)
 		dir := 1
 		if op == '<' {
 			dir = -1
@@ -57,7 +91,9 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 		// then "." (or "ll.") tracks the character the shift pushed. This holds
 		// even when the cursor sat inside the indent (0>> keeps column+shiftwidth).
 		// A shift whose operator started on another line falls back to the first
-		// non-blank of the top line.
+		// non-blank of the top line. When the column-0 back-up left the cursor's
+		// own line out of the range, nvi (ex/ex_shift.c) goes to the first
+		// nonblank of the last line shifted.
 		col := s.firstNonBlank(l1)
 		if origLine == l1 {
 			newLead := len(leadingWhitespace(s.lineView(l1)))
@@ -68,45 +104,41 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 			if maxc := s.lineLen(l1) - 1; maxc >= 0 && col > maxc {
 				col = maxc
 			}
+		} else if origLine > l2 {
+			l1, col = l2, s.firstNonBlank(l2)
 		}
 		s.cursor = Pos{Line: l1, Col: col}
 		m.changed = true
 		return
 	}
-	if mot.linewise {
-		l1, l2 := minmaxLine(s.cursor.Line, mot.to.Line)
-		l1, l2 = clampLine(s, l1), clampLine(s, l2)
+	if lines {
 		m.operateLines(e, op, reg, l1, l2, mot.doubled)
 		return
 	}
+	m.operateChars(e, op, reg, p1, p2)
+}
 
-	// nvi VM_LMODE (v_sentence.c): a sentence motion cuts whole lines when the
-	// cursor starts in column 0 and the motion ended on a line boundary. The
-	// column-0-target case is handled by the exclusive adjustment below.
-	if mot.promote && mot.endFlag && s.cursor.Col == 0 {
-		l1, l2 := minmaxLine(s.cursor.Line, mot.to.Line)
-		l1, l2 = clampLine(s, l1), clampLine(s, l2)
-		m.operateLines(e, op, reg, l1, l2, false)
-		return
-	}
-
-	p1, p2 := orderPos(s.cursor, mot.to)
-	if mot.inclusive {
-		p2.Col++
-	} else if p2.Col == 0 && p2.Line > p1.Line && !mot.exact {
-		// Exclusive-motion adjustment (POSIX vi): an exclusive motion ending in
-		// column 0 is pulled back to the end of the previous line, so e.g. dw on
-		// a line's last word does not swallow the newline.
-		p2.Line--
-		p2.Col = s.lineLen(p2.Line)
-		// For the line-oriented motions, if the start is at or before the first
-		// non-blank the whole span becomes linewise.
-		if mot.promote && p1.Col <= s.firstNonBlank(p1.Line) {
-			m.operateLines(e, op, reg, p1.Line, p2.Line, false)
-			return
+// nviNonblank is nvi's nonblank() (common/util.c) from column 0: the first
+// nonblank column of line lno, the last column when the line is all blank,
+// and 0 when it is empty.
+func (s *screen) nviNonblank(lno int64) int {
+	line := s.lineView(lno)
+	for i, c := range line {
+		if c != ' ' && c != '\t' {
+			return i
 		}
 	}
-	m.operateChars(e, op, reg, p1, p2)
+	return max(len(line)-1, 0)
+}
+
+// allBlank reports whether r holds only blanks (or nothing).
+func allBlank(r []rune) bool {
+	for _, c := range r {
+		if c != ' ' && c != '\t' {
+			return false
+		}
+	}
+	return true
 }
 
 func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled bool) {

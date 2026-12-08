@@ -28,6 +28,10 @@ type motion struct {
 	// exact marks an exclusive end that is already final (the operator word
 	// motions, opWordForward): operate does not back it up from column 0.
 	exact bool
+	// wholeLines marks the % motion: across lines it is linewise when the
+	// earlier end is at or before its line's first nonblank and only blanks
+	// follow the later end (nvi vi/v_match.c v_match).
+	wholeLines bool
 }
 
 // Synthetic motion keys for the mark motions, which carry a char argument.
@@ -283,7 +287,9 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		return e.sectionBack(count)
 	case markCharMotion:
 		if mk, ok := s.marks.Get(charArg); ok {
-			return motion{to: Pos{Line: mk.Line, Col: mk.Col}}, true
+			// nvi vi/v_mark.c bmark: the column-0 back-up and the linewise
+			// promotion apply as for a search.
+			return motion{to: Pos{Line: mk.Line, Col: mk.Col}, promote: true}, true
 		}
 		return motion{}, false
 	case markLineMotion:

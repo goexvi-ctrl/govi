@@ -70,7 +70,7 @@ func (e *Engine) matchMotion() (motion, bool) {
 		} else if r == want {
 			depth--
 			if depth == 0 {
-				return motion{to: p, inclusive: true}, true
+				return motion{to: p, inclusive: true, wholeLines: true}, true
 			}
 		}
 		var ok bool
