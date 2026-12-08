@@ -1311,6 +1311,11 @@ func (m *vimode) interruptInsert(e *Engine) {
 	}
 }
 
+// maxInsertRepeat bounds the keys a counted insert replays in all (count-1
+// passes of the typed keys): far more than any real use needs, and small
+// enough that the repeated text fits in memory.
+const maxInsertRepeat = 100_000_000
+
 // repeatInsert repeats the insert for its count (3ifoo<Esc>, 3o<Esc>,
 // 2ia<CR>b<Esc>) and drops the count. nvi (v_txt.c K_ESCAPE, rcount) runs
 // the keys typed again, rcount-1 times, as one continuous insert: <CR>s,
@@ -1324,6 +1329,15 @@ func (m *vimode) repeatInsert(e *Engine) {
 	}
 	keys := slices.Clone(m.insKeys)
 	passes := m.insertCount - 1
+	if passes > maxInsertRepeat/max(1, len(keys)) {
+		// A count this large cannot be carried out: the repeated text
+		// would not fit in memory (nvi spends hours in its loop). Keep the
+		// typed text once and report it rather than crash or hang.
+		e.scr.msg, e.scr.msgKind = "Count too large; the text was inserted once", MsgError
+		e.fe.Bell()
+		m.insertCount = 1
+		return
+	}
 	nText := len(m.insertText)
 	replace := m.replaceMode
 	m.insReplay = true
