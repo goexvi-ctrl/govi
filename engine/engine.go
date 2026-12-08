@@ -44,6 +44,11 @@ type Engine struct {
 	// atBufferRunes is set while an @ buffer's runes are dispatched: its
 	// <newline>s are ^J (nvi v_at.c), not the <Enter> of a map or a paste.
 	atBufferRunes bool
+	// atDepth counts the @ buffers being run inside one another, and
+	// atAbort is set when that passes maxAtDepth: every replay still running
+	// stops, and the flag clears when the outermost @ returns (D279).
+	atDepth int
+	atAbort bool
 
 	// bg holds backgrounded screens (nvi's GS hidden queue gp->hq): screens
 	// removed from the display by :bg or a :fg swap, kept editable and

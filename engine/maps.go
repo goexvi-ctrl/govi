@@ -204,6 +204,10 @@ func (e *Engine) replay(rs []rune, mapped bool) {
 	outer := e.mappedNext
 	e.queuedKeys += len(rs)
 	for i, r := range rs {
+		if e.atAbort {
+			e.queuedKeys -= len(rs) - i
+			break
+		}
 		e.queuedKeys--
 		e.mappedNext = mapped && i+1 < len(rs) || i+1 == len(rs) && outer
 		e.dispatchRune(r)

@@ -935,11 +935,34 @@ func (e *Engine) execBuffer(name rune) {
 	// The <newline>s go in as ^J, not as <carriage-return>: in command mode
 	// ^J is j, which keeps the column, where <CR> is + (nvi v_at.c pushes
 	// '\n'). Insert mode and the colon line take ^J as a line end, too.
+	// A buffer that runs itself (`"ayy@a` on a line "@a") would nest without
+	// end. nvi pushes the keys onto its input queue and loops for ever;
+	// govi's replay recurses, so it stops at maxAtDepth with an error and
+	// drops every key still queued by the enclosing @ buffers, instead of
+	// overflowing the Go stack (D279, decided 2026-12-07: not an nvi feature,
+	// use a limit no real command can reach).
+	if e.atDepth >= maxAtDepth {
+		e.atAbort = true
+		e.scr.msg, e.scr.msgKind = "@ buffers nested too deeply; execution stopped", MsgError
+		e.fe.Bell()
+		return
+	}
 	outer := e.atBufferRunes
 	e.atBufferRunes = true
+	e.atDepth++
 	e.replayRunes(rs)
+	e.atDepth--
 	e.atBufferRunes = outer
+	if e.atDepth == 0 {
+		e.atAbort = false
+	}
 }
+
+// maxAtDepth is how deeply @ buffers may run inside one another. Real use
+// nests a few levels (a buffer that calls another); only a buffer that runs
+// itself, directly or through others, gets near this, and in nvi such a
+// buffer never ends.
+const maxAtDepth = 10000
 
 // validBufferName reports whether name is a buffer that @ can execute: the
 // named buffers a-z / A-Z and the numbered buffers 1-9 (nvi CBNAME).
