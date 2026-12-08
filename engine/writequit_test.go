@@ -343,3 +343,74 @@ func TestExModeQuitWithMoreFilesToEdit(t *testing.T) {
 		t.Fatal("a second q in succession should quit")
 	}
 }
+
+// D113: only a complete write (the whole buffer, not appended) clears the
+// modified flag (nvi common/exf.c file_write: FS_ALL && !FS_APPEND), so :wn
+// after an append or a partial-range write to another file refuses to leave
+// the still-modified buffer (ex_next's file_m1) unless forced. The write
+// itself has already happened.
+func TestWriteNextIncompleteWriteStays(t *testing.T) {
+	const want = "File modified since last complete write; write or use ! to override"
+	for _, tc := range []struct{ keys, target, wrote string }{
+		{"x:wn>> b.txt\r", "b.txt", "B\naa\nbbb\n"},
+		{"x:wn >> b.txt\r", "b.txt", "B\naa\nbbb\n"},
+		{"x:1wn d.txt\r", "d.txt", "aa\n"},
+	} {
+		e, paths := openArgsEngine(t, abc...)
+		dir := filepath.Dir(paths[0])
+		t.Chdir(dir)
+		drive(e, tc.keys)
+		if got := readFile(t, filepath.Join(dir, tc.target)); got != tc.wrote {
+			t.Fatalf("%q wrote %q to %s, want %q", tc.keys, got, tc.target, tc.wrote)
+		}
+		if e.scr.name != paths[0] {
+			t.Fatalf("%q moved to %q, want to stay on %q", tc.keys, e.scr.name, paths[0])
+		}
+		if !e.scr.dirty() {
+			t.Fatalf("%q left the buffer unmodified", tc.keys)
+		}
+		if got := msgOf(e); !strings.HasSuffix(got, "; "+want) {
+			t.Fatalf("%q message = %q", tc.keys, got)
+		}
+		if got := readFile(t, paths[0]); got != "aaa\nbbb\n" {
+			t.Fatalf("%q wrote the buffer's own file: %q", tc.keys, got)
+		}
+	}
+
+	// Forced: the append happens and the edits are dropped for the next file.
+	e, paths := openArgsEngine(t, abc...)
+	t.Chdir(filepath.Dir(paths[0]))
+	drive(e, "x:wn! >> b.txt\r")
+	if e.scr.name != paths[1] {
+		t.Fatalf(":wn! >> moved to %q, want %q", e.scr.name, paths[1])
+	}
+	if got := readFile(t, paths[0]); got != "aaa\nbbb\n" {
+		t.Fatalf(":wn! >> wrote the buffer's own file: %q", got)
+	}
+
+	// autowrite: file_m1 writes the buffer's own file, then switches.
+	e, paths = openArgsEngine(t, abc...)
+	t.Chdir(filepath.Dir(paths[0]))
+	drive(e, ":set aw\rx:wn >> b.txt\r")
+	if e.scr.name != paths[1] {
+		t.Fatalf("aw :wn >> moved to %q, want %q", e.scr.name, paths[1])
+	}
+	if got := readFile(t, paths[0]); got != "aa\nbbb\n" {
+		t.Fatalf("aw :wn >> left the own file as %q", got)
+	}
+
+	// A whole-buffer write to another name counts as complete in nvi (the
+	// modified flag is cleared), so :wn d.txt and :1,$wn d.txt still switch.
+	for _, keys := range []string{"x:wn d.txt\r", "x:1,$wn d.txt\r"} {
+		e, paths = openArgsEngine(t, abc...)
+		dir := filepath.Dir(paths[0])
+		t.Chdir(dir)
+		drive(e, keys)
+		if got := readFile(t, filepath.Join(dir, "d.txt")); got != "aa\nbbb\n" {
+			t.Fatalf("%q wrote %q", keys, got)
+		}
+		if e.scr.name != paths[1] {
+			t.Fatalf("%q moved to %q, want %q", keys, e.scr.name, paths[1])
+		}
+	}
+}
