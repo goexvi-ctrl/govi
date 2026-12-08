@@ -144,7 +144,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 273 (D001-D273). D258-D273 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 274 (D001-D274). D258-D274 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -229,20 +229,20 @@ Notes on the reading:
 38. [D031](#D031) -- Marks are not moved back by an undo -- after `dd` above a mark and `u`, `'a` is one line off, and so is every range that uses it; marks plus undo is ordinary use
 39. [D025](#D025) -- Cursor column after J -- off by one when no blank is inserted, after ".", or with an empty line; J is daily. Sub-case: `["","cd"]` is a possible nvi bug (keep govi's column 0)
 40. [D034](#D034) -- Cursor column after ^E / ^Y push the cursor line, and after z<CR> z. z- -- nvi goes to column 0 or the first nonblank, govi keeps the column; all common keys
-41. [D082](#D082) -- `:ya A` / `:d A` replace the buffer instead of appending; a count after the buffer name is ignored -- `:g/pat/ya A` (collect the matching lines) keeps only the last one, and after `:ya A` vi's `"ap` finds buffer a empty; well-known idiom
-42. [D019](#D019) -- A count before the register prefix (`3"a3yy`) -- the yank is lost (p: "The default buffer is empty"); both orders are normal vi
+41. [FIXED] [D082](#D082) -- `:ya A` / `:d A` replace the buffer instead of appending; a count after the buffer name is ignored -- `:g/pat/ya A` (collect the matching lines) keeps only the last one, and after `:ya A` vi's `"ap` finds buffer a empty; well-known idiom
+42. [FIXED] [D019](#D019) -- A count before the register prefix (`3"a3yy`) -- the yank is lost (p: "The default buffer is empty"); both orders are normal vi
 43. [D086](#D086) -- Cursor after `:>` / `:<` over a range -- nvi keeps a cursor that is inside the range, govi moves to the last line; `:.,+3>` is common in code (nvi's rule is deliberate, see the entry's review)
 44. [D007](#D007) -- Cursor after > < ! with a backward motion or mark, and after `$<<` -- nvi stays on the original line; govi moves to the first line of the range
 45. [D171](#D171) -- Startup cursor is at column 0, not the first nonblank of line 1 -- the first `x` / `i` after opening a file with an indented first line hits another character. Excluded: the tab-indented case is [KEEP - ASK FIRST], though it is the same fix and the recorded reason was wrong: ask
-46. [D018](#D018) -- Cursor after a counted linewise P -- nvi is on the first inserted line, govi on the last
-47. [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % ` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
-48. [D016](#D016) -- "A append of two characterwise yanks or deletes -- nvi makes the appended text a new line, govi concatenates; `"ap` gives other text
+46. [FIXED] [D018](#D018) -- Cursor after a counted linewise P -- nvi is on the first inserted line, govi on the last
+47. [FIXED] [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % ` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
+48. [FIXED] [D016](#D016) -- "A append of two characterwise yanks or deletes -- nvi makes the appended text a new line, govi concatenates; `"ap` gives other text
 49. [D008](#D008) -- Cursor column after dM and after a redo of dd -- on the tab or column 0 instead of the first nonblank
 50. [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
 51. [D076](#D076) -- `:N` / `:.` to the current line moves to the first nonblank -- nvi does not move the cursor
 52. [D066](#D066) -- `+ - _ G`, `d_` and `D` on a whitespace-only line -- nvi lands on the last blank, govi on column 0
 53. [D021](#D021) -- r with a count larger than the rest of the line -- nvi fails before reading the character, so the next key runs as a command; govi swallows it, and after `3r<Esc>` the count leaks into the next command
-54. [D020](#D020) -- A failed counted put leaves its count pending -- `3p<CR>` with an empty buffer moves 3 lines instead of 1
+54. [FIXED] [D020](#D020) -- A failed counted put leaves its count pending -- `3p<CR>` with an empty buffer moves 3 lines instead of 1
 55. [D039](#D039) -- @buffer: the newline of a linewise buffer acts as + (nvi: ^J); a self-referencing register -- the cursor column after `@a` differs
 56. [D187](#D187) -- `3dn`: a count on the operator before n / N -- leftover of the [FIXED: counted / ? n N] entry; govi still takes the Nth match (not fixed today, per its Fixed bullet); rare
 
@@ -400,7 +400,7 @@ Notes on the reading:
 Entries found after the ranking was made. Each has the level it would get; place it in the
 numbered list when the list is next renumbered.
 
-- level 3: [D259](#D259) -- a filter does not save the replaced lines into the default buffer -- `yy:%!cmd` then `p` puts the wrong text
+- [FIXED] level 3: [D259](#D259) -- a filter does not save the replaced lines into the default buffer -- `yy:%!cmd` then `p` puts the wrong text
 - [FIXED] level 4: [D258](#D258) -- `:w other` does not clear the modified flag, so `:n` / `:q` refuse where nvi allows them -- decided: follow nvi
 - level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
 - level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
@@ -416,6 +416,7 @@ numbered list when the list is next renumbered.
 - level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
 - level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
+- level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -449,7 +450,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D273, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D274, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -830,7 +831,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D015"></a>
 
-### D015 -- Numbered registers: what gets stored in "1
+### D015 -- Numbered registers: what gets stored in "1 [FIXED]
 - Kind: behavioral
 - Operation(s): `"1` filling on deletes; `cc`; `S`
 - Fixture: `["abc. def","x"]` ; `["abc def","x","dd"]` ; `["a(b)c"]` ; `["abc abc"]` ; `["abc def","x"]`
@@ -839,11 +840,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: those deletes leave `"1` empty ("Buffer 1 is empty"). `cc` and `S` do fill `"1`.
 - Reproduced: 3/3
 - Notes: `dd`, `dw`, and `x` match, as do ring shifting and `"1p..` stepping.
+- Fixed (2026-12-07): "1 is filled as nvi's cut() fills it: only by vi `d`, when the cut is linewise, crosses a line, or uses % ` / ? ( ) n N { } (VM_CUTREQ), also with a named buffer. c / cc / S / C / s / x / X and ex :d leave it alone; `"1yy` writes "1. Test: engine/registers_test.go TestNumberedBufferFill. (`d)` from column 0 still differs in its span; see [D058](#D058).)
 - Found by: normedit "numbered registers -- what gets stored"
 
 <a id="D016"></a>
 
-### D016 -- "A append of two characterwise yanks or deletes
+### D016 -- "A append of two characterwise yanks or deletes [FIXED]
 - Kind: behavioral
 - Operation(s): `"a` then `"A` with characterwise motions
 - Fixture: `["abc def","x"]` ; normedit's indented fixture
@@ -851,6 +853,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the appended text becomes a new line, so the put gives two lines.
 - govi: the text is concatenated into one characterwise run (`"xabc x"`).
 - Reproduced: 3/3
+- Fixed (2026-12-07): an A-Z append always adds the new text as new lines (common/cut.c cut_line), linewise if either part is. Test: engine/registers_test.go TestAppendCharwise.
 - Found by: normedit "\"a then \"A append of two characterwise yanks/deletes"
 
 <a id="D017"></a>
@@ -872,7 +875,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D018"></a>
 
-### D018 -- p / P with a count and a linewise buffer: cursor
+### D018 -- p / P with a count and a linewise buffer: cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]P`
 - Fixture: `["a","b"]`
@@ -882,11 +885,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `"yy3p"` matches. See [D083](#D083) for the same pattern in ex `:pu`.
 - Note (2026-12-07): the text differs too, not only the cursor: a counted linewise P of a multi-line buffer groups the lines instead of repeating the buffer (`["ab cd","ef gh"]` `lyjj0l3P`: nvi three "ab cd / ef gh" pairs, govi four "ab cd" lines then four "ef gh").
+- Fixed (2026-12-07): each copy of a counted linewise P goes above the first line of the previous copy (vi/v_put.c), so the buffer repeats whole and the cursor ends on the first line put; counted p is unchanged. A put into an empty file now makes the buffer the file, with the cursor at (1,0) (common/put.c). Test: engine/registers_test.go TestCountedPutLinewise.
 - Found by: normedit "p / P with a count, linewise -- cursor"
 
 <a id="D019"></a>
 
-### D019 -- A count before the register prefix
+### D019 -- A count before the register prefix [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]"x` + command
 - Fixture: normmisc text fixture (not stated exactly)
@@ -894,11 +898,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `p` pastes (the default buffer holds the yank).
 - govi: "The default buffer is empty".
 - Reproduced: 3/3
+- Fixed (2026-12-07): the vi prefix is [buffer][count][buffer] and then the command key (vi/vi.c v_cmd). After `3"a` a digit is the command ("3 isn't a vi command"; `0` gives "Usage: 0") and a second buffer is "Only one buffer may be specified"; the partial command is discarded, so `3"a3yyp` and `"a3"byyp` put the following yank, as in nvi. Test: engine/registers_test.go TestCountBeforeBuffer.
 - Found by: normmisc cosmetic list ("3\"a3yyp / \"a3\"byyp (count before the register prefix)")
 
 <a id="D020"></a>
 
-### D020 -- A failed counted put leaves its count pending
+### D020 -- A failed counted put leaves its count pending [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]p` with an empty buffer
 - Fixture: exedit fixture (fresh session, nothing yanked)
@@ -907,6 +912,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the cursor moves down 3 lines (the count of the failed `p` applies to `<CR>`).
 - Reproduced: 3/3
 - Notes: compare `"3r\x1bx"` in [D021](#D021).
+- Fixed (2026-12-07): a put from an empty buffer uses up its count, so `3p<CR>` moves one line. Test: engine/registers_test.go TestFailedPutDropsCount.
 - Found by: exedit "vi p after failing put (incidental)"
 
 <a id="D021"></a>
@@ -1430,6 +1436,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
   - `"jd("`: nvi leaves `"One. Two."` only; govi leaves `"One. Two."` + `"Four. Five."`. `"jy(P"` also differs.
   - With the empty middle line: `"$d)"`: nvi `"One. Two.  Three"` + `"Four. Five."`; govi leaves the empty line between. `"2Gd("` likewise. `"3Gd("`: cursor nvi (1,0), govi (0,0), and govi leaves only the first line. `"3Gy(P"` differs.
   - With the whitespace-only middle line, `"d3)"`: nvi leaves `""`/`"Four. Five."`; govi leaves `"Four. Five."` only.
+  - Added 2026-12-07 (register fix agent): `d)` from column 0 on `["abc. def","x"]`: nvi deletes line 1 only (linewise; the buffer is left as `"x"`); govi deletes the text of both lines (one empty line left). Not checked against the nvi-bug review above.
 - Reproduced: 3/3
 - Notes: bare `(` and `)` matched in every position tried. All 134 divergences in motion's sentence sweep were operator forms. normedit saw the same family (`["One. Two.","Three."] "wd)"`, `"jd("`) but did not characterize it.
 - nvi-bug review (nb2): **likely nvi bug (three separate defects); other sub-cases are nvi-correct**, confidence high for (a) and (b), medium for (c). nvi bugs: (a) at SOF v_sentenceb returns success with an empty-range motion, so d( deletes the char under the cursor; (b) --m_start.cno from 0 wraps (v_sentence.c:352), losing the whole last line at EOF and putting the whole next line in the cut buffer mid-file; (c) d<count>) reaching EOF backs up a line because CS_EOF is treated like "ended at column 0" (contrary to vi.ref), so the last sentence is not deleted. Recommendation: needs a decision -- govi should keep doing nothing for d( at SOF and should not copy the EOF data loss; for the mid-file jd( / $d) joins, nvi's buffer result is doc-consistent and govi could match it (but with a correct cut buffer).
@@ -1753,7 +1760,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D082"></a>
 
-### D082 -- :ya / :d with an uppercase buffer replace instead of appending; a count after the buffer name is ignored
+### D082 -- :ya / :d with an uppercase buffer replace instead of appending; a count after the buffer name is ignored [FIXED]
 - Kind: behavioral
 - Operation(s): `:d` `:ya` `:g` with buffers
 - Fixture: `fq` / `f5`
@@ -1762,6 +1769,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `A` overwrites (only the last line is left). The count after the buffer name is ignored (1 line). `:2d 2 a` is accepted.
 - Reproduced: 3/3 (vi), batch
 - Added from the re-check of earlier documents (section 12): `":ya A\r:2ya A\rG\"ap"` -> govi "Buffer a is empty" (the ex append form also loses the buffer for vi); nvi puts both lines. Also `":ya a\r:2ya A\rG:pu a\r"`, `":d A\r:d A\r:pu a\r"`, `":1y A\r:2y A\r:$pu a\r"` (corr, NVI_CORRECTNESS_REVIEW #12, 3/3).
+- Fixed (2026-12-07): :d, :ya and :pu parse their buffer argument as nvi's ex/ex.c "b" syntax does (any non-digit; + - ^ # are flags for :d); :d and :ya then take a count and :d its flags. Leftover text gives nvi's usage error and a zero count "Count may not be zero". `A` appends, so `:g/pat/ya A` collects every line and vi `"ap` sees it. The cursor after :pu is still [D083](#D083). Test: engine/registers_test.go TestExBufferAndCount.
 - Found by: exedit "ya / d with uppercase buffer (append) -- replaces instead of appending; count after buffer ignored"
 
 <a id="D083"></a>
@@ -4239,7 +4247,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D259"></a>
 
-### D259 -- A filter does not save the lines it replaces into the default buffer
+### D259 -- A filter does not save the lines it replaces into the default buffer [FIXED]
 - Kind: behavioral
 - Operation(s): `!` motions, `:range!cmd`
 - Fixture: `["a","b","c","d"]` (batch) ; `f8` (vi)
@@ -4247,6 +4255,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the filtered lines are cut into the default buffer before they are deleted (ex/ex_filter.c:264): batch ends with "b c" put; vi `p` puts back the 8 filtered lines.
 - govi: the default buffer keeps the earlier yank: batch puts "a"; vi `p` puts back line 1 only.
 - Reproduced: D100 fix agent (batch and goterm)
+- Fixed (2026-12-07): a filter cuts the lines it replaces into the default buffer (not "1) before replacing them (ex/ex_filter.c:264). Test: engine/registers_test.go TestFilterSavesDefaultBuffer.
 - Found by: D100 fix agent
 
 <a id="D260"></a>
@@ -4419,6 +4428,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: :s fix agent (batch)
 - Notes: looks like an nvi bug; keep govi. Not nvi-bug reviewed.
 - Found by: D089/D027/D092 fix agent
+
+<a id="D274"></a>
+
+### D274 -- Shifts and :c do not save the replaced lines into the default buffer
+- Kind: behavioral
+- Operation(s): `>>` `<<` `:>` `:<` `:c`
+- Fixture: f8 (vi); a 3-line file a1 b2 c3 (batch)
+- Keys: vi `"yyj>>p"` ; batch `1y`, `2,3>`, `$pu` ; batch `1y`, `2c`, `new`, `.`, `$pu`
+- nvi: the shift cuts the unshifted lines into the default buffer before changing them (ex/ex_shift.c:74, CUT_LINEMODE), and :c cuts the lines it replaces (ex/ex_append.c:109). `yyj>>p` puts "beta two"; the batch runs put "b2 c3" and "b2".
+- govi: the default buffer keeps the earlier yank: "alpha one" / "a1".
+- Reproduced: register fix agent (vi and batch)
+- Notes: the same rule as [D259](#D259) (filters), which is fixed. Not nvi-bug reviewed.
+- Found by: D082/D019/D015/D016/D259/D020/D018 fix agent
 
 ## Excluded / not counted
 
