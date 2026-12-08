@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 283 (D001-D283). D258-D283 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 284 (D001-D284). D258-D284 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -265,7 +265,7 @@ Notes on the reading:
 70. [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
 71. [FIXED] [D080](#D080) -- Addresses and counts past the end of the file, or 0 -- `:1t9` / `:1m7` silently go to the end instead of failing, `:ya 9` and `:5s/o/0/ 2` fail instead of clamping, `:0g`, `:0r`, `:0mark` are accepted. Sub-case: nvi's "unable to retrieve line N" for `:2d 9` is an nvi bug; clamp instead
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
-73. [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
+73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
 74. [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
 75. [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
@@ -317,13 +317,13 @@ Notes on the reading:
 122. [D220](#D220) -- z with a window size after it (z3. z3- z3+ z3^) -- the size is ignored
 123. [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ. Excluded: `[count]z^` ([KEEP - ASK FIRST])
 124. [D032](#D032) -- ^D / ^U in a split screen scroll one line more -- half-window rounding
-125. [D238](#D238) -- ` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
-126. [D068](#D068) -- The initial '' mark, d`` ranges, the cursor after ``d`` `` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005)
+125. [FIXED] [D238](#D238) -- ` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
+126. [FIXED] [D068](#D068) -- The initial '' mark, d`` ranges, the cursor after ``d`` `` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005)
 127. [D067](#D067) -- | with a count that lands inside a tab -- govi uses the character index, also for the sticky column
-128. [D228](#D228) -- ^A as an operator motion (d^A, y^A, c^A) -- the operator is cancelled
+128. [FIXED] [D228](#D228) -- ^A as an operator motion (d^A, y^A, c^A) -- the operator is cancelled
 129. [FIXED] [D239](#D239) -- `.` in a new :E screen repeats the last change -- nvi: "No command to repeat"
-130. [D253](#D253) -- `2C` / `c2$` spanning lines keeps the blank before the cursor -- "abc X" where nvi gives "abcX"; not nvi-bug reviewed and nvi's result looks odd: check before matching
-131. [D029](#D029) -- d^F, d^], dz: non-motions after an operator -- govi scrolls or pushes a tag; nvi reports an error
+130. [D253](#D253) -- `2C` / `c2$` spanning lines keeps the blank before the cursor -- "abc X" where nvi gives "abcX"; not nvi-bug reviewed and nvi's result looks odd: check before matching (checked 2026-12-07: an nvi bug, nvi actually gives "abcX "; proposed keep govi, in the nvi-bug table)
+131. [FIXED] [D029](#D029) -- d^F, d^], dz: non-motions after an operator -- govi scrolls or pushes a tag; nvi reports an error
 132. [D037](#D037) -- DEL in normal mode acts like h -- nvi: "^? isn't a vi command"
 133. [D053](#D053) -- 0^D and ^^D in a counted insert; cursor after ^^D -- the repeated lines differ
 134. [D224](#D224) -- ^T in Replace mode inserts the indent instead of overwriting -- rare
@@ -407,13 +407,13 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
 - level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
 - level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
-- level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
+- [FIXED] level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
 - [FIXED] level 1: [D265](#D265) -- Tab after an address on the colon line panics govi
 - [FIXED] level 3: [D266](#D266) -- `.` after `u` and another command undoes again
 - [FIXED] level 3: [D267](#D267) -- a register given to `.` is ignored
-- level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
-- level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
-- level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
+- [FIXED] level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
+- [FIXED] level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
+- [FIXED] level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
 - level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
 - [FIXED] level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
@@ -427,6 +427,7 @@ numbered list when the list is next renumbered.
 - level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
 - level 4: [D282](#D282) -- in `-e -s` batch mode `:args`, `:f` and `:set ts?` print nothing -- nvi prints them
 - level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
+- level 4: [D284](#D284) -- a register named after an operator (`d"aw`) is accepted -- nvi fails with "Buffers should be specified before the command"
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -460,7 +461,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D283, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D284, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -604,6 +605,7 @@ is the right one and the divergence should be accepted, not fixed.
 | [D043](#D043) | counted R keeps text typed and then erased (`3Rxy<BS><Esc>` gives `xxxypha`, unlike `3Rx<Esc>`) | confirmed, user decided 2026-12-07 | keep govi |
 | [D225](#D225) | R mode with an abbreviation shorter than its word: nvi drops characters from the end of the line | likely (fix agent, from the source: txt_abbrev does not move the overwrite characters) | keep govi |
 | [D167](#D167) | `.` after an abbreviation word edited while typing or ended with ^V^J, and ^C right after an abbreviation | likely (fix agent) | keep govi |
+| [D253](#D253) | `2C` / `c2$` spanning lines: the text goes in one column early ("abcX "), a repaint clamp in vs_line.c meant for edits from another screen | likely (fix agent, from the source) | keep govi |
 | [D233](#D233) | `:s///c`: after a `y` the cursor column omits the search offset (on "four score" `y`,`y` ends on the unchanged "s") | likely (fix agent, from the source), user decided 2026-12-07 | keep govi |
 | [D003](#D003) | `dw`/`yw`/`cw` on an empty line: the register gets the whole next line, and the last line is lost when the empty line is next-to-last | likely, high | decide: copy only the intended effect (remove the line break). govi has the same last-line loss on `cw` (`["abc","","def"]` `"jcwZ"`), a govi bug to fix |
 | [D010](#D010) | `U` after `cc`/`S` empties the line instead of restoring it | likely, high | keep govi for `ccU`/`SU` |
@@ -1057,7 +1059,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D029"></a>
 
-### D029 -- d^F, d^], dz: non-motion commands after an operator
+### D029 -- d^F, d^], dz: non-motion commands after an operator [FIXED]
 - Kind: behavioral
 - Operation(s): operator followed by `^F`, `^]`, or `z`
 - Fixture: `numbered 100`
@@ -1065,6 +1067,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "^F may not be used as a motion command" (likewise `z`, `^]`); nothing happens.
 - govi: `^F` scrolls the screen, `dz.` recenters, and `d^]` pushes a tag.
 - Reproduced: 3/3
+- Fixed (2026-12-07): after an operator, a key that is not a motion fails with nvi's "%s may not be used as a motion command" (or "%s isn't a vi command"; `.` gives the usage); z reads its type character first, Z [ ] their second character; m r @ # fail before their character; another operator key no longer restarts the operator, and `dZZ` no longer writes and exits. Test: engine/viops_test.go TestOpNonMotion.
 - Found by: normmisc "d^F, d^], dz -- non-motion commands used after an operator"
 
 <a id="D030"></a>
@@ -1453,7 +1456,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D058"></a>
 
-### D058 -- ( and ) as operator targets [KEEP - ASK FIRST (column-0 underflow)]
+### D058 -- ( and ) as operator targets [KEEP - ASK FIRST (column-0 underflow)] [FIXED]
 - Kind: behavioral
 - Operation(s): `d(` `c(` `y(` `d)` `d3)` `d4)` `d99)`
 - Fixture: `["One. Two.","Four. Five."]` ; `["One. Two.  Three.","Four. Five."]` ; `["One. Two.  Three.","","Four. Five."]` ; `["One. Two.  Three.","   ","Four. Five."]`
@@ -1468,6 +1471,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: bare `(` and `)` matched in every position tried. All 134 divergences in motion's sentence sweep were operator forms. normedit saw the same family (`["One. Two.","Three."] "wd)"`, `"jd("`) but did not characterize it.
 - nvi-bug review (nb2): **likely nvi bug (three separate defects); other sub-cases are nvi-correct**, confidence high for (a) and (b), medium for (c). nvi bugs: (a) at SOF v_sentenceb returns success with an empty-range motion, so d( deletes the char under the cursor; (b) --m_start.cno from 0 wraps (v_sentence.c:352), losing the whole last line at EOF and putting the whole next line in the cut buffer mid-file; (c) d<count>) reaching EOF backs up a line because CS_EOF is treated like "ended at column 0" (contrary to vi.ref), so the last sentence is not deleted. Recommendation: needs a decision -- govi should keep doing nothing for d( at SOF and should not copy the EOF data loss; for the mid-file jd( / $d) joins, nvi's buffer result is doc-consistent and govi could match it (but with a correct cut buffer).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Backward `d(`/`y(` from column 0 (`jd(`, `jy(P`, `2Gd(`, `3Gd(`, `3Gy(P`): do not copy nvi's underflow. Today's nvi-bug review suggests matching nvi's mid-file buffer result (with a correct cut buffer) -- the two disagree, so ask first. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #36 ("nvi's own arcane m_start.cno" quirk, not matched).
+- Fixed (2026-12-07): ) as an operator target follows nvi's v_sentencef range rule: from column 0, a ) that ends on a line boundary or in column 0 is linewise, and an end in column 0 moves to the line before; from another column the range is exclusive and keeps the line break. So `$d)` joins across the empty line, `d3)` over the blank line deletes line 1 only, and `d)` on `["abc. def","x"]` deletes line 1 (the end of file falls in column 0 there, and vi.ref says to stop at the line before). Not copied (nvi bugs): an end of file in mid-line moving back a line (`d3)` to EOF; `d)` on `["abc. def","xy"]` keeps "xy" in nvi, govi deletes both lines), the last line lost by `ld)` at EOF, and the whole end line in the cut buffer. Backward d( / y( unchanged ([KEEP - ASK FIRST]). Test: engine/viops_test.go TestOpSentenceForward.
 - Found by: motion "( and ) as operator targets / beginning-of-file quirk"; normedit Coverage (sentence-motion operator cases)
 
 <a id="D059"></a>
@@ -1601,7 +1605,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D068"></a>
 
-### D068 -- ' and ` with a count; the initial '' mark; d`` ranges
+### D068 -- ' and ` with a count; the initial '' mark; d`` ranges [FIXED]
 - Kind: behavioral
 - Operation(s): `'` `` ` `` `''` ``` `` ```
 - Fixture: `f1`
@@ -1611,6 +1615,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Note (2026-12-07, D069 fix): the d`` extra line is fixed. `5G3G$d``` now differs only in the cursor: nvi (2,24) keeps the `$` column, govi (2,0).
 - Note (2026-12-07): the `y'a` cursor matched already; its sticky-column case `j6lma4jy'a` was wrong and is fixed with [D005](#D005).
+- Fixed (2026-12-07): a loaded non-empty file gets the previous-context mark at the cursor (nvi file_cinit), also after a -c / + command, :e, :n, :e # and in a new split screen, so `d''` right after startup deletes line 1. The counted ' / ` cases, d`` and the y'a cursor already matched. Test: engine/viops_test.go TestInitialPrevContextMark.
 - Found by: motion "' and ` with count, and initial '' mark"
 
 <a id="D069"></a>
@@ -3860,7 +3865,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D228"></a>
 
-### D228 -- ^A as an operator motion (d^A, y^A, c^A)
+### D228 -- ^A as an operator motion (d^A, y^A, c^A) [FIXED]
 - Kind: behavioral
 - Operation(s): `d^A` `y^A` `c^A`
 - Fixture: `["foo bar", "xx foo baz"]`
@@ -3870,6 +3875,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: NVI_CORRECTNESS_REVIEW #8-#11 (^A); no status given for the operator form.
 - Notes: [D189](#D189) says plain-word `^A` "after d" matches; it does not.
+- Fixed (2026-12-07): ^A after an operator is its motion: an exclusive search for the word at the cursor (blanks under the cursor skipped first). Test: engine/viops_test.go TestOpCtrlAMotion.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #8-#11
 
 <a id="D229"></a>
@@ -4009,7 +4015,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D238"></a>
 
-### D238 -- ` to a mark whose column no longer exists
+### D238 -- ` to a mark whose column no longer exists [FIXED]
 - Kind: behavioral
 - Operation(s): `` ` `` motion and operator target
 - Fixture: `["alpha beta gamma", ...]` ; `["  hello world", "b"]`
@@ -4019,6 +4025,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (each of the 5 variants)
 - Earlier status: parity-gaps-report #16 "intra-line column fixup (partial)".
 - Notes: nvi vi/v_mark.c: "Historically, BQMARKS for character positions that no longer existed acted as FQMARKS". Edits before a mark on the same line match (neither editor fixes the column up). [D068](#D068), [D069](#D069), [D031](#D031) are other mark cases.
+- Fixed (2026-12-07): a ` mark whose column is past its line's end acts as ' (first nonblank; linewise for an operator), as in nvi's v_mark.c. Test: engine/viops_test.go TestBackquoteMarkPastLineEnd.
 - Found by: parity: parity-gaps-report #16
 
 <a id="D239"></a>
@@ -4269,6 +4276,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: goterm probe (counts fix agent), present before and after the fixes
 - Note (2026-12-07): the fix agents for D002 and D059 saw a related nvi quirk: a change that spans lines and ends on a line's last character puts the text one column early and leaves a blank at the end (`["ab","cd ef"]` `lc3wX` gives `"X "`; `w2CX` gives `"abcX "`), and `lc}X<Esc>` on `["a b","c d","","e f","g h"]` gives `"X"` in nvi and `"aX"` in govi while `ld}` matches. The D002 agent judged it an nvi bug (also seen with `ce` and `2C`); not nvi-bug reviewed.
 - Note (2026-12-07, D001 fix): the multi-line change quirk above is an nvi bug: v_change sets the cursor column to the line length to append, but the delete repaints and vs_line clamps the column to length - 1 ("the cursor position may have fallen off"), so the text goes in one column early. govi gives the intended result (`w2CZ` gives "abc Z").
+- Not fixed (2026-12-07), nvi bug per the fix agent: nvi's result is "abcX " (the blank stays, after the X), not "abcX" as recorded above. v_change deletes the range and sets TXT_APPENDEOL, but the repaint in vi/vs_line.c:198 (written for edits made in another screen) clamps sp->cno to len - 1 before v_txt reads it, so the text goes in one column early. The same shows on `$c)X` and `wwc)X`. govi gives the intended "abc X". Proposed for the nvi-bug table: keep govi.
 - Found by: counts fix agent
 
 <a id="D254"></a>
@@ -4397,7 +4405,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D264"></a>
 
-### D264 -- cw in an empty buffer
+### D264 -- cw in an empty buffer [FIXED]
 - Kind: behavioral
 - Operation(s): `cw`
 - Fixture: an empty file
@@ -4405,6 +4413,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: inserts nothing.
 - govi: inserts `"X"`.
 - Reproduced: D002/D003 fix agent (unchanged by that fix)
+- Fixed (2026-12-07): the word motions fail in an empty file (nvi cs_init, "Empty file"), so cw / cb / ce / dw do nothing; C and cc still insert. Test: engine/viops_test.go TestEmptyBufferWordMotion.
 - Found by: D002/D003 fix agent
 
 <a id="D265"></a>
@@ -4448,7 +4457,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D268"></a>
 
-### D268 -- d/re/+0 with the match on the cursor's own line does nothing
+### D268 -- d/re/+0 with the match on the cursor's own line does nothing [FIXED]
 - Kind: behavioral
 - Operation(s): `d/re/+0` (linewise search offset)
 - Fixture: `["aa bb aa bb aa bb aa","second","third"]`
@@ -4456,11 +4465,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: deletes the line.
 - govi: nothing happens (probably the "wrapped to the original position" check firing on a linewise offset target).
 - Reproduced: dot fix agent (goterm)
+- Fixed (2026-12-07): the wrapped-to-the-start check of an operator search with a line offset compares the offset line at the match's column, as nvi's v_correct does. Test: engine/viops_test.go TestSearchOffsetSameLine.
 - Found by: dot fix agent
 
 <a id="D269"></a>
 
-### D269 -- 3d$ from an empty line
+### D269 -- 3d$ from an empty line [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]d$`, `[count]D`
 - Fixture: `["", "a", "b", "c"]`
@@ -4468,11 +4478,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: deletes the three lines from the empty one on.
 - govi: deletes the next two and leaves the empty line. Also affects `D3.` from column 0 of an emptied line.
 - Reproduced: dot fix agent (goterm)
+- Fixed (2026-12-07): a counted $ motion starting at or before the first nonblank is linewise (nvi v_dollar), and $ as a motion fails on an empty line except for c, so D on an empty line fails (a bell) and does not set dot. Test: engine/viops_test.go TestOpDollarCount.
 - Found by: dot fix agent
 
 <a id="D270"></a>
 
-### D270 -- An operator with ` to a mark at the cursor
+### D270 -- An operator with ` to a mark at the cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `` >`a ``, `` d`a `` with the mark under the cursor
 - Fixture: `["a b","  c d","e f"]`
@@ -4480,6 +4491,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the command fails (v_nomove) and the text is unchanged.
 - govi: shifts the line.
 - Reproduced: exclusive-motion fix agent (goterm)
+- Fixed (2026-12-07): an operator with ` to the cursor's own position fails (nvi v_nomove). Test: engine/viops_test.go TestOpMarkAtCursor.
 - Found by: D001/D069/D213/D062 fix agent
 
 <a id="D271"></a>
@@ -4654,6 +4666,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: maps fix agent (goterm)
 - Notes: was a "not probed" note under [D277](#D277). Not nvi-bug reviewed.
 - Found by: D160/D164/D254/D277/D280/D161 fix agent
+
+<a id="D284"></a>
+
+### D284 -- A register named after an operator is accepted
+- Kind: behavioral
+- Operation(s): `d"a<motion>` (a buffer name between the operator and its motion)
+- Fixture: `["abc def","ghi"]`
+- Keys: `"d\"aw\"aP"`
+- nvi: fails with "Buffers should be specified before the command"; the rest of the keys are typed as commands, giving `aw"aPbc def`.
+- govi: takes the register and deletes the word into it: `dPef`.
+- Reproduced: vi-operator fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D058/D253/D264/D268/D269/D270/D228/D029/D238/D068 fix agent
 
 ## Excluded / not counted
 
