@@ -84,7 +84,8 @@ func TestSetShowsOnlyChanged(t *testing.T) {
 	e.Resize(23, 80)
 	e.exExecute("set ai number sw=4")
 	drive(e, ":set\r")
-	joined := strings.Join(e.scr.pendingOutput, "\n")
+	// One line of output goes to the message line (nvi vs_msg).
+	joined := strings.Join(e.scr.pendingOutput, "\n") + e.scr.msg
 	if !strings.Contains(joined, "autoindent") || !strings.Contains(joined, "number") || !strings.Contains(joined, "shiftwidth=4") {
 		t.Errorf(":set (changed only) = %q", joined)
 	}

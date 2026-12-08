@@ -458,7 +458,7 @@ func (s *screen) dlLookup(lno int64) *dlEntry {
 			// old content exactly; if the line merely grew at its end
 			// (insert-mode typing), extend ent instead of rebuilding it.
 			if cur := s.lineView(lno); extendsLine(cur, ent.dl.Text) {
-				extendEntry(ent, cur, tab, list)
+				extendEntry(ent, cur, tab, list, s.printSet())
 				return ent
 			}
 			delete(s.dlCache, lno)
@@ -469,7 +469,7 @@ func (s *screen) dlLookup(lno int64) *dlEntry {
 	}
 	// The line is the store's immutable slice: makeDisplayLine keeps it as
 	// Text, and neither the memo nor any frontend writes to Text.
-	dl := makeDisplayLine(s.lineView(lno), tab, list)
+	dl := makeDisplayLineP(s.lineView(lno), tab, list, s.printSet())
 	ent := &dlEntry{dl: dl, widths: dl.Widths, width: DisplayLineWidth(dl)}
 	ent.dl.Widths = clipWidths(ent.widths)
 	s.dlCache[lno] = ent
@@ -494,14 +494,14 @@ func extendsLine(cur, old []rune) bool {
 // capacity has never been handed out (dl.Widths is always clipped) and the
 // memo is the only holder of the full slice, so the write cannot disturb a
 // DisplayLine returned earlier.
-func extendEntry(ent *dlEntry, cur []rune, tab int, list bool) {
+func extendEntry(ent *dlEntry, cur []rune, tab int, list bool, ps *PrintSet) {
 	col := ent.width
 	if list {
 		col-- // the trailing $ is not part of the text
 	}
 	w := ent.widths
 	for _, r := range cur[len(ent.dl.Text):] {
-		rw := runeWidth(r, col, tab, list)
+		rw := runeWidthP(r, col, tab, list, ps)
 		w = append(w, int8(rw))
 		col += rw
 	}
@@ -516,6 +516,16 @@ func extendEntry(ent *dlEntry, cur []rune, tab int, list bool) {
 }
 
 func clipWidths(w []int8) []int8 { return w[:len(w):len(w)] }
+
+// printSet returns the noprint and octal options for the display, or nil when
+// noprint is empty (the usual case).
+func (s *screen) printSet() *PrintSet {
+	np := s.opts.Str("noprint")
+	if np == "" {
+		return nil
+	}
+	return &PrintSet{NoPrint: []rune(np), Octal: s.opts.Bool("octal")}
+}
 
 // dlSync makes dlCache describe the current buffer, log, and options, and
 // reports whether it may still hold entries (false after a full reset). It
@@ -589,9 +599,10 @@ func (s *screen) displayColOf(lno int64, col int) int {
 	runes := s.lineView(lno)
 	list := s.opts.Bool("list")
 	tab := s.opts.Int("tabstop")
+	ps := s.printSet()
 	c := 0
 	for i := 0; i < col && i < len(runes); i++ {
-		c += runeWidth(runes[i], c, tab, list)
+		c += runeWidthP(runes[i], c, tab, list, ps)
 	}
 	return c
 }
@@ -608,9 +619,10 @@ func (s *screen) colAtDisplay(lno int64, dcol int) int {
 	runes := s.lineView(lno)
 	list := s.opts.Bool("list")
 	tab := s.opts.Int("tabstop")
+	ps := s.printSet()
 	c := 0
 	for i, r := range runes {
-		w := runeWidth(r, c, tab, list)
+		w := runeWidthP(r, c, tab, list, ps)
 		if c+w > dcol {
 			return i
 		}
@@ -743,14 +755,14 @@ func (s *screen) nnbFrom(lno int64, off int) int {
 // the new text-row count; an explicitly set smaller value survives.
 func (s *screen) applyWindowOption() {
 	if w := s.opts.Int("window"); !s.winUserSet || w <= 0 || w > s.rows {
-		s.opts.i["window"] = s.rows
+		s.opts.setGeomDefault("window", s.rows)
 		s.winUserSet = false
 	}
 	s.mapRows = s.windowVal()
 	s.minMapRows = s.mapRows
 	// nvi f_lines: a geometry change also re-derives the related scroll
 	// value (displayed by :set all; vi's ^D/^U use defscroll, not this).
-	s.opts.i["scroll"] = s.windowVal() / 2
+	s.opts.setGeomDefault("scroll", s.windowVal()/2)
 }
 
 // windowVal is the effective window option value (nvi O_WINDOW after

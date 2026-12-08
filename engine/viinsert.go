@@ -132,6 +132,9 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 			// rendered in caret notation (nvi vi/v_txt.c: a control with no insert
 			// binding lands in the buffer), instead of being discarded.
 			if r, ok := ctrlRune(ev); ok && r != 0 {
+				if m.beautifyDrops(e, r) {
+					return
+				}
 				m.insertRune(e, r)
 				m.insertText = append(m.insertText, r)
 			}
@@ -171,6 +174,9 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		}
 		// Arm the ^^D / 0^D forms: a '^' or '0' typed within the autoindent makes
 		// the next key, if ^D, erase all the indent (nvi K_CARAT / K_ZERO).
+		if m.beautifyDrops(e, ev.Rune) {
+			return
+		}
 		if (ev.Rune == '^' || ev.Rune == '0') && e.scr.opts.Bool("autoindent") &&
 			e.scr.cursor.Col <= m.aiCount {
 			m.aiCarat = ev.Rune
@@ -179,6 +185,18 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		m.insertText = append(m.insertText, ev.Rune)
 		m.maybeWrapMargin(e)
 	}
+}
+
+// beautifyDrops reports whether the beautify option drops the unquoted
+// character r: a control character other than <tab> and <ff> is not
+// inserted, and rings the bell, or with verbose shows a message (nvi v_txt.c
+// ins_ch, "Illegal character; quote to enter", M_BERR).
+func (m *vimode) beautifyDrops(e *Engine, r rune) bool {
+	if !e.scr.opts.Bool("beautify") || r == '\t' || r == '\f' || (r >= 0x20 && r != 0x7f) {
+		return false
+	}
+	m.eraseBell(e, "Illegal character; quote to enter")
+	return true
 }
 
 // maybeWrapMargin implements automatic line breaking during insert: once the
@@ -201,7 +219,7 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 	}
 	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
-	dl := makeDisplayLine(line, s.opts.Int("tabstop"), s.opts.Bool("list"))
+	dl := makeDisplayLineP(line, s.opts.Int("tabstop"), s.opts.Bool("list"), s.printSet())
 	if DisplayColumn(dl, col) <= breakCol {
 		return
 	}
@@ -323,8 +341,8 @@ func (m *vimode) plainKeyRun(e *Engine, evs []KeyEvent) int {
 	n := 0
 	for _, ev := range evs {
 		r := ev.Rune
-		if ev.Key != KeyNone || ev.Mods&ModCtrl != 0 || r == 0 ||
-			r == '\r' || r == '\n' || r == 0x7f || r == '\b' || showmatch && isShowmatchRune(r) {
+		if ev.Key != KeyNone || ev.Mods&ModCtrl != 0 || r < 0x20 && r != '\t' ||
+			r == 0x7f || showmatch && isShowmatchRune(r) {
 			break
 		}
 		n++

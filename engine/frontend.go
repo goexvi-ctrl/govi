@@ -79,6 +79,9 @@ type DisplayLine struct {
 	Widths []int8
 	Spans  []Span
 	List   bool // :set list; a trailing $ is shown after Text
+	// Print is the noprint option's characters, drawn in \xNN form; nil
+	// when noprint is empty.
+	Print *PrintSet
 }
 
 // View is the read-only semantic document model the frontend renders. All

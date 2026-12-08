@@ -224,7 +224,7 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		if silent {
 			return e.exOut, err
 		}
-		e.exOut = append(e.exOut, err.Error())
+		e.exOut = append(e.exOut, strings.Split(err.Error(), "\n")...)
 	} else if e.scr.msg != "" {
 		if !silent {
 			e.exOut = append(e.exOut, e.scr.msg)
@@ -554,9 +554,10 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 		return err
 	}
 	useList := list || e.scr.opts.Bool("list")
+	ps := e.scr.printSet()
 	var out []string
 	for ln := l1; ln <= l2; ln++ {
-		runes := e.scr.lineRunes(ln)
+		runes := ps.expand(e.scr.lineRunes(ln))
 		var text string
 		if useList {
 			text = FormatListLine(runes)

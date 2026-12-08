@@ -380,15 +380,18 @@ func TestMkexrc(t *testing.T) {
 		t.Errorf("x.rc mode %v", fi.Mode())
 	}
 
-	// The file runs as a startup file. (Not yet in full: govi's :set does not
-	// take nvi's backslash-blank in "set paragraphs=IPLPPPQPP\ LIpplpipbp",
-	// D137; so only the lines before it are checked here.)
+	// The whole file runs as a startup file: :set takes the backslash-blank
+	// in "set paragraphs=IPLPPPQPP\ LIpplpipbp" (D137), and "set nosecure",
+	// which nvi writes and then refuses, is left out.
+	if strings.Contains(got, "nosecure") {
+		t.Errorf("x.rc has \"set nosecure\", which :set refuses")
+	}
 	f := New(&captureFrontend{}, Options{})
-	f.runStartupScript("x.rc", got[:strings.Index(got, "set paragraphs=")])
+	f.runStartupScript("x.rc", got)
 	if out := f.TakeStartupOutput(); len(out) != 0 {
 		t.Fatalf("sourcing the written file failed: %q", out)
 	}
-	if !f.scr.opts.Bool("autoindent") || f.scr.maps.abbrev["teh"] != "the" || f.scr.maps.insert["qq"] != "foo bar" {
+	if !f.scr.opts.Bool("autoindent") || f.scr.opts.Int("tabstop") != 4 || f.scr.maps.abbrev["teh"] != "the" || f.scr.maps.insert["qq"] != "foo bar" {
 		t.Fatal("written settings did not round-trip")
 	}
 

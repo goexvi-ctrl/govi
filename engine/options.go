@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"sort"
 	"strconv"
@@ -60,7 +61,6 @@ const (
 
 type optDef struct {
 	name   string
-	abbr   string // short form, or ""
 	typ    optType
 	dB     bool
 	dN     int
@@ -74,30 +74,30 @@ type optDef struct {
 // "no" in nvi's :set all is default-on (dB true).
 var optDefs = []optDef{
 	{name: "altwerase", typ: optBool},
-	{name: "autoindent", abbr: "ai", typ: optBool},
-	{name: "autoprint", abbr: "ap", typ: optBool, dB: true},
-	{name: "autowrite", abbr: "aw", typ: optBool},
+	{name: "autoindent", typ: optBool},
+	{name: "autoprint", typ: optBool, dB: true},
+	{name: "autowrite", typ: optBool},
 	{name: "backup", typ: optStr},
-	{name: "beautify", abbr: "bf", typ: optBool},
+	{name: "beautify", typ: optBool},
 	{name: "cdpath", typ: optStr},
 	{name: "cedit", typ: optStr},
-	{name: "columns", abbr: "co", typ: optNum, dN: 80},
+	{name: "columns", typ: optNum, dN: 80},
 	{name: "comment", typ: optBool},
-	{name: "directory", abbr: "dir", typ: optStr, dS: "/tmp"},
-	{name: "edcompatible", abbr: "ed", typ: optBool},
-	{name: "errorbells", abbr: "eb", typ: optBool},
+	{name: "directory", typ: optStr, dS: "/tmp"},
+	{name: "edcompatible", typ: optBool},
+	{name: "errorbells", typ: optBool},
 	{name: "escapetime", typ: optNum, dN: 1},
 	{name: "exrc", typ: optBool},
 	{name: "extended", typ: optBool},
 	{name: "filec", typ: optStr, dS: "\t"},
-	{name: "fileencoding", abbr: "fe", typ: optStr, dS: localeCodeset()},
+	{name: "fileencoding", typ: optStr, dS: localeCodeset()},
 	{name: "flash", typ: optBool, dB: true},
-	{name: "foreground", abbr: "fg", typ: optStr},
-	{name: "background", abbr: "bg", typ: optStr},
-	{name: "hardtabs", abbr: "ht", typ: optNum},
+	{name: "foreground", typ: optStr},
+	{name: "background", typ: optStr},
+	{name: "hardtabs", typ: optNum},
 	{name: "iclower", typ: optBool},
-	{name: "ignorecase", abbr: "ic", typ: optBool},
-	{name: "inputencoding", abbr: "ie", typ: optStr, dS: localeCodeset()},
+	{name: "ignorecase", typ: optBool},
+	{name: "inputencoding", typ: optStr, dS: localeCodeset()},
 	{name: "keytime", typ: optNum, dN: 6},
 	{name: "leftright", typ: optBool},
 	{name: "lines", typ: optNum, dN: 24},
@@ -108,43 +108,46 @@ var optDefs = []optDef{
 	{name: "matchtime", typ: optNum, dN: 7},
 	{name: "mesg", typ: optBool, dB: true},
 	{name: "msgcat", typ: optStr, dS: "./"},
-	{name: "number", abbr: "nu", typ: optBool},
+	// noprint holds characters always displayed in \xNN form (nvi O_NOPRINT,
+	// common/key.c v_key_name); print the reverse.
+	{name: "noprint", typ: optStr},
+	{name: "number", typ: optBool},
 	{name: "octal", typ: optBool},
 	{name: "open", typ: optBool, dB: true},
-	{name: "optimize", abbr: "opt", typ: optBool, dB: true},
-	{name: "paragraphs", abbr: "para", typ: optStr, dS: "IPLPPPQPP LIpplpipbp"},
+	{name: "optimize", typ: optBool, dB: true},
+	{name: "paragraphs", typ: optStr, dS: "IPLPPPQPP LIpplpipbp"},
 	{name: "path", typ: optStr},
 	{name: "print", typ: optStr},
 	{name: "prompt", typ: optBool, dB: true},
-	{name: "readonly", abbr: "ro", typ: optBool},
+	{name: "readonly", typ: optBool},
 	{name: "recdir", typ: optStr, dS: defaultRecdir()},
 	{name: "refresh", typ: optStr, dS: "20ms"}, // govi/tcell: min interval between screen updates during fast input; 0 = no limit
-	{name: "redraw", abbr: "re", typ: optBool},
+	{name: "redraw", typ: optBool},
 	{name: "remap", typ: optBool, dB: true},
 	{name: "report", typ: optNum, dN: 5},
 	{name: "ruler", typ: optBool},
-	{name: "scroll", abbr: "scr", typ: optNum},
+	{name: "scroll", typ: optNum},
 	{name: "searchincr", typ: optBool},
 	{name: "secure", typ: optBool, noUnset: true},
-	{name: "sections", abbr: "sect", typ: optStr, dS: "NHSHH HUnhsh"},
+	{name: "sections", typ: optStr, dS: "NHSHH HUnhsh"},
 	// mode (GoVi GUI only) is the selection mode: whether a mouse selection
 	// captures typed/pasted input — terminal (copy-only), gui (always replaces),
 	// or contextual (replaces only while in insert mode). Inert in terminal govi.
 	{name: "mode", typ: optStr, dS: "contextual"},
-	{name: "shell", abbr: "sh", typ: optStr, dS: "/bin/sh"},
+	{name: "shell", typ: optStr, dS: "/bin/sh"},
 	{name: "shellmeta", typ: optStr, dS: "~{[*?$`'\"\\"},
-	{name: "shiftwidth", abbr: "sw", typ: optNum, dN: 8, noZero: true},
-	{name: "showmatch", abbr: "sm", typ: optBool},
-	{name: "showmode", abbr: "smd", typ: optBool},
-	{name: "sidescroll", typ: optNum, dN: 16},
-	{name: "slowopen", abbr: "slow", typ: optBool},
+	{name: "shiftwidth", typ: optNum, dN: 8, noZero: true},
+	{name: "showmatch", typ: optBool},
+	{name: "showmode", typ: optBool},
+	{name: "sidescroll", typ: optNum, dN: 16, noZero: true},
+	{name: "slowopen", typ: optBool},
 	{name: "sourceany", typ: optBool},
-	{name: "tabstop", abbr: "ts", typ: optNum, dN: 8, noZero: true},
-	{name: "taglength", abbr: "tl", typ: optNum},
+	{name: "tabstop", typ: optNum, dN: 8, noZero: true},
+	{name: "taglength", typ: optNum},
 	{name: "tags", typ: optStr, dS: "tags"},
 	{name: "term", typ: optStr},
 	{name: "terse", typ: optBool},
-	{name: "tildeop", abbr: "to", typ: optBool},
+	{name: "tildeop", typ: optBool},
 	{name: "timeout", typ: optBool, dB: true},
 	// tooltip* (GoVi GUI only) configure word tooltips in GoVi.app: tooltip is
 	// the mode (off, hover, manual), tooltipdelay the hover delay in
@@ -159,23 +162,36 @@ var optDefs = []optDef{
 	{name: "warn", typ: optBool, dB: true},
 	// Static default mirrors nvi (default lines - 1); Resize re-derives it
 	// from the real geometry (applyWindowOption).
-	{name: "window", abbr: "w", typ: optNum, dN: 23},
+	{name: "window", typ: optNum, dN: 23},
 	{name: "windowname", typ: optBool},
-	{name: "wraplen", abbr: "wl", typ: optNum},
-	{name: "wrapmargin", abbr: "wm", typ: optNum},
-	{name: "wrapscan", abbr: "ws", typ: optBool, dB: true},
-	{name: "writeany", abbr: "wa", typ: optBool},
+	{name: "wraplen", typ: optNum},
+	{name: "wrapmargin", typ: optNum},
+	{name: "wrapscan", typ: optBool, dB: true},
+	{name: "writeany", typ: optBool},
 }
 
-// optByName resolves a name or abbreviation to its definition.
+// optAbbrevs is nvi's abbreviation list (common/options.c abbrev[]), plus
+// govi's fg / bg. An abbreviation is looked up before the full names, so "to"
+// is timeout although "to" is also a prefix of tildeop.
+var optAbbrevs = map[string]string{
+	"ai": "autoindent", "ap": "autoprint", "aw": "autowrite", "bf": "beautify",
+	"co": "columns", "dir": "directory", "eb": "errorbells", "ed": "edcompatible",
+	"ex": "exrc", "fe": "fileencoding", "ht": "hardtabs", "ic": "ignorecase",
+	"ie": "inputencoding", "li": "lines", "nu": "number", "opt": "optimize",
+	"para": "paragraphs", "re": "redraw", "ro": "readonly", "scr": "scroll",
+	"sect": "sections", "sh": "shell", "slow": "slowopen", "sm": "showmatch",
+	"smd": "showmode", "sw": "shiftwidth", "tag": "tags", "tl": "taglength",
+	"to": "timeout", "ts": "tabstop", "tty": "term", "ttytype": "term",
+	"w": "window", "wa": "writeany", "wi": "window", "wl": "wraplen",
+	"wm": "wrapmargin", "ws": "wrapscan",
+	"fg": "foreground", "bg": "background",
+}
+
+// optByName resolves a full option name to its definition.
 var optByName = func() map[string]*optDef {
-	m := make(map[string]*optDef, len(optDefs)*2)
+	m := make(map[string]*optDef, len(optDefs))
 	for i := range optDefs {
-		d := &optDefs[i]
-		m[d.name] = d
-		if d.abbr != "" {
-			m[d.abbr] = d
-		}
+		m[optDefs[i].name] = &optDefs[i]
 	}
 	return m
 }()
@@ -185,10 +201,23 @@ type options struct {
 	b map[string]bool
 	i map[string]int
 	s map[string]string
+	// di and ds are the defaults taken from the environment and the screen
+	// size, in place of the table's (nvi opts_init stores them as the
+	// defaults, so :set does not list them as changed).
+	di map[string]int
+	ds map[string]string
+}
+
+// setGeomDefault sets a numeric option derived from the screen size, and
+// makes it the default too.
+func (o options) setGeomDefault(name string, v int) {
+	o.i[name] = v
+	o.di[name] = v
 }
 
 func defaultOptions() options {
-	o := options{b: map[string]bool{}, i: map[string]int{}, s: map[string]string{}}
+	o := options{b: map[string]bool{}, i: map[string]int{}, s: map[string]string{},
+		di: map[string]int{}, ds: map[string]string{}}
 	for i := range optDefs {
 		d := &optDefs[i]
 		switch d.typ {
@@ -201,8 +230,9 @@ func defaultOptions() options {
 		}
 	}
 	// Environment-derived defaults, like nvi.
+	// directory is $TMPDIR as it is, else /tmp (nvi opts_init).
 	if dir := os.Getenv("TMPDIR"); dir != "" {
-		o.s["directory"] = strings.TrimRight(dir, "/")
+		o.s["directory"] = dir
 	}
 	if sh := os.Getenv("SHELL"); sh != "" {
 		o.s["shell"] = sh
@@ -215,6 +245,9 @@ func defaultOptions() options {
 	} else {
 		o.s["cdpath"] = ":"
 	}
+	for _, name := range []string{"directory", "shell", "term", "cdpath"} {
+		o.ds[name] = o.s[name]
+	}
 	return o
 }
 
@@ -223,9 +256,17 @@ func defaultOptions() options {
 // diverge, while registers and maps stay shared.
 func (o options) clone() options {
 	n := options{
-		b: make(map[string]bool, len(o.b)),
-		i: make(map[string]int, len(o.i)),
-		s: make(map[string]string, len(o.s)),
+		b:  make(map[string]bool, len(o.b)),
+		i:  make(map[string]int, len(o.i)),
+		s:  make(map[string]string, len(o.s)),
+		di: make(map[string]int, len(o.di)),
+		ds: make(map[string]string, len(o.ds)),
+	}
+	for k, v := range o.di {
+		n.di[k] = v
+	}
+	for k, v := range o.ds {
+		n.ds[k] = v
 	}
 	for k, v := range o.b {
 		n.b[k] = v
@@ -244,171 +285,316 @@ func (o options) Bool(name string) bool  { return o.b[name] }
 func (o options) Int(name string) int    { return o.i[name] }
 func (o options) Str(name string) string { return o.s[name] }
 
-// exSet implements :set.
-func (e *Engine) exSet(c *exCmd) error {
-	arg := strings.TrimSpace(c.arg)
-	if arg == "" {
-		e.showOptions(false)
-		return nil
-	}
-	if arg == "all" {
-		e.showOptions(true)
-		return nil
-	}
-	// nvi common/options.c opts_set: an error in one argument does not stop
-	// the others; :set still fails (so the rest of a | chain is dropped).
-	var first error
-	for _, tok := range strings.Fields(arg) {
-		if err := e.setOne(tok); err != nil && first == nil {
-			first = err
+// setUsage is nvi's usage line for :set (ex/ex_cmd.c C_SET).
+const setUsage = "Usage: se[t] [option[=[value]]...] [nooption ...] [option? ...] [all]"
+
+// setArgs splits a :set argument into words the way nvi does: ex/ex.c turns
+// every backslash of a set command into the literal-next character, and
+// ex/ex_argv.c argv_exp3 splits on blanks, an escape character quoting the
+// character after it and itself being dropped. So "tags=a\ b" is one word,
+// "a b", and "\\" is one backslash. An escape at the very end is dropped.
+func setArgs(arg string) []string {
+	var args []string
+	var b strings.Builder
+	in := false
+	rs := []rune(arg)
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case r == '\\' || r == 0x16:
+			in = true
+			if i+1 < len(rs) {
+				i++
+				b.WriteRune(rs[i])
+			}
+		case r == ' ' || r == '\t':
+			if in {
+				args = append(args, b.String())
+				b.Reset()
+				in = false
+			}
+		default:
+			in = true
+			b.WriteRune(r)
 		}
 	}
-	return first
+	if in {
+		args = append(args, b.String())
+	}
+	return args
 }
 
-// resolveOpt finds an option by abbreviation, full name, or unique prefix
-// (nvi opts_search): e.g. "tabs" resolves to tabstop.
-func resolveOpt(name string) (*optDef, error) {
+// setErrors is the list of messages one :set reports: nvi common/options.c
+// opts_set reports an error for each bad argument and goes on with the rest.
+// Error() joins them with newlines; runColon and the ex hosts show each as a
+// message of its own.
+type setErrors []string
+
+func (s setErrors) Error() string { return strings.Join(s, "\n") }
+
+// exSet implements :set (nvi ex/ex_set.c, common/options.c opts_set).
+func (e *Engine) exSet(c *exCmd) error {
+	// :set takes no address (nvi ex_cmd.c: C_SET has no E_ADDR flag).
+	if c.addrCount > 0 {
+		return fmt.Errorf("%s", setUsage)
+	}
+	args := setArgs(c.arg)
+	if len(args) == 0 {
+		e.showOptions(optsChanged, nil)
+		return nil
+	}
+	return e.optsSet(args)
+}
+
+// optsSearch is nvi's opts_search: an abbreviation, then a full name, then a
+// name that is the prefix of one and only one option. An ambiguous prefix
+// finds nothing.
+func optsSearch(name string) *optDef {
+	if full, ok := optAbbrevs[name]; ok {
+		return optByName[full]
+	}
 	if d, ok := optByName[name]; ok {
-		return d, nil
+		return d
+	}
+	if name == "" {
+		return nil
 	}
 	var found *optDef
 	for i := range optDefs {
-		d := &optDefs[i]
-		if strings.HasPrefix(d.name, name) {
+		if strings.HasPrefix(optDefs[i].name, name) {
 			if found != nil {
-				return nil, fmt.Errorf("set: %s: ambiguous", name)
+				return nil
 			}
-			found = d
+			found = &optDefs[i]
 		}
 	}
-	if found == nil {
-		return nil, fmt.Errorf("set: no %s option: 'set all' gives all option values", name)
-	}
-	return found, nil
+	return found
 }
 
-// checkNoUnset refuses to turn off a noUnset option (secure). nvi
-// common/options.c opts_set checks OPT_NOUNSET before it looks at "=value" or
-// "?", and whether or not the option is on, so "nosecure", "nosecure?" and
-// "nosecure=1" all fail with message 291. govi also takes a "name!" toggle
-// (nvi does not; D137); toggling a set noUnset option off is refused too.
-func (e *Engine) checkNoUnset(tok string) error {
-	name, bang := tok, false
-	if i := strings.IndexAny(name, "=?"); i >= 0 {
-		name = name[:i]
-	} else if strings.HasSuffix(name, "!") {
-		name, bang = name[:len(name)-1], true
+// resolveOpt finds an option for the host-facing setters (SetStrOption).
+func resolveOpt(name string) (*optDef, error) {
+	if d := optsSearch(name); d != nil {
+		return d, nil
 	}
-	off := false
-	if _, err := resolveOpt(name); err != nil && strings.HasPrefix(name, "no") {
-		name, off = name[2:], true
-	}
-	d, err := resolveOpt(name)
-	if err != nil || !d.noUnset {
-		return nil
-	}
-	if off || (bang && e.scr.opts.Bool(d.name)) {
-		return fmt.Errorf("set: the %s option may not be turned off", name)
-	}
-	return nil
+	return nil, fmt.Errorf("set: no %s option: 'set all' gives all option values", name)
 }
 
-func (e *Engine) setOne(tok string) error {
+// optsSet sets, clears and queries options as nvi's opts_set does: each word
+// is "name", "noname", "name=value", "name?" (or "name" followed by a word
+// "?"), or "all". An error in one word does not stop the others, but the
+// command fails. The queried options are shown together at the end, in
+// option order.
+func (e *Engine) optsSet(args []string) error {
 	o := &e.scr.opts
-	if err := e.checkNoUnset(tok); err != nil {
-		return err
-	}
-
-	// name=value
-	if i := strings.IndexByte(tok, '='); i >= 0 {
-		name, val := tok[:i], tok[i+1:]
-		d, err := resolveOpt(name)
-		if err != nil {
-			return err
+	var errs setErrors
+	fail := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
+	disp := optsNone
+	selected := map[string]bool{}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		// The historic vi dumped the options for each "all" in the list.
+		if arg == "all" {
+			disp = optsAll
+			continue
+		}
+		name, val := arg, ""
+		equals, qmark := false, false
+		if j := strings.IndexAny(arg, "=?"); j >= 0 {
+			if j == 0 {
+				return fmt.Errorf("%s", setUsage)
+			}
+			name, val = arg[:j], arg[j+1:]
+			equals, qmark = arg[j] == '=', arg[j] == '?'
+		}
+		turnoff := false
+		d := optsSearch(name)
+		if d == nil && strings.HasPrefix(name, "no") {
+			turnoff = true
+			name = name[2:]
+			d = optsSearch(name)
+		}
+		if d == nil {
+			fail("set: no %s option: 'set all' gives all option values", name)
+			continue
+		}
+		// Historically, the question mark could be a separate argument.
+		if !equals && !qmark && i+1 < len(args) && args[i+1] == "?" {
+			i++
+			qmark = true
 		}
 		switch d.typ {
-		case optStr:
-			if d.name == "refresh" {
-				canon, err := canonRefresh(val)
-				if err != nil {
-					return err
-				}
-				val = canon
-			} else if d.name == "mode" {
-				canon, err := canonSelectionMode(val)
-				if err != nil {
-					return err
-				}
-				val = canon
-			} else if d.name == "tooltip" {
-				canon, err := canonTooltipMode(val)
-				if err != nil {
-					return err
-				}
-				val = canon
+		case optBool:
+			if d.noUnset && turnoff {
+				fail("set: the %s option may not be turned off", name)
+				continue
 			}
-			o.s[d.name] = val
+			if equals {
+				fail("set: [no]%s option doesn't take a value", name)
+				continue
+			}
+			if qmark {
+				if disp == optsNone {
+					disp = optsSelected
+				}
+				selected[d.name] = true
+				continue
+			}
+			// Nothing happens if the value is unchanged.
+			if o.b[d.name] == !turnoff {
+				continue
+			}
+			o.b[d.name] = !turnoff
 		case optNum:
-			n, err := strconv.Atoi(val)
-			if err != nil {
-				return fmt.Errorf("set: %s: illegal value %q", d.name, val)
+			if turnoff {
+				fail("set: %s option isn't a boolean", name)
+				continue
+			}
+			if qmark || !equals {
+				if disp == optsNone {
+					disp = optsSelected
+				}
+				selected[d.name] = true
+				continue
+			}
+			n, msg := parseOptNum(name, val)
+			if msg != "" {
+				fail("%s", msg)
+				continue
 			}
 			if d.noZero && n == 0 {
-				return fmt.Errorf("set: %s: may not be zero", d.name)
+				fail("set: the %s option may never be set to 0", name)
+				continue
+			}
+			if o.i[d.name] == n {
+				continue
+			}
+			if msg := checkOptNum(d.name, n); msg != "" {
+				fail("%s", msg)
+				continue
 			}
 			o.i[d.name] = n
-		default:
-			return fmt.Errorf("set: %s is not a settable-value option", d.name)
+		case optStr:
+			if turnoff {
+				fail("set: %s option isn't a boolean", name)
+				continue
+			}
+			if qmark || !equals {
+				if disp == optsNone {
+					disp = optsSelected
+				}
+				selected[d.name] = true
+				continue
+			}
+			canon, err := canonOptStr(d.name, val)
+			if err != nil {
+				fail("%s", err.Error())
+				continue
+			}
+			if o.s[d.name] == canon {
+				continue
+			}
+			o.s[d.name] = canon
 		}
 		e.afterOptSet(d)
+	}
+	var out []string
+	if disp != optsNone {
+		out = e.optsDump(disp, selected)
+	}
+	if len(errs) == 0 {
+		e.showLines(out)
 		return nil
 	}
+	// nvi shows the list right after the error messages; on the screen they
+	// go out together.
+	if e.scr.mode != ModeExText && !e.startup {
+		return append(errs, out...)
+	}
+	e.showLines(out)
+	return errs
+}
 
-	// name? (query)
-	if strings.HasSuffix(tok, "?") {
-		d, err := resolveOpt(tok[:len(tok)-1])
-		if err != nil {
-			return err
+// parseOptNum parses a numeric option value as nvi's opts_set does: it must
+// start with a digit, is read in base 10 as an unsigned number, and may not
+// have trailing garbage. The second result is the error message, if any.
+func parseOptNum(name, val string) (int, string) {
+	illegal := fmt.Sprintf("set: %s option: %s is an illegal number", name, val)
+	if val == "" || val[0] < '0' || val[0] > '9' {
+		return 0, illegal
+	}
+	end := 0
+	for end < len(val) && val[end] >= '0' && val[end] <= '9' {
+		end++
+	}
+	if rest := val[end:]; strings.TrimLeft(rest, " \t") != "" {
+		return 0, illegal
+	}
+	n, err := strconv.ParseUint(val[:end], 10, 64)
+	if err != nil || n > math.MaxInt {
+		return 0, fmt.Sprintf("set: %s option: %s: value overflow", name, val)
+	}
+	return int(n), ""
+}
+
+// checkOptNum is the value check nvi's option functions make before a
+// numeric option changes (common/options_f.c f_columns, f_lines).
+func checkOptNum(name string, n int) string {
+	switch name {
+	case "columns":
+		if n < 20 {
+			return "Screen columns too small, less than 20"
 		}
-		e.scr.msg, e.scr.msgKind = e.optDisplay(d), MsgInfo
-		return nil
+		if n > 500 {
+			return "Screen columns too large, greater than 500"
+		}
+	case "lines":
+		if n < 1 {
+			return "Screen lines too small, less than 1"
+		}
+		if n > 500 {
+			return "Screen lines too large, greater than 500"
+		}
 	}
+	return ""
+}
 
-	// name!  (toggle a boolean)
-	toggle := false
-	if strings.HasSuffix(tok, "!") {
-		toggle = true
-		tok = tok[:len(tok)-1]
+// canonOptStr checks a new string option value and returns the value to
+// store: nvi's f_paragraph / f_section, and govi's own refresh, mode and
+// tooltip values.
+func canonOptStr(name, val string) (string, error) {
+	switch name {
+	case "refresh":
+		return canonRefresh(val)
+	case "mode":
+		return canonSelectionMode(val)
+	case "tooltip":
+		return canonTooltipMode(val)
+	case "paragraphs":
+		if len(val)%2 != 0 {
+			return "", fmt.Errorf("The paragraph option must be in two character groups")
+		}
+	case "sections":
+		if len(val)%2 != 0 {
+			return "", fmt.Errorf("The section option must be in two character groups")
+		}
 	}
-
-	// noname  (clear a boolean)
-	val := true
-	name := tok
-	if _, err := resolveOpt(tok); err != nil && strings.HasPrefix(tok, "no") {
-		val = false
-		name = tok[2:]
-	}
-	d, err := resolveOpt(name)
-	if err != nil {
-		return err
-	}
-	if d.typ != optBool {
-		return fmt.Errorf("set: %s is not a boolean option", d.name)
-	}
-	if toggle {
-		o.b[d.name] = !o.b[d.name]
-	} else {
-		o.b[d.name] = val
-	}
-	e.afterOptSet(d)
-	return nil
+	return val, nil
 }
 
 // afterOptSet repaints when an option change affects display layout (nvi
 // f_reformat for tabstop).
 func (e *Engine) afterOptSet(d *optDef) {
 	switch d.name {
+	case "altwerase", "ttywerase":
+		// The two are exclusive: turning one on turns the other off (nvi
+		// common/options_f.c f_altwerase, f_ttywerase).
+		other := "ttywerase"
+		if d.name == "ttywerase" {
+			other = "altwerase"
+		}
+		if e.scr.opts.b[d.name] {
+			e.scr.opts.b[other] = false
+		}
 	case "secure":
 		// secure is global in nvi (OPT_GLOBAL, common/options.c opts_init):
 		// setting it in one screen sets it in every screen, displayed or
@@ -420,6 +606,11 @@ func (e *Engine) afterOptSet(d *optDef) {
 		for _, s := range e.bg {
 			s.opts.b["secure"] = v
 		}
+	case "noprint", "octal":
+		// The memoized display lines were built with the old names (nvi
+		// f_print: v_key_ilookup, then reformat the screen).
+		clear(e.scr.dlCache)
+		e.fe.Render(e.curView(), ChangeSet{Full: true})
 	case "tabstop", "list", "number", "shiftwidth", "foreground", "background", "ruler", "showmode":
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
 	case "window":
@@ -492,8 +683,9 @@ func (e *Engine) SetStartupWindow(n int) {
 	e.scr.winUserSet = true
 }
 
-// optDisplay formats one option as nvi does: "name"/"noname" for booleans,
-// "name=value" for numerics and strings (strings quoted).
+// optDisplay formats one option as nvi's opts_print does: "name"/"noname"
+// for booleans, name=value for numbers, name="value" for strings (the value
+// as it is, unquoted).
 func (e *Engine) optDisplay(d *optDef) string {
 	o := &e.scr.opts
 	switch d.typ {
@@ -513,7 +705,7 @@ func (e *Engine) optDisplay(d *optDef) string {
 		} else if d.name == "tooltip" {
 			val = formatTooltipMode(val)
 		}
-		return fmt.Sprintf("%s=%q", d.name, val)
+		return fmt.Sprintf("%s=\"%s\"", d.name, val)
 	}
 }
 
@@ -524,82 +716,133 @@ func (e *Engine) isDefault(d *optDef) bool {
 	case optBool:
 		return o.b[d.name] == d.dB
 	case optNum:
+		if v, ok := o.di[d.name]; ok {
+			return o.i[d.name] == v
+		}
 		return o.i[d.name] == d.dN
 	default:
+		if v, ok := o.ds[d.name]; ok {
+			return o.s[d.name] == v
+		}
 		return o.s[d.name] == d.dS
 	}
 }
 
-// showOptions renders the option list (all, or only those changed from their
-// defaults) as a multi-column grid and shows it. Long values get their own
-// full-width line, matching nvi's :set output layout.
-func (e *Engine) showOptions(all bool) {
-	width := e.scr.cols
-	if width < 1 {
-		width = 80
+// optsDisp selects the options showOptions lists (nvi enum optdisp).
+type optsDisp int
+
+const (
+	optsNone     optsDisp = iota
+	optsChanged           // :set -- the options changed from their defaults
+	optsAll               // :set all
+	optsSelected          // :set name? ... -- the options queried
+)
+
+// showOptions shows the options optsDump lists.
+func (e *Engine) showOptions(which optsDisp, selected map[string]bool) {
+	e.showLines(e.optsDump(which, selected))
+}
+
+// showLines shows command output: a single line goes to the message line
+// (nvi vs_msg), more open the output overlay.
+func (e *Engine) showLines(out []string) {
+	switch {
+	case len(out) == 0:
+	case len(out) == 1:
+		e.printLine(out[0])
+	default:
+		e.showOutput(out)
+	}
+}
+
+// optsDump lists options as nvi's opts_dump does (common/options.c): the
+// options that fit in a column are listed column by column, in option order,
+// on STANDARD_TAB (6) boundaries; the rest follow one per line.
+func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
+	cols := e.scr.cols
+	if cols < 1 {
+		cols = 80
+	}
+	// Find a column width, testing from 10 columns down to 1 (the & ^5 is
+	// nvi's "& ~(STANDARD_TAB - 1)" with STANDARD_TAB 6).
+	const stdTab = 6
+	colwidth, numcols := 0, 0
+	for numcols = 10; numcols > 1; numcols-- {
+		colwidth = cols / numcols &^ (stdTab - 1)
+		if colwidth >= 10 {
+			colwidth = (colwidth + stdTab) &^ (stdTab - 1)
+			numcols = cols / colwidth
+			break
+		}
+		colwidth = 0
 	}
 
-	// Collect the options to show, sorted by option NAME. The "no" prefix on a
-	// disabled boolean is only a display modifier -- nvi sorts on the bare name,
-	// so "noruler" sorts as "ruler" (after "open"), not under "n".
 	type shown struct {
 		name string
 		disp string
+		fits bool
 	}
 	var opts []shown
-	longBool := 1
 	for i := range optDefs {
 		d := &optDefs[i]
-		if !all && e.isDefault(d) {
-			continue
+		switch which {
+		case optsChanged:
+			// term is always shown (nvi OPT_ADISP).
+			if d.name != "term" && e.isDefault(d) {
+				continue
+			}
+		case optsSelected:
+			if !selected[d.name] {
+				continue
+			}
 		}
 		disp := e.optDisplay(d)
-		opts = append(opts, shown{name: d.name, disp: disp})
-		if d.typ == optBool && len(disp) > longBool {
-			longBool = len(disp)
+		// nvi's length leaves out the '=' of a number.
+		curlen := len(disp)
+		if d.typ == optNum {
+			curlen--
 		}
+		opts = append(opts, shown{name: d.name, disp: disp, fits: curlen <= colwidth-2})
 	}
-	if len(opts) == 0 {
-		return
-	}
+	// The "no" of a boolean that is off does not count: options sort on
+	// their names.
 	sort.Slice(opts, func(i, j int) bool { return opts[i].name < opts[j].name })
 
-	colW := longBool + 2
 	var short, long []string
 	for _, o := range opts {
-		if len(o.disp) <= longBool {
+		if o.fits {
 			short = append(short, o.disp)
 		} else {
 			long = append(long, o.disp)
 		}
 	}
-
-	cols := width / colW
-	if cols < 1 {
-		cols = 1
-	}
-	rows := (len(short) + cols - 1) / cols
-
 	var out []string
-	for r := 0; r < rows; r++ {
-		var b strings.Builder
-		for c := 0; c < cols; c++ {
-			idx := c*rows + r
-			if idx >= len(short) {
-				continue
-			}
-			s := short[idx]
-			b.WriteString(s)
-			// Pad, except after the last column of the row.
-			if c < cols-1 && c*rows+rows+r < len(short)+rows {
-				for k := len(s); k < colW; k++ {
-					b.WriteByte(' ')
-				}
-			}
+	if n := len(short); n > 0 {
+		numrows := 1
+		if n > numcols {
+			numrows = (n + numcols - 1) / numcols
 		}
-		out = append(out, strings.TrimRight(b.String(), " "))
+		for row := 0; row < numrows; row++ {
+			var b strings.Builder
+			for base := row; ; {
+				s := short[base]
+				b.WriteString(s)
+				if base += numrows; base >= n {
+					break
+				}
+				b.WriteString(strings.Repeat(" ", colwidth-len(s)))
+			}
+			out = append(out, b.String())
+		}
 	}
 	out = append(out, long...)
-
-	e.showOutput(out)
+	// On the screen a control character in a value shows as ^X (nvi names
+	// each character of a message); the padding above counted it as one, as
+	// nvi does.
+	if e.scr.mode != ModeExText {
+		for i, l := range out {
+			out[i] = FormatVisibleControls([]rune(l))
+		}
+	}
+	return out
 }

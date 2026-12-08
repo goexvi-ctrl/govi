@@ -154,6 +154,12 @@ func init() {
 // runColon executes the ex command typed on the vi colon line.
 func (e *Engine) runColon(line string) {
 	if err := e.exExecute(line); err != nil {
+		// Several messages (a :set with more than one bad argument) are
+		// shown together, as nvi's message queue does.
+		if msgs := strings.Split(err.Error(), "\n"); len(msgs) > 1 {
+			e.showOutput(msgs)
+			return
+		}
 		e.scr.msg, e.scr.msgKind = err.Error(), MsgError
 	}
 }
@@ -379,9 +385,10 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	// filter form, the same as ":r !cmd".
 	// The substitute commands have no force flag either (syntax "s" in nvi's
 	// ex_cmd.c): in ":s!a!b!" the '!' is the delimiter, and ":&!" is a usage
-	// error.
+	// error. :set has none either (syntax "wN"): ":set! ai" sets "!" and ai.
 	if p.peek() == '!' && def.full != "!" && def.full != "read" &&
-		def.full != "substitute" && def.full != "&" && def.full != "~" {
+		def.full != "substitute" && def.full != "&" && def.full != "~" &&
+		def.full != "set" {
 		p.next()
 		c.force = true
 	}
@@ -508,6 +515,11 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 	fin := func(v string) string {
 		if c.def.substArg {
 			return v
+		}
+		// :set splits its words on blanks only (nvi argv_exp3 isblank), so
+		// a <carriage-return> (a CRLF .exrc line) is part of the last word.
+		if c.def.full == "set" {
+			return strings.Trim(v, " \t")
 		}
 		return strings.TrimSpace(v)
 	}

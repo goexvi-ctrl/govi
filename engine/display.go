@@ -106,14 +106,79 @@ func DisplayStringColumns(s string, tabstop int) int {
 // per-rune display width using the given tabstop and list option. Text aliases
 // the caller's slice and must be treated as read-only by the frontend.
 func makeDisplayLine(runes []rune, tabstop int, list bool) DisplayLine {
+	return makeDisplayLineP(runes, tabstop, list, nil)
+}
+
+// makeDisplayLineP is makeDisplayLine with the noprint option's characters
+// (ps, nil when there are none) shown in their \xNN form.
+func makeDisplayLineP(runes []rune, tabstop int, list bool, ps *PrintSet) DisplayLine {
 	widths := make([]int8, len(runes))
 	col := 0
 	for i, r := range runes {
-		w := runeWidth(r, col, tabstop, list)
+		w := runeWidthP(r, col, tabstop, list, ps)
 		widths[i] = int8(w)
 		col += w
 	}
-	return DisplayLine{Text: runes, Widths: widths, List: list}
+	return DisplayLine{Text: runes, Widths: widths, List: list, Print: ps}
+}
+
+// PrintSet holds the noprint and octal options for the display (nvi
+// common/key.c v_key_name): a character listed in noprint is shown as a
+// control character is (^X) if it is one, else as \xNN, or as \ooo with
+// octal set. A <tab> is a control character: it still expands to the tabstop (nvi
+// vs_line.c handles it before the character name). A nil *PrintSet is an
+// empty noprint.
+type PrintSet struct {
+	NoPrint []rune
+	Octal   bool
+}
+
+// name returns the cells a noprint character is shown as, or false when r is
+// not in ps (or is a control character, which already shows as ^X).
+func (ps *PrintSet) name(r rune) ([]rune, bool) {
+	if ps == nil || r < 0x20 || r == 0x7f {
+		return nil, false
+	}
+	for _, c := range ps.NoPrint {
+		if c != r {
+			continue
+		}
+		b := r & 0xff // nvi names the low byte of the character
+		if ps.Octal {
+			return []rune{'\\', rune('0' + b>>6&3), rune('0' + b>>3&7), rune('0' + b&7)}, true
+		}
+		const hex = "0123456789abcdef"
+		return []rune{'\\', 'x', rune(hex[b>>4]), rune(hex[b&0xf])}, true
+	}
+	return nil, false
+}
+
+// expand returns runes with each noprint character replaced by its name, for
+// the ex print commands (nvi ex_prchars names every character).
+func (ps *PrintSet) expand(runes []rune) []rune {
+	if ps == nil {
+		return runes
+	}
+	out := make([]rune, 0, len(runes))
+	for _, r := range runes {
+		if nm, ok := ps.name(r); ok {
+			out = append(out, nm...)
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// runeWidthP is runeWidth with the noprint characters of ps taken into
+// account.
+func runeWidthP(r rune, col, tabstop int, list bool, ps *PrintSet) int {
+	if ps != nil {
+		if nm, ok := ps.name(r); ok {
+			return len(nm)
+		}
+	}
+	return runeWidth(r, col, tabstop, list)
 }
 
 // DisplayLineWidth returns the total display width of dl, including the trailing
@@ -203,6 +268,13 @@ func DisplayCells(dl DisplayLine) []Cell {
 	col := 0
 	for i, r := range dl.Text {
 		st := styleAt(dl.Spans, i)
+		if nm, ok := dl.Print.name(r); ok {
+			for _, c := range nm {
+				cells = append(cells, Cell{Rune: c, Style: st})
+			}
+			col += len(nm)
+			continue
+		}
 		switch {
 		case r == '\t':
 			if dl.List {

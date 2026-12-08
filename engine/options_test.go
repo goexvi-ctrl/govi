@@ -41,9 +41,9 @@ func TestSetBool(t *testing.T) {
 	if e.scr.opts.Bool("autoindent") {
 		t.Fatal("set noai did not disable autoindent")
 	}
-	e.exExecute("set ai!")
-	if !e.scr.opts.Bool("autoindent") {
-		t.Fatal("set ai! did not toggle on")
+	// nvi has no "name!" toggle (D137): "ai!" is not an option name.
+	if err := e.exExecute("set ai!"); err == nil || e.scr.opts.Bool("autoindent") {
+		t.Fatalf("set ai!: err=%v ai=%v, want an error and ai unchanged", err, e.scr.opts.Bool("autoindent"))
 	}
 }
 

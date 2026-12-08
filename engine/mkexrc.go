@@ -137,6 +137,13 @@ func (e *Engine) saveOptions(w *bufio.Writer) {
 		if !ok || d.name != name {
 			continue // an nvi option govi does not have
 		}
+		// nvi writes "set nosecure", which its own :set then refuses ("the
+		// secure option may not be turned off"), so sourcing nvi's file
+		// stops there. secure cannot be turned off, so "nosecure" says
+		// nothing: leave it out and the file reads back whole.
+		if d.name == "secure" && !o.Bool(d.name) {
+			continue
+		}
 		switch d.typ {
 		case optBool:
 			if o.Bool(d.name) {

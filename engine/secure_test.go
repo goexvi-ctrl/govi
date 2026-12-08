@@ -4,10 +4,10 @@ import "testing"
 
 // D145: secure may not be turned off (nvi common/options.c: secure is
 // OPT_NOUNSET; opts_set message 291). "nosecure" is refused before "=" and "?"
-// are looked at, and govi's "secure!" toggle may not turn it off either.
+// are looked at. ("secure!" is no option at all, D137.)
 func TestSetSecureMayNotBeTurnedOff(t *testing.T) {
 	const want = "set: the secure option may not be turned off"
-	for _, arg := range []string{"nosecure", "nosecure?", "nosecure=0", "secure!", "nosecure!"} {
+	for _, arg := range []string{"nosecure", "nosecure?", "nosecure=0"} {
 		e, _, _ := newTestEngine(t, "x\n")
 		if err := e.exExecute("set secure"); err != nil {
 			t.Fatal(err)
@@ -27,7 +27,7 @@ func TestSetSecureMayNotBeTurnedOff(t *testing.T) {
 
 // nvi checks OPT_NOUNSET whether or not the option is on, so "nosecure"
 // fails even when secure was never set (EXINIT="set nosecure"); secure
-// stays off. "secure!" with secure off turns it on (govi's toggle).
+// stays off.
 func TestSetNoSecureWhenOff(t *testing.T) {
 	e, _, _ := newTestEngine(t, "x\n")
 	if err := e.exExecute("set nosecure"); err == nil {
@@ -35,12 +35,6 @@ func TestSetNoSecureWhenOff(t *testing.T) {
 	}
 	if e.scr.opts.Bool("secure") {
 		t.Fatal(":set nosecure turned secure on")
-	}
-	if err := e.exExecute("set secure!"); err != nil {
-		t.Fatal(err)
-	}
-	if !e.scr.opts.Bool("secure") {
-		t.Fatal(":set secure! with secure off should turn it on")
 	}
 }
 

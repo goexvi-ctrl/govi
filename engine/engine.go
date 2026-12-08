@@ -280,6 +280,15 @@ func (e *Engine) openFile(path string) error {
 	// make a :w after a :cd write to the original directory instead of the new one.
 	name := strings.TrimSpace(path)
 	resolved := e.canonicalPath(name)
+	// nvi backs a file that does not exist with a temporary file made in the
+	// directory option, and the edit fails when it cannot be made (D242).
+	if _, err := os.Stat(resolved); os.IsNotExist(err) {
+		tmp, err := e.MakeTempFile()
+		if err != nil {
+			return err
+		}
+		os.Remove(tmp)
+	}
 	e.noFileYet = false // an :e in a startup file reads one in
 	// Remember the file we are leaving as the alternate file.
 	if e.scr != nil && e.scr.name != "" && e.scr.name != name {
@@ -359,6 +368,28 @@ func (e *Engine) openFile(path string) error {
 		e.scr.msg, e.scr.msgKind = notRegular, MsgError
 	}
 	return nil
+}
+
+// MakeTempFile creates an empty vi.XXXXXX file in the directory option and
+// returns its name, as nvi's file_init does for the backing file of an
+// unnamed or new file (common/exf.c): an empty directory option and a
+// directory that cannot hold the file are errors.
+func (e *Engine) MakeTempFile() (string, error) {
+	dir := e.scr.opts.Str("directory")
+	if dir == "" {
+		return "", fmt.Errorf("No directory edit option specified")
+	}
+	f, err := os.CreateTemp(dir, "vi.")
+	if err != nil {
+		var pe *os.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return "", fmt.Errorf("Error: Unable to create temporary file: %s", sysErrText(err))
+	}
+	name := f.Name()
+	f.Close()
+	return name, nil
 }
 
 // homeCursor puts the cursor of a freshly loaded file on line 1 at nvi's
@@ -539,8 +570,8 @@ func (e *Engine) Resize(rows, cols int) {
 		s.applyWindowOption()
 		s.defScroll = 0 // re-derive the half-page size from the new height
 		// Keep the columns/lines options in step with the terminal geometry.
-		s.opts.i["columns"] = cols
-		s.opts.i["lines"] = rows + 1
+		s.opts.setGeomDefault("columns", cols)
+		s.opts.setGeomDefault("lines", rows+1)
 		s.clampCursor()
 		s.scrollToCursor()
 	} else {
@@ -642,8 +673,8 @@ func (e *Engine) relayoutStack() {
 func (e *Engine) finishRelayout(s *screen) {
 	s.applyWindowOption()
 	s.defScroll = 0
-	s.opts.i["columns"] = e.termCols
-	s.opts.i["lines"] = e.termH
+	s.opts.setGeomDefault("columns", e.termCols)
+	s.opts.setGeomDefault("lines", e.termH)
 	s.clampCursor()
 	s.scrollToCursor()
 }

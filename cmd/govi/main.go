@@ -245,16 +245,15 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 			return 1
 		}
 	} else if len(openArgs) == 0 {
-		// No file: edit a throwaway temp file like nvi -- $TMPDIR/vi.XXXXXX,
-		// removed on exit. :w with no name writes it; quitting discards it.
-		tmp, err := os.CreateTemp("", "vi.")
+		// No file: edit a throwaway temp file like nvi -- vi.XXXXXX in the
+		// directory option ($TMPDIR by default), removed on exit. :w with no
+		// name writes it; quitting discards it.
+		tmpPath, err := eng.MakeTempFile()
 		if err != nil {
 			fe.Close()
 			fmt.Fprintf(stderr, "govi: %v\n", err)
 			return 1
 		}
-		tmpPath := tmp.Name()
-		tmp.Close()
 		defer os.Remove(tmpPath)
 		if err := eng.Open(tmpPath); err != nil {
 			fe.Close()
@@ -368,7 +367,10 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 			if errors.As(err, &se) {
 				fmt.Fprintln(stdout, err)
 			} else {
-				fmt.Fprintf(stdout, "script, %d: %v\n", lineno, err)
+				// One line per message (a :set reports each bad argument).
+				for _, m := range strings.Split(err.Error(), "\n") {
+					fmt.Fprintf(stdout, "script, %d: %s\n", lineno, m)
+				}
 			}
 			return 1
 		}
