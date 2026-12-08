@@ -31,6 +31,7 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	m.overtyped = m.overtyped[:0]
 	m.insBreaks = m.insBreaks[:0]
 	m.insKeys = m.insKeys[:0]
+	m.abState, m.abSkipRecord = e.abStart(), false
 	m.insertCmd = cmd
 	m.insertCount = effCount(m.count)
 	m.count, m.haveCount = 0, false
@@ -62,7 +63,12 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		// to every key but K_NL): a buffer line cannot contain one. A quoted
 		// <Enter> stays a literal carriage return.
 		if isLinefeedEvent(ev) {
-			m.expandAbbrev(e)
+			// Fed back after an expansion the <newline> goes in
+			// unquoted, which does the same: drop the recorded ^V.
+			if m.abbrevKeyRec(e, ev, true, 1) {
+				return
+			}
+			m.abState = abResolve(m.abState)
 			m.insertNewline(e)
 			m.insertText = append(m.insertText, '\n')
 			return
@@ -99,7 +105,10 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	if ev.Mods&ModCtrl != 0 && ev.Key == KeyNone {
 		switch ev.Rune {
 		case 'j': // ^J <newline>: ends the line, same as <Enter> (nvi K_NL)
-			m.expandAbbrev(e)
+			if m.abbrevKey(e, ev, true) {
+				return
+			}
+			m.abState = abResolve(m.abState)
 			m.insertNewline(e)
 			m.insertText = append(m.insertText, '\n')
 		case 'v': // literal next
@@ -117,6 +126,10 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		case 'h': // erase the previous character
 			m.insertBackspace(e)
 		case 'x': // begin a hexadecimal character entry
+			if m.abbrevKey(e, ev, true) { // nvi K_HEXCHAR: goto insq_ch
+				return
+			}
+			m.abState = abNext(m.abState, 0x18)
 			m.hexMode = true
 			m.hexBuf = m.hexBuf[:0]
 		case 'z': // ^Z: leave insert and suspend (historic nvi discards input)
@@ -135,6 +148,10 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 				if m.beautifyDrops(e, r) {
 					return
 				}
+				if m.abbrevKey(e, ev, true) {
+					return
+				}
+				m.abState = abNext(m.abState, r)
 				m.insertRune(e, r)
 				m.insertText = append(m.insertText, r)
 			}
@@ -148,35 +165,47 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		// with abbreviations off (v_txt.c K_ESCAPE: "goto replay" comes
 		// before LINE_RESOLVE), so a word ended by this <Esc> is not
 		// expanded.
-		if m.insertCount <= 1 {
-			m.expandAbbrev(e)
+		if m.insertCount <= 1 && m.abbrevKey(e, ev, true) {
+			return
 		}
 		m.finishInsert(e)
 	case ev.Key == KeyEnter || ev.Rune == '\r' || ev.Rune == '\n':
-		m.expandAbbrev(e)
+		if m.abbrevKey(e, ev, true) {
+			return
+		}
+		m.abState = abResolve(m.abState)
 		m.insertNewline(e)
 		m.insertText = append(m.insertText, '\n')
 	case ev.Key == KeyBackspace || ev.Rune == 0x7f || ev.Rune == '\b':
 		m.insertBackspace(e)
-	case ev.Key == KeyLeft:
-		m.insertArrowHoriz(e, -1)
-	case ev.Key == KeyRight:
-		m.insertArrowHoriz(e, +1)
-	case ev.Key == KeyUp:
-		m.insertArrowVert(e, -1)
-	case ev.Key == KeyDown:
-		m.insertArrowVert(e, +1)
-	case ev.Rune != 0:
-		// Typing a non-word character triggers abbreviation expansion of the
-		// word just completed.
-		if !isWordRune(ev.Rune) {
-			m.expandAbbrev(e)
+	case ev.Key == KeyLeft, ev.Key == KeyRight, ev.Key == KeyUp, ev.Key == KeyDown:
+		// nvi's arrows are input maps to <Esc><motion>a, so the <Esc>
+		// checks for an abbreviation and the motion starts a new input.
+		if m.abbrevKey(e, ev, true) {
+			return
 		}
-		// Arm the ^^D / 0^D forms: a '^' or '0' typed within the autoindent makes
-		// the next key, if ^D, erase all the indent (nvi K_CARAT / K_ZERO).
+		m.abState = e.abStart()
+		switch ev.Key {
+		case KeyLeft:
+			m.insertArrowHoriz(e, -1)
+		case KeyRight:
+			m.insertArrowHoriz(e, +1)
+		case KeyUp:
+			m.insertArrowVert(e, -1)
+		case KeyDown:
+			m.insertArrowVert(e, +1)
+		}
+	case ev.Rune != 0:
 		if m.beautifyDrops(e, ev.Rune) {
 			return
 		}
+		// A non-word character ends a word that may be an abbreviation.
+		if !isWordRune(ev.Rune) && m.abbrevKey(e, ev, true) {
+			return
+		}
+		m.abState = abNext(m.abState, ev.Rune)
+		// Arm the ^^D / 0^D forms: a '^' or '0' typed within the autoindent makes
+		// the next key, if ^D, erase all the indent (nvi K_CARAT / K_ZERO).
 		if (ev.Rune == '^' || ev.Rune == '0') && e.scr.opts.Bool("autoindent") &&
 			e.scr.cursor.Col <= m.aiCount {
 			m.aiCarat = ev.Rune
@@ -238,6 +267,7 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: col - (i + 1)}
 	m.aiAbove = append(m.aiAbove, m.aiCount)
 	m.aiCount = 0
+	m.abState = abResolve(m.abState) // nvi goes through k_cr: LINE_RESOLVE
 }
 
 func (m *vimode) insertRune(e *Engine, r rune) {
@@ -828,6 +858,10 @@ func (m *vimode) insertIndent(e *Engine) {
 func (m *vimode) insertCtrlD(e *Engine, carat rune) {
 	s := e.scr
 	literal := func() {
+		if m.abbrevKey(e, KeyEvent{Rune: 'd', Mods: ModCtrl}, true) {
+			return
+		}
+		m.abState = abNext(m.abState, 0x04)
 		m.insertRune(e, 0x04)
 		m.insertText = append(m.insertText, 0x04)
 	}
@@ -1002,6 +1036,10 @@ func (m *vimode) finishInsert(e *Engine) {
 // not recorded, nor are the arrow keys, which apply the count at once (see
 // repeatInsert) and re-anchor the insert.
 func (m *vimode) recordInsKey(ev KeyEvent) {
+	if m.abSkipRecord {
+		m.abSkipRecord = false
+		return
+	}
 	if !m.inserting {
 		return
 	}
@@ -1026,35 +1064,76 @@ func (m *vimode) replayInsKeys(e *Engine, keys []KeyEvent) {
 	}
 }
 
-// expandAbbrev expands an abbreviation ending at the cursor. Not while a
-// count repeats the insert (nvi TXT_REPLAY turns abbreviations off); the keys
-// of an expanded word are replaced in the recorded keys by its expansion, so
-// the repeats insert the expansion (nvi txt_abbrev pushes the expansion as
-// input and drops the word's keys from the replay buffer).
-func (m *vimode) expandAbbrev(e *Engine) {
-	if m.insReplay {
-		return
+// abbrevKey is nvi's abbreviation check (vi/v_txt.c txt_abbrev), made
+// before the key ev -- a non-word character, <CR>, <NL>, <Esc> or an arrow
+// -- is entered. When the word before the cursor (see abbrevWord) is an
+// abbreviation, the word is erased (in R mode its overwritten characters
+// come back) and its expansion is fed back as input, followed by ev when
+// trigger is set; abbrevKey then reports true and ev is handled there.
+// The keys recorded for '.', for a count and for ^@ get the expansion in
+// place of the word, and they replay with abbreviations off (TXT_REPLAY),
+// so a later '.' inserts what was inserted (D167, D272).
+func (m *vimode) abbrevKey(e *Engine, ev KeyEvent, trigger bool) bool {
+	return m.abbrevKeyRec(e, ev, trigger, 0)
+}
+
+// abbrevKeyRec is abbrevKey, also dropping the drop recorded keys before
+// ev when the abbreviation expands.
+func (m *vimode) abbrevKeyRec(e *Engine, ev KeyEvent, trigger bool, drop int) bool {
+	s := e.scr
+	if m.abState != abInWord || m.replaying || m.insReplay {
+		return false
 	}
-	word, repl := e.maybeExpandAbbrev()
-	if word == nil {
-		return
+	line := s.lineView(s.cursor.Line)
+	col := clampIdx(s.cursor.Col, len(line))
+	start, rhs, ok := e.abbrevWord(line, col, m.insertLo(e))
+	if !ok {
+		return false
 	}
-	n := len(m.insKeys) - len(word)
-	if n < 0 {
-		return
+	word := cloneR(line[start:col])
+	m.insertEraseTo(e, start)
+	// ev is the last recorded key: take it off while the expansion goes in
+	// (it is recorded again when fed back), and the word with it.
+	var last []KeyEvent
+	if n := len(m.rec); n > 0 {
+		last = append(last, m.rec[n-1])
+		m.rec = m.rec[:max(n-1-drop, 0)]
 	}
-	for i, r := range word {
-		if k := m.insKeys[n+i]; k.Key != KeyNone || k.Mods != 0 || k.Rune != r {
-			return // the word was not typed as plain keys in this insert
+	m.rec = unrecordWord(m.rec, word)
+	m.insKeys = unrecordWord(m.insKeys, word)
+	if n := len(m.insertText) - len(word); n >= 0 && slices.Equal(m.insertText[n:], word) {
+		m.insertText = m.insertText[:n]
+	}
+	if trigger {
+		e.pushAbbrev(rhs, &ev)
+		m.abSkipRecord = true
+	} else {
+		e.pushAbbrev(rhs, nil)
+		m.rec = append(m.rec, last...)
+	}
+	return true
+}
+
+// unrecordWord takes the keys of an abbreviated word off the end of a key
+// record: the word's own keys when they end it, else (the word was edited
+// while typed) erase keys that remove it again when the record replays.
+func unrecordWord(keys []KeyEvent, word []rune) []KeyEvent {
+	if n := len(keys) - len(word); n >= 0 {
+		match := true
+		for i, r := range word {
+			if k := keys[n+i]; k.Key != KeyNone || k.Mods != 0 || k.Rune != r {
+				match = false
+				break
+			}
+		}
+		if match {
+			return keys[:n]
 		}
 	}
-	m.insKeys = m.insKeys[:n]
-	for _, r := range repl {
-		if r < 0x20 || r == 0x7f {
-			m.insKeys = append(m.insKeys, KeyEvent{Rune: 'v', Mods: ModCtrl})
-		}
-		m.insKeys = append(m.insKeys, KeyEvent{Rune: r})
+	for range word {
+		keys = append(keys, KeyEvent{Key: KeyBackspace})
 	}
+	return keys
 }
 
 // interruptInsert ends the insert for ^C, the interrupt character. nvi
@@ -1062,7 +1141,7 @@ func (m *vimode) expandAbbrev(e *Engine) {
 // the count repeat, and reports "Interrupted". A '.' of such an insert also
 // inserts the text once: the recorded command ends with this ^C.
 func (m *vimode) interruptInsert(e *Engine) {
-	m.expandAbbrev(e)
+	m.abbrevKey(e, KeyEvent{}, false)
 	m.insertCount = 1
 	m.finishInsert(e)
 	if !m.replaying {

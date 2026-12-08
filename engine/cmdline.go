@@ -12,6 +12,11 @@ type colonEditOpts struct {
 	// the cedit character ends the input and opens the colon history window.
 	// Only the vi ':' prompt sets it. line is any text already typed.
 	onCedit func(line string)
+
+	// prompt marks the vi : / ? ! prompt, which nvi reads as text input
+	// with abbreviations and input maps (v_tcmd TXT_MAPINPUT): an ex a/i/c
+	// text line or an ex-mode command line has neither (ex/ex_txt.c).
+	prompt bool
 }
 
 // colonEditKey handles one key on a colon-style input line: control characters
@@ -76,6 +81,12 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		return
 	}
 
+	// A non-word character, <CR>, <NL> or <Esc> ends a word that may be
+	// an abbreviation (D168).
+	if opts.prompt && colonAbbrevTrigger(ev) && e.colonAbbrevKey(ev) {
+		return
+	}
+
 	switch {
 	case isNewlineEvent(ev):
 		line := string(s.colon)
@@ -95,9 +106,29 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		}
 	default:
 		if ev.Rune != 0 && ev.Rune != 0x1b {
+			if opts.prompt {
+				if ev.Rune == ' ' || ev.Rune == '\t' {
+					e.colonUnmapCheck()
+				}
+				s.cmdAbState = abNext(s.cmdAbState, ev.Rune)
+			}
 			s.colon = appendColonRune(s.colon, ev.Rune)
 		}
 	}
+}
+
+// colonAbbrevTrigger reports whether ev, reaching the prompt's text
+// handling, is a key that ends a word for the abbreviation check: <CR>,
+// <NL>, <Esc>, or a non-word character entered as text.
+func colonAbbrevTrigger(ev KeyEvent) bool {
+	switch {
+	case isNewlineEvent(ev), ev.Key == KeyEscape:
+		return true
+	case ev.Key != KeyNone || ev.Mods&(ModCtrl|ModAlt) != 0:
+		return false
+	}
+	r := ev.Rune
+	return r != 0 && r != 0x1b && r != '\b' && r != 0x7f && !isWordRune(r)
 }
 
 func appendColonRune(colon []rune, r rune) []rune {

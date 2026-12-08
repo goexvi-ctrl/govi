@@ -116,6 +116,14 @@ type screen struct {
 	cmdHexMode     bool // ^X: collecting a hexadecimal character code
 	cmdHexBuf      []rune
 
+	// cmdAbState is the prompt's abbreviation state (nvi abb, see abNext);
+	// cmdAbOff is set while the line is an :ab or :unab command, which
+	// expands no abbreviations (nvi ab_turnoff); cmdMapOff is set once the
+	// line starts "unmap!", which turns input maps off (nvi txt_unmap).
+	cmdAbState int8
+	cmdAbOff   bool
+	cmdMapOff  bool
+
 	// filterL1/filterL2 hold the line range for a vi ! filter (v_filter in
 	// vi/v_ex.c); the status line shows "!" while the command is typed.
 	filterL1, filterL2 int64

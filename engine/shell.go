@@ -463,6 +463,7 @@ func (e *Engine) startFilter(l1, l2 int64) {
 	e.scr.cmdPrefix = '!'
 	e.scr.colon = nil
 	e.scr.filterL1, e.scr.filterL2 = l1, l2
+	e.startPromptInput()
 }
 
 func splitOutputLines(s string) [][]rune {

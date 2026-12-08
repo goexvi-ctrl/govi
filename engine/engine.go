@@ -80,6 +80,13 @@ type Engine struct {
 	// flushMapped is set when a vi command fails with mapped keys queued
 	// after it: the mapped replays drop the rest of their keys (D254).
 	flushMapped bool
+	// abDepth, abCnt and abFlush track keys fed back by abbreviations
+	// (pushAbbrev): how deeply expansions nest, how many keys they have
+	// fed in a row, and whether the limit was passed and the rest are
+	// being discarded (nvi abcnt, MAX_ABBREVIATION_EXPANSION).
+	abDepth int
+	abCnt   int
+	abFlush bool
 	// bells counts the bells rung (bellCounter), so the vi loop can tell a
 	// command that failed (nvi vi/vi.c goto err) from one that did not.
 	bells int
@@ -542,6 +549,24 @@ func (e *Engine) WithView(fn func(View)) { fn(e.curView()) }
 // TimeoutEvent) so an ambiguous map prefix does not hang.
 func (e *Engine) MapPending() bool { return len(e.mapPending) > 0 }
 
+// MapTimeout is how long the host waits for another key while MapPending
+// before it sends a TimeoutEvent, as nvi's v_event_get sets it (common/
+// key.c, D151): escapetime tenths of a second when the pending keys begin
+// with <escape>, keytime tenths otherwise. It is 0 -- wait for the next key
+// however long it takes -- when the timeout option is off, or the value is
+// 0 (nvi's cl_event treats a 0 ms timeout as none).
+func (e *Engine) MapTimeout() time.Duration {
+	o := e.scr.opts
+	if len(e.mapPending) == 0 || !o.Bool("timeout") {
+		return 0
+	}
+	n := o.Int("keytime")
+	if r, _ := mapKeyRune(e.mapPending[0]); r == 0x1b {
+		n = o.Int("escapetime")
+	}
+	return time.Duration(n) * 100 * time.Millisecond
+}
+
 // MatchPending reports whether a showmatch bracket flash is active, so the host
 // can arm a timer (matchtime tenths of a second) to clear it.
 func (e *Engine) MatchPending() bool { return e.scr.matchActive }
@@ -817,11 +842,20 @@ func (e *Engine) enterCmdline(prefix rune) {
 	e.scr.colon = nil
 	e.scr.resetColonEdit()
 	e.scr.filterL1, e.scr.filterL2 = 0, 0
+	e.startPromptInput()
+}
+
+// startPromptInput starts the abbreviation and input-map state of a new
+// : / ? ! prompt line (nvi v_txt initializes abb and ec_flags per input).
+func (e *Engine) startPromptInput() {
+	s := e.scr
+	s.cmdAbState, s.cmdAbOff, s.cmdMapOff = e.abStart(), false, false
 }
 
 func (e *Engine) cmdlineKey(ev KeyEvent) {
 	s := e.scr
 	opts := colonEditOpts{
+		prompt:                true,
 		leaveOnEmptyBackspace: true,
 		onEnter: func(line string) {
 			prefix := s.cmdPrefix

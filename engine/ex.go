@@ -104,7 +104,7 @@ func init() {
 		{full: "source", min: 2, fn: (*Engine).exSource},
 		{full: "map", min: 3, fn: (*Engine).exMap, mapArg: true},
 		{full: "unmap", min: 3, fn: (*Engine).exUnmap, mapArg: true},
-		{full: "abbreviate", min: 2, fn: (*Engine).exAbbreviate},
+		{full: "abbreviate", min: 2, fn: (*Engine).exAbbreviate, mapArg: true},
 		{full: "unabbreviate", min: 3, fn: (*Engine).exUnabbreviate},
 		{full: "edit", min: 1, fn: (*Engine).exEdit, newScreen: true, wholeLine: true},
 		{full: "ex", min: 2, fn: (*Engine).exEdit, newScreen: true, wholeLine: true}, // nvi: :ex is an alias of :edit (both are ex_edit)

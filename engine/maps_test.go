@@ -21,27 +21,32 @@ func TestMapMultiChar(t *testing.T) {
 }
 
 func TestMapPrefixAmbiguity(t *testing.T) {
-	// "z" and "zz" both mapped; typing "z" then a non-z resolves the short map.
+	// "z" and "zz" both mapped: nvi's seq_find meets the shorter lhs first,
+	// so "z" runs at once (D151): zj goes to line 2, then down to line 3.
 	e, _, _ := newTestEngine(t, "a\nb\nc\n")
 	e.exExecute("map zz G") // zz -> last line
 	e.exExecute("map z 2G") // z -> line 2
-	// Type z then j: 'z' is a prefix of 'zz', so it waits; 'j' is not 'z', so
-	// the short map 'z' fires (-> line 2), then 'j' moves down to line 3.
 	drive(e, "zj")
 	if e.scr.cursor.Line != 3 {
 		t.Fatalf("ambiguous map: line %d, want 3", e.scr.cursor.Line)
+	}
+	e, _, _ = newTestEngine(t, "a\nb\nc\nd\n")
+	e.exExecute("map zz G")
+	e.exExecute("map z 2G")
+	drive(e, "z") // a full match: no wait for "zz"
+	if e.scr.cursor.Line != 2 || e.MapPending() {
+		t.Fatalf("z with zz mapped: line %d, pending %v; want line 2 at once", e.scr.cursor.Line, e.MapPending())
 	}
 }
 
 func TestMapTimeout(t *testing.T) {
 	e, _, _ := newTestEngine(t, "a\nb\nc\nd\n")
-	e.exExecute("map zz G")
-	e.exExecute("map z 2G")
-	drive(e, "z") // ambiguous: waits
-	if e.scr.cursor.Line != 1 {
+	e.exExecute("map jj G")
+	drive(e, "j") // a partial match: waits
+	if e.scr.cursor.Line != 1 || !e.MapPending() {
 		t.Fatalf("should still be waiting, line %d", e.scr.cursor.Line)
 	}
-	e.Input(TimeoutEvent{}) // timeout resolves to short map z -> 2G
+	e.Input(TimeoutEvent{}) // the timeout runs j unmapped
 	if e.scr.cursor.Line != 2 {
 		t.Fatalf("after timeout: line %d, want 2", e.scr.cursor.Line)
 	}

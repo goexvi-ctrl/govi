@@ -255,8 +255,9 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         if GoviMatchPending(h) != 0 {
             interval = Double(GoviMatchTimeMS(h)) / 1000.0
             fire = { GoviFireTimeout(h) }
-        } else if GoviMapPending(h) != 0 {
-            interval = 0.5
+        } else if GoviMapPending(h) != 0 && GoviMapTimeoutMS(h) > 0 {
+            // keytime / escapetime; with notimeout, wait for the next key.
+            interval = Double(GoviMapTimeoutMS(h)) / 1000.0
             fire = { GoviFireTimeout(h) }
         } else if GoviNeedsRecoverySync(h) != 0 {
             interval = 2.0

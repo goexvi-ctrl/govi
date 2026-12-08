@@ -110,10 +110,6 @@ func (f *Frontend) Close() {
 	}
 }
 
-// mapTimeout is how long to wait for the next key before resolving an ambiguous
-// map prefix (the 'timeout' behavior).
-const mapTimeout = 500 * time.Millisecond
-
 // recoverFlushDelay is how long after the user pauses to flush the recovery
 // file with any changes the throttled sync has not yet captured.
 const recoverFlushDelay = 2 * time.Second
@@ -201,7 +197,10 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 			// showmatch flash: matchtime is in tenths of a second.
 			timer = time.After(time.Duration(f.eng.MatchTime()) * 100 * time.Millisecond)
 		case f.eng.MapPending():
-			timer = time.After(mapTimeout)
+			// keytime / escapetime; with notimeout, wait for the next key.
+			if d := f.eng.MapTimeout(); d > 0 {
+				timer = time.After(d)
+			}
 		case f.eng.NeedsRecoverySync():
 			// Flush the recovery file shortly after the user pauses.
 			timer = time.After(recoverFlushDelay)

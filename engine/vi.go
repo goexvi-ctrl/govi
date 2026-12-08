@@ -78,6 +78,13 @@ type vimode struct {
 	insKeys   []KeyEvent
 	insReplay bool
 
+	// abState is the abbreviation state of this insert (nvi abb, see
+	// abNext). abSkipRecord is set when the key just handled triggered an
+	// abbreviation: it was fed back after the expansion and recorded
+	// there, so the deferred recordInsKey skips it.
+	abState      int8
+	abSkipRecord bool
+
 	// autoindent state for insert-mode ^D (nvi v_txt.c tp->ai / carat / nochange).
 	// aiCount is the count of leading autoindent whitespace runes on the current
 	// line; ^D only erases within it, past it ^D is a literal control character.

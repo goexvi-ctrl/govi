@@ -57,8 +57,11 @@ func (e *Engine) exUnmap(c *exCmd) error {
 	return nil
 }
 
+// exAbbreviate defines an abbreviation. Its argument is nvi's "W" syntax,
+// as for :map: a ^V quotes, and the replacement runs to the end of the
+// argument, trailing blanks included (nvi ex_cmd.c "abbreviate").
 func (e *Engine) exAbbreviate(c *exCmd) error {
-	lhs, rhs, ok := splitMapArg(c.arg)
+	lhs, rhs, ok := splitMapWords(c.arg)
 	if !ok {
 		return nil
 	}
@@ -73,19 +76,6 @@ func (e *Engine) exUnabbreviate(c *exCmd) error {
 	}
 	delete(e.scr.maps.abbrev, lhs)
 	return nil
-}
-
-// splitMapArg splits "lhs rhs" on the first run of whitespace. ok is false when
-// there is no rhs (a query/list form).
-func splitMapArg(arg string) (lhs, rhs string, ok bool) {
-	arg = strings.TrimLeft(arg, " \t")
-	i := strings.IndexAny(arg, " \t")
-	if i < 0 {
-		return arg, "", false
-	}
-	lhs = arg[:i]
-	rhs = strings.TrimLeft(arg[i:], " \t")
-	return lhs, rhs, rhs != ""
 }
 
 // splitMapWords splits a map argument as nvi's "W" syntax does (ex/ex.c):
@@ -146,14 +136,43 @@ func decodeKeys(s string) []rune {
 
 // --- input-path map expansion ---
 
+// activeMapTable is the map table for the key being read: :map in command
+// mode, :map! in text input -- insert, replace, and the : / ? ! prompt, which
+// nvi reads with TXT_MAPINPUT (vi/v_txt.c v_tcmd), D162.
 func (e *Engine) activeMapTable() map[string]string {
 	switch e.scr.mode {
 	case ModeCommand:
 		return e.scr.maps.command
-	case ModeInsert, ModeReplace:
+	case ModeInsert, ModeReplace, ModeExColon:
 		return e.scr.maps.insert
 	}
 	return nil
+}
+
+// isFuncMapLHS reports whether a map's lhs is "#" and digits: nvi's
+// function-key map (ex/ex_map.c, SEQ_FUNCMAP). It binds the terminal's
+// function key of that number, not the characters, so seq_find never
+// matches it against typed keys (D163).
+func isFuncMapLHS(lhs string) bool {
+	if len(lhs) < 2 || lhs[0] != '#' {
+		return false
+	}
+	for _, c := range lhs[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// funcKeyMap returns the rhs of the #N map for function key ev, if the
+// active table has one and the key is read mapped.
+func (e *Engine) funcKeyMap(ev KeyEvent) (string, bool) {
+	if ev.Key != KeyFunc || ev.Mods != 0 || e.mapSuppressed() {
+		return "", false
+	}
+	rhs, ok := e.activeMapTable()[fmt.Sprintf("#%d", ev.FuncN)]
+	return rhs, ok
 }
 
 // handleKeyEvent is the entry point for a key from Input. A key that stands
@@ -165,6 +184,10 @@ func (e *Engine) activeMapTable() map[string]string {
 func (e *Engine) handleKeyEvent(ev KeyEvent) {
 	if _, ok := mapKeyRune(ev); !ok {
 		e.flushMapPending()
+		if rhs, ok := e.funcKeyMap(ev); ok {
+			e.replay(decodeKeys(rhs), true)
+			return
+		}
 		e.dispatchKey(ev)
 		return
 	}
@@ -235,14 +258,20 @@ func (e *Engine) mapSuppressed() bool {
 		return !m.inserting && (m.awaitReg || m.pending != 0)
 	case ModeInsert, ModeReplace:
 		return m.inserting && m.literalNext
+	case ModeExColon:
+		// ^V quotes the next key, and once the line starts "unmap!"
+		// input maps are off for the rest of it (v_txt.c txt_unmap).
+		return e.scr.cmdLiteralNext || e.scr.cmdMapOff
 	}
 	return false
 }
 
-// resolveMap consumes mapPending: while the buffer is a strict prefix of some
-// map it waits (unless forced by a timeout); otherwise it expands the longest
-// map that is a prefix of the buffer, or, if none, flushes the leading key to
-// the editor and retries.
+// resolveMap consumes mapPending as nvi's v_event_get does (common/key.c):
+// a map whose lhs is a prefix of the buffer is expanded at once -- the
+// shortest one, as seq_find meets it first in its sorted list, so with maps
+// "ab" and "abc" typing "ab" runs "ab" with no wait (D151); else while the
+// buffer is a strict prefix of some lhs it waits (unless forced by a
+// timeout); else it flushes the leading key to the editor and retries.
 func (e *Engine) resolveMap(forced bool) {
 	for len(e.mapPending) > 0 {
 		table := e.activeMapTable()
@@ -252,15 +281,15 @@ func (e *Engine) resolveMap(forced bool) {
 		}
 		if !e.mapSuppressed() {
 			s := pendingString(e.mapPending)
-			if isStrictPrefixOfSome(table, s) && !forced {
-				return // ambiguous: wait for more input or a timeout
-			}
-			if lhs := longestPrefixMap(table, s); lhs != "" {
+			if lhs := prefixMap(table, s); lhs != "" {
 				rhs := table[lhs]
 				e.mapPending = append([]KeyEvent(nil), e.mapPending[len([]rune(lhs)):]...)
 				e.replay(decodeKeys(rhs), true)
 				forced = false
 				continue
+			}
+			if isStrictPrefixOfSome(table, s) && !forced {
+				return // a partial match: wait for more input or a timeout
 			}
 		}
 		first := e.mapPending[0]
@@ -291,11 +320,13 @@ func pendingString(evs []KeyEvent) string {
 	return string(rs)
 }
 
-// longestPrefixMap returns the longest map LHS that is a prefix of s, or "".
-func longestPrefixMap(table map[string]string, s string) string {
+// prefixMap returns the map lhs nvi's seq_find matches against the keys s,
+// or "": the shortest lhs that is a prefix of s. Function-key maps (#N)
+// never match typed keys.
+func prefixMap(table map[string]string, s string) string {
 	best := ""
 	for lhs := range table {
-		if len(lhs) <= len(s) && strings.HasPrefix(s, lhs) && len(lhs) > len(best) {
+		if len(lhs) <= len(s) && strings.HasPrefix(s, lhs) && (best == "" || len(lhs) < len(best)) && !isFuncMapLHS(lhs) {
 			best = lhs
 		}
 	}
@@ -345,11 +376,17 @@ func (e *Engine) replay(rs []rune, mapped bool) {
 // onto the input queue without CH_MAPPED, where maps apply to them as to
 // typed keys (D280). A map lhs must lie within the buffer: its end resolves
 // a pending prefix as a timeout would.
-func (e *Engine) replayAtBuffer(rs []rune) {
+func (e *Engine) replayAtBuffer(rs []rune) { e.replayQueued(rs, false) }
+
+// replayQueued dispatches rs as keys pushed onto nvi's input queue without
+// CH_MAPPED: an @ buffer, or (abbrev) an abbreviation's expansion and the
+// key that triggered it (CH_ABBREVIATED), which count toward the expansion
+// limit (see abbrevCount).
+func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 	outer, outerCur := e.mappedNext, e.curMapped
 	e.queuedKeys += len(rs)
 	for i := 0; i < len(rs); {
-		if e.atAbort {
+		if e.atAbort || abbrev && !e.abbrevCount() {
 			e.queuedKeys -= len(rs) - i
 			break
 		}
@@ -358,7 +395,7 @@ func (e *Engine) replayAtBuffer(rs []rune) {
 			if n := i + maxLHSLen(table); n < end {
 				end = n
 			}
-			if lhs := longestPrefixMap(table, string(rs[i:end])); lhs != "" {
+			if lhs := prefixMap(table, string(rs[i:end])); lhs != "" {
 				n := len([]rune(lhs))
 				e.queuedKeys -= n
 				i += n
@@ -420,7 +457,7 @@ func (e *Engine) mapTimeout() { e.resolveMap(true) }
 
 func isStrictPrefixOfSome(table map[string]string, s string) bool {
 	for lhs := range table {
-		if len(lhs) > len(s) && strings.HasPrefix(lhs, s) {
+		if len(lhs) > len(s) && strings.HasPrefix(lhs, s) && !isFuncMapLHS(lhs) {
 			return true
 		}
 	}
@@ -452,34 +489,175 @@ func (e *Engine) dispatchRune(r rune) {
 
 // --- abbreviations ---
 
-// maybeExpandAbbrev is called in insert mode when a word-breaking key is typed.
-// If the word immediately before the cursor is an abbreviation, it is replaced.
-// It returns the replaced word and its replacement (word is nil when nothing
-// was expanded).
-func (e *Engine) maybeExpandAbbrev() (word, repl []rune) {
+// The state of nvi's abbreviation check (vi/v_txt.c abb).
+const (
+	abNotSet  int8 = iota // no abbreviation check in this input
+	abInWord              // the last character entered was a word character
+	abNotWord             // it was not
+)
+
+// abStart is the abbreviation state an input begins in: nvi starts it in a
+// word (AB_INWORD) when abbreviations exist, so a word typed at the very
+// start of the input is checked (D166).
+func (e *Engine) abStart() int8 {
+	if len(e.scr.maps.abbrev) == 0 {
+		return abNotSet
+	}
+	return abInWord
+}
+
+// abNext is the abbreviation state after the character r is entered.
+func abNext(state int8, r rune) int8 {
+	switch {
+	case state == abNotSet:
+		return abNotSet
+	case isWordRune(r):
+		return abInWord
+	}
+	return abNotWord
+}
+
+// abResolve is the state after a line is resolved by <CR> or a wrapmargin
+// break (v_txt.c LINE_RESOLVE).
+func abResolve(state int8) int8 {
+	if state == abNotSet {
+		return abNotSet
+	}
+	return abNotWord
+}
+
+// maxAbbrevExpansion is nvi's MAX_ABBREVIATION_EXPANSION (vi/v_txt.c).
+const maxAbbrevExpansion = 256
+
+// abbrevWord returns the abbreviation for the "word" that ends at column col
+// of line, if it is one, and where the word starts. It finds the word as
+// nvi's txt_abbrev does, with its historic off-by-one: the type -- word or
+// non-word -- of the character before the last one decides how far back the
+// word goes, so ":ab -a foo" expands "-a" (D167). The word never reaches back
+// past lo, where the input began on this line, or a blank: text typed before
+// the input is not part of it (D166).
+func (e *Engine) abbrevWord(line []rune, col, lo int) (start int, rhs string, ok bool) {
+	if col <= lo || col > len(line) {
+		return 0, "", false
+	}
+	blank := func(r rune) bool { return r == ' ' || r == '\t' }
+	off := col - 1
+	switch {
+	case off == lo || blank(line[off-1]):
+	case isWordRune(line[off-1]):
+		for {
+			off--
+			if off == lo || !isWordRune(line[off-1]) {
+				break
+			}
+		}
+	default:
+		for {
+			off--
+			if off == lo || isWordRune(line[off-1]) || blank(line[off-1]) {
+				break
+			}
+		}
+	}
+	rhs, ok = e.scr.maps.abbrev[string(line[off:col])]
+	return off, rhs, ok
+}
+
+// pushAbbrev feeds an abbreviation's expansion, then the key that triggered
+// it (when trigger is set), back as input, as nvi's txt_abbrev pushes them
+// onto the input queue (CH_ABBREVIATED): the expansion is entered like typed
+// text, so R mode overwrites with it, wrapmargin breaks it, maps apply to it
+// and an abbreviation in it expands in turn (D225, D167). An expansion that
+// keeps expanding stops at nvi's limit (abbrevCount).
+func (e *Engine) pushAbbrev(rhs string, trigger *KeyEvent) {
+	rs := []rune(rhs)
+	if trigger != nil {
+		if r, ok := mapKeyRune(*trigger); ok {
+			rs = append(rs, r)
+			trigger = nil
+		}
+	}
+	if e.abDepth == 0 {
+		e.abCnt, e.abFlush = 0, false
+	}
+	e.abDepth++
+	defer func() { e.abDepth-- }()
+	e.replayQueued(rs, true)
+	if trigger != nil && e.abbrevCount() {
+		e.dispatchKey(*trigger) // an arrow key: no character to map
+	}
+}
+
+// abbrevCount counts one key fed back by an abbreviation and reports
+// whether it may be entered. Past nvi's limit of 256 keys in a row every
+// key still queued by abbreviations is discarded, with nvi's message
+// (v_txt.c, v_event_flush CH_ABBREVIATED).
+func (e *Engine) abbrevCount() bool {
+	if e.abFlush {
+		return false
+	}
+	if e.abCnt++; e.abCnt > maxAbbrevExpansion {
+		e.abFlush = true
+		e.scr.msg, e.scr.msgKind = "Abbreviation exceeded expansion limit: characters discarded", MsgError
+		return false
+	}
+	return true
+}
+
+// colonAbbrevKey is nvi's abbreviation check on the : / ? ! prompt
+// (txt_abbrev with TXT_INFOLINE), before ev -- a non-word character, <CR>,
+// <NL> or <Esc> -- is entered: if the word before the end of the line is an
+// abbreviation, it is erased and the expansion and ev are fed back as
+// input. It reports whether it took ev. As in nvi, a line that starts with
+// an :ab or :unab command name expands nothing after it, so the commands
+// can name an abbreviation (D168).
+func (e *Engine) colonAbbrevKey(ev KeyEvent) bool {
 	s := e.scr
-	if len(s.maps.abbrev) == 0 {
-		return nil, nil
+	if s.cmdAbState != abInWord {
+		return false
 	}
-	line := s.lineRunes(s.cursor.Line)
-	col := clampIdx(s.cursor.Col, len(line))
-	start := col
-	for start > 0 && isWordRune(line[start-1]) {
-		start--
+	col := len(s.colon)
+	start, rhs, ok := e.abbrevWord(s.colon, col, 0)
+	if col == 0 {
+		return false
 	}
-	if start == col {
-		return nil, nil
+	if start == 0 {
+		d, err := findCmd(string(s.colon[:col]))
+		if s.cmdAbOff = err == nil && (d.full == "abbreviate" || d.full == "unabbreviate"); s.cmdAbOff {
+			return false
+		}
+	} else if s.cmdAbOff {
+		return false
 	}
-	rhs, ok := s.maps.abbrev[string(line[start:col])]
 	if !ok {
-		return nil, nil
+		return false
 	}
-	word = cloneR(line[start:col])
-	repl = decodeKeys(rhs)
-	nl := append(append(cloneR(line[:start]), repl...), line[col:]...)
-	s.setLine(s.cursor.Line, nl)
-	s.cursor.Col = start + len(repl)
-	return word, repl
+	s.colon = s.colon[:start]
+	e.pushAbbrev(rhs, &ev)
+	return true
+}
+
+// colonUnmapCheck is nvi's txt_unmap, run as a blank is entered on the
+// prompt: when the line so far is a single word that names "unmap!", input
+// maps are off for the rest of the line, so ":unmap! x" can name a mapped x
+// (D162).
+func (e *Engine) colonUnmapCheck() {
+	s := e.scr
+	if s.cmdMapOff || len(s.colon) < 2 {
+		return
+	}
+	w := s.colon
+	for _, r := range w {
+		if r == ' ' || r == '\t' {
+			return
+		}
+	}
+	if w[len(w)-1] != '!' {
+		return
+	}
+	if d, err := findCmd(string(w[:len(w)-1])); err == nil && d.full == "unmap" {
+		s.cmdMapOff = true
+	}
 }
 
 // bellCounter is the engine's view of its frontend: it counts the bells rung

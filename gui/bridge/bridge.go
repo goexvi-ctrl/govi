@@ -460,6 +460,19 @@ func GoviSaveAs(h C.longlong, path *C.char) C.int {
 	return 0
 }
 
+// GoviMapTimeoutMS is how long, in milliseconds, to wait for another key
+// while GoviMapPending before calling GoviFireTimeout (the keytime and
+// escapetime options); 0 means wait for the next key with no timeout
+// (notimeout).
+//
+//export GoviMapTimeoutMS
+func GoviMapTimeoutMS(h C.longlong) C.int {
+	if in := get(h); in != nil {
+		return C.int(in.eng.MapTimeout().Milliseconds())
+	}
+	return 0
+}
+
 // GoviMapPending reports whether input is buffered awaiting more keys.
 //
 //export GoviMapPending
