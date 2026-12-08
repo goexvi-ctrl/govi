@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 291 (D001-D291). D258-D291 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 293 (D001-D293). D258-D293 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -259,7 +259,7 @@ Notes on the reading:
 64. [FIXED] [D183](#D183) -- Errors in EXINIT / .exrc are silently ignored and the rest still runs -- nvi reports the error and drops the rest of the file; option state differs with no hint (not fixed by today's :so rewrite: per commit 224efcb only :so left the startup-file path)
 65. [FIXED] [D115](#D115) -- A directory as file argument or in `:e dir` is loaded as raw bytes -- garbage on screen instead of nvi's warning and an empty buffer; `vi somedir` by mistake is easy
 66. [FIXED] [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
-67. [FIXED (^A)] [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
+67. [FIXED] [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
 68. [FIXED] [D074](#D074) -- `:ka` (mark name attached to the command) is not accepted -- "The ka command is unknown" and the mark is not set, so a later `'a` fails; old ex habit, also used inside `:g`
 69. [FIXED (not O/P above a cut top line)] [D216](#D216) + [D218](#D218) + [D033](#D033) -- Wrapped lines and lines taller than the screen: viewport, cursor, scrolling by screen rows -- govi positions the screen by logical line: on a line taller than the screen `$` shows the head with the cursor on the status row, ^E / ^D / ^F jump, and `:set nu` / `ts` shift the top; common with prose and logs; architectural (no screen-row map), a large fix
 70. [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
@@ -426,7 +426,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
 - [FIXED] level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
 - [FIXED] level 4: [D282](#D282) -- in `-e -s` batch mode `:args`, `:f` and `:set ts?` print nothing -- nvi prints them
-- level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
+- [FIXED] level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
 - [FIXED] level 4: [D284](#D284) -- a register named after an operator (`d"aw`) is accepted -- nvi fails with "Buffers should be specified before the command"
 - nvi-bug group (proposed): [D285](#D285) -- `A^Tx^W^W` under ai erases text from before the insert in nvi; keep govi
 - level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
@@ -435,6 +435,8 @@ numbered list when the list is next renumbered.
 - level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
 - level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it
+- level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
+- level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixable in frontend/tcell/screen.go inputKey, or with the tcell change of [D037](#D037)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -468,7 +470,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D291, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D293, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1194,6 +1196,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: unbound: "^? isn't a vi command", cursor stays at (1,1).
 - govi: acts like `h`, cursor (1,0).
 - Reproduced: 3/3
+- Notes (2026-12-07, leftovers fix agent; not fixed, user decides): the engine already does what nvi does for the rune 0x7f ("^? isn't a vi command"; erase in insert mode), which GoVi.app and the iPad send (TestDelKeyCommandMode, TestDelKeyRepros). The terminal cannot: the goexvi-ctrl/tcell fork delivers DEL and ^H as KeyBackspace (input.go:450-451 `case '\b', '\x7F'`, and key.go:295-298 aliases KeyBackspace2 to KeyBackspace, from upstream c033755). Splitting them needs a tcell release and a go.mod bump; govi's frontend/tcell/keys.go already maps KeyBackspace2 to 0x7f. The same change fixes the DEL forms left in [D049](#D049), [D050](#D050) and [D022](#D022). Trade-off: in nvi only ^H moves left in normal mode; the Backspace key (^? on most terminals) is "not a vi command", so matching nvi removes "Backspace moves left" in normal mode on the terminal. Insert mode and the colon line are unaffected.
 - Found by: normmisc "DEL (^?) in normal mode"
 
 <a id="D038"></a>
@@ -3338,7 +3341,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D189"></a>
 
-### D189 -- ^A (and ^]) with the cursor on a non-word character, a blank, or an empty line [FIXED (^A)]
+### D189 -- ^A (and ^]) with the cursor on a non-word character, a blank, or an empty line [FIXED]
 - Kind: behavioral
 - Operation(s): `^A`, `^]`
 - Fixture: `d.txt`: line 3 `"foo foobar foo"`, line 4 `"  foo-bar baz_qux"`, line 5 `"--- ### foo"`, line 8 empty
@@ -3349,7 +3352,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: resolved conflict (recheck 3/3): modesearch's "blank line" was whitespace-only (`"  "`), normmisc's was empty; both described nvi correctly for their line. govi stays put with "Cursor not in a word" (no bell) in both cases. Plain-word `^A` (count, mid-word, wrap, nowrap, ic, after d) matches.
 - Added from the re-check of earlier documents (section 12): **Regression** (NVI_CORRECTNESS_FIXPLAN E DONE, commit d66c1bd): a keyword that is a non-word character followed by word characters (`^foo`, `.foo`, `-foo`, `*foo`, `$foo`, `\foo`, `#include`, `@foo`). Fixture `["^foo bar", "x ^foo y", "foo"]`, `"\x01"`: nvi finds the next `^foo` at (1,2); govi "Pattern not found". With `:set extended`, govi reports RE errors ("repetition-operator operand invalid", "parentheses not balanced", "empty (sub)expression") for `+foo`, `(foo`, `?foo`, `|foo`, where nvi finds the match. govi builds `\^\([^[:alnum:]_]\|$\)`, which neither BRE engine supports (corr, 3/3).
 - Correction from the re-check of earlier documents (section 12): Notes say plain-word `^A` "after d" matches. `d^A`, `y^A`, and `c^A` diverge ([D228](#D228)).
-- Fixed (2026-12-07): for ^A: the keyword is nvi's v_curword (skip blanks and move to the keyword; any first character plus word characters), the pattern is v_searchw's ERE, it is reused as an ERE by `n` and empty patterns, and an empty or blank line is M_BERR (bell; the message only with verbose). `d^A` ([D228](#D228)) uses the same keyword and ERE. Test: engine/searchaddr_test.go TestCtrlAKeyword. Open: `^]` (engine/tags.go tagJumpWord) still uses wordAt (on `-foo` it looks up `foo`, nvi `-foo`) and shows "Cursor not in a word" where nvi only rings the bell. Under nomagic nvi's ^A never matches; govi's does (nvi-bug table).
+- Fixed (2026-12-07): for ^A: the keyword is nvi's v_curword (skip blanks and move to the keyword; any first character plus word characters), the pattern is v_searchw's ERE, it is reused as an ERE by `n` and empty patterns, and an empty or blank line is M_BERR (bell; the message only with verbose). `d^A` ([D228](#D228)) uses the same keyword and ERE. Test: engine/searchaddr_test.go TestCtrlAKeyword. Under nomagic nvi's ^A never matches; govi's does (nvi-bug table).
+- Fixed (2026-12-07) for ^]: tagJumpWord takes the same v_curword keyword as ^A (screen.curWord): `-foo` looks up "-foo", the b of "foobar" looks up "bar", and the cursor moves to the keyword. An empty or blank line only rings the bell (the message only with verbose). Test: engine/tagstack_test.go TestCtrlBracketKeyword.
 - Found by: modesearch "^A word search on non-word / blank cursor"; normmisc Cosmetic ("^] on blank line")
 
 <a id="D190"></a>
@@ -3574,6 +3578,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): with `taglength=3`, `^]` on `func`: nvi "fun: tag not found" (the truncated name), govi shows the full word (corr, NVI_CORRECTNESS_REVIEW #15).
 - Partly fixed (2026-12-07): a failed tag search says "X: search pattern not found". Left: the missing-tags-file text and the overlay.
+- Note (2026-12-07): the `taglength` sub-case now matches nvi (checked by the leftovers fix agent after the ^] keyword change).
 - Found by: normmisc Cosmetic ("^] errors")
 
 <a id="D207"></a>
@@ -4727,7 +4732,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D283"></a>
 
-### D283 -- u after a map undoes only part of what the map did
+### D283 -- u after a map undoes only part of what the map did [FIXED]
 - Kind: behavioral
 - Operation(s): `u` after a mapped command that makes several changes
 - Fixture: `["one two three","four five six"]`
@@ -4736,6 +4741,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: undoes only the last x ("fourfive six", cursor (1,4)); for the A map the cursor is (0,4).
 - Reproduced: maps fix agent (goterm)
 - Notes: was a "not probed" note under [D277](#D277). Not nvi-bug reviewed.
+- Fixed (2026-12-07): as in nvi's undo log (common/log.c; vi/vi.c calls log_cursor only outside a map), the changes a map makes are one undo event that starts where the map was typed. An ex command in the map starts a new event, which later vi commands of the map join (ex/ex.c log_cursor). A, I, o, O and c as the map's last key start the insert as an event of its own at nvi's LOG_CORRECT position (vi/v_itxt.c). Not copied (nvi bug): a `u` inside a map breaks nvi's log, and a later `u` does nothing or reports "log put error ... Log restarted" (`:map X xxu`, `wXuu`). Tests: engine/mapsnvi_test.go TestUndoAfterMap, engine/undo/undo_test.go TestBeginJoin.
 - Found by: D160/D164/D254/D277/D280/D161 fix agent
 
 <a id="D284"></a>
@@ -4842,6 +4848,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: vimisc fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Found by: D026/D067/D262/D157/D275/D142 fix agent
+
+<a id="D292"></a>
+
+### D292 -- Cursor after u of an o, O, c or I insert
+- Kind: behavioral
+- Operation(s): `u` after `o`, `O`, `cb`, `I`
+- Fixture: `["alpha beta gamma","one two three"]` ; an all-blank line for I
+- Keys: `wox<Esc>u` ; `jwOx<Esc>u` ; `wwcbX<Esc>u` ; `IX<Esc>u` (all-blank line)
+- nvi: the cursor goes to the command's LOG_CORRECT position: (0,0) ; (1,0) ; (0,4) ; (0,2).
+- govi: the cursor goes back to where the command was typed: (0,4) ; (1,5) ; (0,8) ; (0,0).
+- Reproduced: leftovers fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D283/D189/D037 fix agent
+
+<a id="D293"></a>
+
+### D293 -- <Esc> and DEL in one read leave insert mode in nvi, not in govi
+- Kind: behavioral
+- Operation(s): insert mode, terminal: <Esc> followed at once by DEL
+- Fixture: `["x"]`
+- Keys: `Axy` then the bytes `\x1b\x7f` in one write
+- nvi: leaves insert mode, then reports "^? isn't a vi command".
+- govi: drops the <Esc>, erases the `y` and stays in insert mode.
+- Reproduced: leftovers fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D283/D189/D037 fix agent
 
 ## Excluded / not counted
 
