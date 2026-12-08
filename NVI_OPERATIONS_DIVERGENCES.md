@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 284 (D001-D284). D258-D284 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 285 (D001-D285). D258-D285 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -268,7 +268,7 @@ Notes on the reading:
 73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
 74. [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
 75. [FIXED (incremental search)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
-76. [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
+76. [FIXED] [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
 79. [D158](#D158) + [D169](#D169) + [D165](#D165) -- `:map` and `:ab` listings, and the map / unmap / abbreviate error messages, are missing -- `:map` and `:ab` print nothing; bad definitions fail silently
@@ -281,10 +281,10 @@ Notes on the reading:
 86. [FIXED] [D229](#D229) -- [[:graph:]] matches a blank -- wrong `:s` and search results with that class; regression; small fix
 87. [FIXED] [D188](#D188) -- With nomagic, \[ \] are not bracket expressions -- "Pattern not found"; nomagic users only
 88. [FIXED] [D186](#D186) -- Search offsets: /pat/0, ++, blanks, out-of-range, `e` / `b` offsets -- line offsets land elsewhere, range errors are missing, and govi accepts vim-style `/pat/e` (an earlier decision supports removing it). Sub-case: a failing `;` chain moving the cursor is an nvi bug (keep govi)
-89. [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then <BS> inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
-90. [D221](#D221) -- Insert mode drops ^Z and ^_; `:s` turns ^_ into NUL -- wrong character stored; rare input
-91. [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
-92. [D022](#D022) -- r with ^V or a control character -- `r^V^A` replaces with "v" and then runs ^A; bare control characters become letters
+89. [FIXED (not DEL in the terminal)] [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then <BS> inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
+90. [FIXED] [D221](#D221) -- Insert mode drops ^Z and ^_; `:s` turns ^_ into NUL -- wrong character stored; rare input
+91. [FIXED (not DEL in the terminal)] [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
+92. [FIXED (not DEL in the terminal)] [D022](#D022) -- r with ^V or a control character -- `r^V^A` replaces with "v" and then runs ^A; bare control characters become letters
 93. [FIXED] [D166](#D166) -- An abbreviation at the insert start, right after a word character, is not expanded -- nvi expands it (it looks only at the inserted text)
 94. [FIXED] [D167](#D167) -- Abbreviations with a count, dot repeat, chaining, self-reference, a non-word first character -- `.` re-inserts the unexpanded word; no chaining. Sub-case: `3Ateh<Esc>` not expanding is an nvi bug: decide, do not copy
 95. [FIXED] [D168](#D168) -- Abbreviations do not expand on the ex command line or in :a text -- nvi expands them there
@@ -325,9 +325,9 @@ Notes on the reading:
 130. [D253](#D253) -- `2C` / `c2$` spanning lines keeps the blank before the cursor -- "abc X" where nvi gives "abcX"; not nvi-bug reviewed and nvi's result looks odd: check before matching (checked 2026-12-07: an nvi bug, nvi actually gives "abcX "; proposed keep govi, in the nvi-bug table)
 131. [FIXED] [D029](#D029) -- d^F, d^], dz: non-motions after an operator -- govi scrolls or pushes a tag; nvi reports an error
 132. [D037](#D037) -- DEL in normal mode acts like h -- nvi: "^? isn't a vi command"
-133. [D053](#D053) -- 0^D and ^^D in a counted insert; cursor after ^^D -- the repeated lines differ
-134. [D224](#D224) -- ^T in Replace mode inserts the indent instead of overwriting -- rare
-135. [D054](#D054) -- showmatch with a counted insert: final cursor -- two columns off
+133. [FIXED] [D053](#D053) -- 0^D and ^^D in a counted insert; cursor after ^^D -- the repeated lines differ
+134. [FIXED] [D224](#D224) -- ^T in Replace mode inserts the indent instead of overwriting -- rare
+135. [FIXED] [D054](#D054) -- showmatch with a counted insert: final cursor -- two columns off
 136. [FIXED] [D147](#D147) -- ttywerase and altwerase both set -- nvi: the last one set wins
 137. [FIXED] [D148](#D148) -- beautify does not strip control characters -- the option has no effect on vi input
 138. [FIXED (noprint)] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
@@ -344,7 +344,7 @@ Notes on the reading:
 149. [FIXED] [D099](#D099) -- Ex `:u`: cursor after a redo; `:u` inside `:g` -- line 1 where nvi is on line 2
 150. [D088](#D088) -- Print flags (# l p) after s & m t j > d are ignored -- no output. Sub-case: nvi printing the line twice for `2p #` is an nvi bug (keep govi)
 151. [D098](#D098) -- `g/foo/&` with no previous substitute; `g!foo!d` -- batch-only
-152. [D051](#D051) -- ^X hex entry: `^X g`, `^X<Esc>`, pending display -- Excluded: more than 2 hex digits ([KEEP]); the `R ^X 41` sub-case is an nvi bug (keep govi)
+152. [FIXED (undecided sub-cases)] [D051](#D051) -- ^X hex entry: `^X g`, `^X<Esc>`, pending display -- Excluded: more than 2 hex digits ([KEEP]); the `R ^X 41` sub-case is an nvi bug (keep govi)
 153. [D223](#D223) -- Del, Insert, PgUp, PgDn, Home, End in insert mode -- nvi treats them as <Esc> plus keys; the entry says to ask before changing these. Excluded: arrow keys ([KEEP], user-approved)
 154. [D245](#D245) -- Q from a split screen, then vi -- both screens remain; uncertain, may be an oracle quirk
 155. [D235](#D235) -- Under secure, the vi ! command is refused only after its line is typed -- visible only in a burst
@@ -406,7 +406,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
 - [FIXED] level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
 - level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
-- level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
+- [FIXED] level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
 - [FIXED] level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
 - [FIXED] level 1: [D265](#D265) -- Tab after an address on the colon line panics govi
 - [FIXED] level 3: [D266](#D266) -- `.` after `u` and another command undoes again
@@ -424,10 +424,11 @@ numbered list when the list is next renumbered.
 - level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
 - [FIXED] level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Fixed with a nesting limit (user decision)
 - [FIXED] level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
-- level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
+- [FIXED] level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
 - level 4: [D282](#D282) -- in `-e -s` batch mode `:args`, `:f` and `:set ts?` print nothing -- nvi prints them
 - level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
 - level 4: [D284](#D284) -- a register named after an operator (`d"aw`) is accepted -- nvi fails with "Buffers should be specified before the command"
+- nvi-bug group (proposed): [D285](#D285) -- `A^Tx^W^W` under ai erases text from before the insert in nvi; keep govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -461,7 +462,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D284, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D285, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -543,6 +544,9 @@ the user says otherwise.
 | [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
 | [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
 | [D189](#D189) | `^A` under nomagic never matches: v_searchw's `[[:<:]]` / `[[:>:]]` go through re_conv, which escapes their `[` (`:set nomagic` `5G^A` on d.txt: nvi "Pattern not found", govi finds it) | likely (fix agent, from the source) | keep govi |
+| [D285](#D285) | `^W` / `^U` after `^T` under autoindent erase text from before the insert (`A^Tx^W^W` on `foo` leaves `f`) | likely (fix agent) | keep govi |
+| [D022](#D022) | after `r^V<CR>`, `.` splits the line instead of entering ^M again | likely (fix agent) | keep govi |
+| [D281](#D281) | `r<Esc>.` with no earlier r character writes a NUL into the line (vip->rlast is 0) | likely (fix agent, from the source) | keep govi (bell) |
 | [D051](#D051) | KEEP | multi-digit ^X | earlier session |
 | [D141](#D141) | KEEP | filec default | earlier session |
 | [D017](#D017) | KEEP | counted p | earlier session |
@@ -953,7 +957,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D022"></a>
 
-### D022 -- r with ^V or a control character
+### D022 -- r with ^V or a control character [FIXED (not DEL in the terminal)]
 - Kind: behavioral
 - Operation(s): `r^V<c>`, `r<ctrl>`
 - Fixture: `["  abc def"]` ; `F`
@@ -961,6 +965,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: replaces the character with the literal control character (^A, ^M, ^[ via ^V), and does the same for a bare control character (^A, DEL, ^H, ^U, ^W, ^D, ^T, ^X). `r^C` interrupts ("Interrupted"). A dot repeat of `r^V^A` repeats ^A.
 - govi: `r^V` reads `v` (`"vbc def"`); with `r^V^A`, the `^A` then runs as a command ("Search wrapped"); with `r^V<CR>`, the CR moves down. A bare control character becomes the lower-case letter (`r^U` -> `u`, ^W -> `w`, ^D -> `d`, ^T -> `t`, ^X -> `x`); ^A, ^H, and DEL leave the line unchanged; `r^C` -> `c`. A dot repeat gives `v`.
 - Reproduced: 3/3
+- Fixed (2026-12-07): r takes control characters as typed; ^V quotes the next key (`r^V<Esc>`, `r^V<CR>` enter the character); ^J and an unquoted <CR> split the line; `r^C` is interrupted (vi/v_replace.c). Left: `r DEL` in the terminal (tcell, see [D049](#D049)). Not copied: after `r^V<CR>`, nvi's `.` splits the line instead of entering ^M again (nvi-bug table). Test: engine/inskeys_test.go TestReplaceCharControl.
 - Found by: normedit "r<CR> with autoindent; r with ^V"; insmap "r with control characters / ^V"
 
 <a id="D023"></a>
@@ -1333,7 +1338,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D049"></a>
 
-### D049 -- Backslash does not quote the erase/kill characters
+### D049 -- Backslash does not quote the erase/kill characters [FIXED (not DEL in the terminal)]
 - Kind: behavioral
 - Operation(s): `\` followed by `<BS>`, `^U`, or DEL, in insert mode and on the ex line
 - Fixture: `F`
@@ -1342,11 +1347,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no quoting: the backslash is simply erased (`"abx"`), `\ ^U` kills the whole inserted line (`"alpha beta gammax"`), and on the ex line `\ BS` deletes the `a` without inserting ^H.
 - Reproduced: 3/3
 - Notes: `\` + `^W` matches.
+- Fixed (2026-12-07): in insert mode and on the vi prompt, `\` followed by an erase key (^H, <BS>, DEL) or ^U is replaced by that character (vi/v_txt.c K_BACKSLASH); ^W is not quoted. Left: the DEL form still enters ^H in the terminal, because the tcell fork delivers DEL (0x7f) and ^H as the same Backspace key (tcell input.go); GoVi.app and the iPad send 0x7f and are right. Test: engine/inskeys_test.go TestInsertBackslashQuotesErase.
 - Found by: insmap "\\ quoting of erase/kill characters"
 
 <a id="D050"></a>
 
-### D050 -- ^V quoting: ^V DEL, ^V ^Q, and the pending ^V display
+### D050 -- ^V quoting: ^V DEL, ^V ^Q, and the pending ^V display [FIXED (not DEL in the terminal)]
 - Kind: behavioral
 - Operation(s): `^V` in insert mode
 - Fixture: `F`
@@ -1354,11 +1360,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `^V DEL` inserts ^? (0x7f). With `^V ^Q`, the tty swallows ^Q (text `"x"`). A pending `^V` shows `^` at the cursor.
 - govi: `^V DEL` inserts 0x08 (^H). `^V ^Q` inserts 0x11. A pending `^V` shows nothing (cosmetic).
 - Reproduced: 3/3
+- Fixed (2026-12-07): ^V DEL enters ^? (GUI hosts send rune 0x7f), and a pending ^V shows `^` under the cursor (in R mode over the character). Left: in the terminal ^V DEL still enters ^H (tcell, see [D049](#D049)). `^V ^Q` entering ^Q follows the [D222](#D222) decision (govi enters ^S and ^Q; nvi's tty eats them). Test: engine/inskeys_test.go TestInsertLiteralNext.
 - Found by: insmap "^V quoting -- ^V<DEL>, ^V^Q, ^V alone"; options cosmetic list ("^V in insert mode")
 
 <a id="D051"></a>
 
-### D051 -- ^X hex entry [KEEP (multi-digit ^X)]
+### D051 -- ^X hex entry [KEEP (multi-digit ^X)] [FIXED (undecided sub-cases)]
 - Kind: behavioral
 - Operation(s): `^X` in insert/replace mode
 - Fixture: `F`
@@ -1370,6 +1377,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb1): **likely nvi bug (the `"R ^X 41"` sub-case)**, confidence high. The `R ^X 41` sub-case is an nvi bug (also in 1.81.6). txt_hex() shrinks the line by the number of hex digits even in overwrite mode, so the line's last 2 chars are lost ("Alpha beta gam"). govi's "Alpha beta gamma" is correct. Recommendation: govi keeps `"Alpha beta gamma"` for the R sub-case. The other sub-cases need a decision on byte vs wide-char semantics; nvi's 2-digit limit follows its doc.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): govi accepting more than 2 hex digits after `^X` is an intentional govi extension. The `^X g`, `^X<Esc>`, and pending-display sub-cases were not part of that decision.
 - **Decided -- keep govi's behavior:** govi accepts up to 6 hex digits after ^X; an out-of-range or surrogate value inserts U+FFFD on purpose. The `^X g`, `^X<Esc>`, pending-display and `R` sub-cases were not part of the decision. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted; qa/REPORT.md ("intentional, in scope-exceptions"); engine/viinsert.go:665; commit 12d6310.
+- Fixed (2026-12-07): `^X` followed by a non-hex key or <Esc> leaves a literal ^X; the pending ^X and its digits are shown; an erase key erases the ^X, or the character its digits make. The multi-digit [KEEP] and the `R ^X 41` result are unchanged. Open, for a decision: `^X ff` enters byte 0xff in nvi and U+00FF (written as UTF-8) in govi; this is the byte-or-character question of [D243](#D243). Test: engine/inskeys_test.go TestInsertHexPending.
 - Found by: insmap "^X hex entry"
 
 <a id="D052"></a>
@@ -1388,7 +1396,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D053"></a>
 
-### D053 -- 0^D and ^^D in a counted insert
+### D053 -- 0^D and ^^D in a counted insert [FIXED]
 - Kind: behavioral
 - Operation(s): `0^D` `^^D` with a count
 - Fixture: `["\t\tfoo","    bar","\t  baz","x"]`
@@ -1398,11 +1406,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: without a count, these match.
 - Correction from the re-check of earlier documents (section 12): Notes say "without a count, these match". Uncounted `^ ^D` followed by `b<CR>`: same text, cursor nvi (2,0), govi (2,3); govi keeps the indent for the next line (gd2, 3/3).
+- Fixed (re-checked 2026-12-07): every repro, and the uncounted `^ ^D b<CR>` cursor, match nvi at b327c51 (fixed by the counted-insert work). No new code.
 - Found by: insmap "0^D and ^^D with a count"
 
 <a id="D054"></a>
 
-### D054 -- showmatch with a counted insert: final cursor
+### D054 -- showmatch with a counted insert: final cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]A` with `sm`
 - Fixture: `F`
@@ -1410,11 +1419,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: cursor (0,24) / (0,21) (on the last character)
 - govi: the text matches; cursor (0,22) / (0,19)
 - Reproduced: 3/3
+- Fixed (2026-12-07): the repeats of a counted insert, and `.`, do not flash the showmatch, so the cursor ends on the last inserted character. Test: engine/inskeys_test.go TestShowmatchCountedInsert.
 - Found by: insmap "showmatch with a count"
 
 <a id="D055"></a>
 
-### D055 -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break
+### D055 -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break [FIXED]
 - Kind: behavioral
 - Operation(s): `wm` / `wl` text wrapping with `ai` and erase keys
 - Fixture: `["\tfoo"]` ; `["  foo"]` ; empty
@@ -1423,6 +1433,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no indent on wrapped lines (`"ghi jkl"`, cursor (3,6)). `^W` stops at the start of the wrapped line. Line 1 keeps a trailing blank (`"hhhh "`), and line 2 starts with 2 blanks.
 - Reproduced: 3/3
 - Notes: `wm` + `ai` matched for options' fixture but not for insmap's (`\tfoo`, `A`). Basic wm/wraplen, tabs, `<CR>`, `.`, and `u` match.
+- Fixed (2026-12-07): a wrapmargin / wraplen break gives the new line the autoindent, deletes the blanks before the moved word, looks for a break blank only back to the autoindent or the insert start, and a blank that caused the break discards a following space (vi/v_txt.c txt_margin, k_cr, wm_skip). Test: engine/inskeys_test.go TestWrapMarginIndentAndBlanks.
 - Found by: insmap "wrapmargin / wraplen"; options "wraplen + autoindent -- wrapped lines lose the indent"
 
 <a id="D056"></a>
@@ -3769,7 +3780,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D221"></a>
 
-### D221 -- Insert mode drops ^Z and ^_ (and :s turns ^_ into NUL)
+### D221 -- Insert mode drops ^Z and ^_ (and :s turns ^_ into NUL) [FIXED]
 - Kind: behavioral
 - Operation(s): `^Z` `^_` in insert, append, and replace mode; `^_` on the `:` line
 - Fixture: `["x"]` ; `["xyz"]`
@@ -3779,6 +3790,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #31 FIXED 2026-06-28 ("default inserts the literal control rune"; verified for ^A ^B ^G ^K ^P only).
 - Notes: ^A ^B ^G ^K ^P ^N ^E ^F ^L ^O ^R ^Y ^\ ^] ^^ ^T ^D and DEL match. `^X` is [D051](#D051); `^C`, `^S`, `^Q` are [D222](#D222).
+- Fixed (2026-12-07): ^Z and ^_ are entered literally in insert and replace mode, and ^Z no longer suspends from insert mode. The terminal frontend passes ^_ through as Ctrl+_ instead of a NUL, which also fixes `:s/x/^_/`. Tests: engine/inskeys_test.go TestInsertCtrlZUnderscore, engine/suspend_test.go TestCtrlZInInsertIsLiteral, frontend/tcell/keys_test.go TestTranslateCtrlUnderscore.
 - Found by: gd1: GOTERM_DIVERGENCES.md #31
 
 <a id="D222"></a>
@@ -3811,11 +3823,16 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: NVI_CORRECTNESS_REVIEW #42 NOT PRESENT (true for command mode only).
 - Notes: command mode matches for all of these keys, as do Up, Down, and Left (col > 0) in insert mode. The goterm terminfo has no kend/khome; the Home/End check used a scratch copy. [D104](#D104) is the `:` line; [D163](#D163) is `#N` maps.
 - **Decided -- keep govi's behavior:** Left/Right/Up/Down in insert mode move the cursor and stay in insert. This is the one decision on record as user-approved. Del, Insert, PgUp, PgDn, Home, End in insert mode were not part of it; Insert/PgUp/PgDn being inert in insert mode was an earlier agent's belief that this is nvi parity (qa/CORNERS.md Part C #10, TestSpecialKeysIgnoredInInsertMode), which this entry contradicts -- ask before changing those. Decided by: user (2026-07-04). Source: qa/VIMISMS.md "DELIBERATE deviation from nvi (user-approved) ... do NOT fix it back"; qa/CORNERS.md Part C #9; commit 0c67f79; engine/viinsert.go insertArrowHoriz/Vert; engine.TestInsertArrowKeys.
+- nvi's behavior per key (inskeys fix agent, 2026-12-07; not changed, for the user's decision). nvi maps only the four arrow keys in insert mode (cl/cl_term.c m2_tklist); the others arrive as <Esc> plus their bytes:
+  - Del `\E[3~`, Insert `\E[2~`, PgUp `\E[5~`, PgDn `\E[6~` (also `\E[1~`, `\E[4~`): the insert ends, `[` + digit is cancelled with the bell, `~` toggles the case of the character under the cursor, and the keys typed next run as commands. `wi<Del>x<Esc>` on "alpha beta" gives `"alpha eta"`; `5Gi<PgDn>x<Esc>` on "line 5" gives `"Lne 5"`.
+  - Home / End as `\E[H` / `\E[F`: the insert ends, the bell, the next key runs as a command (`"alphabeta"`).
+  - Home / End as `\EOH` / `\EOF`: the insert ends and `O` opens a line above holding `Hx` / `Fx`.
+  - govi stays in insert mode and enters the x in every case. Choices: keep govi, or copy nvi (results depend on terminfo and are mostly a bell and stray commands).
 - Found by: corr: NVI_CORRECTNESS_REVIEW #42
 
 <a id="D224"></a>
 
-### D224 -- ^T in Replace mode inserts the indent instead of overwriting
+### D224 -- ^T in Replace mode inserts the indent instead of overwriting [FIXED]
 - Kind: behavioral
 - Operation(s): `^T` in `R` mode
 - Fixture: `["abcdef", "x"]`
@@ -3825,6 +3842,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: parity-review #49 FIXED (insert `^T` at the cursor; `R` mode not checked).
 - Notes: `R` + `^D` matches.
+- Fixed (2026-12-07): ^T in R mode overwrites with the indent, and <BS> restores what it overwrote (txt_dent enters the fill through txt_insch). Test: engine/inskeys_test.go TestInsertCtrlTReplaceMode.
 - Found by: parity: parity-review #49
 
 <a id="D225"></a>
@@ -4403,7 +4421,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D263"></a>
 
-### D263 -- ^T then ^D at the end of a line that is not indented
+### D263 -- ^T then ^D at the end of a line that is not indented [FIXED]
 - Kind: behavioral
 - Operation(s): insert-mode `^T`, `^D` with autoindent
 - Fixture: `["foo"]`
@@ -4411,6 +4429,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `"foox"` (^D takes back what ^T added).
 - govi: `"foo ^Dx"` (the ^D is inserted literally): govi counts autoindent only from column 0, while nvi's txt_dent and K_CNTRLD count it from where the insert started.
 - Reproduced: autoindent fix agent (goterm)
+- Fixed (2026-12-07): ^T / ^D measure the autoindent from where the insert began (tp->ai + tp->offset), so `A^T^D` takes back the ^T; ^T no longer consumes blanks from before the insert. Test: engine/inskeys_test.go TestInsertCtrlTCtrlDAfterText.
 - Found by: autoindent fix agent (D052 re-check)
 
 <a id="D264"></a>
@@ -4639,7 +4658,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D281"></a>
 
-### D281 -- r<Esc> becomes the dot command in nvi
+### D281 -- r<Esc> becomes the dot command in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): `r<Esc>` then `.`
 - Fixture: any line of text
@@ -4648,6 +4667,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the cancelled `r` is not recorded; `.` repeats the earlier `rx` (one character).
 - Reproduced: misc fix agent (goterm)
 - Notes: the NUL case looks like an nvi bug; do not copy it. Not nvi-bug reviewed.
+- Fixed (2026-12-07): `r<Esc>` (and `r^C`) becomes the dot command, and `.` replaces with the last r character and the count (nvi vip->rlast). Not copied: with no earlier r character, nvi's `.` writes a NUL (`xr<Esc>.` gives `"^@pha ..."`); govi rings the bell (nvi-bug table). Test: engine/inskeys_test.go TestReplaceEscapeDot.
 - Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
 
 <a id="D282"></a>
@@ -4689,6 +4709,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: vi-operator fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Found by: D058/D253/D264/D268/D269/D270/D228/D029/D238/D068 fix agent
+
+<a id="D285"></a>
+
+### D285 -- ^W / ^U after ^T erase text from before the insert in nvi
+- Kind: behavioral
+- Operation(s): insert-mode `^W` / `^U` after `^T` with autoindent
+- Fixture: `["foo"]` ; `["foo bar"]`
+- Keys: `":set ai sw=4\r"` then `"A\x14x\x17\x17\x1b"` ; the same with `\x15\x15` (^U ^U)
+- nvi: the second ^W (or ^U) erases into the text that was there before the insert: `"foo"` becomes `"f"`.
+- govi: never erases before the insert start: the line stays `"foo"`.
+- Reproduced: inskeys fix agent (goterm)
+- Notes: nvi loses data that predates the insert; its ^W / ^U normally stop at the insert start. govi's behavior is the intended one. Not nvi-bug reviewed.
+- Found by: D055/D049/D221/D050/D022/D051/D053/D224/D054/D263/D281 fix agent
 
 ## Excluded / not counted
 
