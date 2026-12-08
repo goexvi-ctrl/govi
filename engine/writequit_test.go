@@ -110,7 +110,7 @@ func TestWriteNextOnLastFileWrites(t *testing.T) {
 	if got := readFile(t, paths[0]); got != "aa\n" {
 		t.Fatalf(":wn on the last file wrote %q, want %q", got, "aa\n")
 	}
-	if got := msgOf(e); got != "a.txt: 1 lines, 3 characters; No more files to edit" {
+	if got := msgOf(e); got != paths[0]+": 1 lines, 3 characters; No more files to edit" {
 		t.Fatalf(":wn message = %q", got)
 	}
 	if e.scr.dirty() {

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"govi/engine/mark"
 	"govi/engine/register"
@@ -23,6 +24,7 @@ type vimode struct {
 	haveCount bool
 	reg       rune // selected register (0 = none)
 	awaitReg  bool // saw '"', next key is the register name
+	regQuote  bool // a ^V after the '"': the next key is the name, quoted
 	regLate   bool // reg was given after a count ("3"a"), so the command key is next
 	op        rune // pending operator (0 = none)
 	opCount   int
@@ -65,7 +67,9 @@ type vimode struct {
 	literalNext bool   // ^V was typed; insert the next key literally
 	hexMode     bool   // ^X was typed; collecting hex digits
 	hexBuf      []rune // accumulated hex digits
-	savedInsert []rune // text of the last completed insertion (for NUL replay)
+	// savedKeys are the keys of the last text input, which ^@ typed first
+	// in an insert replays (nvi vip->rep, kept by TXT_RECORD).
+	savedKeys []KeyEvent
 
 	// bsQuote is set just after a '\' is typed: an erase or kill key next
 	// replaces it with that control character (nvi v_txt.c K_BACKSLASH,
@@ -218,11 +222,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 	case m.inserting:
 		m.insertKey(e, ev)
 	case m.awaitReg:
-		m.awaitReg = false
-		if ev.Rune != 0 {
-			m.reg = ev.Rune
-			m.regLate = m.haveCount
-		}
+		m.bufferName(e, ev)
 	case m.pending != 0:
 		m.charArg(e, ev)
 	default:
@@ -240,9 +240,60 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		// cursor of a change the command made.
 		if !e.mappedKeysWaiting() {
 			e.settleUndo()
+			// The report option (nvi vs_resolve, at the top of the vi
+			// loop: not between the commands of a map).
+			e.viReport()
 		}
 		m.cmdMapped = false // changes made outside a vi command do not join
 	}
+}
+
+// bufferName takes the key after '"' (nvi vi/vi.c v_cmd, KEY(vp->buffer)).
+func (m *vimode) bufferName(e *Engine, ev KeyEvent) {
+	name, more := m.bufferNameKey(e, ev)
+	if more {
+		return
+	}
+	m.awaitReg = false
+	if name != 0 {
+		m.reg = name
+		m.regLate = m.haveCount
+	}
+}
+
+// bufferNameKey reads the key that names a buffer, after '"' or @: any
+// character names one, a control character, a blank or '"' too (nvi
+// vi/vi.c KEY: whatever v_key returns). As for every key of a vi command
+// (v_key), ^V quotes the next key: more reports that one. nvi's quoting only
+// keeps the next key from being an interrupt (cl_read turns ISIG off for
+// it); the key keeps its meaning, so a quoted ^V quotes again and ^V is
+// never a name. <escape>, quoted or not, cancels the command (KEY's
+// K_ESCAPE test), and so does an unquoted interrupt (v_key E_INTERRUPT);
+// name is then 0. A NUL names the buffer register.NulName.
+func (m *vimode) bufferNameKey(e *Engine, ev KeyEvent) (name rune, more bool) {
+	quoted := m.regQuote
+	m.regQuote = false
+	if ev.Key == KeyNone && ev.Mods&ModCtrl != 0 && (ev.Rune == 'v' || ev.Rune == 'V') {
+		m.regQuote = true
+		return 0, true
+	}
+	if ev.Key == KeyEscape || ev.Rune == 0x1b || !quoted && colonInterrupt(ev) {
+		if ev.Key != KeyEscape && ev.Rune != 0x1b {
+			e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+		}
+		m.reg = 0
+		m.count, m.haveCount = 0, false
+		m.op, m.opCount, m.opReg = 0, 0, 0
+		return 0, false
+	}
+	r, ok := literalRune(ev)
+	switch {
+	case !ok:
+		return 0, false
+	case r == 0:
+		return register.NulName, false
+	}
+	return r, false
 }
 
 // cmdFailed reports whether the vi command that ev completed failed, as nvi's
@@ -962,6 +1013,22 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		m.replaceArg(e, ev)
 		return
 	}
+	if key == '@' {
+		// @'s buffer name is read as the one after '"' (nvi V_RBUF).
+		name, more := m.bufferNameKey(e, ev)
+		switch {
+		case more:
+			m.pending = '@'
+		case name != 0:
+			m.atErr = !e.execBuffer(name)
+			if m.atErr {
+				// A count left for the buffer's first command goes with
+				// the failed @ (nvi v_at pushes it only on success).
+				m.count, m.haveCount = 0, false
+			}
+		}
+		return
+	}
 	c := ev.Rune
 	if ev.Key == KeyEnter {
 		c = '\r'
@@ -1033,8 +1100,6 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		} else {
 			e.fe.Bell()
 		}
-	case '@':
-		m.atErr = !e.execBuffer(c)
 	case 'z':
 		if c >= '0' && c <= '9' {
 			m.zCount2 = m.zCount2*10 + int(c-'0')
@@ -1070,7 +1135,9 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		case '-':
 			delta = -1
 		default:
-			e.fe.Bell()
+			// nvi vi/v_increment.c: v_emsg(VIM_USAGE), a message and no
+			// bell.
+			e.scr.msg, e.scr.msgKind = "Usage: [count]# +|-|#", MsgError
 			return
 		}
 		if err := e.editIncrement(delta, count); err != nil {
@@ -1133,27 +1200,30 @@ func (m *vimode) replaceArg(e *Engine, ev KeyEvent) {
 }
 
 // execBuffer implements @<buffer>: run the named register's contents as vi
-// commands (nvi vi/v_at.c). @@ (or @*) repeats the last executed buffer. Only
-// the named (a-z, A-Z) and numbered (1-9) buffers are valid; any other name
-// (e.g. @:) is not a buffer and is a no-op, matching nvi's empty-buffer error.
-// It reports false when the buffer could not be run.
+// commands (nvi vi/v_at.c). @@ (or @*) repeats the last executed buffer. Any
+// character names a buffer, as for "; one never filled is "Buffer X is
+// empty". The messages are nvi's M_ERR ones, which ring no bell. It reports
+// false when the buffer could not be run.
+//
+// nvi's v_at sets SC_AT_SET before it looks at the buffer but saves the
+// name only after, so after a failed @b its @@ says "Buffer ^@ is empty".
+// govi records the name first, as nvi's ex_at does for :@, so @@ repeats
+// the failure on b.
 func (e *Engine) execBuffer(name rune) bool {
-	// A buffer that cannot run fails with a message and no bell (nvi
-	// v_at.c, M_ERR; D203).
+	s := e.scr
 	if name == '@' || name == '*' {
-		if e.scr.lastAtBuf == 0 {
+		if s.lastAtBuf == 0 {
+			s.msg, s.msgKind = "No previous buffer to execute", MsgError
 			return false
 		}
-		name = e.scr.lastAtBuf
+		name = s.lastAtBuf
 	}
-	if !validBufferName(name) {
-		return false
-	}
-	txt := e.scr.regs.Get(name)
+	s.lastAtBuf = name
+	txt := s.regs.Get(name)
 	if txt.Empty() {
+		s.msg, s.msgKind = "Buffer "+keyDisplay(name)+" is empty", MsgError
 		return false
 	}
-	e.scr.lastAtBuf = name
 	var rs []rune
 	for i, ln := range txt.Lines {
 		if i > 0 {
@@ -1198,20 +1268,6 @@ func (e *Engine) execBuffer(name rune) bool {
 // itself, directly or through others, gets near this, and in nvi such a
 // buffer never ends.
 const maxAtDepth = 10000
-
-// validBufferName reports whether name is a buffer that @ can execute: the
-// named buffers a-z / A-Z and the numbered buffers 1-9 (nvi CBNAME).
-func validBufferName(name rune) bool {
-	switch {
-	case name >= 'a' && name <= 'z':
-		return true
-	case name >= 'A' && name <= 'Z':
-		return true
-	case name >= '1' && name <= '9':
-		return true
-	}
-	return false
-}
 
 // screenPosition implements [line]z[window]<type> (nvi v_z.c). The window
 // size, when given, shrinks the map to that many rows (vs_crel) before the
@@ -1387,6 +1443,10 @@ func (m *vimode) editKey(e *Engine, r rune) {
 // ^X for other control codes, the character itself otherwise.
 func keyDisplay(r rune) string {
 	switch {
+	case r == register.NulName:
+		return "^@"
+	case r < 0 || !utf8.ValidRune(r):
+		return string(utf8.RuneError)
 	case r == 0x7f:
 		return "^?"
 	case r < 0x20:
@@ -1439,6 +1499,7 @@ func (m *vimode) restoreLine(e *Engine) {
 	case found && !slices.Equal(img, s.lineRunes(line)):
 		e.beginChange()
 		s.setLine(line, cloneR(img))
+		s.rptChange(line) // nvi log_setline
 		e.endChange()
 	}
 	s.cursor = Pos{Line: line, Col: 0}

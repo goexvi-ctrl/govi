@@ -60,9 +60,19 @@ func (e *Engine) exUnmap(c *exCmd) error {
 // exAbbreviate defines an abbreviation. Its argument is nvi's "W" syntax,
 // as for :map: a ^V quotes, and the replacement runs to the end of the
 // argument, trailing blanks included (nvi ex_cmd.c "abbreviate").
+//
+// With no argument nvi lists the abbreviations, or says there are none
+// (ex_abbrev.c ex_abbr); the listing itself is not done yet (D169). A word
+// with no replacement is a usage error (ex.c "W" syntax: goto usage).
 func (e *Engine) exAbbreviate(c *exCmd) error {
 	lhs, rhs, ok := splitMapWords(c.arg)
 	if !ok {
+		if lhs != "" {
+			return fmt.Errorf("Usage: %s", nviUsage["abbreviate"])
+		}
+		if len(e.scr.maps.abbrev) == 0 {
+			e.scr.msg, e.scr.msgKind = "No abbreviations to display", MsgInfo
+		}
 		return nil
 	}
 	e.scr.maps.abbrev[lhs] = rhs

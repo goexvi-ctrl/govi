@@ -96,6 +96,18 @@ type Log struct {
 	// line was deleted (nvi log_backward / log_forward LOG_MARK, mark_set with
 	// userset 0).
 	OnMark func(name rune, lno int64, col int)
+
+	// OnSet, when set, is called for each line Undo or Redo changes in
+	// place at lno: a set record, and the text a line was given after its
+	// insert (a reset insert, which nvi logs as an insert and a set), for
+	// the report counts (nvi common/log.c LOG_LINE_RESET_B / _F).
+	OnSet func(lno int64)
+}
+
+func (l *Log) lineSet(lno int64) {
+	if l.OnSet != nil {
+		l.OnSet(lno)
+	}
 }
 
 func (l *Log) markRestored(r rec) {
@@ -430,7 +442,11 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 		case recSet:
 			l.store.Set(r.lno, r.before)
 			l.note(LineChanged, r.lno)
+			l.lineSet(r.lno)
 		case recInsert:
+			if r.reset {
+				l.lineSet(r.lno)
+			}
 			l.store.Delete(r.lno)
 			l.note(LineDeleted, r.lno)
 			l.lineChanged(r.lno, -1)
@@ -507,10 +523,14 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 		case recSet:
 			l.store.Set(r.lno, r.after)
 			l.note(LineChanged, r.lno)
+			l.lineSet(r.lno)
 		case recInsert:
 			l.store.Insert(r.lno, r.after)
 			l.note(LineInserted, r.lno)
 			l.lineChanged(r.lno, 1)
+			if r.reset {
+				l.lineSet(r.lno)
+			}
 		case recDelete:
 			l.store.Delete(r.lno)
 			l.note(LineDeleted, r.lno)

@@ -1,7 +1,10 @@
 // Package register implements vi's cut buffers (registers): the unnamed
-// register, the named registers a-z (with A-Z appending), and the numbered
-// delete registers 1-9. It corresponds to nvi's CB/cut machinery
-// (common/cut.c, put.c). Text is stored linewise or characterwise so puts can
+// register, the named registers, and the numbered delete registers 1-9. It
+// corresponds to nvi's CB/cut machinery (common/cut.c, put.c). As in nvi
+// (vi.ref: "any character without another meaning in the position where a
+// buffer name is expected"), every character names a buffer: a-z, but also
+// '"', '%', a blank or a control character. An upper-case letter names the
+// lower-case buffer and appends to it (common/cut.h CBNAME, cut.c). Text is stored linewise or characterwise so puts can
 // reproduce vi's p/P behavior exactly.
 package register
 
@@ -48,26 +51,38 @@ type Set struct {
 // New returns an empty register set.
 func New() *Set { return &Set{named: make(map[rune]Text)} }
 
-// Get returns the contents of the register named name. name == 0 or '"' selects
-// the unnamed register; 'a'-'z' (and 'A'-'Z') the named registers; '1'-'9' the
-// numbered ones. An unknown name returns the unnamed register.
+// Get returns the contents of the register named name. name == 0 selects the
+// unnamed register; '1'-'9' the numbered ones; any other character the named
+// register of that name, an upper-case letter the lower-case one. '"' is a
+// buffer name like any other, not the unnamed register (nvi CBNAME).
 func (s *Set) Get(name rune) Text {
 	switch {
-	case name == 0 || name == '"':
+	case name == 0:
 		return s.unnamed
-	case name >= 'a' && name <= 'z':
-		return s.named[name]
-	case name >= 'A' && name <= 'Z':
-		return s.named[name-'A'+'a']
 	case name >= '1' && name <= '9':
 		return s.numbered[name-'1']
 	default:
-		// An unknown buffer name (e.g. the '-' small-delete buffer, which nvi
-		// does not implement) is empty -- nvi never falls back to the unnamed
-		// buffer, it reports "Buffer X is empty".
-		return Text{}
+		return s.named[Fold(name)]
 	}
 }
+
+// NulName is the name of the buffer named by a NUL ("^@yy): 0 means no
+// buffer at all.
+const NulName rune = -1
+
+// Fold is the buffer an upper-case name refers to: nvi's CBNAME folds
+// ISUPPER names with TOLOWER. Only ASCII letters fold; nvi's
+// isupper/tolower in the C locale leave other characters alone.
+func Fold(name rune) rune {
+	if name >= 'A' && name <= 'Z' {
+		return name - 'A' + 'a'
+	}
+	return name
+}
+
+// Appends reports whether a cut into buffer name appends to it (nvi cut.c:
+// an upper-case name).
+func Appends(name rune) bool { return name != Fold(name) }
 
 // StoreYank records a yank. With no name it goes to the unnamed register; with
 // a name it goes there too (A-Z appends), leaving the numbered registers
@@ -79,9 +94,9 @@ func (s *Set) StoreYank(name rune, t Text) {
 // StoreCut records a cut the way nvi's cut() (common/cut.c) does. When
 // numbered is set (nvi CUT_NUMREQ, or CUT_NUMOPT for a cut that is linewise
 // or crosses a line), the numbered registers rotate and "1 gets the text,
-// whether or not a buffer was named. A named buffer a-z or 1-9 is replaced
-// (nvi treats an explicitly named numeric buffer like any other), A-Z
-// appends. The unnamed register always holds just the cut text, not the
+// whether or not a buffer was named. A named buffer is replaced (nvi
+// treats an explicitly named numeric buffer like any other), an upper-case
+// one appended to. The unnamed register always holds just the cut text, not the
 // whole of a buffer appended to.
 func (s *Set) StoreCut(name rune, t Text, numbered bool) {
 	t = t.Clone()
@@ -97,12 +112,13 @@ func (s *Set) StoreCut(name rune, t Text, numbered bool) {
 
 func (s *Set) storeNamed(name rune, t Text) {
 	switch {
-	case name >= 'a' && name <= 'z':
-		s.named[name] = t
-	case name >= 'A' && name <= 'Z':
-		s.named[name-'A'+'a'] = appendText(s.named[name-'A'+'a'], t)
+	case name == 0:
 	case name >= '1' && name <= '9':
 		s.numbered[name-'1'] = t
+	case Appends(name):
+		s.named[Fold(name)] = appendText(s.named[Fold(name)], t)
+	default:
+		s.named[name] = t
 	}
 }
 

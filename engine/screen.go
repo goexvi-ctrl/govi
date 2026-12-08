@@ -88,6 +88,12 @@ type screen struct {
 	// last change (vi/vi.c v_cmd). 0 when there is none.
 	uCcnt uint64
 
+	// rpt counts the lines the current command added, changed, ... for the
+	// report option, and rptLchange is the last line counted as changed (nvi
+	// sp->rptlines, sp->rptlchange); see report.go.
+	rpt        [rptKinds]int64
+	rptLchange int64
+
 	// dot is the vi command '.' repeats, and dotPutReg the register when it
 	// is a numbered put ("1p..."9p), so '.' can walk the delete ring (nvi:
 	// "1p then . puts "2, "3, ...); 0 otherwise. Both belong to the screen,
@@ -383,12 +389,20 @@ func (s *screen) undoHooks() func() {
 	s.log.OnMark = func(name rune, lno int64, col int) {
 		s.marks.Restore(name, mark.Mark{Line: lno, Col: col})
 	}
-	return func() { s.log.OnLine, s.log.OnMark = nil, nil }
+	// The lines the step adds, deletes and changes are reported (nvi
+	// log_backward / log_forward count them in sp->rptlines).
+	s.log.OnSet = s.rptChange
+	return func() { s.log.OnLine, s.log.OnMark, s.log.OnSet = nil, nil, nil }
 }
 
 // undoLineChanged is the undo log's OnLine hook: delta is +1 for a line undo
 // or redo inserted at lno, -1 for one it deleted.
 func (s *screen) undoLineChanged(lno, delta int64) {
+	if delta > 0 {
+		s.rpt[rptAdded] += delta
+	} else {
+		s.rpt[rptDeleted] -= delta
+	}
 	if delta > 0 {
 		// nvi mark_insdel: the first line added to an empty file replaces
 		// the empty line and moves no mark.

@@ -139,6 +139,9 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	err := e.exExecute(cmd)
 	out := e.exOut
 	e.exOut = nil
+	// nvi does not report what the -c command changed.
+	s.modRpt()
+	e.scr.modRpt()
 	e.exLineMode, e.exSilent, e.noPrintDefault = false, false, false
 
 	cur := e.scr // the command may have switched screens
@@ -416,8 +419,11 @@ func (e *Engine) exVisual(c *exCmd) error {
 	}
 	if e.scr.mode == ModeExText {
 		e.exitExMode()
+		return nil
 	}
-	return nil
+	// In vi mode :visual is nvi's C_VISUAL_VI, ex_edit: with no file it
+	// edits the current file again, as :edit does.
+	return e.exEdit(c)
 }
 
 // exVisualArgOK checks the argument of ex mode's :visual against nvi's

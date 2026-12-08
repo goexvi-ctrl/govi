@@ -65,6 +65,10 @@ func (e *Engine) joinLinesPairwise(m *vimode) {
 	}
 	m.count, m.haveCount = 0, false
 
+	if s.cursor.Line >= s.store.Lines() {
+		s.msg, s.msgKind = "No following lines to join", MsgError
+		return
+	}
 	e.beginChange()
 	for k := 0; k < joins; k++ {
 		if s.cursor.Line >= s.store.Lines() {
@@ -231,6 +235,10 @@ func setupJoinPair(t *testing.T, rng *rand.Rand, content string) (*Engine, *Engi
 func checkUndoRedo(t *testing.T, what string, ref, got *Engine) {
 	t.Helper()
 	ref.scr.gMarks, got.scr.gMarks = nil, nil
+	// The joins ran outside a command, so nothing reported their counts;
+	// drop them (only joinRange counts, so the reports would differ).
+	ref.scr.modRpt()
+	got.scr.modRpt()
 	for _, step := range []string{"u", "u (redo)"} {
 		ref.Input(KeyEvent{Rune: 'u'})
 		got.Input(KeyEvent{Rune: 'u'})

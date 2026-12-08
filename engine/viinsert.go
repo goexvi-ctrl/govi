@@ -176,9 +176,24 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 			m.hexMode = true
 			m.hexBuf = m.hexBuf[:0]
 			m.phShow(e, []rune{0x18}, false)
-		case '@': // NUL: replay the previous insertion
-			m.insertRunes(e, m.savedInsert)
-			m.insertText = append(m.insertText, m.savedInsert...)
+		case '@': // NUL
+			// Typed first, ^@ replays the previous input and ends the
+			// insert (nvi v_txt.c: "If the first character of the input
+			// is a nul, replay the previous input"). Anywhere else it is
+			// an ordinary control character: a NUL goes in the line.
+			if len(m.insKeys) == 0 && !m.insReplay {
+				m.replayPrevInsert(e)
+				return
+			}
+			if m.beautifyDrops(e, 0) {
+				return
+			}
+			if m.abbrevKey(e, ev, true) {
+				return
+			}
+			m.abState = abNext(m.abState, 0)
+			m.insertRune(e, 0)
+			m.insertText = append(m.insertText, 0)
 		default:
 			// An unhandled control key (^A ^B ^G ^K ^P ^Z ^_ ...) is inserted
 			// literally, rendered in caret notation (nvi vi/v_txt.c: a control
@@ -609,6 +624,7 @@ func (m *vimode) insertArrowReset(e *Engine, changedLine bool) {
 	e.scr.insDirty = e.scr.dirty()
 	m.insertEnter = e.scr.cursor
 	m.insBreaks = m.insBreaks[:0] // erasing never backs up across the jump
+	m.saveInsKeys()               // nvi's arrow is <Esc><motion>a: a new input
 	m.insKeys = m.insKeys[:0]     // the count was applied before the move
 	m.aiCarat = 0
 	if changedLine {
@@ -1216,10 +1232,7 @@ func (m *vimode) finishInsert(e *Engine) {
 	// A line left holding only its autoindent is emptied (nvi txt_ai_resolve).
 	m.aiResolve(e)
 
-	// Remember this insertion for a later NUL replay.
-	if len(m.insertText) > 0 {
-		m.savedInsert = append(m.savedInsert[:0], m.insertText...)
-	}
+	m.saveInsKeys()
 
 	m.inserting = false
 	m.replaceMode = false
@@ -1232,6 +1245,37 @@ func (m *vimode) finishInsert(e *Engine) {
 	s.clampCursor()
 	if changed {
 		m.changed = true
+	}
+}
+
+// saveInsKeys keeps the keys of the input just ended for a later ^@, even
+// when there are none: nvi records every text input (TXT_RECORD), so after
+// an empty one ^@ replays nothing. A '.' replay records nothing (nvi clears
+// TXT_RECORD when it sets TXT_REPLAY).
+func (m *vimode) saveInsKeys() {
+	if m.replaying {
+		return
+	}
+	m.savedKeys = append(m.savedKeys[:0], m.insKeys...)
+}
+
+// replayPrevInsert is ^@ typed as the first key of an insert: the keys of
+// the previous input go in again, as typed (erase keys, <CR>, ^W ... act as
+// they did), and the insert ends as if by <Esc>, its count repeating the
+// replayed keys. With no previous input it just ends (nvi v_txt.c "goto
+// done", which skips the count).
+func (m *vimode) replayPrevInsert(e *Engine) {
+	keys := slices.Clone(m.savedKeys)
+	if len(keys) == 0 {
+		m.insertCount = 1
+	} else {
+		m.insReplay = true
+		m.replayInsKeys(e, keys)
+		m.insReplay = false
+		m.insKeys = append(m.insKeys, keys...)
+	}
+	if m.inserting {
+		m.finishInsert(e)
 	}
 }
 
@@ -1402,7 +1446,7 @@ func (m *vimode) repeatInsert(e *Engine) {
 		}
 	}
 	m.insReplay = false
-	m.replaceMode = replace             // an arrow key goes on in R mode (D223)
-	m.insertText = m.insertText[:nText] // ^@ replays the text once
+	m.replaceMode = replace // an arrow key goes on in R mode (D223)
+	m.insertText = m.insertText[:nText]
 	m.insertCount = 1
 }

@@ -115,8 +115,8 @@ func genRepeatScript(rng *rand.Rand, n int) []insertScriptKey {
 // insertState is what the two paths must agree on after each key.
 func insertState(e *Engine) string {
 	s, m := e.scr, e.vi
-	return fmt.Sprintf("%q|%v|mode %v|top %d|ins %q|saved %q|carat %q ai %d|match %v %v|dot %d|msg %q",
-		bufText(e), s.cursor, s.mode, s.top, string(m.insertText), string(m.savedInsert),
+	return fmt.Sprintf("%q|%v|mode %v|top %d|ins %q|saved %v|carat %q ai %d|match %v %v|dot %d|msg %q",
+		bufText(e), s.cursor, s.mode, s.top, string(m.insertText), m.savedKeys,
 		m.aiCarat, m.aiCount, s.matchActive, s.matchPos, len(s.dot), s.msg)
 }
 

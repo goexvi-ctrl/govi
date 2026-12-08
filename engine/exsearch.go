@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -176,17 +177,32 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 				return usage
 			}
 			hasCount = true
-			var count int64
+			// nvi reads the count as an unsigned long (nget_uslong): one
+			// past that range is "Count overflow".
+			var count uint64
+			over := false
 			for ; i < len(rs) && rs[i] >= '0' && rs[i] <= '9'; i++ {
-				count = count*10 + int64(rs[i]-'0')
+				d := uint64(rs[i] - '0')
+				if count > (math.MaxUint64-d)/10 {
+					over = true
+				}
+				count = count*10 + d
 			}
 			i--
+			if over {
+				return fmt.Errorf("Count overflow")
+			}
 			// A count applies the substitution to count lines starting at
 			// the last addressed line (nvi/POSIX).
 			// A count past the end stops at the last line, and a count
 			// from the address 0 starts at line 1 (nvi ex_s).
 			l1 = l2
-			l2 = min(l1+count-1, max(l1, s.store.Lines()))
+			last := max(l1, s.store.Lines())
+			if count < uint64(last) {
+				l2 = min(l1+int64(count)-1, last)
+			} else {
+				l2 = last
+			}
 			l1 = max(l1, 1)
 		case '#':
 			nflag = true
@@ -253,6 +269,9 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			added := int64(len(segs) - 1)
 			end += added
 			lno += added
+			// nvi ex_subst.c: the pieces a split inserts are added lines.
+			s.rptCount(rptAdded, added)
+			s.rptChange(lno)
 			// The # l p flags print each changed line (the last piece of
 			// a split one), once per flag (nvi ex_subst.c s()).
 			if lflag {
@@ -391,8 +410,9 @@ func (e *Engine) substConfirmKey(ev KeyEvent) {
 	case ev.Key == KeyNone && ev.Rune == 'q' && ev.Mods == 0, colonInterrupt(ev):
 		// q, like an interrupt, quits by setting the interrupt flag (nvi
 		// ex/ex_subst.c lquit: G_INTERRUPTED), so vi reports "Interrupted".
-		e.finishSubstConfirm()
+		// The report of what was changed follows (finishSubstConfirm).
 		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+		e.finishSubstConfirm()
 		return
 	default:
 		sc.prevEnd = sc.m.End
@@ -429,6 +449,8 @@ func (e *Engine) substConfirmApply() {
 	added := int64(len(segs) - 1)
 	sc.end += added
 	sc.lno += added
+	s.rptCount(rptAdded, added) // nvi ex_subst.c
+	s.rptChange(sc.lno)
 	// Resume scanning right after the expansion on its final line; prevEnd
 	// there makes a following empty match adjacent, so it is skipped.
 	expSegs := splitRunes(exp, '\n')
@@ -460,6 +482,12 @@ func (e *Engine) finishSubstConfirm() {
 	e.endChange()
 	if s.msg == confirmPrompt {
 		s.msg, s.msgKind = "", MsgNone
+	}
+	// The command is done only now: report what it changed.
+	if s.mode == ModeExText {
+		e.exReport()
+	} else {
+		e.viReport()
 	}
 }
 
@@ -843,19 +871,26 @@ func splitRunes(r []rune, sep rune) [][]rune {
 // readFileLines reads path and splits it into lines, dropping a single trailing
 // newline (matching how files load into the buffer).
 func readFileLines(path string) ([][]rune, error) {
+	lines, _, err := readFileLinesN(path)
+	return lines, err
+}
+
+// readFileLinesN is readFileLines that also returns the number of bytes
+// read, newlines left out (nvi ex_readfp's character count).
+func readFileLinesN(path string) ([][]rune, int, error) {
 	// nvi ex_read (ex/ex_read.c): "Historically, vi did not permit reads from
 	// non-regular files, nor did it distinguish between "read !" and "read!",
 	// so there was no way to "force" it."
 	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() && fi.Mode()&os.ModeNamedPipe == 0 {
-		return nil, fmt.Errorf("Only regular files and named pipes may be read")
+		return nil, 0, fmt.Errorf("Only regular files and named pipes may be read")
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	str := string(b)
 	if str == "" {
-		return nil, nil
+		return nil, 0, nil
 	}
 	parts := strings.Split(str, "\n")
 	if strings.HasSuffix(str, "\n") {
@@ -865,5 +900,5 @@ func readFileLines(path string) ([][]rune, error) {
 	for i, p := range parts {
 		out[i] = buffer.DecodeString(p) // keep undecodable bytes (rawbyte.go)
 	}
-	return out, nil
+	return out, len(b) - strings.Count(str, "\n"), nil
 }

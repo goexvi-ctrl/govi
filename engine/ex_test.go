@@ -88,20 +88,21 @@ func TestMessageWordingParity(t *testing.T) {
 	if err := e.OpenArgs([]string{p}); err != nil {
 		t.Fatal(err)
 	}
-	e.Resize(10, 60)
+	e.Resize(10, 400) // wide enough for the whole path in the message
 
-	// Write to a new name: "<name>: new file: N lines, M characters".
+	// Write to a new name: "<name>: new file: N lines, M characters", the
+	// name as given (D211).
 	if err := e.exExecute("w " + filepath.Join(dir, "g.txt")); err != nil {
 		t.Fatal(err)
 	}
-	if want := "g.txt: new file: 3 lines, 17 characters"; e.scr.msg != want {
+	if want := filepath.Join(dir, "g.txt") + ": new file: 3 lines, 17 characters"; e.scr.msg != want {
 		t.Errorf("write-new msg = %q, want %q", e.scr.msg, want)
 	}
 	// Write the current (now-existing) file: no "new file:" prefix, "characters".
 	if err := e.exExecute("w"); err != nil {
 		t.Fatal(err)
 	}
-	if want := "f.txt: 3 lines, 17 characters"; e.scr.msg != want {
+	if want := p + ": 3 lines, 17 characters"; e.scr.msg != want {
 		t.Errorf("write-existing msg = %q, want %q", e.scr.msg, want)
 	}
 	// Failed search reports just "Pattern not found" (no echoed pattern).

@@ -371,11 +371,13 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	// its one phantom line, which is not in the store.
 	for i := min(l2, s.store.Lines()); i >= l1; i-- {
 		s.deleteLine(i)
+		s.rpt[rptDeleted]++ // nvi common/delete.c del
 	}
 	at := l1 - 1
 	for i, ln := range outLines {
 		s.appendLine(at+int64(i), ln)
 	}
+	s.rptCount(rptAdded, int64(len(outLines))) // nvi ex/ex_filter.c
 	// No output leaves the file empty (0 lines), as in nvi, so a later :w
 	// writes 0 bytes rather than a phantom "\n".
 	e.endChange()

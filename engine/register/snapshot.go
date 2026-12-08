@@ -15,7 +15,8 @@ type SnapText struct {
 }
 
 // Snapshot is a copy of every non-empty register. Named keys are single-rune
-// strings "a".."z"; Numbered is indexed from register "1".
+// strings ("a", "%", ..., "\x00" for NulName); Numbered is indexed from
+// register "1".
 type Snapshot struct {
 	Unnamed  SnapText            `json:"unnamed,omitempty"`
 	Named    map[string]SnapText `json:"named,omitempty"`
@@ -32,7 +33,11 @@ func (s *Set) Snapshot() Snapshot {
 		if out.Named == nil {
 			out.Named = make(map[string]SnapText, len(s.named))
 		}
-		out.Named[string(name)] = exportText(t)
+		key := string(name)
+		if name == NulName {
+			key = "\x00"
+		}
+		out.Named[key] = exportText(t)
 	}
 	// Trim the trailing empty numbered registers: a session that only ever
 	// deleted once carries one entry, not nine.
@@ -56,6 +61,9 @@ func (s *Set) Restore(snap Snapshot) {
 		r := []rune(name)
 		if len(r) != 1 {
 			continue
+		}
+		if r[0] == 0 {
+			r[0] = NulName
 		}
 		s.named[r[0]] = importText(t)
 	}

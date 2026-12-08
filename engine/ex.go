@@ -322,6 +322,12 @@ func (e *Engine) runColon(line string) {
 		}
 	}
 	e.exResolve(start, wtype)
+	// The report option: once for the whole command line, a :g included
+	// (nvi reports from vs_resolve, after the command is done), but not
+	// between the commands of a map.
+	if !e.mappedKeysWaiting() {
+		e.colonReport()
+	}
 }
 
 // exExecute runs an ex command line: the command, then each command after a
@@ -408,6 +414,11 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	}
 	if err := c.def.fn(e, c); err != nil {
 		return c, err
+	}
+	// ex reports the lines a command changed as soon as it is done, before
+	// its autoprint (nvi ex/ex.c ex_cmd: mod_rpt when SC_EX).
+	if e.scr.mode == ModeExText && !e.noPrintDefault {
+		e.exReport()
 	}
 	// A flag offset moves the new current line (nvi ex.c, "Integrate any
 	// offset parsed by the underlying command").
@@ -821,6 +832,9 @@ loop:
 	c.col2 = col2
 }
 
+// bufferArgCmds are the commands whose argument starts with a buffer name.
+var bufferArgCmds = map[string]bool{"delete": true, "yank": true, "put": true, "@": true, "*": true}
+
 // parseArgPipe reads a command's argument, honoring '|' as a command separator
 // (nvi ex.c). Most commands end their argument at the first unescaped '|', with
 // the remainder returned as the next command; '\|' is a literal '|'. Commands
@@ -849,6 +863,11 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 		// :set splits its words on blanks only (nvi argv_exp3 isblank), so
 		// a <carriage-return> (a CRLF .exrc line) is part of the last word.
 		if c.def.full == "set" {
+			return strings.Trim(v, " \t")
+		}
+		// A buffer name may be any character but a blank (nvi "b"
+		// syntax), ^K and ^L too.
+		if bufferArgCmds[c.def.full] {
 			return strings.Trim(v, " \t")
 		}
 		return strings.TrimSpace(v)

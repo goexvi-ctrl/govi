@@ -135,6 +135,7 @@ func (e *Engine) exDelete(c *exCmd) error {
 	e.beginChange()
 	s.regs.StoreCut(c.buffer, txt, false) // ex :d never fills "1 (nvi ex_delete.c)
 	e.deleteLines(l1, l2)
+	s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
 	e.endChange()
 	// nvi's ex_delete sets only the line, leaving the column where it was
 	// (unlike interactive dd or :move/:copy); it does not jump to first-nonblank.
@@ -177,13 +178,13 @@ func (e *Engine) exPut(c *exCmd) error {
 			at = 0 // an empty file's default address is 0 (E_ADDR_ZERODEF)
 		}
 	}
-	txt := exBuffer(s, c.buffer)
+	txt := s.regs.Get(c.buffer)
 	if txt.Empty() {
 		// common/put.c: the default buffer, or the named one.
 		if c.buffer == 0 {
 			return fmt.Errorf("The default buffer is empty")
 		}
-		return fmt.Errorf("Buffer %c is empty", c.buffer)
+		return fmt.Errorf("Buffer %s is empty", keyDisplay(c.buffer))
 	}
 	e.beginChange()
 	if txt.Kind != register.LineWise {
@@ -199,6 +200,7 @@ func (e *Engine) exPut(c *exCmd) error {
 			for i, ln := range txt.Lines {
 				s.appendLine(int64(i), cloneR(ln))
 			}
+			s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 			s.cursor = Pos{Line: 1}
 			e.endChange()
 			return nil
@@ -217,21 +219,12 @@ func (e *Engine) exPut(c *exCmd) error {
 	for i, ln := range txt.Lines {
 		s.appendLine(at+int64(i), cloneR(ln))
 	}
+	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	e.endChange()
 	// POSIX and govi: the last line put; nvi the first (catalog D083).
 	last := at + int64(len(txt.Lines))
 	s.cursor = Pos{Line: clampLine(s, last), Col: 0}
 	return nil
-}
-
-// exBuffer returns the contents of the buffer an ex command names. In ex,
-// '"' is an ordinary buffer name, not the default buffer (nvi CBNAME looks
-// only at the named buffers), so ":pu \"" and ":@\"" find it empty.
-func exBuffer(s *screen, name rune) register.Text {
-	if name == '"' {
-		return register.Text{}
-	}
-	return s.regs.Get(name)
 }
 
 // exMark implements :[line]k<char> and :[line]mark <char> -- set mark <char> on
@@ -273,6 +266,7 @@ func (e *Engine) exJoin(c *exCmd) error {
 	// when no separator is added with !). A one-line range rewrites the line
 	// unchanged and leaves the cursor on its last character, as nvi does.
 	lastA, lastSep := s.joinRange(l1, l2-l1, c.force)
+	s.rptCount(rptJoined, l2-l1+1) // nvi ex/ex_join.c
 	joinCol := 0
 	if lastSep > 0 {
 		joinCol = lastA // the inserted blank
@@ -341,6 +335,7 @@ func (e *Engine) exMove(c *exCmd) error {
 		cur = dest + n // moving up: the block settles at dest+1..dest+n
 	}
 	e.deleteLines(src1, src2)
+	s.rptCount(rptMoved, n) // nvi ex/ex_move.c
 	e.endChange()
 	s.cursor = Pos{Line: clampLine(s, cur), Col: 0}
 	return nil
@@ -365,6 +360,7 @@ func (e *Engine) exCopy(c *exCmd) error {
 	for i, ln := range lines {
 		s.appendLine(dest+int64(i), ln)
 	}
+	s.rptCount(rptAdded, int64(len(lines))) // nvi ex_copy: common/put.c
 	e.endChange()
 	s.cursor = Pos{Line: clampLine(s, dest+int64(len(lines))), Col: 0}
 	return nil
@@ -469,6 +465,7 @@ func (e *Engine) shiftLines(l1, l2 int64, dir int) {
 	// vi/v_ex.c v_ex_done: the column must exist.
 	cur.Col = max(0, min(cur.Col, s.lineLen(cur.Line)-1))
 	s.cursor = cur
+	s.rptCount(rptShifted, min(l2, s.store.Lines())-l1+1) // nvi ex/ex_shift.c
 	e.endChange()
 }
 
@@ -667,6 +664,8 @@ func (e *Engine) exWrite(c *exCmd) error {
 		if err := dirWriteErr(e.resolvePath(target), target); err != nil {
 			return err
 		}
+		_, statErr := os.Stat(e.resolvePath(target))
+		wasNew := os.IsNotExist(statErr)
 		n, b, err := e.writeRange(e.resolvePath(target), l1, l2, appendMode)
 		if err != nil {
 			// nvi file_write reports the file it opened; govi's error may
@@ -674,13 +673,9 @@ func (e *Engine) exWrite(c *exCmd) error {
 			return fileSysErr(target, err)
 		}
 		// nvi (common/exf.c): "<name>: appended: N lines, M characters" for an
-		// append, otherwise "<name>: N lines, M characters".
-		if appendMode {
-			e.scr.msg = fmt.Sprintf("%s: appended: %d lines, %d characters", filepath.Base(target), n, b)
-		} else {
-			e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", filepath.Base(target), n, b)
-		}
-		e.scr.msgKind = MsgInfo
+		// append, otherwise "<name>: N lines, M characters"; a file that did
+		// not exist is a "new file:", appended to or not.
+		e.scr.msg, e.scr.msgKind = e.writeMsg(target, wasNew, appendMode, n, b), MsgInfo
 		return nil
 	}
 	// Save resolves the name against the current directory at write time; pass it
@@ -813,13 +808,37 @@ func (e *Engine) Save(path string) error {
 	// nvi write message (common/exf.c): "<name>: [new file: ]N lines, M
 	// characters" -- no quotes, and the count is bytes but labeled "characters"
 	// (historic). Matches the file-open status wording.
-	if wasNew {
-		e.scr.msg = fmt.Sprintf("%s: new file: %d lines, %d characters", filepath.Base(target), n, b)
-	} else {
-		e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", filepath.Base(target), n, b)
-	}
-	e.scr.msgKind = MsgInfo
+	e.scr.msg, e.scr.msgKind = e.writeMsg(given, wasNew, false, n, b), MsgInfo
 	return nil
+}
+
+// writeMsg is nvi's message for a write (common/exf.c file_write): the
+// file's name as given, after expansion (not resolved against the current
+// directory), "new file:" when the file did not exist, else "appended:" for
+// an append. When the message would fill the row, the name loses leading
+// path components, shown as "...", up to a '/' that makes it fit.
+func (e *Engine) writeMsg(name string, isNew, appended bool, n, b int64) string {
+	var msg string
+	switch {
+	case isNew:
+		msg = fmt.Sprintf("%s: new file: %d lines, %d characters", name, n, b)
+	case appended:
+		msg = fmt.Sprintf("%s: appended: %d lines, %d characters", name, n, b)
+	default:
+		msg = fmt.Sprintf("%s: %d lines, %d characters", name, n, b)
+	}
+	r := []rune(msg)
+	cols := e.scr.cols
+	if cols <= 0 || len(r) < cols {
+		return msg
+	}
+	nameLen := len([]rune(name))
+	for i := 0; i < nameLen; i++ {
+		if r[i] == '/' && len(r)-i < cols-3 {
+			return "..." + string(r[i:])
+		}
+	}
+	return msg
 }
 
 // dirWriteErr is nvi's failure to open a directory for writing (common/exf.c
@@ -943,9 +962,9 @@ func (e *Engine) exAt(c *exCmd) error {
 	// nvi records the buffer before it looks at it, so after ":@b" of an
 	// empty b, ":@@" reports b again (ex/ex_at.c).
 	e.scr.lastAtBuf = b
-	txt := exBuffer(e.scr, b)
+	txt := e.scr.regs.Get(b)
 	if txt.Empty() {
-		return fmt.Errorf("Buffer %c is empty", b)
+		return fmt.Errorf("Buffer %s is empty", keyDisplay(b))
 	}
 	// With addresses the buffer runs once for each line of the range, with
 	// that line current (nvi ex_at AGV_AT and the range loop in ex_cmd).
@@ -1053,6 +1072,19 @@ func (e *Engine) exRead(c *exCmd) error {
 	arg := strings.TrimSpace(c.arg)
 	// :[line]r !cmd inserts a shell command's output instead of a file.
 	var data [][]rune
+	// readMsg is nvi's ex_readfp message for a file read: "name: N lines,
+	// M characters" (the count of bytes, newlines left out; "lines" even for
+	// one).
+	readMsg := ""
+	readFile := func(name string) error {
+		lines, chars, err := readFileLinesN(e.resolvePath(name))
+		if err != nil {
+			return fileSysErr(name, err) // ex_read.c: msgq_str M_SYSERR
+		}
+		data = lines
+		readMsg = fmt.Sprintf("%s: %d lines, %d characters", name, len(lines), chars)
+		return nil
+	}
 	filter := strings.HasPrefix(arg, "!")
 	switch {
 	case filter:
@@ -1074,11 +1106,9 @@ func (e *Engine) exRead(c *exCmd) error {
 		// without touching the alternate name. An unnamed buffer has no
 		// file: nvi reads its empty temporary file, so nothing is read.
 		if name := e.scr.name; name != "" {
-			lines, err := readFileLines(e.resolvePath(name))
-			if err != nil {
-				return fileSysErr(name, err)
+			if err := readFile(name); err != nil {
+				return err
 			}
-			data = lines
 		}
 	default:
 		// Expand %/#/glob characters in the source name (nvi ex_read.c calls
@@ -1095,11 +1125,9 @@ func (e *Engine) exRead(c *exCmd) error {
 		}
 		// nvi set_alt_name rule 1: :r file sets the alternate name to the source.
 		e.noteAltName(arg)
-		lines, err := readFileLines(e.resolvePath(arg))
-		if err != nil {
-			return fileSysErr(arg, err) // ex_read.c: msgq_str M_SYSERR
+		if err := readFile(arg); err != nil {
+			return err
 		}
-		data = lines
 	}
 	s := e.scr
 	at := c.addr2
@@ -1112,6 +1140,9 @@ func (e *Engine) exRead(c *exCmd) error {
 	e.beginChange()
 	for i, ln := range data {
 		s.appendLine(at+int64(i), ln)
+	}
+	if filter {
+		s.rptCount(rptAdded, int64(len(data))) // nvi ex/ex_filter.c
 	}
 	e.endChange()
 	// The new current line (ex_read.c, ex_filter.c FILTER_READ). ex: the
@@ -1134,10 +1165,8 @@ func (e *Engine) exRead(c *exCmd) error {
 		s.cursor.Col = s.firstNonBlank(s.cursor.Line)
 	}
 	s.clampCursor()
-	// nvi reports the count when more than 'report' lines are added.
-	if n := len(data); n > s.opts.Int("report") {
-		s.msg = fmt.Sprintf("%d lines added", n)
-		s.msgKind = MsgInfo
+	if readMsg != "" {
+		s.msg, s.msgKind = readMsg, MsgInfo
 	}
 	return nil
 }

@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"fmt"
 	"unicode"
 
 	"govi/engine/register"
@@ -169,6 +168,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 	switch op {
 	case 'y':
 		s.regs.StoreYank(reg, txt)
+		s.rptCount(rptYanked, l2-l1+1) // nvi vi/v_yank.c
 		// nvi vi/v_yank.c: yy leaves the cursor alone; any other linewise
 		// yank ends on the range's first line (every motion's m_final is
 		// the earlier end), in the sticky column or at the first nonblank.
@@ -181,6 +181,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 		// A linewise d always fills "1 (nvi v_delete, CUT_NUMOPT|CUT_LINEMODE).
 		s.regs.StoreCut(reg, txt, true)
 		e.deleteLines(l1, l2)
+		s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
 		// nvi vi/v_delete.c: the cursor stays on the first line's number
 		// (the last line when the range ran to the end of the file); dd
 		// goes to its first nonblank (VM_LDOUBLE), a motion to the sticky
@@ -212,6 +213,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 			indent = leadingWhitespace(s.lineView(l1))
 		}
 		e.deleteLines(l1, l2)
+		s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
 		// Leave one line (the kept indent, if any) to type into.
 		e.insertEmptyLineAt(l1)
 		if len(indent) > 0 {
@@ -248,6 +250,7 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 	switch op {
 	case 'y':
 		s.regs.StoreYank(reg, txt)
+		s.rptCount(rptYanked, p2.Line-p1.Line+1) // nvi vi/v_yank.c
 		s.cursor = p1
 		s.clampCursor()
 		m.yanked = true
@@ -258,6 +261,7 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		// (VM_CUTREQ -> CUT_NUMREQ).
 		s.regs.StoreCut(reg, txt, m.cutReq || p1.Line != p2.Line)
 		e.deleteChars(p1, p2)
+		s.rptCount(rptDeleted, p2.Line-p1.Line) // nvi del: the lines joined away
 		e.endChange()
 		s.cursor = p1
 		s.clampCursor()
@@ -277,6 +281,7 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		e.beginChange()
 		s.regs.StoreCut(reg, txt, false) // c: unnamed only (nvi v_change)
 		e.deleteChars(p1, p2)
+		s.rptCount(rptDeleted, p2.Line-p1.Line) // nvi del: the lines joined away
 		s.cursor = p1
 		m.startInsert(e, p1, false, 'c')
 		if p1.Line == p2.Line {
@@ -402,11 +407,12 @@ func (e *Engine) put(m *vimode, after bool) {
 	m.count, m.haveCount = 0, false // a failed put still uses up its count
 	if txt.Empty() {
 		// nvi names the empty buffer rather than just ringing the bell: the
-		// unnamed buffer is "the default buffer", others are "Buffer X".
-		if name == 0 || name == '"' {
+		// unnamed buffer is "the default buffer", others are "Buffer X"
+		// (common/put.c, KEY_NAME). '"' is a buffer of its own (D287).
+		if name == 0 {
 			s.msg, s.msgKind = "The default buffer is empty", MsgError
 		} else {
-			s.msg, s.msgKind = fmt.Sprintf("Buffer %c is empty", name), MsgError
+			s.msg, s.msgKind = "Buffer "+keyDisplay(name)+" is empty", MsgError
 		}
 		return
 	}
@@ -422,6 +428,7 @@ func (e *Engine) put(m *vimode, after bool) {
 			for j, ln := range txt.Lines {
 				s.appendLine(int64(j), cloneR(ln))
 			}
+			s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 			s.cursor = Pos{Line: 1}
 			if txt.Kind != register.LineWise && !firstSet {
 				firstStart, firstSet = s.cursor, true
@@ -468,6 +475,7 @@ func (e *Engine) putLines(after bool, txt register.Text) {
 	for i, ln := range txt.Lines {
 		s.appendLine(at+int64(i), cloneR(ln))
 	}
+	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	first := at + 1
 	// nvi common/put.c: nonblank(), the last blank of an all-blank line.
 	s.cursor = Pos{Line: first, Col: s.nviNonblank(clampLine(s, first))}
@@ -491,6 +499,7 @@ func (e *Engine) putChars(after bool, txt register.Text) Pos {
 		ins := txt.Lines[0]
 		nl := append(append(head, cloneR(ins)...), tail...)
 		s.setLine(s.cursor.Line, nl)
+		s.rptChange(s.cursor.Line) // nvi common/put.c
 		s.cursor.Col = col + len(ins) - 1
 		if s.cursor.Col < col {
 			s.cursor.Col = col
@@ -500,6 +509,8 @@ func (e *Engine) putChars(after bool, txt register.Text) Pos {
 
 	// Multi-line characterwise put.
 	s.setLine(s.cursor.Line, append(head, cloneR(txt.Lines[0])...))
+	s.rptChange(s.cursor.Line) // nvi common/put.c
+	s.rptCount(rptAdded, int64(len(txt.Lines)-1))
 	insLine := s.cursor.Line
 	for i := 1; i < len(txt.Lines)-1; i++ {
 		s.appendLine(insLine, cloneR(txt.Lines[i]))
@@ -569,6 +580,11 @@ func (e *Engine) joinLines(m *vimode) {
 	}
 	m.count, m.haveCount = 0, false
 
+	// nvi v_join runs :join, which refuses a last line (ex/ex_join.c).
+	if s.cursor.Line >= s.store.Lines() {
+		s.msg, s.msgKind = "No following lines to join", MsgError
+		return
+	}
 	e.beginChange()
 	// A count reaching past the end joins through the last line.
 	n := int64(joins)
@@ -577,6 +593,7 @@ func (e *Engine) joinLines(m *vimode) {
 	}
 	if n > 0 {
 		lastA, lastSep := s.joinRange(s.cursor.Line, n, false)
+		s.rptCount(rptJoined, n+1) // nvi ex/ex_join.c
 		// nvi (ex/ex_join.c ex_join) leaves the cursor at the last join
 		// point: on the first blank of the separator it added (the first of
 		// the two after '.', '?' or '!'), or, with no separator, on the last

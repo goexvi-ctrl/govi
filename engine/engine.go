@@ -874,8 +874,10 @@ func (e *Engine) diff(b snap) ChangeSet {
 func (e *Engine) interrupt() {
 	s := e.scr
 	if s.subConfirm != nil {
-		e.finishSubstConfirm() // an interrupt at the confirm prompt quits (nvi)
+		// An interrupt at the confirm prompt quits (nvi), and the report
+		// of what was changed follows.
 		s.msg, s.msgKind = "Interrupted", MsgError
+		e.finishSubstConfirm()
 	}
 	if s.exInput != nil {
 		e.exInputInterrupt()
@@ -1004,6 +1006,16 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 
 // runCmdline dispatches a completed command line by its prompt prefix.
 func (e *Engine) runCmdline(prefix rune, line string) {
+	// An operator with a search motion (d/pat) or the ! operator ends here:
+	// report what it changed (nvi vs_resolve), unless it went on into text
+	// input (c/pat), which reports when the input ends.
+	if prefix != ':' {
+		defer func() {
+			if !e.mappedKeysWaiting() && (e.vi == nil || !e.vi.inserting) {
+				e.viReport()
+			}
+		}()
+	}
 	switch prefix {
 	case '/':
 		if err := e.runSearchLine(line, searchFwd); err != nil {
