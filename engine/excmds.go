@@ -591,8 +591,13 @@ func (e *Engine) Save(path string) error {
 	if e.scr.name == "" {
 		e.scr.name = given
 	}
+	// A write of the whole buffer clears the modified flag even when it went
+	// to another file name, as nvi's file_write does for FS_ALL without
+	// FS_APPEND (common/exf.c:960): after `:w copy`, `:q` and `:n` are allowed
+	// (D258, decided 2026-12-07: follow nvi). Recovery and lock state still
+	// belong to the buffer's own file only.
+	e.scr.modified = false
 	if e.samePath(given, e.scr.name) {
-		e.scr.modified = false
 		e.scr.nameChanged = false
 		e.removeRecovery() // saved: no recovery needed
 		// writeFile renamed a temp over the file, replacing the inode the lock
@@ -664,31 +669,15 @@ func (e *Engine) exWriteNext(c *exCmd) error {
 	}
 	// ex_next then runs nvi's modification check (file_m1, ex/ex_args.c:75).
 	// Only a complete write clears the modified flag (common/exf.c
-	// file_write: FS_ALL && !FS_APPEND), so after :wn >> file or a partial
-	// range such as :1,2wn file the buffer is still modified and the switch
-	// is refused unless forced (or autowrite writes it, or another screen
-	// shares the buffer). A whole-buffer write clears the flag in nvi even
-	// when it went to another file name, so it never stops the switch.
-	if !e.wnCompleteWrite(c) {
-		if err := e.checkModified(c.force, "File modified since last complete write; write or use ! to override"); err != nil {
-			return e.withWriteMsg(err)
-		}
+	// file_write: FS_ALL && !FS_APPEND, to any file name; see Save), so after
+	// :wn >> file or a partial range such as :1,2wn file the buffer is still
+	// modified and the switch is refused unless forced (or autowrite writes
+	// it, or another screen shares the buffer).
+	if err := e.checkModified(c.force, "File modified since last complete write; write or use ! to override"); err != nil {
+		return e.withWriteMsg(err)
 	}
 	e.scr.argIdx++
 	return e.Open(e.scr.argv[e.scr.argIdx])
-}
-
-// wnCompleteWrite reports whether a :wn wrote the whole buffer without
-// appending: nvi's FS_ALL (ex/ex_write.c:189, the range starts at line 1 and
-// ends at the last line) without FS_APPEND (a ">>" argument).
-func (e *Engine) wnCompleteWrite(c *exCmd) bool {
-	if strings.HasPrefix(strings.TrimSpace(c.arg), ">>") {
-		return false
-	}
-	if c.addrCount == 0 {
-		return true
-	}
-	return c.addr1 <= 1 && c.addr2 >= e.scr.lineCount()
 }
 
 // exUndo implements :u[ndo] -- undo the last change. Like nvi's ex_undo, this

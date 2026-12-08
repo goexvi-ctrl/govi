@@ -414,3 +414,38 @@ func TestWriteNextIncompleteWriteStays(t *testing.T) {
 		}
 	}
 }
+
+// TestWriteOtherClearsModified: a write of the whole buffer to another file
+// clears the modified flag, as nvi's file_write does (FS_ALL without
+// FS_APPEND, common/exf.c), so :n and :q are allowed afterwards (D258). An
+// append or a partial range leaves the buffer modified.
+func TestWriteOtherClearsModified(t *testing.T) {
+	for _, tc := range []struct {
+		keys  string
+		dirty bool
+	}{
+		{"x:w d.txt\r", false},
+		{"x:w! d.txt\r", false},
+		{"x:1,$w d.txt\r", false},
+		{"x:w >> d.txt\r", true},
+		{"x:1w d.txt\r", true},
+	} {
+		e, paths := openArgsEngine(t, abc...)
+		t.Chdir(filepath.Dir(paths[0]))
+		drive(e, tc.keys)
+		if got := e.scr.dirty(); got != tc.dirty {
+			t.Fatalf("%q: modified = %v, want %v", tc.keys, got, tc.dirty)
+		}
+		if got := readFile(t, paths[0]); got != "aaa\nbbb\n" {
+			t.Fatalf("%q wrote the buffer's own file: %q", tc.keys, got)
+		}
+	}
+
+	// :n after :w other switches without a complaint.
+	e, paths := openArgsEngine(t, abc...)
+	t.Chdir(filepath.Dir(paths[0]))
+	drive(e, "x:w d.txt\r:n\r")
+	if e.scr.name != paths[1] {
+		t.Fatalf(":w d.txt then :n stayed on %q (msg %q), want %q", e.scr.name, msgOf(e), paths[1])
+	}
+}
