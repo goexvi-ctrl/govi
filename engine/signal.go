@@ -105,7 +105,7 @@ func (e *Engine) OnSignal(sig os.Signal) SignalInfo {
 	case SigActBackslash:
 		e.handleCtrlBackslash()
 	case SigActSuspend:
-		_ = e.doSuspend(false)
+		_ = e.doSuspend(false, "^Z")
 	case SigActFatal:
 		e.preserveAndQuit(info.Message)
 	case SigActResize, SigActNone:

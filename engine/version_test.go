@@ -42,7 +42,7 @@ func TestExVersion(t *testing.T) {
 	if err := e.exExecute("version"); err != nil {
 		t.Fatal(err)
 	}
-	msg, kind := (view{e.scr}).Message()
+	msg, kind := e.scr.msg, e.scr.msgKind
 	if kind != MsgInfo {
 		t.Fatalf("kind = %v, want MsgInfo", kind)
 	}
@@ -56,7 +56,7 @@ func TestExVersionAbbrev(t *testing.T) {
 	if err := e.exExecute("ve"); err != nil {
 		t.Fatal(err)
 	}
-	if msg, _ := (view{e.scr}).Message(); msg != VersionString() {
+	if msg := e.scr.msg; msg != VersionString() {
 		t.Fatalf("ve: message = %q", msg)
 	}
 }

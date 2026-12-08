@@ -62,7 +62,7 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 			return err
 		}
 	} else {
-		e.applyTagAddress(m.addr, tag)
+		e.applyTagAddress(m.addr, tag, switched)
 	}
 	// nvi centers the target line in the screen when the jump changes files
 	// (ex_tag_nswitch sets SC_SCR_CENTER; a same-file jump just moves the cursor).
@@ -99,7 +99,7 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 				return err
 			}
 		} else {
-			e.applyTagAddress(m.addr, tag)
+			e.applyTagAddress(m.addr, tag, true)
 		}
 		e.scr.smFillMiddle(e.scr.cursor.Line)
 	} else if err := e.gotoTagMatch(m, tag, force); err != nil {
@@ -311,9 +311,10 @@ func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
 }
 
 // ShowError puts msg on the message line as an error (the host reports a
-// startup failure that should outlive the first file's load message).
+// startup failure that should outlive the first file's load message). An
+// error of several messages, one per line, shows them joined with "; ".
 func (e *Engine) ShowError(msg string) {
-	e.scr.msg, e.scr.msgKind = msg, MsgError
+	e.scr.msg, e.scr.msgKind = strings.ReplaceAll(msg, "\n", "; "), MsgError
 }
 
 // applyTagAddress positions the cursor per a tag's ex command, nvi's
@@ -321,7 +322,10 @@ func (e *Engine) ShowError(msg string) {
 // atoi) or a /pattern/ (or ?pattern?) search. Either lands on the line's
 // first nonblank. A failure is reported with the tag's name and leaves the
 // cursor where it is.
-func (e *Engine) applyTagAddress(excmd, tag string) {
+//
+// switched says the jump entered the tag's file, whose status line is then
+// shown after a failure (see tagAddrErr).
+func (e *Engine) applyTagAddress(excmd, tag string, switched bool) {
 	excmd = strings.TrimSpace(excmd)
 	if excmd == "" {
 		return
@@ -333,7 +337,7 @@ func (e *Engine) applyTagAddress(excmd, tag string) {
 		}
 		n, err := strconv.ParseInt(excmd[:i], 10, 64)
 		if err != nil || n < 1 || n > e.scr.store.Lines() {
-			e.scr.msg, e.scr.msgKind = tag+": the tag's line number is past the end of the file", MsgError
+			e.tagAddrErr(tag+": the tag's line number is past the end of the file", switched)
 			return
 		}
 		e.scr.cursor = Pos{Line: n, Col: e.scr.nviNonblank(n)}
@@ -341,8 +345,23 @@ func (e *Engine) applyTagAddress(excmd, tag string) {
 		return
 	}
 	if len(excmd) >= 2 && (excmd[0] == '/' || excmd[0] == '?') {
-		e.tagSearch(excmd, tag)
+		e.tagSearch(excmd, tag, switched)
 	}
+}
+
+// tagAddrErr reports a tag address that failed in the tag's file. When the
+// jump switched files, nvi shows the error and then the new file's status
+// line, two messages (ex_tag_nswitch: the error is queued before vs_resolve
+// shows the status): "; "-joined on the status row after ^], a "Press any
+// key" listing after a colon command. So in vi the error is queued ahead of
+// the status line; in ex mode it replaces it.
+func (e *Engine) tagAddrErr(msg string, switched bool) {
+	s := e.scr
+	if switched && s.msg != "" && s.msg == e.statusMsg && s.mode != ModeExText {
+		e.msgQueue = append(e.msgQueue, queuedMsg{msg, MsgError})
+		return
+	}
+	s.msg, s.msgKind = msg, MsgError
 }
 
 // tagSearch positions the cursor on the line matching a ctags /pattern/ (or
@@ -355,7 +374,7 @@ func (e *Engine) applyTagAddress(excmd, tag string) {
 // line's first nonblank, not the pattern start ("Tags move to the first
 // non-blank"), and the converted pattern becomes the saved search pattern (so
 // n repeats it), as nvi's re_compile does.
-func (e *Engine) tagSearch(excmd, tag string) {
+func (e *Engine) tagSearch(excmd, tag string, switched bool) {
 	pat := tagConvPattern(excmd)
 	find := func(p string) (Pos, bool) {
 		re, err := regex.Compile(p, regex.Options{Magic: true})
@@ -373,7 +392,7 @@ func (e *Engine) tagSearch(excmd, tag string) {
 		}
 	}
 	if !ok {
-		e.scr.msg, e.scr.msgKind = tag+": search pattern not found", MsgError
+		e.tagAddrErr(tag+": search pattern not found", switched)
 		return
 	}
 	e.scr.lastPattern = pat
@@ -433,14 +452,30 @@ func (e *Engine) tagPop() error {
 // lookupTagAll searches the tags files for name, returning every matching
 // entry (across all files), so :tagnext/:tagprev can step through tags with
 // more than one definition (nvi ctag_slist).
+//
+// When nothing matches, a tags file that could not be read is reported after
+// "tag not found" (ctag_slist: "Error: name: reason"), once per file until it
+// is read again or the tags option is set; the messages are separated by
+// newlines in the error.
 func (e *Engine) lookupTagAll(name string) ([]tagMatch, error) {
 	tl := e.scr.opts.Int("taglength")
+	opt := e.scr.opts.Str("tags")
+	if opt != e.tagWarnOpt {
+		e.tagWarnOpt, e.tagWarned = opt, nil
+	}
 	var matches []tagMatch
-	for _, tagsPath := range strings.Fields(e.scr.opts.Str("tags")) {
+	type tagFileErr struct {
+		path string
+		err  error
+	}
+	var failed []tagFileErr
+	for _, tagsPath := range strings.Fields(opt) {
 		data, err := os.ReadFile(e.resolvePath(tagsPath))
 		if err != nil {
+			failed = append(failed, tagFileErr{tagsPath, fileSysErr(tagsPath, err)})
 			continue
 		}
+		delete(e.tagWarned, tagsPath)
 		for _, ent := range ctagSearchFile(data, name, tl) {
 			matches = append(matches, tagMatch{
 				file: e.tagFilePath(tagsPath, ent[0]),
@@ -449,7 +484,17 @@ func (e *Engine) lookupTagAll(name string) ([]tagMatch, error) {
 		}
 	}
 	if len(matches) == 0 {
-		return nil, fmt.Errorf("%s: tag not found", name)
+		msgs := []string{name + ": tag not found"}
+		for _, f := range failed {
+			if !e.tagWarned[f.path] {
+				msgs = append(msgs, f.err.Error())
+				if e.tagWarned == nil {
+					e.tagWarned = map[string]bool{}
+				}
+				e.tagWarned[f.path] = true
+			}
+		}
+		return nil, errors.New(strings.Join(msgs, "\n"))
 	}
 	return matches, nil
 }

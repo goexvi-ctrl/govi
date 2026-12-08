@@ -87,7 +87,7 @@ func TestExGlobalDelimiterAndNoPrevious(t *testing.T) {
 		{"v|a|d", "Usage: [line [,line]] v [;/]RE[;/] [commands]", ""},
 		{"v!foo!d", "", "aa foo\ncc foo bar\nee foo"},
 		{"g!/foo/d", "", "aa foo\ncc foo bar\nee foo"},
-		{"g/foo/&", "No previous regular expression", ""},
+		{"g/foo/&", "No previous regular expression\n" + pendingDiscardedMsg, ""},
 		{"&", "No previous regular expression", ""},
 		{"s", "No previous regular expression", ""},
 		{"g//d", "No previous regular expression", ""},
@@ -159,7 +159,7 @@ func TestExGlobalAppendInsertChange(t *testing.T) {
 		{"g/s/c|Z", "", "a line\nZ\nZ\nmore a"},
 		{"g/m/a|X\n.\n-s/a/A/", "", "a line\ntwo spaces\nlast\nmore A\nX"},
 		{"g/m/a|X\nY\n", "", "a line\ntwo spaces\nlast\nmore a\nX\nY\n"},
-		{"g/e/a\\\rX\rY", "Usage: [line] a[ppend][!]", ""},
+		{"g/e/a\\\rX\rY", "Usage: [line] a[ppend][!]\n" + pendingDiscardedMsg, ""},
 		{"2i x", "Usage: [line] i[nsert][!]", ""},
 		{"2c z", "Usage: [line [,line]] c[hange][!] [count]", ""},
 	})

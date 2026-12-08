@@ -207,6 +207,63 @@ func init() {
 // the bell (an nvi M_BERR message in vi mode without verbose).
 var errSilent = errors.New("")
 
+// berr fails an ex command with an nvi M_BERR message (common/msg.c msgq):
+// in vi mode it only rings the bell, unless the verbose option is set.
+func (e *Engine) berr(msg string) error {
+	if e.scr.mode != ModeExText && !e.scr.opts.Bool("verbose") {
+		e.fe.Bell()
+		return errSilent
+	}
+	return errors.New(msg)
+}
+
+// pendingDiscardedMsg is nvi's report that a failed ex command discarded the
+// commands still queued after it (ex/ex.c ex_cmd, "092|Ex command failed:
+// pending commands discarded"). It is an M_BERR message: in vi it only rings
+// the bell, unless the verbose option is set.
+const pendingDiscardedMsg = "Ex command failed: pending commands discarded"
+
+// discardErr is the error of an ex command that failed with more commands
+// pending: the rest of a '|' line, a :global body still to run on other
+// lines, the rest of a :source'd file, or an ex @ buffer (nvi ex_cmd's err:
+// label tests save_cmdlen and the command queue). Its text is the command's
+// error, then pendingDiscardedMsg on a line of its own.
+type discardErr struct{ err error }
+
+func (d *discardErr) Error() string { return d.err.Error() + "\n" + pendingDiscardedMsg }
+func (d *discardErr) Unwrap() error { return d.err }
+
+// withDiscard marks err as having discarded pending commands, once. An
+// interrupt or a silent failure is left as it is.
+func withDiscard(err error) error {
+	var d *discardErr
+	if err == nil || err == errSilent || errors.Is(err, errInterrupted) || errors.As(err, &d) {
+		return err
+	}
+	return &discardErr{err}
+}
+
+// exMoreCommands reports whether line has commands after the one that failed
+// (c, nil when the line did not parse): c's text after a '|'. For a line that
+// did not parse, nvi guesses (ex_cmd err:) by looking for a '|' or <newline>
+// with more text after it, a ^V-quoted one not counting.
+func exMoreCommands(c *exCmd, line string) bool {
+	if c != nil {
+		return c.pipeRest != ""
+	}
+	for i := 0; i < len(line); i++ {
+		switch line[i] {
+		case 0x16: // ^V
+			if i+1 < len(line)-1 {
+				i++
+			}
+		case '|', '\n':
+			return i+1 < len(line)
+		}
+	}
+	return false
+}
+
 // runColon executes the ex command typed on the vi colon line.
 func (e *Engine) runColon(line string) {
 	e.colonLine = line
@@ -221,16 +278,31 @@ func (e *Engine) runColon(line string) {
 		a.setColonRow(line)
 	}
 	if err := e.exExecute(line); err != nil && err != errSilent {
+		msgs := strings.Split(err.Error(), "\n")
+		// "pending commands discarded" is an M_BERR message: in vi only
+		// the bell, unless verbose is set (nvi common/msg.c msgq).
+		if !e.scr.opts.Bool("verbose") {
+			kept := msgs[:0]
+			for _, m := range msgs {
+				if !strings.HasSuffix(m, pendingDiscardedMsg) {
+					kept = append(kept, m)
+				}
+			}
+			if len(kept) < len(msgs) {
+				e.fe.Bell()
+			}
+			msgs = kept
+		}
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
-		if msgs := strings.Split(err.Error(), "\n"); len(msgs) > 1 {
+		if len(msgs) > 1 {
 			e.queueMsg()
 			for _, m := range msgs[:len(msgs)-1] {
 				e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
 			}
 			e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], MsgError
-		} else {
-			e.scr.msg, e.scr.msgKind = err.Error(), MsgError
+		} else if len(msgs) == 1 {
+			e.scr.msg, e.scr.msgKind = msgs[0], MsgError
 			e.flushMappedKeys("Ex command failed: mapped keys discarded")
 		}
 	}
@@ -252,7 +324,29 @@ func (e *Engine) runColon(line string) {
 	e.exResolve(start, wtype)
 }
 
+// exExecute runs an ex command line: the command, then each command after a
+// '|' separator (nvi ex.c command loop). A command that fails with more
+// commands after it on the line also reports "Ex command failed: pending
+// commands discarded" (see discardErr).
 func (e *Engine) exExecute(line string) error {
+	for {
+		c, err := e.exExecuteOne(line)
+		if err != nil {
+			if exMoreCommands(c, line) {
+				err = withDiscard(err)
+			}
+			return err
+		}
+		if c == nil || c.pipeRest == "" {
+			return nil
+		}
+		line = c.pipeRest
+	}
+}
+
+// exExecuteOne runs the first command of line and returns it parsed (nil
+// when the line is empty or does not parse); the caller runs c.pipeRest.
+func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	// In ex mode every ex command counts as a command (nvi ex/ex.c:1345-1346;
 	// see moreFilesCheck). From vi the ':' key was already counted.
 	if e.scr.mode == ModeExText {
@@ -268,22 +362,22 @@ func (e *Engine) exExecute(line string) error {
 	}
 	c, err := e.parseEx(line)
 	if err != nil {
-		return err
+		return c, err
 	}
 	if c == nil {
-		return nil
+		return c, nil
 	}
 	if err := e.checkSyntax(c); err != nil {
-		return err
+		return c, err
 	}
 	if err := e.needFileYet(c); err != nil {
-		return err
+		return c, err
 	}
 	if c.def != nil && c.def.full == "\x04" {
 		e.scrollAddrs(c)
 	}
 	if err := e.checkAddrs(c); err != nil {
-		return err
+		return c, err
 	}
 	// A non-relative address (number, $, 'mark, /?) records the previous context
 	// at the pre-command position, whether the command is a bare goto (:15) or an
@@ -300,7 +394,7 @@ func (e *Engine) exExecute(line string) error {
 			// -c/+cmd command, never prints by default (nvi ex_init.c:284
 			// E_NOPRDEF, ex.c:1301).
 			if e.scr.mode == ModeExText && e.sourcing == 0 && !e.noPrintDefault {
-				return e.exPrintLines(c.addr1, c.addr2)
+				return c, e.exPrintLines(c.addr1, c.addr2)
 			}
 			// The cursor moves only when the line changes, then to the
 			// first nonblank (nvi ex/ex.c "IF THE LINE CHANGES"); :. and
@@ -308,12 +402,12 @@ func (e *Engine) exExecute(line string) error {
 			if lno := clampLine(e.scr, c.addr2); lno != e.scr.cursor.Line {
 				e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
 			}
-			return nil
+			return c, nil
 		}
-		return nil
+		return c, nil
 	}
 	if err := c.def.fn(e, c); err != nil {
-		return err
+		return c, err
 	}
 	// A flag offset moves the new current line (nvi ex.c, "Integrate any
 	// offset parsed by the underlying command").
@@ -321,9 +415,9 @@ func (e *Engine) exExecute(line string) error {
 		lno := e.scr.cursor.Line
 		switch {
 		case off < 0 && lno <= -off:
-			return fmt.Errorf("Flag offset to before line 1")
+			return c, fmt.Errorf("Flag offset to before line 1")
 		case off > 0 && lno+off > e.scr.store.Lines():
-			return fmt.Errorf("Flag offset past end-of-file")
+			return c, fmt.Errorf("Flag offset past end-of-file")
 		}
 		e.scr.cursor.Line = lno + off
 		e.scr.clampCursor()
@@ -342,11 +436,7 @@ func (e *Engine) exExecute(line string) error {
 		e.scr.opts.Bool("autoprint") && e.scr.store.Lines() > 0 {
 		e.presentExLines([]string{e.exLineText(e.scr.cursor.Line, false, false)})
 	}
-	// Run any command after a '|' separator (nvi ex.c command loop).
-	if c.pipeRest != "" {
-		return e.exExecute(c.pipeRest)
-	}
-	return nil
+	return c, nil // exExecute runs c.pipeRest
 }
 
 // scrollAddrs sets the addresses of the ^D command: "The ^D scroll command

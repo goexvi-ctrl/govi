@@ -501,6 +501,10 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 // MSTAT_TRUNCATE).
 func (e *Engine) viResolve() {
 	s := e.scr
+	if len(e.msgQueue) > 0 && s.marea == nil && s.mode == ModeCommand {
+		e.viResolveQueue()
+		return
+	}
 	if s.marea != nil || s.msg == "" || s.mode != ModeCommand {
 		return
 	}
@@ -514,6 +518,38 @@ func (e *Engine) viResolve() {
 	}
 	a := e.msgAreaFor(s)
 	a.message(s.msgKind, s.msg)
+	if a.totalcount < 2 {
+		e.areaToStatusRow(s)
+		return
+	}
+	a.scroll(swPlain)
+	e.showArea(s, 0)
+}
+
+// viResolveQueue shows the messages a vi command queued ahead of its last
+// one (or ahead of the status line of a file it entered), the way nvi's
+// vs_msg shows each queued message: joined with "; " while they fit on the
+// status row, else as lines ending with "Press any key to continue".
+func (e *Engine) viResolveQueue() {
+	s := e.scr
+	msgs := e.msgQueue
+	e.msgQueue = nil
+	status := ""
+	switch {
+	case s.msg != "" && s.msg == e.statusMsg:
+		status = s.msg
+	case s.msg != "":
+		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+	}
+	e.statusMsg = ""
+	a := e.msgAreaFor(s)
+	for _, m := range msgs {
+		a.message(m.kind, m.text)
+	}
+	if status != "" {
+		a.message(MsgInfo, e.truncStatus(status))
+	}
+	a.lcontinue = 0
 	if a.totalcount < 2 {
 		e.areaToStatusRow(s)
 		return

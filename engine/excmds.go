@@ -322,7 +322,7 @@ func (e *Engine) exMove(c *exCmd) error {
 		return err
 	}
 	if dest >= l1 && dest <= l2 {
-		return fmt.Errorf("Destination is inside the source range")
+		return fmt.Errorf("Destination line is inside move range") // ex_move.c
 	}
 	s := e.scr
 	lines := e.collectLinesRaw(l1, l2)
@@ -568,6 +568,9 @@ func (e *Engine) withWriteMsg(err error) error {
 	return fmt.Errorf("%s; %s", msg, err.Error())
 }
 
+// writeUsage is the usage of :write (nvi ex/ex_cmd.c).
+const writeUsage = "[line [,line]] w[rite][!] [ !cmd | [>>] [file]]"
+
 func (e *Engine) exWrite(c *exCmd) error {
 	if err := e.checkWriteAddrs(c); err != nil {
 		return err
@@ -578,9 +581,12 @@ func (e *Engine) exWrite(c *exCmd) error {
 	// Only :write has this form (nvi exwr: cmd == WRITE); for :wq, :wn and :x
 	// a leading '!' is part of a file name.
 	if strings.HasPrefix(arg, "!") && (c.def == nil || c.def.full == "write") {
+		if e.scr.opts.Bool("secure") {
+			return errors.New(secureWriteMsg) // ex_write.c, before the command is read
+		}
 		cmd := strings.TrimSpace(arg[1:])
 		if cmd == "" {
-			return fmt.Errorf("Usage: [range]w !command")
+			return fmt.Errorf("Usage: %s", writeUsage) // ex_write.c: the command's usage
 		}
 		return e.writeToCommand(c, cmd)
 	}
@@ -663,7 +669,9 @@ func (e *Engine) exWrite(c *exCmd) error {
 		}
 		n, b, err := e.writeRange(e.resolvePath(target), l1, l2, appendMode)
 		if err != nil {
-			return err
+			// nvi file_write reports the file it opened; govi's error may
+			// name its temp file (D195).
+			return fileSysErr(target, err)
 		}
 		// nvi (common/exf.c): "<name>: appended: N lines, M characters" for an
 		// append, otherwise "<name>: N lines, M characters".
@@ -782,7 +790,9 @@ func (e *Engine) Save(path string) error {
 	// such a file at open.
 	n, b, err := e.writeFile(target)
 	if err != nil {
-		return err
+		// nvi file_write reports the file it opened ("Error: name: reason");
+		// the atomic write's error may name its temp file (D195).
+		return fileSysErr(given, err)
 	}
 	if e.scr.name == "" {
 		e.scr.name = given
@@ -952,7 +962,9 @@ func (e *Engine) exAt(c *exCmd) error {
 		}
 		for _, ln := range txt.Lines {
 			if err := e.exExecute(string(ln)); err != nil {
-				return err
+				// nvi runs the buffer from the command queue (ex_at), so
+				// a failure discards it (ex_cmd: at_found).
+				return withDiscard(err)
 			}
 			if e.quit {
 				break
@@ -1044,6 +1056,9 @@ func (e *Engine) exRead(c *exCmd) error {
 	filter := strings.HasPrefix(arg, "!")
 	switch {
 	case filter:
+		if e.scr.opts.Bool("secure") {
+			return errors.New(secureReadMsg) // ex_read.c, before the command is read
+		}
 		cmd := strings.TrimSpace(arg[1:])
 		if cmd == "" {
 			return fmt.Errorf("Usage: [line] r[ead] [!cmd | [file]]")
@@ -1061,7 +1076,7 @@ func (e *Engine) exRead(c *exCmd) error {
 		if name := e.scr.name; name != "" {
 			lines, err := readFileLines(e.resolvePath(name))
 			if err != nil {
-				return err
+				return fileSysErr(name, err)
 			}
 			data = lines
 		}
@@ -1082,7 +1097,7 @@ func (e *Engine) exRead(c *exCmd) error {
 		e.noteAltName(arg)
 		lines, err := readFileLines(e.resolvePath(arg))
 		if err != nil {
-			return err
+			return fileSysErr(arg, err) // ex_read.c: msgq_str M_SYSERR
 		}
 		data = lines
 	}

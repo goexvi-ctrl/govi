@@ -189,7 +189,7 @@ func TestEmptyFileAddresses(t *testing.T) {
 func TestExSourceEmptiesFile(t *testing.T) {
 	e := sourceEngine(t, "one\ntwo\nthree\n", "1d\nso s.ex\n")
 	err := e.exExecute("so s.ex")
-	if err == nil || err.Error() != "s.ex, 1: Illegal address: the file is empty" {
+	if err == nil || err.Error() != "s.ex, 1: Illegal address: the file is empty\ns.ex, 1: "+pendingDiscardedMsg {
 		t.Fatalf("err = %v", err)
 	}
 	if n := e.scr.store.Lines(); n != 0 {

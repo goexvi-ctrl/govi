@@ -725,7 +725,8 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		s.cursor.Line = target
 		s.clampCursor()
 		if err := e.exExecute(cmd); err != nil {
-			return err
+			// The body's failure discards the rest of the :global.
+			return withDiscard(err)
 		}
 	}
 	// nvi's final cursor is the line of the last insert/delete a body command

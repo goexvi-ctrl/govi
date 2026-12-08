@@ -243,7 +243,7 @@ func TestExUndoRedoCursor(t *testing.T) {
 	e, _, _ = newTestEngine(t, uaF8)
 	e.EnterEx()
 	for _, c := range []struct{ cmd, err string }{
-		{"g/a/u", "No changes to undo"},
+		{"g/a/u", "No changes to undo\n" + pendingDiscardedMsg},
 		{"u", "No changes to undo"},
 	} {
 		if _, err := e.ExBatchLine(c.cmd); err == nil || err.Error() != c.err {

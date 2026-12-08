@@ -5,26 +5,17 @@ import (
 	"testing"
 )
 
+// TestExUsageCoverage checks that every govi ex command has an entry in
+// nvi's command table (or is govi's own :gui), so :exusage can describe it
+// and a usage error can quote it.
 func TestExUsageCoverage(t *testing.T) {
 	for _, d := range exCmds {
-		if _, ok := exCmdMeta[d.full]; !ok {
-			t.Errorf("exCmdMeta missing entry for %q", d.full)
+		if exUsageFor(d.full) == nil {
+			t.Errorf("exUsageTable has no entry for %q", d.full)
 			continue
 		}
 		if d.summary == "" || d.usage == "" {
 			t.Errorf("command %q missing summary/usage after init", d.full)
-		}
-	}
-	for name := range exCmdMeta {
-		found := false
-		for _, d := range exCmds {
-			if d.full == name {
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Errorf("exCmdMeta[%q] has no matching exCmds entry", name)
 		}
 	}
 }
@@ -63,7 +54,7 @@ func TestExUsageCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(e.scr.pendingOutput, "\n")
-	if !strings.Contains(joined, "write the buffer") {
+	if joined != "Command: write the file\n  Usage: [line [,line]] w[rite][!] [ !cmd | [>>] [file]]" {
 		t.Fatalf("exusage write = %q", joined)
 	}
 }
@@ -74,7 +65,7 @@ func TestViUsageList(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(e.scr.pendingOutput, "\n")
-	for _, key := range []string{"^J ^N j", "ZZ", "insert mode", "ex command line"} {
+	for _, key := range []string{"^J move down by lines", "ZZ save file and exit", " ^\\ switch to ex mode", " : ex command"} {
 		if !strings.Contains(joined, key) {
 			t.Errorf("viusage list missing %q\n%s", key, joined)
 		}
@@ -87,14 +78,18 @@ func TestViUsageKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(e.scr.pendingOutput, "\n")
-	if !strings.Contains(joined, "move down") {
+	if joined != "  Key: j move down by lines\nUsage: [count]j" {
 		t.Fatalf("viusage j = %q", joined)
 	}
 }
 
+// An unknown key is output, as in nvi (ex_viusage ex_printf), not an error.
 func TestViUsageUnknownKey(t *testing.T) {
 	e, _, _ := newTestEngine(t, "x\n")
-	if err := e.exExecute("viusage q"); err == nil {
-		t.Fatal("expected error for unknown key")
+	if err := e.exExecute("viusage q"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(e.scr.pendingOutput, "\n"); got != "The q key has no current meaning" {
+		t.Fatalf("viusage q = %q", got)
 	}
 }

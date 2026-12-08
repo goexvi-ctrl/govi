@@ -156,17 +156,19 @@ func (e *Engine) cscopeAdd(arg string, force bool) error {
 
 	// The argument may be a database file or a directory containing one. Resolve
 	// to the directory that holds the database and the database file name.
+	// A failed stat is nvi's M_SYSERR on the name as typed, or on
+	// "name/cscope.out" for a directory (cscope_add).
 	target := e.resolvePath(dname)
 	info, err := os.Stat(target)
 	if err != nil {
-		return err
+		return fileSysErr(dname, err)
 	}
 	var dir, dbname string
 	if info.IsDir() {
 		dir = target
 		dbname = cscopeDBFile
 		if _, err := os.Stat(filepath.Join(dir, dbname)); err != nil {
-			return err
+			return fileSysErr(dname+"/"+cscopeDBFile, err)
 		}
 	} else {
 		dir = filepath.Dir(target)

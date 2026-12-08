@@ -144,7 +144,9 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	cur := e.scr // the command may have switched screens
 	switch {
 	case err != nil:
-		out = append(out, "-c option, 1: "+err.Error())
+		for _, m := range strings.Split(err.Error(), "\n") {
+			out = append(out, "-c option, 1: "+m)
+		}
 	case cur.msg != "" && !silent:
 		out = append(out, cur.msg)
 	}
@@ -878,7 +880,9 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 			}
 			e.exEcho(":" + cmd)
 			if err := e.exExecute(cmd); err != nil {
-				e.exEcho(err.Error())
+				for _, m := range strings.Split(err.Error(), "\n") {
+					e.exEcho(m)
+				}
 			} else if s.msg != "" {
 				e.exEcho(s.msg)
 				s.msg = ""

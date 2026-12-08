@@ -712,7 +712,13 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		}
 	case ']': // jump to the tag for the word under the cursor
 		if err := e.tagJumpWord(); err != nil {
-			s.msg, s.msgKind = err.Error(), MsgError
+			// "tag not found" may be followed by tags-file errors, one
+			// message per line: all are shown, as nvi's message queue does.
+			msgs := strings.Split(err.Error(), "\n")
+			for _, m := range msgs[:len(msgs)-1] {
+				e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			}
+			s.msg, s.msgKind = msgs[len(msgs)-1], MsgError
 		}
 	case 't': // pop the tag stack
 		if err := e.tagPop(); err != nil {
@@ -742,7 +748,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 	case '\\': // ^\ switch to ex mode (nvi v_cmd.c 034)
 		e.handleCtrlBackslash()
 	case 'z': // suspend editor (^Z)
-		if err := e.doSuspend(false); err != nil {
+		if err := e.doSuspend(false, "^Z"); err != nil {
 			s.msg, s.msgKind = err.Error(), MsgError
 		}
 	}
@@ -986,8 +992,10 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 				e.scr.msg, e.scr.msgKind = err.Error(), MsgError
 			}
 		default:
-			// nvi has only ZZ; any other Z<x> (e.g. ZQ) is an unknown command.
-			e.fe.Bell()
+			// nvi has only ZZ; any other Z<x> (e.g. ZQ) fails with Z's
+			// usage and no bell (vi/vi.c v_cmd, the '[' ']' 'Z' special
+			// case).
+			e.scr.msg, e.scr.msgKind = "Usage: ZZ", MsgError
 		}
 	case '[':
 		if c == '[' {
@@ -1192,7 +1200,8 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 	switch typ {
 	case '\r', '\n', '+', '^', '.', '-':
 	default:
-		e.fe.Bell()
+		// nvi v_z: any other type character is z's usage, no bell.
+		s.msg, s.msgKind = "Usage: [line]z[window_size][-|.|+|^|<CR>]", MsgError
 		return false
 	}
 	target := s.cursor.Line

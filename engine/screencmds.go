@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -152,6 +153,11 @@ func (e *Engine) exResize(c *exCmd) error {
 	if err != nil || n < 0 {
 		return c.usageError()
 	}
+	if n == 0 {
+		// The count of "c+" may not be zero (nvi ex.c, "083|Count may
+		// not be zero").
+		return errors.New("Count may not be zero")
+	}
 	switch {
 	case !signed:
 		return e.resizeScreen(n, aSet)
@@ -190,6 +196,11 @@ func (e *Engine) resizeScreen(count int, adj resizeAdj) error {
 	}
 	above, below := e.horizNeighbors(s)
 	var grow, shrink *screen
+	// The failures are M_BERR messages: in vi only the bell, unless
+	// verbose is set.
+	tooSmall := func() error {
+		return e.berr(fmt.Sprintf("The screen can only shrink to %d rows", minScreenRows))
+	}
 	if adj == aIncrease {
 		grow = s
 		switch {
@@ -198,17 +209,19 @@ func (e *Engine) resizeScreen(count int, adj resizeAdj) error {
 			below.roff += count
 			below.rows -= count
 			grow.rows += count
-		case above != nil && above.rows >= minScreenRows+count:
+		case above == nil:
+			return e.berr("The screen cannot grow")
+		case above.rows < minScreenRows+count:
+			return tooSmall()
+		default:
 			shrink = above
 			above.rows -= count
 			grow.roff -= count
 			grow.rows += count
-		default:
-			return fmt.Errorf("The screen cannot grow")
 		}
 	} else { // aDecrease
 		if s.rows < minScreenRows+count {
-			return fmt.Errorf("The screen can only shrink to %d rows", minScreenRows)
+			return tooSmall()
 		}
 		shrink = s
 		switch {
@@ -223,7 +236,7 @@ func (e *Engine) resizeScreen(count int, adj resizeAdj) error {
 			below.roff -= count
 			below.rows += count
 		default:
-			return fmt.Errorf("The screen cannot shrink")
+			return e.berr("The screen cannot shrink")
 		}
 	}
 	for _, sc := range []*screen{grow, shrink} {

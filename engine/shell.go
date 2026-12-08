@@ -303,7 +303,7 @@ func (e *Engine) exBang(c *exCmd) error {
 	}
 	cmd := strings.TrimSpace(c.arg)
 	if cmd == "" {
-		return fmt.Errorf("Usage: [range]!command")
+		return fmt.Errorf("Usage: %s", bangUsage)
 	}
 	cmd, err := e.prepBang(cmd)
 	if err != nil {
@@ -392,7 +392,7 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 // the buffer is left unchanged (nvi ex/ex_write.c, the "!" target).
 func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 	if e.scr.opts.Bool("secure") {
-		return fmt.Errorf("The ! command is not supported when the secure edit option is set")
+		return errors.New(secureWriteMsg)
 	}
 	s := e.scr
 	l1, l2 := int64(1), s.lineCount()
@@ -425,6 +425,16 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 		}
 	}
 	e.presentBangOutput(out)
+	if e.scr.mode != ModeExText {
+		// nvi waits after a write filter even when the utility wrote
+		// nothing, "the visual cue that the program hadn't written
+		// anything" (ex_write.c SC_EX_WAIT_YES), so there is no
+		// "(command completed)".
+		if e.scr.msg == "(command completed)" {
+			e.scr.msg, e.scr.msgKind = "", MsgNone
+		}
+		e.exWaitYes = true
+	}
 	if err != nil {
 		e.bangError(cmd, err)
 	}
@@ -439,7 +449,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 // its output as lines to insert into the buffer (nvi ex/ex_read.c).
 func (e *Engine) readFromCommand(cmd string) ([][]rune, error) {
 	if e.scr.opts.Bool("secure") {
-		return nil, fmt.Errorf("The ! command is not supported when the secure edit option is set")
+		return nil, errors.New(secureReadMsg)
 	}
 	cmd, modified, err := e.expandBang(cmd)
 	if err != nil {
@@ -466,8 +476,19 @@ func (e *Engine) readFromCommand(cmd string) ([][]rune, error) {
 	return splitOutputLines(out), nil
 }
 
+// bangUsage is the usage of the ! command (nvi ex/ex_cmd.c).
+const bangUsage = "[line [,line]] ! command"
+
 // secureBangMsg is nvi's EXM_SECURE message for the ! command.
 const secureBangMsg = "The ! command is not supported when the secure edit option is set"
+
+// secureReadMsg and secureWriteMsg are nvi's EXM_SECURE_F messages for
+// :r !cmd and :w !cmd (ex_util.c ex_wemsg, "284|That form of %s is not
+// supported when the secure edit option is set").
+const (
+	secureReadMsg  = "That form of read is not supported when the secure edit option is set"
+	secureWriteMsg = "That form of write is not supported when the secure edit option is set"
+)
 
 // startFilter implements the vi ! operator: prompt with "!" on the status line
 // while the filter command is entered (nvi's v_filter / v_tcmd).

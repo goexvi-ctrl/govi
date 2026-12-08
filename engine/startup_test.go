@@ -168,7 +168,7 @@ func TestExSourceStopsAtError(t *testing.T) {
 	const text = "one\ntwo\nthree\nfour\n"
 	e := sourceEngine(t, text, "set nu\nbogus\n3d\n")
 	err := e.exExecute("so s.ex|1d")
-	if err == nil || err.Error() != "s.ex, 2: The bogus command is unknown" {
+	if err == nil || err.Error() != "s.ex, 2: The bogus command is unknown\ns.ex, 2: "+pendingDiscardedMsg {
 		t.Fatalf("err = %v", err)
 	}
 	var se *SourceError
@@ -199,7 +199,10 @@ func TestExSourceStopsAtError(t *testing.T) {
 func TestExSourceRecursion(t *testing.T) {
 	e := sourceEngine(t, "one\ntwo\n", "2d\nso s.ex\n")
 	err := e.exExecute("so s.ex")
-	if err == nil || !strings.HasPrefix(err.Error(), "s.ex, 1: ") || strings.Count(err.Error(), "s.ex,") != 1 {
+	// One error and nvi's "pending commands discarded" (D251), both at the
+	// innermost place.
+	if err == nil || !strings.HasPrefix(err.Error(), "s.ex, 1: ") || strings.Count(err.Error(), "s.ex,") != 2 ||
+		!strings.HasSuffix(err.Error(), "\ns.ex, 1: "+pendingDiscardedMsg) {
 		t.Fatalf("err = %v, want one s.ex, 1: error", err)
 	}
 	if got := bufText(e); got != "one" {
@@ -211,7 +214,7 @@ func TestExSourceRecursion(t *testing.T) {
 
 	e = sourceEngine(t, "one\n", "so s.ex\n")
 	err = e.exExecute("so s.ex")
-	if err == nil || err.Error() != "s.ex, 1: s.ex: too many nested source commands" {
+	if err == nil || err.Error() != "s.ex, 1: s.ex: too many nested source commands\ns.ex, 1: "+pendingDiscardedMsg {
 		t.Fatalf("endless self-source: err = %v", err)
 	}
 }
@@ -227,7 +230,7 @@ func TestExSourceArgs(t *testing.T) {
 			t.Errorf("%s: err = %v, want %q", cmd, err, usage)
 		}
 	}
-	if err := e.exExecute("so nofile"); err == nil || err.Error() != "nofile: No such file or directory" {
+	if err := e.exExecute("so nofile"); err == nil || err.Error() != "Error: nofile: No such file or directory" {
 		t.Errorf("so nofile: err = %v", err)
 	}
 	if got := bufText(e); got != "one\ntwo\nthree" {
@@ -241,7 +244,7 @@ func TestExSourceArgs(t *testing.T) {
 	}
 	// % is the current file: main.txt's first line is not a command.
 	err := e.exExecute("so %")
-	if err == nil || !strings.HasSuffix(err.Error(), ", 1: The one command is unknown") {
+	if err == nil || !strings.HasSuffix(err.Error(), ", 1: The one command is unknown\n"+e.scr.name+", 1: "+pendingDiscardedMsg) {
 		t.Errorf("so %%: err = %v", err)
 	}
 }

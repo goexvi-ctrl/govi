@@ -390,7 +390,9 @@ func TestRun_exBatchSourceError(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit %d, want 1", code)
 	}
-	if want := src + ", 2: The bogus command is unknown\n"; stdout != want {
+	// nvi: the rest of the file is discarded, and that is reported too.
+	if want := src + ", 2: The bogus command is unknown\n" +
+		src + ", 2: Ex command failed: pending commands discarded\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 }

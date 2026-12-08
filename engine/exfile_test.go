@@ -487,8 +487,8 @@ func TestZZWritesAndQuits(t *testing.T) {
 	}
 }
 
-// nvi has only ZZ; ZQ is not an nvi command (it bells), so govi must not quit on
-// it (matching the oracle, verified via goterm).
+// nvi has only ZZ; ZQ is not an nvi command (it shows "Usage: ZZ"), so govi
+// must not quit on it (matching the oracle, verified via goterm).
 func TestZQIsNotACommand(t *testing.T) {
 	dir := t.TempDir()
 	a := writeTemp(t, dir, "a.txt", "hello\n")

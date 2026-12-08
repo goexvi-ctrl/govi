@@ -271,14 +271,22 @@ func (e *Engine) exPreserve(c *exCmd) error {
 }
 
 // exRecover implements :recover [file].
+//
+// The file name is required, and is expanded like other file arguments; it
+// must name exactly one file (nvi ex_cmd.c syntax "!f1r").
 func (e *Engine) exRecover(c *exCmd) error {
-	name := strings.TrimSpace(c.arg)
-	if name == "" {
-		name = e.scr.name
+	arg := strings.TrimSpace(c.arg)
+	if arg == "" {
+		return c.usageError()
 	}
-	if name == "" {
-		return fmt.Errorf("recover: no filename")
+	names, err := e.expandFileArgs(arg)
+	if err != nil {
+		return err
 	}
+	if len(names) != 1 {
+		return c.usageError()
+	}
+	name := names[0]
 	if e.scr.modified && !c.force {
 		return fmt.Errorf("No write since last change (use :recover! to override)")
 	}

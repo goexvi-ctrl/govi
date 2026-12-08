@@ -347,7 +347,8 @@ func TestExGlobalNestedIsError(t *testing.T) {
 	for _, c := range cases {
 		e, _, _ := newTestEngine(t, text)
 		err := e.exExecute(c.cmd)
-		if err == nil || err.Error() != c.want {
+		// The failure in the body discards the rest of the :g (D251).
+		if err == nil || err.Error() != c.want+"\n"+pendingDiscardedMsg {
 			t.Errorf("%s: err = %v, want %q", c.cmd, err, c.want)
 		}
 		if got := bufText(e); got != "one\ntwo\nthree\nfour\nfive" {

@@ -32,10 +32,11 @@ func (e *Engine) runStartupScript(name, text string) error {
 			continue
 		}
 		if err := e.exExecute(line); err != nil && err != errSilent {
-			e.startupOut = append(e.startupOut, fmt.Sprintf("%s, %d: %v", name, i+1, err))
 			if strings.TrimSpace(strings.Join(lines[i+1:], "")) != "" {
-				e.startupOut = append(e.startupOut,
-					fmt.Sprintf("%s, %d: Ex command failed: pending commands discarded", name, i+1))
+				err = withDiscard(err)
+			}
+			for _, m := range strings.Split(err.Error(), "\n") {
+				e.startupOut = append(e.startupOut, fmt.Sprintf("%s, %d: %s", name, i+1, m))
 			}
 			return nil
 		}
@@ -116,7 +117,15 @@ type SourceError struct {
 	Err  error
 }
 
-func (e *SourceError) Error() string { return fmt.Sprintf("%s, %d: %v", e.File, e.Line, e.Err) }
+func (e *SourceError) Error() string {
+	// Each message of the error gets the place (a failure that discarded
+	// the rest of the file is two messages).
+	msgs := strings.Split(e.Err.Error(), "\n")
+	for i, m := range msgs {
+		msgs[i] = fmt.Sprintf("%s, %d: %s", e.File, e.Line, m)
+	}
+	return strings.Join(msgs, "\n")
+}
 func (e *SourceError) Unwrap() error { return e.Err }
 
 // exSource implements :so[urce] file (nvi ex_source.c; ex_cmd.c:331 syntax
@@ -148,14 +157,10 @@ func (e *Engine) exSource(c *exCmd) error {
 	}
 	data, err := os.ReadFile(e.resolvePath(name))
 	if err != nil {
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
-			return fmt.Errorf("%s: %s", name, sysErrText(pe.Err))
-		}
-		return err
+		return fileSysErr(name, err) // ex_source.c: msgq_str M_SYSERR
 	}
 	if len(data) > maxExrcSize {
-		return fmt.Errorf("%s: %s", name, sysErrText(syscall.ENOMEM))
+		return fmt.Errorf("Error: %s: %s", name, sysErrText(syscall.ENOMEM))
 	}
 
 	e.sourcing++
@@ -172,7 +177,8 @@ func (e *Engine) exSource(c *exCmd) error {
 			if errors.As(err, &se) || errors.Is(err, errInterrupted) || err == errSilent {
 				return err // already located in a nested file, ^C, or no message
 			}
-			return &SourceError{File: name, Line: i + 1, Err: err}
+			// The rest of the file, and whatever sourced it, is discarded.
+			return &SourceError{File: name, Line: i + 1, Err: withDiscard(err)}
 		}
 		if e.Interrupted() {
 			return errInterrupted // ex.c:1384 an interrupt acts as an error
@@ -182,6 +188,29 @@ func (e *Engine) exSource(c *exCmd) error {
 		}
 	}
 	return nil
+}
+
+// fileSysErr is nvi's M_SYSERR report about a file (common/msg.c msgq_str
+// with M_SYSERR): "Error: name: reason", naming the file as the user gave it.
+// An operating-system error carries the path the system call used (an
+// absolute path, or the temp file of an atomic write); only its errno text is
+// kept. Any other error (an interrupt, a message already in nvi's words) is
+// returned as it is.
+func fileSysErr(name string, err error) error {
+	var pe *fs.PathError
+	var le *os.LinkError
+	var se *os.SyscallError
+	switch {
+	case errors.As(err, &pe):
+		err = pe.Err
+	case errors.As(err, &le):
+		err = le.Err
+	case errors.As(err, &se):
+		err = se.Err
+	default:
+		return err
+	}
+	return fmt.Errorf("Error: %s: %s", name, sysErrText(err))
 }
 
 // sysErrText renders a system error the way strerror(3) does for nvi's

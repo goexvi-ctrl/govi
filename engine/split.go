@@ -504,7 +504,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 			s.msg = fmt.Sprintf("%s: new file: line 1", name)
 			s.msgKind = MsgInfo
 		} else {
-			s.msg = err.Error()
+			s.msg = fileSysErr(name, err).Error()
 			s.msgKind = MsgError
 		}
 		return

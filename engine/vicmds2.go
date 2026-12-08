@@ -164,7 +164,7 @@ func (e *Engine) editIncrement(delta int64, count int) error {
 // editAlternate implements ^^: switch to the alternate (previously edited) file.
 func (e *Engine) editAlternate() error {
 	if e.scr.altFile == "" {
-		return fmt.Errorf("No alternate file")
+		return fmt.Errorf("No previous file to edit") // vi/v_ex.c v_switch
 	}
 	if err := e.checkModified(false, "No write since last change"); err != nil {
 		return err

@@ -12,7 +12,10 @@ var (
 	buildTime   = "" // UTC timestamp when built from a dirty tree (dev builds only)
 )
 
-// VersionString returns the :version message shown to the user.
+// VersionString returns the :version message shown to the user, in nvi's
+// form (ex/ex_version.c: "Version " VI_VERSION " The CSRG, University of
+// California, Berkeley."): govi's version and commit date, any build
+// details, then nvi's attribution.
 func VersionString() string {
 	var b strings.Builder
 	b.WriteString("Version ")
@@ -32,6 +35,7 @@ func VersionString() string {
 			b.WriteString(buildTime)
 		}
 	}
+	b.WriteString(" The CSRG, University of California, Berkeley")
 	return b.String()
 }
 

@@ -87,6 +87,12 @@ type Engine struct {
 	// the last message.
 	outAfterMsgs []string
 
+	// tagWarned holds the tags files whose read error has been reported, so
+	// it is shown once (nvi TAGF_ERR_WARN) until the file is read again or
+	// the tags option changes (tagWarnOpt is the value it belongs to).
+	tagWarned  map[string]bool
+	tagWarnOpt string
+
 	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
 	queuedKeys int        // replay runes (map RHS, @ buffer, paste) not yet dispatched
 	mappedNext bool       // the next queued key comes from a map's RHS (see replay)
@@ -388,7 +394,7 @@ func (e *Engine) openFile(path string) error {
 			e.statusMsg = e.scr.msg
 			return nil
 		}
-		return err
+		return fileSysErr(name, err)
 	}
 	e.releaseLock()              // drop any lock held on the previous file
 	e.replaceBuffer(store, name) // closes the previous per-screen file handle
@@ -418,7 +424,7 @@ func (e *Engine) openFile(path string) error {
 		e.scr.msgKind = MsgInfo
 	}
 	if e.hasRecovery(resolved) {
-		e.scr.msg = fmt.Sprintf("%s: recovery file exists; use :recover to restore it", e.scr.name)
+		e.scr.msg = fmt.Sprintf("%s: recovery file exists; use :recover %% to restore it", e.scr.name)
 		e.scr.msgKind = MsgInfo
 	}
 	if notRegular != "" {
@@ -1006,8 +1012,13 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		l1, l2 := e.scr.filterL1, e.scr.filterL2
 		e.scr.filterL1, e.scr.filterL2 = 0, 0
 		cmd := strings.TrimSpace(line)
+		if line == "" {
+			// <CR> on the empty prompt: the user changed their mind
+			// (nvi v_filter, TERM_CR), nothing is said.
+			return
+		}
 		if cmd == "" {
-			e.scr.msg, e.scr.msgKind = "Usage: [range]!command", MsgError
+			e.scr.msg, e.scr.msgKind = "Usage: "+bangUsage, MsgError
 			return
 		}
 		cmd, err := e.prepBang(cmd)
