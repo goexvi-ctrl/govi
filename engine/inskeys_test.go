@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -286,4 +287,138 @@ func TestWrapMarginIndentAndBlanks(t *testing.T) {
 	e, _, _ := newTestEngine(t, "\n")
 	driveTerm(e, ":set wl=10 ai\ri  abc def ghi jkl mno pqr stu vwx")
 	curAt(t, e, 4, 9, "wl=10 ai cursor while inserting")
+}
+
+// TestInsertHexByte covers the hexbyte option (D051, D243): with it, ^X
+// takes at most 2 hex digits, as nvi's does, and the third is an ordinary
+// key; the value is a byte, and one of 0x80 or more is the raw byte, which
+// :w writes as that single byte. Without it ^X enters the Unicode code point
+// of up to 6 digits. Expected bytes are nvi's for the hexbyte cases.
+func TestInsertHexByte(t *testing.T) {
+	cases := []struct {
+		name    string
+		hexbyte bool
+		initial string
+		keys    string
+		want    string // the file after :w
+	}{
+		{"^X ff", true, "x\n", "A\x18ff\x1b", "x\xff\n"},
+		{"^X 414", true, "x\n", "A\x18414\x1b", "xA4\n"},
+		{"^X 41424", true, "x\n", "A\x1841424\x1b", "xA424\n"},
+		{"^X 41 g", true, "x\n", "A\x1841g\x1b", "xAg\n"},
+		{"^X 7f", true, "x\n", "A\x187f\x1b", "x\x7f\n"},
+		{"^X e <Esc>", true, "x\n", "A\x18e\x1b", "x\x0e\n"},
+		{"^X c3 ^X a9", true, "x\n", "A\x18c3\x18a9\x1b", "x\xc3\xa9\n"},
+		{"^X g", true, "x\n", "A\x18g\x1b", "x\x18g\n"},
+		{"^X <Esc> x", true, "x\n", "A\x18\x1bx", "x\n"},
+		{"^X 4 BS g", true, "x\n", "A\x184\bg\x1b", "xg\n"},
+		{"^X BS 4 g", true, "x\n", "A\x18\b4g\x1b", "x4g\n"},
+		{"^X 41 BS g", true, "x\n", "A\x1841\bg\x1b", "xg\n"},
+		{"3A ^X ff", true, "x\n", "3A\x18ff\x1b", "x\xff\xff\xff\n"},
+		{"R ^X ff", true, "abcd\n", "R\x18ff\x1b", "\xffbcd\n"},
+		{"R ^X 414", true, "abcd\n", "R\x18414\x1b", "A4cd\n"},
+		{"R ^X g", true, "abcd\n", "R\x18g\x1b", "\x18gcd\n"},
+		{":s ^X ff", true, "x\n", ":s/x/\x18ff/\r", "\xff\n"},
+		{":s ^X 414", true, "x\n", ":s/x/\x18414/\r", "A4\n"},
+		{"/ ^X ff", true, "a\xffb\n", "/\x18ff\rx", "ab\n"},
+		{"off ^X ff", false, "x\n", "A\x18ff\x1b", "x\u00ff\n"},
+		{"off ^X 414", false, "x\n", "A\x18414\x1b", "x\u0414\n"},
+		{"off R ^X 414", false, "abcd\n", "R\x18414\x1b", "\u0414bcd\n"},
+		{"off :s ^X 414", false, "x\n", ":s/x/\x18414/\r", "\u0414\n"},
+	}
+	for _, c := range cases {
+		e, _, path := newTestEngine(t, c.initial)
+		if c.hexbyte {
+			driveTerm(e, ":set hb\r")
+		}
+		driveTerm(e, c.keys)
+		if err := e.exExecute("w!"); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := readBytes(t, path); string(got) != c.want {
+			t.Errorf("%s: keys %q\n got %q\nwant %q", c.name, c.keys, got, c.want)
+		}
+	}
+
+	// The pending ^X and its digit show in the line; the byte entered shows
+	// as \xNN, like any raw byte.
+	e, _, _ := newTestEngine(t, "x\n")
+	driveTerm(e, ":set hexbyte\rA\x18f")
+	if got := string(e.scr.lineView(1)); got != "x\x18f" {
+		t.Errorf("pending ^Xf: line %q", got)
+	}
+	curAt(t, e, 1, 3, "pending ^Xf")
+	driveTerm(e, "f")
+	var cells []rune
+	for _, c := range DisplayCells(e.scr.displayLine(1)) {
+		cells = append(cells, c.Rune)
+	}
+	if string(cells) != `x\xff` {
+		t.Errorf("^Xff displays as %q, want %q", string(cells), `x\xff`)
+	}
+
+	// The colon line: the second digit ends the entry.
+	e, _, _ = newTestEngine(t, "x\n")
+	driveTerm(e, ":set hb\r:ab\x18414")
+	if got := string(e.scr.colon); got != "abA4" {
+		t.Errorf("colon line after ^X414 = %q, want %q", got, "abA4")
+	}
+
+	// Ex mode reads its command line the same way.
+	e, _, path := newTestEngine(t, "x\n")
+	driveTerm(e, ":set hb\r")
+	e.enterExMode()
+	driveTerm(e, "s/x/\x18e9/\r")
+	if err := e.exExecute("w!"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readBytes(t, path); string(got) != "\xe9\n" {
+		t.Errorf("ex mode s/x/^Xe9/: got %q, want %q", got, "\xe9\n")
+	}
+}
+
+// TestHexByteOption covers setting, querying, listing and saving hexbyte.
+func TestHexByteOption(t *testing.T) {
+	e := argFixture(t, "main.txt")
+	if got := setShown(t, e, "set hexbyte?"); got != "nohexbyte" {
+		t.Errorf("default: %q", got)
+	}
+	if got := setShown(t, e, "set hb hb?"); got != "hexbyte" {
+		t.Errorf("after set hb: %q", got)
+	}
+	if got := setShown(t, e, "set all"); !strings.Contains(got, " hexbyte ") && !strings.HasPrefix(got, "hexbyte ") && !strings.Contains(got, "\nhexbyte ") {
+		t.Errorf("set all lacks hexbyte:\n%s", got)
+	}
+	if got := setShown(t, e, "set"); !strings.Contains(got, "hexbyte") {
+		t.Errorf("set (changed options) lacks hexbyte: %q", got)
+	}
+	if err := e.exExecute("mkexrc on.rc"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("on.rc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "\nset hardtabs=0  \nset hexbyte\nset noiclower\n") {
+		t.Errorf("on.rc lacks set hexbyte:\n%s", data)
+	}
+	f := New(&captureFrontend{}, Options{})
+	f.runStartupScript("on.rc", string(data))
+	if out := f.TakeStartupOutput(); len(out) != 0 || !f.scr.opts.Bool("hexbyte") {
+		t.Errorf("sourcing on.rc: output %q, hexbyte %v", out, f.scr.opts.Bool("hexbyte"))
+	}
+
+	if got := setShown(t, e, "set nohb hexbyte?"); got != "nohexbyte" {
+		t.Errorf("after set nohb: %q", got)
+	}
+	if err := e.exExecute("mkexrc off.rc"); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile("off.rc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "hexbyte") {
+		t.Errorf("off.rc has hexbyte, which nvi does not know:\n%s", data)
+	}
 }

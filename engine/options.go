@@ -68,6 +68,10 @@ type optDef struct {
 	noZero bool // numeric option may not be set to 0 (nvi OPT_NOZERO)
 	// noUnset: boolean option that may not be turned off (nvi OPT_NOUNSET).
 	noUnset bool
+	// govi: an option nvi does not have. It is found by its full name or
+	// abbreviation but never by a prefix, so that a prefix keeps the meaning
+	// it has in nvi ("h" is hardtabs, "fo" is no option).
+	govi bool
 }
 
 // optDefs is the option table. Defaults follow nvi's. A boolean shown without
@@ -92,9 +96,13 @@ var optDefs = []optDef{
 	{name: "filec", typ: optStr, dS: "\t"},
 	{name: "fileencoding", typ: optStr, dS: localeCodeset()},
 	{name: "flash", typ: optBool, dB: true},
-	{name: "foreground", typ: optStr},
-	{name: "background", typ: optStr},
+	{name: "foreground", typ: optStr, govi: true},
+	{name: "background", typ: optStr, govi: true},
 	{name: "hardtabs", typ: optNum},
+	// hexbyte (govi only) makes text input's ^X enter a byte, as nvi's does:
+	// at most 2 hex digits, a value of 0x80 or more being that raw byte. Off,
+	// ^X takes up to 6 digits and enters that Unicode code point.
+	{name: "hexbyte", typ: optBool, govi: true},
 	{name: "iclower", typ: optBool},
 	{name: "ignorecase", typ: optBool},
 	{name: "inputencoding", typ: optStr, dS: localeCodeset()},
@@ -121,7 +129,7 @@ var optDefs = []optDef{
 	{name: "prompt", typ: optBool, dB: true},
 	{name: "readonly", typ: optBool},
 	{name: "recdir", typ: optStr, dS: defaultRecdir()},
-	{name: "refresh", typ: optStr, dS: "20ms"}, // govi/tcell: min interval between screen updates during fast input; 0 = no limit
+	{name: "refresh", typ: optStr, dS: "20ms", govi: true}, // govi/tcell: min interval between screen updates during fast input; 0 = no limit
 	{name: "redraw", typ: optBool},
 	{name: "remap", typ: optBool, dB: true},
 	{name: "report", typ: optNum, dN: 5},
@@ -133,7 +141,7 @@ var optDefs = []optDef{
 	// mode (GoVi GUI only) is the selection mode: whether a mouse selection
 	// captures typed/pasted input — terminal (copy-only), gui (always replaces),
 	// or contextual (replaces only while in insert mode). Inert in terminal govi.
-	{name: "mode", typ: optStr, dS: "contextual"},
+	{name: "mode", typ: optStr, dS: "contextual", govi: true},
 	{name: "shell", typ: optStr, dS: "/bin/sh"},
 	{name: "shellmeta", typ: optStr, dS: "~{[*?$`'\"\\"},
 	{name: "shiftwidth", typ: optNum, dN: 8, noZero: true},
@@ -171,7 +179,7 @@ var optDefs = []optDef{
 }
 
 // optAbbrevs is nvi's abbreviation list (common/options.c abbrev[]), plus
-// govi's fg / bg. An abbreviation is looked up before the full names, so "to"
+// govi's fg / bg / hb. An abbreviation is looked up before the full names, so "to"
 // is timeout although "to" is also a prefix of tildeop.
 var optAbbrevs = map[string]string{
 	"ai": "autoindent", "ap": "autoprint", "aw": "autowrite", "bf": "beautify",
@@ -184,7 +192,7 @@ var optAbbrevs = map[string]string{
 	"to": "timeout", "ts": "tabstop", "tty": "term", "ttytype": "term",
 	"w": "window", "wa": "writeany", "wi": "window", "wl": "wraplen",
 	"wm": "wrapmargin", "ws": "wrapscan",
-	"fg": "foreground", "bg": "background",
+	"fg": "foreground", "bg": "background", "hb": "hexbyte",
 }
 
 // optByName resolves a full option name to its definition.
@@ -348,7 +356,7 @@ func (e *Engine) exSet(c *exCmd) error {
 
 // optsSearch is nvi's opts_search: an abbreviation, then a full name, then a
 // name that is the prefix of one and only one option. An ambiguous prefix
-// finds nothing.
+// finds nothing. govi's own options take no part in the prefix match.
 func optsSearch(name string) *optDef {
 	if full, ok := optAbbrevs[name]; ok {
 		return optByName[full]
@@ -361,7 +369,7 @@ func optsSearch(name string) *optDef {
 	}
 	var found *optDef
 	for i := range optDefs {
-		if strings.HasPrefix(optDefs[i].name, name) {
+		if !optDefs[i].govi && strings.HasPrefix(optDefs[i].name, name) {
 			if found != nil {
 				return nil
 			}

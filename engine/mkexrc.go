@@ -102,12 +102,14 @@ func (e *Engine) saveSeqs(w *bufio.Writer, prefix string, table map[string]strin
 // lisp, term, w300, w1200, w9600). Options govi does not have are skipped when
 // writing, and so are govi's own GUI options (foreground, background, mode,
 // refresh, tooltip*), which nvi would reject, so the file stays usable by nvi.
+// govi's hexbyte, which changes editing, is written only when it is on, so a
+// file written with the default setup still reads into nvi without errors.
 var mkexrcOrder = []string{
 	"altwerase", "autoindent", "autoprint", "autowrite", "backup", "beautify",
 	"cdpath", "cedit", "combined", "comment", "directory", "edcompatible",
 	"escapetime", "errorbells", "exrc", "extended", "filec", "fileencoding",
-	"flash", "hardtabs", "iclower", "ignorecase", "inputencoding", "keytime",
-	"leftright", "list", "lock", "magic", "matchtime", "mesg", "modeline",
+	"flash", "hardtabs", "hexbyte", "iclower", "ignorecase", "inputencoding",
+	"keytime", "leftright", "list", "lock", "magic", "matchtime", "mesg", "modeline",
 	"msgcat", "noprint", "number", "octal", "open", "optimize", "paragraphs",
 	"path", "print", "prompt", "readonly", "recdir", "redraw", "remap",
 	"report", "ruler", "scroll", "searchincr", "sections", "secure", "shell",
@@ -142,6 +144,11 @@ func (e *Engine) saveOptions(w *bufio.Writer) {
 		// stops there. secure cannot be turned off, so "nosecure" says
 		// nothing: leave it out and the file reads back whole.
 		if d.name == "secure" && !o.Bool(d.name) {
+			continue
+		}
+		// "set nohexbyte" would be an error in nvi, and says only what
+		// govi's default does anyway.
+		if d.name == "hexbyte" && !o.Bool(d.name) {
 			continue
 		}
 		switch d.typ {

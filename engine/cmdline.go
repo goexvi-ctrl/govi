@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"unicode/utf8"
-
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -52,13 +50,13 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 	}
 
 	// ^X hex entry works as in insert mode (nvi v_txt K_HEXCHAR, txt_hex):
-	// the ^X and its digits show on the line; up to 6 digits make one
-	// character, and the first other key ends it. With no digits the ^X
-	// stays, a literal character, and an erase key erases it.
+	// the ^X and its digits show on the line; up to 6 digits (2 with
+	// hexbyte) make one character, and the first other key ends it. With no
+	// digits the ^X stays, a literal character, and an erase key erases it.
 	if s.cmdHexMode {
 		if ev.Key == KeyNone && ev.Mods&(ModCtrl|ModAlt) == 0 && isHexDigit(ev.Rune) {
 			s.cmdHexBuf = append(s.cmdHexBuf, ev.Rune)
-			if len(s.cmdHexBuf) >= 6 {
+			if len(s.cmdHexBuf) >= hexEntryMax(s.opts) {
 				s.colon = appendColonRune(s.colon, s.cmdlineFinishHex())
 			}
 			return
@@ -270,15 +268,8 @@ func (s *screen) cmdlineFinishHex() rune {
 	if len(s.cmdHexBuf) == 0 {
 		return 0x18
 	}
-	var v int64
-	for _, r := range s.cmdHexBuf {
-		v = v*16 + int64(hexVal(r))
-	}
+	r := hexEntryRune(s.cmdHexBuf, s.opts.Bool("hexbyte"))
 	s.cmdHexBuf = s.cmdHexBuf[:0]
-	r := rune(v)
-	if !utf8.ValidRune(r) {
-		r = utf8.RuneError
-	}
 	return r
 }
 

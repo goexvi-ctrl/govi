@@ -397,3 +397,25 @@ func TestSetCarriageReturnIsNotBlank(t *testing.T) {
 		t.Fatal("wrong option state")
 	}
 }
+
+// govi's own options (foreground, background, mode, refresh, hexbyte) are
+// found by full name or abbreviation only, never by a prefix, so a prefix
+// means what it means in nvi: "h" is hardtabs, "fo" and "ref" are no option.
+func TestSetPrefixSkipsGoviOptions(t *testing.T) {
+	e, _, _ := newTestEngine(t, "x\n")
+	e.Resize(23, 80)
+	for _, c := range []struct{ cmd, want string }{
+		{"set h?", "hardtabs=0"},
+		{"set fo?", "set: no fo option: 'set all' gives all option values"},
+		{"set ref?", "set: no ref option: 'set all' gives all option values"},
+		{"set hexb?", "set: no hexb option: 'set all' gives all option values"},
+		{"set hb?", "nohexbyte"},
+		{"set hexbyte?", "nohexbyte"},
+		{"set fg?", `foreground=""`},
+		{"set refresh?", `refresh="20ms"`},
+	} {
+		if got := setShown(t, e, c.cmd); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.cmd, got, c.want)
+		}
+	}
+}

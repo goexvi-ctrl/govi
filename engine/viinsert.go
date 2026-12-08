@@ -3,6 +3,8 @@ package engine
 import (
 	"slices"
 	"unicode/utf8"
+
+	"govi/engine/buffer"
 )
 
 // noOrig marks an overtyped slot that had no original character (R-mode typing
@@ -92,14 +94,16 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	}
 
 	// ^X collects up to 6 hex digits -- enough for any Unicode code point -- and
-	// inserts that character. It ends at 6 digits or on the first non-hex key.
+	// inserts that character; with the hexbyte option, as in nvi, it takes at
+	// most 2 digits and enters that byte (see hexEntryRune). It ends at the
+	// most digits or on the first non-hex key.
 	// While it is pending the line shows ^X and the digits (nvi puts them in
 	// the line). An erase key erases the ^X when no digit follows it, else
 	// the character the digits make (nvi converts them first).
 	if m.hexMode {
 		if ev.Key == KeyNone && ev.Mods&(ModCtrl|ModAlt) == 0 && isHexDigit(ev.Rune) {
 			m.hexBuf = append(m.hexBuf, ev.Rune)
-			if len(m.hexBuf) >= 6 {
+			if len(m.hexBuf) >= hexEntryMax(e.scr.opts) {
 				m.finishHex(e)
 			} else {
 				m.phShow(e, append([]rune{0x18}, m.hexBuf...), false)
@@ -1120,12 +1124,48 @@ func isHexDigit(r rune) bool {
 	return r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'
 }
 
-// finishHex inserts the character whose hex code (up to 6 digits) was collected
-// after ^X. This is a deliberate modern extension of nvi's ^X: any Unicode code
-// point can be entered -- 2 digits for a byte, 4 for the BMP, 6 for astral
-// planes. An out-of-range or surrogate value is inserted as U+FFFD. With no
-// digits the ^X itself stays, a literal character (nvi v_txt.c: txt_hex
-// runs only once a digit follows the ^X).
+// hexEntryMax is the most hex digits a ^X entry takes: 6 by default, enough
+// for any Unicode code point, or 2 with the hexbyte option (nvi v_txt.c ends
+// the entry after sizeof(CHAR_T) * 2 digits, 2 in its 8-bit build).
+func hexEntryMax(o options) int {
+	if o.Bool("hexbyte") {
+		return 2
+	}
+	return 6
+}
+
+// hexEntryRune is the character a ^X entry of the hex digits makes (there is
+// at least one).
+//
+// By default the value is a Unicode code point: a deliberate modern extension
+// of nvi's ^X -- 2 digits for Latin-1, 4 for the BMP, 6 for astral planes. An
+// out-of-range or surrogate value gives U+FFFD.
+//
+// With hexbyte the value is a byte, as in nvi (txt_hex stores it in the line
+// as one CHAR_T): below 0x80 that ASCII character, else the raw-byte rune
+// buffer.RawByteBase+b, which is written to the file as the single byte b and
+// displayed as \xNN like any byte that is not valid UTF-8.
+func hexEntryRune(digits []rune, hexbyte bool) rune {
+	v := 0
+	for _, r := range digits {
+		v = v*16 + hexVal(r)
+	}
+	if hexbyte {
+		if v < utf8.RuneSelf {
+			return rune(v)
+		}
+		return buffer.RawByteBase + rune(v&0xff)
+	}
+	r := rune(v)
+	if !utf8.ValidRune(r) {
+		r = utf8.RuneError
+	}
+	return r
+}
+
+// finishHex inserts the character whose hex code was collected after ^X (see
+// hexEntryRune). With no digits the ^X itself stays, a literal character (nvi
+// v_txt.c: txt_hex runs only once a digit follows the ^X).
 func (m *vimode) finishHex(e *Engine) {
 	m.hexMode = false
 	m.phClear(e)
@@ -1134,15 +1174,8 @@ func (m *vimode) finishHex(e *Engine) {
 		m.insertText = append(m.insertText, 0x18)
 		return
 	}
-	v := 0
-	for _, r := range m.hexBuf {
-		v = v*16 + hexVal(r)
-	}
+	r := hexEntryRune(m.hexBuf, e.scr.opts.Bool("hexbyte"))
 	m.hexBuf = m.hexBuf[:0]
-	r := rune(v)
-	if !utf8.ValidRune(r) {
-		r = utf8.RuneError
-	}
 	m.insertRune(e, r)
 	m.insertText = append(m.insertText, r)
 }

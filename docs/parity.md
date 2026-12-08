@@ -350,6 +350,7 @@ auditing reads of each name outside `engine/options.go`.
 | `background` | no | ⚙️ | ✅ | GUI background color; inert in terminal |
 | `mode` | no | ⚙️ | ✅ | GUI selection mode (terminal/gui/contextual) |
 | `refresh` | no | ✅ | — | tcell repaint-throttle interval; GUI drives its own repaint |
+| `hexbyte` | no | ✅ | ✅ | (`hb`) `^X` hex entry as in nvi: at most 2 digits, entering a byte (0x80-0xff as a raw byte). Off (default), up to 6 digits enter a Unicode code point |
 
 ---
 
