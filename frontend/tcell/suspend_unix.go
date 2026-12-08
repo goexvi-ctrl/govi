@@ -8,7 +8,7 @@ import (
 
 // Suspend restores the terminal and stops the process (^Z / :suspend).
 func (f *Frontend) Suspend() error {
-	if f.eng != nil && f.eng.ExActive() {
+	if f.eng != nil && f.eng.ExActive() || f.suspended {
 		syscall.Kill(0, syscall.SIGTSTP)
 		return nil
 	}

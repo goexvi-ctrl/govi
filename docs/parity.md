@@ -360,6 +360,7 @@ name or abbreviation only, never by a prefix.
 | `tooltipdelay` | no | — | ✅ | GUI tooltip hover delay in milliseconds (default 500) |
 | `tooltipfile` | no | — | ✅ | GUI tooltip definitions file (gui/README.md) |
 | `unicode` | no | ✅ | ✅ | On (default): `^X` takes up to 6 hex digits and enters a Unicode code point. Off: `^X` hex entry as in nvi, at most 2 digits entering a byte (0x80-0xff as a raw byte) |
+| `bangcapture` | no | ✅ | ✅ (always on) | Off (terminal default): `:!cmd` runs on the terminal as in nvi -- the normal screen, the terminal as its input and output (interactive programs work), then the continue prompt there, where `:` runs another ex command. On: govi's capture -- the output is shown in the editor's output area over the screen. GoVi.app has no terminal to give (its host implements no `TerminalRunner`): always on, `:set nobangcapture` gives "set: the bangcapture option may not be turned off". `:mkexrc` writes it only when it is on in the terminal |
 
 ---
 
@@ -398,7 +399,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 |---|---|---|---|
 | Split screens (`^W`, `:vsplit`, `:E`, `:resize`) | ✅ | ✅ | multi-pane rendering added to the grid frontend |
 | Job control (`^Z`, `:stop`, `:suspend`) | ✅ | — | GUI does not implement `Suspender` |
-| Shell escape (`:!`, `:shell`, `!` filter) | ✅ | ✅ | both frontends implement `RunShell` |
+| Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`), GoVi.app shows its captured output (`bangcapture` always on) |
 | Screen backgrounding (`:bg`/`:fg`) | ✅ | ✅ | engine-level screen management |
 | Redraw (`^L`/`^R`) | ✅ | — | terminal forces a full `Sync()` to recover a corrupted tty; ordinary paints still diff to changed cells and coalesce bursts (`refresh`). GUI has no tty to corrupt |
 

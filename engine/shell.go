@@ -170,6 +170,10 @@ func (e *Engine) exShell(*exCmd) error {
 	if !ok {
 		return fmt.Errorf("Shell not available")
 	}
+	e.exWaitNo = true
+	if tr, ok := e.host.(TerminalRunner); ok && e.termOut {
+		e.termNewline(tr) // typed at the terminal prompt: below its ':' line
+	}
 	return runner.RunShell(shell, e.ExActive())
 }
 

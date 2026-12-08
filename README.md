@@ -415,7 +415,7 @@ ambiguous prefix rings the bell so you can type more.
 
 | Command | Summary |
 |---------|---------|
-| **`:[range] !cmd`** **`:!cmd`** | Filter lines through shell / run shell command |
+| **`:[range] !cmd`** **`:!cmd`** | Filter lines through shell / run shell command (on the terminal; see **bangcapture**) |
 | **`:shell`** **`:sh[ell]`** | Run an interactive shell |
 | **`:preserve`** **`:pre[serve]`** | Flush recovery file |
 | **`:recover`** **`:rec[over] [file]`** | Recover from recovery directory |
@@ -497,6 +497,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **showmode** | smd | off | Mode indicator on the status line (**Command**, **Insert**, …); **\*** when modified |
 | **tags** | | tags | ctags file path |
 | **shell** | sh | `$SHELL` | Shell for **`!`** and **`:shell`** (from `$SHELL`; **`/bin/sh`** if unset) |
+| **bangcapture** | | off | govi only. Off, **`:!`** *cmd* runs on the terminal as in nvi: the editor leaves the full screen for the terminal's normal screen, the command reads and writes the terminal (so **`:!less f`** and **`:!read x`** work), and the continue prompt waits there (**`:`** runs another ex command). On, the output is captured and shown in the editor's output area over the screen. Always on in GoVi.app, which has no terminal to give: **`:set nobangcapture`** is refused there |
 | **filec** | | tab | File-name completion trigger on the colon line; empty disables |
 | **unicode** | | on | govi only. **`^X`** *hex* in text input (insert, **`R`**, the colon and search lines, ex mode) takes up to 6 hex digits and enters that Unicode code point (written as UTF-8). Off, it works as in nvi: at most 2 hex digits entering a byte, so **`^X414`** gives `A4`; a value of `80`–`ff` is that raw byte, written to the file as is and shown as `\xNN` |
 | **readonly** | ro | off | Treat buffer as read-only |

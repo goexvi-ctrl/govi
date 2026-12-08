@@ -366,15 +366,19 @@ func (e *Engine) replayRunes(rs []rune) { e.replay(rs, false) }
 func (e *Engine) replay(rs []rune, mapped bool) {
 	outer, outerCur := e.mappedNext, e.curMapped
 	e.queuedKeys += len(rs)
-	for i, r := range rs {
+	src := e.pushReplay(rs)
+	defer e.popReplay()
+	for src.i < len(rs) {
+		i := src.i
 		if e.atAbort || mapped && e.flushMapped {
 			e.queuedKeys -= len(rs) - i
 			break
 		}
 		e.queuedKeys--
+		src.i++
 		e.mappedNext = mapped && i+1 < len(rs) || i+1 == len(rs) && outer
 		e.curMapped = mapped
-		e.dispatchRune(r)
+		e.dispatchRune(rs[i])
 	}
 	e.mappedNext, e.curMapped = outer, outerCur
 	if !outer {
@@ -395,7 +399,10 @@ func (e *Engine) replayAtBuffer(rs []rune) { e.replayQueued(rs, false) }
 func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 	outer, outerCur := e.mappedNext, e.curMapped
 	e.queuedKeys += len(rs)
-	for i := 0; i < len(rs); {
+	src := e.pushReplay(rs)
+	defer e.popReplay()
+	for src.i < len(rs) {
+		i := src.i
 		if e.atAbort || abbrev && !e.abbrevCount() {
 			e.queuedKeys -= len(rs) - i
 			break
@@ -408,22 +415,54 @@ func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 			if lhs := prefixMap(table, string(rs[i:end])); lhs != "" {
 				n := len([]rune(lhs))
 				e.queuedKeys -= n
-				i += n
-				e.mappedNext = i == len(rs) && outer
+				src.i += n
+				e.mappedNext = src.i == len(rs) && outer
 				e.replay(decodeKeys(table[lhs]), true)
 				continue
 			}
 		}
 		e.queuedKeys--
-		i++
-		e.mappedNext = i == len(rs) && outer
+		src.i++
+		e.mappedNext = src.i == len(rs) && outer
 		e.curMapped = false
-		e.dispatchRune(rs[i-1])
+		e.dispatchRune(rs[i])
 	}
 	e.mappedNext, e.curMapped = outer, outerCur
 	if !outer {
 		e.flushMapped = false
 	}
+}
+
+// replaySrc is a run of queued keys being dispatched (replay,
+// replayQueued); i is the next one. The runs nest: a map's expansion runs
+// inside the @ buffer that typed its lhs.
+type replaySrc struct {
+	rs []rune
+	i  int
+}
+
+func (e *Engine) pushReplay(rs []rune) *replaySrc {
+	src := &replaySrc{rs: rs}
+	e.replaySrcs = append(e.replaySrcs, src)
+	return src
+}
+
+func (e *Engine) popReplay() { e.replaySrcs = e.replaySrcs[:len(e.replaySrcs)-1] }
+
+// takeQueuedKey takes the next key the editor already has queued -- the
+// rest of a map's expansion, an @ buffer, a paste -- as nvi's vs_wait takes
+// the next key of its input queue, unmapped. It reports false when there is
+// none, and the key must come from the terminal.
+func (e *Engine) takeQueuedKey() (rune, bool) {
+	for j := len(e.replaySrcs) - 1; j >= 0; j-- {
+		if src := e.replaySrcs[j]; src.i < len(src.rs) {
+			r := src.rs[src.i]
+			src.i++
+			e.queuedKeys--
+			return r, true
+		}
+	}
+	return 0, false
 }
 
 // viCommandFailed is nvi's vi/vi.c err: path for a vi command that failed.

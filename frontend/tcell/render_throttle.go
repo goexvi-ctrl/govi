@@ -91,14 +91,23 @@ func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (cl
 
 	period := f.minRenderPeriod()
 
+	// The batch being handled and the next event of it are kept on the
+	// frontend, with the channel, so the prompt of a :! run on the terminal
+	// can take the keys already read (readAheadBytes).
+	f.events = events
+	defer func() { f.events = nil }()
 	handle := func(batch []tc.Event) {
-		for _, ev := range batch {
+		f.batch, f.batchPos = batch, 0
+		for f.batchPos < len(f.batch) {
+			ev := f.batch[f.batchPos]
+			f.batchPos++
 			f.handleEvent(ev)
 			f.paintPending = true
 			if f.paintUrgent || f.paintDue(period) {
 				f.ensurePainted()
 			}
 		}
+		f.batch, f.batchPos = nil, 0
 	}
 
 	handle(first)

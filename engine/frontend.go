@@ -14,6 +14,8 @@
 // and the frontend decides how to draw them.
 package engine
 
+import "os/exec"
+
 // Mode is the editor's current interaction mode, as the user perceives it.
 type Mode int
 
@@ -186,10 +188,63 @@ type ShellRunner interface {
 	RunShell(shell string, inExMode bool) error
 }
 
-// BangRunner runs :!cmd when no line range is given. Tests may stub this; hosts
-// normally let the engine capture output in a pty (bangpty_unix.go).
+// BangRunner runs :!cmd when no line range is given, for a host that runs the
+// command itself: ex batch mode hands it the editor's own streams. Tests may
+// stub it. A host with neither BangRunner nor TerminalRunner has no terminal
+// to give a command, so the engine captures the output in a pty
+// (bangpty_unix.go) and the bangcapture option is always on.
 type BangRunner interface {
 	RunBang(shell, cmd, cwd string, cols, rows int) (output string, err error)
+}
+
+// TermLineEnd says how the ex command line typed after ":" at the continue
+// prompt of a terminal :! (TerminalRunner.TermLine) ended.
+type TermLineEnd int
+
+const (
+	TermLineEnter     TermLineEnd = iota // <CR> or <Esc> with a command: run it
+	TermLineEmpty                        // <CR> or <Esc> on an empty line: prompt again
+	TermLineCancel                       // erased past the ":": back to the editor
+	TermLineInterrupt                    // ^C: back to the editor, "Interrupted"
+)
+
+// TerminalRunner is implemented by frontends that can give the terminal to a
+// :!cmd, as nvi's ex_exec_proc does (ex/ex_shell.c): the full-screen display
+// is left for the terminal's normal screen, the command runs with the
+// terminal as its standard input, output and error, and the continue prompt
+// is shown there (nvi vs_ex_resolve, vs_wait). The engine drives the sequence
+// through these calls; all are made on the engine's input goroutine. A host
+// without it (GoVi.app) cannot hand over a terminal: the output is captured
+// and shown in the editor, and the bangcapture option cannot be turned off.
+type TerminalRunner interface {
+	// TermLeave leaves the full-screen display for the terminal's normal
+	// screen, in cooked mode (nvi scr_screen(SC_EX) and SA_ALTERNATE off). It
+	// does nothing when ex line mode already owns the terminal.
+	TermLeave() error
+	// TermWrite writes s on the terminal as it is ("\n" ends a line).
+	TermWrite(s string)
+	// TermRun runs c with the terminal as its standard input, output and
+	// error and waits for it. A ^C typed meanwhile goes to the command; the
+	// editor is not stopped by it, and interrupted reports it.
+	TermRun(c *exec.Cmd) (interrupted bool, err error)
+	// TermKey writes prompt where the cursor is, cut to the terminal's width
+	// and clearing the rest of the line, and reads one key in raw mode (nvi
+	// vs_wait). As nvi reads its input
+	// queue, the key is the next the editor already has: from queued (the
+	// rest of a map's expansion or an @ buffer; false when there is none),
+	// then any the frontend has read ahead, then the terminal's.
+	TermKey(prompt string, queued func() (rune, bool)) (rune, error)
+	// TermLine replaces the prompt line with ":" and reads an ex command
+	// line in raw mode, echoing it (nvi's colon line after ':' at the
+	// continue prompt), its keys taken as TermKey takes one. After
+	// TermLineEnter the cursor stays at the end of the line: the engine
+	// writes the newline when something follows (nvi's output scrolls the
+	// line up), or else the next prompt over the line. After TermLineEmpty
+	// it is at the start of the ":" line.
+	TermLine(queued func() (rune, bool)) (string, TermLineEnd, error)
+	// TermReturn goes back to the full-screen display; the next Render
+	// paints it whole. It does nothing when TermLeave did nothing.
+	TermReturn()
 }
 
 // Suspender is implemented by terminal frontends that can job-control suspend

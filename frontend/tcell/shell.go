@@ -10,9 +10,11 @@ import (
 )
 
 // RunShell suspends the full-screen display and runs an interactive shell, then
-// resumes editing when it exits (nvi :shell / ex_shell.c).
+// resumes editing when it exits (nvi :shell / ex_shell.c). Typed at the
+// continue prompt of a :! run on the terminal, it runs on the terminal
+// already left.
 func (f *Frontend) RunShell(shell string, inExMode bool) error {
-	if !inExMode {
+	if !inExMode && !f.suspended {
 		if err := f.scr.Suspend(); err != nil {
 			return err
 		}

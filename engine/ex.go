@@ -277,6 +277,11 @@ func (e *Engine) runColon(line string) {
 	if a := start.marea; a != nil && !a.waiting() {
 		a.setColonRow(line)
 	}
+	// A :! run on the terminal is resolved there, by the runColon that
+	// left the display (termResolve).
+	wasOut, wasIn := e.termOut, e.inColon
+	e.inColon = true
+	defer func() { e.inColon = wasIn }()
 	if err := e.exExecute(line); err != nil && err != errSilent {
 		msgs := strings.Split(err.Error(), "\n")
 		// "pending commands discarded" is an M_BERR message: in vi only
@@ -307,6 +312,12 @@ func (e *Engine) runColon(line string) {
 		}
 	}
 	if e.scr.mode == ModeExText || e.ShouldQuit() {
+		if e.termOut && !wasOut {
+			e.termOut, e.termEcho, e.termIntr = false, "", false
+			if !e.ShouldQuit() {
+				e.host.(TerminalRunner).TermReturn()
+			}
+		}
 		start.pendingOutput, start.marea = nil, nil
 		e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs = nil, "", false, nil
 		return
@@ -321,7 +332,9 @@ func (e *Engine) runColon(line string) {
 			e.scr.marea, start.marea = start.marea, nil
 		}
 	}
-	e.exResolve(start, wtype)
+	if !(e.termOut && !wasOut && e.termResolve(start, wtype)) {
+		e.exResolve(start, wtype)
+	}
 	// The report option: once for the whole command line, a :g included
 	// (nvi reports from vs_resolve, after the command is done), but not
 	// between the commands of a map.

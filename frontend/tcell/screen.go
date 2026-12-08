@@ -44,6 +44,20 @@ type Frontend struct {
 	// buffer to 0x0 while keeping the old w/h, and a draw against that spins
 	// forever on zero-width cells.
 	suspended bool
+	// termLeft is set while a :! command has the terminal (TermLeave): the
+	// screen is suspended, and TermReturn resumes it.
+	termLeft bool
+	// sigCh is the channel the editor's signals arrive on (installSignals),
+	// set aside while a :! command runs on the terminal (TermRun).
+	sigCh chan os.Signal
+	// batch is the burst of events being handled and batchPos the next one;
+	// events is the channel more come on (processEvents). aheadDone is set
+	// once a :! run on the terminal has taken every event read ahead of it
+	// (readAheadBytes).
+	batch     []tc.Event
+	batchPos  int
+	events    <-chan []tc.Event
+	aheadDone bool
 
 	inEventBurst bool
 	paintPending bool
@@ -134,6 +148,7 @@ func (f *Frontend) Run() {
 	}
 
 	sigCh := f.installSignals()
+	f.sigCh = sigCh
 	defer signalStop(sigCh)
 
 	for !f.eng.ShouldQuit() {

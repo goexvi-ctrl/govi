@@ -27,7 +27,7 @@ func (e *Engine) bangRows() int {
 }
 
 // presentBangOutput shows utility output from a :! command with no line range
-// in the paged overlay (same mechanism as :viusage).
+// in the paged overlay (same mechanism as :viusage): the bangcapture path.
 func (e *Engine) presentBangOutput(out string) {
 	out = strings.ReplaceAll(out, "\r\n", "\n")
 	out = strings.ReplaceAll(out, "\r", "\n")
@@ -48,29 +48,41 @@ func (e *Engine) presentBangOutput(out string) {
 	e.fe.Render(e.curView(), ChangeSet{Full: true})
 }
 
-// runBangNoRange executes :!cmd without a line range. Output is captured in a
-// pty and shown in the editor overlay; nvi runs on the terminal, but govi
-// keeps the transcript visible like :viusage. The command must already be
-// bang-expanded (prepBang, done by exBang).
+// runBangNoRange executes :!cmd without a line range. In the terminal the
+// command is given the terminal, as nvi does (runBangTerminal); with
+// bangcapture set, or in a host with no terminal to give (GoVi.app), its
+// output is captured in a pty and shown in the editor's output area. The
+// command must already be bang-expanded (prepBang, done by exBang).
 func (e *Engine) runBangNoRange(cmd string) error {
 	if e.scr.opts.Bool("secure") {
 		return fmt.Errorf("The ! command is not supported when the secure edit option is set")
 	}
+	tr, onTerm := e.bangTerminal()
 	// nvi ex_bang: a modified file is written back first when autowrite is
 	// set; otherwise the warn option announces it before the command runs.
+	warn := ""
 	if e.scr.dirty() {
 		if e.scr.opts.Bool("autowrite") {
 			if err := e.Save(""); err != nil {
 				return err
 			}
-		} else if e.scr.opts.Bool("warn") {
-			// nvi ex_exec_proc writes it on the terminal before running
-			// the utility, so it heads the output.
-			if e.scr.mode == ModeExText || e.startup || e.exSilent {
-				e.bangEcho("File modified since last write.")
-			} else {
-				e.showOutput([]string{"File modified since last write."})
-			}
+		} else if e.scr.opts.Bool("warn") && !e.startup && !e.exSilent {
+			warn = "File modified since last write."
+		}
+	}
+	if onTerm {
+		if e.scr.mode != ModeExText && e.scr.msg == "!"+cmd {
+			e.termEcho = e.scr.msg // the bang echo (D205) stays on the status row
+		}
+		return e.runBangTerminal(tr, cmd, warn)
+	}
+	if warn != "" {
+		// nvi ex_exec_proc writes it on the terminal before running the
+		// utility, so it heads the output.
+		if e.scr.mode == ModeExText {
+			e.bangEcho(warn)
+		} else {
+			e.showOutput([]string{warn})
 		}
 	}
 	cols, rows := e.bangCols(), e.bangRows()

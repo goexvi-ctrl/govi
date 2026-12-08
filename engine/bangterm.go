@@ -1,0 +1,283 @@
+package engine
+
+import (
+	"errors"
+	"strings"
+)
+
+// The terminal path of :!cmd (nvi ex/ex_shell.c ex_exec_proc, called by
+// ex_bang for a command with no address). nvi leaves the vi screen for the
+// terminal's normal screen in cooked mode, writes a newline and the warn
+// message, and runs the command with the terminal as its standard input,
+// output and error, so interactive programs work. Back in vi, vs_ex_resolve
+// shows the continue prompt on the normal screen; ':' there reads another ex
+// command, whose output goes on below. Only then does nvi return to the
+// alternate screen and repaint it.
+//
+// The filters (!!, :range!, :r !cmd) and :w !cmd read or show the command's
+// output through pipes and never give it the terminal's output, so they are
+// not affected.
+
+// bangCaptureForced reports that the host has no terminal to give a :!
+// command (GoVi.app): bangcapture is then always on and refused off. Ex
+// batch mode's host runs the command itself with the editor's own streams
+// (BangRunner), so it is not forced.
+func (e *Engine) bangCaptureForced() bool {
+	if _, ok := e.host.(TerminalRunner); ok {
+		return false
+	}
+	if _, ok := e.host.(BangRunner); ok {
+		return false
+	}
+	return true
+}
+
+// initBangCapture turns bangcapture on, as its default, in a host that
+// cannot hand over a terminal, so :set and :mkexrc do not count it as
+// changed there.
+func (e *Engine) initBangCapture() {
+	if !e.bangCaptureForced() {
+		return
+	}
+	o := &e.scr.opts
+	o.b["bangcapture"] = true
+	o.db["bangcapture"] = true
+}
+
+// bangTerminal returns the host's TerminalRunner when this :! command is to
+// be run on the terminal: the host has one, bangcapture is off, no in-process
+// command runner replaces the shell, and the command was typed on the vi
+// colon line (runColon resolves it) or in ex line mode. Startup and batch
+// commands keep the capture path.
+func (e *Engine) bangTerminal() (TerminalRunner, bool) {
+	tr, ok := e.host.(TerminalRunner)
+	if !ok || e.scr.opts.Bool("bangcapture") || e.cmdRunner != nil ||
+		e.startup || e.exSilent {
+		return nil, false
+	}
+	if e.scr.mode == ModeExText {
+		return tr, e.exLineMode
+	}
+	return tr, e.inColon
+}
+
+// runBangTerminal runs cmd on the terminal. warn is the "File modified since
+// last write." line, or "". In vi mode the first :! of a colon command leaves
+// the display and writes nvi's newline (need_newline); the continue prompt
+// comes from termResolve when the whole command line is done. In ex line mode
+// the terminal is already the editor's: the lines the command has queued so
+// far are written first, so they come before the command's own output.
+func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
+	if e.scr.mode == ModeExText {
+		for _, l := range e.exOut {
+			tr.TermWrite(l + "\n")
+		}
+		e.exOut = nil
+	} else if !e.termOut {
+		if err := tr.TermLeave(); err != nil {
+			return err
+		}
+		e.termOut = true
+		tr.TermWrite("\n")
+	} else {
+		e.termNewline(tr) // the command may write: below its ':' line
+	}
+	if warn != "" {
+		tr.TermWrite(warn + "\n")
+	}
+	e.ensureCwd()
+	c := ShellCommand(e.shellProg(), cmd)
+	if e.cwd != "" {
+		c.Dir = e.cwd
+	}
+	interrupted, err := tr.TermRun(c)
+	if interrupted {
+		e.termIntr = e.termOut // vi: termResolve goes back without the wait
+		return errInterrupted
+	}
+	if err != nil {
+		// nvi proc_wait writes the failure on the terminal (it is in ex
+		// mode), ahead of the continue prompt. govi's message (D302) goes
+		// there too.
+		msg := e.msgWhere() + bangErrorMsg(cmd, err)
+		if e.scr.mode == ModeExText {
+			e.exEcho(msg)
+		} else {
+			tr.TermWrite(msg + "\n")
+		}
+	}
+	return nil
+}
+
+// termResolve is vs_ex_resolve for a colon command that ran a :! on the
+// terminal: what the command line left to show is written on the terminal,
+// then the continue prompt waits there for a key, and ':' reads and runs
+// another ex command, until another key returns to the full-screen display.
+// It reports false when it went back without waiting -- the command was
+// interrupted -- so the caller resolves the messages on the vi screen.
+func (e *Engine) termResolve(start *screen, wtype swType) bool {
+	tr := e.host.(TerminalRunner)
+	defer func() {
+		e.termOut, e.termIntr, e.termNL, e.termGap = false, false, false, false
+		if e.ShouldQuit() {
+			// Leaving the editor from the terminal: off the prompt's
+			// line, as nvi leaves it.
+			tr.TermWrite("\n")
+		} else {
+			tr.TermReturn()
+		}
+	}()
+	startFile := start.exf
+	interrupted := false
+	for {
+		// An interrupted command goes back without the wait (nvi
+		// vs_ex_resolve: INTERRUPTED).
+		if e.termIntr {
+			interrupted = true
+			break
+		}
+		e.termFlush(tr, start)
+		if e.termNL {
+			// Nothing came after the ':' line: the prompt goes over it.
+			tr.TermWrite("\r")
+			e.termNL, e.termGap = false, true
+		}
+		k, err := tr.TermKey(termPrompt(wtype), e.takeQueuedKey)
+		if err != nil {
+			break
+		}
+		if k == 0x03 {
+			// ^C at the prompt: back to vi, "Interrupted" (nvi vs_wait
+			// E_INTERRUPT).
+			e.scr.msg, e.scr.msgKind = errInterrupted.Error(), MsgError
+			break
+		}
+		if k != ':' || wtype != swEx {
+			break
+		}
+		line, end, err := tr.TermLine(e.takeQueuedKey)
+		if err != nil || end == TermLineCancel {
+			break
+		}
+		if end == TermLineInterrupt {
+			e.scr.msg, e.scr.msgKind = errInterrupted.Error(), MsgError
+			break
+		}
+		if end == TermLineEmpty {
+			e.termGap = true // the prompt goes over the ':' line
+			continue
+		}
+		e.exWaitNo, e.termNL = false, true
+		e.termColon(line)
+		if e.exWaitNo {
+			break // :shell: back without a prompt (nvi SC_EX_WAIT_NO)
+		}
+		// After a quit, or a file or screen switch, the last prompt is a
+		// plain one (vs_ex_resolve SC_EXIT, SC_FSWITCH, SC_SSWITCH).
+		if e.ShouldQuit() || e.scr != start || e.scr.exf != startFile {
+			wtype = swPlain
+		}
+	}
+	if interrupted {
+		return false
+	}
+	// Nothing written on the terminal comes back to the status row, but the
+	// bang echo stays there (D205).
+	start.pendingOutput, e.scr.pendingOutput = nil, nil
+	e.msgQueue, e.outAfterMsgs, e.exWaitYes = nil, nil, false
+	if e.scr.msgKind != MsgError || e.scr.msg != errInterrupted.Error() {
+		if e.termEcho != "" && e.scr.msg == e.termEcho {
+			e.scr.msgKind = MsgInfo
+		} else if e.scr.msg != e.statusMsg {
+			e.scr.msg = ""
+		}
+	}
+	e.termEcho = ""
+	if s := e.scr; s.msg != "" && s.msg == e.statusMsg {
+		s.msg = e.truncStatus(s.msg) // a file entered: its status line
+	}
+	e.statusMsg = ""
+	return true
+}
+
+// termNewline ends the ':' line read at the terminal prompt, when it has
+// not been ended yet, so what follows goes below it. After a prompt that went
+// over its ':' line, nvi leaves a blank line there once (its curses has the
+// cursor a line lower than the terminal does).
+func (e *Engine) termNewline(tr TerminalRunner) {
+	if e.termNL {
+		if e.termGap {
+			tr.TermWrite("\n")
+			e.termGap = false
+		}
+		tr.TermWrite("\n")
+		e.termNL = false
+	}
+}
+
+// termPrompt is the continue prompt for wtype (nvi msg_cmsg CMSG_CONT_EX or
+// CMSG_CONT).
+func termPrompt(wtype swType) string {
+	if wtype == swEx {
+		return promptLastPage
+	}
+	return promptContinue
+}
+
+// termColon runs an ex command typed after ':' at the terminal continue
+// prompt, as runColon does one typed on the colon line; its output and
+// messages are written on the terminal by the next termFlush.
+func (e *Engine) termColon(line string) {
+	if e.scr.opts.Str("cedit") != "" {
+		e.ceditLog(line)
+	}
+	e.colonLine = ":" + line
+	err := e.exExecute(":" + line)
+	if err == nil || err == errSilent {
+		return
+	}
+	if errors.Is(err, errInterrupted) {
+		e.scr.msg, e.scr.msgKind = errInterrupted.Error(), MsgError
+		e.termIntr = true
+		return
+	}
+	if e.scr.msg != e.termEcho {
+		e.queueMsg()
+	}
+	for _, m := range strings.Split(err.Error(), "\n") {
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+	}
+}
+
+// termFlush writes on the terminal the output and messages the commands left
+// since the last flush: the output, then the messages, then the output that
+// follows them (nvi vs_msg, writing at the bottom of the normal screen). The
+// bang echo is kept for the status row (D205) and the status line of a file
+// entered is kept for after the return.
+func (e *Engine) termFlush(tr TerminalRunner, start *screen) {
+	out := start.pendingOutput
+	if e.scr != start {
+		out = append(append([]string(nil), out...), e.scr.pendingOutput...)
+	}
+	start.pendingOutput, e.scr.pendingOutput = nil, nil
+	write := func(l string) {
+		e.termNewline(tr)
+		tr.TermWrite(l + "\n")
+	}
+	for _, l := range out {
+		write(l)
+	}
+	for _, m := range e.msgQueue {
+		write(m.text)
+	}
+	e.msgQueue = nil
+	if s := e.scr; s.msg != "" && s.msg != e.termEcho && s.msg != e.statusMsg {
+		write(s.msg)
+		s.msg = ""
+	}
+	for _, l := range e.outAfterMsgs {
+		write(l)
+	}
+	e.outAfterMsgs = nil
+	e.exWaitYes = false
+}

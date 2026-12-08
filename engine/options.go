@@ -82,6 +82,12 @@ var optDefs = []optDef{
 	{name: "autoprint", typ: optBool, dB: true},
 	{name: "autowrite", typ: optBool},
 	{name: "backup", typ: optStr},
+	// bangcapture (govi only, default off): :!cmd output is captured and
+	// shown in the editor's own output area, as govi did before, instead of
+	// the command being given the terminal as nvi does. Always on, and
+	// refused off, in a host with no terminal to give (GoVi.app; see
+	// TerminalRunner and bangCaptureForced).
+	{name: "bangcapture", typ: optBool, govi: true},
 	{name: "beautify", typ: optBool},
 	{name: "cdpath", typ: optStr},
 	{name: "cedit", typ: optStr},
@@ -214,6 +220,9 @@ type options struct {
 	// defaults, so :set does not list them as changed).
 	di map[string]int
 	ds map[string]string
+	// db holds the booleans whose default the host sets (bangcapture in a
+	// host that cannot hand over a terminal).
+	db map[string]bool
 }
 
 // setGeomDefault sets a numeric option derived from the screen size, and
@@ -225,7 +234,7 @@ func (o options) setGeomDefault(name string, v int) {
 
 func defaultOptions() options {
 	o := options{b: map[string]bool{}, i: map[string]int{}, s: map[string]string{},
-		di: map[string]int{}, ds: map[string]string{}}
+		di: map[string]int{}, ds: map[string]string{}, db: map[string]bool{}}
 	for i := range optDefs {
 		d := &optDefs[i]
 		switch d.typ {
@@ -269,6 +278,10 @@ func (o options) clone() options {
 		s:  make(map[string]string, len(o.s)),
 		di: make(map[string]int, len(o.di)),
 		ds: make(map[string]string, len(o.ds)),
+		db: make(map[string]bool, len(o.db)),
+	}
+	for k, v := range o.db {
+		n.db[k] = v
 	}
 	for k, v := range o.di {
 		n.di[k] = v
@@ -432,7 +445,7 @@ func (e *Engine) optsSet(args []string) error {
 		}
 		switch d.typ {
 		case optBool:
-			if d.noUnset && turnoff {
+			if (d.noUnset || d.name == "bangcapture" && e.bangCaptureForced()) && turnoff {
 				fail("set: the %s option may not be turned off", name)
 				continue
 			}
@@ -748,6 +761,9 @@ func (e *Engine) isDefault(d *optDef) bool {
 	o := &e.scr.opts
 	switch d.typ {
 	case optBool:
+		if v, ok := o.db[d.name]; ok {
+			return o.b[d.name] == v
+		}
 		return o.b[d.name] == d.dB
 	case optNum:
 		if v, ok := o.di[d.name]; ok {

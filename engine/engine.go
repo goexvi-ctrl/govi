@@ -97,10 +97,11 @@ type Engine struct {
 	// looked at the changes the input command made before it.
 	statusIns bool
 
-	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
-	queuedKeys int        // replay runes (map RHS, @ buffer, paste) not yet dispatched
-	mappedNext bool       // the next queued key comes from a map's RHS (see replay)
-	curMapped  bool       // the key being dispatched comes from a map's RHS
+	mapPending []KeyEvent   // typed keys accumulating toward a possible map LHS
+	queuedKeys int          // replay runes (map RHS, @ buffer, paste) not yet dispatched
+	replaySrcs []*replaySrc // the runs of replay runes being dispatched, innermost last
+	mappedNext bool         // the next queued key comes from a map's RHS (see replay)
+	curMapped  bool         // the key being dispatched comes from a map's RHS
 	// flushMapped is set when a vi command fails with mapped keys queued
 	// after it: the mapped replays drop the rest of their keys (D254).
 	flushMapped bool
@@ -175,6 +176,22 @@ type Engine struct {
 	ifName string
 	ifLine int
 
+	// inColon is set while a command typed on the vi colon line runs
+	// (runColon): only then does a :! go to the terminal, because only
+	// runColon resolves it (termResolve). termOut is set while that :! has
+	// left the full-screen display for the terminal's normal screen (nvi
+	// SC_SCR_EXWROTE on the terminal path); termEcho is the bang echo
+	// (D205) set on the status row meanwhile, kept there for the return.
+	inColon  bool
+	termOut  bool
+	termEcho string
+	termIntr bool // a command run while termOut was interrupted: no wait
+	termNL   bool // the ':' line just read ends with no newline yet (termNewline)
+	termGap  bool // a prompt went over its ':' line: a blank line comes next
+	// exWaitNo is set by :shell: nvi returns from it without the continue
+	// prompt (ex_shell.c SC_EX_WAIT_NO), also at the terminal prompt.
+	exWaitNo bool
+
 	// lastBang is the previous (expanded) shell command run by :! or :r !,
 	// substituted for an unescaped '!' in the next bang argument (nvi
 	// exp->lastbcomm). Empty means no previous command.
@@ -238,6 +255,7 @@ func New(fe Frontend, _ Options) *Engine {
 	e.fe = bellCounter{Frontend: fe, e: e}
 	e.poller, _ = fe.(InterruptPoller)
 	e.setBuffer(buffer.NewMem(), "")
+	e.initBangCapture()
 	return e
 }
 

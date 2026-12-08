@@ -292,3 +292,66 @@ func TestPtyExInterruptAtPrompt(t *testing.T) {
 	s.send("q\n")
 	s.waitExit()
 }
+
+// D307: in the terminal :!cmd leaves the alternate screen and runs on the
+// terminal, cooked, with the terminal as its input: an interactive command
+// reads what is typed. The continue prompt comes on the normal screen, ':'
+// there runs another ex command, and a key returns to the editor. A ^C
+// while a command runs goes to the command; the editor stays, and says
+// "Interrupted". :q at the prompt leaves from the normal screen.
+func TestPtyBangOnTerminal(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+	s.send(":!read x; echo got $x\r")
+	s.waitOutput(func(o string) bool {
+		i := strings.LastIndex(o, smcup)
+		return strings.Contains(o[i:], rmcup)
+	})
+	tio, err := unix.IoctlGetTermios(int(s.master.Fd()), ioctlReadTermios)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tio.Lflag&unix.ICANON == 0 || tio.Lflag&unix.ECHO == 0 || tio.Lflag&unix.ISIG == 0 {
+		t.Fatalf("the command does not run on a cooked terminal: lflag %#x", tio.Lflag)
+	}
+	const prompt = "Press any key to continue [: to enter more ex commands]: "
+	s.send("hello\r")
+	s.waitOutput(func(o string) bool {
+		i := strings.LastIndex(o, "got hello")
+		return i >= 0 && strings.Contains(o[i:], prompt)
+	})
+	s.send(":!echo two\r")
+	s.waitOutput(func(o string) bool {
+		i := strings.LastIndex(o, "two\r\n")
+		return i >= 0 && strings.Contains(o[i:], prompt)
+	})
+	if o := s.output(); strings.Count(o, smcup) != 1 {
+		t.Fatalf("the display came back before the wait ended: %q", o)
+	}
+	s.send("x")
+	s.waitOutput(func(o string) bool { return strings.Count(o, smcup) == 2 })
+
+	s.send(":!sleep 10\r")
+	s.waitOutput(func(o string) bool { return strings.Count(o, rmcup) == 2 })
+	time.Sleep(200 * time.Millisecond)
+	s.send("\x03")
+	s.waitOutput(func(o string) bool {
+		i := strings.LastIndex(o, smcup)
+		return strings.Count(o, smcup) == 3 && strings.Contains(o[i:], "Interrupted")
+	})
+	// :q at the terminal prompt: a plain prompt, then the editor exits
+	// from the normal screen, leaving the terminal cooked.
+	s.send(":!true\r")
+	s.waitOutput(func(o string) bool {
+		return strings.Count(o, rmcup) == 3 && strings.Contains(o[strings.LastIndex(o, rmcup):], prompt)
+	})
+	s.send(":q\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "Press any key to continue: ") })
+	s.send("x")
+	s.waitExit()
+	if o := s.output(); strings.Count(o, smcup) != 3 {
+		t.Errorf("the display came back before the exit: %q", o[strings.LastIndex(o, rmcup):])
+	}
+	s.assertCooked()
+}
