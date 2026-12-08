@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 297 (D001-D297). D258-D297 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 298 (D001-D298). D258-D298 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -344,7 +344,7 @@ Notes on the reading:
 149. [FIXED] [D099](#D099) -- Ex `:u`: cursor after a redo; `:u` inside `:g` -- line 1 where nvi is on line 2
 150. [FIXED] [D088](#D088) -- Print flags (# l p) after s & m t j > d are ignored -- no output. Sub-case: nvi printing the line twice for `2p #` is an nvi bug (keep govi)
 151. [FIXED] [D098](#D098) -- `g/foo/&` with no previous substitute; `g!foo!d` -- batch-only
-152. [FIXED (undecided sub-cases)] [D051](#D051) -- ^X hex entry: `^X g`, `^X<Esc>`, pending display -- Excluded: more than 2 hex digits ([KEEP]); the `R ^X 41` sub-case is an nvi bug (keep govi)
+152. [FIXED] [D051](#D051) -- ^X hex entry: `^X g`, `^X<Esc>`, pending display -- Excluded: more than 2 hex digits ([KEEP]); the `R ^X 41` sub-case is an nvi bug (keep govi)
 153. [D223](#D223) -- Del, Insert, PgUp, PgDn, Home, End in insert mode -- nvi treats them as <Esc> plus keys; the entry says to ask before changing these. Excluded: arrow keys ([KEEP], user-approved)
 154. [FIXED] [D245](#D245) -- Q from a split screen, then vi -- both screens remain; uncertain, may be an oracle quirk
 155. [FIXED] [D235](#D235) -- Under secure, the vi ! command is refused only after its line is typed -- visible only in a burst
@@ -441,6 +441,7 @@ numbered list when the list is next renumbered.
 - level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
 - level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message
 - level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video
+- level 5: [D298](#D298) -- a prefix of an option name (`:set fo?`) found a govi-only option -- fixed 2026-12-08
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -474,7 +475,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D297, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D298, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -541,9 +542,10 @@ Tags:
 - A tag with a parenthesis applies only to that sub-case; the rest of the entry is an
   ordinary divergence.
 
-Six decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
+Seven decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
 2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
-with erased text (D043), ^S / ^Q in insert mode (D222) and the `:s///c` cursor (D233). The
+with erased text (D043), ^S / ^Q in insert mode (D222) and the `:s///c` cursor (D233);
+on 2026-12-08, the `hexbyte` option for ^X (D051). The
 others were made by earlier sessions with no recorded user sign-off; they stand until
 the user says otherwise.
 
@@ -555,6 +557,7 @@ the user says otherwise.
 | [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
 | [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
 | [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
+| [D051](#D051) | KEEP | ^X takes up to 6 digits by default; nvi's 2-digit byte entry with the `hexbyte` option | user (2026-12-08) |
 | [D189](#D189) | `^A` under nomagic never matches: v_searchw's `[[:<:]]` / `[[:>:]]` go through re_conv, which escapes their `[` (`:set nomagic` `5G^A` on d.txt: nvi "Pattern not found", govi finds it) | likely (fix agent, from the source) | keep govi |
 | [D285](#D285) | `^W` / `^U` after `^T` under autoindent erase text from before the insert (`A^Tx^W^W` on `foo` leaves `f`) | likely (fix agent) | keep govi |
 | [D248](#D248) | `:g/x/1`: nvi reads the number past the end of its copy of the body ("The  command is unknown"; a bus error in batch); its own `:g/x/ 1` prints line 1 per match, as govi does | likely (fix agent, from the source) | keep govi |
@@ -1385,7 +1388,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D051"></a>
 
-### D051 -- ^X hex entry [KEEP (multi-digit ^X)] [FIXED (undecided sub-cases)]
+### D051 -- ^X hex entry [KEEP (multi-digit ^X)] [FIXED]
 - Kind: behavioral
 - Operation(s): `^X` in insert/replace mode
 - Fixture: `F`
@@ -1398,6 +1401,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): govi accepting more than 2 hex digits after `^X` is an intentional govi extension. The `^X g`, `^X<Esc>`, and pending-display sub-cases were not part of that decision.
 - **Decided -- keep govi's behavior:** govi accepts up to 6 hex digits after ^X; an out-of-range or surrogate value inserts U+FFFD on purpose. The `^X g`, `^X<Esc>`, pending-display and `R` sub-cases were not part of the decision. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted; qa/REPORT.md ("intentional, in scope-exceptions"); engine/viinsert.go:665; commit 12d6310.
 - Fixed (2026-12-07): `^X` followed by a non-hex key or <Esc> leaves a literal ^X; the pending ^X and its digits are shown; an erase key erases the ^X, or the character its digits make. The multi-digit [KEEP] and the `R ^X 41` result are unchanged. Open, for a decision: `^X ff` enters byte 0xff in nvi and U+00FF (written as UTF-8) in govi; this is the byte-or-character question of [D243](#D243). Test: engine/inskeys_test.go TestInsertHexPending.
+- Fixed (2026-12-08): the byte-or-character sub-case is now a choice (user decision 2026-12-08). The new govi option `hexbyte` (`hb`, default off) gives nvi's `^X`: at most 2 hex digits, the third an ordinary key (`"A ^X 414"` -> `"A4"`), and the value is a byte; 80-ff is entered as the raw byte of [D243](#D243), so `^X ff` writes the single byte 0xff and displays as `\xff`. Off, the multi-digit [KEEP] behavior is unchanged (`^X ff` -> U+00FF, `^X 414` -> U+0414). It applies in insert and R mode and on the colon, search and ex command lines; the `^X g`, `^X<Esc>`, pending-display and erase fixes hold in both settings, and `R ^X 41` keeps govi's result (nvi's overwrite bug). Checked against nvi with hexbyte on: 15 of 17 probes match byte for byte on disk; the 2 that differ are the R-mode nvi bug. Tests: engine/inskeys_test.go TestInsertHexByte, TestHexByteOption.
 - Found by: insmap "^X hex entry"
 
 <a id="D052"></a>
@@ -4182,6 +4186,7 @@ additions and 11 corrections (listed at the end of this section).
 - Notes: `:set fileencoding=iso-8859-1` + `:e!` does not change the result. Only the on-disk round trip is compared; the oracle build shows non-ASCII as `\xNN`, so the display is not comparable (see Excluded).
 - **Decided (user, 2026-12-07):** govi must change only the bytes the user actually edits. A file with invalid sequences that have the high bit set, such as `\x41\x82\x43` (a lone continuation byte) or `\xc7\x42` (a lead byte without its continuation), keeps those bytes through editing. Re-encoding files (`fileencoding`) stays out of scope (qa/CORNERS.md B-8). Checked 2026-12-07: 34 of 35 edit probes on those two examples match nvi byte for byte; the one difference is the cursor landing on another character after `j`, because govi draws a raw byte 4 columns wide. Test: TestRawBytesUserExamples.
 - Fixed (2026-12-07): lossless round trip: on read, each byte that is not valid UTF-8 maps to one reserved code point U+10FF80-U+10FFFF, and on write maps back to the same byte (new engine/buffer/rawbyte.go), applied to file read/write, `:r`, filters, `:w !cmd`, `:r !cmd` and recovery files. No re-encoding was added (CORNERS B-8 untouched). Such bytes display as `\xNN` (4 columns), as nvi names non-printable bytes; the oracle build shows them raw, so display is still not comparable. All 14 on-disk probe cases match. Caveats: copying such a byte to the host clipboard (GoVi.app) gives the reserved character, not the byte; typing a code point in that range directly writes a single byte. Tests: engine/buffer/rawbyte_test.go, engine/rawbyte_test.go.
+- Fixed (2026-12-08): with `hexbyte` set, `^X` 80-ff enters the raw-byte code point, so text input can produce any single byte, which `:w` writes back unchanged, as in nvi ([D051](#D051)). Two such bytes that together form valid UTF-8 (`^Xc3^Xa9`) show as `\xc3\xa9` until the file is read again, when they show as the character. Test: engine/inskeys_test.go TestInsertHexByte.
 - Found by: parity: parity-gaps-report #19
 
 <a id="D244"></a>
@@ -4941,6 +4946,20 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
+
+<a id="D298"></a>
+
+### D298 -- A prefix of an option name finds a govi-only option [FIXED]
+- Kind: behavioral
+- Operation(s): `:set` with an abbreviated option name
+- Fixture: any
+- Keys: `":set h?"` ; `":set fo?"` ; `":set ref?"`
+- nvi: `hardtabs=0` ; "set: no fo option: 'set all' gives all option values" ; "set: no ref option: ..."
+- govi: `foreground=""` for `fo`, `refresh="20ms"` for `ref`; with the new `hexbyte` option, `h` became ambiguous and found nothing.
+- Reproduced: 2026-12-08, ex batch mode
+- Notes: nvi's opts_search takes a prefix that matches exactly one option. govi's own options (foreground, background, mode, refresh, hexbyte) took part in that match.
+- Fixed (2026-12-08): govi's own options are found only by their full name or abbreviation (`fg`, `bg`, `hb`), never by a prefix. Left: `mo` is nvi's `modeline` ("the mo option may never be turned on"); govi has no modeline option and says "no mo option". Test: engine/setopts_test.go TestSetPrefixSkipsGoviOptions.
+- Found by: main session, reviewing the hexbyte option
 
 ## Excluded / not counted
 
