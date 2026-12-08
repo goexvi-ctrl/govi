@@ -261,7 +261,7 @@ Notes on the reading:
 66. [FIXED] [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
 67. [FIXED (^A)] [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
 68. [FIXED] [D074](#D074) -- `:ka` (mark name attached to the command) is not accepted -- "The ka command is unknown" and the mark is not set, so a later `'a` fails; old ex habit, also used inside `:g`
-69. [D216](#D216) + [D218](#D218) + [D033](#D033) -- Wrapped lines and lines taller than the screen: viewport, cursor, scrolling by screen rows -- govi positions the screen by logical line: on a line taller than the screen `$` shows the head with the cursor on the status row, ^E / ^D / ^F jump, and `:set nu` / `ts` shift the top; common with prose and logs; architectural (no screen-row map), a large fix
+69. [FIXED (not O/P above a cut top line)] [D216](#D216) + [D218](#D218) + [D033](#D033) -- Wrapped lines and lines taller than the screen: viewport, cursor, scrolling by screen rows -- govi positions the screen by logical line: on a line taller than the screen `$` shows the head with the cursor on the status row, ^E / ^D / ^F jump, and `:set nu` / `ts` shift the top; common with prose and logs; architectural (no screen-row map), a large fix
 70. [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
 71. [FIXED] [D080](#D080) -- Addresses and counts past the end of the file, or 0 -- `:1t9` / `:1m7` silently go to the end instead of failing, `:ya 9` and `:5s/o/0/ 2` fail instead of clamping, `:0g`, `:0r`, `:0mark` are accepted. Sub-case: nvi's "unable to retrieve line N" for `:2d 9` is an nvi bug; clamp instead
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
@@ -313,10 +313,10 @@ Notes on the reading:
 118. [FIXED] [D182](#D182) -- Command-line usage errors: exit code 2 (nvi: 1) and text -- matters to scripts that test the exit code
 119. [FIXED] [D180](#D180) -- -w with a non-numeric size refuses to start -- nvi starts and shows an error
 120. [FIXED] [D181](#D181) -- -v -e: -v always wins (nvi: the last flag) -- rare
-121. [D152](#D152) + [D219](#D219) -- `window` smaller than the screen: ^B, G, NG, ^D, ^U -- govi pages and places by the full screen
-122. [D220](#D220) -- z with a window size after it (z3. z3- z3+ z3^) -- the size is ignored
-123. [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ. Excluded: `[count]z^` ([KEEP - ASK FIRST])
-124. [D032](#D032) -- ^D / ^U in a split screen scroll one line more -- half-window rounding
+121. [FIXED] [D152](#D152) + [D219](#D219) -- `window` smaller than the screen: ^B, G, NG, ^D, ^U -- govi pages and places by the full screen
+122. [FIXED] [D220](#D220) -- z with a window size after it (z3. z3- z3+ z3^) -- the size is ignored
+123. [FIXED (bare z+ z^)] [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ. Excluded: `[count]z^` ([KEEP - ASK FIRST])
+124. [FIXED] [D032](#D032) -- ^D / ^U in a split screen scroll one line more -- half-window rounding
 125. [FIXED] [D238](#D238) -- ` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
 126. [FIXED] [D068](#D068) -- The initial '' mark, d`` ranges, the cursor after ``d`` `` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005)
 127. [D067](#D067) -- | with a count that lands inside a tab -- govi uses the character index, also for the sticky column
@@ -1107,7 +1107,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D032"></a>
 
-### D032 -- ^D / ^U in a split screen: rounding of the half window
+### D032 -- ^D / ^U in a split screen: rounding of the half window [FIXED]
 - Kind: behavioral
 - Operation(s): `^D` `^U` inside a `:E` split
 - Fixture: `a.txt` and `b.txt`, `numbered 60` each
@@ -1116,11 +1116,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: scrolls 6 lines (`"line 7"`); `^U` gives top `"line 44"`.
 - Reproduced: 3/3
 - Notes: unsplit screens match.
+- Fixed (2026-12-07): a split, joined or swapped-in screen's ^D / ^U size is t_maxrows / 2 (nvi vs_split, vs_join, vs_swap), and a vertical split copies the parent's. Test: engine/smap_test.go TestSplitHalfPage. Not verified, noticed by the fix agent: on a terminal resize nvi sets the ^D size to rows/2 (govi (rows+1)/2), and nvi's :resize keeps the ^D size (govi resets it).
 - Found by: normmisc "^D / ^U in a split screen (:E) -- half-window rounding"
 
 <a id="D033"></a>
 
-### D033 -- ^E over a long wrapped line
+### D033 -- ^E over a long wrapped line [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]^E`
 - Fixture: `"line 1".."line 3"`, a 400-char line `"www..."`, a 300-char line `"vvv..."`, then lines 1..40
@@ -1130,6 +1131,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `"3\x05"` matches.
 - Added from the re-check of earlier documents (section 12): a single `^E` when the cursor line is the wrapped top line (12x40, a 150-char line first, `"\x05"`): nvi shows the remaining rows of line 1; govi jumps to line 2 (parity, 3/3). `^E`, `3^E`, `^Y`, `j^E^E`, and `3G^E^E^Y` on a 3-row wrapped line match (pnew), as does `8G^Y` (parity).
+- Fixed (2026-12-07): ^E and ^Y scroll by screen rows (vs_sm_up / vs_sm_down CNTRL_E / CNTRL_Y). Test: engine/smap_test.go TestScreenMapCtrlE.
 - Found by: normmisc "^E over a long wrapped line"
 
 <a id="D034"></a>
@@ -1149,7 +1151,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D035"></a>
 
-### D035 -- z^ and z+ with counts and the window option [KEEP - ASK FIRST (z^ count)]
+### D035 -- z^ and z+ with counts and the window option [KEEP - ASK FIRST (z^ count)] [FIXED (bare z+ z^)]
 - Kind: behavioral
 - Operation(s): `z^` `z+`
 - Fixture: `numbered 100`; a 5-line file
@@ -1159,6 +1161,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `z<CR>`, `z.`, and `z-` match apart from [D034](#D034).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** `[count]z^` does not copy nvi's off-by-one. No reason was recorded, and nvi does it on purpose (v_z.c, "we match the off-by-one characteristics of historic vi"), so ask first. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #40.
+- Fixed (2026-12-07), except the [count]z^ off-by-one, which is still KEEP - ASK FIRST: bare z+ / z^ use vs_sm_scroll Z_PLUS / Z_CARAT, including the window option and end-of-file cases. Test: engine/smap_test.go TestZPlusCaretWindow.
 - Found by: normmisc "z^ and z+ -- page semantics with counts / window option"
 
 <a id="D036"></a>
@@ -2797,7 +2800,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D152"></a>
 
-### D152 -- ^B ignores the window option
+### D152 -- ^B ignores the window option [FIXED]
 - Kind: behavioral
 - Operation(s): `window` with `^B`
 - Fixture: `nl(100)`
@@ -2806,6 +2809,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: scrolls back a full screen (from line 74).
 - Reproduced: 3/3
 - Notes: `^F` matches. The `:z` difference is [D073](#D073).
+- Fixed (2026-12-07): the small-screen rules of vs_paint 6a and vs_sm_up / vs_sm_down apply. The map grows on ^D / ^U, ^F / ^B compress it, and far jumps compress it and refill it with P_FILL. -w sets the default ^D size, (window + 1) / 2, once at startup. Test: engine/smap_test.go TestWindowOptionScreens.
 - Found by: options "window -- ^B ignores window"
 
 <a id="D153"></a>
@@ -3716,7 +3720,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D216"></a>
 
-### D216 -- Wrapped lines and lines taller than the screen: viewport and cursor placement
+### D216 -- Wrapped lines and lines taller than the screen: viewport and cursor placement [FIXED (not O/P above a cut top line)]
 - Kind: behavioral
 - Operation(s): `j` `k` `G` `NG` `n` `$` `^D` `^U` `^F` `^B` `^E` `^Y`, the end of a long insert, onto or across long wrapped lines
 - Fixture: gd1 8x20: `"0123...XYZ"` (72 chars, 4 rows) / `"short"` / a 4-row line / `"end"`; gd1 5x20: `"1"` / `"abcdefghi "` x 20 / `"3"`. gd2 12x40: `["top", 604 x "a", "bot", "x", "y"]`; 10 lines of 90 chars. corr 12x40: `["aa", N x "y", "xx"]`. parity 24x80: A = `l1..l21`, a 200-char line, `"end"`; A2 (12x40) = 8 short lines, a 200-char line, `"end"`; B = `"a"`, a 2500-char line, `"b"`
@@ -3730,6 +3734,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (all five agents, every key listed)
 - Earlier status: GOTERM #43 OPEN, architectural ("static wrapped rendering already MATCHES"); #44 OPEN ("scroll by logical line, no SMAP"). NVI_CORRECTNESS_REVIEW #18 "known soft-map gap". parity-gaps #18/#1 "RE-SCOPED, folded into the soft-map cluster".
 - Notes: govi positions the screen by logical lines; nvi by screen rows. The static drawing of wrapped lines matches, as do `^F^F` and `^Y` (gd2) and `G`, `^F`, and `^E` x3 on fixture A (parity). [D033](#D033) is `^E`; [D217](#D217) and [D218](#D218) are related.
+- Fixed (2026-12-07): govi now keeps nvi's screen map, a top line plus the wrapped row the screen starts on (HMAP lno/soff), and ports vs_sm_fill, vs_sm_scroll (vs_sm_up / vs_sm_down), vs_sm_1up/1down, vs_sm_cursor and vs_paint section 6 with its adjust step (engine/smap.go). The frontends draw from Viewport.TopSub. Every key in the entry matches. Left: an insert (O, P) above a partly shown top line shows that line from its first row; nvi keeps it cut. Tests: engine/smap_test.go TestScreenMapWrappedLines, frontend/grid TestComposeTopSub, frontend/tcell TestFrontendDrawsTopSub. Also: a scroll that cannot move (^E at the end of the file) now rings the bell, as nvi's does.
 - Found by: gd1: GOTERM_DIVERGENCES.md #43/#44; gd2: GOTERM_DIVERGENCES.md #43 and #43/#44; corr: NVI_CORRECTNESS_REVIEW #18; parity: parity-gaps-report #18/#1
 
 <a id="D217"></a>
@@ -3748,7 +3753,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D218"></a>
 
-### D218 -- Screen after :set nu / :set ts changes how many rows lines wrap into
+### D218 -- Screen after :set nu / :set ts changes how many rows lines wrap into [FIXED]
 - Kind: behavioral
 - Operation(s): `:set number`, `:set tabstop` with wrapped lines on the screen
 - Fixture: 20 lines of 38 `x`, 12x40 ; 20 lines `"\t\t\t\tlN"` ; 24x80: 50 lines of 75 `x` ; two long lines
@@ -3758,11 +3763,12 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (11 of 14 variants; the `:set list` variants match)
 - Earlier status: NVI_CORRECTNESS_REVIEW #18 "Basic redraw OK; tall-line case = known soft-map gap".
 - Notes: same screen-row model gap as [D216](#D216).
+- Fixed (2026-12-07): a reformat keeps the top row (vs_sm_fill OOBLNO P_TOP), and the refresh scrolls by rows, so row 0 can be a continuation row as in nvi. Test: engine/smap_test.go TestScreenMapReformat.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #18
 
 <a id="D219"></a>
 
-### D219 -- window smaller than the screen: G, NG, ^D, ^U
+### D219 -- window smaller than the screen: G, NG, ^D, ^U [FIXED]
 - Kind: behavioral
 - Operation(s): `window` (`:set window=N`, `-w N`) with `G` `NG` `^D` `^U`
 - Fixture: `"001".."060"` (gd2) ; `l1..l100` (parity) ; 24x80
@@ -3772,11 +3778,12 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (gd2) ; 2/2 (parity)
 - Earlier status: GOTERM #51 FIXED 2026-07-01 (verified with `^F`; paging battery 0/8). parity-review #51: "window option now drives map resize".
 - Notes: `^F`, `3^F`, `L`, `z.`, `z-`, `:set window?`, `window=1`, and `window=99` match. `^B` is [D152](#D152); `z^`/`z+` is [D035](#D035).
+- Fixed (2026-12-07): the small-screen rules of vs_paint 6a and vs_sm_up / vs_sm_down apply. The map grows on ^D / ^U, ^F / ^B compress it, and far jumps compress it and refill it with P_FILL. -w sets the default ^D size, (window + 1) / 2, once at startup. Test: engine/smap_test.go TestWindowOptionScreens.
 - Found by: gd2: GOTERM_DIVERGENCES.md #51; parity: docs/parity.md `window` row, parity-review #51
 
 <a id="D220"></a>
 
-### D220 -- z with a window size after the z (z3. z3- z3+ z3^)
+### D220 -- z with a window size after the z (z3. z3- z3+ z3^) [FIXED]
 - Kind: behavioral
 - Operation(s): `z<size>.` `z<size>-` `z<size>+` `z<size>^`
 - Fixture: `"001".."040"`, 12x40
@@ -3786,6 +3793,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #40 FIXED 2026-06-28 (the bare and line-number forms only).
 - Notes: `z3<CR>` matches, and so do bare `z+`, `z^`, `20Gz+`, `20Gz^`, `30Gz^`, and `Gz+`. A count before the `z` is [D035](#D035).
+- Fixed (2026-12-07): z<size> shrinks the map (vs_crel) and the type then places the line. z3+ / z3^ fail when the cursor is off the new map, and the refresh grows the map, as in nvi. A plain z no longer resets the map size. Test: engine/smap_test.go TestZWindowSize; vimotion2_test.go TestZScreenPositionLineAndWindow updated.
 - Found by: gd2: GOTERM_DIVERGENCES.md #40
 
 <a id="D221"></a>
