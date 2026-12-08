@@ -230,10 +230,7 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			// out may contain newlines (from a literal ^V-quoted CR in the
 			// replacement): split it into one or more buffer lines.
 			segs := splitRunes(out, '\n')
-			s.setLineKnown(lno, in, segs[0])
-			for i := 1; i < len(segs); i++ {
-				s.appendLine(lno+int64(i-1), segs[i])
-			}
+			s.storeSplitLine(lno, in, segs)
 			added := int64(len(segs) - 1)
 			end += added
 			lno += added
@@ -391,10 +388,7 @@ func (e *Engine) substConfirmApply() {
 	// A literal newline in the replacement splits the line, as in the
 	// unconfirmed path.
 	segs := splitRunes(full, '\n')
-	s.setLineKnown(sc.lno, in, segs[0])
-	for i := 1; i < len(segs); i++ {
-		s.appendLine(sc.lno+int64(i-1), segs[i])
-	}
+	s.storeSplitLine(sc.lno, in, segs)
 	added := int64(len(segs) - 1)
 	sc.end += added
 	sc.lno += added
@@ -628,7 +622,10 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		l1, l2 = 1, s.lineCount()
 	}
 	pattern, cmd := splitGlobal(c.arg)
-	if cmd == "" {
+	// The body keeps its trailing blanks and CRs: an unclosed substitute
+	// replacement (":g/x/s/x/<blanks>" or a ^V^M) is that text (nvi ex_g_setup
+	// copies the rest of the line as is). An empty or all-blank body prints.
+	if strings.Trim(cmd, " \t") == "" {
 		cmd = "p"
 	}
 	re, err := e.compilePattern(pattern)
@@ -653,7 +650,7 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 	}
 	s.gMarks = matches
 	s.gLastEdit = 0
-	e.inGlobal = true
+	e.inGlobal, e.gMsgSet = true, false
 	defer func() { s.gMarks, e.inGlobal = nil, false }()
 
 	// Run the whole global as one undo group: nvi undoes an entire :g with a
@@ -755,6 +752,20 @@ func splitDelim(r []rune, delim rune, max int) []string {
 	}
 	parts = append(parts, string(cur))
 	return parts
+}
+
+// storeSplitLine replaces line lno (whose current content is in) with the
+// pieces of a substitution result split at its newlines. As nvi does
+// (ex_subst.c: db_insert of each piece before lno, then db_set of the last),
+// every piece but the last is inserted before lno and the original line keeps
+// the last piece, so its marks move to the last piece and a running :g ends
+// on the last inserted line.
+func (s *screen) storeSplitLine(lno int64, in []rune, segs [][]rune) {
+	n := int64(len(segs) - 1)
+	for i := int64(0); i < n; i++ {
+		s.insertLine(lno+i, segs[i])
+	}
+	s.setLineKnown(lno+n, in, segs[n])
 }
 
 func splitRunes(r []rune, sep rune) [][]rune {

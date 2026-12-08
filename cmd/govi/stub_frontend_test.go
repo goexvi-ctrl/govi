@@ -370,3 +370,21 @@ func TestRun_commandFlagRunsOnLastLine(t *testing.T) {
 		}
 	})
 }
+
+// TestRun_exBatchKeepsCR covers D096 in batch mode: a CR before the newline
+// is part of the script line, as in nvi, so an unclosed :s replacement that
+// ends in one splits the line (bufio.ScanLines would drop it).
+func TestRun_exBatchKeepsCR(t *testing.T) {
+	file := writeFixture(t, "beta two\nzeta six\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+		"g/e/s/e/\r\n.=\nwq\n")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	if stdout != "3\n" {
+		t.Errorf("stdout = %q, want 3", stdout)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "b\nta two\nz\nta six\n" {
+		t.Errorf("file = %q, want each line split at its first e", got)
+	}
+}

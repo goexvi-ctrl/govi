@@ -15,6 +15,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -343,6 +344,18 @@ func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error
 // exit 1 -- nvi's -s batch mode. EOF without :q simply ends the session.
 func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 	sc := bufio.NewScanner(stdin)
+	// Split on newlines only: a CR before the newline is part of the command,
+	// as in nvi (":s/x/<CR>" breaks the line), so bufio.ScanLines, which drops
+	// it, is not used.
+	sc.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if i := bytes.IndexByte(data, '\n'); i >= 0 {
+			return i + 1, data[:i], nil
+		}
+		if atEOF && len(data) > 0 {
+			return len(data), data, nil
+		}
+		return 0, nil, nil
+	})
 	for lineno := 1; !eng.ShouldQuit() && sc.Scan(); lineno++ {
 		out, err := eng.ExBatchLine(sc.Text())
 		for _, o := range out {

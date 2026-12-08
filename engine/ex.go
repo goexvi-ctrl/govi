@@ -484,7 +484,14 @@ loop:
 func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 	s := p.s
 	i := p.pos
-	whole := func() (string, string) { return strings.TrimSpace(string(s[i:])), "" }
+	whole := func() (string, string) {
+		// A :g / :v argument keeps its trailing blanks and CRs: they may be
+		// the replacement of an unclosed :s in the body (nvi ex_g_setup).
+		if c.def.full == "global" || c.def.full == "vglobal" {
+			return strings.TrimLeft(string(s[i:]), " \t"), ""
+		}
+		return strings.TrimSpace(string(s[i:])), ""
+	}
 	// A substitute keeps trailing blanks: when the replacement has no closing
 	// delimiter (":s/b/<tab>"), those blanks ARE the replacement text, and nvi
 	// preserves them. The flag/count parser skips its own whitespace, so leaving

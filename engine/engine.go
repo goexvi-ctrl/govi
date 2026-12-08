@@ -121,6 +121,11 @@ type Engine struct {
 	launchCtx LaunchContext
 	cwd       string // per-instance working directory (:cd, relative :read/:write)
 
+	// gMsg is the line of output a :g body last put on the vi message line
+	// (gMsgSet says it is valid); a second line moves both to the overlay.
+	gMsg    string
+	gMsgSet bool
+
 	// startupCmdRan records that the -c/+cmd command ran (nvi gp->c_option),
 	// which then owns the initial cursor: EnterEx leaves it alone.
 	startupCmdRan bool

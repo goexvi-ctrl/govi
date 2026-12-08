@@ -59,6 +59,24 @@ var batchOutputCases = []struct {
 	{"subst-ed-inherit", substFixture, []string{"set edcompatible", "1s/o/0/g", "2&"}},
 	{"subst-in-global", substFixture, []string{"g/o/s/foo/X/"}},
 	{"subst-amp-in-global", substFixture, []string{"1s/foo/X/", "g/o/&g"}},
+	// A :g body is run as written: a leading colon is skipped (D230), and an
+	// unclosed :s replacement keeps its trailing blanks and its CR, which
+	// splits the line (D096, D232). The global ends on the last line a body
+	// inserted, which for a split is the line before the last piece.
+	{"global-colon-subst", "alpha\nbeta\ngamma\ndelta\nepsilon\n", []string{"g/a/:s/a/X/", "%p", ".="}},
+	{"global-colon-delete", "alpha\nbeta\ngamma\ndelta\nepsilon\n", []string{"g/a/:d", "%p", ".="}},
+	{"vglobal-colon-delete", "alpha\nbeta\ngamma\ndelta\nepsilon\n", []string{"v/a/:d", "%p", ".="}},
+	{"global-subst-cr-split", "alpha one\nbeta two\nzeta six\n", []string{"g/e/s/e/\r", ".=", "%p"}},
+	{"global-subst-cr-closed", "alpha one\nbeta two\nzeta six\n", []string{"g/e/s/e/x\r\ry/g", ".=", "%p"}},
+	{"subst-cr-unclosed", "alpha one\nbeta two\n", []string{"s/e/\r", ".=", "%p"}},
+	{"subst-cr-split-mark", "alpha one\nbeta two\n", []string{"2mark a", "2s/e/x\r\ry/", "'a=", ".="}},
+	{"global-subst-trailing-blanks", "abc\nbcd\n", []string{"g/b/s/b/  ", "v/z/s/c/\t", "%s/\t/T/", "%s/$/|/", "%p"}},
+	// Each body runs on its matched line, with lines changed by earlier
+	// bodies followed (D094). nvi aborts g/e/t. with "Illegal address" (an
+	// nvi bug, ex_g_insdel); govi duplicates every line, so it is not here.
+	{"global-join-pairs", "alpha one\nbeta two\ngamma three\ndelta four\n", []string{"g/e/.,+1j", "%p", ".="}},
+	{"global-line-numbers", "a1\nb\na2\na3\n", []string{"g/a/.=", "g/a/="}},
+	{"global-copy-ends", "aa foo\nbb\ncc foo\n", []string{"g/foo/t0", "g/foo/t$", "%p", ".="}},
 }
 
 // substFixture is the catalog's "fs" fixture.

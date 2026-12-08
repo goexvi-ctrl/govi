@@ -312,9 +312,24 @@ func (e *Engine) printLine(s string) {
 	}
 	if e.scr.mode == ModeExText {
 		e.exEcho(s)
-	} else {
-		e.scr.msg, e.scr.msgKind = s, MsgInfo
+		return
 	}
+	// In vi mode one line of output goes to the message line, but the lines a
+	// :g body prints one per match (":g/x/.=") are collected into the paged
+	// overlay once there is more than one, as nvi's vs_msg does.
+	if e.inGlobal {
+		if e.gMsgSet && e.scr.msg == e.gMsg {
+			e.scr.pendingOutput = append(e.scr.pendingOutput, e.gMsg)
+			e.scr.msg = ""
+		}
+		e.gMsgSet = false
+		if len(e.scr.pendingOutput) > 0 {
+			e.scr.pendingOutput = append(e.scr.pendingOutput, s)
+			return
+		}
+		e.gMsg, e.gMsgSet = s, true
+	}
+	e.scr.msg, e.scr.msgKind = s, MsgInfo
 }
 
 // exInputState collects the text typed after an ex a/i/c command until a line
