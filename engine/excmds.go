@@ -861,15 +861,16 @@ func (e *Engine) exRead(c *exCmd) error {
 	}
 	e.endChange()
 	// The new current line (ex_read.c, ex_filter.c FILTER_READ). ex: the
-	// last line read. vi: the first line read. Either way it is the address
-	// when nothing was read. In vi nvi puts a filter read on the last line
-	// read too (ex_filter.c), but POSIX says the first; govi keeps the first
-	// until that is decided (D129). A file read keeps the column (clamped);
+	// last line read. vi: the first line read for a file, but the last line
+	// read for a filter (ex_filter.c FILTER_READ: "Historically, this behaves
+	// differently from :r file"; POSIX says the first line, but the user
+	// decided on 2026-12-07 to follow nvi, D129). Either way it is the
+	// address when nothing was read. A file read keeps the column (clamped);
 	// a filter read in vi goes to the first nonblank (ex_read.c R_FILTER).
 	n := int64(len(data))
 	lno := at
 	switch {
-	case s.mode == ModeExText:
+	case s.mode == ModeExText || filter:
 		lno = at + n
 	case n > 0:
 		lno = at + 1

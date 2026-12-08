@@ -210,9 +210,10 @@ func TestExReadCursor(t *testing.T) {
 		{"1G$", "3r " + empty, Pos{Line: 3, Col: 4}},
 		{"1G$", "3r !true", Pos{Line: 3, Col: 2}},
 		{"1G$", "3r !echo '   hi'", Pos{Line: 4, Col: 3}},
-		// nvi: the last line read, (5,3); POSIX: the first. Undecided (D129),
-		// so govi stays on the first line read.
-		{"1G$", "3r !printf '  a\\n   b\\n'", Pos{Line: 4, Col: 2}},
+		// A filter read goes to the last line read, as nvi does (POSIX says
+		// the first; decided 2026-12-07 to follow nvi, D129).
+		{"1G$", "3r !printf '  a\\n   b\\n'", Pos{Line: 5, Col: 3}},
+		{"3G$", "0r !printf '  a\\n   b\\n'", Pos{Line: 2, Col: 3}},
 	}
 	for _, c := range vi {
 		e, _, _ := newTestEngine(t, text)
