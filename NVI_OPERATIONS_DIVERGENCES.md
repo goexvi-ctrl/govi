@@ -124,6 +124,7 @@ which differed because of [D100](#D100), matches since the D100 fix the same day
   `d100j` **delete to the end of the file** where nvi deletes nothing (undoable).
 - [D234](#D234): `:9w`, `:5,9w`, `:9wq` with an address past the end **empty the file**;
   `:3x`, `:3wq`, `:3q` quit. nvi errors with "Illegal address".
+- [D265](#D265): Tab after an address on the colon line (`:$r f<Tab>`) **panics govi**. Fixed.
 - [D243](#D243): `:w` **rewrites invalid UTF-8 bytes** (e.g. a Latin-1 file) as U+FFFD,
   even with no edit. nvi writes the bytes back unchanged.
 
@@ -143,7 +144,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 260 (D001-D260). D258-D260 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 270 (D001-D270). D258-D270 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -191,28 +192,28 @@ Notes on the reading:
 
 ### Level 2 -- common commands with a different buffer result
 
-7. [D002](#D002) -- cw on a one-letter word, on a word's last letter, or on blanks changes too much -- `cw` on `a` in "a b" also eats the blank and the next word; `cw` is used many times a day and one-letter words are everywhere
-8. [D001](#D001) + [D069](#D069) + [D213](#D213) -- dw / cw / yw on the last word of a line eat the line break when the next line is indented; d` and > ! to a column-0 target -- nvi backs an exclusive motion up to the end of the previous line (and makes d` linewise); govi joins the lines or includes the target line; daily in indented code. One nvi rule, three gaps: w motions (D001), linewise promotion for d` (D069, also D068's d`` case), and > ! with / ? { (D213)
-9. [D045](#D045) -- autoindent: the indent stays on a line that is left empty -- `o<Esc>`, `<CR><CR>`, `S<Esc>` under `ai` leave a tab where nvi leaves an empty line; puts trailing whitespace into files all day for anyone with `set ai`, and the cursor column differs
-10. [D059](#D059) -- { } do not stop at whitespace-only lines -- `}` runs on to the next truly empty line or the end of the file, and `d}` / `y}` / `!}` take everything up to it; `}` is daily and such lines are common (D045 makes more of them)
-11. [D042](#D042) + [D047](#D047) + [D048](#D048) -- Insert-mode erase limits: <BS> eats text from before the insert and joins lines; ^W / ^U do not cross a typed line break; R-mode ^W / ^U / <BS> do not restore -- nvi never erases past the insert start and restores overwritten text; holding <BS> in govi destroys existing text; <BS> is the most used insert key
+7. [FIXED] [D002](#D002) -- cw on a one-letter word, on a word's last letter, or on blanks changes too much -- `cw` on `a` in "a b" also eats the blank and the next word; `cw` is used many times a day and one-letter words are everywhere
+8. [FIXED] [D001](#D001) + [D069](#D069) + [D213](#D213) -- dw / cw / yw on the last word of a line eat the line break when the next line is indented; d` and > ! to a column-0 target -- nvi backs an exclusive motion up to the end of the previous line (and makes d` linewise); govi joins the lines or includes the target line; daily in indented code. One nvi rule, three gaps: w motions (D001), linewise promotion for d` (D069, also D068's d`` case), and > ! with / ? { (D213)
+9. [FIXED] [D045](#D045) -- autoindent: the indent stays on a line that is left empty -- `o<Esc>`, `<CR><CR>`, `S<Esc>` under `ai` leave a tab where nvi leaves an empty line; puts trailing whitespace into files all day for anyone with `set ai`, and the cursor column differs
+10. [FIXED] [D059](#D059) -- { } do not stop at whitespace-only lines -- `}` runs on to the next truly empty line or the end of the file, and `d}` / `y}` / `!}` take everything up to it; `}` is daily and such lines are common (D045 makes more of them)
+11. [FIXED] [D042](#D042) + [D047](#D047) + [D048](#D048) -- Insert-mode erase limits: <BS> eats text from before the insert and joins lines; ^W / ^U do not cross a typed line break; R-mode ^W / ^U / <BS> do not restore -- nvi never erases past the insert start and restores overwritten text; holding <BS> in govi destroys existing text; <BS> is the most used insert key
 12. [D222](#D222) -- ^C in insert mode inserts a literal ^C -- nvi ends the insert like <Esc>; in govi the ^C and the commands typed after it go into the text; constant for users who leave insert mode with ^C, never seen by others (the ^S / ^Q sub-case is tty behavior, low value)
-13. [D011](#D011) + [D012](#D012) -- `.` and counts: a new count is not kept for later dots, and it multiplies the motion count instead of replacing it -- `x3..` and `d2j3.` act on the wrong amount, and `c2wX<Esc>.` over-deletes even with no count on the dot; dot is daily, counted dots weekly
+13. [FIXED] [D011](#D011) + [D012](#D012) -- `.` and counts: a new count is not kept for later dots, and it multiplies the motion count instead of replacing it -- `x3..` and `d2j3.` act on the wrong amount, and `c2wX<Esc>.` over-deletes even with no count on the dot; dot is daily, counted dots weekly
 14. [D044](#D044) + [D043](#D043) -- Counted inserts: `3o<Esc>` opens one line, multi-line text is inserted once, erased text is replayed -- `3o<Esc>` (open N blank lines) and `2oab<CR>cd<Esc>` give fewer lines than nvi; `3ix<BS>y<Esc>` repeats the keys instead of the final text; common idiom
-15. [D078](#D078) -- A missing address before or after , and ; -- `:,$d` deletes the whole buffer (nvi: from the current line), `:,d` and `:,+1d` do nothing; classic ex ranges, and the wrong lines go
-16. [D129](#D129) -- `:r!cmd` without a blank fails; `:r` with no file; cursor after `:r` -- `:r!date` gives "expanded into too many file names"; that is a very common way to type it. Sub-case: the cursor after a multi-line `:r !cmd` is a possible nvi bug (POSIX agrees with govi): decide
-17. [D062](#D062) -- d% / y% / c% over whole lines is not made linewise -- `d%` on a `{` line leaves an empty line and `y%P` pastes inside a line; common in C-style code
-18. [D003](#D003) -- dw / cw / yw on an empty line -- `dw` does nothing (nvi removes the line) and `cw` also deletes the next line's first word; hit when repeating `dw`. Sub-case: nvi's register contents and its loss of the last line are nvi bugs; match only the intended effect, and fix govi's own `jcwZ` loss of the last line
-19. [D013](#D013) -- `.` after a yank, and after U -- nvi's y sets dot and U does not (V_DOT in nvi's vi/v_cmd.c); govi has it the other way round: after `x yy .` govi deletes again where nvi re-yanks, and after `xxU.` nvi repeats the `x` where govi does nothing; change, yank, dot is an everyday sequence. The entry's "Found by" title ("govi treats them as repeatable") says the opposite of its own outputs; go by the outputs
-20. [D061](#D061) -- d} from the last paragraph or the last line -- `4Gd}` leaves an extra empty line, `Gd}` empties the line instead of deleting it, `G$d}` deletes a character; deleting the last paragraph is common. Sub-case: bare `}` at EOF going to column 0 is an nvi bug (keep govi)
+15. [FIXED] [D078](#D078) -- A missing address before or after , and ; -- `:,$d` deletes the whole buffer (nvi: from the current line), `:,d` and `:,+1d` do nothing; classic ex ranges, and the wrong lines go
+16. [FIXED] [D129](#D129) -- `:r!cmd` without a blank fails; `:r` with no file; cursor after `:r` -- `:r!date` gives "expanded into too many file names"; that is a very common way to type it. Sub-case: the cursor after a multi-line `:r !cmd` is a possible nvi bug (POSIX agrees with govi): decide
+17. [FIXED] [D062](#D062) -- d% / y% / c% over whole lines is not made linewise -- `d%` on a `{` line leaves an empty line and `y%P` pastes inside a line; common in C-style code
+18. [FIXED] [D003](#D003) -- dw / cw / yw on an empty line -- `dw` does nothing (nvi removes the line) and `cw` also deletes the next line's first word; hit when repeating `dw`. Sub-case: nvi's register contents and its loss of the last line are nvi bugs; match only the intended effect, and fix govi's own `jcwZ` loss of the last line
+19. [FIXED] [D013](#D013) -- `.` after a yank, and after U -- nvi's y sets dot and U does not (V_DOT in nvi's vi/v_cmd.c); govi has it the other way round: after `x yy .` govi deletes again where nvi re-yanks, and after `xxU.` nvi repeats the `x` where govi does nothing; change, yank, dot is an everyday sequence. The entry's "Found by" title ("govi treats them as repeatable") says the opposite of its own outputs; go by the outputs
+20. [FIXED] [D061](#D061) -- d} from the last paragraph or the last line -- `4Gd}` leaves an extra empty line, `Gd}` empties the line instead of deleting it, `G$d}` deletes a character; deleting the last paragraph is common. Sub-case: bare `}` at EOF going to column 0 is an nvi bug (keep govi)
 21. [D227](#D227) -- J / :j with an indented ")" on the next line; `:j!` strips leading blanks -- joined text differs ("Hello )World" in nvi, "Hello)World" in govi) and `:j!` must append the line verbatim; J is daily and a closing paren on its own line is common in code. Not nvi-bug reviewed: check the ")" rule in nvi's ex_join.c before matching it
-22. [D014](#D014) -- `.` does not repeat `!!` / `!motion` -- `!}fmt` then `}.` is a standard idiom; the second paragraph is left unfiltered
-23. [D212](#D212) -- `.` after an operator with a search motion (d/pat, d?pat, dn, c/pat) -- `.` does nothing after `d/pat`; after `c/pat` it leaves a stray `/` prompt that takes the next keys; weekly for power users
+22. [FIXED] [D014](#D014) -- `.` does not repeat `!!` / `!motion` -- `!}fmt` then `}.` is a standard idiom; the second paragraph is left unfiltered
+23. [FIXED] [D212](#D212) -- `.` after an operator with a search motion (d/pat, d?pat, dn, c/pat) -- `.` does nothing after `d/pat`; after `c/pat` it leaves a stray `/` prompt that takes the next keys; weekly for power users
 24. [D089](#D089) -- `:s` with `!` as delimiter, `:sg` / `:sr` / `:sc`, `:s g`, the r flag -- `:%s!a!b!` substitutes nothing and `:2s g` deletes text; `!` is a usual delimiter for paths
 25. [D027](#D027) + [D092](#D092) -- & and :& : the g flag is inherited, `&g` over a range, `&.`, `:&&`, edcompatible, & after a search -- `&` after `:s///g` changes every match where nvi changes one; `:%&g` applies g on the first line only. Sub-case: `&` after `:s//repl/` is an nvi bug (keep govi) (may be fixed: only the `3&` sub-case -- & is in today's no-count table, D028)
-26. [D023](#D023) -- r<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
-27. [D046](#D046) -- <CR> inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
-28. [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
+26. [FIXED] [D023](#D023) -- r<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
+27. [FIXED] [D046](#D046) -- <CR> inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
+28. [NOT REPRODUCED] [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
 29. [D230](#D230) -- `:g/re/:cmd` with a leading colon does nothing -- silent no-op, a regression of an earlier fix (may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched)
 30. [D094](#D094) -- :g iterations: `.,+1j`, `=`, `.=`, `t.` inside :g, final cursor -- wrong lines joined or printed (may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching). Sub-case: nvi's abort in `g/e/t.` is an nvi bug; duplicate each matching line instead
 31. [D096](#D096) -- `:g` running `:s` with ^V^M in the replacement does not split the line -- the matched text is deleted and no line break is inserted; occasional
@@ -402,6 +403,16 @@ numbered list when the list is next renumbered.
 - level 3: [D259](#D259) -- a filter does not save the replaced lines into the default buffer -- `yy:%!cmd` then `p` puts the wrong text
 - [FIXED] level 4: [D258](#D258) -- `:w other` does not clear the modified flag, so `:n` / `:q` refuse where nvi allows them -- decided: follow nvi
 - level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
+- level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
+- level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
+- level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
+- level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
+- [FIXED] level 1: [D265](#D265) -- Tab after an address on the colon line panics govi
+- level 3: [D266](#D266) -- `.` after `u` and another command undoes again
+- level 3: [D267](#D267) -- a register given to `.` is ignored
+- level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
+- level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
+- level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -435,7 +446,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D260, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D270, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -616,7 +627,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D001"></a>
 
-### D001 -- d/c/y w across a line end when the next line is indented
+### D001 -- d/c/y w across a line end when the next line is indented [FIXED]
 - Kind: behavioral
 - Operation(s): `d` `c` `y` with `w` `W` (and `.` repeats of them)
 - Fixture: `["a b", "  c d", "e f"]` (normedit); `["abc def", "  ghi jkl"]` (motion)
@@ -626,11 +637,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Sub-cases: across an empty line, fixture `["abc def", "", "x"]` `"wd2w"` (also `"d3w"`): nvi leaves `"abc"` only; govi leaves a second line `"x"`. `"wc2wZ\x1b"` on the same fixture and `"wc2eZ\x1b"` on `["abc def","ghi","jkl"]`: nvi `"abcZ"` cursor (0,3); govi `"abc Z"` cursor (0,4). Also seen via `"dw."`, `"2dw."`, `"dw3.."`, `"2d2w"`, `"d10w"`, `"$bdw"`, `"$dw"`, `"$ywP"`, `"d3W"` on f1.
 - Reproduced: 3/3
 - Notes: with an unindented next line both editors agree. In nvi, an exclusive motion that ends at or before the first nonblank of a later line is backed up to the end of the previous line (v_wordw clips the operator to the starting line). govi applies only the "ends at col 0" case.
+- Fixed (2026-12-07): every operator's w/W target runs nvi's fword (opWordForward in engine/viword.go), so the last word never leaves its line and dw / yw / d2w / >w / !w keep the line break even when the next line is indented. All repros match nvi except `wc2wZ` / `wc2eZ`, which hit an nvi bug in v_change (vs_line clamps sp->cno during the multi-line delete, so the text lands one column early and a stale blank stays; see [D253](#D253)); govi gives the intended result. The f1 `dw3..` cases were D011, fixed the same day. Test: engine/opcol0_test.go TestOpWordLineEnd.
 - Found by: normedit "d/c/y w -- motion ends at first NONBLANK (not col 0) of next line"; motion "dw/cw/yw/dW (w as operator target) -- crossing a line break" and "cw / cW on whitespace" (related c2w/c2e)
 
 <a id="D002"></a>
 
-### D002 -- cw on a one-letter word, on the last letter of a word, or on a run of blanks
+### D002 -- cw on a one-letter word, on the last letter of a word, or on a run of blanks [FIXED]
 - Kind: behavioral
 - Operation(s): `cw` `cW` `c<count>w`
 - Fixture: `["a b"]` ; `["abc def"]` ; `["a   b"]` ; `["abc def ghi"]` ; `["a b c d e"]` ; motion: `["ab   cd"]`
@@ -639,11 +651,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"X"` ; `"abX"` ; `"aXb"` ; `"abX"` ; `"X e"` ; `"abZcd"` (all blanks changed)
 - Reproduced: 3/3
 - Notes: govi acts like `ce` (through the next word) on a 1-char word or a last char, and changes the whole blank run.
+- Fixed (2026-12-07): operator w/W targets for `c` follow nvi's fword (vi/v_word.c) through opWordForward in engine/viword.go, instead of turning cw into ce: the last word of the count stops at the end of that word, and cw on a blank changes only that blank. All repros match nvi, as do c2w, c3w, cW, c2W, line ends, trailing blanks and `.` repeats. Also fixes D001's `wcwX` case. Tests: engine/opword_test.go TestChangeWordNvi, TestChangeWordRegister.
 - Found by: normedit "cw -- on one-letter word, last letter of word, or on blanks govi changes too much"; motion "cw / cW on whitespace"
 
 <a id="D003"></a>
 
-### D003 -- dw / cw / yw on an empty line
+### D003 -- dw / cw / yw on an empty line [FIXED]
 - Kind: behavioral
 - Operation(s): `dw` `cw` `yw` from an empty line
 - Fixture: `["", "c d", "e"]` (cursor on line 0) ; `["", "c d"]` ; `["a", "", "c d"]` ; `["a", "", "c"]` ; motion: `["abc", "", "def"]`, f1
@@ -653,6 +666,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: nvi treats the empty line as a word: the operator covers the line break and ends at the start of the next word, so `dw` removes the empty line, `cw` joins the typed text to the next line, and `yw` yanks the break. Exception: when the next line is the last line of the file, nvi's range runs to the end of that line (`["a","","c d"]` `"jdw"` -> `["a",""]`; `"jcwX"` -> `"X"`). govi: `dw` does nothing; `cw` also deletes the next line's first word. Resolved conflict (recheck 3/3, burst and separate keys alike): motion's `["abc","","def"]` `"jcwZ"` matched because the next word is on the last line, the one case where both editors give `"Z"`. With the next line not last (`["","c d","e"]`, `["a","","c d","e"]`), `cw` diverges. `dw` diverges even when the next line is last. f1 `"6j..."` lands on the whitespace-only line `"   "`, not an empty line.
 - nvi-bug review (nb1): **likely nvi bug (the register contents and the last-line case; not the removal of the empty line itself)**, confidence high. nvi bug (also in 1.81.6): the exclusive end at col 0 becomes cno (size_t)-1. cut() then yanks the whole next line (`"dwP"` doubles it), and del() deletes the whole last line when the empty line is next-to-last (`["abc","","def"] "jdw"` / `"jcwZ"` lose "def"; govi shares the cw case). Match only the intended effect: remove the line break. Recommendation: needs a decision. govi should match nvi's intended effect (dw on an empty line removes the line break, and the register holds just the line break), but it should NOT copy the whole-next-line register or the last-line deletion. Note that govi already has the last-line loss on the cw path: `["abc","","def"]` `"jcwZ<Esc>"` gives `["abc","Z"]` in govi too (`":%p"` confirms). That is the CONFLICT "jcwZ matched". It is data loss in govi and should be fixed, not kept.
+- Fixed (2026-12-07): from an empty or all-blank line, dw / cw / yw (and W) run nvi's fword (opWordForward): the motion skips the line break, further empty lines and leading blanks and ends just before the next word, so dw removes the line break and cw joins the text to the next line. The nvi bugs are not copied: the register holds just the line break (not the whole next line), and when the next line is the last it is kept (`["a","","c d"]` `jdw` gives ["a","c d"]; nvi ["a",""]). govi's own `["abc","","def"]` `jcwZ` loss of "def" is fixed ("Zdef"). Test: engine/opword_test.go TestWordOpEmptyLine.
 - Found by: normedit "dw/cw/yw -- on an EMPTY line"; motion "dw/cw on an empty line"
 
 <a id="D004"></a>
@@ -754,7 +768,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D011"></a>
 
-### D011 -- . does not remember a new count for later dots
+### D011 -- . does not remember a new count for later dots [FIXED]
 - Kind: behavioral
 - Operation(s): `.` with a count
 - Fixture: `["a1 b2 c3 d4 e5 f6 g7 h8 i9 j0 k1 l2 m3 n4 o5 p6"]` ; `["1".."9"]`, one number per line
@@ -763,11 +777,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `" c3 d4 ..."` ; `"f6 g7 ..."` ; leaves `"8"` (the second dot repeats with count 1)
 - Reproduced: 3/3
 - Notes: explicit counts on every dot (`"3dw.."`, `"2dw3.2."`) match.
+- Fixed (2026-12-07): a count on `.` replaces the dot command's count and is kept for later dots (dotWithCount in engine/vi.go rewrites the recorded keys and stores them; nvi vi/vi.c v_cmd `dp->count = vp->count`). The counted-insert dots `3ix<Esc>2..` and `ix<Esc>3..` now match too. Test: TestDotNewCountIsKept (engine/dotrepeat_test.go).
 - Found by: normedit ". -- a new count is not remembered for later dots"
 
 <a id="D012"></a>
 
-### D012 -- . with a count multiplies the original motion count instead of replacing it
+### D012 -- . with a count multiplies the original motion count instead of replacing it [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after `d2j`, `d2w`, `c2w`, `>2j`, etc.
 - Fixture: `numbered 100`; `["alpha beta gamma delta", "three four five six", ...]`
@@ -776,11 +791,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the counts multiply. `"d2j3."` leaves top `"line 11"`. `"d2w1."` leaves `""`. `"c2wX<Esc>."` -> `"X"`; even with no count on the `.` it over-deletes. `">2j2."` shifts two extra lines.
 - Reproduced: 3/3
 - Notes: `"2dd3."`, `"d2j."`, and `"2d2j."` match.
+- Fixed (2026-12-07): a count on `.` sets the motion count to 1 (nvi `DOTMOTION->count = 1`), so `d2j3.` is `3dj`. `D` repeats as `d$` (nvi v_alias), so `D3.` is `3d$`. `c2wX<Esc>.` without a count already matched. Test: TestDotCountReplacesMotionCount.
 - Found by: normmisc ". (repeat) with a count after a command that already had a motion count"
 
 <a id="D013"></a>
 
-### D013 -- . after a yank, or after U
+### D013 -- . after a yank, or after U [FIXED]
 - Kind: behavioral
 - Operation(s): `.` following `yy`, `yw`, or `U`
 - Fixture: `ab`
@@ -789,11 +805,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"xyy."` -> `"c def"` ; `"xxU."` -> `"abc def"`
 - Reproduced: 3/3
 - Notes: normedit gave outputs only for the first two keys. All five differed.
+- Fixed (2026-12-07): `y`/`Y` set dot (V_DOT) without changing the undo direction, and `U` no longer makes `.` repeat an undo, so `xxU.` repeats `x`. The outputs in this entry are right and its "Found by" title is inverted. Test: TestDotYankAndLineUndo.
 - Found by: normedit ". after yank / after U -- govi treats them as repeatable"
 
 <a id="D014"></a>
 
-### D014 -- . after !! or !motion
+### D014 -- . after !! or !motion [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after `!`
 - Fixture: `["a b","c d"]`
@@ -801,6 +818,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: line 1 is also uppercased (`"C D"`).
 - govi: line 1 is unchanged (`"c d"`).
 - Reproduced: 3/3
+- Fixed (2026-12-07): the vi `!` operator sets dot when its filter runs, and `.` re-runs the last bang command over the new lines without prompting or echoing it (nvi v_filter VC_ISDOT). Test: TestDotRepeatsFilter. Left: `!n` / `!N` should also run the last bang command without a prompt ("Historical vi ran the last bang command if N or n was used"); govi prompts. `!!<Esc>` sets dot in nvi (from the source; not seen to differ in a simple case).
 - Found by: normedit ". after !! (and !motion)"
 
 <a id="D015"></a>
@@ -909,7 +927,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D023"></a>
 
-### D023 -- r<CR> with autoindent
+### D023 -- r<CR> with autoindent [FIXED]
 - Kind: behavioral
 - Operation(s): `r<CR>` with `ai` set
 - Fixture: `["  abc def"]` ; `F`
@@ -917,6 +935,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the new line keeps the indent: `"  ef"`, cursor (1,1); `"\tndented line"`, cursor (2,7).
 - govi: no indent: `"ef"`, cursor (1,0); `"ndented line"`, cursor (2,0).
 - Reproduced: 3/3
+- Fixed (2026-12-07): r<CR> with ai drops the leading blanks of the rest of the line, indents it like the first part, and puts the cursor on the last indent character (nvi v_replace). Test: engine/autoindent_test.go TestAutoindentReplaceCR.
 - Found by: normedit "r<CR> with autoindent; r with ^V"; insmap "r<CR> with autoindent"
 
 <a id="D024"></a>
@@ -1169,7 +1188,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D042"></a>
 
-### D042 -- <BS>/^H erases text from before the insert started, and joins lines at col 0
+### D042 -- <BS>/^H erases text from before the insert started, and joins lines at col 0 [FIXED]
 - Kind: behavioral
 - Operation(s): `<BS>` `^H` in insert mode
 - Fixture: `F`
@@ -1178,6 +1197,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: erases the existing text: `"alpha beta gamx"`, cursor (0,14); `"alphybeta gamma"`. At col 0 it deletes the newline: `"alpha beta gammy\tindented line"` / `"alpha beta gammy"`.
 - Reproduced: 3/3
 - Notes: also seen with `^H` after `"Ax"` x3, with dot repeat (`"A\x08\x08q<Esc>j."`), and on wide lines (100 x's, `"A abc ^H^H^H^H"` at col 79).
+- Fixed (2026-12-07): erase keys stop at the insert start on the first line (nvi tp->offset; 0 on o/O/cc/S lines, whose autoindent can be erased) and ring the bell there (a message with `verbose`, silent during `.`); <BS> at column 0 of a line typed in this insert rejoins it, restoring the line as it was when <CR> was typed (txt_backup). Not copied (nvi bug): with `wraplen=10` on `["x tail"]`, `i aaa bbb ccc^U^U^Uz` loses "x tail" in nvi; govi gives `"zx tail"`. Left: with `verbose`, at the start of the first line nvi shows two messages for ^W and ^U, govi one. Tests: engine/inserase_test.go TestInsertEraseStopsAtInsertStart, TestInsertEraseVerbose, TestInsertEraseAfterArrow, TestInsertEraseUndo.
 - Found by: insmap "<BS>/^H -- erases text before the insert start (and joins lines at col 0)"
 
 <a id="D043"></a>
@@ -1190,6 +1210,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: repeats the text as it stands after editing: `"yyyalpha beta gamma"` ; `"abababalpha..."` ; `"yalpha beta gamma"` ; `"xxxypha beta gamma"` ; `"alpha beta gammafoo xfoo xfoo x"` ; `"alpha beta gammax"`
 - govi: `"yxyxyalpha beta gamma"` ; `"ababcabcalpha"` ; `"yyyalpha beta gamma"` ; `"xxyxylpha beta gamma"` ; `"alpha beta gammafoo xfoo barxfoo barx"` ; `"alpha beta gammaxfooxfoox"`
 - Reproduced: 3/3
+- Note (2026-12-07, D042 fix): `3A<BS><BS>x` now gives `gammaxxx` (was `gamxxx`, which destroyed existing text); nvi `gammax`. The replay-of-keys difference stands.
 - Found by: insmap "<BS> with a count -- 3ix<BS>y" and "^W / ^U / <BS> with a count"
 
 <a id="D044"></a>
@@ -1207,7 +1228,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D045"></a>
 
-### D045 -- autoindent: indent left on an autoindented line that stays empty
+### D045 -- autoindent: indent left on an autoindented line that stays empty [FIXED]
 - Kind: behavioral
 - Operation(s): `<CR>`, `o`, `O`, `S`, `cc`, `R<CR>` with `ai`
 - Fixture: `F`
@@ -1216,11 +1237,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the line keeps `"\t"`, cursor (0,7) instead of (0,0). `S`/`cc` leave `"\t"`. `"jR\r\x1b"` -> new line `"\t\tindented line"`, cursor (2,7) instead of (2,0).
 - Reproduced: 3/3
 - Notes: nvi `txt_ai_resolve`.
+- Fixed (2026-12-07): <Esc> (and leaving the line with an arrow key) runs nvi's txt_ai_resolve on every line of the insertion: a line holding only its autoindent is emptied, and other autoindented lines get the fewest leading tabs and spaces. The <CR> indent is taken from the text before the cursor. Tests: engine/autoindent_test.go TestAutoindentEmptyLineResolved; TestViInsertCtrlD updated to nvi's tab-resolved results.
 - Found by: insmap "autoindent -- whitespace left on an autoindented line that is left empty"
 
 <a id="D046"></a>
 
-### D046 -- <CR> inside a run of blanks with autoindent
+### D046 -- <CR> inside a run of blanks with autoindent [FIXED]
 - Kind: behavioral
 - Operation(s): `<CR>` with `ai`
 - Fixture: `["\tfoo  bar"]`
@@ -1228,11 +1250,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: second line `"\txbar"` (the blanks after the split are dropped)
 - govi: `"\tx bar"`
 - Reproduced: 3/3
+- Fixed (2026-12-07): <CR> drops the blanks after the split with ai, and always in R mode (nvi v_txt.c K_CR). Test: engine/autoindent_test.go TestAutoindentCRBlanks. Not copied (nvi bug): nvi's R<CR> on an indented line loses as many following characters as the new line has autoindent (txt_Rresolve counts the ai characters as input; `jwR<CR>` gives `"\tndented line"`).
 - Found by: insmap "<CR> in the middle of whitespace with autoindent"
 
 <a id="D047"></a>
 
-### D047 -- ^W / ^U at the start of an inserted line do not erase back across the line break
+### D047 -- ^W / ^U at the start of an inserted line do not erase back across the line break [FIXED]
 - Kind: behavioral
 - Operation(s): `^W` `^U` in insert mode
 - Fixture: `F`
@@ -1240,11 +1263,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: at col 0 of an inserted line, `^W`/`^U` join back to the previous line and keep erasing inserted text, but never past the insert start: `"Afoo CR ^W x"` -> `"alpha beta gammax"`, cursor (0,16). With `ai`, the autoindent counts as inserted text; `"jA CR foo ^U x"` keeps the indent (`"\tx"`, cursor (2,8)).
 - govi: stops at col 0 of the new line: `"alpha beta gammafoo"` / `"x"`, cursor (1,0). The ai case gives `"x"`, cursor (2,0).
 - Reproduced: 3/3
+- Fixed (2026-12-07): ^W/^U at column 0 of a typed line back up onto the previous line and keep erasing, never past the insert start; with autoindent the first ^U/^W stops at the indent and the next takes it. Arrow keys ([D223](#D223)) re-anchor the insert, so there is no backing up across them. Test: engine/inserase_test.go TestInsertEraseAcrossTypedLines.
 - Found by: insmap "^W / ^U at the start of an inserted line (erasing across lines)"
 
 <a id="D048"></a>
 
-### D048 -- R mode: ^W, ^U, and <BS> over a typed <CR> do not restore
+### D048 -- R mode: ^W, ^U, and <BS> over a typed <CR> do not restore [FIXED]
 - Kind: behavioral
 - Operation(s): `R` with `^W`, `^U`, `<BS>`
 - Fixture: `F`
@@ -1253,6 +1277,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: deletes instead of restoring: `"ab  beta gamma"` ; `" beta gamma"` ; `"ha beta gamma"` ; `"alpha x gamma"`. BS does not rejoin (line 1 `"xy"`, line 2 `"zha beta gamma"`).
 - Reproduced: 3/3
 - Notes: plain `R` + BS (restoring) matches.
+- Fixed (2026-12-07): in R mode <BS>, ^W and ^U restore the overtyped characters (text typed past the original end is deleted), and <BS>/^W/^U over a typed <CR> rejoin the line. Left (display only): nvi shows erased characters until <Esc>; govi removes them at once. Test: engine/inserase_test.go TestReplaceEraseRestores.
 - Found by: insmap "R (replace) -- ^W, ^U, <BS> over <CR>"
 
 <a id="D049"></a>
@@ -1298,7 +1323,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D052"></a>
 
-### D052 -- ^T with expandtab and autoindent drops the inherited indent
+### D052 -- ^T with expandtab and autoindent drops the inherited indent [NOT REPRODUCED]
 - Kind: behavioral
 - Operation(s): `^T` `^D` with `et` `ai`
 - Fixture: `["\t\tfoo","    bar","\t  baz","x"]`
@@ -1307,6 +1332,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"    x"` (4 cols) ; `"    ^Dx"` (^D inserted literally)
 - Reproduced: 3/3
 - Notes: `^T`/`^D` without `et` match.
+- Not reproduced (2026-12-07): neither nvi nor govi has an et/expandtab option; both report "set: no et option" and still set ai, and the keys now give identical results. The original govi result came from `:set` stopping at the error (fixed with D145, see [D137](#D137)). The ^T-then-<Esc> case that left `"\t\t    "` was [D045](#D045) and is fixed with it. A related open case is [D263](#D263).
 - Found by: insmap "^T with expandtab + autoindent"
 
 <a id="D053"></a>
@@ -1398,7 +1424,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D059"></a>
 
-### D059 -- { } treat whitespace-only lines as paragraph boundaries in nvi
+### D059 -- { } treat whitespace-only lines as paragraph boundaries in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): `{` `}` `d}`
 - Fixture: `["a b","c d","   ","e f","g h"]`
@@ -1407,6 +1433,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `}` -> (4,2) (end of file). `G{` -> (0,0). `d}` deletes everything, leaving one empty line.
 - Reproduced: 3/3
 - Notes: nvi `v_isempty()` treats whitespace-only lines as blank.
+- Fixed (2026-12-07): `{`/`}` count text/blank transitions as nvi's v_paragraphf/v_paragraphb do, with blank meaning empty or only spaces and tabs (v_isempty); an operator's forward range ends on the line before the boundary. Test: engine/vimotion2_test.go TestParagraphNvi. Left: nvi also stops at a line starting with ^L ([D262](#D262)).
 - Found by: motion "{ } as motion and target -- whitespace-only lines are paragraph boundaries in nvi"
 
 <a id="D060"></a>
@@ -1425,7 +1452,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D061"></a>
 
-### D061 -- } and { at the end of the file, with counts and operators
+### D061 -- } and { at the end of the file, with counts and operators [FIXED]
 - Kind: behavioral
 - Operation(s): `}` `[count]}` `d}`
 - Fixture: `text6` (no blank line) ; `["a b","c d","","e f","g h"]`
@@ -1434,11 +1461,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the last line's last column, (5,2) / (4,2). `"Gd}"` deletes only the characters, leaving an empty line. `"4Gd}"` leaves an extra empty line, cursor (3,0). `"G$d}"` deletes `"h"`, cursor (4,1).
 - Reproduced: 3/3
 - nvi-bug review (nb2): **likely nvi bug (the bare-`}` column and the characterwise-d} residue)**, confidence high. nvi bug for the bare-} column: v_paragraphf uses `len` (zeroed by the failed db_get past EOF) instead of `lastlen`, so } lands on column 0 of the last line although its own comment says historic } went to the end of the last line; the same bug leaves the last line's tail after a characterwise d} (wd} on text6 -> "alpha en"). The Gd}/G$d} parts are deliberate. Recommendation: govi keeps its current behavior for bare `}` at EOF (end of last line, as nvi's own comment intends); for `Gd}`/`4Gd}`/`G$d}` govi should match nvi.
+- Fixed (2026-12-07): at the end of the file an operator from at or before the first non-blank cuts whole lines (`Gd}`, `4Gd}`; d lands on the first non-blank), and `}`/`d}` from the last character of the last line fail (`G$d}` changes nothing, bell). Kept govi (nvi bug, as the fix order says; v_paragraphf uses the zeroed `len` of the line past the end, and its comment says `}` historically went to the end of the last line): bare `}` reaching the end of the file goes to the end of the last line, and a characterwise `d}`/`c}` to the end cuts through it (`wd}` on text6 gives `"alpha "`; nvi `"alpha en"`). Test: engine/vimotion2_test.go TestParagraphNvi.
 - Found by: normmisc "} at end of file"; motion "{ } -- count / end-of-file positioning"
 
 <a id="D062"></a>
 
-### D062 -- d% / y% / c% over several lines: linewise promotion
+### D062 -- d% / y% / c% over several lines: linewise promotion [FIXED]
 - Kind: behavioral
 - Operation(s): `d%` `y%` `c%`
 - Fixture: `["if x","{","  y","}","z"]`
@@ -1447,6 +1475,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: characterwise: `"if x","","z"`. `"2Gy%P"` pastes `{...}` characterwise into one line.
 - Reproduced: 3/3
 - Notes: this family (20 cases) was the only one of 702 `%` cases that differed.
+- Fixed (2026-12-07): `%` is linewise across lines when the earlier end is at or before its line's first nonblank and only blanks follow the later end (vi/v_match.c). `2Gd%` gives "if x","z", and `2Gy%P` pastes three lines. Test: engine/opcol0_test.go TestMatchWholeLines.
 - Found by: motion "d% / y% / c% over several lines (linewise promotion)"
 
 <a id="D063"></a>
@@ -1504,6 +1533,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: (1,0); (1,0)
 - Reproduced: 3/3
 - Notes: `^` itself matches.
+- Note (2026-12-07): the same rule shows in two more places: the cursor at startup on an all-blank first line (`["   ",...]`: nvi (0,2), govi (0,0)), and after `dd`/`dG` or a whole-line `d}` that lands on a line of only blanks (`["a","  ","b"]` `Gdd`: nvi (1,1), govi (1,0)).
 - Found by: motion "first non-blank motions on a whitespace-only line"
 
 <a id="D067"></a>
@@ -1529,11 +1559,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `'` rejects a count, and the following `a` enters append mode: cursor (0,1); ``"maj3`a"`` -> (1,8). There is an initial previous-context mark on line 1, so `"d''"` deletes line 1 and `"Gd''"` deletes all 9 lines. ``` "5G3G$d``" ``` cursor (2,24). `"4j6lmaG6ly'a"` cursor (3,0).
 - govi: accepts the count: (0,0) ; (0,0). `"d''"`/`"Gd''"` do nothing. ``` "5G3Gd``" ``` leaves an extra blank line. ``` "5G3G$d``" ``` cursor (2,0). `"4j6lmaG6ly'a"` cursor (3,2).
 - Reproduced: 3/3
+- Note (2026-12-07, D069 fix): the d`` extra line is fixed. `5G3G$d``` now differs only in the cursor: nvi (2,24) keeps the `$` column, govi (2,0).
 - Found by: motion "' and ` with count, and initial '' mark"
 
 <a id="D069"></a>
 
-### D069 -- d` to a col-0 mark: nvi makes it linewise, govi leaves an empty line
+### D069 -- d` to a col-0 mark: nvi makes it linewise, govi leaves an empty line [FIXED]
 - Kind: behavioral
 - Operation(s): `` d` ``
 - Fixture: `["a b", "  c d", "e f"]` ; normedit's indented fixture
@@ -1542,6 +1573,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `["", "e f"]`
 - Reproduced: 3/3
 - Notes: in nvi, an exclusive motion that ends at col 0 is backed up to the end of the previous line, and if the start is at or before the first nonblank, it becomes linewise. Marks at col > 0 match.
+- Fixed (2026-12-07): the ` motion is a promote motion (vi/v_mark.c bmark): a ` to a column-0 mark is backed up to the end of the previous line and is linewise when the start is at or before the first nonblank (nvi nonblank()). `majjd`a` gives "e f". This also fixes D068's d`` case. Test: engine/opcol0_test.go TestOpMarkColumn0.
 - Found by: normedit "d` mark (exclusive, ends at col 0) -- nvi makes it linewise, govi leaves an empty line"
 
 <a id="D070"></a>
@@ -1654,7 +1686,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D078"></a>
 
-### D078 -- A missing address before or after , and ;
+### D078 -- A missing address before or after , and ; [FIXED]
 - Kind: behavioral
 - Operation(s): address separators `,` `;`
 - Fixture: `f5` / `fq`
@@ -1662,6 +1694,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: a missing address defaults to the current line: `,d` deletes the current line, `,$d` deletes `.` through `$`, `,+1d` deletes `.` and the next line, `2,;p` prints 2, `%;p` prints the last line, `2,4;p` prints only line 4.
 - govi: `,d`, `;d`, and `,+1d` do nothing (no error, no change). `,$d` deletes the whole buffer (from line 1) in vi. `:2,;d` deletes a different range. `,3p` (cursor on line 1) prints nothing in batch. `2,4;p` prints 2..4.
 - Reproduced: 2/2 (vi); batch deterministic
+- Fixed (2026-12-07): the range parser is a port of nvi's ex_range (exParser.parseRange in engine/ex.go): `%`, addresses and `,`/`;` can come in any order; an address missing on either side of a separator is the current line; extra addresses drop off the front; `;` makes the address before it current, for the addresses after it and for the cursor, which moves to that line and column even when the command then fails (nvi sets sp->lno/sp->cno; search addresses now return the match column). Every repro matches nvi in vi, ex and batch. Left: bare `:2;` in vi goes to the first nonblank where nvi stays at column 0 ([D076](#D076)); the combinations in [D079](#D079) are still accepted. Tests: engine/exrange_test.go; conformance TestExBatchBinaryConformance range-* cases.
 - Found by: exedit "addresses -- missing first/second address around , and ;"
 
 <a id="D079"></a>
@@ -2339,7 +2372,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D129"></a>
 
-### D129 -- :r: the no-argument form, :r! without a space, cursor after multi-line :r !cmd, unnamed buffer
+### D129 -- :r: the no-argument form, :r! without a space, cursor after multi-line :r !cmd, unnamed buffer [FIXED]
 - Kind: behavioral
 - Operation(s): `:r[ead]`
 - Fixture: `M`, `B`
@@ -2350,6 +2383,9 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: single-line results and `:r file` agree. The `:r file` message difference is in [D211](#D211).
 - nvi-bug review (nb2): **possibly nvi bug**, confidence low-medium. POSIX puts the cursor on the first line read in visual mode, as nvi does for :r file; nvi's filter read deliberately uses the last line (ex_filter.c:167), so govi's first-line result is the POSIX one. Recommendation: needs a decision; nvi's choice is explicit in the source.
 - Note (2026-12-07): the unnamed-empty-buffer `:r` cursor now matches nvi (D100 fix).
+- Fixed (2026-12-07): `:r!cmd` is the filter form (the parser no longer takes `!` as force for read; nvi syntax "s"); a bare `:r` reads the current file, and an unnamed buffer reads nothing with no error; the cursor goes to the last line read in ex mode, and in vi to the first line read (keeping the column for a file read, the first nonblank for a filter read), or to the address when nothing is read; the `:r !` usage text is nvi's; in ex mode the filter form autoprints. Tests: engine/exrange_test.go TestExReadForms, TestExReadCursor; conformance read-current-file, read-file-cursor.
+- Decided (2026-12-07): follow nvi. After `:r !cmd` in vi the cursor goes to the first nonblank of the last line read (ex_filter.c FILTER_READ), not the first line read as POSIX and `:r file` have it. Test: TestExReadCursor.
+- Left: in batch `-s`, nvi prints the filter's `!` line after `:r !cmd` and govi does not; in vi, after `:r !!` or `:r !echo %` govi leaves the expanded `!cmd` on the status line where nvi's is blank.
 - Found by: exfile "read -- no-arg form, `!` without space, cursor after multi-line :r !cmd, empty buffer"
 
 <a id="D130"></a>
@@ -3483,7 +3519,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D212"></a>
 
-### D212 -- . after an operator with a search motion (d/pat, d?pat, dn, c/pat)
+### D212 -- . after an operator with a search motion (d/pat, d?pat, dn, c/pat) [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after `d/` `d?` `dn` `c/`
 - Fixture: `["aa bb aa bb aa bb aa", "second", "third"]`
@@ -3493,11 +3529,12 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #35 FIXED 2026-06-28 (verified `d/baz`, `y/baz P`, `d/foo` only). The plain `d/`, `y/`, `c/` forms still match.
 - Notes: [D013](#D013) and [D014](#D014) cover `.` after a yank, `U`, and `!`, not after a search motion.
+- Fixed (2026-12-07): an operator with a `/` or `?` motion sets dot when the search completes, and `dn` no longer clears it. `.` searches again with the last RE in the same direction, with no offset and no prompt (nvi v_exaddr VC_ISDOT), so `c/pat` no longer leaves a stray prompt. Test: TestDotRepeatsSearchMotion.
 - Found by: gd1: GOTERM_DIVERGENCES.md #35
 
 <a id="D213"></a>
 
-### D213 -- > and ! with a / ? or { motion that ends at column 0 include the target line
+### D213 -- > and ! with a / ? or { motion that ends at column 0 include the target line [FIXED]
 - Kind: behavioral
 - Operation(s): `>` `!` with `/pat` `?pat` `{`
 - Fixture: `["foo bar foo baz", "hello world", "aaa bbb", "one", "two", "three"]` ; the GOTERM #36 `"One.  Two."` paragraph document
@@ -3507,6 +3544,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #35 FIXED 2026-06-28 (for `d/pat`). `d/aaa`, `y/aaa`, `c/aaa`, `</aaa`, `>}`, and `>j` match.
 - Notes: the same column-0 rule as [D001](#D001) and [D069](#D069). [D007](#D007) is the cursor after a backward `>`, and [D062](#D062) is `d%`.
+- Fixed (2026-12-07): operate does the column-0 back-up and the linewise promotion for every operator before the `!` and `<`/`>` branches, so `>/aaa`, `!/aaa`, `G>?aaa` and `G>{` leave the target line alone. After a shift whose back-up left the cursor's line out of the range, the cursor goes to the first nonblank of the last line shifted (ex/ex_shift.c), so `G>?aaa` ends at (4,8). b/B from column 0 is not backed up for `>` `<` `!`, as in nvi ([D057](#D057) keeps govi's back-up for d c y). Test: engine/opcol0_test.go TestShiftSearchColumn0.
 - Found by: gd1: GOTERM_DIVERGENCES.md #35
 
 <a id="D214"></a>
@@ -4111,6 +4149,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `"abcX"` (the blank before the cursor goes too).
 - govi: `"abc X"`.
 - Reproduced: goterm probe (counts fix agent), present before and after the fixes
+- Note (2026-12-07): the fix agents for D002 and D059 saw a related nvi quirk: a change that spans lines and ends on a line's last character puts the text one column early and leaves a blank at the end (`["ab","cd ef"]` `lc3wX` gives `"X "`; `w2CX` gives `"abcX "`), and `lc}X<Esc>` on `["a b","c d","","e f","g h"]` gives `"X"` in nvi and `"aX"` in govi while `ld}` matches. The D002 agent judged it an nvi bug (also seen with `ce` and `2C`); not nvi-bug reviewed.
+- Note (2026-12-07, D001 fix): the multi-line change quirk above is an nvi bug: v_change sets the cursor column to the line length to append, but the delete repaints and vs_line clamps the column to length - 1 ("the cursor position may have fallen off"), so the text goes in one column early. govi gives the intended result (`w2CZ` gives "abc Z").
 - Found by: counts fix agent
 
 <a id="D254"></a>
@@ -4155,6 +4195,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi (with the [D004](#D004)/[D065](#D065) fix, before this one): `.` replays recorded keys, so after the failed `C` the inserted text `xx` ran as commands (two `x` deletes) and replaced the dot command. HEAD did not show this only because `5C` used to clamp.
 - Reproduced: engine test (found by TestInsertRepeatMatchesRuneByRune while merging)
 - Fixed (2026-12-07): `repeatDot` stops when the replayed command is over before its last key (engine/vi.go). Test: TestDotStopsWhenReplayFails.
+- Note (2026-12-07, D011 fix): nvi stores the new count before the command runs, so after a failed `5.` the next `.` is also a `5.` (it fails again in nvi). TestDotStopsWhenReplayFails now expects that, then checks that `1.` works.
 - Found by: merge of the fix agents' work
 
 <a id="D258"></a>
@@ -4194,6 +4235,128 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs it on the empty buffer and reports an error.
 - Reproduced: D174 fix agent
 - Found by: D174 fix agent
+
+<a id="D261"></a>
+
+### D261 -- w never stops on an empty line in nvi
+- Kind: behavioral
+- Operation(s): `w`, `W` (as a cursor motion)
+- Fixture: `["abc","","x"]`
+- Keys: `"w"`
+- nvi: (2,0): the motion skips the empty line (vi/v_word.c says this is deliberate).
+- govi: (1,0).
+- Reproduced: D002/D003 fix agent (goterm)
+- Notes: operator targets from an empty line already follow nvi since the D003 fix.
+- Found by: D002/D003 fix agent
+
+<a id="D262"></a>
+
+### D262 -- { } also stop at a line starting with ^L in nvi
+- Kind: behavioral
+- Operation(s): `{`, `}` and operators with them
+- Fixture: `["a","\fb","c","d"]`
+- Keys: `"}"` ; `"d}"`
+- nvi: `}` goes to line 1 (0-based); `d}` deletes only `"a"`. The form feed test is built in, not part of the `paragraphs` option.
+- govi: `}` goes to line 3; `d}` deletes everything.
+- Reproduced: D059/D061 fix agent (goterm)
+- Found by: D059/D061 fix agent
+
+<a id="D263"></a>
+
+### D263 -- ^T then ^D at the end of a line that is not indented
+- Kind: behavioral
+- Operation(s): insert-mode `^T`, `^D` with autoindent
+- Fixture: `["foo"]`
+- Keys: `":set ai sw=4\rA\x14\x04x\x1b"`
+- nvi: `"foox"` (^D takes back what ^T added).
+- govi: `"foo ^Dx"` (the ^D is inserted literally): govi counts autoindent only from column 0, while nvi's txt_dent and K_CNTRLD count it from where the insert started.
+- Reproduced: autoindent fix agent (goterm)
+- Found by: autoindent fix agent (D052 re-check)
+
+<a id="D264"></a>
+
+### D264 -- cw in an empty buffer
+- Kind: behavioral
+- Operation(s): `cw`
+- Fixture: an empty file
+- Keys: `"cwX\x1b"`
+- nvi: inserts nothing.
+- govi: inserts `"X"`.
+- Reproduced: D002/D003 fix agent (unchanged by that fix)
+- Found by: D002/D003 fix agent
+
+<a id="D265"></a>
+
+### D265 -- Tab after an address on the colon line panics govi [FIXED]
+- Kind: behavioral (crash)
+- Operation(s): colon-line file name completion (`filec`, Tab by default)
+- Fixture: any
+- Keys: `":$r f\t"` (also `.`, a mark or a search address before `:w`, `:r`, `:e` and the other file commands)
+- nvi: completes the file name.
+- govi: **panics** (nil pointer dereference): colonExpectsPathArg in engine/filecomplete.go parsed the address with a parser that had no editor attached.
+- Reproduced: engine test (found by the D078 fix agent)
+- Fixed (2026-12-07): the completion check skips the addresses by their syntax only, so nothing is evaluated (a search address no longer sets the last search pattern on Tab either). Test: TestColonFileCompleteAfterAddress (engine/filecomplete_test.go).
+- Found by: D078/D129 fix agent
+
+<a id="D266"></a>
+
+### D266 -- . after u and another command undoes again
+- Kind: behavioral
+- Operation(s): `.` after `u`
+- Fixture: `["abc def","ghi jkl"]`
+- Keys: `"xuj."` ; `"xu0."`
+- nvi: `.` repeats the `x` (any command after `u` ends the undo direction; vi/vi.c v_cmd u_ccnt != ccnt): line 2 `"hi jkl"` / line 1 `"bc def"`.
+- govi: undoes again (nothing changes).
+- Reproduced: dot fix agent (goterm)
+- Found by: dot fix agent
+
+<a id="D267"></a>
+
+### D267 -- A register given to . is ignored
+- Kind: behavioral
+- Operation(s): `"x.`
+- Fixture: `["alpha beta gamma delta"]`
+- Keys: `"\"adw\"b.\"bP"`
+- nvi: the dot uses buffer b (dp->buffer), so `"b` holds `"beta "` and the line is `"beta gamma delta"`.
+- govi: the dot reuses buffer a: `"gamma delta"`.
+- Reproduced: dot fix agent (goterm)
+- Found by: dot fix agent
+
+<a id="D268"></a>
+
+### D268 -- d/re/+0 with the match on the cursor's own line does nothing
+- Kind: behavioral
+- Operation(s): `d/re/+0` (linewise search offset)
+- Fixture: `["aa bb aa bb aa bb aa","second","third"]`
+- Keys: `"d/bb/+0\r"`
+- nvi: deletes the line.
+- govi: nothing happens (probably the "wrapped to the original position" check firing on a linewise offset target).
+- Reproduced: dot fix agent (goterm)
+- Found by: dot fix agent
+
+<a id="D269"></a>
+
+### D269 -- 3d$ from an empty line
+- Kind: behavioral
+- Operation(s): `[count]d$`, `[count]D`
+- Fixture: `["", "a", "b", "c"]`
+- Keys: `"3d$"`
+- nvi: deletes the three lines from the empty one on.
+- govi: deletes the next two and leaves the empty line. Also affects `D3.` from column 0 of an emptied line.
+- Reproduced: dot fix agent (goterm)
+- Found by: dot fix agent
+
+<a id="D270"></a>
+
+### D270 -- An operator with ` to a mark at the cursor
+- Kind: behavioral
+- Operation(s): `` >`a ``, `` d`a `` with the mark under the cursor
+- Fixture: `["a b","  c d","e f"]`
+- Keys: `` "jjma>`a" ``
+- nvi: the command fails (v_nomove) and the text is unchanged.
+- govi: shifts the line.
+- Reproduced: exclusive-motion fix agent (goterm)
+- Found by: D001/D069/D213/D062 fix agent
 
 ## Excluded / not counted
 
