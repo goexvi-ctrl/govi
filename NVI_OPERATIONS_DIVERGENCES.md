@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 307 (D001-D307). D258-D307 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 315 (D001-D315). D258-D315 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -366,22 +366,22 @@ Notes on the reading:
 168. [D199](#D199) -- Missing "No command to repeat", "No following lines to join" and # messages -- silent failures
 169. [D194](#D194) -- Refusing a modified buffer: message text -- "No write since last change" where nvi says "File modified since last complete write; ..."
 170. [FIXED] [D198](#D198) -- No-match, no-previous-pattern and RE error texts -- wording
-171. [D036](#D036) + [D133](#D133) -- z or Z followed by an unknown key (incl. ZQ): a bell instead of the usage message -- wording
+171. [FIXED] [D036](#D036) + [D133](#D133) -- z or Z followed by an unknown key (incl. ZQ): a bell instead of the usage message -- wording
 172. [D203](#D203) -- "X isn't a vi command" is missing for some unbound keys -- gf gt gT ^O ^X ^K ^@ ^_ ^?. Excluded: the bell-versus-message policy at boundaries ([KEEP - ASK FIRST]); counted k / - at the start of the file now ring anyway (D065 fix)
 173. [D201](#D201) -- "Search wrapped" shown on dn / cn / dN, missing on j^A; verbose shows one message of two -- Excluded: the typeahead rule ([KEEP]); `G/x` / `G^A` is an nvi bug (keep govi)
 174. [FIXED] [D204](#D204) -- "Interrupted" on ^C at prompts; ^C at the more-prompt shows the next page -- nvi ends the listing
-175. [D195](#D195) -- OS error messages, incl. a leaked temp-file name -- `:e nonexist`, `:w nodir/x`, `:w /tmp`
+175. [FIXED] [D195](#D195) -- OS error messages, incl. a leaked temp-file name -- `:e nonexist`, `:w nodir/x`, `:w /tmp`
 176. [D211](#D211) -- Miscellaneous file-command messages -- `:r file` prints nothing; `:w>>`, `:vi`
-177. [D205](#D205) -- ! filter messages -- echo of the expanded command; `:0!`
-178. [D206](#D206) -- Tag error messages; taglength in the "tag not found" text -- wording
-179. [D207](#D207) -- ^^ and `:e #` messages -- wording
-180. [D209](#D209) -- :co / :t / :m, :k and usage-string texts -- wording
-181. [D210](#D210) -- `:set` error texts -- wording
-182. [D184](#D184) -- -S (secure) message for `:r !cmd` -- wording
-183. [D249](#D249) -- `:t'a` / `:m'a` with an unset mark: message -- wording
-184. [D251](#D251) -- "Ex command failed: pending commands discarded" is never printed -- the discarding itself matches
-185. [D134](#D134) -- :exusage / :viusage text -- wording and command set
-186. [D135](#D135) -- :help, :version, :preserve, :recover, :resize, :cscope messages -- wording. Excluded: :open :perl :perldo :tcl :script ([OUT OF SCOPE] as commands)
+177. [FIXED] [D205](#D205) -- ! filter messages -- echo of the expanded command; `:0!`
+178. [FIXED] [D206](#D206) -- Tag error messages; taglength in the "tag not found" text -- wording
+179. [FIXED] [D207](#D207) -- ^^ and `:e #` messages -- wording
+180. [FIXED] [D209](#D209) -- :co / :t / :m, :k and usage-string texts -- wording
+181. [FIXED] [D210](#D210) -- `:set` error texts -- wording
+182. [FIXED] [D184](#D184) -- -S (secure) message for `:r !cmd` -- wording
+183. [FIXED] [D249](#D249) -- `:t'a` / `:m'a` with an unset mark: message -- wording
+184. [FIXED] [D251](#D251) -- "Ex command failed: pending commands discarded" is never printed -- the discarding itself matches
+185. [FIXED] [D134](#D134) -- :exusage / :viusage text -- wording and command set
+186. [FIXED (except :pre, :cs find)] [D135](#D135) -- :help, :version, :preserve, :recover, :resize, :cscope messages -- wording. Excluded: :open :perl :perldo :tcl :script ([OUT OF SCOPE] as commands)
 187. [FIXED] [D141](#D141) -- `:set` and `:set all` listings -- `:set` lists cdpath, directory, scroll and shell as changed and so pages; column layout. Excluded: the filec default ([KEEP]); the w300 / modeline / sourceany lines (out of scope)
 188. [FIXED] [D072](#D072) -- Ex print of control characters and tabs -- show ^A / ^I forms and expand tabs by tabstop. Sub-case: nvi omitting "$" under `list` is an nvi bug (keep govi's "$")
 189. [FIXED] [D146](#D146) -- `number` is ignored by ex print commands -- no line numbers on `:p` output
@@ -393,8 +393,8 @@ Notes on the reading:
 195. [FIXED (warning, wait)] [D149](#D149) -- warn: "File modified since last write." before :! -- the entry's own correction says the direction is unclear: recheck first
 196. [D153](#D153) -- tabstop larger than the screen width -- unverified (1/1)
 197. [D208](#D208) -- Display while a command is pending -- visible only mid-command (includes D028's leftover: "Usage: ZZ" is cleared by the next key)
-198. [D112](#D112) -- `:wq !cat` (one word) message and the `:w !cmd` prompt -- leftover of the [FIXED] entry; message / prompt only
-199. [D247](#D247) -- `ex -F` prints a message nvi does not -- Excluded: -l lisp ([OUT OF SCOPE])
+198. [FIXED] [D112](#D112) -- `:wq !cat` (one word) message and the `:w !cmd` prompt -- leftover of the [FIXED] entry; message / prompt only
+199. [NOT REPRODUCED] [D247](#D247) -- `ex -F` prints a message nvi does not -- Excluded: -l lisp ([OUT OF SCOPE])
 
 ### Added after the ranking
 
@@ -451,6 +451,14 @@ numbered list when the list is next renumbered.
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0
 - level 5: [D306](#D306) -- Q then `vi` rings a bell
 - level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs
+- level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses
+- level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file)
+- level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits
+- level 5: [D311](#D311) -- `!!<CR>` then `.`: message text
+- level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified)
+- level 5: [D313](#D313) -- `:pre` on an unchanged buffer
+- level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi)
+- level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -484,7 +492,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D307, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D315, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1205,7 +1213,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D036"></a>
 
-### D036 -- z followed by an unknown character
+### D036 -- z followed by an unknown character [FIXED]
 - Kind: cosmetic
 - Operation(s): `z<x>`
 - Fixture: any
@@ -1213,6 +1221,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: status "Usage: [line]z[window_size][-|.|+|^|<CR>]", no bell.
 - govi: a bell only, no message.
 - Reproduced: 3/3
+- Fixed (2026-12-08): z with an unknown type and Z followed by anything but Z show nvi's usage (`Usage: [line]z[window_size][-|.|+|^|<CR>]`, `Usage: ZZ`) with no bell. Tests: engine/l5msgs_test.go TestZUnknownTypeIsUsage, TestZOtherThanZZIsUsage.
 - Found by: normmisc "z followed by an unknown character"
 
 <a id="D037"></a>
@@ -2290,7 +2299,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D112"></a>
 
-### D112 -- :wq !cmd runs the command and exits [FIXED]
+### D112 -- :wq !cmd runs the command and exits [FIXED] [FIXED]
 - Kind: behavioral
 - Operation(s): `:wq !cmd`
 - Fixture: `M`
@@ -2300,6 +2309,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `:w !cmd` behaves the same in both.
 - Fixed (2026-12-07): only `:write` treats `!` as a pipe (nvi ex_write.c:148); for `:wq`/`:wn`/`:x` the argument is file names, so `!cat > out.txt` is refused and nothing runs. Remaining probe differences (`:wq !cat` one-word, `:w !cmd` prompt) are message/prompt only. Test: engine/writequit_test.go.
+- Fixed (2026-12-08): `:w !cmd` always waits at the continue prompt, even with no output; `:w !` gives write's usage; `:wq !cat` already matched. Tests: engine/l5msgs_test.go TestWriteFilterWaits.
 - Found by: exfile "wq -- `:wq !cmd` runs the command"
 
 <a id="D113"></a>
@@ -2588,7 +2598,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D133"></a>
 
-### D133 -- ZQ
+### D133 -- ZQ [FIXED]
 - Kind: cosmetic
 - Operation(s): `ZQ` (and `Zq`, `Zx`, `Z<Esc>`)
 - Fixture: `M` ; `a.txt` ; normmisc fixture
@@ -2597,11 +2607,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: also stays and changes nothing (buffer and file untouched), but shows no message and rings the bell.
 - Reproduced: 3/3 (recheck: burst and separate keys, modified and unmodified buffer)
 - Notes: resolved conflict. exfile's report that govi "quits without saving" could not be reproduced in any variant; its harness probably sent the quit. `Z<Esc>` and `ZZ` after `x` match.
+- Fixed (2026-12-08): with [D036](#D036): `ZQ`, `Zq`, `Zx` say `Usage: ZZ`, no bell. Tests: engine/l5msgs_test.go TestZOtherThanZZIsUsage.
 - Found by: exfile "misc"; modesearch "Q / ^^ / ^] / ZZ with a count" (Also ZQ, Zx); normmisc Cosmetic ("Z" + unknown key) and Coverage (ZZ: "ZQ etc. cosmetic")
 
 <a id="D134"></a>
 
-### D134 -- :exusage / :viusage text
+### D134 -- :exusage / :viusage text [FIXED]
 - Kind: cosmetic
 - Operation(s): `:exu[sage]` `:viu[sage]`
 - Fixture: `M`
@@ -2610,11 +2621,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: its own wording and left alignment (`"abbreviate:     define an input abbreviation"`, `"Usage: :[range] w[rite][!] [file]"`) and a different command set. `":exusage script"`, `Next`, and `z` -> "The script command is unknown". `":viusage ["` shows the `[[` usage. Bad-argument usage line: "Usage: viusage [key]" vs nvi "Usage: [viu]sage [key]".
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): `:viusage` does not list `^\`, although `^\` works (gd2, GOTERM Undocumented).
+- Fixed (2026-12-08): :exusage and :viusage are ports of nvi's ex_usage / ex_viusage with tables taken from nvi's ex/ex_cmd.c and vi/v_cmd.c (engine/exusage_tables.go); batch output is identical. govi's own `gui` command stays in the list. Tests: engine/l5msgs_test.go TestExusageViusageNvi.
 - Found by: exfile "exusage / viusage -- all text differs"
 
 <a id="D135"></a>
 
-### D135 -- :help, :version, :preserve, :recover, :resize, :open, :perl, :tcl, :cscope, :script: message text [OUT OF SCOPE (:open :perl :perldo :tcl :script)]
+### D135 -- :help, :version, :preserve, :recover, :resize, :open, :perl, :tcl, :cscope, :script: message text [OUT OF SCOPE (:open :perl :perldo :tcl :script)] [FIXED (except :pre, :cs find)]
 - Kind: cosmetic
 - Operation(s): the listed ex commands
 - Fixture: `M`
@@ -2631,6 +2643,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): a cscope query with no result (`:cs find g zzzz`, `:cs find d foo`, `:cs find i stdio`; also a `cscope -b -q` database): nvi `<dir>: "Unable to search database"`, govi "No matches for query" (gd1, GOTERM #48, 3/3; parity, 3/3).
 - **Decided -- out of scope -- do not implement without asking:** The commands themselves are out of scope; matching nvi's messages for them is fine. `:help`, `:version`, `:preserve`, `:recover`, `:resize`, `:cscope` messages were not part of the decision. Decided by: unclear ("per project scope"; `:script` added by an agent). Source: commit b571974; README.md.
+- Fixed (2026-12-08): `Usage: recover[!] file`, `Count may not be zero`, :resize errors only ring the bell unless `verbose` is set, the `:cs add` errors, and nvi's "The CSRG, University of California, Berkeley" in :version; :help, `:pre x` and the :cs messages already matched. Left: [D313](#D313) (`:pre` on an unchanged buffer) and [D314](#D314) (`:cs find` with no match, an nvi bug). Tests: engine/l5msgs_test.go TestRecoverResizeVersionMessages.
 - Found by: exfile "help / version / pre / recover / resize / open / perl / tcl / script -- messages"; modesearch ":preserve / :recover"
 
 ## 7. Options
@@ -3304,7 +3317,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D184"></a>
 
-### D184 -- -S (secure) messages
+### D184 -- -S (secure) messages [FIXED]
 - Kind: cosmetic
 - Operation(s): `-S`
 - Fixture: `a.txt`
@@ -3314,6 +3327,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `:!ls`, `:sh`, and `:w x` match apart from the trailing `.`.
 - Note (2026-12-07, D145 fix): `:stop`, `:suspend` and `^Z` also differ: nvi "The stop command is not supported when the secure edit option is set." (likewise suspend, ^Z); govi "Suspend is not permitted in secure mode". `:script`, `:perl` and `:tcl` give "The X command is unknown" in govi, which does not implement them.
+- Fixed (2026-12-08): the secure-option refusals use nvi's texts: "That form of read/write is not supported when the secure edit option is set", "The stop/suspend/^Z command is not supported when the secure edit option is set". Tests: engine/l5msgs_test.go TestSecureMessages.
 - Found by: modesearch "-S secure messages"
 
 ## 10. Search
@@ -3473,7 +3487,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D195"></a>
 
-### D195 -- OS error messages, including a leaked temp-file name
+### D195 -- OS error messages, including a leaked temp-file name [FIXED]
 - Kind: cosmetic
 - Operation(s): `:e`, `:w`, `:r`, `:so` errors
 - Fixture: `M` ; options `f.txt`
@@ -3481,6 +3495,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "Error: nonexist: No such file or directory" ; "Error: /tmp: Is a directory."
 - govi: bare or odd text: "nonexist" ; "open /private/tmp/.../nope: no such file or directory" ; "open <dir>/.govi-56305109: no such file or directory" (leaks govi's temp-file name) ; "open /.govi-667255668: read-only file system" (for `:w /tmp`, govi tries to create a temp file in `/`).
 - Reproduced: 3/3
+- Fixed (2026-12-08): OS errors read `Error: <name as typed>: <reason>` for write, read, source, edit, split and `:cs add`; govi's temp file name (`.govi-*`) no longer shows. Behavior leftovers are new entries [D308](#D308), [D309](#D309), [D310](#D310). Tests: engine/l5msgs_test.go TestOSErrorsNameTheFile.
 - Found by: exfile "Systematic cosmetic differences"; options Cosmetic (`:w` to a directory)
 
 <a id="D196"></a>
@@ -3609,7 +3624,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D205"></a>
 
-### D205 -- ! filter messages [KEEP (echo of the expanded command)]
+### D205 -- ! filter messages [KEEP (echo of the expanded command)] [FIXED]
 - Kind: cosmetic
 - Operation(s): `!!`, `!`, ex `!`
 - Fixture: normedit fixture ; exedit `f5`
@@ -3618,11 +3633,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: echoes the expanded command on the status row (`"!echo hi"`); "Usage: [range]!command"; "Invalid address".
 - Reproduced: 3/3
 - **Decided (user, 2026-12-08):** keep govi's echo of the expanded command; use nvi's `:0!` message "The ! command doesn't permit an address of 0".
+- Fixed (2026-12-08): `:!` and `:2!` with no command give `Usage: [line [,line]] ! command` (`:0!` already matched); an empty vi `!!<CR>` does nothing. govi's echo of the expanded command is kept (user decision). Tests: engine/l5msgs_test.go TestBangEmptyCommand.
 - Found by: normedit Cosmetic; exedit "! filter -- batch-only/cosmetic"
 
 <a id="D206"></a>
 
-### D206 -- Tag error messages
+### D206 -- Tag error messages [FIXED]
 - Kind: cosmetic
 - Operation(s): `^]` `:ta`
 - Fixture: tags files as in [D124](#D124)
@@ -3633,11 +3649,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Added from the re-check of earlier documents (section 12): with `taglength=3`, `^]` on `func`: nvi "fun: tag not found" (the truncated name), govi shows the full word (corr, NVI_CORRECTNESS_REVIEW #15).
 - Partly fixed (2026-12-07): a failed tag search says "X: search pattern not found". Left: the missing-tags-file text and the overlay.
 - Note (2026-12-07): the `taglength` sub-case now matches nvi (checked by the leftovers fix agent after the ^] keyword change).
+- Fixed (2026-12-08): an unreadable tags file is reported (`Error: tags: <reason>`) after "tag not found", once per file until the option changes or the file reads. A tag address that fails after a file switch is shown before the new file's status line (joined with "; " after ^], an overlay after `:ta`). Tests: engine/l5msgs_test.go TestTagMissingTagsFile, TestTagAddressErrorThenStatus.
 - Found by: normmisc Cosmetic ("^] errors")
 
 <a id="D207"></a>
 
-### D207 -- ^^ and :e # messages
+### D207 -- ^^ and :e # messages [FIXED]
 - Kind: cosmetic
 - Operation(s): `^^`, `:e #`
 - Fixture: any
@@ -3645,6 +3662,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "No previous file to edit" ; "No filename to substitute for #."
 - govi: "No alternate file" ; the same text without the period
 - Reproduced: 3/3
+- Fixed (2026-12-08): ^^ with no alternate file says `No previous file to edit` (`:e #` already matched). Tests: engine/l5msgs_test.go TestCtrlCaretNoAlternate.
 - Found by: normmisc Cosmetic; modesearch "^^ cursor position" (messages)
 
 <a id="D208"></a>
@@ -3663,7 +3681,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D209"></a>
 
-### D209 -- co / t / m, :k, and usage-string texts
+### D209 -- co / t / m, :k, and usage-string texts [FIXED]
 - Kind: cosmetic
 - Operation(s): `:co` `:t` `:m` `:k` `:e` `:vs`
 - Fixture: `fq` ; `M`
@@ -3671,11 +3689,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "Destination line is inside move range" ; "Usage: [line [,line]] co[py] line [flags]" ; "Illegal address: only N lines in the file" ; "Usage: [line] k key." ; "Usage: [Ee][dit][!] [+cmd] [file]."
 - govi: "Destination is inside the source range" ; "Destination address required" ; "Invalid address" ; "Usage: mark <character>" ; "Usage: :e[dit][!] [file]"
 - Reproduced: 3/3
+- Fixed (2026-12-08): `:m` into its own range says `Destination line is inside move range`; the co / t / m / k usage texts already matched. Tests: engine/l5msgs_test.go TestMoveIntoItself.
 - Found by: exedit "co / t / m -- messages only"; normmisc ":k" (Notes); exfile "misc"
 
 <a id="D210"></a>
 
-### D210 -- :set error texts
+### D210 -- :set error texts [FIXED]
 - Kind: cosmetic
 - Operation(s): `:set` errors
 - Fixture: any
@@ -3684,6 +3703,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "set: no nosuch option: ..." ; "set: shiftwidth is not a boolean option" ; "set: autoindent is not a settable-value option" (`nonumber=1`: "no nonumber option") ; "set: tabstop: may not be zero" ; `shiftwidth: illegal value "abc"` ; `:set no` / `:set =` -> "set: : ambiguous".
 - Reproduced: 3/3
 - Note (2026-12-07): the :set error texts are nvi's since the options port (D137 / D139); the trailing "." of nvi's vi-mode messages is not copied.
+- Checked (2026-12-08): the `:set` error texts match apart from the trailing period ([D192](#D192)).
 - Found by: exfile "set error texts -- cosmetic"; options Cosmetic
 
 <a id="D211"></a>
@@ -4274,7 +4294,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D247"></a>
 
-### D247 -- Starting as ex: the -l and -F messages [OUT OF SCOPE (-l lisp)]
+### D247 -- Starting as ex: the -l and -F messages [OUT OF SCOPE (-l lisp)] [NOT REPRODUCED]
 - Kind: cosmetic
 - Operation(s): `ex -l`, `ex -F`
 - Fixture: f.txt
@@ -4285,6 +4305,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: none given (found while checking the docs/parity.md startup flags).
 - Notes: `vi -F` and `vi -l` match. `:set lisp` is [D139](#D139); ex-mode layout ([D176](#D176)) may hide nvi's `-F` text.
 - **Decided -- out of scope -- do not implement without asking:** lisp mode is out of scope; the message text may still be matched. Decided by: unclear. Source: commit b571974.
+- Checked (2026-12-08): not a message difference: nvi prints the same `-F option no longer supported` text, hidden by its ex-mode screen clear ([D176](#D176), now fixed).
 - Found by: parity: docs/parity.md (startup flags)
 
 ### Existing entries amended by this re-check
@@ -4343,7 +4364,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D249"></a>
 
-### D249 -- :t / :m with an unset mark as the destination: message
+### D249 -- :t / :m with an unset mark as the destination: message [FIXED]
 - Kind: cosmetic (message)
 - Operation(s): `:t'a` `:m'a`
 - Fixture: 4 lines
@@ -4351,6 +4372,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "Mark a: not set"
 - govi: "Destination address required"; no data changes in either.
 - Reproduced: 1/1 (batch)
+- Checked (2026-12-08): already fixed with D075 (`Mark a: not set`).
 - Found by: excrash fix agent
 
 <a id="D250"></a>
@@ -4368,7 +4390,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D251"></a>
 
-### D251 -- "Ex command failed: pending commands discarded" is never printed
+### D251 -- "Ex command failed: pending commands discarded" is never printed [FIXED]
 - Kind: cosmetic (message)
 - Operation(s): any ex command that fails with more commands queued (`|`, `:g` body, sourced file)
 - Fixture: 12 lines
@@ -4376,6 +4398,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the error, then "script, 1: Ex command failed: pending commands discarded".
 - govi: only the error. (The discarding itself matches since the [D127](#D127) fix.)
 - Reproduced: 1/1 (batch)
+- Fixed (2026-12-08): a failure with commands still pending adds `Ex command failed: pending commands discarded` (after `|`, in a :g body, in a sourced file, in an ex @ buffer; in batch, Q, -c, EXINIT and :so). In vi it only rings the bell unless `verbose` is set, as in nvi; nvi rings it after the message is dismissed, govi at once ([D315](#D315)). Tests: engine/l5msgs_test.go TestPendingCommandsDiscarded.
 - Found by: excrash fix agent; confirmed while merging
 
 <a id="D252"></a>
@@ -5122,6 +5145,110 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: main session (goterm), 2026-12-08
 - Notes: GoVi.app has no terminal to hand over; this is about the terminal frontend. The leftover of [D149](#D149).
 - Found by: main session, checking the D149 fix
+
+<a id="D308"></a>
+
+### D308 -- `:e` of an unreadable file
+- Kind: behavioral
+- Operation(s): `:e f` where f is not readable
+- Fixture: any
+- Keys: `":e f\r"`
+- nvi: `Error: f: record not found` (a database error) and an empty read-only buffer.
+- govi: refuses: `Error: f: Permission denied`.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: nvi's text looks like a bug; not nvi-bug reviewed.
+- Found by: Level 5 wording fix agent
+
+<a id="D309"></a>
+
+### D309 -- `:w!` into a read-only directory
+- Kind: behavioral
+- Operation(s): `:w!` where the directory is read-only and the file writable
+- Fixture: any
+- Keys: `":w! ro/w.txt\r"`
+- nvi: writes the file in place.
+- govi: fails with Permission denied: its safe write needs a temp file in that directory.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: govi's atomic save was kept on purpose ([D110](#D110)); a fallback to an in-place write would match nvi.
+- Found by: Level 5 wording fix agent
+
+<a id="D310"></a>
+
+### D310 -- Starting on an unreadable file
+- Kind: behavioral
+- Operation(s): `govi f` where f is not readable
+- Fixture: any
+- Keys: start the editor on it
+- nvi: opens the editor and shows the error on the status line.
+- govi: exits with `govi: Error: ...`.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: not nvi-bug reviewed.
+- Found by: Level 5 wording fix agent
+
+<a id="D311"></a>
+
+### D311 -- `!!<CR>` then `.`
+- Kind: cosmetic
+- Operation(s): `.` after an empty `!!`
+- Fixture: any
+- Keys: `"!!\r."`
+- nvi: `No previous command to replace "!"`.
+- govi: `No command to repeat`.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: not nvi-bug reviewed.
+- Found by: Level 5 wording fix agent
+
+<a id="D312"></a>
+
+### D312 -- A ^V-quoted `|` in `:exusage` and `:map` arguments
+- Kind: behavioral
+- Operation(s): `:exusage a^V|b`, `:map a^V|b x|map`
+- Fixture: any
+- Keys: `":exusage a\x16|b\r"`
+- nvi: not checked.
+- govi: splits the command at the quoted `|`.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: unverified against nvi.
+- Found by: Level 5 wording fix agent
+
+<a id="D313"></a>
+
+### D313 -- `:preserve` on an unchanged buffer
+- Kind: cosmetic
+- Operation(s): `:pre` with no changes
+- Fixture: any
+- Keys: `":pre\r"`
+- nvi: writes a snapshot and says `File preserved`.
+- govi: `No changes to preserve`.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: not nvi-bug reviewed.
+- Found by: Level 5 wording fix agent
+
+<a id="D314"></a>
+
+### D314 -- `:cs find` with no match
+- Kind: behavioral
+- Operation(s): `:cs find` that finds nothing
+- Fixture: any
+- Keys: `":cs find s nosuch\r"`
+- nvi: hangs waiting for cscope's output (nvi bug).
+- govi: `No matches for query` (nvi's own text).
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: likely nvi bug: keep govi.
+- Found by: Level 5 wording fix agent
+
+<a id="D315"></a>
+
+### D315 -- Small cscope, recover and bell-timing differences
+- Kind: cosmetic
+- Operation(s): cscope result buffers; `:recover`; the D251 bell
+- Fixture: any
+- Keys: see notes
+- nvi: cscope result buffers are named `./m.c`; `:recover` sets the alternate file name; the pending-commands bell rings after the message is dismissed.
+- govi: an absolute name; no alternate file name; the bell rings at once.
+- Reproduced: Level 5 wording fix agent, 2026-12-08
+- Notes: three small items from the wording agent.
+- Found by: Level 5 wording fix agent
 
 ## Excluded / not counted
 
