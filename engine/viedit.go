@@ -527,10 +527,17 @@ func (e *Engine) joinLines(m *vimode) {
 	}
 	if n > 0 {
 		lastA, lastSep := s.joinRange(s.cursor.Line, n, false)
-		// nvi leaves the cursor just before the last joined line's text -- on
-		// the separator it added, or, when the first part already ended in a
-		// blank (no separator), on that trailing blank.
-		joinCol := lastA + lastSep - 1
+		// nvi (ex/ex_join.c ex_join) leaves the cursor at the last join
+		// point: on the first blank of the separator it added (the first of
+		// the two after '.', '?' or '!'), or, with no separator, on the last
+		// character of the text before the joined line. When the first line
+		// is empty, nvi puts it on the last character of the joined text;
+		// govi keeps column 0 there (the documented "first character of the
+		// joined line"; possible nvi bug, D025).
+		joinCol := lastA - 1
+		if lastSep > 0 {
+			joinCol = lastA
+		}
 		if joinCol < 0 {
 			joinCol = 0
 		}

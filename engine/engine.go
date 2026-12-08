@@ -35,6 +35,16 @@ type Engine struct {
 	screens []*screen
 	cur     int
 
+	// filePos remembers where the cursor was in each file a screen has left,
+	// keyed by the file's name as given (nvi's FREF lno/cno with
+	// FR_CURSORSET, common/exf.c file_end). Editing that file again -- ^^,
+	// :e #, :n, :e! -- returns there (file_cinit).
+	filePos map[string]Pos
+
+	// atBufferRunes is set while an @ buffer's runes are dispatched: its
+	// <newline>s are ^J (nvi v_at.c), not the <Enter> of a map or a paste.
+	atBufferRunes bool
+
 	// bg holds backgrounded screens (nvi's GS hidden queue gp->hq): screens
 	// removed from the display by :bg or a :fg swap, kept editable and
 	// restorable by :fg/:Fg.
@@ -208,6 +218,10 @@ func (e *Engine) switchExf(x *exf) {
 	}
 	s.cursor = Pos{Line: 1, Col: 0}
 	s.top = 1
+	// The initial column is also the sticky column (common/exf.c
+	// file_cinit: sp->rcm = sp->cno).
+	s.desiredCol = 0
+	s.desiredEOL = false
 	s.mode = ModeCommand
 	s.showModeLabel = "Command"
 	s.colon = nil
@@ -239,6 +253,7 @@ func (e *Engine) Open(path string) error {
 	// (common/exf.c file_init: same device and inode -> postinit).
 	if x := e.findExf(e.scr, resolved); x != nil {
 		e.switchExf(x)
+		e.restoreFilePos(e.scr)
 		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
 		return nil
 	}
@@ -270,6 +285,8 @@ func (e *Engine) Open(path string) error {
 	}
 	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars)
 	e.scr.msgKind = MsgInfo
+	// A file edited before returns to where it was left (D041).
+	e.restoreFilePos(e.scr)
 	// Advisory file lock (nvi `lock` option / common/exf.c file_lock): take a
 	// non-blocking exclusive lock for the edit session on a dedicated fd. If
 	// another process holds it, open read-only and warn so the readonly
@@ -670,6 +687,7 @@ func (e *Engine) interrupt() {
 	s := e.scr
 	if s.subConfirm != nil {
 		e.finishSubstConfirm() // an interrupt at the confirm prompt quits (nvi)
+		s.msg, s.msgKind = "Interrupted", MsgError
 	}
 	if s.mode == ModeExColon {
 		s.mode = ModeCommand

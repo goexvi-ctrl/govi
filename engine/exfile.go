@@ -188,24 +188,18 @@ func (e *Engine) exEdit(c *exCmd) error {
 	if e.scr.dirty() && !c.force && !e.exfShared(e.scr) {
 		return fmt.Errorf("No write since last change (use :e! to override)")
 	}
-	// Re-editing the current file (":e!" to discard changes) restores the cursor
-	// to where it was, rather than homing to line 1 (nvi remembers the position
-	// across the reload). Editing a different file starts at the top as usual.
+	// Open returns to the cursor position the file was last left at, as for
+	// any file edited before (common/exf.c file_cinit FR_CURSORSET); that
+	// includes re-editing the current file (":e!" to discard changes).
 	sameFile := e.samePath(path, e.scr.name)
-	reediting := plusCmd == "" && sameFile
-	savedCursor := e.scr.cursor
 	if err := e.Open(path); err != nil {
 		return err
-	}
-	if reediting {
-		e.scr.cursor = savedCursor
-		e.scr.clampCursor()
 	}
 	// A "+cmd" argument runs once the file is loaded (:e +N file, :e +/pat file).
 	// Re-editing the current file centers the result, like any file nvi has
 	// seen before (common/exf.c file_cinit FR_CURSORSET -> SC_SCR_CENTER).
 	place := plusTop
-	if sameFile {
+	if sameFile || e.scr.centerNext {
 		place = plusCenter
 	}
 	return e.runPlusCmd(plusCmd, place)

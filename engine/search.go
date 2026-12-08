@@ -537,9 +537,11 @@ func (e *Engine) repeatSearch(opposite bool) error {
 func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 	s := e.scr
 	op, reg := m.op, m.opReg
-	count := effCount(m.opCount) * effCount(m.count)
+	// A count on the operator ("3dn") is accepted but does nothing: nvi
+	// passes it to the motion (vi/vi.c v_motion), and v_searchn / v_searchN
+	// (vi/v_search.c) search once whatever the count.
 	start := s.cursor
-	target, wrapped, err := e.repeatSearchTarget(opposite, count)
+	target, wrapped, err := e.repeatSearchTarget(opposite, 1)
 	m.op, m.opCount, m.opReg = 0, 0, 0
 	m.count, m.haveCount = 0, false
 	if err != nil {

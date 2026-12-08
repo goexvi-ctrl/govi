@@ -88,16 +88,15 @@ func (e *Engine) wordForwardOnce(p Pos, big bool) Pos {
 			p = np
 		}
 	}
-	// Skip blanks and line boundaries; an empty line is itself a word.
+	// Skip blanks, line boundaries and empty lines: unlike an operator's
+	// target, the w and W commands never stop on an empty line (nvi
+	// vi/v_word.c fword eats them with cs_fblank).
 	for {
 		switch s.classOf(p, big) {
 		case clBlank, clNL:
 			np, ok := s.stepFwd(p)
 			if !ok {
 				return p
-			}
-			if np.Col == 0 && s.lineLen(np.Line) == 0 {
-				return np
 			}
 			p = np
 		default:

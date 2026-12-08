@@ -242,6 +242,8 @@ func (e *Engine) dispatchRune(r rune) {
 	switch {
 	case r == 0x1b:
 		e.dispatchKey(KeyEvent{Key: KeyEscape})
+	case r == '\n' && e.atBufferRunes:
+		e.dispatchKey(KeyEvent{Rune: 'j', Mods: ModCtrl}) // ^J (D039)
 	case r == '\r' || r == '\n':
 		e.dispatchKey(KeyEvent{Key: KeyEnter})
 	case r == 0x08:

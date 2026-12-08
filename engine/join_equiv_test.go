@@ -74,7 +74,12 @@ func (e *Engine) joinLinesPairwise(m *vimode) {
 		}
 		a := cloneR(s.lineRunes(s.cursor.Line))
 		b, sep, skip := joinPairRule(a, s.lineRunes(s.cursor.Line+1), false)
-		joinCol := len(a) + len(sep) - 1
+		// On the first blank of the separator (D025), else on the last
+		// character before the join.
+		joinCol := len(a) - 1
+		if len(sep) > 0 {
+			joinCol = len(a)
+		}
 		if joinCol < 0 {
 			joinCol = 0
 		}

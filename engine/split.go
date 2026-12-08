@@ -453,6 +453,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	// (common/exf.c file_init: same device and inode).
 	if x := e.findExf(s, resolved); x != nil {
 		attachExf(s, x)
+		e.restoreFilePos(s)
 		return
 	}
 	store, fh, err := buffer.NewPagedFile(resolved)
@@ -469,4 +470,5 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	attachExf(s, newExf(store, name))
 	s.file = fh
 	setOpenReadonly(s, resolved, true)
+	e.restoreFilePos(s)
 }

@@ -372,7 +372,21 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		m.zCount2, m.zCount2Set = 0, false
 		m.pending = 'z'
 		return
-	case 'f', 'F', 't', 'T', 'r', 'm', '`', '\'', 'Z', '[', ']', '@', '#':
+	case 'r':
+		// nvi (vi/v_replace.c v_replace) fails before it reads the
+		// replacement character when the line is empty or the count runs
+		// past its end, so the next key is a command of its own.
+		if m.op == 0 {
+			if n := e.scr.lineLen(e.scr.cursor.Line); n == 0 || e.scr.cursor.Col+effCount(m.count) > n {
+				m.count, m.haveCount = 0, false
+				m.reg = 0
+				e.fe.Bell()
+				return
+			}
+		}
+		m.pending = r
+		return
+	case 'f', 'F', 't', 'T', 'm', '`', '\'', 'Z', '[', ']', '@', '#':
 		m.pending = r
 		return
 	}
@@ -793,8 +807,15 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		c = '\n'
 	}
 	if ev.Key == KeyEscape {
+		// <escape> for the character cancels the whole command, count,
+		// buffer and operator with it (nvi vi/vi.c v_cmd KEY -> esc; and
+		// vi/v_replace.c, where r<escape> just returns), so the count does
+		// not carry over to the next command.
 		m.zLine = 0
 		m.zCount2, m.zCount2Set = 0, false
+		m.count, m.haveCount = 0, false
+		m.reg = 0
+		m.op, m.opCount, m.opReg = 0, 0, 0
 		return // cancel
 	}
 	if c == 0 {
@@ -906,13 +927,18 @@ func (e *Engine) execBuffer(name rune) {
 		}
 		rs = append(rs, ln...)
 	}
-	// A linewise buffer ends every line with a <newline>, including the last,
-	// so its replay finishes with an Enter that moves the cursor down a line
+	// A linewise buffer ends every line with a <newline>, including the last
 	// (nvi v_at.c, CB_LMODE). A charwise buffer joins lines without a trailer.
 	if txt.Kind == register.LineWise {
 		rs = append(rs, '\n')
 	}
+	// The <newline>s go in as ^J, not as <carriage-return>: in command mode
+	// ^J is j, which keeps the column, where <CR> is + (nvi v_at.c pushes
+	// '\n'). Insert mode and the colon line take ^J as a line end, too.
+	outer := e.atBufferRunes
+	e.atBufferRunes = true
 	e.replayRunes(rs)
+	e.atBufferRunes = outer
 }
 
 // validBufferName reports whether name is a buffer that @ can execute: the

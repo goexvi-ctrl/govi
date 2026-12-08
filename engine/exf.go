@@ -120,11 +120,56 @@ func (e *Engine) releaseExf(s *screen) {
 	if s.exf == nil {
 		return
 	}
-	if !e.exfShared(s) && s.file != nil {
-		s.file.Close()
-		s.file = nil
+	if !e.exfShared(s) {
+		// nvi file_end saves the cursor only when the last screen leaves
+		// the file (it returns early while ep->refcnt > 1).
+		e.noteFilePos(s)
+		if s.file != nil {
+			s.file.Close()
+			s.file = nil
+		}
 	}
 	detachExf(s)
+}
+
+// noteFilePos records s's cursor as its file's last position (nvi file_end:
+// frp->lno, frp->cno, FR_CURSORSET).
+func (e *Engine) noteFilePos(s *screen) {
+	if s.name == "" || s.tempFile || s.comedit {
+		return
+	}
+	if e.filePos == nil {
+		e.filePos = make(map[string]Pos)
+	}
+	e.filePos[s.name] = s.cursor
+}
+
+// restoreFilePos puts s's cursor back where it was when its file was last
+// left, as nvi's common/exf.c file_cinit does for a file with FR_CURSORSET:
+// the remembered line and column, centered on the screen; a line that no
+// longer exists gives line 1, column 0, and a column past the end of the line
+// gives the first nonblank. It reports whether a position was remembered.
+func (e *Engine) restoreFilePos(s *screen) bool {
+	if s.name == "" || s.tempFile || s.comedit {
+		return false
+	}
+	p, ok := e.filePos[s.name]
+	if !ok {
+		return false
+	}
+	s.centerNext = true
+	if p.Line < 1 || p.Line > s.store.Lines() {
+		s.cursor = Pos{Line: 1, Col: 0}
+		return true
+	}
+	s.cursor = p
+	if p.Col > s.lineLen(p.Line) {
+		s.cursor.Col = s.nviNonblank(p.Line)
+	}
+	s.clampCursor()
+	s.desiredCol = s.displayCursorColOf(s.cursor.Line, s.cursor.Col) // sp->rcm
+	s.desiredEOL = false
+	return true
 }
 
 // linesChanged fixes up the cursor and top line of the other screens showing

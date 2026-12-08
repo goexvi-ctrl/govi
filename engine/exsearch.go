@@ -354,8 +354,11 @@ func (e *Engine) substConfirmKey(ev KeyEvent) {
 	switch {
 	case ev.Key == KeyNone && ev.Rune == 'y' && ev.Mods == 0:
 		e.substConfirmApply()
-	case ev.Key == KeyNone && ev.Rune == 'q' && ev.Mods == 0:
+	case ev.Key == KeyNone && ev.Rune == 'q' && ev.Mods == 0, colonInterrupt(ev):
+		// q, like an interrupt, quits by setting the interrupt flag (nvi
+		// ex/ex_subst.c lquit: G_INTERRUPTED), so vi reports "Interrupted".
 		e.finishSubstConfirm()
+		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
 		return
 	default:
 		sc.prevEnd = sc.m.End
