@@ -115,8 +115,8 @@ func TestColonAddressCurrentLine(t *testing.T) {
 }
 
 // TestStartupCursorFirstNonblank covers D171: a file opens on the first
-// nonblank of line 1, which is also the desired column for j. The
-// tab-indented case is KEEP - ASK FIRST and still opens in column 0.
+// nonblank of line 1, which is also the desired column for j, also when the
+// indent is a tab. Expected results are nvi's.
 func TestStartupCursorFirstNonblank(t *testing.T) {
 	e, _, _ := newTestEngine(t, "  abc def\nxyz\n")
 	curAt(t, e, 1, 2, "startup")
@@ -125,6 +125,9 @@ func TestStartupCursorFirstNonblank(t *testing.T) {
 
 	viCase(t, "startup x", "  abc def\n", "x", "  bc def")
 
-	e, _, _ = newTestEngine(t, "\tabc def\n")
-	curAt(t, e, 1, 0, "tab-indented startup (unchanged, KEEP - ASK FIRST)")
+	e, _, _ = newTestEngine(t, "\tabc def\nxxxxxxxxxxxx\n")
+	curAt(t, e, 1, 1, "tab-indented startup")
+	drive(e, "j")
+	curAt(t, e, 2, 8, "tab-indented startup then j")
+	viCase(t, "tab startup x", "\tabc def\n", "x", "\tbc def")
 }

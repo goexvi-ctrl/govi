@@ -312,18 +312,10 @@ func (e *Engine) Open(path string) error {
 // homeCursor puts the cursor of a freshly loaded file on line 1 at nvi's
 // nonblank() (common/exf.c file_cinit): the first nonblank, or the last blank
 // of an all-blank line. That column is also the desired column for j and k
-// ("The initial column is also the most attractive column"). A line whose
-// indent holds a tab keeps column 0 for now: that case of D171 is marked
-// KEEP - ASK FIRST in NVI_OPERATIONS_DIVERGENCES.md.
+// ("The initial column is also the most attractive column"). This holds for
+// a tab-indented line too (D171, decided 2026-12-07: match nvi).
 func (s *screen) homeCursor() {
 	col := s.nviNonblank(1)
-	line := s.lineView(1)
-	for _, c := range line[:min(col+1, len(line))] {
-		if c == '\t' {
-			col = 0
-			break
-		}
-	}
 	s.cursor = Pos{Line: 1, Col: col}
 	s.desiredCol = s.displayCursorColOf(1, col)
 	s.desiredEOL = false
