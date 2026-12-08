@@ -541,9 +541,12 @@ func (e *Engine) sentenceFwd(count int) (motion, bool) {
 func (e *Engine) sentenceBack(count int) (motion, bool) {
 	s := e.scr
 	start := s.cursor
-	// Historic vi permitted hitting SOF repeatedly.
+	// "Historic vi permitted the user to hit SOF repeatedly" (nvi
+	// v_sentenceb returns success): a bare ( there does nothing, with no
+	// bell. With an operator govi still fails: nvi's operator then works on
+	// an unset range (d( deletes the first character).
 	if start.Line == 1 && start.Col == 0 {
-		return motion{}, false
+		return motion{to: start}, e.vi.op == 0
 	}
 	cs := s.csInit(start.Line, start.Col)
 	cnt := count
@@ -662,6 +665,12 @@ func (s *screen) isSectionStart(lno int64) bool {
 func (e *Engine) sectionFwd(count int) (motion, bool) {
 	s := e.scr
 	lno := s.cursor.Line
+	// From the last line ]] fails (nvi v_sectionf: "reached EOF, check to
+	// see if we started there", v_eof).
+	if lno >= s.lineCount() {
+		e.motionBerr("Already at end-of-file")
+		return motion{}, false
+	}
 	for n := 0; n < count; n++ {
 		lno++
 		for lno < s.lineCount() && !s.isSectionStart(lno) {
@@ -683,6 +692,12 @@ func (e *Engine) sectionFwd(count int) (motion, bool) {
 func (e *Engine) sectionBack(count int) (motion, bool) {
 	s := e.scr
 	lno := s.cursor.Line
+	// "An empty file or starting from line 1 is always illegal" (nvi
+	// v_sectionb, v_sof).
+	if lno <= 1 {
+		e.motionBerr("Already at the beginning of the file")
+		return motion{}, false
+	}
 	for n := 0; n < count; n++ {
 		lno--
 		for lno > 1 && !s.isSectionStart(lno) {

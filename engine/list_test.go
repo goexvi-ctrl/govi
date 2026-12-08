@@ -82,8 +82,9 @@ func TestFormatListLine(t *testing.T) {
 func TestDisplayWidthListMode(t *testing.T) {
 	e, _, _ := newTestEngine(t, "\t\t\tx\n")
 	e.Resize(10, 10)
-	if got := e.scr.displayWidth(1); got != 25 {
-		t.Fatalf("displayWidth without list = %d, want 25", got)
+	// The second tab is cut at the right margin (D217): 8 + 2 + 8 + 1.
+	if got := e.scr.displayWidth(1); got != 19 {
+		t.Fatalf("displayWidth without list = %d, want 19", got)
 	}
 	e.exExecute("set list")
 	if got := e.scr.displayWidth(1); got != 8 { // ^I^I^Ix + $

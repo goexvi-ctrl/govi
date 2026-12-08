@@ -47,12 +47,15 @@ func TestScrollAccountsForWrap(t *testing.T) {
 func TestWrapWithTabs(t *testing.T) {
 	// A tab expands to the tabstop; ensure display width (not rune count) drives
 	// wrapping.
-	e, _, _ := newTestEngine(t, "\t\t\tx\n") // 3 tabs @ ts=8 = 24 cols + 1
+	// On a 10-column screen nvi cuts the second tab at the right margin
+	// and starts the third at column 0 of the next row (D217): 8 + 2 on
+	// the first row, 8 + 1 on the second.
+	e, _, _ := newTestEngine(t, "\t\t\tx\n")
 	e.Resize(10, 10)
-	if got := e.scr.displayWidth(1); got != 25 {
-		t.Fatalf("displayWidth(3 tabs + x) = %d, want 25", got)
+	if got := e.scr.displayWidth(1); got != 19 {
+		t.Fatalf("displayWidth(3 tabs + x) = %d, want 19", got)
 	}
-	if got := e.scr.screenLines(1); got != 3 {
-		t.Fatalf("screenLines = %d, want 3", got)
+	if got := e.scr.screenLines(1); got != 2 {
+		t.Fatalf("screenLines = %d, want 2", got)
 	}
 }

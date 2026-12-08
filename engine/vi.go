@@ -130,12 +130,17 @@ type vimode struct {
 	// map: nvi's vi loop did not log the cursor before it, so its changes
 	// join the map's undo event (beginChange, D283).
 	cmdMapped bool
-	// subst marks the c operator run for s (see logCorrect).
+	// subst marks the c operator run for s (see logCorrect), xchar the d
+	// operator run for x.
 	subst bool
+	xchar bool
 	// cmdBells is the engine's bell count when the current command began,
 	// and atErr records an @ command that failed before running its
 	// buffer: what tells the vi loop a command failed (D254).
-	cmdBells  int
+	cmdBells int
+	// cmdErr marks the current command as failed when it rings no bell
+	// and leaves no error message (z or Z with an unknown key).
+	cmdErr    bool
 	atErr     bool
 	replaying bool
 	changed   bool // current command modified the buffer
@@ -198,6 +203,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 				e.scr.log.Anchor(undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
 			}
 			m.cmdBells = e.bells
+			m.cmdErr = false
 			m.atErr = false
 		}
 		m.rec = append(m.rec, ev)
@@ -253,7 +259,7 @@ func (m *vimode) cmdFailed(e *Engine, ev KeyEvent, start, atName, rChar bool) bo
 		return m.atErr
 	}
 	s := e.scr
-	return e.bells != m.cmdBells || s.msgKind == MsgError && s.msg != "" && s.msg != searchWrappedMsg
+	return m.cmdErr || e.bells != m.cmdBells || s.msgKind == MsgError && s.msg != "" && s.msg != searchWrappedMsg
 }
 
 // finishCommand records the dot command when a buffer-changing command fully
@@ -438,6 +444,14 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		last := s.cursor.Line + int64(total) - 1
 		if last > s.lineCount() {
 			s.msg, s.msgKind = "Movement past the end-of-file", MsgError
+			e.fe.Bell()
+			return
+		}
+		// In an empty file dd, yy, >> and << fail with the bell (nvi's
+		// line motion finds no line 1, "Empty file", M_BERR); cc and !!
+		// still work.
+		if s.store.Lines() == 0 && op != 'c' && op != '!' {
+			e.motionBerr("Empty file")
 			e.fe.Bell()
 			return
 		}
@@ -751,6 +765,12 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		if err := e.doSuspend(false, "^Z"); err != nil {
 			s.msg, s.msgKind = err.Error(), MsgError
 		}
+	default:
+		// ^@ ^I ^K ^O ^Q ^S ^V ^X ^_ are not vi commands (nvi vikeys[]);
+		// nvi says so, with no bell.
+		if !nviCtrlCmd(r) {
+			s.msg, s.msgKind = keyDisplay(r&0x1f)+" isn't a vi command", MsgError
+		}
 	}
 	// Control commands consume any preceding count.
 	m.count = 0
@@ -1028,6 +1048,9 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			return
 		}
 		prev := e.scr.cursor
+		if !strings.ContainsRune("\r\n+^.-", c) {
+			m.cmdErr = true // an unknown z type fails (nvi v_z)
+		}
 		if e.screenPosition(m, c, m.zLine, m.zLine != 0, m.zCount2, m.zCount2Set) {
 			// z is VM_RCM_SETFNB (nvi vi/v_cmd.c): the cursor goes to the
 			// first nonblank of its line, whatever the column was.
@@ -1115,20 +1138,19 @@ func (m *vimode) replaceArg(e *Engine, ev KeyEvent) {
 // (e.g. @:) is not a buffer and is a no-op, matching nvi's empty-buffer error.
 // It reports false when the buffer could not be run.
 func (e *Engine) execBuffer(name rune) bool {
+	// A buffer that cannot run fails with a message and no bell (nvi
+	// v_at.c, M_ERR; D203).
 	if name == '@' || name == '*' {
 		if e.scr.lastAtBuf == 0 {
-			e.fe.Bell()
 			return false
 		}
 		name = e.scr.lastAtBuf
 	}
 	if !validBufferName(name) {
-		e.fe.Bell()
 		return false
 	}
 	txt := e.scr.regs.Get(name)
 	if txt.Empty() {
-		e.fe.Bell()
 		return false
 	}
 	e.scr.lastAtBuf = name
@@ -1287,7 +1309,9 @@ func (m *vimode) editKey(e *Engine, r rune) {
 	case '.':
 		m.repeatDot(e)
 	case 'x':
+		m.xchar = true // nvi v_xchar: "No characters to delete"
 		e.synthOperator(m, 'd', 'l')
+		m.xchar = false
 	case 'X':
 		e.synthOperator(m, 'd', 'h')
 	case 'D':
@@ -1353,9 +1377,9 @@ func (m *vimode) editKey(e *Engine, r rune) {
 	case 'R':
 		e.enterInsert(m, s.cursor, true, 'R')
 	default:
-		// An unbound command key, e.g. ^? (the DEL/delete key). nvi reports this.
+		// An unbound command key, e.g. ^? (the DEL/delete key). nvi reports
+		// this, with no bell (an M_ERR message, vi/vi.c v_cmd).
 		s.msg, s.msgKind = keyDisplay(r)+" isn't a vi command", MsgError
-		e.fe.Bell()
 	}
 }
 

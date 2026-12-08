@@ -44,6 +44,8 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 		s.mode = ModeReplace
 	}
 	s.showModeLabel = insertShowMode(cmd, replace)
+	s.insDirty = s.dirty()
+	s.ghost.clear()
 	s.clampCursor()
 	m.insertEnter = s.cursor // where this insertion began (bounds ^U)
 	// Autoindent-erase (^D) state. A plain insert on an existing line has no
@@ -55,6 +57,9 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 
 func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	defer m.aiTrack(e, e.scr.cursor.Line)
+	if e.scr.ghost.text != nil {
+		defer m.trackChangeGhost(e, ev)
+	}
 	if !m.insReplay {
 		defer m.recordInsKey(ev)
 	}
@@ -555,6 +560,7 @@ func (m *vimode) typeRuns(e *Engine, evs []KeyEvent) {
 	if !m.insReplay {
 		m.insKeys = append(m.insKeys, evs...)
 	}
+	m.trackChangeGhost(e, evs[len(evs)-1])
 }
 
 // insertArrowHoriz and insertArrowVert move the cursor during insert mode when
@@ -598,6 +604,9 @@ func (m *vimode) insertArrowVert(e *Engine, dir int) {
 
 // insertArrowReset re-anchors the insert session after an arrow move.
 func (m *vimode) insertArrowReset(e *Engine, changedLine bool) {
+	// nvi's arrows end the input (<Esc>), which writes the text to the
+	// file, and start a new one.
+	e.scr.insDirty = e.scr.dirty()
 	m.insertEnter = e.scr.cursor
 	m.insBreaks = m.insBreaks[:0] // erasing never backs up across the jump
 	m.insKeys = m.insKeys[:0]     // the count was applied before the move

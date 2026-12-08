@@ -112,14 +112,64 @@ func makeDisplayLine(runes []rune, tabstop int, list bool) DisplayLine {
 // makeDisplayLineP is makeDisplayLine with the noprint option's characters
 // (ps, nil when there are none) shown in their \xNN form.
 func makeDisplayLineP(runes []rune, tabstop int, list bool, ps *PrintSet) DisplayLine {
-	widths := make([]int8, len(runes))
-	col := 0
-	for i, r := range runes {
-		w := runeWidthP(r, col, tabstop, list, ps)
-		widths[i] = int8(w)
-		col += w
-	}
+	return makeDisplayLineF(runes, tabstop, list, ps, rowFold{})
+}
+
+// makeDisplayLineF is makeDisplayLineP for a line folded onto screen rows as
+// f describes (see rowFold); the zero rowFold is one unbroken row.
+func makeDisplayLineF(runes []rune, tabstop int, list bool, ps *PrintSet, f rowFold) DisplayLine {
+	widths := appendFoldWidths(make([]int8, 0, len(runes)), runes, 0, tabstop, list, ps, f)
 	return DisplayLine{Text: runes, Widths: widths, List: list, Print: ps}
+}
+
+// rowFold describes how a line folds onto the rows of a screen, nvi's
+// historic line-folding display (vi/vs_line.c, vi/vs_relative.c vs_columns
+// TAB_RESET): first is the number of text columns on a line's first row (the
+// screen width less the number gutter), rest the number on each later row.
+// The column count starts again at 0 on every row, so tab stops are measured
+// from the start of the row, and a <tab> that reaches the right margin is cut
+// there: the next character starts at column 0 of the next row. Any other
+// character that does not fit goes on with its remaining columns on the next
+// row. The zero rowFold is one unbroken row (the colon line, ex output).
+type rowFold struct{ first, rest int }
+
+func (f rowFold) on() bool { return f.first > 0 && f.rest > 0 }
+
+// foldPos returns the column within its row, and that row's width, at which
+// a character would start after w columns of a line folded by f.
+func foldPos(w int, f rowFold) (col, rowW int) {
+	if !f.on() {
+		return w, 0
+	}
+	if w < f.first {
+		return w, f.first
+	}
+	return (w - f.first) % f.rest, f.rest
+}
+
+// appendFoldWidths appends the display widths of runes to widths, the runes
+// following start columns of the line, as folded by f.
+func appendFoldWidths(widths []int8, runes []rune, start, tabstop int, list bool, ps *PrintSet, f rowFold) []int8 {
+	col, rowW := foldPos(start, f)
+	for _, r := range runes {
+		w := runeWidthP(r, col, tabstop, list, ps)
+		switch {
+		case !f.on():
+			col += w
+		case r == '\t' && !list && col+w >= rowW:
+			// The tab is cut at the right margin (nvi TAB_RESET).
+			w = rowW - col
+			col, rowW = 0, f.rest
+		default:
+			col += w
+			for col >= rowW {
+				col -= rowW
+				rowW = f.rest
+			}
+		}
+		widths = append(widths, int8(w))
+	}
+	return widths
 }
 
 // PrintSet holds the noprint and octal options for the display (nvi

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"govi/engine/buffer"
+	"govi/engine/undo"
 )
 
 // Split-screen support. This mirrors nvi's multi-window subsystem (vi/vs_split.c,
@@ -91,6 +92,12 @@ func (e *Engine) vsSplit(ns *screen, ccl bool) error {
 		ns.roff = s.roff
 		s.rows = half - 1
 		s.roff += disp - half
+		// The old screen keeps the lower part of what it showed: nvi
+		// shifts its map down by the new screen's rows ("shift the map
+		// down to match on-screen text"); the refresh then brings the
+		// cursor back on the screen as for any move (D255).
+		a, _ := s.advanceRows(s.hmap(), disp-half)
+		s.setHmap(a)
 	} else {
 		// Old screen keeps the top (disp-half rows); new takes the bottom.
 		s.rows = (disp - half) - 1
@@ -205,6 +212,7 @@ func (e *Engine) switchScreen() {
 func (e *Engine) setStatusMsg(s *screen) {
 	s.msg = e.screenStatusMsg(s)
 	s.msgKind = MsgInfo
+	s.statusText, s.statusHold, s.statusGen = s.msg, true, s.log.Gen()
 	if s == e.scr {
 		// It is the file status line, which the message area cuts to fit
 		// rather than waiting for a key (msgq_status MSTAT_TRUNCATE).
@@ -250,28 +258,28 @@ func (e *Engine) screenStatusMsg(s *screen) string {
 	if needSep {
 		b.WriteString(": ")
 	}
-	if n := s.lineCount(); n <= 1 && s.lineLen(1) == 0 {
-		b.WriteString("empty file")
-	} else {
-		b.WriteString("line ")
-		b.WriteString(strconv.FormatInt(s.cursor.Line, 10))
-	}
+	// Without MSTAT_SHOWLAST nvi prints "line N" even for an empty file
+	// (D256).
+	b.WriteString("line ")
+	b.WriteString(strconv.FormatInt(max(s.cursor.Line, 1), 10))
 	return nviTruncateStatus([]rune(b.String()), nameEnd, s.cols)
 }
 
 // nviTruncateStatus shortens an over-long status line the way common/msg.c does
 // for a split modeline (MSTAT_TRUNCATE): keep a path tail starting at a '/' that
-// fits cols-3 columns, prefixed with "...".
+// fits cols-3 columns, prefixed with "...".  nvi's lengths count the message's
+// trailing newline, so n is one more than the visible length.
 func nviTruncateStatus(r []rune, nameEnd, cols int) string {
-	if cols <= 0 || len(r) <= cols {
+	n := len(r) + 1
+	if cols <= 0 || n <= cols {
 		return string(r)
 	}
 	s := 0
-	for s < nameEnd && (r[s] != '/' || (len(r)-s) > cols-3) {
+	for s < nameEnd && (r[s] != '/' || (n-s) > cols-3) {
 		s++
 	}
 	if s >= nameEnd {
-		keep := cols - 5
+		keep := cols - 6 // cols-5 bytes, the last being the newline
 		if keep < 0 {
 			keep = 0
 		}
@@ -514,4 +522,70 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	setOpenReadonly(s, resolved, true)
 	e.restoreFilePos(s)
 	e.initPrevContext(s)
+}
+
+// refreshOtherStatus replaces the transient status line of the other screens
+// with their modeline the way nvi's repainting does (D256). nvi repaints
+// another screen once per refresh in which a change touched the lines it
+// shows (vi/vs_refresh.c step 2, vs_change setting VIP_N_REFRESH; a change
+// above the screen only renumbers it, which repaints it with number set).
+// The repaint redraws the modeline over the status line, except the first
+// one after the status was shown (vs_resolve sets VIP_S_MODELINE). So one
+// change through the other screen leaves the status line, a second replaces
+// it.
+//
+// nvi writes text input to the file only at its end (txt_resolve), so an
+// input counts once at <Esc>, whatever was typed, plus once at its start
+// when the command changed lines first (o, O, cc, S); an in-line change
+// (cw, s) changes nothing until the end.
+func (e *Engine) refreshOtherStatus() {
+	cur := e.scr
+	inserting := cur.mode == ModeInsert || cur.mode == ModeReplace
+	ended := false
+	switch {
+	case inserting && e.statusIns:
+		return
+	case inserting:
+		e.statusIns = true
+		if cur.ghost.text != nil {
+			return // an in-line change: nothing written yet
+		}
+	case e.statusIns:
+		e.statusIns, ended = false, true
+	}
+	for _, t := range e.screens {
+		if t == cur || t.statusText == "" {
+			continue
+		}
+		if t.msg != t.statusText {
+			t.statusText = ""
+			continue
+		}
+		gen := t.log.Gen()
+		if gen == t.statusGen && !ended {
+			continue
+		}
+		top, bot := t.top, t.tmap().lno
+		touched := ended && t.exf == cur.exf && cur.cursor.Line >= top && cur.cursor.Line <= bot
+		if changes, ok := t.log.ChangesSince(t.statusGen); !ok {
+			touched = true
+		} else {
+			for _, c := range changes {
+				if c.Line >= top && c.Line <= bot ||
+					c.Line < top && c.Kind != undo.LineChanged && cur.opts.Bool("number") {
+					touched = true
+					break
+				}
+			}
+		}
+		t.statusGen = gen
+		if !touched {
+			continue
+		}
+		if t.statusHold {
+			t.statusHold = false
+		} else {
+			t.msg, t.msgKind, t.statusText = "", MsgNone, ""
+		}
+	}
 }

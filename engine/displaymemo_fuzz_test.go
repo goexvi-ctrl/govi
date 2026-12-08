@@ -72,7 +72,7 @@ func TestDisplayMemoMatchesFresh(t *testing.T) {
 		n := s.store.Lines()
 		for lno := int64(1); lno <= n; lno++ {
 			got := s.displayLine(lno)
-			fresh := makeDisplayLine(cloneRunesEngine(s.lineRunes(lno)), tab, list)
+			fresh := makeDisplayLineF(cloneRunesEngine(s.lineRunes(lno)), tab, list, nil, s.rowFold())
 			if !dlEqual(got, fresh) {
 				t.Fatalf("memo stale after %s at line %d:\n memo  text=%q widths=%v list=%v\n fresh text=%q widths=%v list=%v",
 					stepDesc, lno, string(got.Text), got.Widths, got.List,
@@ -175,7 +175,7 @@ func TestDisplayMemoIncremental(t *testing.T) {
 		list := sc.opts.Bool("list")
 		for lno := int64(1); lno <= sc.store.Lines(); lno++ {
 			got := sc.displayLine(lno)
-			fresh := makeDisplayLine(cloneRunesEngine(sc.lineRunes(lno)), tab, list)
+			fresh := makeDisplayLineF(cloneRunesEngine(sc.lineRunes(lno)), tab, list, nil, sc.rowFold())
 			if !dlEqual(got, fresh) {
 				t.Fatalf("memo stale after %s at line %d:\n memo  %q %v\n fresh %q %v",
 					desc, lno, string(got.Text), got.Widths, string(fresh.Text), fresh.Widths)

@@ -798,7 +798,14 @@ func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 // verbose option is set.
 func (e *Engine) searchWrapOriginErr() {
 	if e.scr.opts.Bool("verbose") {
-		e.scr.msg, e.scr.msgKind = "Search wrapped to original position", MsgError
+		// The search's own "Search wrapped" stays: nvi shows both,
+		// joined on the message line (D201).
+		const msg = "Search wrapped to original position"
+		if e.scr.msg == searchWrappedMsg {
+			e.scr.msg, e.scr.msgKind = searchWrappedMsg+"; "+msg, MsgError
+		} else {
+			e.scr.msg, e.scr.msgKind = msg, MsgError
+		}
 	} else {
 		e.fe.Bell()
 	}

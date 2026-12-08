@@ -201,6 +201,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 			}
 		}
 		e.logCorrect(s.cursor)
+		emptyFile, dirty := s.store.Lines() == 0, s.dirty()
 		e.beginChange()
 		// c never fills the numbered buffers (nvi v_itxt.c v_change).
 		s.regs.StoreCut(reg, txt, false)
@@ -218,6 +219,10 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 		}
 		s.cursor = Pos{Line: l1, Col: len(indent)}
 		m.startInsert(e, s.cursor, false, 'c')
+		if emptyFile {
+			// In an empty file nvi's v_change is an append (v_ia).
+			s.showModeLabel, s.insDirty = "Append", dirty
+		}
 		m.aiCount = len(indent)
 		m.insertEnter.Col = 0 // the kept indent is erasable autoindent (nvi tp->offset 0)
 	case '~':
@@ -261,11 +266,26 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		if !m.subst {
 			e.logCorrect(p1) // nvi v_change, at m_start
 		}
+		// A change within one line keeps showing the changed text, with a
+		// '$' end mark, until it is typed over, and does not mark the file
+		// modified until the input ends (nvi v_change TXT_EMARK; D150).
+		dirty, emptyFile := s.dirty(), s.store.Lines() == 0
+		var ghost []rune
+		if p1.Line == p2.Line {
+			ghost = s.changeGhostText(p1.Line, p1.Col, p2.Col)
+		}
 		e.beginChange()
 		s.regs.StoreCut(reg, txt, false) // c: unnamed only (nvi v_change)
 		e.deleteChars(p1, p2)
 		s.cursor = p1
 		m.startInsert(e, p1, false, 'c')
+		if p1.Line == p2.Line {
+			s.insDirty = dirty
+			m.startChangeGhost(e, p1.Line, p1.Col, ghost)
+		}
+		if emptyFile && !m.subst {
+			s.showModeLabel = "Append" // nvi v_change: v_ia
+		}
 	case '~':
 		e.beginChange()
 		if p1.Line == p2.Line {
@@ -779,7 +799,7 @@ func (e *Engine) synthLineOperator(m *vimode, op rune) {
 	l2 := e.scr.cursor.Line + int64(total) - 1
 	// Y and S are y_ and c_ (nvi vi.c v_alias): a count past the end of the
 	// file fails the _ motion (v_cfirst -> v_down), leaving the buffer alone.
-	if l2 > e.scr.lineCount() {
+	if l2 > e.scr.lineCount() || op == 'y' && e.scr.store.Lines() == 0 {
 		m.consumeReg()
 		e.downErr(e.scr.cursor.Line)
 		e.fe.Bell()

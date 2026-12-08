@@ -44,7 +44,7 @@ func (v view) statusLine() string {
 
 	suffix := ""
 	if o.Bool("showmode") {
-		if v.s.dirty() {
+		if v.s.showDirty() {
 			suffix = "*"
 		}
 		suffix += v.s.showModeLabel

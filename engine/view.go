@@ -164,7 +164,7 @@ func (sv screenView) modeline() string {
 	}
 	suffix := ""
 	if o.Bool("showmode") {
-		if s.dirty() {
+		if s.showDirty() {
 			suffix = "*"
 		}
 		suffix += s.showModeLabel

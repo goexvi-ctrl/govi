@@ -493,6 +493,11 @@ const (
 // startFilter implements the vi ! operator: prompt with "!" on the status line
 // while the filter command is entered (nvi's v_filter / v_tcmd).
 func (e *Engine) startFilter(l1, l2 int64) {
+	// The prompt takes the message row: a "Search wrapped" from the
+	// motion (!/pat) is gone with it, as in nvi (D201).
+	if e.scr.msg == searchWrappedMsg {
+		e.scr.msg, e.scr.msgKind = "", MsgNone
+	}
 	e.scr.mode = ModeExColon
 	e.scr.cmdPrefix = '!'
 	e.scr.colon = nil

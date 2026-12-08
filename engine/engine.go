@@ -93,6 +93,10 @@ type Engine struct {
 	tagWarned  map[string]bool
 	tagWarnOpt string
 
+	// statusIns is set while text input runs, once refreshOtherStatus has
+	// looked at the changes the input command made before it.
+	statusIns bool
+
 	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
 	queuedKeys int        // replay runes (map RHS, @ buffer, paste) not yet dispatched
 	mappedNext bool       // the next queued key comes from a map's RHS (see replay)
@@ -848,6 +852,7 @@ func (e *Engine) Input(ev Event) {
 	if e.scr.msg != before.msg || e.statusMsg != "" {
 		e.viResolve()
 	}
+	e.refreshOtherStatus()
 	e.scr.clampCursor()
 	e.scr.scrollToCursor()
 	e.fe.Render(e.curView(), e.diff(before))

@@ -202,7 +202,8 @@ func TestSearchMotionWrapToOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	drive(e, "3G0d/omega\r")
-	if e.scr.msg != "Search wrapped to original position" {
+	// nvi shows both messages, joined on the message line (D201).
+	if e.scr.msg != "Search wrapped; Search wrapped to original position" {
 		t.Fatalf("verbose msg = %q", e.scr.msg)
 	}
 	if got := bufText(e); got != "one\ntwo\nomega three\nfour" {

@@ -148,15 +148,37 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 
 	switch key {
 	case 'h':
+		// h and ^H always fail in the first column (nvi v_left, v_sol), and
+		// so does X (v_Xchar).
+		if cur.Col == 0 {
+			e.motionBerr("Already in the first column")
+			return motion{}, false
+		}
 		col := cur.Col - count
 		if col < 0 {
 			col = 0
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case 'l', ' ':
+		// l fails on an empty line, and on the last character unless it is
+		// a motion: "[cdsy]l" work at the end of a line (nvi v_right,
+		// v_eol). x on an empty line fails too (v_xchar); s does not
+		// (v_subst).
+		n := s.lineLen(cur.Line)
+		if !e.vi.subst && (n == 0 || e.vi.op == 0 && cur.Col >= n-1) {
+			switch {
+			case e.vi.xchar:
+				e.motionBerr("No characters to delete")
+			case n != 0 && cur.Col != n-1:
+				e.motionBerr("Movement past the end-of-line")
+			default:
+				e.motionBerr("Already at end-of-line")
+			}
+			return motion{}, false
+		}
 		col := cur.Col + count
-		if max := s.lineLen(cur.Line); col > max {
-			col = max
+		if col > n {
+			col = n
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case '0':
@@ -266,19 +288,25 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	// long line, at the next nonblank from that row's first character. They
 	// never scroll; counts are clamped to the screen (nvi errors instead).
 	case 'H':
+		// "Historically, an invalid count to the H command failed": a
+		// count past the screen, or past the end of the file on it (nvi
+		// vs_sm_position P_TOP, "Movement past the end-of-screen").
 		n := count - 1
-		if max := s.effectiveMapRows() - 1; n > max {
-			n = max
+		a, moved := s.advanceRows(s.hmap(), min(n, s.effectiveMapRows()-1))
+		if n > s.effectiveMapRows()-1 || moved < n {
+			e.motionBerr("Movement past the end-of-screen")
+			return motion{}, false
 		}
-		a, _ := s.advanceRows(s.hmap(), n)
 		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'L':
 		// The bottom screen row; when the file ends within the screen this is
-		// its last real row (nvi P_BOTTOM backs up to the last line).
+		// its last real row (nvi P_BOTTOM backs up to the last line). A
+		// count past the top of the screen fails, as for H.
 		a, _ := s.advanceRows(s.hmap(), s.effectiveMapRows()-1)
-		a, _ = s.retreatRows(a, count-1)
-		if h := s.hmap(); rowAfter(h, a) {
-			a = h
+		a, moved := s.retreatRows(a, count-1)
+		if h := s.hmap(); count-1 > s.effectiveMapRows()-1 || moved < count-1 || rowAfter(h, a) {
+			e.motionBerr("Movement past the beginning-of-screen")
+			return motion{}, false
 		}
 		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'M':
@@ -295,18 +323,32 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		}
 		a, _ := s.advanceRows(s.hmap(), n)
 		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
-	case 'w':
-		return e.wordForward(cur, count, false, false), true
-	case 'W':
-		return e.wordForward(cur, count, true, false), true
-	case 'b':
-		return e.wordBack(cur, count, false), true
-	case 'B':
-		return e.wordBack(cur, count, true), true
-	case 'e':
-		return e.wordEnd(cur, count, false), true
-	case 'E':
-		return e.wordEnd(cur, count, true), true
+	// A word motion that does not move fails: forward ones at the end of
+	// the file unless an operator uses them, backward ones at the start
+	// (nvi v_word.c fword / eword v_eof, bword v_sof).
+	case 'w', 'W', 'e', 'E':
+		var mot motion
+		if key == 'w' || key == 'W' {
+			mot = e.wordForward(cur, count, key == 'W', false)
+		} else {
+			mot = e.wordEnd(cur, count, key == 'E')
+		}
+		to := mot.to
+		if n := s.lineLen(to.Line); to.Col >= n {
+			to.Col = max(n-1, 0) // where the cursor would land
+		}
+		if e.vi.op == 0 && to == cur {
+			e.downErr(cur.Line)
+			return motion{}, false
+		}
+		return mot, true
+	case 'b', 'B':
+		mot := e.wordBack(cur, count, key == 'B')
+		if mot.to == cur {
+			e.upErr(cur.Line)
+			return motion{}, false
+		}
+		return mot, true
 	case 'f', 'F', 't', 'T':
 		return e.findMotion(key, charArg, count)
 	case ';':
@@ -383,6 +425,15 @@ func (e *Engine) downErr(from int64) {
 		msg = "Already at end-of-file"
 	}
 	e.scr.msg, e.scr.msgKind = msg, MsgError
+}
+
+// motionBerr reports a failed movement as nvi's M_BERR messages do: the bell,
+// which the caller rings by failing the motion, and the message only with
+// the verbose option (common/msg.c msgq).
+func (e *Engine) motionBerr(msg string) {
+	if e.scr.opts.Bool("verbose") {
+		e.scr.msg, e.scr.msgKind = msg, MsgError
+	}
 }
 
 func (e *Engine) upErr(from int64) {

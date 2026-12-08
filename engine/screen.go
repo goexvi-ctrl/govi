@@ -33,6 +33,7 @@ type screen struct {
 	dlGen   uint64
 	dlTab   int
 	dlList  bool
+	dlFold  rowFold
 	dlReady bool
 
 	// vis memoizes the visibility test scrollFull starts with; see
@@ -119,8 +120,24 @@ type screen struct {
 
 	mode          Mode
 	showModeLabel string // showmode text: Command, Insert, Append, Change, Replace
-	msg           string
-	msgKind       MessageKind
+	// insDirty is the modified flag showmode shows while text is being
+	// entered: the file's state when the input began. nvi keeps the typed
+	// text in its own buffer and writes it to the file only at the end
+	// (vi/v_txt.c txt_resolve), so "*" appears during the input only if
+	// the file was already modified, or the command changed it before the
+	// input (o, O, cc, S, a change across lines).
+	insDirty bool
+	// ghost is the rest of an in-line change still shown while it is typed
+	// over (see changeGhost).
+	ghost changeGhost
+	// statusText is the transient status line setStatusMsg put in msg;
+	// statusHold and statusGen track when a change made through another
+	// screen replaces it with the modeline (see refreshOtherStatus).
+	statusText string
+	statusHold bool
+	statusGen  uint64
+	msg        string
+	msgKind    MessageKind
 
 	// colon holds the in-progress command line while mode == ModeExColon;
 	// cmdPrefix is the prompt character (':', '/', '?', or '!') that determines
@@ -277,6 +294,15 @@ func (s *screen) firstNonBlank(lno int64) int {
 // dirty reports unsaved buffer changes, including edits still inside an open
 // beginChange/endChange bracket (e.g. text typed in insert mode before ESC).
 func (s *screen) dirty() bool { return s.modified || s.log.Pending() }
+
+// showDirty is the modified flag the showmode "*" reports: during text input
+// the file's state when the input began (insDirty), else dirty().
+func (s *screen) showDirty() bool {
+	if s.mode == ModeInsert || s.mode == ModeReplace {
+		return s.insDirty
+	}
+	return s.dirty()
+}
 
 // Line-edit primitives. All buffer mutations go through these so they are
 // recorded for undo and so marks are kept consistent. Callers must bracket a
@@ -489,7 +515,16 @@ func (s *screen) displayWidth(lno int64) int { return s.dlLookup(lno).width }
 func (s *screen) dlLookup(lno int64) *dlEntry {
 	tab := s.opts.Int("tabstop")
 	list := s.opts.Bool("list")
-	if s.dlSync(tab, list) {
+	fold := s.rowFold()
+	if text, ok := s.ghost.shown(s, lno); ok {
+		// The line with the change still to be typed over is built fresh
+		// and not memoized: the buffer line does not hold that text.
+		dl := makeDisplayLineF(text, tab, list, s.printSet(), fold)
+		ent := &dlEntry{dl: dl, widths: dl.Widths, width: DisplayLineWidth(dl)}
+		ent.dl.Widths = clipWidths(ent.widths)
+		return ent
+	}
+	if s.dlSync(tab, list, fold) {
 		if ent, ok := s.dlCache[lno]; ok {
 			if !ent.stale {
 				return ent
@@ -498,7 +533,7 @@ func (s *screen) dlLookup(lno int64) *dlEntry {
 			// old content exactly; if the line merely grew at its end
 			// (insert-mode typing), extend ent instead of rebuilding it.
 			if cur := s.lineView(lno); extendsLine(cur, ent.dl.Text) {
-				extendEntry(ent, cur, tab, list, s.printSet())
+				extendEntry(ent, cur, tab, list, s.printSet(), fold)
 				return ent
 			}
 			delete(s.dlCache, lno)
@@ -509,7 +544,7 @@ func (s *screen) dlLookup(lno int64) *dlEntry {
 	}
 	// The line is the store's immutable slice: makeDisplayLine keeps it as
 	// Text, and neither the memo nor any frontend writes to Text.
-	dl := makeDisplayLineP(s.lineView(lno), tab, list, s.printSet())
+	dl := makeDisplayLineF(s.lineView(lno), tab, list, s.printSet(), fold)
 	ent := &dlEntry{dl: dl, widths: dl.Widths, width: DisplayLineWidth(dl)}
 	ent.dl.Widths = clipWidths(ent.widths)
 	s.dlCache[lno] = ent
@@ -534,16 +569,15 @@ func extendsLine(cur, old []rune) bool {
 // capacity has never been handed out (dl.Widths is always clipped) and the
 // memo is the only holder of the full slice, so the write cannot disturb a
 // DisplayLine returned earlier.
-func extendEntry(ent *dlEntry, cur []rune, tab int, list bool, ps *PrintSet) {
+func extendEntry(ent *dlEntry, cur []rune, tab int, list bool, ps *PrintSet, fold rowFold) {
 	col := ent.width
 	if list {
 		col-- // the trailing $ is not part of the text
 	}
-	w := ent.widths
-	for _, r := range cur[len(ent.dl.Text):] {
-		rw := runeWidthP(r, col, tab, list, ps)
-		w = append(w, int8(rw))
-		col += rw
+	n := len(ent.widths)
+	w := appendFoldWidths(ent.widths, cur[len(ent.dl.Text):], col, tab, list, ps, fold)
+	for _, rw := range w[n:] {
+		col += int(rw)
 	}
 	if list {
 		col++
@@ -571,10 +605,10 @@ func (s *screen) printSet() *PrintSet {
 // reports whether it may still hold entries (false after a full reset). It
 // replays the log's change journal since dlGen; a change of log (a new or
 // swapped buffer), a log that cannot account for every change since dlGen,
-// or a tabstop/list change clears the cache instead.
-func (s *screen) dlSync(tab int, list bool) bool {
+// or a tabstop/list/row-fold change clears the cache instead.
+func (s *screen) dlSync(tab int, list bool, fold rowFold) bool {
 	gen := s.log.Gen()
-	if s.dlReady && s.dlLog == s.log && s.dlTab == tab && s.dlList == list {
+	if s.dlReady && s.dlLog == s.log && s.dlTab == tab && s.dlList == list && s.dlFold == fold {
 		if s.dlGen == gen {
 			return true
 		}
@@ -593,6 +627,7 @@ func (s *screen) dlSync(tab int, list bool) bool {
 	s.dlGen = gen
 	s.dlTab = tab
 	s.dlList = list
+	s.dlFold = fold
 	s.dlReady = true
 	return false
 }
@@ -636,15 +671,7 @@ func (s *screen) dlApplyChanges(changes []undo.Change) {
 // displayColOf returns the display column at which rune index col begins on line
 // lno.
 func (s *screen) displayColOf(lno int64, col int) int {
-	runes := s.lineView(lno)
-	list := s.opts.Bool("list")
-	tab := s.opts.Int("tabstop")
-	ps := s.printSet()
-	c := 0
-	for i := 0; i < col && i < len(runes); i++ {
-		c += runeWidthP(runes[i], c, tab, list, ps)
-	}
-	return c
+	return DisplayColumn(s.displayLine(lno), col)
 }
 
 // displayCursorColOf returns the display column where the cursor should appear
@@ -656,13 +683,11 @@ func (s *screen) displayCursorColOf(lno int64, col int) int {
 // colAtDisplay returns the rune index whose cell span contains display column
 // dcol on line lno (clamped to the last rune when dcol is past the line end).
 func (s *screen) colAtDisplay(lno int64, dcol int) int {
-	runes := s.lineView(lno)
-	list := s.opts.Bool("list")
-	tab := s.opts.Int("tabstop")
-	ps := s.printSet()
+	dl := s.displayLine(lno)
+	runes := dl.Text
 	c := 0
-	for i, r := range runes {
-		w := runeWidthP(r, c, tab, list, ps)
+	for i := range runes {
+		w := int(dl.Widths[i])
 		if c+w > dcol {
 			return i
 		}
@@ -684,6 +709,17 @@ func (s *screen) maintainedCol(lno int64) int {
 		return 0
 	}
 	return s.colAtDisplay(lno, s.desiredCol)
+}
+
+// rowFold returns how this screen folds a line onto its rows (see rowFold):
+// the text columns of a line's first row, after the number gutter, and the
+// full width for the rows after it.
+func (s *screen) rowFold() rowFold {
+	if s.cols < 1 {
+		return rowFold{}
+	}
+	g := min(max(s.gutterW(), 0), s.cols-1)
+	return rowFold{first: s.cols - g, rest: s.cols}
 }
 
 // gutterW is the active line-number gutter width (0 unless :set number).
