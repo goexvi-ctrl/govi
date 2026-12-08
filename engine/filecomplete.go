@@ -39,20 +39,11 @@ func colonExpectsPathArg(colon []rune) bool {
 	if p.eof() {
 		return false
 	}
-	cur := int64(1)
-	if p.peek() == '%' {
-		p.next()
-	} else if _, ok := p.parseAddr(cur); ok {
-		p.skipBlanks()
-		for p.peek() == ',' || p.peek() == ';' {
-			p.next()
-			p.skipBlanks()
-			if a2, ok := p.parseAddr(cur); ok {
-				cur = a2
-			}
-			p.skipBlanks()
-		}
-	}
+	// Step over the addresses by their syntax only. Evaluating them needs an
+	// editor (the parser here has none, so `:$r f<Tab>` used to panic) and
+	// could have side effects, such as a search address setting the last
+	// search pattern, which a Tab must not cause.
+	skipAddrSyntax(p)
 	p.skipBlanks()
 	cmdStart := p.pos
 	name := p.parseName()
@@ -70,6 +61,36 @@ func colonExpectsPathArg(colon []rune) bool {
 	argStart := p.pos
 	wordStart := colonWordStart(colon)
 	return wordStart >= argStart && wordStart > cmdStart
+}
+
+// skipAddrSyntax moves p past a leading ex address range without evaluating
+// it: line numbers, . $ % + - , ; blanks, 'x marks and /re/ or ?re? searches
+// (a backslash escapes the next character; an unclosed search runs to the end).
+func skipAddrSyntax(p *exParser) {
+	for !p.eof() {
+		switch c := p.peek(); {
+		case c >= '0' && c <= '9', c == '.', c == '$', c == '%', c == '+',
+			c == '-', c == ',', c == ';', c == ' ', c == '\t':
+			p.next()
+		case c == '\'':
+			p.next()
+			if !p.eof() {
+				p.next()
+			}
+		case c == '/' || c == '?':
+			p.next()
+			for !p.eof() {
+				r := p.next()
+				if r == '\\' && !p.eof() {
+					p.next()
+				} else if r == c {
+					break
+				}
+			}
+		default:
+			return
+		}
+	}
 }
 
 func (e *Engine) colonFilecKey(ev KeyEvent) bool {

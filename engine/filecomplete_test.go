@@ -203,3 +203,39 @@ func TestColonFileCompleteAbsolute(t *testing.T) {
 		t.Fatalf("colon = %q, want %q", got, "r /tmp/")
 	}
 }
+
+// TestColonFileCompleteAfterAddress: an address before the command used to
+// panic govi on Tab (the completion check parsed it with no editor attached).
+// Addresses are now skipped by syntax only, so completion works after them and
+// a search address does not set the last search pattern.
+func TestColonFileCompleteAfterAddress(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "hello.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ typed, want string }{
+		{"$r he", "$r hello.txt"},
+		{".w he", ".w hello.txt"},
+		{"'ar he", "'ar hello.txt"},
+		{"1,$w he", "1,$w hello.txt"},
+		{".;+1w he", ".;+1w hello.txt"},
+		{"/x\\/y/r he", "/x\\/y/r hello.txt"},
+		{"?x?r he", "?x?r hello.txt"},
+		{"%w he", "%w hello.txt"},
+	} {
+		e, _, _ := newTestEngine(t, "x\n")
+		e.SetCwd(dir)
+		e.Resize(10, 40)
+		drive(e, ":")
+		for _, r := range tc.typed {
+			e.Input(KeyEvent{Rune: r})
+		}
+		e.Input(KeyEvent{Key: KeyTab})
+		if got := string(e.scr.colon); got != tc.want {
+			t.Fatalf("%q<Tab>: colon = %q, want %q", tc.typed, got, tc.want)
+		}
+		if e.scr.lastPattern != "" {
+			t.Fatalf("%q<Tab> set the last search pattern to %q", tc.typed, e.scr.lastPattern)
+		}
+	}
+}
