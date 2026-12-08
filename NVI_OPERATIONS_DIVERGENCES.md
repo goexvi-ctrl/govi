@@ -272,9 +272,9 @@ Notes on the reading:
 77. [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
 79. [D158](#D158) + [D169](#D169) + [D165](#D165) -- `:map` and `:ab` listings, and the map / unmap / abbreviate error messages, are missing -- `:map` and `:ab` print nothing; bad definitions fail silently
-80. [D124](#D124) -- `:tag!` / `:tagpop!` / ^] do not override a modified buffer -- "No write since last change" where nvi forces; the safe direction
-81. [D237](#D237) -- autowrite is not honored by ^T / :tagpop -- regression; govi refuses instead of writing and popping
-82. [D125](#D125) -- Tags: paths relative to the tags file, `:tagp` arguments, the stack after `:Ta`, unsorted files, line past EOF -- a tags file in another directory resolves against cwd and opens a nonexistent file. Excluded: the `:display t` format ([DISCUSS FIRST])
+80. [FIXED] [D124](#D124) -- `:tag!` / `:tagpop!` / ^] do not override a modified buffer -- "No write since last change" where nvi forces; the safe direction
+81. [FIXED] [D237](#D237) -- autowrite is not honored by ^T / :tagpop -- regression; govi refuses instead of writing and popping
+82. [FIXED] [D125](#D125) -- Tags: paths relative to the tags file, `:tagp` arguments, the stack after `:Ta`, unsorted files, line past EOF -- a tags file in another directory resolves against cwd and opens a nonexistent file. Excluded: the `:display t` format ([DISCUSS FIRST])
 83. [FIXED] [D123](#D123) -- A new screen from :Next / :Edit does not inherit the argument list -- `:args`, `:rew`, `:q` behave as if there were no list
 84. [FIXED] [D117](#D117) -- `:f` does not expand # or %, or check its arguments -- `:f #` names the buffer "#"; `:f a b` is accepted
 85. [FIXED] [D128](#D128) -- `:mkexrc` is not implemented -- "The mkexrc command is unknown"
@@ -308,11 +308,11 @@ Notes on the reading:
 113. [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
 114. [D106](#D106) -- ^V^J inside a `:s` replacement splits the line -- nvi keeps the line whole
 115. [FIXED (e file)] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
-116. [D173](#D173) -- -c N / +N past the end of the file -- silently goes to the last line; nvi reports and does not move
-117. [D179](#D179) -- -t with file arguments, a second -t, `:tagpop` after -t -- the file arguments are dropped
-118. [D182](#D182) -- Command-line usage errors: exit code 2 (nvi: 1) and text -- matters to scripts that test the exit code
-119. [D180](#D180) -- -w with a non-numeric size refuses to start -- nvi starts and shows an error
-120. [D181](#D181) -- -v -e: -v always wins (nvi: the last flag) -- rare
+116. [FIXED] [D173](#D173) -- -c N / +N past the end of the file -- silently goes to the last line; nvi reports and does not move
+117. [FIXED] [D179](#D179) -- -t with file arguments, a second -t, `:tagpop` after -t -- the file arguments are dropped
+118. [FIXED] [D182](#D182) -- Command-line usage errors: exit code 2 (nvi: 1) and text -- matters to scripts that test the exit code
+119. [FIXED] [D180](#D180) -- -w with a non-numeric size refuses to start -- nvi starts and shows an error
+120. [FIXED] [D181](#D181) -- -v -e: -v always wins (nvi: the last flag) -- rare
 121. [D152](#D152) + [D219](#D219) -- `window` smaller than the screen: ^B, G, NG, ^D, ^U -- govi pages and places by the full screen
 122. [D220](#D220) -- z with a window size after it (z3. z3- z3+ z3^) -- the size is ignored
 123. [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ. Excluded: `[count]z^` ([KEEP - ASK FIRST])
@@ -2366,7 +2366,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D124"></a>
 
-### D124 -- :tag! / :tagpop! / ^] do not override a modified buffer
+### D124 -- :tag! / :tagpop! / ^] do not override a modified buffer [FIXED]
 - Kind: behavioral
 - Operation(s): `:ta!` `:tagp!` `^]` with a modified buffer
 - Fixture: sorted tags file (exfile: `bar b.txt 2`; `baz c.txt /^see2$/`; `foo main.txt /^two$/`; `:set tags=tags`) ; modesearch: tags `foo c.c /^void foo/`, `main c.c`, `beeq b.txt 2`
@@ -2374,11 +2374,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: forces, discarding the change: jumps to b.txt line 2, back to main.txt, or to c.c. Within the same file, `^]` jumps to line 5.
 - govi: "No write since last change"; stays put.
 - Reproduced: 3/3
+- Fixed (2026-12-07): `:tag!`, `:tagpop!` and `:tagtop!` force, and a jump or pop within the current file needs no permission (nvi ex_tag_nswitch, tag_pop). Test: engine/tagstack_test.go TestTagForceOverridesModified.
 - Found by: exfile "tag/tagpop/tagtop -- `!` does not force over a modified buffer"; modesearch ":tag! / ^] / :tagnext with a modified buffer or empty stack"
 
 <a id="D125"></a>
 
-### D125 -- Tags: :tagp arguments, the tag stack, path resolution, unsorted files, line past EOF [DISCUSS FIRST (:display t)]
+### D125 -- Tags: :tagp arguments, the tag stack, path resolution, unsorted files, line past EOF [DISCUSS FIRST (:display t)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:tagp` `:Ta` `:display t` `:ta` `:tagnext` `^]`; the `tags` option
 - Fixture: as in [D124](#D124) ; normmisc: an unsorted tags file (`"foo"`, `"bar"`), cursor on `bar`
@@ -2396,6 +2397,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: with a sorted tags file, push, `^T` pop, an empty stack, nested pops, and line-number/pattern lookups match.
 - Added from the re-check of earlier documents (section 12): `:display t` after `":cs add /tmp/gd1cs\r:cs find g bar\r"`: nvi `"1  /tmp/gd1cs/b.c*   g bar"` (with the query), govi shows only `bar` (gd1, GOTERM #48, 3/3; parity saw the same with `c helper`).
 - **Decided -- deferred -- do not fix without discussion:** Only the `:display t` format sub-case is deferred (see D119); the tag-stack behavior sub-cases were not. Decided by: earlier session. Source: qa/CORNERS.md Part C #8.
+- Fixed (2026-12-07), except `:display t` ([DISCUSS FIRST], unchanged): `:tagp file|number` (nvi ex_tag_pop); each stack entry keeps its tag group, so `:tagnext` works after a pop; new screens copy the tag stack, group and last tag (ex_tag_copy), so `:Ta bar` then `:tagp` returns; relative paths resolve against the tags file's directory (ctag_file); the tags file is searched with nvi's binary / linear search, so unsorted files miss entries as in nvi; a line past EOF reports "X: the tag's line number is past the end of the file"; `:ta a b` is a usage error; a bare `:ta` repeats the last tag ("No previous tag entered"). Also the cursor lands on the first nonblank. Not copied (nvi bug; the user may decide otherwise): with two jumps on the stack, nvi's `:tagp 4` reads past the end of its list and does nothing; govi says "Less than 4 entries on the tags stack". `:tagp 1` pops one entry, as in nvi (its manual implies it should do nothing). Left: `^]` uses the whole word (nvi: from the cursor to the end of the word); corrupt tags lines are skipped silently (nvi reports them); nvi ignores a one-character tags file name. Tests: engine/tagstack_test.go TestTagPopArguments, TestTagStackKeepsGroups, TestTagAddresses, TestTagFileLookup, TestCtagSearchFile.
 - Found by: exfile "tag/tagpop/tagtop -- ... argument handling"; normmisc "^] -- tags file lookup"; modesearch ":tag! / ^] / :tagnext with a modified buffer or empty stack"
 
 <a id="D126"></a>
@@ -3042,7 +3044,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D173"></a>
 
-### D173 -- -c N / +N past the end of the file
+### D173 -- -c N / +N past the end of the file [FIXED]
 - Kind: behavioral
 - Operation(s): `-c N`, `+N`
 - Fixture: `a.txt`
@@ -3051,6 +3053,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: silently goes to the last line (4,0).
 - Reproduced: 3/3
 - Note (2026-12-07): in batch, a bare out-of-range address (`99`) prints an empty line and the script continues; nvi says "Illegal address" and stops. A range check on bare addresses would fix both cases.
+- Fixed (2026-12-07): a bare address past the end of the file is "Illegal address: only N lines in the file" and the cursor does not move, for -c / +N, batch scripts and vi `:N` (the ex address check from the D080 fix). Tests: engine/tagstack_test.go TestBareAddressPastEOF; cmd/govi TestRun_commandPastEOF.
 - Found by: modesearch "startup -c N / +N past end of file"
 
 <a id="D174"></a>
@@ -3124,7 +3127,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D179"></a>
 
-### D179 -- -t combined with file arguments; a second -t; :tagpop after -t
+### D179 -- -t combined with file arguments; a second -t; :tagpop after -t [FIXED]
 - Kind: behavioral
 - Operation(s): `-t tag`
 - Fixture: sorted tags file (`beeq b.txt 2`; `gam a.txt /^gamma/` ...)
@@ -3133,11 +3136,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `:n` -> "No more files to edit" (the file arguments are dropped when `-t` is used). A second `-t` is accepted (opens beeq). `:tagpop` switches to an empty temp buffer (`vi.NNN: 0 lines`).
 - Reproduced: 3/3
 - Notes: `-t` with an unknown tag, or a tag line past the end of the file: nvi shows the error + "Press any key to continue:" over an empty temp file; govi shows one message (cosmetic).
+- Fixed (2026-12-07): -t is looked up before the files (ex_tag_first); the tag's file comes first in the argument list, then the file arguments; a second -t exits 1 with "only one tag file may be specified."; `:tagpop` right after -t is a quiet no-op. Tests: cmd/govi TestRun_tagFlagWithFiles, TestRun_flagConflicts.
 - Found by: modesearch "-t tag combined with file args, and tagpop after -t"
 
 <a id="D180"></a>
 
-### D180 -- -w with a non-numeric size
+### D180 -- -w with a non-numeric size [FIXED]
 - Kind: behavioral
 - Operation(s): `-w size`
 - Fixture: `a.txt`
@@ -3145,11 +3149,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: starts normally, showing "set: window option: abc is an illegal number" + Press Enter.
 - govi: prints "govi: not a valid number: abc" and the whole usage text; EXIT=2; never starts.
 - Reproduced: 3/3
+- Fixed (2026-12-07): a bad -w size is reported before the first screen ("set: window option: X is an illegal number") and the editor starts. Left: `-w 0` gives nvi a blank screen; govi uses 1. Test: cmd/govi TestRun_windowFlagNotNumber.
 - Found by: modesearch "-w with a non-numeric size"
 
 <a id="D181"></a>
 
-### D181 -- -v -e: which flag wins
+### D181 -- -v -e: which flag wins [FIXED]
 - Kind: behavioral
 - Operation(s): `-v` `-e`
 - Fixture: `a.txt`
@@ -3157,11 +3162,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the last flag wins -> ex mode. (`-e -v` -> vi; matches.)
 - govi: `-v` always wins -> vi mode (as documented in govi's usage).
 - Reproduced: 3/3
+- Fixed (2026-12-07): the last of -e / -v wins. Tests: cmd/govi TestRun_lastModeFlagWins, TestScanFlags.
 - Found by: modesearch "-v -e order"
 
 <a id="D182"></a>
 
-### D182 -- Command-line usage errors: exit code and text
+### D182 -- Command-line usage errors: exit code and text [FIXED]
 - Kind: behavioral
 - Operation(s): option parsing
 - Fixture: `a.txt`
@@ -3170,6 +3176,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: EXIT=2, with "govi: unknown option: -Z" and about 22 lines of "Usage: govi [-eFGghlnRrSsv]..." help. `-h` prints help, EXIT=0. `-r a.txt` -> "govi: no recovery file for a.txt".
 - Reproduced: 3/3
 - Notes: the exit code is the behavioral part. `-T`/`-D` are rejected by both. `-r` with no recovery files gives the same text apart from the program prefix.
+- Fixed (2026-12-07): command-line errors exit 1 with getopt's wording and nvi's two-line usage (govi's extra flags added); `-r file` with nothing to recover says "No files named X, readable by you, to recover". `-h` stays govi's help, exit 0 (a documented extension); the D172 exit-1 decision is unchanged. Tests: cmd/govi TestRun_unknownFlag, TestRun_wFlagRemoved, TestRun_flagConflicts, TestRun_recoverMissingFile.
 - Found by: modesearch "usage errors: exit code and text"
 
 <a id="D183"></a>
@@ -3502,6 +3509,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "Search pattern not found" / "DIR/nofile.c: new file".
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): with `taglength=3`, `^]` on `func`: nvi "fun: tag not found" (the truncated name), govi shows the full word (corr, NVI_CORRECTNESS_REVIEW #15).
+- Partly fixed (2026-12-07): a failed tag search says "X: search pattern not found". Left: the missing-tags-file text and the overlay.
 - Found by: normmisc Cosmetic ("^] errors")
 
 <a id="D207"></a>
@@ -3976,7 +3984,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D237"></a>
 
-### D237 -- autowrite is not honored by tag pop (^T, :tagpop)
+### D237 -- autowrite is not honored by tag pop (^T, :tagpop) [FIXED]
 - Kind: behavioral
 - Operation(s): `^T` `:tagpop` with `autowrite`
 - Fixture: `f.txt` (5 lines), `g.txt` = `g1 g2 g3`; sorted tags `bar f.txt /^last/`, `foo g.txt /^g2/`, `foo g.txt /^g3/` (absolute paths); `EXINIT='set nolock tags=<dir>/tags aw'`; start on f.txt
@@ -3986,6 +3994,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (both keys)
 - Earlier status: **Regression**: GOTERM #53 / parity-review #53 FIXED 2026-07-01 ("applied at all seven guard sites"); docs/parity.md says autowrite is honored by "tag jumps/pop/push".
 - Notes: `:n`, `:prev`, `:rew`, `^^`, `:tag` (push), `:tagtop`, `:wn`, `:E`, `:suspend`, `:!`, and `:sh` autowrite in both. Without `aw` both refuse (message text [D194](#D194)). `!` overrides are [D124](#D124).
+- Fixed (2026-12-07): ^T, `:tagpop` and `:tagtop` leave the file through the autowrite check, so with autowrite they write and pop. Test: engine/tagstack_test.go TestTagPopAutowrite.
 - Found by: parity: docs/parity.md `autowrite` row, parity-gaps-report #14, parity-review #53
 
 <a id="D238"></a>
