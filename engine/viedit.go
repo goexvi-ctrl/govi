@@ -83,7 +83,7 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	p1, p2 := orderPos(s.cursor, mot.to)
 	if mot.inclusive {
 		p2.Col++
-	} else if p2.Col == 0 && p2.Line > p1.Line {
+	} else if p2.Col == 0 && p2.Line > p1.Line && !mot.exact {
 		// Exclusive-motion adjustment (POSIX vi): an exclusive motion ending in
 		// column 0 is pulled back to the end of the previous line, so e.g. dw on
 		// a line's last word does not swallow the newline.

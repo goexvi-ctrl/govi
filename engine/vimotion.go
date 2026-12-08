@@ -24,6 +24,9 @@ type motion struct {
 	// leaves the cursor on the first non-blank of the landing line for these, but
 	// at column 0 for a linewise d over a real motion (dj, d2j, d'a).
 	doubled bool
+	// exact marks an exclusive end that is already final (the operator word
+	// motions, opWordForward): operate does not back it up from column 0.
+	exact bool
 }
 
 // Synthetic motion keys for the mark motions, which carry a char argument.

@@ -677,16 +677,6 @@ func (m *vimode) startOperator(op rune) {
 // doMotion computes and applies a motion key, as either cursor movement or the
 // target of a pending operator.
 func (m *vimode) doMotion(e *Engine, key rune, charArg rune) {
-	// cw / cW act like ce / cE when the cursor is on a non-blank: the change
-	// stops at the end of the word rather than swallowing trailing whitespace.
-	if m.op == 'c' && (key == 'w' || key == 'W') && e.scr.classAt(e.scr.cursor) != clBlank {
-		if key == 'w' {
-			key = 'e'
-		} else {
-			key = 'E'
-		}
-	}
-
 	explicit := m.haveCount
 	total := effCount(m.count)
 	if m.op != 0 {
@@ -701,7 +691,13 @@ func (m *vimode) doMotion(e *Engine, key rune, charArg rune) {
 	prev := e.scr.cursor
 	pureMotion := m.op == 0
 	cls := absClassOf(key)
-	mot, ok := e.computeMotion(key, total, explicit, charArg)
+	var mot motion
+	var ok bool
+	if (key == 'w' || key == 'W') && e.useOpWord(m.op) {
+		mot, ok = e.opWordForward(e.scr.cursor, total, key == 'W', m.op), true
+	} else {
+		mot, ok = e.computeMotion(key, total, explicit, charArg)
+	}
 	m.count = 0
 	m.haveCount = false
 	m.applyMotionOrOp(e, mot, ok)
