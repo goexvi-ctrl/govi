@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 317 (D001-D317). D258-D317 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 318 (D001-D318). D258-D318 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -450,7 +450,7 @@ numbered list when the list is next renumbered.
 - level 5: [D304](#D304) -- error messages are not in reverse video
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0
 - level 5: [D306](#D306) -- Q then `vi` rings a bell
-- level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs
+- level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs -- fixed 2026-12-08
 - level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses
 - level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file)
 - level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits
@@ -461,6 +461,7 @@ numbered list when the list is next renumbered.
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified"
+- level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -494,7 +495,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D317, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D318, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -2844,7 +2845,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: never prints the warning. `:!true` returns silently, with "(command completed)" on the status row.
 - Reproduced: 3/3
 - Correction from the re-check of earlier documents (section 12): the direction looks stale. With `warn` on, `"x:!echo hi\r\r"` leaves govi with "File modified since last write." on the status row and nvi with an empty status row (parity, 3/3). GOTERM #57 (FIXED 2026-07-11) added the warning. Recheck which side prints what, and where.
-- Fixed (2026-12-08): with warn set and the buffer modified, "File modified since last write." comes before the `:!` output, and `:!cmd` always shows the output page and waits, even for `:!true`. Left: nvi leaves the editor display and runs the command on the terminal's normal screen, with the terminal as its stdin; govi captures the output and draws it over the vi screen, so commands that read input cannot be used ([D307](#D307)). D302's exit-status message is KEEP. Test: engine/exprint_test.go TestBangWarnAndWait.
+- Fixed (2026-12-08): with warn set and the buffer modified, "File modified since last write." comes before the `:!` output, and `:!cmd` always shows the output page and waits, even for `:!true`. Left: nvi leaves the editor display and runs the command on the terminal's normal screen, with the terminal as its stdin; govi captures the output and draws it over the vi screen, so commands that read input could not be used: fixed with [D307](#D307) (GoVi.app keeps the capture through the forced `bangcapture`). D302's exit-status message is KEEP. Test: engine/exprint_test.go TestBangWarnAndWait.
 - Found by: options "warn -- no \"File modified since last write.\" before :!"; exedit "! filter -- batch-only/cosmetic"
 
 <a id="D150"></a>
@@ -5157,7 +5158,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D307"></a>
 
-### D307 -- `:!cmd` in vi mode is not run on the terminal
+### D307 -- `:!cmd` in vi mode is not run on the terminal [FIXED]
 - Kind: behavioral
 - Operation(s): `:!cmd` (also `:w !cmd`, `:r !cmd`?) in the terminal
 - Fixture: any
@@ -5167,6 +5168,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: main session (goterm), 2026-12-08
 - Notes: GoVi.app has no terminal to hand over; this is about the terminal frontend. The leftover of [D149](#D149).
 - **Decided (user, 2026-12-08):** follow nvi in the terminal: `:!cmd` runs on the terminal's normal screen with the terminal as its input and output. A new govi-only option brings back the capture into the editor's output area; in GoVi.app, which has no terminal to hand over, that option is always on and cannot be turned off.
+- Fixed (2026-12-08): in the terminal, `:!cmd` (no address) and `:sh` leave the full-screen display and run with the terminal as stdin, stdout and stderr, as nvi's ex_exec_proc does (ex/ex_shell.c): the warn message follows nvi's newline; "exited with status N" ([D302](#D302), KEEP) and the continue prompt are on the normal screen; `:` at the prompt runs more ex commands; ^C during the command or at the prompt gives "Interrupted" with no wait; ^Z stops govi and the child. Filters (`!!`, `:range!`, `:w !`, `:r !`) and ex batch mode are unchanged. The govi-only option `bangcapture` (default off) restores the captured output; it is always on, and refused off, in hosts that cannot hand over a terminal (GoVi.app), decided by the frontend implementing engine.TerminalRunner. Kept on purpose: the [D205](#D205) echo stays on the status row after the return. Left: the `:` line at the continue prompt has no history, cedit or filec. Probes (whole screens) match nvi. Tests: engine/bangterm_test.go TestBangTerminal*, TestBangCapture*; frontend/tcell/termline_test.go; cmd/govi/pty_test.go TestPtyBangOnTerminal.
 - Found by: main session, checking the D149 fix
 
 <a id="D308"></a>
@@ -5298,6 +5300,18 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 feedback fix agent, 2026-12-08
 - Notes: any -c command with an address range, `:s` with a comma in the pattern and the like are refused.
 - Found by: Level 5 feedback fix agent
+
+<a id="D318"></a>
+
+### D318 -- `:r !cmd` does not give the utility the terminal as stdin
+- Kind: behavioral
+- Operation(s): `:r !cmd` in vi mode
+- Fixture: any file
+- Keys: `":r !read x; echo got $x\r"` then `"hello\r"`
+- nvi: inserts "got hello": FILTER_READ (ex/ex_filter.c) gives the utility the terminal as stdin and reads its stdout through a pipe.
+- govi: gives it an empty stdin, so it inserts "got" at once, and `hello<CR>` runs as vi commands.
+- Reproduced: D307 fix agent (goterm), 2026-12-08
+- Found by: D307 fix agent
 
 ## Excluded / not counted
 
