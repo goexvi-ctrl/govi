@@ -66,6 +66,14 @@ type vimode struct {
 	// <BS>, ^W and ^U at column 0 back up onto the previous line (txt_backup).
 	insBreaks []insBreak
 
+	// insKeys are the keys typed during this insert, which a count repeats
+	// by running them again (nvi v_txt.c records them in vip->rep and
+	// replays them for rcount, TXT_REPLAY). insReplay is set while that
+	// repeat runs: nothing is recorded, abbreviations are off and the erase
+	// keys do not ring the bell.
+	insKeys   []KeyEvent
+	insReplay bool
+
 	// autoindent state for insert-mode ^D (nvi v_txt.c tp->ai / carat / nochange).
 	// aiCount is the count of leading autoindent whitespace runes on the current
 	// line; ^D only erases within it, past it ^D is a literal control character.

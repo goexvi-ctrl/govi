@@ -30,6 +30,7 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	m.insertText = m.insertText[:0]
 	m.overtyped = m.overtyped[:0]
 	m.insBreaks = m.insBreaks[:0]
+	m.insKeys = m.insKeys[:0]
 	m.insertCmd = cmd
 	m.insertCount = effCount(m.count)
 	m.count, m.haveCount = 0, false
@@ -50,6 +51,9 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 
 func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	defer m.aiTrack(e, e.scr.cursor.Line)
+	if !m.insReplay {
+		defer m.recordInsKey(ev)
+	}
 
 	// ^V quotes the next key: insert it literally with no special handling.
 	if m.literalNext {
@@ -58,7 +62,7 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		// to every key but K_NL): a buffer line cannot contain one. A quoted
 		// <Enter> stays a literal carriage return.
 		if isLinefeedEvent(ev) {
-			e.maybeExpandAbbrev()
+			m.expandAbbrev(e)
 			m.insertNewline(e)
 			m.insertText = append(m.insertText, '\n')
 			return
@@ -95,11 +99,13 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	if ev.Mods&ModCtrl != 0 && ev.Key == KeyNone {
 		switch ev.Rune {
 		case 'j': // ^J <newline>: ends the line, same as <Enter> (nvi K_NL)
-			e.maybeExpandAbbrev()
+			m.expandAbbrev(e)
 			m.insertNewline(e)
 			m.insertText = append(m.insertText, '\n')
 		case 'v': // literal next
 			m.literalNext = true
+		case 'c': // ^C, the interrupt character: end the insert
+			m.interruptInsert(e)
 		case 'w': // erase the word before the cursor
 			m.insertWordErase(e)
 		case 'u': // erase back to the start of the inserted text on this line
@@ -135,10 +141,16 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 
 	switch {
 	case ev.Key == KeyEscape:
-		e.maybeExpandAbbrev()
+		// With a count nvi goes straight to the repeat, and the repeat runs
+		// with abbreviations off (v_txt.c K_ESCAPE: "goto replay" comes
+		// before LINE_RESOLVE), so a word ended by this <Esc> is not
+		// expanded.
+		if m.insertCount <= 1 {
+			m.expandAbbrev(e)
+		}
 		m.finishInsert(e)
 	case ev.Key == KeyEnter || ev.Rune == '\r' || ev.Rune == '\n':
-		e.maybeExpandAbbrev()
+		m.expandAbbrev(e)
 		m.insertNewline(e)
 		m.insertText = append(m.insertText, '\n')
 	case ev.Key == KeyBackspace || ev.Rune == 0x7f || ev.Rune == '\b':
@@ -155,7 +167,7 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		// Typing a non-word character triggers abbreviation expansion of the
 		// word just completed.
 		if !isWordRune(ev.Rune) {
-			e.maybeExpandAbbrev()
+			m.expandAbbrev(e)
 		}
 		// Arm the ^^D / 0^D forms: a '^' or '0' typed within the autoindent makes
 		// the next key, if ^D, erase all the indent (nvi K_CARAT / K_ZERO).
@@ -342,6 +354,9 @@ func (m *vimode) typeRuns(e *Engine, evs []KeyEvent) {
 	}
 	m.insertRunes(e, text)
 	m.insertText = append(m.insertText, text...)
+	if !m.insReplay {
+		m.insKeys = append(m.insKeys, evs...)
+	}
 }
 
 // insertArrowHoriz and insertArrowVert move the cursor during insert mode when
@@ -352,6 +367,7 @@ func (m *vimode) typeRuns(e *Engine, evs []KeyEvent) {
 // ^U/^W to the new position and cancels any pending autoindent-erase state, so
 // those keys never reach across a cursor jump.
 func (m *vimode) insertArrowHoriz(e *Engine, dir int) {
+	m.repeatInsert(e)
 	s := e.scr
 	col := s.cursor.Col + dir
 	if col < 0 {
@@ -365,6 +381,7 @@ func (m *vimode) insertArrowHoriz(e *Engine, dir int) {
 }
 
 func (m *vimode) insertArrowVert(e *Engine, dir int) {
+	m.repeatInsert(e)
 	s := e.scr
 	target := s.cursor.Line + int64(dir)
 	if target < 1 || target > s.lineCount() {
@@ -385,6 +402,7 @@ func (m *vimode) insertArrowVert(e *Engine, dir int) {
 func (m *vimode) insertArrowReset(e *Engine, changedLine bool) {
 	m.insertEnter = e.scr.cursor
 	m.insBreaks = m.insBreaks[:0] // erasing never backs up across the jump
+	m.insKeys = m.insKeys[:0]     // the count was applied before the move
 	m.aiCarat = 0
 	if changedLine {
 		m.aiCount = 0 // the autoindent count is specific to the line we left
@@ -573,9 +591,10 @@ func (m *vimode) insertBackup(e *Engine) bool {
 }
 
 // eraseBell reports an erase key with nothing to erase: nvi M_BERR, the bell
-// unless verbose is set. A '.' replay is silent (nvi TXT_REPLAY).
+// unless verbose is set. A '.' replay and the repeats of a counted insert are
+// silent (nvi TXT_REPLAY).
 func (m *vimode) eraseBell(e *Engine, msg string) {
-	if m.replaying {
+	if m.replaying || m.insReplay {
 		return
 	}
 	if e.scr.opts.Bool("verbose") {
@@ -934,33 +953,7 @@ func (m *vimode) finishInsert(e *Engine) {
 		m.finishHex(e)
 	}
 
-	// Repeat the inserted text for a count (e.g. 3ifoo<ESC>), for single-line
-	// insertions. For o/O each repeat opens a fresh line first, so "2onew" makes
-	// two lines rather than "newnew" on one (nvi); the in-line inserts (i a I A
-	// s ...) simply retype the text on the same line.
-	if m.insertCount > 1 && len(m.insertText) > 0 && !containsNewline(m.insertText) {
-		openEach := m.insertCmd == 'o' || m.insertCmd == 'O'
-		// A counted R overtypes on the first pass but INSERTS the repeat passes
-		// (nvi: "2Rab" on "alpha" gives "ababpha", the line growing by 2), so
-		// drop replace mode before repeating.
-		if m.insertCmd == 'R' {
-			m.replaceMode = false
-		}
-		if openEach {
-			for i := 1; i < m.insertCount; i++ {
-				m.insertNewline(e)
-				m.insertRunes(e, m.insertText)
-			}
-		} else {
-			// The repeats go in one after another at the cursor: insert them
-			// as one run.
-			rep := make([]rune, 0, len(m.insertText)*(m.insertCount-1))
-			for i := 1; i < m.insertCount; i++ {
-				rep = append(rep, m.insertText...)
-			}
-			m.insertRunes(e, rep)
-		}
-	}
+	m.repeatInsert(e)
 
 	changed := len(m.insertText) > 0 || m.insertCmd == 'o' || m.insertCmd == 'O' || m.insertCmd == 'c'
 
@@ -986,11 +979,115 @@ func (m *vimode) finishInsert(e *Engine) {
 	}
 }
 
-func containsNewline(r []rune) bool {
-	for _, c := range r {
-		if c == '\n' {
-			return true
+// recordInsKey records a key typed in this insert, for a count to repeat
+// (deferred by insertKey). The keys that end the insert (<Esc>, ^C, ^Z) are
+// not recorded, nor are the arrow keys, which apply the count at once (see
+// repeatInsert) and re-anchor the insert.
+func (m *vimode) recordInsKey(ev KeyEvent) {
+	if !m.inserting {
+		return
+	}
+	switch ev.Key {
+	case KeyLeft, KeyRight, KeyUp, KeyDown:
+		return
+	}
+	m.insKeys = append(m.insKeys, ev)
+}
+
+// replayInsKeys runs the recorded keys of this insert again, for a count.
+// Runs of plain keys go in as one splice (see plainKeyRun).
+func (m *vimode) replayInsKeys(e *Engine, keys []KeyEvent) {
+	for i := 0; i < len(keys) && m.inserting; {
+		if n := m.plainKeyRun(e, keys[i:]); n > 0 {
+			m.typeRuns(e, keys[i:i+n])
+			i += n
+			continue
+		}
+		m.insertKey(e, keys[i])
+		i++
+	}
+}
+
+// expandAbbrev expands an abbreviation ending at the cursor. Not while a
+// count repeats the insert (nvi TXT_REPLAY turns abbreviations off); the keys
+// of an expanded word are replaced in the recorded keys by its expansion, so
+// the repeats insert the expansion (nvi txt_abbrev pushes the expansion as
+// input and drops the word's keys from the replay buffer).
+func (m *vimode) expandAbbrev(e *Engine) {
+	if m.insReplay {
+		return
+	}
+	word, repl := e.maybeExpandAbbrev()
+	if word == nil {
+		return
+	}
+	n := len(m.insKeys) - len(word)
+	if n < 0 {
+		return
+	}
+	for i, r := range word {
+		if k := m.insKeys[n+i]; k.Key != KeyNone || k.Mods != 0 || k.Rune != r {
+			return // the word was not typed as plain keys in this insert
 		}
 	}
-	return false
+	m.insKeys = m.insKeys[:n]
+	for _, r := range repl {
+		if r < 0x20 || r == 0x7f {
+			m.insKeys = append(m.insKeys, KeyEvent{Rune: 'v', Mods: ModCtrl})
+		}
+		m.insKeys = append(m.insKeys, KeyEvent{Rune: r})
+	}
+}
+
+// interruptInsert ends the insert for ^C, the interrupt character. nvi
+// (v_txt.c E_INTERRUPT, "goto k_escape") ends it as <Esc> does but without
+// the count repeat, and reports "Interrupted". A '.' of such an insert also
+// inserts the text once: the recorded command ends with this ^C.
+func (m *vimode) interruptInsert(e *Engine) {
+	m.expandAbbrev(e)
+	m.insertCount = 1
+	m.finishInsert(e)
+	if !m.replaying {
+		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+	}
+}
+
+// repeatInsert repeats the insert for its count (3ifoo<Esc>, 3o<Esc>,
+// 2ia<CR>b<Esc>) and drops the count. nvi (v_txt.c K_ESCAPE, rcount) runs
+// the keys typed again, rcount-1 times, as one continuous insert: <CR>s,
+// erase keys, ^T/^D and wrapmargin breaks act in each repetition as they did
+// when typed. o and O start each repetition on a new line (TXT_ADDNEWLINE:
+// "goto k_cr"), and R inserts rather than overtypes after the first pass.
+// An arrow key applies the count too: nvi's arrows are <Esc><motion>a.
+func (m *vimode) repeatInsert(e *Engine) {
+	if m.insertCount <= 1 {
+		return
+	}
+	keys := slices.Clone(m.insKeys)
+	passes := m.insertCount - 1
+	nText := len(m.insertText)
+	replace := m.replaceMode
+	m.insReplay = true
+	m.replaceMode = false
+	openEach := m.insertCmd == 'o' || m.insertCmd == 'O'
+	if !openEach && len(keys) > 0 && m.plainKeyRun(e, keys) == len(keys) {
+		// Plain keys only: the repetitions go in one after another at
+		// the cursor, so splice them in as one run, not a line copy
+		// per repetition.
+		keys = slices.Repeat(keys, passes)
+		passes = 1
+	}
+	for range passes {
+		if openEach {
+			m.insertNewline(e)
+		}
+		m.replayInsKeys(e, keys)
+		if m.hexMode {
+			m.finishHex(e) // the replayed <Esc> ends a ^X entry (nvi txt_hex)
+		}
+	}
+	m.insReplay = false
+	m.replaceMode = replace             // an arrow key goes on in R mode (D223)
+	m.insertText = m.insertText[:nText] // ^@ replays the text once
+	m.insertCount = 1
 }

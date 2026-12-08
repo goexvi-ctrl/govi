@@ -387,6 +387,7 @@ func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
 	for _, r := range text {
 		e.vi.insertRune(e, r)
 		e.vi.insertText = append(e.vi.insertText, r)
+		e.vi.insKeys = append(e.vi.insKeys, KeyEvent{Rune: r})
 	}
 	e.scr.scrollToCursor()
 }

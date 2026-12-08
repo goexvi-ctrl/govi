@@ -246,10 +246,12 @@ func (e *Engine) dispatchRune(r rune) {
 
 // maybeExpandAbbrev is called in insert mode when a word-breaking key is typed.
 // If the word immediately before the cursor is an abbreviation, it is replaced.
-func (e *Engine) maybeExpandAbbrev() {
+// It returns the replaced word and its replacement (word is nil when nothing
+// was expanded).
+func (e *Engine) maybeExpandAbbrev() (word, repl []rune) {
 	s := e.scr
 	if len(s.maps.abbrev) == 0 {
-		return
+		return nil, nil
 	}
 	line := s.lineRunes(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
@@ -258,15 +260,16 @@ func (e *Engine) maybeExpandAbbrev() {
 		start--
 	}
 	if start == col {
-		return
+		return nil, nil
 	}
-	word := string(line[start:col])
-	rhs, ok := s.maps.abbrev[word]
+	rhs, ok := s.maps.abbrev[string(line[start:col])]
 	if !ok {
-		return
+		return nil, nil
 	}
-	repl := decodeKeys(rhs)
+	word = cloneR(line[start:col])
+	repl = decodeKeys(rhs)
 	nl := append(append(cloneR(line[:start]), repl...), line[col:]...)
 	s.setLine(s.cursor.Line, nl)
 	s.cursor.Col = start + len(repl)
+	return word, repl
 }
