@@ -5166,6 +5166,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: captures the output and draws it over the vi screen; the command does not get the typed input, so `read` sees no "hello" and interactive programs cannot be used. (`:sh` does run on the terminal.)
 - Reproduced: main session (goterm), 2026-12-08
 - Notes: GoVi.app has no terminal to hand over; this is about the terminal frontend. The leftover of [D149](#D149).
+- **Decided (user, 2026-12-08):** follow nvi in the terminal: `:!cmd` runs on the terminal's normal screen with the terminal as its input and output. A new govi-only option brings back the capture into the editor's output area; in GoVi.app, which has no terminal to hand over, that option is always on and cannot be turned off.
 - Found by: main session, checking the D149 fix
 
 <a id="D308"></a>
