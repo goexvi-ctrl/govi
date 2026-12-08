@@ -10,13 +10,15 @@ import (
 // fakeView is a minimal engine.View for exercising the composer without a full
 // engine.
 type fakeView struct {
-	lines      []string
-	cursor     engine.Pos
-	mode       engine.Mode
-	top        int64
-	msg        string
-	number     bool
-	transcript []string
+	lines         []string
+	cursor        engine.Pos
+	mode          engine.Mode
+	top           int64
+	msg           string
+	number        bool
+	transcript    []string
+	transcriptInv []bool
+	msgInv        []engine.Span
 }
 
 func (f *fakeView) LineCount() int64 { return int64(len(f.lines)) }
@@ -34,16 +36,18 @@ func (f *fakeView) Viewport() engine.Viewport { return engine.Viewport{Top: f.to
 func (f *fakeView) Message() (string, engine.MessageKind) {
 	return f.msg, engine.MsgInfo
 }
-func (f *fakeView) Name() string                { return "" }
-func (f *fakeView) Modified() bool              { return false }
-func (f *fakeView) Number() bool                { return f.number }
-func (f *fakeView) List() bool                  { return false }
-func (f *fakeView) ExTranscript() []string      { return f.transcript }
-func (f *fakeView) PendingOutput() []string     { return nil }
-func (f *fakeView) PendingOutputPrompt() string { return "" }
-func (f *fakeView) PendingOutputFirst() bool    { return true }
-func (f *fakeView) PendingOutputErrors() []bool { return nil }
-func (f *fakeView) PendingOutputInput() bool    { return false }
+func (f *fakeView) Name() string                          { return "" }
+func (f *fakeView) Modified() bool                        { return false }
+func (f *fakeView) Number() bool                          { return f.number }
+func (f *fakeView) List() bool                            { return false }
+func (f *fakeView) ExTranscript() []string                { return f.transcript }
+func (f *fakeView) ExTranscriptInverse() []bool           { return f.transcriptInv }
+func (f *fakeView) PendingOutput() []string               { return nil }
+func (f *fakeView) PendingOutputPrompt() string           { return "" }
+func (f *fakeView) PendingOutputFirst() bool              { return true }
+func (f *fakeView) PendingOutputInverse() [][]engine.Span { return nil }
+func (f *fakeView) MessageInverse() []engine.Span         { return f.msgInv }
+func (f *fakeView) PendingOutputInput() bool              { return false }
 func (f *fakeView) MatchHighlight() (engine.Pos, bool) {
 	return engine.Pos{}, false
 }
@@ -265,5 +269,31 @@ func TestComposeGutter(t *testing.T) {
 	}
 	if g.CursorY != 1 || g.CursorX != 8 {
 		t.Errorf("cursor with gutter = (%d,%d), want (8,1)", g.CursorX, g.CursorY)
+	}
+}
+
+// D304: the status row's error runs and the ex transcript's error lines are
+// in reverse video (nvi vs_output / vs_msg SA_INVERSE); the rest is not.
+func TestGridErrorInverse(t *testing.T) {
+	v := &fakeView{lines: []string{"a"}, top: 1, msg: "abc; Bad.", msgInv: []engine.Span{{Start: 5, End: 9, Style: engine.StyleReverse}}}
+	g := Compose(v, 3, 12)
+	var mask strings.Builder
+	for x := 0; x < 12; x++ {
+		if g.Cells[2*12+x].Style&engine.StyleReverse != 0 {
+			mask.WriteByte('^')
+		} else {
+			mask.WriteByte(' ')
+		}
+	}
+	if got, want := mask.String(), "     ^^^^   "; got != want {
+		t.Errorf("status row reverse %q, want %q", got, want)
+	}
+
+	v = &fakeView{mode: engine.ModeExText, msg: ":", transcript: []string{"out", "Bad"}, transcriptInv: []bool{false, true}}
+	g = Compose(v, 4, 6)
+	rev := func(x, y int) bool { return g.Cells[y*6+x].Style&engine.StyleReverse != 0 }
+	if rev(0, 0) || !rev(0, 1) || !rev(2, 1) || rev(3, 1) || rev(0, 2) {
+		t.Errorf("ex transcript reverse: out %v, Bad %v %v, after %v, prompt %v",
+			rev(0, 0), rev(0, 1), rev(2, 1), rev(3, 1), rev(0, 2))
 	}
 }

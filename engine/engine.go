@@ -173,6 +173,7 @@ type Engine struct {
 	// collected into exOut for a line-at-a-time host instead of the transcript.
 	exLineMode bool
 	exOut      []string
+	exOutInv   []bool // which exOut lines are error messages (appendMarked)
 	exSilent   bool // batch script (nvi -s / SC_EX_SILENT): suppress autoprint etc.
 
 	// ifName and ifLine are where the running ex command came from when the
@@ -223,6 +224,7 @@ type Engine struct {
 	// startupOut is what the -c/+cmd command printed, for the host to show
 	// before the first screen (see RunStartupCmd / TakeStartupOutput).
 	startupOut []string
+	startupInv []bool // which startupOut lines are error messages
 	// deferredCmd is a -c/+cmd command held back because the first file was
 	// new; it runs when an existing file is next loaded (runDeferredStartupCmd).
 	deferredCmd string

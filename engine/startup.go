@@ -36,7 +36,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 				err = withDiscard(err)
 			}
 			for _, m := range strings.Split(err.Error(), "\n") {
-				e.startupOut = append(e.startupOut, fmt.Sprintf("%s, %d: %s", name, i+1, m))
+				e.startupError(fmt.Sprintf("%s, %d: %s", name, i+1, m))
 			}
 			return nil
 		}

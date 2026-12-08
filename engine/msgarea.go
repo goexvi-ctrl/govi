@@ -52,7 +52,10 @@ const (
 type msgRow struct {
 	text string
 	kind msgRowKind
-	err  bool // written as an error message
+	// inv are the runs of the text written as error messages, which nvi
+	// writes in inverse video (vs_output SA_INVERSE): a message's text, and
+	// the ';' or '.' that ends it, but not the blank that joins the next.
+	inv []Span
 }
 
 // msgPage is what is on the screen at one wait: the rows from the first one
@@ -60,7 +63,7 @@ type msgRow struct {
 // row above the prompt, which is on the bottom row.
 type msgPage struct {
 	lines   []string
-	errs    []bool // the lines written as error messages (inverse video)
+	inv     [][]Span // per line, the runs in inverse video (msgRow.inv)
 	divider bool
 	prompt  string
 	wtype   swType
@@ -224,9 +227,13 @@ func (a *msgArea) output(mtype MessageKind, text string) {
 			a.linecount++
 		}
 		row := &a.scr[a.lastLine()]
-		row.text = msgCut(row.text, a.lcontinue) + seg
+		head := msgCut(row.text, a.lcontinue)
+		row.inv = clipSpans(row.inv, len([]rune(head)))
+		row.text = head + seg
 		row.kind = mrText
-		row.err = mtype == MsgError
+		if mtype == MsgError && seg != "" {
+			row.inv = addSpan(row.inv, len([]rune(head)), len([]rune(row.text)))
+		}
 		a.lcontinue = 0
 
 		text = text[len(seg):]
@@ -386,7 +393,7 @@ func (a *msgArea) wait(wtype swType) {
 		prompt = promptLastPage
 	}
 	pg := msgPage{prompt: prompt, wtype: wtype}
-	pg.lines, pg.errs, pg.divider = a.block()
+	pg.lines, pg.inv, pg.divider = a.block()
 	a.pages = append(a.pages, pg)
 	a.scr[a.lastLine()] = msgRow{text: prompt, kind: mrText}
 	a.totalcount++
@@ -394,9 +401,9 @@ func (a *msgArea) wait(wtype swType) {
 }
 
 // block returns the rows the area covers above the bottom row: the divider
-// (reported by the flag, not as a line) and the lines below it, with which of
-// them are error messages.
-func (a *msgArea) block() (lines []string, errs []bool, divider bool) {
+// (reported by the flag, not as a line) and the lines below it, with the runs
+// of each that are error messages.
+func (a *msgArea) block() (lines []string, inv [][]Span, divider bool) {
 	k := 0
 	for k < a.lastLine() && a.scr[k].kind == mrScreen {
 		k++
@@ -408,9 +415,37 @@ func (a *msgArea) block() (lines []string, errs []bool, divider bool) {
 	lines = []string{}
 	for ; k < a.lastLine(); k++ {
 		lines = append(lines, a.scr[k].text)
-		errs = append(errs, a.scr[k].err)
+		inv = append(inv, a.scr[k].inv)
 	}
-	return lines, errs, divider
+	return lines, inv, divider
+}
+
+// clipSpans returns the runs of spans that lie before rune n, cut at n.
+func clipSpans(spans []Span, n int) []Span {
+	var out []Span
+	for _, sp := range spans {
+		if sp.Start >= n {
+			continue
+		}
+		if sp.End > n {
+			sp.End = n
+		}
+		out = append(out, sp)
+	}
+	return out
+}
+
+// addSpan adds the inverse run [start, end) to spans, joining it to a run
+// that ends where it starts.
+func addSpan(spans []Span, start, end int) []Span {
+	if start >= end {
+		return spans
+	}
+	if n := len(spans); n > 0 && spans[n-1].End == start {
+		spans = append(spans[:n-1:n-1], Span{Start: spans[n-1].Start, End: end, Style: StyleReverse})
+		return spans
+	}
+	return append(spans[:len(spans):len(spans)], Span{Start: start, End: end, Style: StyleReverse})
 }
 
 // setColonRow puts the text of the colon command line on the bottom row of a
@@ -634,9 +669,10 @@ func (e *Engine) areaToStatusRow(s *screen) {
 	}
 	r := a.scr[a.lastLine()]
 	s.msg, s.msgKind = r.text, MsgInfo
-	if r.err {
+	if len(r.inv) > 0 {
 		s.msgKind = MsgError
 	}
+	s.msgInv, s.msgInvText = r.inv, r.text
 }
 
 // showArea starts showing the area's pages from page first on.
@@ -749,20 +785,21 @@ func (e *Engine) areaKey(ev Event) bool {
 // bottom row, whether the first is the divider, and the prompt ("" when the
 // colon line is on the bottom row).
 func (s *screen) areaPage() (lines []string, divider bool, prompt string) {
-	lines, _, divider, prompt = s.areaPageErrs()
+	lines, _, divider, prompt = s.areaPageInv()
 	return lines, divider, prompt
 }
 
-// areaPageErrs is areaPage with which lines are error messages.
-func (s *screen) areaPageErrs() (lines []string, errs []bool, divider bool, prompt string) {
+// areaPageInv is areaPage with the runs of each line that are error
+// messages.
+func (s *screen) areaPageInv() (lines []string, inv [][]Span, divider bool, prompt string) {
 	a := s.marea
 	if a == nil {
 		return nil, nil, false, ""
 	}
 	if a.waiting() {
 		pg := a.pages[a.cur]
-		return pg.lines, pg.errs, pg.divider, pg.prompt
+		return pg.lines, pg.inv, pg.divider, pg.prompt
 	}
-	lines, errs, divider = a.block()
-	return lines, errs, divider, ""
+	lines, inv, divider = a.block()
+	return lines, inv, divider, ""
 }

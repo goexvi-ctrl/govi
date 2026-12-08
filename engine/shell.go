@@ -257,7 +257,7 @@ func (e *Engine) bangError(cmd string, err error) {
 	msg := e.msgWhere() + bangErrorMsg(cmd, err)
 	if e.scr.mode == ModeExText {
 		if !e.startup {
-			e.exEcho(msg)
+			e.exEchoMsg(msg, MsgError)
 		}
 		return
 	}

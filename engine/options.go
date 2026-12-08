@@ -108,6 +108,11 @@ var optDefs = []optDef{
 	{name: "iclower", typ: optBool},
 	{name: "ignorecase", typ: optBool},
 	{name: "inputencoding", typ: optStr, dS: localeCodeset()},
+	// inverseerrors (govi only, default on): error messages are shown in
+	// inverse video, as nvi shows them (vi/vs_msg.c vs_output, SA_INVERSE),
+	// on the status row, in the output area, in ex mode and on the terminal
+	// after a :!. Off, they are shown like any other message.
+	{name: "inverseerrors", typ: optBool, dB: true, govi: true},
 	{name: "keytime", typ: optNum, dN: 6},
 	{name: "leftright", typ: optBool},
 	{name: "lines", typ: optNum, dN: 24},

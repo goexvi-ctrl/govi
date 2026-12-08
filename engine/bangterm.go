@@ -69,10 +69,10 @@ func (e *Engine) bangTerminal() (TerminalRunner, bool) {
 // far are written first, so they come before the command's own output.
 func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	if e.scr.mode == ModeExText {
-		for _, l := range e.exOut {
-			tr.TermWrite(l + "\n")
+		for i, l := range e.exOut {
+			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
 		}
-		e.exOut = nil
+		e.exOut, e.exOutInv = nil, nil
 	} else if !e.termOut {
 		if err := tr.TermLeave(); err != nil {
 			return err
@@ -101,12 +101,24 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 		// there too.
 		msg := e.msgWhere() + bangErrorMsg(cmd, err)
 		if e.scr.mode == ModeExText {
-			e.exEcho(msg)
+			e.exEchoMsg(msg, MsgError)
 		} else {
-			tr.TermWrite(msg + "\n")
+			e.termWriteMsg(tr, msg, true)
 		}
 	}
 	return nil
+}
+
+// termWriteMsg writes a message line on the terminal: an error message in
+// standout, as nvi does (vi/vs_msg.c vs_msg in ex mode: the line, with its
+// newline, between the standout codes), unless noinverseerrors is set or the
+// host cannot.
+func (e *Engine) termWriteMsg(tr TerminalRunner, msg string, err bool) {
+	if so, ok := tr.(TermStandout); ok && err && e.InverseErrors() {
+		so.TermWriteStandout(msg + "\n")
+		return
+	}
+	tr.TermWrite(msg + "\n")
 }
 
 // termResolve is vs_ex_resolve for a colon command that ran a :! on the
@@ -268,11 +280,13 @@ func (e *Engine) termFlush(tr TerminalRunner, start *screen) {
 		write(l)
 	}
 	for _, m := range e.msgQueue {
-		write(m.text)
+		e.termNewline(tr)
+		e.termWriteMsg(tr, m.text, m.kind == MsgError)
 	}
 	e.msgQueue = nil
 	if s := e.scr; s.msg != "" && s.msg != e.termEcho && s.msg != e.statusMsg {
-		write(s.msg)
+		e.termNewline(tr)
+		e.termWriteMsg(tr, s.msg, s.msgKind == MsgError)
 		s.msg = ""
 	}
 	for _, l := range e.outAfterMsgs {

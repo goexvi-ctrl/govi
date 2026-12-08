@@ -392,7 +392,7 @@ func (e *Engine) keepBarMsg() {
 	}
 	if s.mode == ModeExText {
 		if !e.exSilent {
-			e.exEcho(s.msg)
+			e.exEchoMsg(s.msg, s.msgKind)
 		}
 		s.msg, s.msgKind = "", MsgNone
 		return

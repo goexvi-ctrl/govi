@@ -298,7 +298,7 @@ const divideStr = "+=+=+=+=+=+=+=+"
 // text line being typed on the last row, with the cursor at its end.
 func (g *Grid) composeOverlay(v engine.View, lines []string) {
 	prompt, first, input := v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput()
-	errs := v.PendingOutputErrors()
+	inv := v.PendingOutputInverse()
 	x0, top0, bw, last, split := engine.OutputBox(v, g.Cols, g.Rows)
 	// The block ends above the bottom row, which holds the continue prompt,
 	// or the colon line when prompt == "".
@@ -327,11 +327,11 @@ func (g *Grid) composeOverlay(v engine.View, lines []string) {
 		skip = 0
 	}
 	for i := skip; i < n && y <= bottom; i++ {
-		st := engine.StyleNormal
-		if i < len(errs) && errs[i] {
-			st = engine.StyleReverse
+		var spans []engine.Span
+		if i < len(inv) {
+			spans = inv[i]
 		}
-		g.drawTextAt(lines[i], x0, y, bw, st)
+		g.drawSpansAt(lines[i], x0, y, bw, spans)
 		y++
 	}
 	if !input && prompt == "" {
@@ -356,6 +356,23 @@ func (g *Grid) composeOverlay(v engine.View, lines []string) {
 	g.CursorVisible = true
 }
 
+// drawSpansAt draws s on row y from column x0, at most w columns, the runes
+// in spans in reverse video (an error message, nvi vs_output SA_INVERSE).
+func (g *Grid) drawSpansAt(s string, x0, y, w int, spans []engine.Span) {
+	x := 0
+	for _, r := range s {
+		if x >= w {
+			break
+		}
+		st := engine.StyleNormal
+		if engine.InSpans(spans, x) {
+			st = engine.StyleReverse
+		}
+		g.set(x0+x, y, r, st)
+		x++
+	}
+}
+
 // drawTextAt draws s on row y from column x0, at most w columns, in style st.
 func (g *Grid) drawTextAt(s string, x0, y, w int, st engine.Style) {
 	x := 0
@@ -373,18 +390,24 @@ func (g *Grid) drawTextAt(s string, x0, y, w int, st engine.Style) {
 // downward, with the current input line (the ":" prompt plus what is being
 // typed) immediately after the output -- not pinned to the bottom. When the
 // content overflows, the oldest lines scroll off the top, and the cursor sits on
-// the input line just after the prompt.
+// the input line just after the prompt. An error message is in reverse video
+// (nvi vs_msg in ex mode writes it in standout).
 func (g *Grid) composeExMode(v engine.View) {
 	prompt, _ := v.Message()
 	lines := append(append([]string{}, v.ExTranscript()...), prompt)
+	inv := v.ExTranscriptInverse()
 
 	start := 0
 	if len(lines) > g.Rows {
 		start = len(lines) - g.Rows // overflow: show the tail (scroll up)
 	}
 	y := 0
-	for _, line := range lines[start:] {
-		g.drawText(line, y)
+	for i := start; i < len(lines); i++ {
+		if i < len(inv) && inv[i] {
+			g.drawTextAt(lines[i], 0, y, g.Cols, engine.StyleReverse)
+		} else {
+			g.drawText(lines[i], y)
+		}
 		y++
 	}
 	g.CursorX = engine.DisplayStringColumns(prompt, 8)
@@ -465,7 +488,7 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 	}
 
 	msg, _ := v.Message()
-	g.drawText(msg, rows)
+	g.drawSpansAt(msg, 0, rows, g.Cols, v.MessageInverse())
 
 	g.placeCursor(v, mapRows, rows, gutter, g.Cols)
 }

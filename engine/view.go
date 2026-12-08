@@ -46,6 +46,13 @@ func (v view) List() bool { return v.s.opts.Bool("list") }
 
 func (v view) ExTranscript() []string { return v.s.exTranscript }
 
+func (v view) ExTranscriptInverse() []bool {
+	if !v.s.opts.Bool("inverseerrors") {
+		return nil
+	}
+	return v.s.exTranscriptInv
+}
+
 func (v view) PendingOutput() []string {
 	if lines := v.s.exInputScreen(); lines != nil {
 		return lines
@@ -60,12 +67,31 @@ func (v view) PendingOutputPrompt() string {
 	return v.s.pendingOutputPrompt()
 }
 
-func (v view) PendingOutputErrors() []bool {
-	if v.PendingOutputInput() {
+func (v view) PendingOutputInverse() [][]Span {
+	if v.PendingOutputInput() || !v.s.opts.Bool("inverseerrors") {
 		return nil
 	}
-	_, errs, _, _ := v.s.areaPageErrs()
-	return errs
+	_, inv, _, _ := v.s.areaPageInv()
+	return inv
+}
+
+// MessageInverse is the runs of the status row message that are error
+// messages, which nvi writes in inverse video (vi/vs_msg.c vs_output): the
+// whole of a single error message, or for a row the message area left (a
+// message joined to others with "; ") the runs it recorded. Nothing is
+// inverse while a command line is shown, or with noinverseerrors.
+func (v view) MessageInverse() []Span {
+	s := v.s
+	if s.msg == "" || s.mode == ModeExColon || s.mode == ModeExText || !s.opts.Bool("inverseerrors") {
+		return nil
+	}
+	if s.msgInv != nil && s.msgInvText == s.msg {
+		return s.msgInv
+	}
+	if s.msgKind != MsgError {
+		return nil
+	}
+	return []Span{{Start: 0, End: len([]rune(s.msg)), Style: StyleReverse}}
 }
 
 func (v view) PendingOutputFirst() bool {

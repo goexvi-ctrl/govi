@@ -144,6 +144,12 @@ type screen struct {
 	statusGen  uint64
 	msg        string
 	msgKind    MessageKind
+	// msgInv are the runs of msg in inverse video when msg is a status row
+	// the message area left (areaToStatusRow), which may join an error
+	// message and others with "; ". They count only while msg is still
+	// msgInvText; otherwise an error message is inverse as a whole.
+	msgInv     []Span
+	msgInvText string
 
 	// colon holds the in-progress command line while mode == ModeExColon;
 	// cmdPrefix is the prompt character (':', '/', '?', or '!') that determines
@@ -174,6 +180,9 @@ type screen struct {
 
 	// exTranscript is the scrolling output shown while mode == ModeExText.
 	exTranscript []string
+	// exTranscriptInv marks the transcript lines that are error messages
+	// (appendMarked).
+	exTranscriptInv []bool
 
 	// exInput, when non-nil, means the ex input commands (a/i/c) are collecting
 	// lines until a sole "." is entered.

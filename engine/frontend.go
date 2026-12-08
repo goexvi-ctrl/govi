@@ -73,6 +73,16 @@ type Span struct {
 	Style      Style
 }
 
+// InSpans reports whether rune index i lies in one of spans.
+func InSpans(spans []Span, i int) bool {
+	for _, sp := range spans {
+		if i >= sp.Start && i < sp.End {
+			return true
+		}
+	}
+	return false
+}
+
 // DisplayLine is one buffer line presented for rendering. Text holds the raw
 // runes; Widths[i] is the display width (cells) of Text[i] so frontends can do
 // column math without a wcwidth of their own. Spans carries any styling. A nil
@@ -104,6 +114,10 @@ type View interface {
 	Viewport() Viewport
 	// Message returns the status/message line text and its kind.
 	Message() (text string, kind MessageKind)
+	// MessageInverse returns the runs (rune indexes) of the Message text
+	// that are error messages, which nvi writes in inverse video; nil when
+	// there are none, or with the noinverseerrors option.
+	MessageInverse() []Span
 	// Name returns the display name of the active buffer (file path or "").
 	Name() string
 	// Modified reports whether the active buffer has unsaved changes.
@@ -115,14 +129,19 @@ type View interface {
 	// ExTranscript returns the scrolling ex-mode output lines; non-nil only
 	// while Mode() == ModeExText.
 	ExTranscript() []string
+	// ExTranscriptInverse reports which ExTranscript lines are error
+	// messages, which nvi's ex writes in inverse video; a line past the end
+	// of the slice is not. nil with the noinverseerrors option.
+	ExTranscriptInverse() []bool
 	// PendingOutput returns the current page of multi-line command output shown
 	// as a screen overlay; nil when there is none.
 	PendingOutput() []string
 	// PendingOutputPrompt is the continue message on the overlay's last row.
 	PendingOutputPrompt() string
-	// PendingOutputErrors reports, for each line PendingOutput returns,
-	// whether it is an error message, which nvi writes in inverse video.
-	PendingOutputErrors() []bool
+	// PendingOutputInverse reports, for each line PendingOutput returns, the
+	// runs (rune indexes) that are error messages, which nvi writes in
+	// inverse video; nil with the noinverseerrors option.
+	PendingOutputInverse() [][]Span
 	// PendingOutputFirst reports whether the first overlay page is showing, so
 	// the frontend draws the "+=+=" divider only where the ex output begins.
 	PendingOutputFirst() bool
@@ -245,6 +264,15 @@ type TerminalRunner interface {
 	// TermReturn goes back to the full-screen display; the next Render
 	// paints it whole. It does nothing when TermLeave did nothing.
 	TermReturn()
+}
+
+// TermStandout is implemented by a TerminalRunner that can write in inverse
+// video, as nvi writes an error message on the terminal (vi/vs_msg.c vs_msg
+// with SA_INVERSE, cl/cl_funcs.c cl_attr: the terminal's standout mode).
+type TermStandout interface {
+	// TermWriteStandout writes s as TermWrite does, in standout mode when
+	// the terminal has one.
+	TermWriteStandout(s string)
 }
 
 // Suspender is implemented by terminal frontends that can job-control suspend

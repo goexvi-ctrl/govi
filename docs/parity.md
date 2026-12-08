@@ -361,6 +361,7 @@ name or abbreviation only, never by a prefix.
 | `tooltipfile` | no | — | ✅ | GUI tooltip definitions file (gui/README.md) |
 | `unicode` | no | ✅ | ✅ | On (default): `^X` takes up to 6 hex digits and enters a Unicode code point. Off: `^X` hex entry as in nvi, at most 2 digits entering a byte (0x80-0xff as a raw byte) |
 | `bangcapture` | no | ✅ | ✅ (always on) | Off (terminal default): `:!cmd` runs on the terminal as in nvi -- the normal screen, the terminal as its input and output (interactive programs work), then the continue prompt there, where `:` runs another ex command. On: govi's capture -- the output is shown in the editor's output area over the screen. GoVi.app has no terminal to give (its host implements no `TerminalRunner`): always on, `:set nobangcapture` gives "set: the bangcapture option may not be turned off". `:mkexrc` writes it only when it is on in the terminal |
+| `inverseerrors` | no | ✅ | ✅ | On (default): error messages are in inverse video, as nvi shows them -- on the status row (only the message text; in a row of messages joined with "; ", only the errors), in the output area, in ex mode (Q) and the startup output (the terminal's standout, as nvi: only when standard input is a terminal), and on the terminal after a `:!`. GoVi.app draws them with its highlight. Off: they look like any other message. `:set all` lists it among govi's own options as `inverseerrors` / `noinverseerrors`; `:mkexrc` writes it only when it is off |
 
 ---
 

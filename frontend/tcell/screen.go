@@ -176,12 +176,12 @@ func (f *Frontend) Run() {
 // the terminal during startup (common/main.c, SC_SCR_EX): the output, then
 // "Press Enter to continue: ", read in cooked mode up to a newline.
 func (f *Frontend) startupPause() {
-	out := f.eng.TakeStartupOutput()
+	out := f.eng.TakeStartupLines()
 	if len(out) == 0 {
 		return
 	}
 	for _, o := range out {
-		fmt.Fprintln(os.Stdout, o)
+		printMsgLine(os.Stdout, o.Text, o.Inverse)
 	}
 	fmt.Fprint(os.Stdout, "Press Enter to continue: ")
 	// Read byte by byte so nothing past the newline is consumed from stdin.
@@ -285,8 +285,8 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 
 	// A message queued before the REPL starts (the file-load line at an
 	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does.
-	if m, _ := f.eng.TakeMessage(); m != "" {
-		fmt.Fprintln(out, m)
+	if m, k := f.eng.TakeMessage(); m != "" {
+		printMsgLine(out, m, k == engine.MsgError && f.eng.InverseErrors())
 	}
 
 	// One line is read at a time, by a goroutine, so that a signal can be
@@ -327,7 +327,8 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 				// (INTERRUPTED(sp)) { ex_puts("\n") ..."); an a/i/c text
 				// line ends the text input with "Interrupted".
 				if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
-					fmt.Fprintln(out, f.eng.ExInterrupt())
+					m := f.eng.ExInterrupt()
+					printMsgLine(out, m, m != "" && f.eng.InverseErrors())
 					interrupted = true
 					break wait
 				}
@@ -371,13 +372,13 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			if text, ok := f.eng.ExStep(); ok {
 				fmt.Fprintf(out, "\x1b[A\r\x1b[K%s\r\n", text)
 			} else {
-				fmt.Fprintln(out, text)
+				printMsgLine(out, text, f.eng.InverseErrors())
 			}
 			continue
 		}
 
-		for _, o := range f.eng.ExFeedLine(line) {
-			fmt.Fprintln(out, o)
+		for _, o := range f.eng.ExFeed(line) {
+			printMsgLine(out, o.Text, o.Inverse)
 		}
 		if f.eng.ShouldQuit() {
 			f.shutdown(f.eng.ExitMessage())
@@ -394,7 +395,7 @@ func (f *Frontend) exScroll(out *os.File) {
 	lines, err := f.eng.ExScroll()
 	if err != nil {
 		fmt.Fprintln(out)
-		fmt.Fprintln(out, err.Error())
+		printMsgLine(out, err.Error(), f.eng.InverseErrors())
 		return
 	}
 	fmt.Fprint(out, "\r\x1b[K")
@@ -812,7 +813,7 @@ const divideStr = "+=+=+=+=+=+=+=+"
 // text line being typed on the last row, with the cursor at its end.
 func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 	prompt, first, input := v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput()
-	errs := v.PendingOutputErrors()
+	inv := v.PendingOutputInverse()
 	x0, top0, bw, last, split := engine.OutputBox(v, w, h)
 	// The block ends above the bottom row, which holds the continue prompt,
 	// or the colon line when prompt == "".
@@ -843,11 +844,11 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 		skip = 0
 	}
 	for i := skip; i < n && row <= bottom; i++ {
-		st := tc.StyleDefault
-		if i < len(errs) && errs[i] {
-			st = inverse
+		var spans []engine.Span
+		if i < len(inv) {
+			spans = inv[i]
 		}
-		f.drawTextAt(lines[i], x0, row, bw, st)
+		f.drawSpansAt(lines[i], x0, row, bw, spans)
 		row++
 	}
 	if !input && prompt == "" {
@@ -868,6 +869,23 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 		x = bw - 1
 	}
 	f.scr.ShowCursor(x0+x, last)
+}
+
+// drawSpansAt draws s on row from column x0, at most w columns, the runes in
+// spans in inverse video (an error message, nvi vs_output SA_INVERSE).
+func (f *Frontend) drawSpansAt(s string, x0, row, w int, spans []engine.Span) {
+	x := 0
+	for _, r := range s {
+		if x >= w {
+			break
+		}
+		st := tc.StyleDefault
+		if engine.InSpans(spans, x) {
+			st = st.Reverse(true)
+		}
+		f.setCell(x0+x, row, r, st)
+		x++
+	}
 }
 
 // drawTextAt draws s on row from column x0, at most w columns, in style st.
@@ -918,16 +936,18 @@ func (f *Frontend) drawGutter(lno int64, coff, row, gutter int) {
 // wide. In a split the line is the inter-screen divider: its text is drawn in
 // reverse video (standout) while the trailing pad stays normal, matching nvi's
 // vs_modeline (standout text + clrtoeol). The blank divider column between
-// vertically split screens is left untouched.
+// vertically split screens is left untouched. An error message is in reverse
+// video too, and the rest of the row normal (nvi vs_output).
 func (f *Frontend) drawStatus(sv engine.ScreenView, coff, row, cols int, split bool) {
 	msg, _ := sv.Message()
+	inv := sv.MessageInverse()
 	rs := []rune(msg)
 	for x := 0; x < cols; x++ {
 		st := tc.StyleDefault
 		r := ' '
 		if x < len(rs) {
 			r = rs[x]
-			if split {
+			if split || engine.InSpans(inv, x) {
 				st = st.Reverse(true)
 			}
 		}

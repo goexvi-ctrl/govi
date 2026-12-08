@@ -134,11 +134,11 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	s.msg, s.msgKind = "", MsgNone
 	s.mode = ModeExText
 
-	e.exOut = nil
+	e.exOut, e.exOutInv = nil, nil
 	e.exLineMode, e.exSilent, e.noPrintDefault = true, silent, true
 	err := e.exExecute(cmd)
-	out := e.exOut
-	e.exOut = nil
+	out, inv := e.exOut, e.exOutInv
+	e.exOut, e.exOutInv = nil, nil
 	// nvi does not report what the -c command changed.
 	s.modRpt()
 	e.scr.modRpt()
@@ -148,10 +148,10 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	switch {
 	case err != nil:
 		for _, m := range strings.Split(err.Error(), "\n") {
-			out = append(out, "-c option, 1: "+m)
+			out, inv = appendMarked(out, inv, "-c option, 1: "+m, true)
 		}
 	case cur.msg != "" && !silent:
-		out = append(out, cur.msg)
+		out, inv = appendMarked(out, inv, cur.msg, cur.msgKind == MsgError)
 	}
 	if cur == s {
 		// The vi status row keeps the file-load message, as nvi's does.
@@ -161,7 +161,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 		for _, x := range e.screens {
 			if x.mode == ModeExText {
 				x.mode = ModeCommand
-				x.exTranscript = nil
+				x.exTranscript, x.exTranscriptInv = nil, nil
 			}
 		}
 		if cur.mode == ModeExText {
@@ -175,14 +175,21 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	}
 	// Entering vi centers the cursor line (nvi vi.c v_init: SC_SCR_CENTER).
 	cur.centerNext = true
-	e.startupOut = append(e.startupOut, out...)
+	for i, l := range out {
+		e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, l, i < len(inv) && inv[i])
+	}
 	return err == nil
 }
 
 // AddStartupMessage queues a startup error found by the host (a bad -w size)
 // to be shown with the startup output (see TakeStartupOutput).
 func (e *Engine) AddStartupMessage(msg string) {
-	e.startupOut = append(e.startupOut, msg)
+	e.startupError(msg)
+}
+
+// startupError adds an error message to the startup output.
+func (e *Engine) startupError(msg string) {
+	e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, msg, true)
 }
 
 // TakeStartupOutput returns and clears what the -c/+cmd command printed (see
@@ -190,9 +197,66 @@ func (e *Engine) AddStartupMessage(msg string) {
 // when there is any, waits for Enter ("Press Enter to continue: ", nvi
 // common/main.c); the batch host copies it to standard output.
 func (e *Engine) TakeStartupOutput() []string {
-	out := e.startupOut
-	e.startupOut = nil
+	return exLineTexts(e.TakeStartupLines())
+}
+
+// TakeStartupLines is TakeStartupOutput with the error messages marked, which
+// nvi writes in inverse video (vi/vs_msg.c vs_msg in ex mode).
+func (e *Engine) TakeStartupLines() []ExLine {
+	out := e.exLines(e.startupOut, e.startupInv)
+	e.startupOut, e.startupInv = nil, nil
 	return out
+}
+
+// ExLine is a line a line-oriented ex host prints. Inverse marks an error
+// message, which nvi writes in inverse video (vi/vs_msg.c vs_msg: M_ERR with
+// SA_INVERSE, also in ex mode, where the terminal has standout); it is never
+// set with the noinverseerrors option.
+type ExLine struct {
+	Text    string
+	Inverse bool
+}
+
+// InverseErrors reports whether error messages are shown in inverse video
+// (the inverseerrors option).
+func (e *Engine) InverseErrors() bool { return e.scr.opts.Bool("inverseerrors") }
+
+// exLines pairs lines with their error marks (appendMarked) as ExLines.
+func (e *Engine) exLines(lines []string, marks []bool) []ExLine {
+	if lines == nil {
+		return nil
+	}
+	inv := e.InverseErrors()
+	out := make([]ExLine, len(lines))
+	for i, l := range lines {
+		out[i] = ExLine{Text: l, Inverse: inv && i < len(marks) && marks[i]}
+	}
+	return out
+}
+
+// exLineTexts is the text of lines.
+func exLineTexts(lines []ExLine) []string {
+	if lines == nil {
+		return nil
+	}
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.Text
+	}
+	return out
+}
+
+// appendMarked appends s to lines and, when mark is set, marks it in marks,
+// which runs parallel to lines but may be shorter: a line past its end is
+// not marked.
+func appendMarked(lines []string, marks []bool, s string, mark bool) ([]string, []bool) {
+	if mark {
+		for len(marks) < len(lines) {
+			marks = append(marks, false)
+		}
+		marks = append(marks, true)
+	}
+	return append(lines, s), marks
 }
 
 // TakeMessage returns and clears the pending status message, if any. A
@@ -235,8 +299,16 @@ func (e *Engine) ExInputEOF() bool {
 // (which has already echoed it) and returns the output lines to print. Entering
 // "visual"/"vi" leaves ex mode (ExActive then reports false).
 func (e *Engine) ExFeedLine(line string) []string {
+	return exLineTexts(e.ExFeed(line))
+}
+
+// ExFeed is ExFeedLine with the error messages marked, for the host to show
+// in inverse video.
+func (e *Engine) ExFeed(line string) []ExLine {
 	out, _ := e.exFeed(line, false)
-	return out
+	lines := e.exLines(out, e.exOutInv)
+	e.exOut, e.exOutInv = nil, nil
+	return lines
 }
 
 // ExBatchLine processes one line of an ex batch script (nvi -s): informative
@@ -249,7 +321,7 @@ func (e *Engine) ExBatchLine(line string) ([]string, error) {
 
 // exFeed is the shared line-host feed behind ExFeedLine and ExBatchLine.
 func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
-	e.exOut = nil
+	e.exOut, e.exOutInv = nil, nil
 	e.exLineMode = true
 	e.exSilent = silent
 	defer func() { e.exLineMode, e.exSilent = false, false }()
@@ -262,6 +334,7 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 
 	if IsBackslashLine(line) {
 		e.quitFromBackslash()
+		e.exOutInv = nil
 		return []string{QuitCommandDisplay}, nil
 	}
 
@@ -276,20 +349,22 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		if !ok && silent {
 			return e.exOut, errors.New(text) // a batch script stops here, like nvi's
 		}
-		e.exOut = append(e.exOut, text)
+		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, text, !ok)
 		return e.exOut, nil
 	}
 	if err := e.exExecute(line); err != nil {
 		if silent {
 			return e.exOut, err
 		}
-		e.exOut = append(e.exOut, strings.Split(err.Error(), "\n")...)
+		for _, m := range strings.Split(err.Error(), "\n") {
+			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, true)
+		}
 	} else if e.scr.msg != "" && e.ExActive() {
 		// A command that put a vi screen in front (:q bringing back a
 		// background screen) leaves its message for that screen's status
 		// line.
 		if !silent {
-			e.exOut = append(e.exOut, e.scr.msg)
+			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, e.scr.msg, e.scr.msgKind == MsgError)
 		}
 		e.scr.msg = ""
 	}
@@ -314,7 +389,7 @@ func (e *Engine) ExInterrupt() string {
 // one, as many as the scroll option says, are printed. It returns the
 // output, or the error when the current line is the last.
 func (e *Engine) ExScroll() ([]string, error) {
-	e.exOut = nil
+	e.exOut, e.exOutInv = nil, nil
 	e.exLineMode = true
 	defer func() { e.exLineMode = false }()
 	err := e.exExecute("\x04")
@@ -376,7 +451,7 @@ func (e *Engine) exPrintLines(l1, l2 int64) error {
 func (e *Engine) exitExMode() {
 	e.scr.mode = ModeCommand
 	e.scr.colon = nil
-	e.scr.exTranscript = nil
+	e.scr.exTranscript, e.scr.exTranscriptInv = nil, nil
 	e.scr.centerNext = true
 	e.scr.scrollToCursor()
 }
@@ -476,6 +551,21 @@ func (e *Engine) exEcho(s string) {
 		return
 	}
 	e.scr.exTranscript = append(e.scr.exTranscript, s)
+}
+
+// exEchoMsg emits a message as a line of ex output, as exEcho does, marking
+// an error message (kind MsgError), which nvi's ex writes in inverse video
+// (vi/vs_msg.c vs_msg, SA_INVERSE).
+func (e *Engine) exEchoMsg(s string, kind MessageKind) {
+	if e.startup {
+		return
+	}
+	err := kind == MsgError
+	if e.exLineMode {
+		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, s, err)
+		return
+	}
+	e.scr.exTranscript, e.scr.exTranscriptInv = appendMarked(e.scr.exTranscript, e.scr.exTranscriptInv, s, err)
 }
 
 // showOutput presents multi-line command output: appended to the transcript in
@@ -881,17 +971,17 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 					e.exEcho(text)
 				} else {
 					e.exEcho(":")
-					e.exEcho(text)
+					e.exEchoMsg(text, MsgError)
 				}
 				return
 			}
 			e.exEcho(":" + cmd)
 			if err := e.exExecute(cmd); err != nil {
 				for _, m := range strings.Split(err.Error(), "\n") {
-					e.exEcho(m)
+					e.exEchoMsg(m, MsgError)
 				}
 			} else if s.msg != "" {
-				e.exEcho(s.msg)
+				e.exEchoMsg(s.msg, s.msgKind)
 				s.msg = ""
 			}
 		},

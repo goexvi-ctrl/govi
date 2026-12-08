@@ -500,6 +500,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **bangcapture** | | off | govi only. Off, **`:!`** *cmd* runs on the terminal as in nvi: the editor leaves the full screen for the terminal's normal screen, the command reads and writes the terminal (so **`:!less f`** and **`:!read x`** work), and the continue prompt waits there (**`:`** runs another ex command). On, the output is captured and shown in the editor's output area over the screen. Always on in GoVi.app, which has no terminal to give: **`:set nobangcapture`** is refused there |
 | **filec** | | tab | File-name completion trigger on the colon line; empty disables |
 | **unicode** | | on | govi only. **`^X`** *hex* in text input (insert, **`R`**, the colon and search lines, ex mode) takes up to 6 hex digits and enters that Unicode code point (written as UTF-8). Off, it works as in nvi: at most 2 hex digits entering a byte, so **`^X414`** gives `A4`; a value of `80`–`ff` is that raw byte, written to the file as is and shown as `\xNN` |
+| **inverseerrors** | | on | govi only. Error messages are shown in inverse video, as nvi shows them: on the status row, in the output area, in ex mode and on the terminal after **`:!`**. Off, they look like any other message |
 | **readonly** | ro | off | Treat buffer as read-only |
 | **exrc** | | off | Read **`.exrc`** in the current directory at startup |
 | **recdir** | | /var/tmp/vi.recover | Recovery file directory |

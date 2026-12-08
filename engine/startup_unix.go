@@ -162,7 +162,7 @@ func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool) (exr
 		if v == exrcNoPerm && info != nil {
 			// nvi exrc_isok reports a refused file with msgq, so it is
 			// shown with the startup output before the first screen.
-			e.startupOut = append(e.startupOut, exrcDenial(path, info, rootOwn, rootID))
+			e.startupError(exrcDenial(path, info, rootOwn, rootID))
 		}
 		return v, info, nil
 	}

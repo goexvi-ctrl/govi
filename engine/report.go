@@ -162,7 +162,7 @@ func (e *Engine) exReport() {
 		return
 	}
 	if s.msg != "" {
-		e.exEcho(s.msg)
+		e.exEchoMsg(s.msg, s.msgKind)
 		s.msg, s.msgKind = "", MsgNone
 	}
 	e.exEcho(msg)

@@ -102,15 +102,15 @@ func (e *Engine) saveSeqs(w *bufio.Writer, prefix string, table map[string]strin
 // lisp, term, w300, w1200, w9600). Options govi does not have are skipped when
 // writing, and so are govi's own GUI options (foreground, background, mode,
 // refresh, tooltip*), which nvi would reject, so the file stays usable by nvi.
-// govi's unicode, which changes editing, is written only when it is off, and
-// bangcapture only when it is on in a terminal, so a file written with the
-// default setup still reads into nvi without errors.
+// govi's unicode, which changes editing, and inverseerrors are written only
+// when they are off, and bangcapture only when it is on in a terminal, so a
+// file written with the default setup still reads into nvi without errors.
 var mkexrcOrder = []string{
 	"altwerase", "autoindent", "autoprint", "autowrite", "backup",
 	"bangcapture", "beautify",
 	"cdpath", "cedit", "combined", "comment", "directory", "edcompatible",
 	"escapetime", "errorbells", "exrc", "extended", "filec", "fileencoding",
-	"flash", "hardtabs", "iclower", "ignorecase", "inputencoding",
+	"flash", "hardtabs", "iclower", "ignorecase", "inputencoding", "inverseerrors",
 	"keytime", "leftright", "list", "lock", "magic", "matchtime", "mesg", "modeline",
 	"msgcat", "noprint", "number", "octal", "open", "optimize", "paragraphs",
 	"path", "print", "prompt", "readonly", "recdir", "redraw", "remap",
@@ -150,7 +150,7 @@ func (e *Engine) saveOptions(w *bufio.Writer) {
 		}
 		// "set unicode" would be an error in nvi, and says only what
 		// govi's default does anyway.
-		if d.name == "unicode" && o.Bool(d.name) {
+		if (d.name == "unicode" || d.name == "inverseerrors") && o.Bool(d.name) {
 			continue
 		}
 		// "set nobangcapture" would be an error in nvi, and says only
