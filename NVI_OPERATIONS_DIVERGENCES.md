@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 316 (D001-D316). D258-D316 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 317 (D001-D317). D258-D317 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -357,13 +357,13 @@ Notes on the reading:
 
 ### Level 5 -- visible but harmless: layout, message text, prompts, bells
 
-162. [D191](#D191) -- report: "N lines deleted / yanked / added / changed / joined / shifted / moved" is never printed -- no feedback after every large delete, yank, put, `:s`, `:g` or undo, and the `report` option does nothing; the most visible message gap (includes D065's `d99j` leftover)
+162. [FIXED] [D191](#D191) -- report: "N lines deleted / yanked / added / changed / joined / shifted / moved" is never printed -- no feedback after every large delete, yank, put, `:s`, `:g` or undo, and the `report` option does nothing; the most visible message gap (includes D065's `d99j` leftover)
 163. [D193](#D193) -- File-entry status message and "N files to edit" -- seen at every file open and switch: "a.txt: 5 lines, 55 characters" where nvi says "a.txt: unmodified: line 1"
 164. [D192](#D192) -- Trailing period and program prefix on messages -- cross-cutting; one pass over the message texts (includes the period leftovers of D075 and D093)
 165. [FIXED] [D150](#D150) -- showmode: the "*" appears too early; cw has no "$" marker -- the cw end marker is a visible vi habit
 166. [FIXED] [D176](#D176) -- Ex mode (Q, ^\, -e): output grows down from the top instead of scrolling up from the bottom -- the whole ex-mode screen layout; the contents match
-167. [D202](#D202) -- Empty-register and @ messages -- `p` with an empty buffer and `@@` say nothing
-168. [D199](#D199) -- Missing "No command to repeat", "No following lines to join" and # messages -- silent failures
+167. [FIXED] [D202](#D202) -- Empty-register and @ messages -- `p` with an empty buffer and `@@` say nothing
+168. [FIXED] [D199](#D199) -- Missing "No command to repeat", "No following lines to join" and # messages -- silent failures
 169. [D194](#D194) -- Refusing a modified buffer: message text -- "No write since last change" where nvi says "File modified since last complete write; ..."
 170. [FIXED] [D198](#D198) -- No-match, no-previous-pattern and RE error texts -- wording
 171. [FIXED] [D036](#D036) + [D133](#D133) -- z or Z followed by an unknown key (incl. ZQ): a bell instead of the usage message -- wording
@@ -371,7 +371,7 @@ Notes on the reading:
 173. [FIXED (verbose, ! prompt)] [D201](#D201) -- "Search wrapped" shown on dn / cn / dN, missing on j^A; verbose shows one message of two -- Excluded: the typeahead rule ([KEEP]); `G/x` / `G^A` is an nvi bug (keep govi)
 174. [FIXED] [D204](#D204) -- "Interrupted" on ^C at prompts; ^C at the more-prompt shows the next page -- nvi ends the listing
 175. [FIXED] [D195](#D195) -- OS error messages, incl. a leaked temp-file name -- `:e nonexist`, `:w nodir/x`, `:w /tmp`
-176. [D211](#D211) -- Miscellaneous file-command messages -- `:r file` prints nothing; `:w>>`, `:vi`
+176. [FIXED (except -S -c wq message position)] [D211](#D211) -- Miscellaneous file-command messages -- `:r file` prints nothing; `:w>>`, `:vi`
 177. [FIXED] [D205](#D205) -- ! filter messages -- echo of the expanded command; `:0!`
 178. [FIXED] [D206](#D206) -- Tag error messages; taglength in the "tag not found" text -- wording
 179. [FIXED] [D207](#D207) -- ^^ and `:e #` messages -- wording
@@ -414,7 +414,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
 - [FIXED] level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
 - [FIXED] level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
-- level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
+- level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell -- [FIXED] 2026-12-08
 - [FIXED] level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
 - [FIXED] level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
@@ -430,23 +430,23 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D284](#D284) -- a register named after an operator (`d"aw`) is accepted -- nvi fails with "Buffers should be specified before the command"
 - nvi-bug group (proposed): [D285](#D285) -- `A^Tx^W^W` under ai erases text from before the insert in nvi; keep govi
 - level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
-- level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty'
+- level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty' -- [FIXED] 2026-12-08
 - level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls -- fixed 2026-12-08
 - level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
 - level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it -- fixed 2026-12-08
 - level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
 - level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
-- level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display"
+- level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display" -- [FIXED] 2026-12-08
 - level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
-- level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message
+- level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message -- [FIXED] 2026-12-08
 - level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video -- fixed 2026-12-08
 - level 5: [D298](#D298) -- a prefix of an option name (`:set fo?`) found a govi-only option -- fixed 2026-12-08
 - level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
-- level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing
+- level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing -- [FIXED] 2026-12-08
 - level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi
 - level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified)
-- level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty"
+- level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty" -- [FIXED] 2026-12-08
 - level 5: [D304](#D304) -- error messages are not in reverse video
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0
 - level 5: [D306](#D306) -- Q then `vi` rings a bell
@@ -460,6 +460,7 @@ numbered list when the list is next renumbered.
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi)
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases
+- level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified"
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -493,7 +494,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D316, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D317, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1136,6 +1137,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `"99999999999G"` / `"4294967297G"` give the same cursor in both; govi also prints "Movement past the end-of-file" ([D200](#D200)).
 - nvi-bug review (nb1): **possibly nvi bug (the overflow check; the "drop the count" result is nvi's normal error flow)**, confidence medium (source), low practical impact. nvi's overflow test assumes wraparound gives a smaller number (vi.c:1158, flagged XXX), so some oversized counts wrap silently (`27670116110564327420x` deletes to EOL), while ULONG_MAX+1 errors and then runs the command uncounted. Decide on one policy; do not copy the wrap. Recommendation: needs a decision. Either keep govi's saturation or copy "error, then run the command uncounted". Do not try to copy the missed-wrap cases. (Seen in passing: govi deletes only 1 char for `"18446744073709551615x"` = ULONG_MAX, where nvi deletes to the end of the line. That may be a govi limit worth a look.)
 - Facts for the decision (vimisc fix agent, 2026-12-07): nvi (vi/vi.c v_count) detects overflow only when the new value is smaller than the old, then reports "Number larger than 18446744073709551615" and the command runs uncounted in practice (`...9x` deletes 1); it misses wraps to a larger value (`27670116110564327420x` deletes to the end of the line). govi wraps silently in a 64-bit int: `99999999999999999999x` deletes to the end of the line, `99999999999999999999~` toggles every line, `d99999999999999999999w` deletes the whole file, `2d<huge>j` deletes 2 lines. Suggested single policy: check for overflow while reading the count (and in the operator-count product) and refuse the command with nvi's message. The separate crash on a huge counted insert (`9223372036854775807ix<Esc>` panicked, "makeslice: len out of range") is fixed: an insert whose repeats would exceed 100,000,000 keys goes in once with "Count too large; the text was inserted once" (engine/viinsert.go maxInsertRepeat; test engine/inscount_test.go TestHugeInsertCount). nvi spends hours in its loop there.
+- Noted (2026-12-08, Level 5 feedback agent): `9223372036854775808#+` gives "Resulting number too large" in nvi; govi increments. `99999999999999999999#+`: nvi multiplies by 6 silently.
 - Found by: normmisc "huge counts -- overflow"
 
 <a id="D031"></a>
@@ -3439,7 +3441,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D191"></a>
 
-### D191 -- report: govi never prints "N lines deleted/added/changed/yanked/joined/shifted/moved"
+### D191 -- report: govi never prints "N lines deleted/added/changed/yanked/joined/shifted/moved" [FIXED]
 - Kind: cosmetic
 - Operation(s): the `report` option, applied to d, y, p/P, J, >, <, !, ~, u, `.`, and to `:d :s :co :t :m :j :> :< :g :v :! :u`
 - Fixture: `nl(20)` ; `f8` ; `d.txt` (9 lines) ; others
@@ -3448,6 +3450,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the status row is empty in every case, whatever `report` is set to.
 - Reproduced: 3/3 (modesearch: 2/2)
 - Notes: options and exedit classed this as behavioral, since the `report` option has no effect in govi; normedit, normmisc, motion, and modesearch classed it as cosmetic. `5dd` is silent in both, and `:g/foo/s/$/!/` matches.
+- Fixed (2026-12-08): nvi's mod_rpt is ported (engine/report.go): counts per screen for added, changed, deleted, joined, moved, shifted and yanked lines at nvi's counting sites, reported after each vi command, after each colon command (joined to its message or after its output) and after each ex-mode command, once over `report`; dropped for -c commands and in batch mode. About 150 probes match (`10dd` "10 lines deleted", `6!!sort` "6 lines added; 6 lines deleted", `:%d` `:u` "20 lines added"). As in nvi, `:yank`, `:r` and text input count nothing. Tests: engine/report_test.go TestReportOption, TestReportAfterColonOutput, TestReportExMode.
 - Found by: options "report -- govi never prints ..."; exedit "report option -- no ... messages after ex commands"; normedit "Cosmetic / status-line-only divergences" (line-count reports); normmisc Cosmetic (`report` messages); motion "messages (cosmetic)" ("9 lines yanked"); modesearch "report: vi-mode \"N lines deleted\" messages"
 
 <a id="D192"></a>
@@ -3545,7 +3548,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D199"></a>
 
-### D199 -- Missing "No command to repeat", "No following lines to join", and # messages
+### D199 -- Missing "No command to repeat", "No following lines to join", and # messages [FIXED]
 - Kind: cosmetic
 - Operation(s): `.` `J` `#`
 - Fixture: `ab` ; `f1` ; any
@@ -3553,6 +3556,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "No command to repeat" ; "No following lines to join" ; "Usage: [count]# +|-|#" ; "Resulting number too large"
 - govi: silent (a bell after an ex command) ; silent ; silent ; "Number too large"
 - Reproduced: 3/3
+- Fixed (2026-12-08): J on the last line says "No following lines to join"; `#` with a bad key gives "Usage: [count]# +|-|#" with no bell; "No command to repeat" and "Resulting number too large" already matched. Test: engine/l5feedback_test.go TestJoinAndIncrementMessages.
 - Found by: normedit Cosmetic; normmisc Cosmetic; motion "messages (cosmetic)"
 
 <a id="D200"></a>
@@ -3586,7 +3590,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D202"></a>
 
-### D202 -- Empty-register and @ messages
+### D202 -- Empty-register and @ messages [FIXED]
 - Kind: cosmetic
 - Operation(s): `p` `P` `@` `:@` `:pu`
 - Fixture: any
@@ -3595,6 +3599,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: nothing (`p`/`P`) ; a bell, no message (`@`) ; silent (`@@`) ; "The buffer is empty" (`:pu`)
 - Reproduced: 3/3
 - Notes: when a mid-buffer `@` fails, nvi rings 3 or 25 bells; govi rings none.
+- Fixed (2026-12-08): nvi's empty-buffer messages with its key names ("The default buffer is empty", "Buffer b is empty", "Buffer ^A is empty", "Buffer ^? is empty", "No previous buffer to execute"), with no bell; a failed `3@z` drops its count. Not copied (nvi bug): v_at sets SC_AT_SET before saving the name, so after a failed `@b` nvi's `@@` says "Buffer ^@ is empty"; govi says "Buffer b is empty". Tests: engine/l5feedback_test.go TestBufferEmptyMessages, TestFailedAtDropsCount.
 - Found by: motion "messages (cosmetic)"; normmisc Cosmetic (@ messages); exedit "@ / * buffer execution ..." (Notes) and "pu" (Notes)
 
 <a id="D203"></a>
@@ -3714,7 +3719,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D211"></a>
 
-### D211 -- Miscellaneous file-command messages
+### D211 -- Miscellaneous file-command messages [FIXED (except -S -c wq message position)]
 - Kind: cosmetic
 - Operation(s): `:w` `:w>>` `:r` `:vi` `-S -c wq`
 - Fixture: `M` ; `a.txt`
@@ -3723,6 +3728,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: just the name ; "appended:" ; no message ; "60 lines added" ; silent ; nothing.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): `:visual` and `j:vi` behave like `:vi`: nvi "<file>: unmodified: line N", govi silent (pnew, 3/3).
+- Fixed (2026-12-08): `:r` gives "name: N lines, M characters"; write messages use the expanded name (`:w ~/tt.txt`), with nvi's ".../dir/file" trimming, and "new file:" for `:w>>` to a missing file; in vi mode `:vi` / `:visual` edit the current file again as `:e` does (the status text is govi's, [D193](#D193) KEEP). Left: `-S -c wq` prints its message on row 0 of the terminal after exit; nvi prints it at the bottom. Tests: engine/l5feedback_test.go TestReadFileMessage, TestWriteMessages, TestVisualReedits.
 - Found by: exfile "misc" and "read"; modesearch "minor cosmetic"
 
 <a id="section-12"></a>
@@ -4659,7 +4665,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D271"></a>
 
-### D271 -- ^@ in insert mode does not ring the bell
+### D271 -- ^@ in insert mode does not ring the bell [FIXED]
 - Kind: cosmetic (bell)
 - Operation(s): insert-mode `^@` (insert the last inserted text)
 - Fixture: `F`
@@ -4667,6 +4673,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the same text, and the bell rings once.
 - govi: no bell.
 - Reproduced: insert-count fix agent (goterm); not investigated
+- Fixed (2026-12-08): ^@ typed first in an insert replays the previous input's keys and ends the insert (nvi v_txt.c), so the following Esc rings in command mode, which is nvi's bell. A count repeats the replay; an empty previous insert replays nothing; elsewhere ^@ enters a NUL. Also fixed on the way: a multi-line previous insert no longer puts a literal ^J in the line, and `abx<BS>c` replays as "abc". Tests: engine/l5feedback_test.go TestInsertNulReplay, TestInsertNulReplayAfterArrow.
 - Found by: D222/D044/D043 fix agent
 
 <a id="D272"></a>
@@ -4878,7 +4885,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D287"></a>
 
-### D287 -- `""p` puts the default buffer
+### D287 -- `""p` puts the default buffer [FIXED]
 - Kind: behavioral
 - Operation(s): vi `""p`
 - Fixture: any
@@ -4888,6 +4895,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-08):** `"` is a legal buffer name in nvi (vi.ref: nvi "permits the use of any character without another meaning in the position where a buffer name is expected"), so follow nvi: `""` names a buffer of its own, not the default buffer. See also [D303](#D303).
+- Fixed (2026-12-08): with [D303](#D303): `""` names a buffer of its own. Test: engine/bufname_test.go TestBufferNameEveryChar.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D288"></a>
@@ -4974,7 +4982,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D294"></a>
 
-### D294 -- `:ab` messages: a single argument, and no abbreviations
+### D294 -- `:ab` messages: a single argument, and no abbreviations [FIXED]
 - Kind: behavioral
 - Operation(s): `:ab`
 - Fixture: any
@@ -4983,6 +4991,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows nothing in both cases.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-08): `:ab x` gives "Usage: ab[brev] [word replace]"; `:ab` with none defined gives "No abbreviations to display". The listing itself is [D169](#D169). Test: engine/l5feedback_test.go TestAbbreviateMessages.
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 <a id="D295"></a>
@@ -5000,7 +5009,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D296"></a>
 
-### D296 -- `:r file` shows no line and character count
+### D296 -- `:r file` shows no line and character count [FIXED]
 - Kind: behavioral
 - Operation(s): `:r file` from vi
 - Fixture: any, plus a one-line file `fa1`
@@ -5009,6 +5018,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no message.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-08): `:r b.txt` says "b.txt: 2 lines, 8 characters", the same form for big files. Test: engine/l5feedback_test.go TestReadFileMessage.
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 <a id="D297"></a>
@@ -5055,7 +5065,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D300"></a>
 
-### D300 -- `:s` with an overflowing count is silent
+### D300 -- `:s` with an overflowing count is silent [FIXED]
 - Kind: cosmetic
 - Operation(s): `:s/a/b/ 99999999999999999999`
 - Fixture: any
@@ -5064,6 +5074,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no message.
 - Reproduced: D198 fix agent (goterm), 2026-12-08
 - Notes: related to the huge-count entry [D030](#D030).
+- Fixed (2026-12-08): the `:s` / `:&` / `:~` count is read as an unsigned 64-bit number, and past that it is "Count overflow" (before, govi wrapped silently). Test: engine/l5feedback_test.go TestSubstCountOverflow.
 - Found by: D198 fix agent
 
 <a id="D301"></a>
@@ -5095,7 +5106,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D303"></a>
 
-### D303 -- A yank or delete into a punctuation buffer is lost
+### D303 -- A yank or delete into a punctuation buffer is lost [FIXED]
 - Kind: behavioral
 - Operation(s): `"<c>yy`, `"<c>dd`, `"<c>p` where <c> is not a letter or digit
 - Fixture: `["one","two","three"]`
@@ -5104,6 +5115,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the yank or delete does not reach the buffer: "Buffer % is empty" (`!`, `-`, space the same).
 - Reproduced: main session (goterm), 2026-12-08
 - Notes: nvi's vi.ref allows any character without another meaning as a buffer name; historic vi allowed only alphanumerics. `""` is [D287](#D287).
+- Fixed (2026-12-08): any key after `"` or `@` names a buffer of its own, as in nvi (KEY / v_key, CBNAME, cut, v_at, ex_at): `0`, space, every punctuation mark including `"`, NUL and the control characters (^A no longer shares buffer `a`), tab, DEL and non-ASCII characters; A-Z append to a-z; `@@` / `@*` mean the previous buffer; Esc (also after ^V) cancels; an unquoted ^C interrupts; ^V quotes the next key. Ex `:y :d :pu :@ :*` take the same names (`:pu 1` is a usage error, `+ - ^ #` are `:d` flags, ^K / ^L are names). Probes: 488 vi cases over every byte 0x00-0x7f plus two non-ASCII letters, 483 match; the rest are the byte-build oracle's non-ASCII handling and ^Q / ^S, which the test pty swallows. Left: `:display b` lists only a-z ([D119](#D119)). Tests: engine/bufname_test.go TestBufferNameEveryChar, TestBufferNameDigits, TestBufferNameAppend, TestBufferNameEx, TestBufferNameCancelAndQuote.
 - Found by: main session, checking D287
 
 <a id="D304"></a>
@@ -5272,6 +5284,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 display fix agent (goterm), 2026-12-08
 - Notes: `r` on an empty buffer gives "Error: unable to retrieve line 1" in nvi (nvi bug, not copied).
 - Found by: Level 5 display fix agent
+
+<a id="D317"></a>
+
+### D317 -- A -c or +cmd argument with a comma
+- Kind: behavioral
+- Operation(s): `-c cmd`, `+cmd` on the command line
+- Fixture: any file
+- Keys: `govi -c 2,4d f`
+- nvi: runs `2,4d`.
+- govi: "only one -c command may be specified": the flag parser in cmd/govi/main.go splits the value on commas.
+- Reproduced: Level 5 feedback fix agent, 2026-12-08
+- Notes: any -c command with an address range, `:s` with a comma in the pattern and the like are refused.
+- Found by: Level 5 feedback fix agent
 
 ## Excluded / not counted
 
