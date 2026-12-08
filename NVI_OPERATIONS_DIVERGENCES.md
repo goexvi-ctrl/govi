@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 338 (D001-D338). D258-D338 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 341 (D001-D341). D258-D341 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -458,7 +458,7 @@ numbered list when the list is next renumbered.
 - level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified) -- decided: follow nvi -- [FIXED] 2026-12-08 (with D319)
 - level 5: [D313](#D313) -- `:pre` on an unchanged buffer -- decided: follow nvi
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi) -- decided: keep govi
-- level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing -- decided: follow nvi (parts 1, 2); part 3 to look at
+- level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing -- decided: follow nvi (parts 1, 2); part 3 to look at -- [FIXED] parts 1, 2 (2026-12-08)
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases -- [FIXED] 2026-12-08
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi
@@ -482,6 +482,9 @@ numbered list when the list is next renumbered.
 - level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk)
 - level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1
 - nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi
+- level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name
+- level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug)
+- level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -515,7 +518,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D338, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D341, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5313,7 +5316,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D315"></a>
 
-### D315 -- Small cscope, recover and bell-timing differences
+### D315 -- Small cscope, recover and bell-timing differences [FIXED (parts 1, 2)]
 - Kind: cosmetic
 - Operation(s): cscope result buffers; `:recover`; the D251 bell
 - Fixture: any
@@ -5323,6 +5326,9 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: three small items from the wording agent.
 - **Decided (user, 2026-12-08):** parts 1 (cscope buffer names) and 2 (`:recover` sets the alternate file name) follow nvi. Part 3 (the D251 bell timing) is only to be looked at: a probe with `:zzz|set ts=4` rang once at once in both.
+- Fixed (2026-12-08, user: follow nvi), part 1: a cscope match is named as nvi's parse/csc_file names it: the database directory as `:cs add` was given ("." for a bare database file, the part before the last `/` of a path, a directory as typed), a `/`, and cscope's name, with no cleaning. So `./m.c`, `sub/m.c` and `sub//m.c`, not an absolute path; `:display connections` shows the same directory, and `cscope.tpath` entries are taken relative to the current directory. Not copied: nvi uses `cscope.tpath` entries raw (blanks and newline included). Test: engine/cscope_test.go TestCscopeResultNames.
+- Fixed (2026-12-08, user: follow nvi), part 2: `:recover name` makes the expanded name the alternate file before anything else (nvi ex_preserve.c ex_recover's set_alt_name): when the buffer is modified, when there is nothing to recover, and after a recovery that works. With no name, or two, it is a usage error and the alternate is unchanged. Test: engine/recovery_test.go TestRecoverSetsAltName.
+- Left: part 3 (bell timing), to be looked at. Found, not changed: [D339](#D339), [D340](#D340), [D341](#D341).
 - Found by: Level 5 wording fix agent
 
 <a id="D316"></a>
@@ -5618,6 +5624,44 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: main session (batch), 2026-12-08; found by TestRegexBREFuzz (seed 1796773375734737000), which fails on that seed at HEAD too
 - Notes: govi's answer is the one the pattern asks for; nvi's comes from Spencer regexec's REG_NOTBOL start. Probably keep govi, and teach the fuzzer to skip this case.
 - Found by: main session, while merging D319
+
+<a id="D339"></a>
+
+### D339 -- `:recover` matches the recovery file by path, not by the recorded name
+- Kind: behavioral
+- Operation(s): `:recover name`
+- Fixture: r.txt preserved with `:pre`
+- Keys: in r.txt, `"ochanged\x1b:pre\r"`, quit; then in a session on other.txt, `":recover ./r.txt\r"`
+- nvi: "No files named ./r.txt, readable by you, to recover.": rcv_read compares the X-vi-recover-file header (the name as edited) with strcmp. A successful `:recover r.txt` names the buffer `r.txt`.
+- govi: recovers it, because it compares absolute paths. The recovered buffer is named by its absolute path, so `^G` and `:w` show `/.../r.txt`, and in a narrow window the status overflows into "Press any key".
+- Reproduced: D315 fix agent, 2026-12-08
+- Found by: D315 fix agent
+
+<a id="D340"></a>
+
+### D340 -- `:recover` after `:cd` looks in the launch directory
+- Kind: behavioral (govi bug)
+- Operation(s): `:cd`, then `:recover name`
+- Fixture: sub/f.txt preserved
+- Keys: `":cd sub\r:recover f.txt\r"`
+- nvi: finds the recovery file for f.txt (it matches the recorded name, see [D339](#D339)).
+- govi: does not find it: findRecovery resolves the name with filepath.Abs against the process directory, and govi's `:cd` never calls chdir, so it looks for `<launch dir>/f.txt`. GoVi.app sessions are affected the same way.
+- Reproduced: D315 fix agent, 2026-12-08
+- Notes: a govi bug whatever the D339 decision; resolving the name with the engine's resolvePath would fix it.
+- Found by: D315 fix agent
+
+<a id="D341"></a>
+
+### D341 -- cscope's "file older than the database" check uses sub-second times
+- Kind: behavioral
+- Operation(s): `:cs find` jumps
+- Fixture: a cscope database and a source file changed in the same second the database was built
+- Keys: build the database, change a source file within the same second, `:cs find g foo`
+- nvi: compares whole seconds (sb.st_mtime < csc->mtime), so the file does not count as older and the jump searches for the pattern.
+- govi: compares sub-second times, so the file counts as older and the jump goes by line number.
+- Reproduced: D315 fix agent (from the source), 2026-12-08
+- Notes: rarely visible.
+- Found by: D315 fix agent
 
 ## Excluded / not counted
 
