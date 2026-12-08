@@ -261,8 +261,8 @@ func TestZWindowSize(t *testing.T) {
 	})
 }
 
-// TestZPlusCaretWindow covers D035 (all but the [count]z^ off-by-one, which
-// govi keeps): z+ and z^ with the window option and near the end of the file.
+// TestZPlusCaretWindow covers D035: bare z+ and z^ with the window option
+// and near the end of the file (the counted z^ is TestZCaretCount).
 func TestZPlusCaretWindow(t *testing.T) {
 	nl := seqLines("line %d", 100)
 	runScreenCases(t, []screenCase{
@@ -273,6 +273,81 @@ func TestZPlusCaretWindow(t *testing.T) {
 		{"5 lines z+", seqLines("line %d", 5), 24, 80, []string{"z+"}, nil, 0, 0},
 		{"99Gz+", nl, 24, 80, []string{"99Gz+"}, nil, 21, 0},
 		{"98Gz+", nl, 24, 80, []string{"98Gz+"}, nil, 20, 0},
+	})
+}
+
+// TestZCaretCount covers D035's [count]z^: nvi (v_z.c) puts the line at the
+// bottom, then puts the line left on the top row (T) at the bottom, and the
+// cursor goes to the first nonblank of T, as historic vi did. The count is
+// clamped to the last line, a second count sizes the map, and T is the line
+// of the top row even when only its later rows are on the screen.
+func TestZCaretCount(t *testing.T) {
+	r := strings.Repeat
+	nl := seqLines("line %d", 100)
+	five := seqLines("line %d", 5)
+	ind := seqLines("    ind %d", 100)
+	// Line i is (i % 4) * 80 + 10 columns: 1 to 4 rows at 80 columns.
+	var wr []string
+	for i := 1; i <= 100; i++ {
+		l := fmt.Sprintf("w%d ", i)
+		wr = append(wr, l+r("x", (i%4)*80+10-len(l)))
+	}
+	// Line 30 is 38 rows tall, line 10 15 rows: taller than half the map.
+	tall := seqLines("t%d", 60)
+	tall[29] = "  T30 " + r("y", 2994)
+	med := seqLines("m%d", 60)
+	med[9] = "  M10 " + r("z", 1194)
+	w5 := ":set window=5\r"
+	runScreenCases(t, []screenCase{
+		{"3z^", nl, 24, 80, []string{"3z^"}, []string{"line 1"}, 0, 0},
+		{"23z^", nl, 24, 80, []string{"23z^"}, []string{"line 1"}, 0, 0},
+		{"24z^", nl, 24, 80, []string{"24z^"}, []string{"line 1"}, 1, 0},
+		{"30z^", nl, 24, 80, []string{"30z^"}, []string{"line 1"}, 7, 0},
+		{"45z^", nl, 24, 80, []string{"45z^"}, []string{"line 1"}, 22, 0},
+		{"46z^", nl, 24, 80, []string{"46z^"}, []string{"line 2"}, 22, 0},
+		{"50z^", nl, 24, 80, []string{"50z^"}, seqLines("line %d", 28)[5:], 22, 0},
+		{"99z^", nl, 24, 80, []string{"99z^"}, []string{"line 55"}, 22, 0},
+		{"100z^", nl, 24, 80, []string{"100z^"}, []string{"line 56"}, 22, 0},
+		{"150z^", nl, 24, 80, []string{"150z^"}, []string{"line 56"}, 22, 0},
+		{"70G50z^", nl, 24, 80, []string{"70G", "50z^"}, []string{"line 6"}, 22, 0},
+		{"50z^j", nl, 24, 80, []string{"50z^j"}, []string{"line 7"}, 22, 0},
+		// A second count: the map is that many rows.
+		{"30z5^", nl, 24, 80, []string{"30z5^"},
+			append(seqLines("line %d", 26)[21:], ""), 4, 0},
+		{"50z5^", nl, 24, 80, []string{"50z5^"},
+			append(seqLines("line %d", 46)[41:], ""), 4, 0},
+		{"3z5^", nl, 24, 80, []string{"3z5^"}, []string{"line 1"}, 0, 0},
+		{"8z5^", nl, 24, 80, []string{"8z5^"}, []string{"line 1"}, 3, 0},
+		{"50z30^", nl, 24, 80, []string{"50z30^"}, []string{"line 6"}, 22, 0},
+		{"50z0^", nl, 24, 80, []string{"50z0^"}, []string{"line 6"}, 22, 0},
+		{"50z5^k", nl, 24, 80, []string{"50z5^k"}, []string{"line 42"}, 3, 0},
+		// The window option.
+		{"window=5 30z^", nl, 24, 80, []string{w5, "30z^"},
+			append(seqLines("line %d", 26)[21:], ""), 4, 0},
+		{"window=5 7z^", nl, 24, 80, []string{w5, "7z^"}, []string{"line 1"}, 2, 0},
+		{"window=5 100z^", nl, 24, 80, []string{w5, "100z^"}, []string{"line 92"}, 4, 0},
+		{"window=5 50z3^", nl, 24, 80, []string{w5, "50z3^"},
+			[]string{"line 46", "line 47", "line 48", ""}, 2, 0},
+		{"window=5 50z9^", nl, 24, 80, []string{w5, "50z9^"}, []string{"line 42"}, 4, 0},
+		// A short file.
+		{"5 lines 2z^", five, 24, 80, []string{"2z^"}, []string{"line 1"}, 0, 0},
+		{"5 lines 9z^", five, 24, 80, []string{"9z^"}, []string{"line 1"}, 0, 0},
+		// The cursor goes to the first nonblank.
+		{"indented 50z^", ind, 24, 80, []string{"$50z^"}, []string{"    ind 6"}, 22, 4},
+		// Wrapped lines: the map is filled by rows.
+		{"wrapped 22z^", wr, 24, 80, []string{"22z^"}, []string{"w6 " + r("x", 77)}, 20, 0},
+		{"wrapped 41z^", wr, 24, 80, []string{"41z^"},
+			[]string{r("x", 80), r("x", 10), "w24 xxxxxx"}, 22, 0},
+		{"wrapped 60z5^", wr, 24, 80, []string{"60z5^"},
+			[]string{r("x", 10), "w59 " + r("x", 76), r("x", 80), r("x", 80), r("x", 10), ""}, 1, 0},
+		{"wrapped nu 41z^", wr, 24, 80, []string{":set nu\r", "41z^"}, nil, 22, 8},
+		// T taller than the screen: its first row is not on the screen after
+		// the second fill, so the refresh brings it to the top.
+		{"tall 31z^", tall, 24, 80, []string{"31z^"}, []string{"  T30 " + r("y", 74)}, 0, 2},
+		{"tall 53z^", tall, 24, 80, []string{"53z^"},
+			append(strings.Fields(r(r("y", 80)+" ", 21)), r("y", 40), "t31"), 22, 0},
+		{"medium 18z^", med, 24, 80, []string{"18z^"},
+			append(seqLines("m%d", 9)[1:], "  M10 "+r("z", 74)), 8, 2},
 	})
 }
 

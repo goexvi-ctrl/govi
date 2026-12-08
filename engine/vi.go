@@ -1225,13 +1225,20 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 		}
 		s.smFillTop(target)
 	case '^':
-		// A bare z^ scrolls backward a map (Z_CARAT). [line]z^ puts the line
-		// at the bottom; nvi's historic "previous screen" off-by-one of the
-		// line form is not replicated (catalog D035, kept).
+		// A bare z^ scrolls backward a map (Z_CARAT). [line]z^ shows the
+		// screen before the one that ends with the line, keeping historic
+		// vi's off-by-one (nvi v_z.c): the line goes at the bottom, the line
+		// then on the top row (T, even when only its later rows show) goes
+		// at the bottom in its turn, and the cursor goes to T. Near the start
+		// of the file either fill may put line 1 at the top instead.
 		if !haveLine {
 			return m.scrollMap(e, s.mapH(), scrollZCarat)
 		}
 		s.smFillBottom(target)
+		t := s.hmap().lno
+		s.smFillBottom(t)
+		s.cursor.Line = t
+		s.clampCursor()
 	case '.':
 		s.smFillMiddle(target)
 	case '-':
