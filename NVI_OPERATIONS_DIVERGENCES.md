@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 298 (D001-D298). D258-D298 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 302 (D001-D302). D258-D302 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -267,7 +267,7 @@ Notes on the reading:
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
 73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
 74. [FIXED] [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
-75. [FIXED (incremental search)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
+75. [FIXED (incremental search)] [KEEP (<CR> after a partial match)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [FIXED] [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
@@ -281,10 +281,10 @@ Notes on the reading:
 86. [FIXED] [D229](#D229) -- [[:graph:]] matches a blank -- wrong `:s` and search results with that class; regression; small fix
 87. [FIXED] [D188](#D188) -- With nomagic, \[ \] are not bracket expressions -- "Pattern not found"; nomagic users only
 88. [FIXED] [D186](#D186) -- Search offsets: /pat/0, ++, blanks, out-of-range, `e` / `b` offsets -- line offsets land elsewhere, range errors are missing, and govi accepts vim-style `/pat/e` (an earlier decision supports removing it). Sub-case: a failing `;` chain moving the cursor is an nvi bug (keep govi)
-89. [FIXED (not DEL in the terminal)] [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then <BS> inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
+89. [FIXED] [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then <BS> inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
 90. [FIXED] [D221](#D221) -- Insert mode drops ^Z and ^_; `:s` turns ^_ into NUL -- wrong character stored; rare input
-91. [FIXED (not DEL in the terminal)] [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
-92. [FIXED (not DEL in the terminal)] [D022](#D022) -- r with ^V or a control character -- `r^V^A` replaces with "v" and then runs ^A; bare control characters become letters
+91. [FIXED] [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
+92. [FIXED] [D022](#D022) -- r with ^V or a control character -- `r^V^A` replaces with "v" and then runs ^A; bare control characters become letters
 93. [FIXED] [D166](#D166) -- An abbreviation at the insert start, right after a word character, is not expanded -- nvi expands it (it looks only at the inserted text)
 94. [FIXED] [D167](#D167) -- Abbreviations with a count, dot repeat, chaining, self-reference, a non-word first character -- `.` re-inserts the unexpanded word; no chaining. Sub-case: `3Ateh<Esc>` not expanding is an nvi bug: decide, do not copy
 95. [FIXED] [D168](#D168) -- Abbreviations do not expand on the ex command line or in :a text -- nvi expands them there
@@ -324,7 +324,7 @@ Notes on the reading:
 129. [FIXED] [D239](#D239) -- `.` in a new :E screen repeats the last change -- nvi: "No command to repeat"
 130. [D253](#D253) -- `2C` / `c2$` spanning lines keeps the blank before the cursor -- "abc X" where nvi gives "abcX"; not nvi-bug reviewed and nvi's result looks odd: check before matching (checked 2026-12-07: an nvi bug, nvi actually gives "abcX "; proposed keep govi, in the nvi-bug table)
 131. [FIXED] [D029](#D029) -- d^F, d^], dz: non-motions after an operator -- govi scrolls or pushes a tag; nvi reports an error
-132. [D037](#D037) -- DEL in normal mode acts like h -- nvi: "^? isn't a vi command"
+132. [FIXED] [D037](#D037) -- DEL in normal mode acts like h -- nvi: "^? isn't a vi command"
 133. [FIXED] [D053](#D053) -- 0^D and ^^D in a counted insert; cursor after ^^D -- the repeated lines differ
 134. [FIXED] [D224](#D224) -- ^T in Replace mode inserts the indent instead of overwriting -- rare
 135. [FIXED] [D054](#D054) -- showmatch with a counted insert: final cursor -- two columns off
@@ -334,7 +334,7 @@ Notes on the reading:
 139. [FIXED (one screen)] [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
 140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
 141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
-142. [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
+142. [FIXED] [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
 143. [FIXED] [D156](#D156) -- filec: file-name completion display on the ex line -- unverified (1/1)
 144. [FIXED] [D154](#D154) -- shell: $0 of the shell that runs :! commands -- "/bin/sh" where nvi gives "sh"
 145. [FIXED (buffer)] [D157](#D157) -- tildeop: `"a~w` should be refused; cursor after `~b` -- Sub-cases: `~j` / `~k` starting mid-line is an nvi bug (keep govi); the `~b` cursor is a possible one (decide)
@@ -365,7 +365,7 @@ Notes on the reading:
 167. [D202](#D202) -- Empty-register and @ messages -- `p` with an empty buffer and `@@` say nothing
 168. [D199](#D199) -- Missing "No command to repeat", "No following lines to join" and # messages -- silent failures
 169. [D194](#D194) -- Refusing a modified buffer: message text -- "No write since last change" where nvi says "File modified since last complete write; ..."
-170. [D198](#D198) -- No-match, no-previous-pattern and RE error texts -- wording
+170. [FIXED] [D198](#D198) -- No-match, no-previous-pattern and RE error texts -- wording
 171. [D036](#D036) + [D133](#D133) -- z or Z followed by an unknown key (incl. ZQ): a bell instead of the usage message -- wording
 172. [D203](#D203) -- "X isn't a vi command" is missing for some unbound keys -- gf gt gT ^O ^X ^K ^@ ^_ ^?. Excluded: the bell-versus-message policy at boundaries ([KEEP - ASK FIRST]); counted k / - at the start of the file now ring anyway (D065 fix)
 173. [D201](#D201) -- "Search wrapped" shown on dn / cn / dN, missing on j^A; verbose shows one message of two -- Excluded: the typeahead rule ([KEEP]); `G/x` / `G^A` is an nvi bug (keep govi)
@@ -436,12 +436,16 @@ numbered list when the list is next renumbered.
 - level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it
 - level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
-- level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixable in frontend/tcell/screen.go inputKey, or with the tcell change of [D037](#D037)
+- level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
 - level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display"
 - level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
 - level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message
 - level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video
 - level 5: [D298](#D298) -- a prefix of an option name (`:set fo?`) found a govi-only option -- fixed 2026-12-08
+- level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
+- level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing
+- level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi
+- level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -475,7 +479,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D298, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D302, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -542,10 +546,11 @@ Tags:
 - A tag with a parenthesis applies only to that sub-case; the rest of the entry is an
   ordinary divergence.
 
-Seven decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
+Nine decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
 2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
 with erased text (D043), ^S / ^Q in insert mode (D222) and the `:s///c` cursor (D233);
-on 2026-12-08, the `hexbyte` option for ^X (D051). The
+on 2026-12-08, the `unicode` option for ^X (D051), the cedit window's label (D155) and <CR>
+after a partial incremental match (D144). The
 others were made by earlier sessions with no recorded user sign-off; they stand until
 the user says otherwise.
 
@@ -557,7 +562,9 @@ the user says otherwise.
 | [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
 | [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
 | [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
-| [D051](#D051) | KEEP | ^X takes up to 6 digits by default; nvi's 2-digit byte entry with the `hexbyte` option | user (2026-12-08) |
+| [D051](#D051) | KEEP | ^X takes up to 6 digits by default (`unicode`); nvi's 2-digit byte entry with `nounicode` | user (2026-12-08) |
+| [D155](#D155) | KEEP | the cedit window's status line names the window, not nvi's temporary file | user (2026-12-08) |
+| [D144](#D144) | KEEP | <CR> after a partial incremental match runs the whole search ("Pattern not found") | user (2026-12-08) |
 | [D189](#D189) | `^A` under nomagic never matches: v_searchw's `[[:<:]]` / `[[:>:]]` go through re_conv, which escapes their `[` (`:set nomagic` `5G^A` on d.txt: nvi "Pattern not found", govi finds it) | likely (fix agent, from the source) | keep govi |
 | [D285](#D285) | `^W` / `^U` after `^T` under autoindent erase text from before the insert (`A^Tx^W^W` on `foo` leaves `f`) | likely (fix agent) | keep govi |
 | [D248](#D248) | `:g/x/1`: nvi reads the number past the end of its copy of the body ("The  command is unknown"; a bus error in batch); its own `:g/x/ 1` prints line 1 per match, as govi does | likely (fix agent, from the source) | keep govi |
@@ -657,7 +664,7 @@ is the right one and the divergence should be accepted, not fixed.
 | [D083](#D083) | `:pu` cursor on the first put line (POSIX: last) | possibly, medium | decide (govi matches POSIX) |
 | [D090](#D090) | `:s` `\u\L` / `\L\u` share one case state | possibly, medium/low | decide; low priority |
 | [D129](#D129) | cursor after multi-line `:r !cmd` on the last line (POSIX: first) | possibly, low-medium | decide (govi matches POSIX) |
-| [D144](#D144) | `searchincr`: `<CR>` accepts a partial match, doc says it beeps | possibly, low | only matters if govi implements searchincr |
+| [D144](#D144) | `searchincr`: `<CR>` accepts a partial match, doc says it beeps | possibly, low | keep govi (user, 2026-12-08) |
 | [D178](#D178) | keys typed in the same burst as `Q` are discarded | possibly, low | keep govi |
 | [D190](#D190) | an invalid regex replaces the last good pattern | possibly, low | decide; govi's behavior is more useful |
 
@@ -973,7 +980,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D022"></a>
 
-### D022 -- r with ^V or a control character [FIXED (not DEL in the terminal)]
+### D022 -- r with ^V or a control character [FIXED]
 - Kind: behavioral
 - Operation(s): `r^V<c>`, `r<ctrl>`
 - Fixture: `["  abc def"]` ; `F`
@@ -982,6 +989,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `r^V` reads `v` (`"vbc def"`); with `r^V^A`, the `^A` then runs as a command ("Search wrapped"); with `r^V<CR>`, the CR moves down. A bare control character becomes the lower-case letter (`r^U` -> `u`, ^W -> `w`, ^D -> `d`, ^T -> `t`, ^X -> `x`); ^A, ^H, and DEL leave the line unchanged; `r^C` -> `c`. A dot repeat gives `v`.
 - Reproduced: 3/3
 - Fixed (2026-12-07): r takes control characters as typed; ^V quotes the next key (`r^V<Esc>`, `r^V<CR>` enter the character); ^J and an unquoted <CR> split the line; `r^C` is interrupted (vi/v_replace.c). Left: `r DEL` in the terminal (tcell, see [D049](#D049)). Not copied: after `r^V<CR>`, nvi's `.` splits the line instead of entering ^M again (nvi-bug table). Test: engine/inskeys_test.go TestReplaceCharControl.
+- Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `r DEL` now replaces with ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Found by: normedit "r<CR> with autoindent; r with ^V"; insmap "r with control characters / ^V"
 
 <a id="D023"></a>
@@ -1195,7 +1203,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D037"></a>
 
-### D037 -- DEL (^?) in normal mode
+### D037 -- DEL (^?) in normal mode [FIXED]
 - Kind: behavioral
 - Operation(s): `^?`
 - Fixture: `text6`
@@ -1204,6 +1212,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: acts like `h`, cursor (1,0).
 - Reproduced: 3/3
 - Notes (2026-12-07, leftovers fix agent; not fixed, user decides): the engine already does what nvi does for the rune 0x7f ("^? isn't a vi command"; erase in insert mode), which GoVi.app and the iPad send (TestDelKeyCommandMode, TestDelKeyRepros). The terminal cannot: the goexvi-ctrl/tcell fork delivers DEL and ^H as KeyBackspace (input.go:450-451 `case '\b', '\x7F'`, and key.go:295-298 aliases KeyBackspace2 to KeyBackspace, from upstream c033755). Splitting them needs a tcell release and a go.mod bump; govi's frontend/tcell/keys.go already maps KeyBackspace2 to 0x7f. The same change fixes the DEL forms left in [D049](#D049), [D050](#D050) and [D022](#D022). Trade-off: in nvi only ^H moves left in normal mode; the Backspace key (^? on most terminals) is "not a vi command", so matching nvi removes "Backspace moves left" in normal mode on the terminal. Insert mode and the colon line are unaffected.
+- Fixed (2026-12-08): the tcell fork (v2.13.16, goexvi-ctrl/tcell 5be9f32) reports DEL (0x7f) as KeyBackspace2 instead of folding it into KeyBackspace (^H), in the plain byte path, the kitty CSI-u report and win32-input-mode; govi's go.mod uses it (3d6ec5e). In the terminal DEL is now the rune 0x7f, as in GoVi.app and the iPad. `DEL` and `3 DEL` in command mode say "^? isn't a vi command" and the cursor stays; ^H still moves left. The trade-off the user accepted: the Backspace key (DEL on most terminals) no longer moves left in command mode, as in nvi. Probes: 12 DEL / ^H cases (this entry, D049, D050, D022, insert and colon/search erase) match nvi. Tests: tcell input_test.go TestBackspaceAndDelAreDistinct; cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Found by: normmisc "DEL (^?) in normal mode"
 
 <a id="D038"></a>
@@ -1361,7 +1370,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D049"></a>
 
-### D049 -- Backslash does not quote the erase/kill characters [FIXED (not DEL in the terminal)]
+### D049 -- Backslash does not quote the erase/kill characters [FIXED]
 - Kind: behavioral
 - Operation(s): `\` followed by `<BS>`, `^U`, or DEL, in insert mode and on the ex line
 - Fixture: `F`
@@ -1371,11 +1380,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `\` + `^W` matches.
 - Fixed (2026-12-07): in insert mode and on the vi prompt, `\` followed by an erase key (^H, <BS>, DEL) or ^U is replaced by that character (vi/v_txt.c K_BACKSLASH); ^W is not quoted. Left: the DEL form still enters ^H in the terminal, because the tcell fork delivers DEL (0x7f) and ^H as the same Backspace key (tcell input.go); GoVi.app and the iPad send 0x7f and are right. Test: engine/inskeys_test.go TestInsertBackslashQuotesErase.
+- Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `\ DEL` now enters ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Found by: insmap "\\ quoting of erase/kill characters"
 
 <a id="D050"></a>
 
-### D050 -- ^V quoting: ^V DEL, ^V ^Q, and the pending ^V display [FIXED (not DEL in the terminal)]
+### D050 -- ^V quoting: ^V DEL, ^V ^Q, and the pending ^V display [FIXED]
 - Kind: behavioral
 - Operation(s): `^V` in insert mode
 - Fixture: `F`
@@ -1384,6 +1394,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `^V DEL` inserts 0x08 (^H). `^V ^Q` inserts 0x11. A pending `^V` shows nothing (cosmetic).
 - Reproduced: 3/3
 - Fixed (2026-12-07): ^V DEL enters ^? (GUI hosts send rune 0x7f), and a pending ^V shows `^` under the cursor (in R mode over the character). Left: in the terminal ^V DEL still enters ^H (tcell, see [D049](#D049)). `^V ^Q` entering ^Q follows the [D222](#D222) decision (govi enters ^S and ^Q; nvi's tty eats them). Test: engine/inskeys_test.go TestInsertLiteralNext.
+- Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `^V DEL` now enters ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Found by: insmap "^V quoting -- ^V<DEL>, ^V^Q, ^V alone"; options cosmetic list ("^V in insert mode")
 
 <a id="D051"></a>
@@ -1401,7 +1412,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): govi accepting more than 2 hex digits after `^X` is an intentional govi extension. The `^X g`, `^X<Esc>`, and pending-display sub-cases were not part of that decision.
 - **Decided -- keep govi's behavior:** govi accepts up to 6 hex digits after ^X; an out-of-range or surrogate value inserts U+FFFD on purpose. The `^X g`, `^X<Esc>`, pending-display and `R` sub-cases were not part of the decision. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted; qa/REPORT.md ("intentional, in scope-exceptions"); engine/viinsert.go:665; commit 12d6310.
 - Fixed (2026-12-07): `^X` followed by a non-hex key or <Esc> leaves a literal ^X; the pending ^X and its digits are shown; an erase key erases the ^X, or the character its digits make. The multi-digit [KEEP] and the `R ^X 41` result are unchanged. Open, for a decision: `^X ff` enters byte 0xff in nvi and U+00FF (written as UTF-8) in govi; this is the byte-or-character question of [D243](#D243). Test: engine/inskeys_test.go TestInsertHexPending.
-- Fixed (2026-12-08): the byte-or-character sub-case is now a choice (user decision 2026-12-08). The new govi option `hexbyte` (`hb`, default off) gives nvi's `^X`: at most 2 hex digits, the third an ordinary key (`"A ^X 414"` -> `"A4"`), and the value is a byte; 80-ff is entered as the raw byte of [D243](#D243), so `^X ff` writes the single byte 0xff and displays as `\xff`. Off, the multi-digit [KEEP] behavior is unchanged (`^X ff` -> U+00FF, `^X 414` -> U+0414). It applies in insert and R mode and on the colon, search and ex command lines; the `^X g`, `^X<Esc>`, pending-display and erase fixes hold in both settings, and `R ^X 41` keeps govi's result (nvi's overwrite bug). Checked against nvi with hexbyte on: 15 of 17 probes match byte for byte on disk; the 2 that differ are the R-mode nvi bug. Tests: engine/inskeys_test.go TestInsertHexByte, TestHexByteOption.
+- Fixed (2026-12-08): the byte-or-character sub-case is now a choice (user decision 2026-12-08). The govi option `unicode` (default on, no abbreviation) keeps the multi-digit [KEEP] behavior (`^X ff` -> U+00FF, `^X 414` -> U+0414); `nounicode` gives nvi's `^X`: at most 2 hex digits, the third an ordinary key (`"A ^X 414"` -> `"A4"`), and the value is a byte; 80-ff is entered as the raw byte of [D243](#D243), so `^X ff` writes the single byte 0xff and displays as `\xff`. It applies in insert and R mode and on the colon, search and ex command lines; the `^X g`, `^X<Esc>`, pending-display and erase fixes hold in both settings, and `R ^X 41` keeps govi's result (nvi's overwrite bug). `:mkexrc` writes `set nounicode` only when it is off. Checked against nvi with nounicode: 15 of 17 probes match byte for byte on disk; the 2 that differ are the R-mode nvi bug. (First committed as `hexbyte`, default off; renamed the same day at the user's request.) Tests: engine/inskeys_test.go TestInsertHexByte, TestUnicodeOption.
 - Found by: insmap "^X hex entry"
 
 <a id="D052"></a>
@@ -2721,7 +2732,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D144"></a>
 
-### D144 -- searchincr has no effect in govi [FIXED (incremental search)]
+### D144 -- searchincr has no effect in govi [FIXED (incremental search)] [KEEP (<CR> after a partial match)]
 - Kind: behavioral
 - Operation(s): `searchincr`, `/` `?`
 - Fixture: options `["alpha beta gamma","beta delta","gamma alpha"]` ; modesearch `d.txt`
@@ -2731,6 +2742,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - nvi-bug review (nb3): **possibly nvi bug**, confidence low. nvi's doc says a not-found incremental search beeps and stays on the prompt, but on <CR> nvi accepts the partial match (v_txt.c:680-688). Decide which to follow if searchincr is implemented. Recommendation: needs a decision. It matters only if govi implements searchincr.
 - Fixed (2026-12-07): searchincr is a port of nvi's txt_isrch (engine/searchincr.go); the frontends show the cursor on the match (View.SearchIncrCursor). Open, for a decision: <CR> (or <Esc>, or a trailing unquoted `\`) after a partial match. nvi takes the partial match with no message (v_txt.c:680-689, 878-881); govi runs the full search ("Pattern not found", cursor back), which is closer to nvi's documentation. Either way the last RE is the whole line. Tests: engine/searchincr_test.go TestSearchIncr, TestSearchIncrMotion.
+- **Decided (user, 2026-12-08):** keep govi: <CR> after a partial incremental match runs the whole search ("Pattern not found", cursor back), as vim's incsearch does. nvi's docs say only that a not-found pattern beeps and leaves the cursor on the command line; its code takes the partial match.
 - Found by: options "searchincr -- no incremental search"; modesearch "searchincr option is inert in govi"
 
 <a id="D145"></a>
@@ -2869,7 +2881,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D155"></a>
 
-### D155 -- cedit: history recall and the ESC form
+### D155 -- cedit: history recall and the ESC form [KEEP] [FIXED]
 - Kind: behavioral
 - Operation(s): `cedit`
 - Fixture: options' fixture
@@ -2878,6 +2890,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "The kk command is unknown". (1,0). The edit window does not open.
 - Reproduced: 1/1 (unverified)
 - Checked 2026-12-07: history recall, the <Esc> form and cedit=q match. Left: the cedit window's status line ('<tmp>/vi.XXXX: modified' vs '[No file]: unmodified'); needs a decision.
+- **Decided (user, 2026-12-08):** keep govi's own label, and say what the window is. nvi keeps the history in a temporary file and its status line reads e.g. `.../T//vi.mI5DX8: modified: line 1`. Fixed (2026-12-08): govi's split status and ^G / `:f` now read `[Command edit window]: unmodified: line 1` (was `[No file]: ...`); `:q` closes the window quietly in both. Test: engine/cedit_test.go TestCeditWindowStatusName.
 - Found by: options Coverage ("cedit")
 
 <a id="D156"></a>
@@ -3478,7 +3491,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D198"></a>
 
-### D198 -- No-match, no-previous-pattern, and RE error texts
+### D198 -- No-match, no-previous-pattern, and RE error texts [FIXED]
 - Kind: cosmetic
 - Operation(s): `:s` `&` `:g` failures; RE errors
 - Fixture: any
@@ -3487,6 +3500,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "No match on lines 1,5" / "No match on lines 1,1" / "No match" ; "No previous substitution" / "No previous search pattern" ; "empty (sub)expression." ; "braces not balanced."
 - Reproduced: 3/3
 - Notes: the `:s` usage strings also differ ("Usage: [line [,line]] s [[/;]RE[/;]repl..." vs "[range]s[ubstitute]..."). The "script, N:" prefix is missing from "false: exited with status 1" in batch mode.
+- Fixed (2026-12-08, user: "use nvi's wording"): `:s` that matches nothing outside a `:g` says "No match found" (was "No match on lines N,M"), with or without the c flag. `:s` with an empty pattern and no earlier one says "No previous regular expression" (EXM_NOPREVRE). The regex parser reports errors in Spencer's order (regcomp.c p_simp_re / p_ere_exp / p_count): a `\(` or ERE `(` at the end of the pattern is "parentheses not balanced", and a missing, too large or reversed count is "invalid repetition count(s)" before a missing close is seen, so `/\(` and `/a\{` give nvi's errors. RE errors no longer end in "." (nvi's regerror text has none; the vi-mode colon-command period is [D192](#D192)). A `:!` failure in batch mode starts with "script, N: " (or "file, N: " in a `:source`d file), as nvi's msgq does. Checked against the oracle: 45 BRE and 41 ERE malformed patterns and all of this entry's keys. `:s/~/Q/` was not a no-previous-RE case: both editors say "RE error: empty (sub)expression". The `:s` usage text already matched. Left: the trailing period on colon-command messages in vi mode ([D192](#D192)). Found, not changed: [D299](#D299), [D300](#D300), [D301](#D301), [D302](#D302). Tests: engine/nomatchmsg_test.go TestNviMessageWording, TestNviMessageWordingEx; engine/regex/regex_test.go TestCompileErrors, TestERECompileErrors; internal/conformance/errmsg_test.go TestBatchErrorMessages; cmd/govi/stub_frontend_test.go TestRun_exBatchBangStatusPrefix.
 - Found by: exedit "s/g/& messages and no-match behaviour -- text only"; normedit Cosmetic; normmisc Cosmetic; insmap ":abbreviate in ex command line" (Notes); modesearch "search after an invalid regex" and "minor cosmetic"; options Cosmetic
 
 <a id="D199"></a>
@@ -4186,7 +4200,7 @@ additions and 11 corrections (listed at the end of this section).
 - Notes: `:set fileencoding=iso-8859-1` + `:e!` does not change the result. Only the on-disk round trip is compared; the oracle build shows non-ASCII as `\xNN`, so the display is not comparable (see Excluded).
 - **Decided (user, 2026-12-07):** govi must change only the bytes the user actually edits. A file with invalid sequences that have the high bit set, such as `\x41\x82\x43` (a lone continuation byte) or `\xc7\x42` (a lead byte without its continuation), keeps those bytes through editing. Re-encoding files (`fileencoding`) stays out of scope (qa/CORNERS.md B-8). Checked 2026-12-07: 34 of 35 edit probes on those two examples match nvi byte for byte; the one difference is the cursor landing on another character after `j`, because govi draws a raw byte 4 columns wide. Test: TestRawBytesUserExamples.
 - Fixed (2026-12-07): lossless round trip: on read, each byte that is not valid UTF-8 maps to one reserved code point U+10FF80-U+10FFFF, and on write maps back to the same byte (new engine/buffer/rawbyte.go), applied to file read/write, `:r`, filters, `:w !cmd`, `:r !cmd` and recovery files. No re-encoding was added (CORNERS B-8 untouched). Such bytes display as `\xNN` (4 columns), as nvi names non-printable bytes; the oracle build shows them raw, so display is still not comparable. All 14 on-disk probe cases match. Caveats: copying such a byte to the host clipboard (GoVi.app) gives the reserved character, not the byte; typing a code point in that range directly writes a single byte. Tests: engine/buffer/rawbyte_test.go, engine/rawbyte_test.go.
-- Fixed (2026-12-08): with `hexbyte` set, `^X` 80-ff enters the raw-byte code point, so text input can produce any single byte, which `:w` writes back unchanged, as in nvi ([D051](#D051)). Two such bytes that together form valid UTF-8 (`^Xc3^Xa9`) show as `\xc3\xa9` until the file is read again, when they show as the character. Test: engine/inskeys_test.go TestInsertHexByte.
+- Fixed (2026-12-08): with `nounicode` set, `^X` 80-ff enters the raw-byte code point, so text input can produce any single byte, which `:w` writes back unchanged, as in nvi ([D051](#D051)). Two such bytes that together form valid UTF-8 (`^Xc3^Xa9`) show as `\xc3\xa9` until the file is read again, when they show as the character. Test: engine/inskeys_test.go TestInsertHexByte.
 - Found by: parity: parity-gaps-report #19
 
 <a id="D244"></a>
@@ -4884,7 +4898,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D293"></a>
 
-### D293 -- <Esc> and DEL in one read leave insert mode in nvi, not in govi
+### D293 -- <Esc> and DEL in one read leave insert mode in nvi, not in govi [FIXED]
 - Kind: behavioral
 - Operation(s): insert mode, terminal: <Esc> followed at once by DEL
 - Fixture: `["x"]`
@@ -4893,6 +4907,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: drops the <Esc>, erases the `y` and stays in insert mode.
 - Reproduced: leftovers fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-08) by the tcell change of [D037](#D037): `Axy` then `\x1b\x7f` in one write leaves insert mode and says "^? isn't a vi command", cursor (0,2), as in nvi (goterm probe).
 - Found by: D283/D189/D037 fix agent
 
 <a id="D294"></a>
@@ -4955,11 +4970,63 @@ checked; entries checked only by reading nvi's source say so.
 - Fixture: any
 - Keys: `":set h?"` ; `":set fo?"` ; `":set ref?"`
 - nvi: `hardtabs=0` ; "set: no fo option: 'set all' gives all option values" ; "set: no ref option: ..."
-- govi: `foreground=""` for `fo`, `refresh="20ms"` for `ref`; with the new `hexbyte` option, `h` became ambiguous and found nothing.
+- govi: `foreground=""` for `fo`, `refresh="20ms"` for `ref`; with the new ^X option (then `hexbyte`), `h` became ambiguous and found nothing.
 - Reproduced: 2026-12-08, ex batch mode
-- Notes: nvi's opts_search takes a prefix that matches exactly one option. govi's own options (foreground, background, mode, refresh, hexbyte) took part in that match.
-- Fixed (2026-12-08): govi's own options are found only by their full name or abbreviation (`fg`, `bg`, `hb`), never by a prefix. Left: `mo` is nvi's `modeline` ("the mo option may never be turned on"); govi has no modeline option and says "no mo option". Test: engine/setopts_test.go TestSetPrefixSkipsGoviOptions.
-- Found by: main session, reviewing the hexbyte option
+- Notes: nvi's opts_search takes a prefix that matches exactly one option. govi's own options (foreground, background, mode, refresh, unicode) took part in that match.
+- Fixed (2026-12-08): govi's own options are found only by their full name or abbreviation (`fg`, `bg`), never by a prefix. Left: `mo` is nvi's `modeline` ("the mo option may never be turned on"); govi has no modeline option and says "no mo option". Test: engine/setopts_test.go TestSetPrefixSkipsGoviOptions.
+- Found by: main session, reviewing the ^X option
+
+<a id="D299"></a>
+
+### D299 -- `:s` with a count of 0
+- Kind: behavioral
+- Operation(s): `:s/a/b/ 0`
+- Fixture: any file with an `a` on the last line
+- Keys: `":s/a/b/ 0\r"`
+- nvi: treats the count 0 as running to the last line and substitutes there, with no message.
+- govi: "No match on lines 1,0" and no change (before D198's fix; the message is now "No match found").
+- Reproduced: D198 fix agent (goterm), 2026-12-08
+- Notes: not nvi-bug reviewed; nvi's behavior may be an accident of its count arithmetic.
+- Found by: D198 fix agent
+
+<a id="D300"></a>
+
+### D300 -- `:s` with an overflowing count is silent
+- Kind: cosmetic
+- Operation(s): `:s/a/b/ 99999999999999999999`
+- Fixture: any
+- Keys: `":s/a/b/ 99999999999999999999\r"`
+- nvi: "Count overflow".
+- govi: no message.
+- Reproduced: D198 fix agent (goterm), 2026-12-08
+- Notes: related to the huge-count entry [D030](#D030).
+- Found by: D198 fix agent
+
+<a id="D301"></a>
+
+### D301 -- A failing `:w !cmd` or `:r !cmd` does not stop a batch script
+- Kind: behavioral
+- Operation(s): `:w !false`, `:r !false` in `-e -s` batch mode
+- Fixture: any
+- Keys: script lines `w !false` / `r !false` followed by more commands
+- nvi: the command fails, so the script stops (exit status 1); `:r !false` also prints "!".
+- govi: carries on with the rest of the script.
+- Reproduced: D198 fix agent (batch mode), 2026-12-08
+- Notes: not nvi-bug reviewed.
+- Found by: D198 fix agent
+
+<a id="D302"></a>
+
+### D302 -- `:!false` in vi mode: the exit-status message
+- Kind: cosmetic
+- Operation(s): `:!false` in vi mode
+- Fixture: any
+- Keys: `":!false\r"`
+- nvi: the bottom rows are blank.
+- govi: shows "false: exited with status 1".
+- Reproduced: D198 fix agent (goterm), 2026-12-08; not looked into further
+- Notes: not nvi-bug reviewed; the screen state may depend on when the probe read it.
+- Found by: D198 fix agent
 
 ## Excluded / not counted
 
