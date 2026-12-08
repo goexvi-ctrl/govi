@@ -466,6 +466,9 @@ func (e *Engine) readFromCommand(cmd string) ([][]rune, error) {
 	return splitOutputLines(out), nil
 }
 
+// secureBangMsg is nvi's EXM_SECURE message for the ! command.
+const secureBangMsg = "The ! command is not supported when the secure edit option is set"
+
 // startFilter implements the vi ! operator: prompt with "!" on the status line
 // while the filter command is entered (nvi's v_filter / v_tcmd).
 func (e *Engine) startFilter(l1, l2 int64) {

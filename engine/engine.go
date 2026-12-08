@@ -74,6 +74,19 @@ type Engine struct {
 	termH    int
 	termCols int
 
+	// msgQueue holds messages an ex command set before a later one replaced
+	// screen.msg (queueMsg); statusMsg is the status line of a file just
+	// entered, which nvi shows after the command's own messages and cuts to
+	// fit (msgq_status MSTAT_TRUNCATE); exWaitYes makes the command's output
+	// wait for a key even when it is one line (nvi SC_EX_WAIT_YES).
+	msgQueue  []queuedMsg
+	statusMsg string
+	exWaitYes bool
+	// outAfterMsgs is command output that follows the command's messages
+	// (a :set query after an error), which nvi writes on from the end of
+	// the last message.
+	outAfterMsgs []string
+
 	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
 	queuedKeys int        // replay runes (map RHS, @ buffer, paste) not yet dispatched
 	mappedNext bool       // the next queued key comes from a map's RHS (see replay)
@@ -333,6 +346,7 @@ func (e *Engine) openFile(path string) error {
 		e.switchExf(x)
 		e.restoreFilePos(e.scr)
 		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
+		e.statusMsg = e.scr.msg
 		return nil
 	}
 	// nvi file_init (common/exf.c) edits anything that exists but warns when
@@ -363,6 +377,7 @@ func (e *Engine) openFile(path string) error {
 			}
 			e.scr.msg = fmt.Sprintf("%s: new file: line %d", e.scr.name, e.scr.cursor.Line)
 			e.scr.msgKind = MsgInfo
+			e.statusMsg = e.scr.msg
 			return nil
 		}
 		return err
@@ -381,6 +396,7 @@ func (e *Engine) openFile(path string) error {
 	}
 	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars)
 	e.scr.msgKind = MsgInfo
+	e.statusMsg = e.scr.msg
 	// A file edited before returns to where it was left (D041).
 	e.restoreFilePos(e.scr)
 	// Advisory file lock (nvi `lock` option / common/exf.c file_lock): take a
@@ -778,6 +794,14 @@ func (e *Engine) Input(ev Event) {
 	if e.handlePendingOutput(ev) {
 		return
 	}
+	// A file-name completion list goes at the next key (nvi v_txt).
+	if a := e.scr.marea; a != nil && a.filec && !a.waiting() {
+		switch ev.(type) {
+		case KeyEvent, StringEvent, InterruptEvent:
+			e.scr.marea = nil
+			e.redrawRequested = true
+		}
+	}
 
 	switch v := ev.(type) {
 	case ResizeEvent:
@@ -801,6 +825,15 @@ func (e *Engine) Input(ev Event) {
 		// SuspendEvent: nothing to do.
 	}
 
+	// A message left by a vi command that is wider than the screen is split
+	// over several lines and waits for a key (nvi vs_resolve). Output left on
+	// the screen under the colon line goes away with the colon line.
+	if a := e.scr.marea; a != nil && !a.waiting() && e.scr.mode != ModeExColon {
+		e.dismissArea(e.scr)
+	}
+	if e.scr.msg != before.msg || e.statusMsg != "" {
+		e.viResolve()
+	}
 	e.scr.clampCursor()
 	e.scr.scrollToCursor()
 	e.fe.Render(e.curView(), e.diff(before))

@@ -1,0 +1,646 @@
+package engine
+
+import (
+	"strings"
+)
+
+// The vi message area: how ex output and messages are shown in vi mode. This
+// is a port of nvi's vi/vs_msg.c (vs_msg, vs_output, vs_scroll, vs_wait,
+// vs_ex_resolve, vs_resolve). nvi writes every line of output on the bottom
+// row of the screen. The first line just replaces the status line. The
+// second puts a "+=+=" divider above the first and scrolls it up; each later
+// line deletes the screen row just above the output (so the text above stays
+// where it is) and is written on the bottom row. Once the output reaches the
+// top of the screen the divider is dropped and the whole screen scrolls, like
+// a teletype, stopping every full screen at "Press any key to continue [q to
+// quit]: ". When the command is done, one line stays on the status row with
+// no wait; more than one ends with a continue prompt.
+//
+// govi runs the command to completion first and then plays its output
+// through this model: msgArea keeps a virtual copy of the screen rows and
+// records a page for every wait, which the frontends draw as the bottom rows
+// of the screen (see view.PendingOutput).
+
+// divideStr is nvi's divider between the screen and the output (vs_divider).
+const divideStr = "+=+=+=+=+=+=+=+"
+
+const (
+	promptMorePages = "Press any key to continue [q to quit]: "
+	promptLastPage  = "Press any key to continue [: to enter more ex commands]: "
+	promptContinue  = "Press any key to continue: "
+	promptOneLine   = " cont?"
+)
+
+// swType is nvi's sw_t: what a wait accepts.
+type swType uint8
+
+const (
+	swQuit  swType = iota // SCROLL_W_QUIT: any key, or q to quit
+	swEx                  // SCROLL_W_EX: any key, or : for another ex command
+	swPlain               // SCROLL_W: any key
+)
+
+// msgRowKind says what a row of the virtual screen holds.
+type msgRowKind uint8
+
+const (
+	mrScreen  msgRowKind = iota // the row still shows the editor screen
+	mrText                      // output, a message, a prompt or the colon line
+	mrDivider                   // the "+=+=" divider
+)
+
+type msgRow struct {
+	text string
+	kind msgRowKind
+	err  bool // written as an error message
+}
+
+// msgPage is what is on the screen at one wait: the rows from the first one
+// the output took (the divider, when divider is set, then lines) down to the
+// row above the prompt, which is on the bottom row.
+type msgPage struct {
+	lines   []string
+	divider bool
+	prompt  string
+	wtype   swType
+}
+
+// msgArea is nvi's VI_PRIVATE message state (totalcount, linecount,
+// lcontinue, mtype, VIP_DIVIDER) plus a virtual copy of the screen rows.
+type msgArea struct {
+	rows, cols int
+	scr        []msgRow
+
+	totalcount, linecount, lcontinue int
+	divider                          bool
+	mtype                            MessageKind
+
+	// pages are the waits recorded so far; cur is the one being shown. With
+	// cur == len(pages) nothing waits: the area is live under the colon line
+	// (after ':' at the last prompt, or a filec listing).
+	pages []msgPage
+	cur   int
+
+	// afterMsg is a status line to show when the area is dismissed.
+	afterMsg string
+	// filec marks a file-name completion list, which goes away at the next
+	// key (nvi v_txt filec_redraw).
+	filec bool
+}
+
+func newMsgArea(rows, cols int) *msgArea {
+	if rows < 1 {
+		rows = 1
+	}
+	if cols < 2 {
+		cols = 2
+	}
+	return &msgArea{rows: rows, cols: cols, scr: make([]msgRow, rows)}
+}
+
+// lastLine is nvi's LASTLINE(sp); maxRows is sp->t_maxrows.
+func (a *msgArea) lastLine() int { return a.rows - 1 }
+func (a *msgArea) maxRows() int  { return a.rows - 1 }
+func (a *msgArea) oneLine() bool { return a.rows == 1 }
+
+// waiting reports whether a continue prompt is on the screen.
+func (a *msgArea) waiting() bool { return a.cur < len(a.pages) }
+
+// deleteln deletes screen row r; the rows below move up and the bottom row is
+// blank (curses deleteln).
+func (a *msgArea) deleteln(r int) {
+	copy(a.scr[r:], a.scr[r+1:])
+	a.scr[a.lastLine()] = msgRow{kind: mrText}
+}
+
+// msgDisplayText is what vs_output puts on the screen for s: a <tab> is one
+// space, and other control characters are shown as ^X (KEY_NAME).
+func msgDisplayText(s string) string {
+	clean := true
+	for _, r := range s {
+		if (r < 0x20 && r != '\n') || r == 0x7f {
+			clean = false
+			break
+		}
+	}
+	if clean {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\t':
+			b.WriteByte(' ')
+		case r == '\n':
+			b.WriteByte('\n')
+		case r < 0x20:
+			b.WriteByte('^')
+			b.WriteRune(r + '@')
+		case r == 0x7f:
+			b.WriteString("^?")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// msgWidth is the number of screen columns s takes.
+func msgWidth(s string) int {
+	n := 0
+	for _, r := range s {
+		n += runeWidth(r, n, 8, false)
+	}
+	return n
+}
+
+// msgFit splits s after as many leading runes as fit in cols columns. At
+// least one rune is taken when cols > 0, so a wide character cannot stall.
+func msgFit(s string, cols int) (head, rest string) {
+	n := 0
+	for i, r := range s {
+		w := runeWidth(r, n, 8, false)
+		if n+w > cols && i > 0 {
+			return s[:i], s[i:]
+		}
+		n += w
+	}
+	return s, ""
+}
+
+// msgCut returns the leading runes of s that fit in cols columns.
+func msgCut(s string, cols int) string {
+	if cols <= 0 {
+		return ""
+	}
+	h, _ := msgFit(s, cols)
+	if msgWidth(h) > cols {
+		return ""
+	}
+	return h
+}
+
+// output is nvi's vs_output: write text, which may hold <newline>s, on the
+// bottom row, scrolling the area as each new line starts. A line wider than
+// the screen continues on the next row (nvi's ex printing wraps its output at
+// the screen width, ex_prchars).
+func (a *msgArea) output(mtype MessageKind, text string) {
+	text = msgDisplayText(strings.ReplaceAll(text, "\t", " "))
+	openEnd := false
+	for text != "" {
+		if a.lcontinue >= a.cols {
+			a.lcontinue = 0
+		}
+		seg := text
+		nl := strings.IndexByte(text, '\n')
+		if nl >= 0 {
+			seg = text[:nl]
+		}
+		seg, _ = msgFit(seg, a.cols-a.lcontinue)
+
+		// The first line is written on the status row. The second draws the
+		// divider above the first. A full screen removes the divider. Each
+		// new line moves the area up.
+		if a.lcontinue == 0 {
+			if !a.oneLine() {
+				if a.totalcount == 1 {
+					a.scr[a.lastLine()-1] = msgRow{text: divideStr, kind: mrDivider}
+					a.divider = true
+					a.totalcount++
+					a.linecount++
+				}
+				if a.totalcount == a.maxRows() && a.divider {
+					a.totalcount--
+					a.linecount--
+					a.divider = false
+				}
+			}
+			if a.totalcount != 0 {
+				a.scroll(swQuit)
+			}
+			a.scr[a.lastLine()] = msgRow{kind: mrText}
+			a.totalcount++
+			a.linecount++
+		}
+		row := &a.scr[a.lastLine()]
+		row.text = msgCut(row.text, a.lcontinue) + seg
+		row.kind = mrText
+		row.err = mtype == MsgError
+		a.lcontinue = 0
+
+		text = text[len(seg):]
+		openEnd = true
+		if strings.HasPrefix(text, "\n") {
+			text = text[1:]
+			openEnd = false
+		}
+	}
+	// The next message may continue this line.
+	if openEnd {
+		a.lcontinue = msgWidth(a.scr[a.lastLine()].text)
+	}
+}
+
+// message is nvi's vs_msg for a vi message (M_INFO, M_ERR): a message that
+// does not fit on one line is split at blanks; one that fits after the
+// previous message joins it after "; ", otherwise it starts a new line (the
+// previous one gets its period).
+func (a *msgArea) message(mtype MessageKind, line string) {
+	line = strings.TrimSuffix(line, "\n")
+	padding := 2
+	if a.oneLine() {
+		padding += len(promptOneLine)
+	}
+	maxcols := a.cols - 1
+	rs := []rune(msgDisplayText(line))
+	if a.lcontinue != 0 {
+		if len(rs)+a.lcontinue+padding > maxcols {
+			a.output(a.mtype, ".\n")
+		} else {
+			a.output(a.mtype, ";")
+			a.output(MsgNone, " ")
+		}
+	}
+	a.mtype = mtype
+	isBlank := func(r rune) bool { return r == ' ' || r == '\t' }
+	s, n := 0, len(rs)
+	for {
+		for n > 0 && isBlank(rs[s]) {
+			s++
+			n--
+		}
+		if n == 0 {
+			break
+		}
+		if maxcols-a.lcontinue <= 0 {
+			a.output(MsgNone, "\n")
+		}
+		var e, t int
+		if n+a.lcontinue > maxcols {
+			e = s + (maxcols - a.lcontinue)
+			for e > s && !isBlank(rs[e]) {
+				e--
+			}
+			if e == s {
+				e = s + (maxcols - a.lcontinue)
+				t = e
+			} else {
+				t = e
+				for isBlank(rs[e-1]) {
+					e--
+				}
+			}
+		} else {
+			e = s + n
+			t = e
+		}
+		n -= t - s
+		// nvi drops a final period here, to put it back when the line is
+		// finished (vs_ex_resolve); govi's messages carry no period (D192),
+		// so the text is kept as it is.
+		a.output(mtype, string(rs[s:e]))
+		if n != 0 {
+			a.output(MsgNone, "\n")
+		}
+		s = t
+	}
+}
+
+// scroll is nvi's vs_scroll: move the area up a row (deleting the screen row
+// above the output, or the top row once the area fills the screen), then wait
+// if the screen is full of new output or the caller asks to.
+func (a *msgArea) scroll(wtype swType) {
+	if !a.oneLine() {
+		r := 0
+		if a.totalcount < a.rows {
+			r = a.lastLine() - a.totalcount
+		}
+		a.deleteln(r)
+	}
+	if wtype == swQuit && a.linecount < a.maxRows() {
+		return
+	}
+	a.wait(wtype)
+}
+
+// wait is nvi's vs_wait: record the screen as a page with the continue prompt
+// on the bottom row.
+func (a *msgArea) wait(wtype swType) {
+	prompt := promptContinue
+	switch {
+	case a.oneLine():
+		prompt = promptOneLine
+	case wtype == swQuit:
+		prompt = promptMorePages
+	case wtype == swEx:
+		prompt = promptLastPage
+	}
+	pg := msgPage{prompt: prompt, wtype: wtype}
+	pg.lines, pg.divider = a.block()
+	a.pages = append(a.pages, pg)
+	a.scr[a.lastLine()] = msgRow{text: prompt, kind: mrText}
+	a.totalcount++
+	a.linecount = 0
+}
+
+// block returns the rows the area covers above the bottom row: the divider
+// (reported by the flag, not as a line) and the lines below it.
+func (a *msgArea) block() (lines []string, divider bool) {
+	k := 0
+	for k < a.lastLine() && a.scr[k].kind == mrScreen {
+		k++
+	}
+	if k < a.lastLine() && a.scr[k].kind == mrDivider {
+		divider = true
+		k++
+	}
+	lines = []string{}
+	for ; k < a.lastLine(); k++ {
+		lines = append(lines, a.scr[k].text)
+	}
+	return lines, divider
+}
+
+// setColonRow puts the text of the colon command line on the bottom row of a
+// live area: nvi reads the command there, and it scrolls up with the output.
+func (a *msgArea) setColonRow(line string) {
+	a.scr[a.lastLine()] = msgRow{text: msgDisplayText(line), kind: mrText}
+	a.lcontinue = 0
+}
+
+// --- engine side ---
+
+// msgAreaFor returns the screen's live message area, starting one when there
+// is none.
+func (e *Engine) msgAreaFor(s *screen) *msgArea {
+	if s.marea == nil {
+		rows, cols := e.termH, e.termCols
+		if rows < 1 {
+			rows = s.rows + 1
+		}
+		if cols < 1 {
+			cols = s.cols
+		}
+		s.marea = newMsgArea(rows, cols)
+	}
+	return s.marea
+}
+
+// msgFits reports whether msg can stay on the status row by itself: nvi
+// splits a message longer than the screen width less one (vs_msg maxcols).
+func (e *Engine) msgFits(msg string) bool {
+	cols := e.termCols
+	if cols < 1 {
+		cols = e.scr.cols
+	}
+	if cols < 1 {
+		return true
+	}
+	return msgWidth(msgDisplayText(msg)) <= cols-1
+}
+
+// exResolve is nvi's vs_ex_resolve, run when a command typed on the colon
+// line is done: the command's output (pendingOutput) and messages go through
+// the message area; one line stays on the status row, more end with a
+// continue prompt. wtype is the prompt for the last wait: swPlain when the
+// command switched files or screens (the user cannot go on with more ex
+// commands), else swEx.
+func (e *Engine) exResolve(start *screen, wtype swType) {
+	s := e.scr
+	out := start.pendingOutput
+	if s != start {
+		out = append(append([]string(nil), out...), s.pendingOutput...)
+		start.pendingOutput = nil
+	}
+	msgs := e.msgQueue
+	e.msgQueue = nil
+	status := ""
+	if s.msg != "" {
+		if s.msg == e.statusMsg {
+			status = s.msg
+		} else {
+			msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+		}
+	}
+	e.statusMsg = ""
+	waitYes := e.exWaitYes
+	e.exWaitYes = false
+	after := e.outAfterMsgs
+	e.outAfterMsgs = nil
+	if len(after) > 0 && len(msgs) == 0 {
+		out, after = append(out, after...), nil
+	}
+
+	// The common cases need no area: nothing, a single message that fits,
+	// or a single short line of output, which stays on the status row.
+	if s.marea == nil && !waitYes && status == "" && len(after) == 0 {
+		switch {
+		case len(out) == 0 && len(msgs) == 0:
+			return
+		case len(out) == 0 && len(msgs) == 1 && e.msgFits(msgs[0].text):
+			s.msg, s.msgKind = msgs[0].text, msgs[0].kind
+			return
+		case len(out) == 1 && len(msgs) == 0 && msgWidth(msgDisplayText(out[0])) <= e.termCols:
+			s.msg, s.msgKind = msgDisplayText(out[0]), MsgInfo
+			s.pendingOutput = nil
+			return
+		}
+	}
+	a := e.msgAreaFor(s)
+	first := len(a.pages)
+	for _, l := range out {
+		a.output(MsgNone, l+"\n")
+	}
+	for _, m := range msgs {
+		a.message(m.kind, m.text)
+	}
+	for _, l := range after {
+		a.output(MsgNone, l+"\n")
+	}
+	// vs_ex_resolve: the partial line is finished; with fewer than two lines
+	// and no wait asked for, nothing waits.
+	a.lcontinue = 0
+	if !waitYes && a.totalcount < 2 {
+		if status != "" {
+			// The new file's status line (nvi vs_resolve, SC_STATUS).
+			if a.totalcount == 0 {
+				s.marea = nil
+				s.msg = e.truncStatus(status)
+				return
+			}
+			a.message(MsgInfo, e.truncStatus(status))
+			a.lcontinue = 0
+			if a.totalcount >= 2 {
+				a.scroll(swPlain)
+				e.showArea(s, first)
+				return
+			}
+		}
+		e.areaToStatusRow(s)
+		return
+	}
+	a.scroll(wtype)
+	// A new file's status line is shown once the output is dismissed.
+	a.afterMsg = status
+	e.showArea(s, first)
+}
+
+// viResolve is nvi's vs_resolve for a message a vi command left: one longer
+// than the screen is split over several lines, which end with "Press any key
+// to continue". The new-file status line is cut to fit instead (msgq_status
+// MSTAT_TRUNCATE).
+func (e *Engine) viResolve() {
+	s := e.scr
+	if s.marea != nil || s.msg == "" || s.mode != ModeCommand {
+		return
+	}
+	if s.msg == e.statusMsg {
+		e.statusMsg = ""
+		s.msg = e.truncStatus(s.msg)
+		return
+	}
+	if e.msgFits(s.msg) {
+		return
+	}
+	a := e.msgAreaFor(s)
+	a.message(s.msgKind, s.msg)
+	if a.totalcount < 2 {
+		e.areaToStatusRow(s)
+		return
+	}
+	a.scroll(swPlain)
+	e.showArea(s, 0)
+}
+
+// areaToStatusRow ends an area that holds at most the status row: its line
+// becomes the message.
+func (e *Engine) areaToStatusRow(s *screen) {
+	a := s.marea
+	s.marea = nil
+	s.pendingOutput = nil
+	if a == nil || a.totalcount == 0 {
+		return
+	}
+	r := a.scr[a.lastLine()]
+	s.msg, s.msgKind = r.text, MsgInfo
+	if r.err {
+		s.msgKind = MsgError
+	}
+}
+
+// showArea starts showing the area's pages from page first on.
+func (e *Engine) showArea(s *screen, first int) {
+	a := s.marea
+	a.cur = first
+	if !a.waiting() {
+		e.dismissArea(s)
+	}
+}
+
+// dismissArea ends the message area: the screen is repainted.
+func (e *Engine) dismissArea(s *screen) {
+	after := ""
+	if s.marea != nil {
+		after = s.marea.afterMsg
+	}
+	s.marea = nil
+	s.pendingOutput = nil
+	s.msg, s.msgKind = "", MsgNone
+	if after != "" {
+		s.msg, s.msgKind = e.truncStatus(after), MsgInfo
+	}
+	e.redrawRequested = true
+}
+
+// truncStatus cuts a file status line that is wider than the screen from the
+// front, as nvi's msgq_status does with MSTAT_TRUNCATE: at a '/' in the file
+// name when the rest then fits in cols-3, else keeping the last cols-6
+// columns after "... ".
+func (e *Engine) truncStatus(msg string) string {
+	cols := e.termCols
+	if cols < 1 {
+		cols = e.scr.cols
+	}
+	rs := []rune(msg)
+	// nvi counts the trailing <newline> in the length.
+	if cols < 8 || len(rs)+1 <= cols {
+		return msg
+	}
+	np := strings.Index(msg, ": ")
+	if np < 0 {
+		np = len(msg)
+	}
+	np = len([]rune(msg[:np]))
+	end := len(rs) + 1
+	for i := 0; i < np; i++ {
+		if rs[i] == '/' && end-i <= cols-3 {
+			return "..." + string(rs[i:])
+		}
+	}
+	return "... " + string(rs[len(rs)-(cols-6):])
+}
+
+// queuedMsg is a message kept while a later one is set (nvi queues every
+// message; govi keeps one in screen.msg).
+type queuedMsg struct {
+	text string
+	kind MessageKind
+}
+
+// queueMsg keeps the current message so that a later one does not replace
+// it: both are shown, as nvi shows every message.
+func (e *Engine) queueMsg() {
+	if s := e.scr; s.msg != "" {
+		e.msgQueue = append(e.msgQueue, queuedMsg{s.msg, s.msgKind})
+		s.msg, s.msgKind = "", MsgNone
+	}
+}
+
+// areaKey handles a key while the message area waits at a prompt (nvi
+// vs_wait). It returns true when the key was taken.
+func (e *Engine) areaKey(ev Event) bool {
+	s := e.scr
+	a := s.marea
+	if a == nil || !a.waiting() {
+		return false
+	}
+	r, ok := overlayKey(ev)
+	if !ok {
+		return false
+	}
+	pg := a.pages[a.cur]
+	a.cur++
+	switch {
+	case pg.wtype == swQuit && (r == 'q' || r == 0x03):
+		// q (or an interrupt) ends the output.
+		e.dismissArea(s)
+	case a.waiting():
+		// The next screenful.
+	case pg.wtype == swEx && r == ':':
+		// Another ex command: the output stays, and the command line is
+		// read on the bottom row (vs_ex_resolve continuep).
+		s.pendingOutput = nil
+		s.msg, s.msgKind = "", MsgNone
+		e.enterCmdline(':')
+	default:
+		e.dismissArea(s)
+	}
+	e.fe.Render(e.curView(), ChangeSet{Full: true})
+	return true
+}
+
+// areaPage returns what the frontends draw for the area: the rows above the
+// bottom row, whether the first is the divider, and the prompt ("" when the
+// colon line is on the bottom row).
+func (s *screen) areaPage() (lines []string, divider bool, prompt string) {
+	a := s.marea
+	if a == nil {
+		return nil, false, ""
+	}
+	if a.waiting() {
+		pg := a.pages[a.cur]
+		return pg.lines, pg.divider, pg.prompt
+	}
+	lines, divider = a.block()
+	return lines, divider, ""
+}

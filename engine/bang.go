@@ -40,6 +40,9 @@ func (e *Engine) presentBangOutput(out string) {
 		return
 	}
 	e.showOutput(strings.Split(out, "\n"))
+	// nvi runs the command on the terminal and always waits for a key after
+	// it (SC_SCR_EXWROTE), even for one line of output.
+	e.exWaitYes = true
 	if e.scr.mode == ModeExText {
 		// Ex line mode: showOutput queued the lines for the line host to print;
 		// the full-screen display is suspended (or never started) and must not

@@ -461,10 +461,12 @@ func TestExModeFileSwitchStaysInEx(t *testing.T) {
 	if e.scr.mode != ModeExText || e.scr.cursor.Line != 3 {
 		t.Fatalf("after ex :n: mode %v cursor %v", e.scr.mode, e.scr.cursor)
 	}
-	if err := e.exExecute("vi c.txt"); err != nil {
-		t.Fatal(err)
+	// In ex mode :vi takes no file name (nvi C_VISUAL_EX, D177): a usage
+	// error, and ex mode continues on the same file.
+	if err := e.exExecute("vi c.txt"); err == nil || !strings.HasPrefix(err.Error(), "Usage: [line] vi[sual]") {
+		t.Fatalf(":vi c.txt from ex: err = %v, want the usage message", err)
 	}
-	if e.scr.mode == ModeExText || e.scr.name != "c.txt" {
+	if e.scr.mode != ModeExText || e.scr.name != "b.txt" {
 		t.Fatalf(":vi c.txt from ex: mode %v file %q", e.scr.mode, e.scr.name)
 	}
 }

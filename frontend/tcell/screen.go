@@ -25,6 +25,10 @@ type Frontend struct {
 	eng   *engine.Engine
 	title string
 
+	// colonRows is the most rows the colon line being typed has needed (see
+	// wrapColonLine).
+	colonRows int
+
 	// inited is set once the tcell screen has been initialized -- raw mode and
 	// the alternate screen buffer. It stays false for a session started in ex
 	// mode (goex/-e) until the user enters vi mode: ex is a scrolling line
@@ -343,6 +347,12 @@ func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event)
 	note := func(ev tc.Event) {
 		if isInterruptEvent(ev) {
 			f.eng.Interrupt()
+			// A typed ^C flushes the input the editor has not read yet,
+			// as the tty does for nvi on SIGINT (D038): keys typed ahead
+			// of it in the same burst are dropped.
+			if k, ok := ev.(*tc.EventKey); ok && k.Key() == tc.KeyCtrlC {
+				queue = queue[:0]
+			}
 		}
 		queue = append(queue, ev)
 	}
@@ -530,7 +540,57 @@ func (f *Frontend) paintNow(v engine.View) {
 	if out := v.PendingOutput(); out != nil {
 		f.renderOutput(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput(), layoutW, layoutH)
 	}
+	f.wrapColonLine(v, w, h)
 	f.present()
+}
+
+// wrapColonLine draws a colon line too long for the bottom row over several
+// rows, scrolling the screen up to make room, as nvi does: the command line
+// is a text line on the bottom row, and when the cursor goes past the last
+// column the screen scrolls and the line goes on below. The rows stay while
+// the line is typed, even when it gets shorter again.
+func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
+	if v.Mode() != engine.ModeExColon || v.Split() || w < 1 || h < 2 {
+		f.colonRows = 0
+		return
+	}
+	msg, _ := v.Message()
+	width := engine.DisplayStringColumns(msg, 8)
+	if need := width/w + 1; need > f.colonRows {
+		f.colonRows = need
+	}
+	k := f.colonRows - 1
+	if k <= 0 {
+		return
+	}
+	if k > h-1 {
+		k = h - 1
+	}
+	// Scroll the screen up k rows.
+	copy(f.frame, f.frame[k*w:])
+	top := h - 1 - k
+	for i := top * w; i < h*w; i++ {
+		f.frame[i] = blankFrameCell
+	}
+	x, y := 0, top
+	for _, r := range msg {
+		cw := engine.DisplayStringColumns(string(r), 8)
+		if x+cw > w {
+			x, y = 0, y+1
+		}
+		f.setCell(x, y, r, tc.StyleDefault)
+		if cw == 2 {
+			f.setContinuation(x+1, y)
+		}
+		x += cw
+	}
+	cy := top + width/w
+	if cy > h-1 {
+		cy = h - 1
+	}
+	if !v.SearchIncrCursor() {
+		f.scr.ShowCursor(width%w, cy)
+	}
 }
 
 // present copies the composed frame into tcell's back buffer and flushes it to
@@ -673,23 +733,26 @@ const divideStr = "+=+=+=+=+=+=+=+"
 // input marks the ex input screen of an a/i/c typed from vi: the last row is
 // the text line being typed, with the cursor at its end.
 func (f *Frontend) renderOutput(lines []string, prompt string, first, input bool, w, h int) {
+	// The block ends above the bottom row, which holds the continue prompt,
+	// or the colon line when prompt == "".
+	bottom := h - 2
 	n := len(lines)
 	sep := 0
 	if first {
 		sep = 1
 	}
-	top := h - (n + sep + 1)
+	top := bottom - (n + sep) + 1
 	if top < 0 {
 		top = 0
 	}
 	// Clear the block rows, then draw divider / lines / prompt.
-	for r := top; r < h; r++ {
+	for r := top; r <= bottom && r < h; r++ {
 		for x := 0; x < w; x++ {
 			f.setCell(x, r, ' ', tc.StyleDefault)
 		}
 	}
 	row := top
-	if first {
+	if first && row <= bottom {
 		d := divideStr
 		if len(d) > w {
 			d = d[:w]
@@ -697,20 +760,35 @@ func (f *Frontend) renderOutput(lines []string, prompt string, first, input bool
 		f.drawText(d, row, w)
 		row++
 	}
-	for i := 0; i < n && row < h-1; i++ {
+	skip := n - (bottom - row + 1)
+	if skip < 0 {
+		skip = 0
+	}
+	for i := skip; i < n && row <= bottom; i++ {
 		f.drawText(lines[i], row, w)
 		row++
 	}
 	if input {
+		for x := 0; x < w; x++ {
+			f.setCell(x, h-1, ' ', tc.StyleDefault)
+		}
 		f.drawText(prompt, h-1, w)
 		f.scr.ShowCursor(engine.DisplayStringColumns(prompt, 8), h-1)
 		return
 	}
 	if prompt == "" {
-		prompt = "Press any key to continue [: to enter more ex commands]: "
+		return // the colon line and its cursor are drawn as usual
+	}
+	for x := 0; x < w; x++ {
+		f.setCell(x, h-1, ' ', tc.StyleDefault)
 	}
 	f.drawText(prompt, h-1, w)
-	f.scr.HideCursor()
+	// The cursor waits just after the prompt (nvi vs_wait).
+	x := engine.DisplayStringColumns(prompt, 8)
+	if x > w-1 {
+		x = w - 1
+	}
+	f.scr.ShowCursor(x, h-1)
 }
 
 func (f *Frontend) drawText(s string, row, w int) {

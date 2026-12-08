@@ -152,11 +152,78 @@ func (e *Engine) colonDoFileComplete() {
 			e.fe.Render(e.curView(), ChangeSet{MessageChanged: true})
 			return
 		default:
-			// Ambiguous: stay on the colon line; user types more to narrow it.
-			e.fe.Bell()
+			// Several matches: list them above the colon line and extend
+			// the word to the longest prefix they share (nvi txt_fc,
+			// txt_fc_col). The list goes at the next key.
+			e.filecList(matches)
+			prefix := matches[0]
+			for _, m := range matches[1:] {
+				n := 0
+				for n < len(prefix) && n < len(m) && prefix[n] == m[n] {
+					n++
+				}
+				prefix = prefix[:n]
+			}
+			if len(prefix) > len(word) {
+				e.replaceColonWord(start, prefix)
+			}
 			return
 		}
 	}
+}
+
+// filecList shows the file names that match on the screen above the colon
+// line, in columns on 6-column boundaries, sorted down the columns, less any
+// directory prefix they all share (nvi txt_fc_col). They go through the
+// message area, so more than a screenful scrolls.
+func (e *Engine) filecList(names []string) {
+	prefix := 0
+	if i := strings.LastIndex(names[0], "/"); i >= 0 {
+		prefix = i + 1
+		for _, n := range names[1:] {
+			if len(n) < prefix || n[:prefix] != names[0][:prefix] {
+				prefix = 0
+				break
+			}
+		}
+	}
+	shown := make([]string, len(names))
+	colwidth := 0
+	for i, n := range names {
+		shown[i] = msgDisplayText(n[prefix:])
+		if w := msgWidth(shown[i]); w > colwidth {
+			colwidth = w
+		}
+	}
+	colwidth += 6 - colwidth%6 // COL_OFF(colwidth, 6)
+
+	s := e.scr
+	a := e.msgAreaFor(s)
+	a.filec = true
+	if colwidth > a.cols {
+		for _, n := range shown {
+			a.output(MsgNone, n+"\n")
+		}
+		return
+	}
+	numcols := (a.cols - 1) / colwidth
+	numrows := 1
+	if len(shown) > numcols {
+		numrows = (len(shown) + numcols - 1) / numcols
+	}
+	for row := 0; row < numrows; row++ {
+		var b strings.Builder
+		for base, col := row, 0; col < numcols; col++ {
+			b.WriteString(shown[base])
+			cnt := msgWidth(shown[base])
+			if base += numrows; base >= len(shown) {
+				break
+			}
+			b.WriteString(strings.Repeat(" ", colwidth-cnt))
+		}
+		a.output(MsgNone, b.String()+"\n")
+	}
+	a.output(MsgNone, "\n")
 }
 
 func (e *Engine) replaceColonWord(start int, repl string) {

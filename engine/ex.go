@@ -206,16 +206,46 @@ var errSilent = errors.New("")
 // runColon executes the ex command typed on the vi colon line.
 func (e *Engine) runColon(line string) {
 	e.colonLine = line
+	start := e.scr
+	startFile := start.exf
+	start.pendingOutput = nil
+	e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs = nil, "", false, nil
+	// With output still on the screen (after ':' at the continue prompt, or
+	// a filec listing) the command line stays on the bottom row and scrolls
+	// up with the new output (nvi v_ex).
+	if a := start.marea; a != nil && !a.waiting() {
+		a.setColonRow(line)
+	}
 	if err := e.exExecute(line); err != nil && err != errSilent {
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
 		if msgs := strings.Split(err.Error(), "\n"); len(msgs) > 1 {
-			e.showOutput(msgs)
-			return
+			e.queueMsg()
+			for _, m := range msgs[:len(msgs)-1] {
+				e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			}
+			e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], MsgError
+		} else {
+			e.scr.msg, e.scr.msgKind = err.Error(), MsgError
+			e.flushMappedKeys("Ex command failed: mapped keys discarded")
 		}
-		e.scr.msg, e.scr.msgKind = err.Error(), MsgError
-		e.flushMappedKeys("Ex command failed: mapped keys discarded")
 	}
+	if e.scr.mode == ModeExText || e.ShouldQuit() {
+		start.pendingOutput, start.marea = nil, nil
+		e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs = nil, "", false, nil
+		return
+	}
+	// After a file or screen switch the user cannot go on with more ex
+	// commands: the last prompt is a plain one (vs_ex_resolve SC_FSWITCH,
+	// SC_SSWITCH).
+	wtype := swEx
+	if e.scr != start || e.scr.exf != startFile {
+		wtype = swPlain
+		if start.marea != nil && e.scr != start {
+			e.scr.marea, start.marea = start.marea, nil
+		}
+	}
+	e.exResolve(start, wtype)
 }
 
 func (e *Engine) exExecute(line string) error {

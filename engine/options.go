@@ -505,10 +505,11 @@ func (e *Engine) optsSet(args []string) error {
 		e.showLines(out)
 		return nil
 	}
-	// nvi shows the list right after the error messages; on the screen they
-	// go out together.
+	// nvi shows the list right after the error messages; on the screen the
+	// list goes on from the end of the last message (vs_output lcontinue).
 	if e.scr.mode != ModeExText && !e.startup {
-		return append(errs, out...)
+		e.outAfterMsgs = append(e.outAfterMsgs, out...)
+		return errs
 	}
 	e.showLines(out)
 	return errs

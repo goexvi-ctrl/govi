@@ -5,6 +5,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -56,9 +57,12 @@ func TestColonFileCompleteSingle(t *testing.T) {
 	}
 }
 
+// D156: several matches are listed above the colon line, in columns, and
+// the word grows to the prefix they share; the list goes at the next key
+// (nvi txt_fc, txt_fc_col).
 func TestColonFileCompleteAmbiguous(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"aaa", "aab", "aac"} {
+	for _, name := range []string{"aaa", "aab", "aac", "bbb"} {
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -73,14 +77,23 @@ func TestColonFileCompleteAmbiguous(t *testing.T) {
 	e.Input(KeyEvent{Rune: 'a'})
 	e.Input(KeyEvent{Key: KeyTab})
 
-	if got := string(e.scr.colon); got != "e a" {
-		t.Fatalf("colon = %q, want %q", got, "e a")
+	if got := string(e.scr.colon); got != "e aa" {
+		t.Fatalf("colon = %q, want %q", got, "e aa")
 	}
-	if fe.bells != 1 {
-		t.Fatalf("bells = %d, want 1", fe.bells)
+	if fe.bells != 0 {
+		t.Fatalf("bells = %d, want 0", fe.bells)
 	}
-	if e.scr.pendingOutput != nil {
-		t.Fatal("ambiguous completion should not show listing overlay")
+	v := view{e.scr}
+	if got := v.PendingOutput(); !slices.Equal(got, []string{"aaa   aab   aac"}) ||
+		!v.PendingOutputFirst() || v.PendingOutputPrompt() != "" {
+		t.Fatalf("list = %q divider %v prompt %q", got, v.PendingOutputFirst(), v.PendingOutputPrompt())
+	}
+	e.Input(KeyEvent{Rune: 'c'})
+	if got := v.PendingOutput(); got != nil {
+		t.Fatalf("list still shown after a key: %q", got)
+	}
+	if got := string(e.scr.colon); got != "e aac" {
+		t.Fatalf("colon = %q, want %q", got, "e aac")
 	}
 }
 

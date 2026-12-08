@@ -15,9 +15,37 @@ import (
 // enterExMode switches from vi command mode into ex mode. Unlike Vim, the 4.4BSD
 // ex prints no banner -- it simply drops to a ":" prompt.
 func (e *Engine) enterExMode() {
+	e.backgroundOtherScreens()
 	e.scr.mode = ModeExText
 	e.scr.colon = nil
 	e.scr.cmdPrefix = ':'
+}
+
+// backgroundOtherScreens moves every displayed screen but the current one to
+// the background queue and gives the current screen the whole terminal, as
+// nvi v_dtoh (vi/vi.c) does when vi is left for ex: ex mode has one screen,
+// and :vi comes back to that screen alone (v_init resets the geometry). The
+// others stay reachable with :fg/:bg/:display. nvi reports them with
+// "%d screens backgrounded; use :display to list them".
+func (e *Engine) backgroundOtherScreens() {
+	if len(e.screens) <= 1 {
+		return
+	}
+	s := e.scr
+	n := 0
+	for _, sc := range e.screens {
+		if sc != s {
+			e.bg = append(e.bg, sc)
+			n++
+		}
+	}
+	e.screens = []*screen{s}
+	e.setCur(0)
+	s.roff, s.coff = 0, 0
+	s.rows, s.cols = e.termH-1, e.termCols
+	e.finishRelayout(s)
+	s.msg = fmt.Sprintf("%d screens backgrounded; use :display to list them", n)
+	s.msgKind = MsgInfo
 }
 
 // ExActive reports whether the editor is in line-oriented ex mode (entered with
@@ -251,7 +279,10 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 			return e.exOut, err
 		}
 		e.exOut = append(e.exOut, strings.Split(err.Error(), "\n")...)
-	} else if e.scr.msg != "" {
+	} else if e.scr.msg != "" && e.ExActive() {
+		// A command that put a vi screen in front (:q bringing back a
+		// background screen) leaves its message for that screen's status
+		// line.
 		if !silent {
 			e.exOut = append(e.exOut, e.scr.msg)
 		}
@@ -304,10 +335,25 @@ func (e *Engine) exitExMode() {
 // ex_edit itself -- ":vi[sual][!] [+cmd] [file]" edits another file -- so with
 // an argument this delegates to exEdit (which also handles the capital form).
 func (e *Engine) exVisual(c *exCmd) error {
+	if e.scr.mode == ModeExText && !c.newScreen {
+		// In ex mode :visual is nvi's C_VISUAL_EX entry: "[line] vi[sual]
+		// [-|.|+|^] [window_size] [flags]", which takes no file name and
+		// enters vi on the line (ex/ex_visual.c).
+		if !exVisualArgOK(c.arg) {
+			return fmt.Errorf("Usage: [line] vi[sual] [-|.|+|^] [window_size] [flags]")
+		}
+		if c.addrCount > 0 {
+			lno := c.addr1
+			if lno < 1 {
+				lno = 1
+			}
+			lno = clampLine(e.scr, lno)
+			e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
+		}
+		e.exitExMode()
+		return nil
+	}
 	if strings.TrimSpace(c.arg) != "" {
-		// From ex mode, :vi file edits the file and enters vi, as it did
-		// before Open kept ex mode across a file switch. (nvi's ex-mode
-		// :visual takes no file name: "Usage: [line] vi[sual] ...".)
 		if err := e.exEdit(c); err != nil {
 			return err
 		}
@@ -323,6 +369,20 @@ func (e *Engine) exVisual(c *exCmd) error {
 		e.exitExMode()
 	}
 	return nil
+}
+
+// exVisualArgOK checks the argument of ex mode's :visual against nvi's
+// syntax "2c11": an optional - . + or ^, an optional count, then flags
+// (# l p, + and - offsets).
+func exVisualArgOK(arg string) bool {
+	a := strings.TrimLeft(arg, " \t")
+	if a != "" && strings.ContainsRune("-.+^", rune(a[0])) {
+		a = a[1:]
+	}
+	a = strings.TrimLeft(a, " \t")
+	a = strings.TrimLeft(a, "0123456789")
+	a = strings.TrimLeft(a, " \t")
+	return strings.Trim(a, "#lp+-. \t") == ""
 }
 
 // exVsplit implements :vsplit [file] -- split the screen vertically and edit the
@@ -375,8 +435,7 @@ func (e *Engine) showOutput(lines []string) {
 		}
 		return
 	}
-	e.scr.pendingOutput = lines
-	e.scr.pendingPage = 0
+	e.scr.pendingOutput = append(e.scr.pendingOutput, lines...)
 }
 
 // printLine emits a line of command output: to the transcript in ex mode, or to
@@ -697,10 +756,23 @@ func (e *Engine) exInputFinish() {
 		// Back to vi through nvi's "Press any key to continue" prompt,
 		// with the ex input screen still showing.
 		lines := st.screen
-		if n := s.pendingPageSize(); len(lines) > n {
+		if n := s.exInputRows(); len(lines) > n {
 			lines = lines[len(lines)-n:]
 		}
-		s.pendingOutput, s.pendingPage, s.pendingNoDivider = lines, 0, true
+		// The input screen stays above the prompt, with no divider (nvi
+		// wrote it on the bottom rows as ex text), and the wait is the one
+		// that ends an ex command (vs_ex_resolve SCROLL_W_EX).
+		s.pendingOutput = nil
+		s.marea = nil
+		a := e.msgAreaFor(s)
+		if n := a.lastLine(); len(lines) > n {
+			lines = lines[len(lines)-n:]
+		}
+		for i, l := range lines {
+			a.scr[a.lastLine()-len(lines)+i] = msgRow{text: l, kind: mrText}
+		}
+		a.totalcount = len(lines)
+		a.wait(swEx)
 	}
 }
 

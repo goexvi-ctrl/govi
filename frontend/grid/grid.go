@@ -295,22 +295,25 @@ const divideStr = "+=+=+=+=+=+=+=+"
 // input marks the ex input screen of an a/i/c typed from vi: the last row is
 // the text line being typed, with the cursor at its end.
 func (g *Grid) composeOverlay(lines []string, prompt string, first, input bool) {
+	// The block ends above the bottom row, which holds the continue prompt,
+	// or the colon line when prompt == "".
+	bottom := g.Rows - 2
 	n := len(lines)
 	sep := 0
 	if first {
 		sep = 1
 	}
-	top := g.Rows - (n + sep + 1)
+	top := bottom - (n + sep) + 1
 	if top < 0 {
 		top = 0
 	}
-	for y := top; y < g.Rows; y++ {
+	for y := top; y <= bottom && y < g.Rows; y++ {
 		for x := 0; x < g.Cols; x++ {
 			g.set(x, y, ' ', engine.StyleNormal) // clear the block row
 		}
 	}
 	y := top
-	if first {
+	if first && y <= bottom {
 		d := divideStr
 		if len(d) > g.Cols {
 			d = d[:g.Cols]
@@ -318,11 +321,18 @@ func (g *Grid) composeOverlay(lines []string, prompt string, first, input bool) 
 		g.drawText(d, y)
 		y++
 	}
-	for i := 0; i < n && y < g.Rows-1; i++ {
+	skip := n - (bottom - y + 1)
+	if skip < 0 {
+		skip = 0
+	}
+	for i := skip; i < n && y <= bottom; i++ {
 		g.drawText(lines[i], y)
 		y++
 	}
 	if input {
+		for x := 0; x < g.Cols; x++ {
+			g.set(x, g.Rows-1, ' ', engine.StyleNormal)
+		}
 		g.drawText(prompt, g.Rows-1)
 		g.CursorX = engine.DisplayStringColumns(prompt, 8)
 		g.CursorY = g.Rows - 1
@@ -330,10 +340,19 @@ func (g *Grid) composeOverlay(lines []string, prompt string, first, input bool) 
 		return
 	}
 	if prompt == "" {
-		prompt = "Press any key to continue [: to enter more ex commands]: "
+		return // the colon line and its cursor are drawn as usual
+	}
+	for x := 0; x < g.Cols; x++ {
+		g.set(x, g.Rows-1, ' ', engine.StyleNormal)
 	}
 	g.drawText(prompt, g.Rows-1)
-	g.CursorVisible = false
+	// The cursor waits just after the prompt (nvi vs_wait).
+	g.CursorX = engine.DisplayStringColumns(prompt, 8)
+	if g.CursorX > g.Cols-1 {
+		g.CursorX = g.Cols - 1
+	}
+	g.CursorY = g.Rows - 1
+	g.CursorVisible = true
 }
 
 // composeExMode renders ex (Q) mode the way a GUI equivalent of nvi's line

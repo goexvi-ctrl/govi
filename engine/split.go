@@ -205,6 +205,11 @@ func (e *Engine) switchScreen() {
 func (e *Engine) setStatusMsg(s *screen) {
 	s.msg = e.screenStatusMsg(s)
 	s.msgKind = MsgInfo
+	if s == e.scr {
+		// It is the file status line, which the message area cuts to fit
+		// rather than waiting for a key (msgq_status MSTAT_TRUNCATE).
+		e.statusMsg = s.msg
+	}
 }
 
 // screenStatusMsg builds the transient per-screen status nvi shows right after a

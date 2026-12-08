@@ -14,8 +14,10 @@ func setShown(t *testing.T, e *Engine, cmd string) string {
 	e.clearPendingOutput()
 	e.scr.msg = ""
 	drive(e, ":"+cmd+"\r")
-	if e.scr.pendingOutput != nil {
-		return strings.Join(e.scr.pendingOutput, "\n")
+	if lines := (view{e.scr}).PendingOutput(); lines != nil {
+		shown := strings.Join(lines, "\n")
+		drive(e, " ")
+		return shown
 	}
 	return e.scr.msg
 }
@@ -113,18 +115,19 @@ func TestSetBangAndAddress(t *testing.T) {
 }
 
 // D137: each bad word is reported, and the good ones still apply; two
-// messages are shown together in the output overlay.
+// messages are shown together in the output overlay, the first with its
+// period (nvi vs_msg).
 func TestSetSeveralErrors(t *testing.T) {
 	e, _, _ := newTestEngine(t, "x\n")
 	e.Resize(23, 80)
 	got := setShown(t, e, "set ts= 4")
-	want := "set: ts option:  is an illegal number\nset: no 4 option: 'set all' gives all option values"
+	want := "set: ts option:  is an illegal number.\nset: no 4 option: 'set all' gives all option values"
 	if got != want {
 		t.Fatalf("shown %q, want %q", got, want)
 	}
 	// A query with an error: the list follows the message.
 	got = setShown(t, e, "set bogus ts?")
-	want = "set: no bogus option: 'set all' gives all option values\ntabstop=8"
+	want = "set: no bogus option: 'set all' gives all option valuestabstop=8"
 	if got != want {
 		t.Fatalf("shown %q, want %q", got, want)
 	}

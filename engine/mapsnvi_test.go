@@ -298,6 +298,7 @@ func TestAtBufferKeysAreMapped(t *testing.T) {
 
 	// map Q @a with a holding Q: nvi loops for ever; govi stops at the limit.
 	e, _, _ = newTestEngine(t, "Q\nabc\n")
+	e.Resize(23, 80) // the message fits on the status row
 	e.exExecute("map Q @a")
 	drive(e, "\"ay$@a")
 	if !strings.Contains(e.scr.msg, "nested too deeply") {

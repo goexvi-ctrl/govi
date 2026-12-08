@@ -156,13 +156,12 @@ type screen struct {
 	// lines until a sole "." is entered.
 	exInput *exInputState
 
-	// pendingOutput is multi-line command output (e.g. :set all) shown over the
-	// buffer in vi mode until dismissed; pendingPage selects the visible page.
+	// pendingOutput is the output the current ex command printed in vi mode
+	// (e.g. :p, :set all); when the command is done it goes through the
+	// message area marea (msgarea.go), which is drawn over the bottom of the
+	// screen while it waits at a continue prompt or under the colon line.
 	pendingOutput []string
-	pendingPage   int
-	// pendingNoDivider leaves out the "+=+=" divider: the output is the end
-	// of an ex input screen, which nvi draws without one.
-	pendingNoDivider bool
+	marea         *msgArea
 
 	// search and substitute state
 	lastPattern    string

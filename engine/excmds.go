@@ -884,6 +884,9 @@ func (e *Engine) exWriteNext(c *exCmd) error {
 		return e.withWriteMsg(err)
 	}
 	e.scr.argIdx++
+	// The write's message and the next file's status line are both shown
+	// (nvi: the write message, then vs_resolve's status line).
+	e.queueMsg()
 	return e.Open(e.scr.argv[e.scr.argIdx])
 }
 

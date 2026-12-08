@@ -84,6 +84,13 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	// The ! filter operator always works on whole lines and defers to the
 	// colon line for its command.
 	if op == '!' {
+		// A '.' of a ! command is refused under secure too (nvi vi/vi.c
+		// V_SECURE).
+		if s.opts.Bool("secure") {
+			s.msg, s.msgKind = secureBangMsg, MsgError
+			e.viCommandFailed()
+			return
+		}
 		if m.replaying {
 			// '.' does not prompt: it runs the last bang command over the
 			// new lines, without echoing it (nvi vi/v_ex.c v_filter,

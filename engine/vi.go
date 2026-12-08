@@ -480,6 +480,17 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		e.enterCmdline(r)
 		return
 	case 'd', 'c', 'y', '!', '>', '<':
+		// Under secure the ! command fails as soon as it is read, before
+		// its motion (nvi vi/vi.c checks V_SECURE before v_motion), so the
+		// keys after it run as commands.
+		if r == '!' && m.op == 0 && e.scr.opts.Bool("secure") {
+			m.reg = 0
+			m.count, m.haveCount = 0, false
+			s := e.scr
+			s.msg, s.msgKind = secureBangMsg, MsgError
+			e.viCommandFailed()
+			return
+		}
 		m.startOperator(r)
 		return
 	case 'n', 'N':

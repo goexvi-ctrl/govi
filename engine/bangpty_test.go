@@ -26,7 +26,7 @@ func TestPresentBangOutputMultiline(t *testing.T) {
 	if len(e.scr.pendingOutput) != 3 {
 		t.Fatalf("pendingOutput = %v", e.scr.pendingOutput)
 	}
-	if got := e.scr.pendingOutputPrompt(); got != promptLastPage {
-		t.Fatalf("prompt = %q", got)
+	if !e.exWaitYes {
+		t.Fatal("the output does not wait for a key")
 	}
 }

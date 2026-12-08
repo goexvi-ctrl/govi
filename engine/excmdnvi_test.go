@@ -251,6 +251,7 @@ func TestColonCtrlVCtrlJ(t *testing.T) {
 // command, and the keys after it are new commands.
 func TestBufferAfterOperator(t *testing.T) {
 	e, _, _ := newTestEngine(t, "abc def\nghi\n")
+	e.Resize(10, 80) // the message fits on the status row, as at 80 columns
 	drive(e, "d\"")
 	if e.scr.msg != "Buffers should be specified before the command" {
 		t.Errorf("msg %q", e.scr.msg)

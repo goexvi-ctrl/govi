@@ -1089,7 +1089,9 @@ func GoviOverlayActive(h C.longlong) C.int {
 	}
 	var active bool
 	in.eng.WithView(func(v engine.View) {
-		active = v.PendingOutput() != nil
+		// Only while it waits at a continue prompt: output left under the
+		// colon line does not take over the window.
+		active = v.PendingOutput() != nil && v.PendingOutputPrompt() != ""
 	})
 	return boolToC(active)
 }

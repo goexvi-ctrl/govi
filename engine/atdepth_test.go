@@ -12,6 +12,7 @@ import (
 func TestExecBufferNestingLimit(t *testing.T) {
 	// "ayy@a on a line "@a": the buffer runs itself.
 	e, _, _ := newTestEngine(t, "@a\nabc\n")
+	e.Resize(23, 80) // the message fits on the status row
 	drive(e, "\"ayy@a")
 	if !strings.Contains(e.scr.msg, "nested too deeply") {
 		t.Errorf("self-running buffer: msg %q, want the nesting error", e.scr.msg)

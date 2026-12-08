@@ -1,6 +1,10 @@
 package engine
 
-import "golang.org/x/text/unicode/norm"
+import (
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
+)
 
 // colonEditOpts configures shared colon/ex command-line editing (nvi v_tcmd).
 type colonEditOpts struct {
@@ -47,14 +51,23 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		}
 	}
 
+	// ^X hex entry works as in insert mode (nvi v_txt K_HEXCHAR, txt_hex):
+	// the ^X and its digits show on the line; up to 6 digits make one
+	// character, and the first other key ends it. With no digits the ^X
+	// stays, a literal character, and an erase key erases it.
 	if s.cmdHexMode {
-		if isHexDigit(ev.Rune) {
+		if ev.Key == KeyNone && ev.Mods&(ModCtrl|ModAlt) == 0 && isHexDigit(ev.Rune) {
 			s.cmdHexBuf = append(s.cmdHexBuf, ev.Rune)
+			if len(s.cmdHexBuf) >= 6 {
+				s.colon = appendColonRune(s.colon, s.cmdlineFinishHex())
+			}
 			return
 		}
-		if len(s.cmdHexBuf) > 0 {
-			s.colon = append(s.colon, s.cmdlineFinishHex())
+		if isEraseKey(ev) && len(s.cmdHexBuf) == 0 {
+			s.cmdHexMode = false
+			return
 		}
+		s.colon = appendColonRune(s.colon, s.cmdlineFinishHex())
 	}
 
 	// On the vi prompt, as in insert mode, an erase or kill key just after
@@ -255,14 +268,18 @@ func (s *screen) colonWordErase() {
 func (s *screen) cmdlineFinishHex() rune {
 	s.cmdHexMode = false
 	if len(s.cmdHexBuf) == 0 {
-		return 0
+		return 0x18
 	}
 	var v int64
 	for _, r := range s.cmdHexBuf {
 		v = v*16 + int64(hexVal(r))
 	}
 	s.cmdHexBuf = s.cmdHexBuf[:0]
-	return rune(v)
+	r := rune(v)
+	if !utf8.ValidRune(r) {
+		r = utf8.RuneError
+	}
+	return r
 }
 
 func (s *screen) resetColonEdit() {
@@ -282,6 +299,10 @@ func (v view) colonDisplayMessage() string {
 			prefix = ':'
 		}
 		line = append([]rune{prefix}, line...)
+	}
+	if v.s.cmdHexMode {
+		// A pending ^X and its digits are shown (nvi keeps them in the line).
+		line = append(append(append([]rune(nil), line...), 0x18), v.s.cmdHexBuf...)
 	}
 	text := FormatColonLine(line, v.s.opts.Int("tabstop"), v.s.opts.Bool("list"))
 	if v.s.cmdLiteralNext {

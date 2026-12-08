@@ -97,18 +97,19 @@ func TestForwardInterruptsBatches(t *testing.T) {
 	out := make(chan []tc.Event)
 	go fe.forwardInterrupts(raw, out)
 
-	const n = 100
-	for i := 0; i < n; i++ {
-		raw <- tc.NewEventKey(tc.KeyRune, rune('a'+i%26), 0)
-	}
+	// A ^C first: the forwarder records it at once, even with the main loop
+	// busy; the keys typed after it are kept.
 	raw <- tc.NewEventKey(tc.KeyCtrlC, 0, tc.ModCtrl)
-	// The forwarder records the ^C just after receiving it.
 	deadline := time.Now().Add(2 * time.Second)
 	for !eng.Interrupted() && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
 	if !eng.Interrupted() {
-		t.Fatal("^C behind a queued burst did not set the interrupt flag")
+		t.Fatal("^C did not set the interrupt flag")
+	}
+	const n = 100
+	for i := 0; i < n; i++ {
+		raw <- tc.NewEventKey(tc.KeyRune, rune('a'+i%26), 0)
 	}
 
 	var got []tc.Event
@@ -121,14 +122,14 @@ func TestForwardInterruptsBatches(t *testing.T) {
 	if len(got) != n+1 {
 		t.Fatalf("first batch has %d events, want all %d queued while the main loop was busy", len(got), n+1)
 	}
-	for i := 0; i < n; i++ {
-		k, ok := got[i].(*tc.EventKey)
-		if !ok || k.Rune() != rune('a'+i%26) {
-			t.Fatalf("event %d = %v, want %q (order lost)", i, got[i], rune('a'+i%26))
-		}
+	if !isInterruptEvent(got[0]) {
+		t.Fatalf("first event = %v, want the ^C", got[0])
 	}
-	if !isInterruptEvent(got[n]) {
-		t.Fatalf("last event = %v, want the ^C", got[n])
+	for i := 0; i < n; i++ {
+		k, ok := got[i+1].(*tc.EventKey)
+		if !ok || k.Rune() != rune('a'+i%26) {
+			t.Fatalf("event %d = %v, want %q (order lost)", i+1, got[i+1], rune('a'+i%26))
+		}
 	}
 
 	// A later key arrives in a fresh batch; the delivered one is not reused.
@@ -137,11 +138,50 @@ func TestForwardInterruptsBatches(t *testing.T) {
 	if len(b) != 1 || b[0].(*tc.EventKey).Rune() != 'z' {
 		t.Fatalf("second batch = %v, want just 'z'", b)
 	}
-	if k := got[0].(*tc.EventKey); k.Rune() != 'a' {
-		t.Fatalf("first batch was overwritten: got[0] = %q", k.Rune())
+	if k := got[1].(*tc.EventKey); k.Rune() != 'a' {
+		t.Fatalf("first batch was overwritten: got[1] = %q", k.Rune())
 	}
 	close(raw)
 	if _, ok := <-out; ok {
 		t.Fatal("out not closed after raw closed")
 	}
+}
+
+// TestForwardInterruptsFlushesTypeahead covers D038: a typed ^C drops the
+// keys queued ahead of it that the main loop has not taken yet, as the tty
+// flushes its input queue on SIGINT for nvi ("jl^Cx" in one burst runs only
+// the x). The ^C itself and the keys after it are delivered.
+func TestForwardInterruptsFlushesTypeahead(t *testing.T) {
+	sim := tc.NewSimulationScreen("")
+	fe, err := NewWithScreen(sim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng := newTestEngine(t, fe)
+	fe.Attach(eng)
+
+	raw := make(chan tc.Event)
+	out := make(chan []tc.Event)
+	go fe.forwardInterrupts(raw, out)
+	raw <- tc.NewEventKey(tc.KeyRune, 'j', 0)
+	raw <- tc.NewEventKey(tc.KeyRune, 'l', 0)
+	raw <- tc.NewEventKey(tc.KeyCtrlC, 0, tc.ModCtrl)
+	raw <- tc.NewEventKey(tc.KeyRune, 'x', 0)
+
+	var got []tc.Event
+	for len(got) < 2 {
+		select {
+		case b := <-out:
+			got = append(got, b...)
+		case <-time.After(2 * time.Second):
+			t.Fatalf("batches so far %v, want the ^C and x", got)
+		}
+	}
+	if len(got) != 2 || !isInterruptEvent(got[0]) {
+		t.Fatalf("delivered %v, want the ^C then x", got)
+	}
+	if k, ok := got[1].(*tc.EventKey); !ok || k.Rune() != 'x' {
+		t.Fatalf("delivered %v, want the ^C then x", got)
+	}
+	close(raw)
 }
