@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 303 (D001-D303). D258-D303 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 307 (D001-D307). D258-D307 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -361,7 +361,7 @@ Notes on the reading:
 163. [D193](#D193) -- File-entry status message and "N files to edit" -- seen at every file open and switch: "a.txt: 5 lines, 55 characters" where nvi says "a.txt: unmodified: line 1"
 164. [D192](#D192) -- Trailing period and program prefix on messages -- cross-cutting; one pass over the message texts (includes the period leftovers of D075 and D093)
 165. [D150](#D150) -- showmode: the "*" appears too early; cw has no "$" marker -- the cw end marker is a visible vi habit
-166. [D176](#D176) -- Ex mode (Q, ^\, -e): output grows down from the top instead of scrolling up from the bottom -- the whole ex-mode screen layout; the contents match
+166. [FIXED] [D176](#D176) -- Ex mode (Q, ^\, -e): output grows down from the top instead of scrolling up from the bottom -- the whole ex-mode screen layout; the contents match
 167. [D202](#D202) -- Empty-register and @ messages -- `p` with an empty buffer and `@@` say nothing
 168. [D199](#D199) -- Missing "No command to repeat", "No following lines to join" and # messages -- silent failures
 169. [D194](#D194) -- Refusing a modified buffer: message text -- "No write since last change" where nvi says "File modified since last complete write; ..."
@@ -369,7 +369,7 @@ Notes on the reading:
 171. [D036](#D036) + [D133](#D133) -- z or Z followed by an unknown key (incl. ZQ): a bell instead of the usage message -- wording
 172. [D203](#D203) -- "X isn't a vi command" is missing for some unbound keys -- gf gt gT ^O ^X ^K ^@ ^_ ^?. Excluded: the bell-versus-message policy at boundaries ([KEEP - ASK FIRST]); counted k / - at the start of the file now ring anyway (D065 fix)
 173. [D201](#D201) -- "Search wrapped" shown on dn / cn / dN, missing on j^A; verbose shows one message of two -- Excluded: the typeahead rule ([KEEP]); `G/x` / `G^A` is an nvi bug (keep govi)
-174. [D204](#D204) -- "Interrupted" on ^C at prompts; ^C at the more-prompt shows the next page -- nvi ends the listing
+174. [FIXED] [D204](#D204) -- "Interrupted" on ^C at prompts; ^C at the more-prompt shows the next page -- nvi ends the listing
 175. [D195](#D195) -- OS error messages, incl. a leaked temp-file name -- `:e nonexist`, `:w nodir/x`, `:w /tmp`
 176. [D211](#D211) -- Miscellaneous file-command messages -- `:r file` prints nothing; `:w>>`, `:vi`
 177. [D205](#D205) -- ! filter messages -- echo of the expanded command; `:0!`
@@ -382,15 +382,15 @@ Notes on the reading:
 184. [D251](#D251) -- "Ex command failed: pending commands discarded" is never printed -- the discarding itself matches
 185. [D134](#D134) -- :exusage / :viusage text -- wording and command set
 186. [D135](#D135) -- :help, :version, :preserve, :recover, :resize, :cscope messages -- wording. Excluded: :open :perl :perldo :tcl :script ([OUT OF SCOPE] as commands)
-187. [D141](#D141) -- `:set` and `:set all` listings -- `:set` lists cdpath, directory, scroll and shell as changed and so pages; column layout. Excluded: the filec default ([KEEP]); the w300 / modeline / sourceany lines (out of scope)
-188. [D072](#D072) -- Ex print of control characters and tabs -- show ^A / ^I forms and expand tabs by tabstop. Sub-case: nvi omitting "$" under `list` is an nvi bug (keep govi's "$")
-189. [D146](#D146) -- `number` is ignored by ex print commands -- no line numbers on `:p` output
+187. [FIXED] [D141](#D141) -- `:set` and `:set all` listings -- `:set` lists cdpath, directory, scroll and shell as changed and so pages; column layout. Excluded: the filec default ([KEEP]); the w300 / modeline / sourceany lines (out of scope)
+188. [FIXED] [D072](#D072) -- Ex print of control characters and tabs -- show ^A / ^I forms and expand tabs by tabstop. Sub-case: nvi omitting "$" under `list` is an nvi bug (keep govi's "$")
+189. [FIXED] [D146](#D146) -- `number` is ignored by ex print commands -- no line numbers on `:p` output
 190. [D217](#D217) -- A tab that crosses the right margin of a wrapped line -- the drawn text and the cursor column differ on the continuation row
 191. [D070](#D070) -- Screen position after dH / dL -- same text, other top line
 192. [D246](#D246) -- Split screens: a long file name is not shortened on the left status row -- layout
 193. [D255](#D255) -- Splits: the old screen's view after the new screen takes the top -- govi recenters
 194. [D256](#D256) -- Other split-screen differences seen while fixing D121 -- status text (the first bullet follows from D100), stale status lines, ^W in insert mode
-195. [D149](#D149) -- warn: "File modified since last write." before :! -- the entry's own correction says the direction is unclear: recheck first
+195. [FIXED (warning, wait)] [D149](#D149) -- warn: "File modified since last write." before :! -- the entry's own correction says the direction is unclear: recheck first
 196. [D153](#D153) -- tabstop larger than the screen width -- unverified (1/1)
 197. [D208](#D208) -- Display while a command is pending -- visible only mid-command (includes D028's leftover: "Usage: ZZ" is cleared by the next key)
 198. [D112](#D112) -- `:wq !cat` (one word) message and the `:w !cmd` prompt -- leftover of the [FIXED] entry; message / prompt only
@@ -431,22 +431,26 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D285](#D285) -- `A^Tx^W^W` under ai erases text from before the insert in nvi; keep govi
 - level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
 - level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty'
-- level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls
+- level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls -- fixed 2026-12-08
 - level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
 - level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
-- level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it
+- level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it -- fixed 2026-12-08
 - level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
 - level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
 - level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display"
 - level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
 - level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message
-- level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video
+- level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video -- fixed 2026-12-08
 - level 5: [D298](#D298) -- a prefix of an option name (`:set fo?`) found a govi-only option -- fixed 2026-12-08
 - level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
 - level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing
 - level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi
 - level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified)
 - level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty"
+- level 5: [D304](#D304) -- error messages are not in reverse video
+- level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0
+- level 5: [D306](#D306) -- Q then `vi` rings a bell
+- level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -480,7 +484,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D303, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D307, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1722,7 +1726,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D072"></a>
 
-### D072 -- Ex print of control characters and tabs
+### D072 -- Ex print of control characters and tabs [FIXED]
 - Kind: behavioral
 - Operation(s): `:p` (with `ts`, `list`)
 - Fixture: `["x\x01y\x1bz\x7f"]` ; `["a\tb\t\tc"]`
@@ -1731,6 +1735,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: prints the raw control characters (they render as spaces) through the multi-line overlay; tabs are not expanded to ts; with `list` it prints `$`.
 - Reproduced: 3/3
 - nvi-bug review (nb2): **likely nvi bug**, confidence medium-high. with list set nvi's :p shows ^I but omits the $ (O_LIST is applied in ex_prchars but the $ test in ex_ldisplay uses only the command flags); vi.ref says list marks line ends with $. Recommendation: govi keeps printing the `$` with list set (doc + POSIX); it should still adopt nvi's ^I / control-character escaping.
+- Fixed (2026-12-08): ex print follows nvi's ex_prchars: tabs expand to the tabstop, stopping at the last column; control characters print as ^X / \xNN / ^?; lines wider than the screen break at the screen width; `-e -s` output matches at 80 columns. govi keeps `$` with `list` (nvi bug, kept). Test: engine/exprint_test.go TestExPrintTabsAndControls, TestExPrintWrapsAtScreenWidth.
 - Found by: options "ex print of control characters / tabs (option-dependent display)"
 
 <a id="D073"></a>
@@ -2700,7 +2705,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D141"></a>
 
-### D141 -- :set (no arguments) and :set all: listing contents [KEEP (filec default)]
+### D141 -- :set (no arguments) and :set all: listing contents [KEEP (filec default)] [FIXED]
 - Kind: cosmetic
 - Operation(s): `:set`, `:set all`; `-l` + `:set`
 - Fixture: any ; modesearch `-l a.txt`, `-e a.txt`
@@ -2712,6 +2717,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): the `filec` default of `<Tab>` in govi (completion on out of the box) is intentional. Completion itself matches when both editors set the same character. The other listing differences were not part of that decision.
 - **Decided -- keep govi's behavior:** `filec` defaults to `<Tab>` in govi. The other listing differences were not part of the decision; the `w300`/`w1200`/`w9600`, `modeline` and `sourceany` lines are out of scope as options (see the bullets in D137/D139). Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted; qa/CEDIT.md P12b; qa/REPORT.md set-all.
 - Note (2026-12-07): `:set` with no arguments now matches nvi (values from the environment and the screen size count as defaults; term is always listed; nvi's opts_dump layout). `:set all` still differs in the decided items: govi-only options, fileencoding / inputencoding, modeline, filec ([KEEP]), paging. Test: engine/setopts_test.go TestSetChangedUsesEnvDefaults.
+- Fixed (2026-12-08): `:set` lists only options changed from their defaults; `:set all` uses nvi's column layout for nvi's options, with govi-only options (and fileencoding, inputencoding, tooltip*) after them as a block of their own. Left: govi has no `modeline` option, so later columns shift by one entry. filec default KEEP. Tests: engine/exprint_test.go TestSetAllGoviOptionsLast; engine/optdisplay_test.go.
 - Found by: exfile "set -- syntax differences" and "set all -- layout and content"; options ":set listing (`:set`, `:set all`) -- contents differ"; modesearch "-l and :set (no args) listing of changed options"
 
 <a id="D142"></a>
@@ -2770,7 +2776,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D146"></a>
 
-### D146 -- number is ignored by ex print commands
+### D146 -- number is ignored by ex print commands [FIXED]
 - Kind: behavioral
 - Operation(s): `number` with `:p` `:l` `:g`
 - Fixture: `nl(5)`
@@ -2779,6 +2785,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"line 2 text"` with no numbers.
 - Reproduced: 3/3
 - Notes: screen numbering in vi and `:2,3#` work in both.
+- Fixed (2026-12-08): the number option numbers every print command, the default print for a bare address, autoprint and the ex step (nvi E_C_HASH); `:2,3p`, `:2,3l`, `:g/line/`, `:2,3p #` and Q `set nu` `%p` match. Test: engine/exprint_test.go TestExPrintNumberOption.
 - Found by: options "number -- govi ignores `number` for ex print commands"
 
 <a id="D147"></a>
@@ -2811,7 +2818,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D149"></a>
 
-### D149 -- warn: no "File modified since last write." before :!; :!true shows no output page
+### D149 -- warn: no "File modified since last write." before :!; :!true shows no output page [FIXED (warning, wait)]
 - Kind: behavioral
 - Operation(s): `warn`; `:!cmd`
 - Fixture: options `txt` ; exedit `f8`
@@ -2820,6 +2827,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: never prints the warning. `:!true` returns silently, with "(command completed)" on the status row.
 - Reproduced: 3/3
 - Correction from the re-check of earlier documents (section 12): the direction looks stale. With `warn` on, `"x:!echo hi\r\r"` leaves govi with "File modified since last write." on the status row and nvi with an empty status row (parity, 3/3). GOTERM #57 (FIXED 2026-07-11) added the warning. Recheck which side prints what, and where.
+- Fixed (2026-12-08): with warn set and the buffer modified, "File modified since last write." comes before the `:!` output, and `:!cmd` always shows the output page and waits, even for `:!true`. Left: nvi leaves the editor display and runs the command on the terminal's normal screen, with the terminal as its stdin; govi captures the output and draws it over the vi screen, so commands that read input cannot be used ([D307](#D307)). D302's exit-status message is KEEP. Test: engine/exprint_test.go TestBangWarnAndWait.
 - Found by: options "warn -- no \"File modified since last write.\" before :!"; exedit "! filter -- batch-only/cosmetic"
 
 <a id="D150"></a>
@@ -3183,7 +3191,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D176"></a>
 
-### D176 -- Ex mode (Q, ^\, gQ, -e): output grows down from the top instead of being anchored at the bottom
+### D176 -- Ex mode (Q, ^\, gQ, -e): output grows down from the top instead of being anchored at the bottom [FIXED]
 - Kind: behavioral
 - Operation(s): `Q` `^\` `gQ`, `-e`
 - Fixture: `numbered 5` ; `a.txt`
@@ -3192,6 +3200,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the screen is blanked, but the prompt starts at row 1 and the output grows downward: `":1,2p"` row 1, ..., `":"` row 4, cursor (4,1). With `-e`, the initial message "a.txt: 5 lines, 55 characters" is on the top row.
 - Reproduced: 3/3 (about 30 Q / ^\ / gQ cases)
 - Notes: the content and semantics of ex commands run in ex mode match; only their placement differs. The `Q` + `:vi`, `:e`, `:set all`, and `:help` screens differ entirely for the same reason.
+- Fixed (2026-12-08): Q, ^\ and -e start at the bottom row and output scrolls up, as in nvi (Q `1,2p`, `%p`, `^\`, Q `e`, `help`, `vi`). `-e`'s first message differs only in wording ([D193](#D193), KEEP). Test: cmd/govi/pty_test.go TestPtyExModeStartsAtBottom.
 - Found by: normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode"; modesearch "Q / ^\\ ex-mode screen placement" and "startup -e"; exfile "help / version ..." (Q:vi note); options Cosmetic (Q layout)
 
 <a id="D177"></a>
@@ -3586,7 +3595,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D204"></a>
 
-### D204 -- "Interrupted" on ^C at prompts
+### D204 -- "Interrupted" on ^C at prompts [FIXED]
 - Kind: cosmetic
 - Operation(s): `^C` on the `:`, `/`, `?`, and Q lines; at the "more" prompt
 - Fixture: any
@@ -3595,6 +3604,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: cancels silently.
 - Reproduced: 3/3
 - Correction from the re-check of earlier documents (section 12): at the "Press any key to continue [q to quit]" prompt of a multi-page `:%p`, govi does not "cancel silently": `^C` shows the next page. nvi ends the listing with "Interrupted" (parity, 3/3).
+- Fixed (2026-12-08): ^C (or q) at the more-prompt ends the listing and shows "Interrupted"; ^C at a vi command rings the bell; in Q, ^C at the prompt prints a newline and prompts again, and in a / i / c input says "Interrupted" and ends the input. ^C on the `:` / `/` / `?` lines: see [D291](#D291). Error messages are not in reverse video ([D304](#D304)). Tests: engine/exprint_test.go TestInterruptAtMorePrompt, TestExInterrupt; cmd/govi/pty_test.go TestPtyExInterruptAtPrompt.
 - Found by: normmisc Cosmetic; modesearch "^C at a / or : prompt"
 
 <a id="D205"></a>
@@ -4849,7 +4859,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D288"></a>
 
-### D288 -- ^D at the : prompt in terminal Q mode
+### D288 -- ^D at the : prompt in terminal Q mode [FIXED]
 - Kind: behavioral
 - Operation(s): `^D` at the ex `:` prompt (Q mode, terminal)
 - Fixture: any file of more than one screen
@@ -4858,6 +4868,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: goes back to vi.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-08): ^D at the start of the `:` line in terminal Q mode runs the ex scroll command (nvi C_SCROLL): it prints the next `scroll` lines, and is an error at the end of the file. Tests: engine/exprint_test.go TestExScrollCommand; cmd/govi/pty_test.go TestPtyExCtrlDScrolls.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D289"></a>
@@ -4888,7 +4899,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D291"></a>
 
-### D291 -- ^C on the : or / line leaves the cursor column [KEEP (cursor)]
+### D291 -- ^C on the : or / line leaves the cursor column [KEEP (cursor)] [FIXED]
 - Kind: behavioral
 - Operation(s): `^C` on the `:` or `/` prompt
 - Fixture: `["alpha beta gamma","line two"]`
@@ -4898,6 +4909,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: vimisc fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-08):** keep govi's cursor (nvi's jump to column 0 makes `5l:^Cx` delete the wrong character); add nvi's "Interrupted" message.
+- Fixed (2026-12-08): ^C on a `:` / `/` / `?` line shows "Interrupted" and keeps govi's cursor (user decision); no bell, as in nvi. The column-0 cursor (and a colon-line bell in D204) seen earlier came from sending the keys in one write, where nvi's tty flush drops the keys before the ^C ([D038](#D038)); with ^C in its own write nvi's cursor stays too. Not copied: nvi runs the line on ^C (`:a` ^C enters input mode; `:foo` ^C shows a two-line "Press any key" page), an nvi bug. Test: engine/exprint_test.go TestInterruptOnPromptLines.
 - Found by: D026/D067/D262/D157/D275/D142 fix agent
 
 <a id="D292"></a>
@@ -4968,7 +4980,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D297"></a>
 
-### D297 -- Ex output in a split screen is drawn at the bottom of the terminal
+### D297 -- Ex output in a split screen is drawn at the bottom of the terminal [FIXED]
 - Kind: behavioral
 - Operation(s): ex output in a split screen
 - Fixture: two screens (`:split`)
@@ -4977,6 +4989,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: draws the output block at the bottom of the terminal. The divider row is also not in reverse video.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-08): ex output in a split screen is drawn inside the screen that ran the command, with the divider and prompt in reverse video, in the tcell and grid frontends (`:E`, `^W`, `:1,3p`, `:1,9p` paging, `:vs`). Tests: engine/exprint_test.go TestSplitOutputInScreen; frontend/grid TestSplitOutputDrawnInScreen; frontend/tcell TestSplitOutputPaintedInScreen.
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 <a id="D298"></a>
@@ -5059,6 +5072,56 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: main session (goterm), 2026-12-08
 - Notes: nvi's vi.ref allows any character without another meaning as a buffer name; historic vi allowed only alphanumerics. `""` is [D287](#D287).
 - Found by: main session, checking D287
+
+<a id="D304"></a>
+
+### D304 -- Error messages are not in reverse video
+- Kind: cosmetic
+- Operation(s): error messages on the status row and in ex mode
+- Fixture: any
+- Keys: `:%p` on a long file, then ^C at the more-prompt ; Q then ^D at the end of the file
+- nvi: the error text ("Interrupted", "Movement past the end-of-file") is in reverse video.
+- govi: the same text, not in reverse video.
+- Reproduced: ex-output fix agent (goterm attributes), 2026-12-08
+- Found by: Level 5 ex-output fix agent
+
+<a id="D305"></a>
+
+### D305 -- Batch mode ignores COLUMNS; scroll is 0
+- Kind: behavioral
+- Operation(s): `-e -s` batch mode
+- Fixture: any
+- Keys: `COLUMNS=40` with a `%p` script ; `set scroll?`
+- nvi: wraps print output at COLUMNS; scroll=11.
+- govi: ignores COLUMNS; scroll=0.
+- Reproduced: ex-output fix agent, 2026-12-08
+- Notes: not nvi-bug reviewed.
+- Found by: Level 5 ex-output fix agent
+
+<a id="D306"></a>
+
+### D306 -- Q then `vi` rings a bell
+- Kind: cosmetic
+- Operation(s): `Q`, then `vi` at the ex prompt
+- Fixture: any
+- Keys: `"Q"` then `"vi\r"`
+- nvi: no bell.
+- govi: one bell (predates the 2026-12-08 ex-mode change; perhaps from tcell's resume sequence).
+- Reproduced: ex-output fix agent, 2026-12-08
+- Found by: Level 5 ex-output fix agent
+
+<a id="D307"></a>
+
+### D307 -- `:!cmd` in vi mode is not run on the terminal
+- Kind: behavioral
+- Operation(s): `:!cmd` (also `:w !cmd`, `:r !cmd`?) in the terminal
+- Fixture: any
+- Keys: `":!read x; echo got $x\r"` then `"hello\r"` ; `":!tty\r"`
+- nvi: leaves the editor display (the terminal's normal screen) and runs the command with the terminal as its stdin and stdout: `read` gets "hello", prints "got hello", then "Press any key to continue". Interactive programs (`:!less f`, `:!vi g`) work, and the output stays in the terminal's scrollback.
+- govi: captures the output and draws it over the vi screen; the command does not get the typed input, so `read` sees no "hello" and interactive programs cannot be used. (`:sh` does run on the terminal.)
+- Reproduced: main session (goterm), 2026-12-08
+- Notes: GoVi.app has no terminal to hand over; this is about the terminal frontend. The leftover of [D149](#D149).
+- Found by: main session, checking the D149 fix
 
 ## Excluded / not counted
 
