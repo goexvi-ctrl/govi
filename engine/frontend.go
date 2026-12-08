@@ -121,6 +121,10 @@ type View interface {
 	// PendingOutputFirst reports whether the first overlay page is showing, so
 	// the frontend draws the "+=+=" divider only where the ex output begins.
 	PendingOutputFirst() bool
+	// PendingOutputInput reports that the overlay is the ex input screen of
+	// an a/i/c typed from vi: its last row is the line being typed, and the
+	// cursor belongs at the end of it.
+	PendingOutputInput() bool
 	// MatchHighlight returns the position of the matching bracket to flash
 	// (showmatch) and whether one is active; while active the frontend shows the
 	// cursor there instead of at the insertion point.

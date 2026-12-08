@@ -160,6 +160,9 @@ type screen struct {
 	// buffer in vi mode until dismissed; pendingPage selects the visible page.
 	pendingOutput []string
 	pendingPage   int
+	// pendingNoDivider leaves out the "+=+=" divider: the output is the end
+	// of an ex input screen, which nvi draws without one.
+	pendingNoDivider bool
 
 	// search and substitute state
 	lastPattern    string

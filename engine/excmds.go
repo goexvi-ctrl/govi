@@ -170,25 +170,68 @@ func (e *Engine) exPut(c *exCmd) error {
 		return fmt.Errorf("Usage: [line] pu[t] [buffer]") // syntax "b": no count
 	}
 	s := e.scr
-	at := c.addr2
+	at, col := c.addr2, c.col2
 	if c.addrCount == 0 {
-		at = s.cursor.Line
+		at, col = s.cursor.Line, s.cursor.Col
 		if s.store.Lines() == 0 {
 			at = 0 // an empty file's default address is 0 (E_ADDR_ZERODEF)
 		}
 	}
-	txt := s.regs.Get(c.buffer)
+	txt := exBuffer(s, c.buffer)
 	if txt.Empty() {
-		return fmt.Errorf("The buffer is empty")
+		// common/put.c: the default buffer, or the named one.
+		if c.buffer == 0 {
+			return fmt.Errorf("The default buffer is empty")
+		}
+		return fmt.Errorf("Buffer %c is empty", c.buffer)
 	}
 	e.beginChange()
+	if txt.Kind != register.LineWise {
+		// A characterwise buffer goes in after the addressed character, as
+		// p does (common/put.c with append set; ex_put passes addr1, whose
+		// column is the cursor's for no address, '.' or a search, the
+		// mark's for 'x, and 0 for a line number or $). nvi fails with
+		// "unable to retrieve line 0" for :0pu and for :pu in an empty file
+		// (it reads line 0); govi puts the text before the first character
+		// of line 1, and into an empty file the text becomes the file, as p
+		// does there.
+		if s.store.Lines() == 0 {
+			for i, ln := range txt.Lines {
+				s.appendLine(int64(i), cloneR(ln))
+			}
+			s.cursor = Pos{Line: 1}
+			e.endChange()
+			return nil
+		}
+		ln := max(at, 1)
+		s.cursor = Pos{Line: ln, Col: max(0, min(col, s.lineLen(ln)-1))}
+		// nvi lands on the first character put, but computes it from
+		// sp->cno, the cursor column, not from the address's column, so
+		// ":2pu" typed at column 14 ends at column 15 of line 2; govi uses
+		// the column the text went in at.
+		s.cursor = e.putChars(at > 0, txt)
+		s.clampCursor()
+		e.endChange()
+		return nil
+	}
 	for i, ln := range txt.Lines {
 		s.appendLine(at+int64(i), cloneR(ln))
 	}
 	e.endChange()
+	// POSIX and govi: the last line put; nvi the first (catalog D083).
 	last := at + int64(len(txt.Lines))
 	s.cursor = Pos{Line: clampLine(s, last), Col: 0}
 	return nil
+}
+
+// exBuffer returns the contents of the buffer an ex command names. In ex,
+// '"' is an ordinary buffer name, not the default buffer (nvi CBNAME looks
+// only at the named buffers), so ":pu \"" and ":@\"" find it empty.
+func exBuffer(s *screen, name rune) register.Text {
+	if name == '"' {
+		return register.Text{}
+	}
+	return s.regs.Get(name)
 }
 
 // exMark implements :[line]k<char> and :[line]mark <char> -- set mark <char> on
@@ -374,10 +417,19 @@ func (e *Engine) shiftLines(l1, l2 int64, dir int) {
 	sw := s.opts.Int("shiftwidth")
 	cur, curset := s.cursor, false
 	e.beginChange()
+	// The lines are cut into the default buffer before they are shifted
+	// (ex/ex_shift.c: cut(sp, NULL, ..., CUT_LINEMODE)), so a later p puts
+	// the unshifted text; the numbered buffers are left alone.
+	if last := min(l2, s.store.Lines()); last >= l1 {
+		s.regs.StoreYank(0, e.collectLines(l1, last))
+	}
 	for ln := l1; ln <= l2; ln++ {
 		line := s.lineRunes(ln)
 		if ln == cur.Line {
 			curset = true // an empty or unchanged line keeps the cursor too
+		}
+		if len(line) == 0 {
+			continue // nvi skips only empty lines; all-blank lines shift
 		}
 		// Measure and strip existing leading whitespace.
 		width, i := 0, 0
@@ -392,12 +444,12 @@ func (e *Engine) shiftLines(l1, l2 int64, dir int) {
 				break
 			}
 		}
-		if i == len(line) {
-			continue // blank line: vi leaves it unchanged
-		}
 		newWidth := width + dir*sw
 		if newWidth < 0 {
 			newWidth = 0
+		}
+		if newWidth == width {
+			continue // a left shift of an unindented line changes nothing
 		}
 		indent := makeIndent(newWidth, ts)
 		if ln == cur.Line {
@@ -862,31 +914,46 @@ func (e *Engine) exUndo(c *exCmd) error {
 // buffer (the SC_AT_SET / at_lbuf state shared with vi-mode @). Unlike vi-mode @,
 // the buffer's lines run as ex commands, not as vi keys.
 func (e *Engine) exAt(c *exCmd) error {
-	name := []rune(strings.TrimSpace(c.arg))
-	b := rune('@')
-	if len(name) > 0 {
-		b = name[0]
+	// The argument is nvi's "b" syntax: any non-digit names the buffer, and
+	// nothing may follow it (":@a x" and ":@1" are usage errors).
+	takeExBuffer(c, false)
+	if c.arg != "" {
+		return fmt.Errorf("Usage: %s [buffer]", c.def.full)
 	}
-	if b == '@' || b == '*' {
+	b := c.buffer
+	if b == 0 || b == '@' || b == '*' {
 		if e.scr.lastAtBuf == 0 {
 			return fmt.Errorf("No previous buffer to execute")
 		}
 		b = e.scr.lastAtBuf
 	}
-	if !validBufferName(b) {
-		return fmt.Errorf("Buffers should be specified using the English alphabet")
-	}
-	txt := e.scr.regs.Get(b)
+	// nvi records the buffer before it looks at it, so after ":@b" of an
+	// empty b, ":@@" reports b again (ex/ex_at.c).
+	e.scr.lastAtBuf = b
+	txt := exBuffer(e.scr, b)
 	if txt.Empty() {
 		return fmt.Errorf("Buffer %c is empty", b)
 	}
-	e.scr.lastAtBuf = b
-	for _, ln := range txt.Lines {
-		if err := e.exExecute(string(ln)); err != nil {
-			return err
+	// With addresses the buffer runs once for each line of the range, with
+	// that line current (nvi ex_at AGV_AT and the range loop in ex_cmd).
+	l1, l2 := e.scr.cursor.Line, e.scr.cursor.Line
+	if c.addrCount > 0 {
+		l1, l2 = c.addr1, c.addr2
+	}
+	for lno := l1; lno <= l2 && !e.quit; lno++ {
+		if c.addrCount > 0 {
+			if lno > e.scr.store.Lines() {
+				break
+			}
+			e.scr.cursor.Line = lno
 		}
-		if e.quit {
-			break
+		for _, ln := range txt.Lines {
+			if err := e.exExecute(string(ln)); err != nil {
+				return err
+			}
+			if e.quit {
+				break
+			}
 		}
 	}
 	return nil

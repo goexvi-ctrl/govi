@@ -287,6 +287,13 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			res := <-readCh
 			line, err = res.line, res.err
 		}
+		// A ^D at the start of an a/i/c text line reaches us as an EOF
+		// from the tty; ex reads it as the autoindent key (nvi ex_txt), so
+		// redraw the line with the new indent and keep reading.
+		if err != nil && line == "" && term.IsTerminal(int(os.Stdin.Fd())) && f.eng.ExInputEOF() {
+			fmt.Fprint(out, "\r\x1b[K")
+			continue
+		}
 		if err != nil { // EOF (^D) or read error: return to visual mode
 			fmt.Fprintln(out)
 			f.eng.RunEx("visual")
@@ -512,7 +519,7 @@ func (f *Frontend) paintNow(v engine.View) {
 	// buffer: a "+=+=" divider, the output lines, and a continue prompt on the
 	// last row -- the buffer stays visible above (nvi vs_msg).
 	if out := v.PendingOutput(); out != nil {
-		f.renderOutput(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), w, h)
+		f.renderOutput(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput(), w, h)
 	}
 	f.present()
 }
@@ -652,7 +659,10 @@ const divideStr = "+=+=+=+=+=+=+=+"
 // a divider line (only where the output begins), the lines, and a continue
 // prompt on the last row (nvi vs_msg / vs_divider). The buffer drawn above stays
 // visible; the block is anchored to the bottom.
-func (f *Frontend) renderOutput(lines []string, prompt string, first bool, w, h int) {
+//
+// input marks the ex input screen of an a/i/c typed from vi: the last row is
+// the text line being typed, with the cursor at its end.
+func (f *Frontend) renderOutput(lines []string, prompt string, first, input bool, w, h int) {
 	n := len(lines)
 	sep := 0
 	if first {
@@ -680,6 +690,11 @@ func (f *Frontend) renderOutput(lines []string, prompt string, first bool, w, h 
 	for i := 0; i < n && row < h-1; i++ {
 		f.drawText(lines[i], row, w)
 		row++
+	}
+	if input {
+		f.drawText(prompt, h-1, w)
+		f.scr.ShowCursor(engine.DisplayStringColumns(prompt, 8), h-1)
+		return
 	}
 	if prompt == "" {
 		prompt = "Press any key to continue [: to enter more ex commands]: "

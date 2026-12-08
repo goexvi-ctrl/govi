@@ -117,7 +117,7 @@ func ComposeSel(v engine.View, rows, cols int, sel *Selection) Grid {
 	// divider, the output lines, and a continue prompt on the last row, with the
 	// buffer still visible above (nvi vs_msg).
 	if out := v.PendingOutput(); out != nil {
-		g.composeOverlay(out, v.PendingOutputPrompt(), v.PendingOutputFirst())
+		g.composeOverlay(out, v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput())
 	}
 	return g
 }
@@ -285,7 +285,10 @@ const divideStr = "+=+=+=+=+=+=+=+"
 // composeOverlay overlays one page of command output at the bottom: a divider
 // (only where the output begins), the lines, then a continue prompt on the last
 // row. The cursor is hidden.
-func (g *Grid) composeOverlay(lines []string, prompt string, first bool) {
+//
+// input marks the ex input screen of an a/i/c typed from vi: the last row is
+// the text line being typed, with the cursor at its end.
+func (g *Grid) composeOverlay(lines []string, prompt string, first, input bool) {
 	n := len(lines)
 	sep := 0
 	if first {
@@ -312,6 +315,13 @@ func (g *Grid) composeOverlay(lines []string, prompt string, first bool) {
 	for i := 0; i < n && y < g.Rows-1; i++ {
 		g.drawText(lines[i], y)
 		y++
+	}
+	if input {
+		g.drawText(prompt, g.Rows-1)
+		g.CursorX = engine.DisplayStringColumns(prompt, 8)
+		g.CursorY = g.Rows - 1
+		g.CursorVisible = true
+		return
 	}
 	if prompt == "" {
 		prompt = "Press any key to continue [: to enter more ex commands]: "

@@ -149,10 +149,11 @@ type Engine struct {
 	// exp->lastbcomm). Empty means no previous command.
 	lastBang string
 
-	startup   bool // true while reading EXINIT / exrc startup information
-	noFileYet bool // no file read in yet (the startup sources): see needFileYet
-	inGlobal  bool // a :g/:v body is running (nvi SC_EX_GLOBAL)
-	sourcing  int  // nesting depth of running :source commands
+	startup   bool   // true while reading EXINIT / exrc startup information
+	noFileYet bool   // no file read in yet (the startup sources): see needFileYet
+	inGlobal  bool   // a :g/:v body is running (nvi SC_EX_GLOBAL)
+	colonLine string // the vi colon line being run, for the ex input screen
+	sourcing  int    // nesting depth of running :source commands
 	launchCtx LaunchContext
 	cwd       string // per-instance working directory (:cd, relative :read/:write)
 
@@ -823,6 +824,9 @@ func (e *Engine) interrupt() {
 	if s.subConfirm != nil {
 		e.finishSubstConfirm() // an interrupt at the confirm prompt quits (nvi)
 		s.msg, s.msgKind = "Interrupted", MsgError
+	}
+	if s.exInput != nil {
+		e.exInputInterrupt()
 	}
 	if s.mode == ModeExColon {
 		s.mode = ModeCommand

@@ -172,12 +172,30 @@ func (e *Engine) TakeMessage() (string, MessageKind) {
 }
 
 // ExPrompt returns the prompt a line host prints before reading the next line:
-// ":" normally, or "" while an a/i/c command is collecting input text.
+// ":" normally, or while an a/i/c command is collecting input text the
+// autoindent of the next line ("" without autoindent).
 func (e *Engine) ExPrompt() string {
 	if e.scr.exInput != nil {
-		return ""
+		// The autoindent the next line starts with (nvi txt_prompt prints
+		// it); the host prints it and the engine puts it back in front of
+		// the line read.
+		return string(e.scr.colon)
 	}
 	return ":"
+}
+
+// ExInputEOF handles an end-of-file (the tty's ^D) read by a line host while
+// an a/i/c command collects text, at the start of a line: nvi reads it as
+// ^D (ex/ex_txt.c), which outdents the autoindent and is otherwise
+// discarded. It reports false when no text is being collected, so the host
+// can treat the EOF as it normally does.
+func (e *Engine) ExInputEOF() bool {
+	st := e.scr.exInput
+	if st == nil {
+		return false
+	}
+	e.exInputCtrlD(st)
+	return true
 }
 
 // ExFeedLine processes one line entered at the ex prompt by a line-oriented host
@@ -203,12 +221,9 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	e.exSilent = silent
 	defer func() { e.exLineMode, e.exSilent = false, false }()
 
-	if e.scr.exInput != nil {
-		if line == "." {
-			e.exInputFinish()
-		} else {
-			e.scr.exInput.lines = append(e.scr.exInput.lines, []rune(line))
-		}
+	if st := e.scr.exInput; st != nil {
+		// The host printed the autoindent (ExPrompt) and read the rest.
+		e.exInputLine(st, string(e.scr.colon)+line)
 		return e.exOut, nil
 	}
 
@@ -399,6 +414,17 @@ type exInputState struct {
 	at           int64 // insert collected lines after this line (a/i)
 	delL1, delL2 int64 // lines to delete first (c)
 	lines        [][]rune
+
+	// Autoindent (nvi ex/ex_txt.c with TXT_AUTOINDENT): each line starts
+	// with the previous line's indent, which is in s.colon before anything
+	// is typed. aiLen counts those characters (TEXT.ai).
+	ai    bool
+	aiLen int
+
+	// screen is the ex input screen of an a/i/c typed from vi (nvi switches
+	// to its ex screen, ex/ex_append.c): the command line, "Entering ex
+	// input mode." and the lines entered. nil otherwise.
+	screen []string
 }
 
 // exInputActive reports whether ex input (a/i/c) is collecting lines.
@@ -456,6 +482,59 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 		// follows the '|' (nvi ex_append.c ex_aci).
 		st.lines, c.pipeRest = globalInputText(c.pipeRest)
 		e.exInputFinish()
+		return nil
+	}
+	s.colon = nil
+	s.resetColonEdit()
+	// Text after a '|' is the first line(s) of input, not a command, and
+	// more is then read (nvi ex_aci save_cmd: ":a|foo" appends foo; ":2a|x"
+	// must not run :x). Inside a :g the body's own rules apply.
+	if rest := c.pipeRest; rest != "" && !e.inGlobal {
+		c.pipeRest = ""
+		for rest != "" {
+			i := strings.IndexByte(rest, '\n')
+			if i < 0 {
+				st.lines = append(st.lines, []rune(rest))
+				break
+			}
+			if i > 0 {
+				st.lines = append(st.lines, []rune(rest[:i]))
+			}
+			rest = rest[i+1:]
+			if rest == "" { // a trailing newline is an empty line
+				st.lines = append(st.lines, nil)
+			}
+		}
+	}
+	// The ! flag turns autoindent off, and a script (nvi G_SCRIPTED) never
+	// has it (ex/ex_append.c, ex/ex_txt.c).
+	if s.opts.Bool("autoindent") && !c.force && !e.exSilent && !e.inGlobal {
+		st.ai = true
+		// The first line takes its indent from the addressed line (nvi sets
+		// sp->lno to addr1): the line appended after, the line inserted
+		// before, or for :c the line that follows the changed ones. nvi
+		// reads that line even when :c changed the last line and fails
+		// with "unable to retrieve line"; govi uses no indent then.
+		var src int64
+		switch kind {
+		case 'a':
+			src = st.at
+		case 'i':
+			if c.addrCount > 0 {
+				src = c.addr2
+			} else {
+				src = s.cursor.Line
+			}
+		case 'c':
+			src = st.delL2 + 1
+		}
+		if src >= 1 && src <= s.store.Lines() {
+			s.colon = leadingWhitespace(s.lineView(src))
+			st.aiLen = len(s.colon)
+		}
+	}
+	if s.mode != ModeExText && !e.exLineMode && !e.startup && !e.inGlobal {
+		st.screen = []string{e.colonLine, "Entering ex input mode."}
 	}
 	return nil
 }
@@ -481,29 +560,108 @@ func globalInputText(text string) (lines [][]rune, rest string) {
 	return lines, ""
 }
 
+// exInputLine takes one line of a/i/c text (the autoindent included): a line
+// that is only "." after the autoindent ends the input (nvi TXT_DOTTERM),
+// any other is collected, and the next line gets its indent.
+func (e *Engine) exInputLine(st *exInputState, line string) {
+	s := e.scr
+	r := []rune(line)
+	if st.screen != nil {
+		st.screen = append(st.screen, FormatColonLine(r, s.opts.Int("tabstop"), false))
+	} else if s.mode == ModeExText && !e.exLineMode {
+		e.exEcho(line)
+	}
+	if len(r) == st.aiLen+1 && r[st.aiLen] == '.' {
+		s.colon = nil
+		e.exInputFinish()
+		return
+	}
+	st.lines = append(st.lines, r)
+	s.colon = nil
+	st.aiLen = 0
+	if st.ai {
+		// v_txt_auto: the indent of the line just entered.
+		s.colon = leadingWhitespace(r)
+		st.aiLen = len(s.colon)
+	}
+}
+
+// exInputInterrupt ends a/i/c input on an interrupt: the line being typed
+// is discarded and the others are kept (nvi ex_txt E_INTERRUPT), and vi
+// comes back with no continue prompt.
+func (e *Engine) exInputInterrupt() {
+	s := e.scr
+	if st := s.exInput; st != nil {
+		st.screen = nil
+		s.colon = nil
+		e.exInputFinish()
+		if s.mode != ModeExText {
+			s.msg, s.msgKind = "Interrupted", MsgError
+		}
+	}
+}
+
+// exInputCtrlD is ^D on an a/i/c text line (nvi ex/ex_txt.c K_CNTRLD): with
+// autoindent and nothing typed after the indent it moves the indent back a
+// shiftwidth (txt_dent); anything else discards it. nvi reads the line
+// through the tty in canonical mode, where ^D reaches it only at the start
+// of the typed text, so its 0^D and ^^D forms never fire and the 0 or ^
+// stays in the line; govi does the same.
+func (e *Engine) exInputCtrlD(st *exInputState) {
+	s := e.scr
+	n := len(s.colon)
+	if !st.ai || n == 0 || n > st.aiLen {
+		return
+	}
+	// Back to the previous shiftwidth column, in tabs and spaces.
+	ts, sw := s.opts.Int("tabstop"), s.opts.Int("shiftwidth")
+	scno := 0
+	for _, r := range s.colon {
+		if r == '\t' {
+			scno += ts - scno%ts
+		} else {
+			scno++
+		}
+	}
+	scno--
+	if sw > 0 {
+		scno -= scno % sw
+	}
+	s.colon = makeIndent(max(scno, 0), ts)
+	st.aiLen = len(s.colon)
+}
+
 // exInputKey handles a keypress while collecting a/i/c input. Lines accumulate
 // until one consisting solely of "." ends the command.
 func (e *Engine) exInputKey(ev KeyEvent) {
 	s := e.scr
+	st := s.exInput
+	if !s.cmdLiteralNext && !s.cmdHexMode {
+		// ex_txt reads the line from the terminal: <Esc> and ^X are
+		// ordinary characters there, and ^D is the autoindent key.
+		r, ok := ctrlRune(ev)
+		if !ok {
+			r = ev.Rune
+			if ev.Key == KeyEscape {
+				r = 0x1b
+			}
+		}
+		switch r {
+		case 0x1b, 0x18:
+			s.colon = append(s.colon, r)
+			return
+		case 0x04:
+			e.exInputCtrlD(st)
+			return
+		}
+	}
 	e.colonEditKey(ev, colonEditOpts{
 		onEnter: func(line string) {
-			s.colon = nil
-			if line == "." {
-				if s.mode == ModeExText {
-					e.exEcho(".")
-				}
-				e.exInputFinish()
-				return
-			}
-			if s.mode == ModeExText {
-				e.exEcho(line)
-			}
-			s.exInput.lines = append(s.exInput.lines, []rune(line))
+			e.exInputLine(st, line)
 		},
-		onEscape: func() {
-			e.exInputFinish()
-		},
+		onEscape: func() { e.exInputInterrupt() },
 	})
+	st.aiLen = min(st.aiLen, len(s.colon)) // an erase may take the indent
 }
 
 // exInputFinish inserts the collected lines into the buffer as one undo unit.
@@ -516,6 +674,11 @@ func (e *Engine) exInputFinish() {
 	}
 	e.beginChange()
 	if st.kind == 'c' {
+		// The replaced lines are cut into the default buffer (ex/ex_append.c
+		// ex_aci: cut(sp, NULL, ..., CUT_LINEMODE) before del).
+		if st.delL2 >= st.delL1 {
+			s.regs.StoreYank(0, e.collectLines(st.delL1, st.delL2))
+		}
 		for ln := st.delL2; ln >= st.delL1; ln-- {
 			s.deleteLine(ln)
 		}
@@ -530,6 +693,15 @@ func (e *Engine) exInputFinish() {
 	}
 	s.cursor = Pos{Line: clampLine(s, last), Col: 0}
 	s.clampCursor()
+	if st.screen != nil {
+		// Back to vi through nvi's "Press any key to continue" prompt,
+		// with the ex input screen still showing.
+		lines := st.screen
+		if n := s.pendingPageSize(); len(lines) > n {
+			lines = lines[len(lines)-n:]
+		}
+		s.pendingOutput, s.pendingPage, s.pendingNoDivider = lines, 0, true
+	}
 }
 
 // insertLinesAfter inserts lines into the buffer after line `at` (at == 0 means

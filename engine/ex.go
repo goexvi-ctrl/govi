@@ -15,6 +15,7 @@ import (
 type exCmd struct {
 	addr1, addr2 int64 // resolved 1-based line addresses
 	addrCount    int   // number of addresses the user supplied (0, 1, 2)
+	col2         int   // the column of addr2 (nvi MARK.cno): 0 for a number or $, the mark's for 'x, else the cursor's
 	absAddr      bool  // an address was "non-relative" (number, $, 'mark, /?): sets ''
 	force        bool  // the ! flag
 	buffer       rune  // register name, or 0
@@ -204,6 +205,7 @@ var errSilent = errors.New("")
 
 // runColon executes the ex command typed on the vi colon line.
 func (e *Engine) runColon(line string) {
+	e.colonLine = line
 	if err := e.exExecute(line); err != nil && err != errSilent {
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
@@ -561,9 +563,12 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	// ex_cmd.c): in ":s!a!b!" the '!' is the delimiter, and ":&!" is a usage
 	// error. :set has none either (syntax "wN"): ":set! ai" sets "!" and ai.
 	// Nor has :v (syntax "s"): in ":v!x!d" the '!' is the delimiter.
+	// :put, :@ and :* take a buffer and no force flag (syntax "b"), so in
+	// ":pu!" the '!' names buffer ! (nvi "Buffer ! is empty").
 	if p.peek() == '!' && def.full != "!" && def.full != "read" &&
 		def.full != "substitute" && def.full != "&" && def.full != "~" &&
-		def.full != "set" && def.full != "vglobal" {
+		def.full != "set" && def.full != "vglobal" && def.full != "put" &&
+		def.full != "@" && def.full != "*" {
 		p.next()
 		c.force = true
 	}
@@ -666,8 +671,9 @@ loop:
 		setDefault()
 	}
 	if c.addrCount == 1 {
-		c.addr2 = c.addr1
+		c.addr2, col2 = c.addr1, col1
 	}
+	c.col2 = col2
 }
 
 // parseArgPipe reads a command's argument, honoring '|' as a command separator

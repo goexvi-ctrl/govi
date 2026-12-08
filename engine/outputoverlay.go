@@ -42,7 +42,21 @@ func (s *screen) pendingHasMorePages() bool {
 
 // pendingOutputFirst reports whether the first overlay page is showing, so the
 // frontend draws the divider only where the ex output begins (nvi vs_divider).
-func (s *screen) pendingOutputFirst() bool { return s.pendingPage == 0 }
+func (s *screen) pendingOutputFirst() bool { return s.pendingPage == 0 && !s.pendingNoDivider }
+
+// exInputScreen returns the visible tail of the ex input screen of an a/i/c
+// typed from vi, or nil when there is none.
+func (s *screen) exInputScreen() []string {
+	st := s.exInput
+	if st == nil || st.screen == nil {
+		return nil
+	}
+	lines := st.screen
+	if n := s.pendingPageSize(); len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return lines
+}
 
 func (s *screen) pendingOutputPrompt() string {
 	if s.pendingOutput == nil {
@@ -57,6 +71,7 @@ func (s *screen) pendingOutputPrompt() string {
 func (e *Engine) clearPendingOutput() {
 	e.scr.pendingOutput = nil
 	e.scr.pendingPage = 0
+	e.scr.pendingNoDivider = false
 }
 
 // overlayKey extracts the rune to act on for pagination (first key of an event).

@@ -1,6 +1,7 @@
 package grid
 
 import (
+	"strings"
 	"testing"
 
 	"govi/engine"
@@ -217,5 +218,38 @@ func TestComposeExModeScreenText(t *testing.T) {
 	}
 	if _, ok := ScreenToBuffer(v, 4, 20, 0, 0); ok {
 		t.Error("ex transcript should not map to buffer")
+	}
+}
+
+type fakeViewExInput struct {
+	fakeViewOverlay
+}
+
+func (f *fakeViewExInput) PendingOutputFirst() bool { return false }
+func (f *fakeViewExInput) PendingOutputInput() bool { return true }
+
+// The ex input screen of an a/i/c typed from vi (D101): no divider, the line
+// being typed on the last row (even when empty, never the continue prompt),
+// and the cursor visible at its end.
+func TestComposeOverlayExInput(t *testing.T) {
+	for _, line := range []string{"", "new"} {
+		v := &fakeViewExInput{fakeViewOverlay{
+			fakeView: fakeView{lines: []string{"x"}, top: 1, cursor: engine.Pos{Line: 1}},
+			out:      []string{":2a", "Entering ex input mode."},
+			prompt:   line,
+		}}
+		g := Compose(v, 4, 30)
+		row := func(y int) string {
+			return strings.TrimRight(ScreenRangeText(g, ScreenSelection{A: Cell{0, y}, B: Cell{29, y}}), " ")
+		}
+		if got := row(1); got != ":2a" {
+			t.Errorf("row 1 = %q", got)
+		}
+		if got := row(3); got != line {
+			t.Errorf("input row = %q, want %q", got, line)
+		}
+		if !g.CursorVisible || g.CursorX != len(line) || g.CursorY != 3 {
+			t.Errorf("cursor (%d,%d) visible %v", g.CursorX, g.CursorY, g.CursorVisible)
+		}
 	}
 }

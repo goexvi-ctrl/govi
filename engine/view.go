@@ -46,11 +46,25 @@ func (v view) List() bool { return v.s.opts.Bool("list") }
 
 func (v view) ExTranscript() []string { return v.s.exTranscript }
 
-func (v view) PendingOutput() []string { return v.s.pendingPageLines() }
+func (v view) PendingOutput() []string {
+	if lines := v.s.exInputScreen(); lines != nil {
+		return lines
+	}
+	return v.s.pendingPageLines()
+}
 
-func (v view) PendingOutputPrompt() string { return v.s.pendingOutputPrompt() }
+func (v view) PendingOutputPrompt() string {
+	if v.PendingOutputInput() {
+		return v.colonDisplayMessage() // the a/i/c text line being typed
+	}
+	return v.s.pendingOutputPrompt()
+}
 
-func (v view) PendingOutputFirst() bool { return v.s.pendingOutputFirst() }
+func (v view) PendingOutputFirst() bool {
+	return !v.PendingOutputInput() && v.s.pendingOutputFirst()
+}
+
+func (v view) PendingOutputInput() bool { return v.s.exInputScreen() != nil }
 
 func (v view) MatchHighlight() (Pos, bool) { return v.s.matchPos, v.s.matchActive }
 
