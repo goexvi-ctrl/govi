@@ -19,8 +19,8 @@
 //     blown-up match.
 //   - Vi-layer constructs folded in: \< \> word boundaries (nvi re_conv
 //     rewrites these to [[:<:]] / [[:>:]] before regcomp; we accept both
-//     spellings) and magic/nomagic (nvi re_conv flips .*[ ; we do it in the
-//     parser via Options.Magic).
+//     spellings) and magic/nomagic (nvi re_conv flips .*[ textually before
+//     regcomp; reConv does the same, so the parser only sees magic syntax).
 //   - Spencer ERE has no backreferences: in Extended mode \1 is a literal
 //     '1', matching nvi. BRE \(...\)\1 still works when Extended is false.
 //   - Runes, not bytes: deliberate UTF-8 modernization, not ASCII byte
@@ -83,9 +83,12 @@ type Match struct {
 
 // Compile parses pattern under the given options.
 func Compile(pattern string, opts Options) (*Regex, error) {
+	src := []rune(pattern)
+	if !opts.Magic {
+		src = reConv(src)
+	}
 	p := &parser{
-		src:      []rune(pattern),
-		magic:    opts.Magic,
+		src:      src,
 		extended: opts.Extended,
 		alt:      opts.Alt && !opts.Extended, // ERE uses unescaped |; ignore Alt
 	}
@@ -238,3 +241,30 @@ func (re *Regex) MatchLast(in []rune, start int) (Match, bool) {
 
 // NumGroups returns the number of capturing groups.
 func (re *Regex) NumGroups() int { return re.ngroups }
+
+// reConv is the nomagic half of nvi's re_conv (ex/ex_subst.c): a textual
+// rewrite done before regcomp, blind to bracket expressions, that adds a
+// backslash to each bare . [ * and strips the backslash from \. \[ \*. Every
+// other \X is kept. So nomagic \[d\] becomes [d\] -- a bracket expression
+// holding 'd' and '\' -- and \[.] becomes [\.] (both '\' and '.'), exactly
+// as in nvi. (The ~ and \~ half of re_conv is done by the search layer.)
+func reConv(src []rune) []rune {
+	out := make([]rune, 0, len(src)+4)
+	for i := 0; i < len(src); i++ {
+		switch r := src[i]; {
+		case r == '\\' && i+1 < len(src):
+			i++
+			switch src[i] {
+			case '.', '[', '*':
+			default:
+				out = append(out, '\\')
+			}
+			out = append(out, src[i])
+		case r == '.' || r == '[' || r == '*':
+			out = append(out, '\\', r)
+		default:
+			out = append(out, r)
+		}
+	}
+	return out
+}

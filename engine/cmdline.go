@@ -8,6 +8,16 @@ type colonEditOpts struct {
 	onEnter               func(line string)
 	onEscape              func()
 
+	// onEscapeLine, when set, makes <escape> end the line the way <CR>
+	// does: nvi v_tcmd gives every vi prompt (: / ? !) TXT_ESCAPE, so an
+	// <escape> runs the line ("historic vi"). line is the text typed. When
+	// nil, <escape> cancels the line through onEscape.
+	onEscapeLine func(line string)
+	// filec reports that the prompt does file-name completion (nvi
+	// TXT_FILEC: the : and ! prompts). With filec set to <escape>, the key
+	// completes and never ends the line (nvi v_txt.c txt_fc).
+	filec bool
+
 	// onCedit, when set, enables the cedit trigger (nvi TXT_CEDIT): typing
 	// the cedit character ends the input and opens the colon history window.
 	// Only the vi ':' prompt sets it. line is any text already typed.
@@ -92,6 +102,14 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		line := string(s.colon)
 		s.resetColonEdit()
 		opts.onEnter(line)
+	case ev.Key == KeyEscape && opts.onEscapeLine != nil:
+		if fc := s.opts.Str("filec"); opts.filec && fc != "" && fc[0] == 0x1b {
+			e.colonDoFileComplete()
+			return
+		}
+		line := string(s.colon)
+		s.resetColonEdit()
+		opts.onEscapeLine(line)
 	case ev.Key == KeyEscape:
 		s.resetColonEdit()
 		if opts.onEscape != nil {

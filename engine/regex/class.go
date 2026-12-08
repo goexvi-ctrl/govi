@@ -224,7 +224,9 @@ func posixClass(name string) (func(rune) bool, error) {
 	case "blank":
 		return func(r rune) bool { return r == ' ' || r == '\t' }, nil
 	case "punct":
-		return unicode.IsPunct, nil
+		// C ispunct: every graphic character that is not alphanumeric,
+		// so the ASCII symbols $ + < = > ^ ` | ~ count as well.
+		return func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSymbol(r) }, nil
 	case "cntrl":
 		return unicode.IsControl, nil
 	case "xdigit":
@@ -234,7 +236,9 @@ func posixClass(name string) (func(rune) bool, error) {
 	case "print":
 		return unicode.IsPrint, nil
 	case "graph":
-		return unicode.IsGraphic, nil
+		// C isgraph: printable but not a blank. unicode.IsGraphic and
+		// unicode.IsPrint both accept ' '.
+		return func(r rune) bool { return r != ' ' && unicode.IsPrint(r) }, nil
 	}
 	return nil, fmt.Errorf("invalid character class")
 }

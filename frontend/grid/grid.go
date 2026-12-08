@@ -234,7 +234,7 @@ func (g *Grid) drawStatus(sv engine.ScreenView, coff, row, cols int) {
 // placeCursorPane positions the cursor for the active split pane, offsetting the
 // single-pane placeCursor math by the pane's row/column origin.
 func (g *Grid) placeCursorPane(sv engine.ScreenView, coff, roff, statusRow, gutter, cols, mapRows int) {
-	if sv.Mode() == engine.ModeExColon {
+	if sv.Mode() == engine.ModeExColon && !sv.SearchIncrCursor() {
 		msg, _ := sv.Message()
 		g.CursorX = coff + engine.DisplayStringColumns(msg, 8)
 		g.CursorY = statusRow
@@ -423,7 +423,7 @@ func (g *Grid) drawGutter(lno int64, coff, row, gutter int) {
 }
 
 func (g *Grid) placeCursor(v engine.View, mapRows, statusRow, gutter, cols int) {
-	if v.Mode() == engine.ModeExColon {
+	if v.Mode() == engine.ModeExColon && !v.SearchIncrCursor() {
 		msg, _ := v.Message()
 		g.CursorX = engine.DisplayStringColumns(msg, 8)
 		g.CursorY = statusRow

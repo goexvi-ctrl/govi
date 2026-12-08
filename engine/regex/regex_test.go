@@ -401,3 +401,61 @@ func TestInterruptFalseLeavesMatchingIntact(t *testing.T) {
 		t.Fatalf("group 1 = %v, want [3,5) (last iteration)", g)
 	}
 }
+
+// D229: [:graph:] is C isgraph (a blank is not graph) and [:punct:] is C
+// ispunct (the ASCII symbols $ + < = > ^ ` | ~ are punct). Checked against
+// nvi on every printable ASCII character.
+func TestPosixClassGraphPunct(t *testing.T) {
+	const all = " !\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~\t\x7f"
+	cases := []struct{ class, want string }{
+		{"graph", "!\"#$%&'()*+,-./09:;<=>?@AZ[\\]^_`az{|}~"},
+		{"punct", "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"},
+	}
+	for _, c := range cases {
+		re := mustCompile(t, "[[:"+c.class+":]]", false)
+		var got []rune
+		for _, r := range all {
+			if _, ok := re.MatchAt([]rune{r}, 0); ok {
+				got = append(got, r)
+			}
+		}
+		if string(got) != c.want {
+			t.Errorf("[[:%s:]] matches %q, want %q", c.class, string(got), c.want)
+		}
+	}
+}
+
+// D188: nomagic is nvi's re_conv, a textual rewrite blind to brackets:
+// \[ opens a bracket expression, so \[d\] is [d\] (matching 'd' or '\'),
+// and a bare . inside it gains a backslash (\[.] is [\.]).
+func TestNomagicBracket(t *testing.T) {
+	const in = `a.c [d] abc \\ x*y`
+	cases := []struct {
+		pat, want string // want: the characters of in that match, in order
+		ere       bool
+	}{
+		{`\[d\]`, `d\\`, false},
+		{`\[d]`, `d`, false},
+		{`\[.]`, `.\\`, false},
+		{`\[\.]`, `.`, false},
+		{`\[a-c\]`, `acabc\\`, false},
+		{`[d]`, `[d]`, false}, // literal "[d]": one three-rune match
+		{`\[d\]`, `d\\`, true},
+	}
+	for _, c := range cases {
+		re := mustCompileOpts(t, c.pat, Options{Magic: false, Extended: c.ere})
+		rs := []rune(in)
+		var got []rune
+		for pos := 0; pos <= len(rs); {
+			m, ok := re.MatchAt(rs, pos)
+			if !ok {
+				break
+			}
+			got = append(got, rs[m.Start:m.End]...)
+			pos = max(m.End, m.Start+1)
+		}
+		if string(got) != c.want {
+			t.Errorf("nomagic %q (ere=%v) matched %q, want %q", c.pat, c.ere, string(got), c.want)
+		}
+	}
+}

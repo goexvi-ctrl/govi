@@ -301,7 +301,7 @@ auditing reads of each name outside `engine/options.go`.
 | `report` | yes | ✅ | ✅ | |
 | `ruler` | yes | ✅ | ✅ | |
 | `scroll` | yes | ⚙️ | ⚙️ | matches nvi in vi mode anyway: nvi's `^D`/`^U` use `defscroll` (a `^D` count), not this option; nvi reads `scroll` only in ex contexts govi lacks (`:z` sizing, ex `^D`). `:set all` shows the nvi-derived default (window/2) |
-| `searchincr` | yes | ⚙️ | ⚙️ | no incremental search |
+| `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match (D144, awaiting a decision) |
 | `sections` | yes | ⚙️ | ⚙️ | `[[`/`]]` use built-in defaults |
 | `secure` | yes | ✅ | ✅ | |
 | `shell` | yes | ✅ | ✅ | |

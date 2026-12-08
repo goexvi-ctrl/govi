@@ -819,6 +819,7 @@ func (e *Engine) interrupt() {
 		s.colon = nil
 		s.resetColonEdit()
 		s.filterL1, s.filterL2 = 0, 0
+		e.cancelIncSearch()
 	}
 	e.fe.Bell()
 }
@@ -857,6 +858,7 @@ func (e *Engine) enterCmdline(prefix rune) {
 	e.scr.resetColonEdit()
 	e.scr.filterL1, e.scr.filterL2 = 0, 0
 	e.startPromptInput()
+	e.startIncSearch(prefix)
 }
 
 // startPromptInput starts the abbreviation and input-map state of a new
@@ -868,29 +870,47 @@ func (e *Engine) startPromptInput() {
 
 func (e *Engine) cmdlineKey(ev KeyEvent) {
 	s := e.scr
+	onEnter := func(line string) {
+		prefix := s.cmdPrefix
+		s.mode = ModeCommand
+		s.colon = nil
+		if t, ok := e.endIncSearch(line); ok {
+			s.isrchTarget = &t
+		}
+		bells := e.bells
+		e.runCmdline(prefix, line)
+		// A failed search fails the vi command (vi/v_search.c returns
+		// the error to the vi loop). A failed ex command is handled
+		// in runColon (nvi ex_cmd discards the mapped keys itself).
+		if (prefix == '/' || prefix == '?') && (e.bells != bells ||
+			e.scr.msgKind == MsgError && e.scr.msg != "" && e.scr.msg != searchWrappedMsg) {
+			e.viCommandFailed()
+		}
+	}
+	onEscape := func() {
+		e.cancelIncSearch()
+		s.mode = ModeCommand
+		s.colon = nil
+		s.filterL1, s.filterL2 = 0, 0
+		e.vi.searchOp = 0 // cancel a deferred operator-search (d/pat aborted)
+	}
 	opts := colonEditOpts{
 		prompt:                true,
 		leaveOnEmptyBackspace: true,
-		onEnter: func(line string) {
-			prefix := s.cmdPrefix
-			s.mode = ModeCommand
-			s.colon = nil
-			bells := e.bells
-			e.runCmdline(prefix, line)
-			// A failed search fails the vi command (vi/v_search.c returns
-			// the error to the vi loop). A failed ex command is handled
-			// in runColon (nvi ex_cmd discards the mapped keys itself).
-			if (prefix == '/' || prefix == '?') && (e.bells != bells ||
-				e.scr.msgKind == MsgError && e.scr.msg != "" && e.scr.msg != searchWrappedMsg) {
-				e.viCommandFailed()
+		onEnter:               onEnter,
+		onEscape:              onEscape,
+		// <escape> runs the line, as historic vi did (nvi v_tcmd sets
+		// TXT_ESCAPE). On an empty line it sets TERM_ESC: the search
+		// prompts still run (the bare prompt repeats the last pattern, nvi
+		// v_exaddr), while v_ex and v_filter do nothing.
+		onEscapeLine: func(line string) {
+			if line == "" && s.cmdPrefix != '/' && s.cmdPrefix != '?' {
+				onEscape()
+				return
 			}
+			onEnter(line)
 		},
-		onEscape: func() {
-			s.mode = ModeCommand
-			s.colon = nil
-			s.filterL1, s.filterL2 = 0, 0
-			e.vi.searchOp = 0 // cancel a deferred operator-search (d/pat aborted)
-		},
+		filec: s.cmdPrefix == ':' || s.cmdPrefix == '!',
 	}
 	// The cedit trigger applies only to the ':' prompt (nvi passes TXT_CEDIT
 	// only in v_ex, never for the / ? search or ! filter prompts).
@@ -907,7 +927,13 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 			e.ceditOpen()
 		}
 	}
+	prev := string(s.colon)
 	e.colonEditKey(ev, opts)
+	if s.mode == ModeExColon {
+		e.incSearchStep(prev)
+	} else {
+		e.cancelIncSearch() // backspaced past the prompt
+	}
 }
 
 // runCmdline dispatches a completed command line by its prompt prefix.

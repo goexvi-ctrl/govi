@@ -5,7 +5,6 @@ import "fmt"
 type parser struct {
 	src      []rune
 	pos      int
-	magic    bool
 	extended bool // POSIX ERE (nvi :set extended / REG_EXTENDED)
 	alt      bool // BRE \| alternation (internal cscope only; not user BRE)
 	ngroups  int
@@ -164,22 +163,13 @@ func (p *parser) parsePiece(first, anchorOK bool) (node, error) {
 	return atom, nil
 }
 
-// starOp reports a kleene-star operator at the cursor.
-// Magic BRE/ERE: "*". Nomagic BRE/ERE: "\*" (nvi re_conv flips the sense of
-// .*[ before regcomp; govi folds that into Magic).
+// starOp reports a kleene-star operator at the cursor. (A nomagic pattern
+// has already been through reConv, so "*" is the operator in both modes.)
 func (p *parser) starOp() bool {
-	if p.magic {
-		return p.peek() == '*'
-	}
-	return p.peek() == '\\' && p.peekAt(1) == '*'
+	return p.peek() == '*'
 }
 
 func (p *parser) consumeStar() {
-	if p.magic {
-		p.next()
-		return
-	}
-	p.next()
 	p.next()
 }
 
@@ -269,7 +259,7 @@ func (p *parser) parseAtom(first, anchorOK bool) (node, error) {
 	r := p.peek()
 	switch {
 	case r == '\\':
-		return p.parseEscape(first)
+		return p.parseEscape()
 	case p.extended && r == '(':
 		return p.parseGroupERE()
 	case p.extended && r == ')':
@@ -293,29 +283,17 @@ func (p *parser) parseAtom(first, anchorOK bool) (node, error) {
 	case r == '*':
 		// Magic: unescaped * is special. As a free atom it is REG_BADRPT
 		// except as the first simple RE in BRE (historic ordinary *). ERE
-		// leading * is always BADRPT. Nomagic: * is always ordinary (the
-		// operator is \*; nvi re_conv flips the sense before regcomp).
-		if p.magic {
-			if p.extended || !first {
-				return nil, fmt.Errorf("repetition-operator operand invalid")
-			}
-			p.next()
-			return &litNode{r: '*'}, nil
+		// leading * is always BADRPT.
+		if p.extended || !first {
+			return nil, fmt.Errorf("repetition-operator operand invalid")
 		}
 		p.next()
 		return &litNode{r: '*'}, nil
 	case r == '.':
 		p.next()
-		if p.magic {
-			return anyNode{}, nil
-		}
-		return &litNode{r: '.'}, nil
+		return anyNode{}, nil
 	case r == '[':
-		if p.magic {
-			return p.parseClass()
-		}
-		p.next()
-		return &litNode{r: '['}, nil
+		return p.parseClass()
 	case r == '^':
 		p.next()
 		// BRE: anchor only as the very first character of the (sub)expression
@@ -388,12 +366,12 @@ func (p *parser) isEndAnchor() bool {
 // parseEscape parses a backslash escape.
 //
 // BRE: Spencer p_simp_re BACKSL switch -- groups, backrefs, \{ as BADRPT when
-// unattached, vi-layer \< \>, nomagic \. \[ \*.
+// unattached, vi-layer \< \>.
 //
 // ERE: Spencer p_ere_exp treats EVERY \X as ordinary X. The only exceptions
 // we keep are the vi search-layer \< \> word boundaries (nvi re_conv rewrites
 // those to [[:<:]] / [[:>:]] before regcomp, so they work under extended too).
-func (p *parser) parseEscape(first bool) (node, error) {
+func (p *parser) parseEscape() (node, error) {
 	p.next() // consume backslash
 	if p.eof() {
 		return nil, fmt.Errorf(`trailing backslash (\)`)
@@ -407,18 +385,6 @@ func (p *parser) parseEscape(first bool) (node, error) {
 			return wordStartNode{}, nil
 		case '>':
 			return wordEndNode{}, nil
-		}
-		// Nomagic flip (nvi re_conv): \. \[ \* regain special meaning.
-		if !p.magic {
-			switch e {
-			case '.':
-				return anyNode{}, nil
-			case '[':
-				return p.parseClass()
-			case '*':
-				// Leading \* is a repetition with no operand (ERE BADRPT).
-				return nil, fmt.Errorf("repetition-operator operand invalid")
-			}
 		}
 		// Spencer ERE: every other \X is ordinary X -- including digits
 		// (ERE has no backreferences; \1 is the character '1').
@@ -467,20 +433,6 @@ func (p *parser) parseEscape(first bool) (node, error) {
 			return nil, fmt.Errorf("invalid backreference number")
 		}
 		return &backrefNode{idx: idx}, nil
-	}
-	// In nomagic mode, \. \[ \* take on their special meaning.
-	if !p.magic {
-		switch e {
-		case '.':
-			return anyNode{}, nil
-		case '[':
-			return p.parseClass()
-		case '*':
-			if !first {
-				return nil, fmt.Errorf("repetition-operator operand invalid")
-			}
-			return &litNode{r: '*'}, nil
-		}
 	}
 	// Otherwise an escaped character is that literal character.
 	return &litNode{r: e}, nil

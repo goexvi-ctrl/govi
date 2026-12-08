@@ -147,6 +147,9 @@ type screen struct {
 
 	// search and substitute state
 	lastPattern    string
+	lastPatternERE string     // lastPattern when ^A compiled it as an ERE (nvi SEARCH_EXTEND)
+	isrch          *incSearch // a searchincr search in progress (searchincr.go)
+	isrchTarget    *Pos       // the match an entered incremental search ended on
 	lastSearchDir  searchDir
 	lastSubstRepl  string
 	lastSubstRE    string // the last substitute RE, used by & (nvi sp->subre)

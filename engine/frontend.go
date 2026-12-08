@@ -124,6 +124,10 @@ type View interface {
 	// (showmatch) and whether one is active; while active the frontend shows the
 	// cursor there instead of at the insertion point.
 	MatchHighlight() (Pos, bool)
+	// SearchIncrCursor reports that, while a / or ? line is typed with
+	// searchincr set, the cursor is on the text matched so far: the frontend
+	// shows it at Cursor() instead of at the end of the prompt line.
+	SearchIncrCursor() bool
 	// Split reports whether more than one screen is displayed. When true the
 	// frontend draws each screen's status line in reverse video as a divider.
 	Split() bool

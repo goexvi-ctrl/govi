@@ -210,3 +210,11 @@ func layoutModeline(max int, left, ruler, suffix string) string {
 	}
 	return strings.TrimRight(string(buf), " ")
 }
+
+// SearchIncrCursor reports that an incremental search (searchincr) has moved
+// the cursor to a match while its pattern is typed: the frontend shows the
+// cursor there, not on the prompt (nvi txt_isrch refreshes the screen with
+// the cursor on the match).
+func (v view) SearchIncrCursor() bool {
+	return v.s.mode == ModeExColon && v.s.isrch != nil && v.s.isrch.shown
+}

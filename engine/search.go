@@ -23,11 +23,20 @@ const (
 // compilePattern compiles p with the engine's current options. An empty pattern
 // reuses the last one.
 func (e *Engine) compilePattern(p string) (*regex.Regex, error) {
+	return e.compilePatternFlags(p, false)
+}
+
+// compilePatternFlags is compilePattern; ere compiles a new pattern as an
+// ERE whatever the extended option says (nvi SEARCH_EXTEND, used by ^A).
+// nvi keeps the compiled RE for reuse, so a saved pattern that ^A compiled
+// as an ERE is an ERE again when an empty pattern, n or N reuses it.
+func (e *Engine) compilePatternFlags(p string, ere bool) (*regex.Regex, error) {
 	if p == "" {
 		if e.scr.lastPattern == "" {
 			return nil, fmt.Errorf("No previous search pattern")
 		}
 		p = e.scr.lastPattern
+		ere = p == e.scr.lastPatternERE
 	}
 	// nvi re_conv: a ~ in a pattern stands for the last substitute replacement
 	// text, spliced in verbatim before compiling. The expanded pattern is what
@@ -35,11 +44,15 @@ func (e *Engine) compilePattern(p string) (*regex.Regex, error) {
 	// converted RE the same way). iclower is decided on the pattern as passed
 	// in, before the expansion, like nvi.
 	exp := expandPatternTilde(p, e.scr.lastSubstRepl, e.scr.opts.Bool("magic"))
-	re, err := e.compileRE(exp, p)
+	re, err := e.compileRE(exp, p, ere)
 	if err != nil {
 		return nil, err
 	}
 	e.scr.lastPattern = exp
+	e.scr.lastPatternERE = ""
+	if ere {
+		e.scr.lastPatternERE = exp
+	}
 	return re, nil
 }
 
@@ -47,12 +60,12 @@ func (e *Engine) compilePattern(p string) (*regex.Regex, error) {
 // substitute RE) without saving it again or expanding ~ a second time (nvi
 // re_compile with no ptrnp: no re_conv).
 func (e *Engine) compileSaved(p string) (*regex.Regex, error) {
-	return e.compileRE(p, p)
+	return e.compileRE(p, p, p == e.scr.lastPattern && p == e.scr.lastPatternERE)
 }
 
 // compileRE compiles p with the engine's current options; icp is the text
-// the iclower option looks at for upper-case letters.
-func (e *Engine) compileRE(p, icp string) (*regex.Regex, error) {
+// the iclower option looks at for upper-case letters. ere forces an ERE.
+func (e *Engine) compileRE(p, icp string, ere bool) (*regex.Regex, error) {
 	magic := e.scr.opts.Bool("magic")
 	// iclower (nvi re_compile): the search is case-insensitive as long as no
 	// upper-case letter appears in the pattern.
@@ -66,7 +79,7 @@ func (e *Engine) compileRE(p, icp string) (*regex.Regex, error) {
 	re, err := regex.Compile(p, regex.Options{
 		Magic:      magic,
 		IgnoreCase: ic,
-		Extended:   e.scr.opts.Bool("extended"),
+		Extended:   ere || e.scr.opts.Bool("extended"),
 		Interrupt:  e.Interrupted,
 	})
 	if err != nil {
@@ -243,7 +256,12 @@ func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (Pos, error) {
 // startSearch runs a / or ? search for pattern and moves the cursor to the
 // match. dir is the search direction.
 func (e *Engine) startSearch(pattern string, dir searchDir) error {
-	re, err := e.compilePattern(pattern)
+	return e.startSearchFlags(pattern, dir, false)
+}
+
+// startSearchFlags is startSearch; ere compiles the pattern as an ERE.
+func (e *Engine) startSearchFlags(pattern string, dir searchDir, ere bool) error {
+	re, err := e.compilePatternFlags(pattern, ere)
 	if err != nil {
 		return err
 	}
@@ -261,36 +279,70 @@ func (e *Engine) startSearch(pattern string, dir searchDir) error {
 	return nil
 }
 
-// runSearchLine handles a completed / or ? command line: it resolves the search
-// (with any trailing line offset and ; chaining, nvi vi/v_search.c), then either
-// applies a pending operator (d/pat, y/pat) or moves the cursor. line is the text
-// after the leading prompt delimiter.
+// runSearchLine handles a completed / or ? command line. As in nvi
+// (vi/v_search.c v_exaddr) the line is an ex address list: the search, any
+// line offset, ';' and further addresses, and, for a plain (non-motion)
+// search, an optional trailing z command. It then either applies a pending
+// operator (d/pat, y/pat) or moves the cursor. line is the text after the
+// leading prompt delimiter.
 func (e *Engine) runSearchLine(line string, dir searchDir) error {
 	m := e.vi
 	op := m.searchOp
 	m.searchOp = 0
-	target, linewise, err := e.searchLine(line, dir)
+	var target Pos
+	var delta bool
+	var rest string
+	var err error
+	if t := e.scr.isrchTarget; t != nil {
+		// An incremental search already found it (nvi TERM_SEARCH).
+		e.scr.isrchTarget = nil
+		target = *t
+	} else {
+		target, delta, rest, err = e.searchLine(line, dir)
+		if err == nil {
+			err = e.searchAddrExists(target.Line)
+		}
+	}
 	if err != nil {
+		// A wrap notice from a search that succeeded stays in front of the
+		// address error ("Search wrapped; ..."), as nvi's message queue shows.
+		if e.scr.msg == searchWrappedMsg {
+			e.scr.msg, e.scr.msgKind = "", MsgNone
+			err = fmt.Errorf("%s; %s", searchWrappedMsg, err.Error())
+		}
 		return err
 	}
 	if op == 0 {
+		// Anything left must be a z command (nvi v_exaddr).
+		zKeys, err := searchZCommand(rest, target.Line)
+		if err != nil {
+			return err
+		}
 		prev := e.scr.cursor
 		e.scr.cursor = target
+		// A line offset makes the search a first-nonblank motion; a z
+		// command sets the column itself (nvi: VM_RCM_SETFNB when E_DELTA).
+		if delta && zKeys == "" {
+			e.scr.cursor.Col = e.scr.nviNonblank(target.Line)
+		}
 		e.scr.clampCursor()
 		// / and ? are V_ABS_C: set the previous context if the line or column moved.
 		e.setPrevContext(prev, e.scr.cursor, absCol)
+		// nvi pushes the z command (with the line number as its count) as
+		// unmapped input that runs after the search.
+		for _, r := range zKeys {
+			m.key(e, KeyEvent{Rune: r})
+		}
 		return nil
 	}
+	// A motion search ignores anything after its addresses, z included
+	// (nvi v_exaddr returns through v_correct before checking for z).
 	// A motion search that wrapped around to exactly its starting position
 	// fails (nvi v_correct: "Search wrapped to original position"). With a
-	// line offset nvi compares the offset line at the match's column, not
-	// the first nonblank the cursor would go to, so d/re/+0 with the match
-	// later on the cursor's line deletes the line (D268).
-	stop := target
-	if linewise {
-		stop = m.searchStop
-	}
-	if stop == m.searchStart {
+	// line offset target is still at the match's column, as nvi's m_stop
+	// is, not at the first nonblank the cursor would go to, so d/re/+0
+	// with the match later on the cursor's line deletes the line (D268).
+	if target == m.searchStart {
 		e.searchWrapOriginErr()
 		m.changed = false
 		m.count, m.haveCount = 0, false
@@ -298,13 +350,16 @@ func (e *Engine) runSearchLine(line string, dir searchDir) error {
 	}
 	// Apply the deferred operator over [searchStart, target]. A search with no
 	// offset is an exclusive characterwise motion; a line offset makes it
-	// linewise (nvi).
+	// linewise (nvi v_correct: VM_LMODE when isdelta).
 	e.scr.cursor = m.searchStart
+	if delta {
+		target.Col = 0
+	}
 	// A search target in column 0 of a later line promotes the exclusive span to
 	// linewise when the operator started at/before the first non-blank (POSIX vi
 	// exclusive-linewise rule), so d/pat deletes whole lines rather than leaving
 	// an empty first line.
-	mot := motion{to: target, linewise: linewise, promote: true, cutReq: true}
+	mot := motion{to: target, linewise: delta, promote: true, cutReq: true}
 	m.operate(e, op, m.searchOpReg, mot)
 	// The operator finishes here, after its command keys were taken, so
 	// finish the command now: that sets dot to the recorded keys (d/, y?),
@@ -316,91 +371,263 @@ func (e *Engine) runSearchLine(line string, dir searchDir) error {
 	return nil
 }
 
-// searchLine parses one or more ;-chained search steps with optional +/- line
-// offsets and returns the final target position. linewise is true when the last
-// step carried a line offset (nvi makes an offset search linewise for operators).
-func (e *Engine) searchLine(line string, dir searchDir) (Pos, bool, error) {
-	s := e.scr
-	rs := []rune(line)
+// searchAddrExists checks the line a vi search resolved to (nvi v_exaddr:
+// db_exist, else ex_badaddr with A_ZERO or A_EOF).
+func (e *Engine) searchAddrExists(lno int64) error {
+	n := e.scr.store.Lines()
+	switch {
+	case lno >= 1 && lno <= n:
+		return nil
+	case lno == 0:
+		return fmt.Errorf("The search command doesn't permit an address of 0")
+	case n == 0:
+		return fmt.Errorf("Illegal address: the file is empty")
+	}
+	return fmt.Errorf("Illegal address: only %d lines in the file", n)
+}
+
+// searchZCommand checks what follows a vi search's addresses: nothing, or a
+// z command ("z", then digits, then at most one of - . + ^). It returns the
+// keys nvi pushes for it: the line number as the count, the command, and a
+// default "+" type. Anything else is an error (nvi v_exaddr err1).
+func searchZCommand(rest string, lno int64) (string, error) {
+	if rest == "" {
+		return "", nil
+	}
+	bad := fmt.Errorf("Characters after search string, line offset and/or z command")
+	if rest[0] != 'z' {
+		return "", bad
+	}
+	t := strings.TrimLeft(rest[1:], "0123456789")
+	typed := false
+	if t != "" && strings.ContainsRune("-.+^", rune(t[0])) {
+		t, typed = t[1:], true
+	}
+	if t != "" {
+		return "", bad
+	}
+	keys := fmt.Sprintf("%d%s", lno, rest)
+	if !typed {
+		keys += "+"
+	}
+	return keys, nil
+}
+
+// searchLine resolves a vi / or ? command line the way nvi does: as an ex
+// address list parsed with E_VISEARCH (ex/ex.c ex_range and ex_line). The
+// first address is the search itself; blanks, ';' separators, line offsets
+// and further addresses may follow. Parsing stops at the first character
+// that is none of these (',' and '%' included), and that text is returned as
+// rest. pos is the last address (nvi m_stop: the line, with the column of the
+// match or mark it came from), and delta reports a line offset on it (nvi
+// E_DELTA). A ';' makes the last address the starting point of what follows;
+// unlike nvi, the cursor itself does not move when a later part fails (nvi
+// moves it, against its own comment in v_exaddr: see D186).
+func (e *Engine) searchLine(line string, dir searchDir) (pos Pos, delta bool, rest string, err error) {
+	delim := '/'
+	if dir == searchBack {
+		delim = '?'
+	}
+	rs := append([]rune{delim}, []rune(line)...)
 	i := 0
-	from := s.cursor
-	linewise := false
-	for {
-		delim := '/'
-		if dir == searchBack {
-			delim = '?'
-		}
-		// Read the pattern up to an unescaped delimiter.
-		var pat strings.Builder
-		for i < len(rs) {
-			r := rs[i]
-			if r == '\\' && i+1 < len(rs) {
-				pat.WriteRune(r)
-				pat.WriteRune(rs[i+1])
-				i += 2
-				continue
+	cur := e.scr.cursor // nvi sp->lno, sp->cno as the parse goes
+	found, have := false, false
+	for i < len(rs) {
+		switch rs[i] {
+		case ' ', '\t':
+			i++
+			continue
+		case ';':
+			if !found {
+				pos, have = cur, true // a missing address is the current one
 			}
-			if r == delim {
+			cur = pos
+			found = false
+			i++
+			continue
+		case ',', '%':
+			// Vi ex address searches permit neither (nvi ex_range).
+		default:
+			p, d, n, isAddr, err := e.searchLineAddr(rs, i, cur)
+			if err != nil {
+				return Pos{}, false, "", err
+			}
+			if !isAddr {
 				break
 			}
-			pat.WriteRune(r)
-			i++
-		}
-		if i < len(rs) && rs[i] == delim {
-			i++ // consume closing delimiter
-		}
-		re, err := e.compilePattern(pat.String())
-		if err != nil {
-			return Pos{}, false, err
-		}
-		s.lastSearchDir = dir
-		pos, wrapped, ok := e.searchFrom(re, from, dir)
-		if !ok {
-			return Pos{}, false, e.searchFailErr(dir)
-		}
-		e.noteSearchWrap(wrapped)
-		cur := pos
-		linewise = false
-		// Optional line offset: +N, -N, + or - (default 1).
-		if i < len(rs) && (rs[i] == '+' || rs[i] == '-') {
-			sign := rs[i]
-			i++
-			n := int64(0)
-			hadNum := false
-			for i < len(rs) && rs[i] >= '0' && rs[i] <= '9' {
-				n = n*10 + int64(rs[i]-'0')
-				i++
-				hadNum = true
+			if found {
+				return Pos{}, false, "", fmt.Errorf("Illegal address combination")
 			}
-			if !hadNum {
-				n = 1
-			}
-			if sign == '-' {
-				n = -n
-			}
-			cur = Pos{Line: clampLine(s, pos.Line+n), Col: 0}
-			cur.Col = s.nviNonblank(cur.Line)
-			linewise = true
-		}
-		// A ; chain re-searches from the current match; the char after ; may
-		// change direction.
-		if i < len(rs) && rs[i] == ';' {
-			i++
-			if i < len(rs) && (rs[i] == '/' || rs[i] == '?') {
-				if rs[i] == '?' {
-					dir = searchBack
-				} else {
-					dir = searchFwd
-				}
-				i++
-			}
-			from = cur
+			pos, delta, have, found, i = p, d, true, true, n
 			continue
 		}
-		// nvi's m_stop for a motion: the offset line, the match's column.
-		e.vi.searchStop = Pos{Line: cur.Line, Col: pos.Col}
-		return cur, linewise, nil
+		break
 	}
+	if !have {
+		pos = cur
+	}
+	return pos, delta, string(rs[i:]), nil
+}
+
+// searchLineAddr parses one address of a vi search line at rs[i] (nvi
+// ex/ex.c ex_line): a /pat/ or ?pat? search from cur, a line number, $, a
+// mark, or ., then any offset. It returns the address, whether it carried an
+// offset, the index after it, and whether there was an address at all.
+func (e *Engine) searchLineAddr(rs []rune, i int, cur Pos) (pos Pos, delta bool, next int, isAddr bool, err error) {
+	s := e.scr
+	isDigit := func(j int) bool { return j < len(rs) && rs[j] >= '0' && rs[j] <= '9' }
+	number := func() (int64, error) {
+		var n int64
+		for isDigit(i) {
+			if n > (1<<62)/10 {
+				return 0, fmt.Errorf("Address value overflow")
+			}
+			n = n*10 + int64(rs[i]-'0')
+			i++
+		}
+		return n, nil
+	}
+	switch r := rs[i]; {
+	case r == '$':
+		pos, isAddr = Pos{Line: s.store.Lines()}, true
+		i++
+	case isDigit(i):
+		n, err := number()
+		if err != nil {
+			return Pos{}, false, 0, false, err
+		}
+		pos, isAddr = Pos{Line: n}, true
+	case r == '\'':
+		if i+1 >= len(rs) {
+			return Pos{}, false, 0, false, fmt.Errorf("No mark name supplied")
+		}
+		name := rs[i+1]
+		mk, ok := s.marks.Get(name)
+		if !ok {
+			if s.marks.Deleted(name) {
+				return Pos{}, false, 0, false, fmt.Errorf("Mark %s: the line was deleted", keyDisplay(name))
+			}
+			return Pos{}, false, 0, false, fmt.Errorf("Mark %s: not set", keyDisplay(name))
+		}
+		pos, isAddr = Pos{Line: mk.Line, Col: mk.Col}, true
+		i += 2
+	case r == '\\', r == '/', r == '?':
+		if r == '\\' {
+			if i+1 >= len(rs) || rs[i+1] != '/' && rs[i+1] != '?' {
+				return Pos{}, false, 0, false, fmt.Errorf(`\ not followed by / or ?`)
+			}
+			i++
+		}
+		p, n, err := e.searchLineSearch(rs, i, cur)
+		if err != nil {
+			return Pos{}, false, 0, false, err
+		}
+		pos, isAddr, i = p, true, n
+	case r == '.':
+		pos, isAddr = cur, true
+		// .N is .+N (nvi rewrites the '.' to a '+').
+		if !isDigit(i + 1) {
+			i++
+		} else {
+			rs[i] = '+'
+		}
+	}
+	for i < len(rs) && (rs[i] == ' ' || rs[i] == '\t') {
+		i++
+	}
+	// An offset: any run of + - ^ and numbers, blank separated, all added
+	// up ("/pat/2 2" is "/pat/+4", "++" is "+2", "^" is "-").
+	isSign := func(j int) bool { return j < len(rs) && (rs[j] == '+' || rs[j] == '-' || rs[j] == '^') }
+	if isDigit(i) || isSign(i) {
+		if !isAddr {
+			pos, isAddr = cur, true
+		}
+		delta = true
+		var total int64
+		for {
+			for i < len(rs) && (rs[i] == ' ' || rs[i] == '\t') {
+				i++
+			}
+			if !isDigit(i) && !isSign(i) {
+				break
+			}
+			if !isDigit(i) && !isDigit(i+1) {
+				if rs[i] == '+' {
+					total++
+				} else {
+					total--
+				}
+				i++
+				continue
+			}
+			neg := false
+			switch rs[i] {
+			case '-', '^':
+				neg = true
+				i++
+			case '+':
+				i++
+			}
+			n, err := number()
+			if err != nil {
+				return Pos{}, false, 0, false, err
+			}
+			if neg {
+				n = -n
+			}
+			total += n
+		}
+		if total < 0 && -total > pos.Line {
+			return Pos{}, false, 0, false, fmt.Errorf("Reference to a line number less than 0")
+		}
+		pos.Line += total
+	}
+	return pos, delta, i, isAddr, nil
+}
+
+// searchLineSearch runs the search whose delimiter is at rs[i], starting from
+// from, and returns the match and the index after the pattern (nvi
+// search_init with SEARCH_PARSE, then f_search / b_search). The closing
+// delimiter is optional; \ before the delimiter makes it literal; an empty
+// pattern ("/" or "//") repeats the last one.
+func (e *Engine) searchLineSearch(rs []rune, i int, from Pos) (Pos, int, error) {
+	s := e.scr
+	delim := rs[i]
+	dir := searchFwd
+	if delim == '?' {
+		dir = searchBack
+	}
+	i++
+	var pat strings.Builder
+	if i < len(rs) && rs[i] == delim {
+		i++ // "//": the last pattern
+	} else {
+		for i < len(rs) && rs[i] != delim {
+			if rs[i] == '\\' && i+1 < len(rs) && rs[i+1] == delim {
+				i++
+			}
+			pat.WriteRune(rs[i])
+			i++
+		}
+		if i < len(rs) {
+			i++ // the closing delimiter
+		}
+	}
+	re, err := e.compilePattern(pat.String())
+	if err != nil {
+		return Pos{}, 0, err
+	}
+	s.lastSearchDir = dir
+	if n := s.store.Lines(); n > 0 && (from.Line < 1 || from.Line > n) {
+		// A ';' after an address off the end of the file.
+		return Pos{}, 0, e.searchAddrExists(from.Line)
+	}
+	pos, wrapped, ok := e.searchFrom(re, from, dir)
+	if !ok {
+		return Pos{}, 0, e.searchFailErr(dir)
+	}
+	e.noteSearchWrap(wrapped)
+	return pos, i, nil
 }
 
 // fileInfo implements ^G: show the file status (same text as :f).
@@ -437,76 +664,68 @@ func (s *screen) wordAt(lno int64, col int) string {
 	return string(line[start:end])
 }
 
-// curKeyword returns the ^A search keyword starting at column col, matching
-// nvi's v_curword: skip leading blanks only, then take the char under the
-// cursor plus the following run of word runes. The bool reports whether the
-// keyword's first char is a word rune. ok is false past end-of-line.
-func (s *screen) curKeyword(lno int64, col int) (kw string, firstWord, ok bool) {
-	line := s.lineView(lno)
-	for col < len(line) && (line[col] == ' ' || line[col] == '\t') {
-		col++
+// curWordPattern returns the ^A search pattern for the keyword at the
+// cursor and the column the keyword starts at (nvi vi/vi.c v_curword).
+// Leading blanks are skipped: the keyword is its first character, whatever
+// it is, and the word characters after it. The pattern is an ERE
+// (SEARCH_EXTEND): a keyword starting with a word character gets \<, else a
+// special first character is escaped; one ending with a word character gets
+// \>, else ([^[:alnum:]_]|$), so a repeated ^A on a lone non-word character
+// finds the same keyword. ok is false when there is no keyword.
+func (s *screen) curWordPattern() (pattern string, col int, ok bool) {
+	line := s.lineView(s.cursor.Line)
+	beg := s.cursor.Col
+	for beg < len(line) && unicode.IsSpace(line[beg]) {
+		beg++
 	}
-	if col >= len(line) {
-		return "", false, false
+	if beg >= len(line) {
+		return "", 0, false
 	}
-	start := col
-	firstWord = isWordRune(line[col])
-	end := col + 1
+	end := beg + 1
 	for end < len(line) && isWordRune(line[end]) {
 		end++
 	}
-	return string(line[start:end]), firstWord, true
-}
-
-// curWordPattern returns the ^A search pattern for the keyword at the
-// cursor (see searchCurrentWord) and the column the keyword starts at, past
-// any blanks under the cursor (nvi vi/v_util.c v_curword).
-func (s *screen) curWordPattern() (pattern string, col int, err error) {
-	kw, firstWord, ok := s.curKeyword(s.cursor.Line, s.cursor.Col)
-	if !ok {
-		return "", 0, fmt.Errorf("Cursor not in a word")
+	kw := line[beg:end]
+	var b strings.Builder
+	if isWordRune(kw[0]) {
+		b.WriteString(`\<`)
+	} else if strings.ContainsRune(`.[\()*+?{|^$~`, kw[0]) {
+		b.WriteByte('\\')
 	}
-	if firstWord {
-		pattern = `\<` + regexEscape(kw) + `\>`
+	b.WriteString(string(kw))
+	if isWordRune(kw[len(kw)-1]) {
+		b.WriteString(`\>`)
 	} else {
-		pattern = regexEscape(kw) + `\([^[:alnum:]_]\|$\)`
+		b.WriteString(`([^[:alnum:]_]|$)`)
 	}
-	line := s.lineView(s.cursor.Line)
-	col = s.cursor.Col
-	for col < len(line) && (line[col] == ' ' || line[col] == '\t') {
-		col++
-	}
-	return pattern, col, nil
+	return b.String(), beg, true
 }
 
-// searchCurrentWord implements ^A: search for the keyword under the cursor.
-// A keyword starting on a word rune is matched as a whole word (\<...\>); one
-// starting on a non-word rune is matched literally followed by a non-keyword
-// (or end-of-line) delimiter, which makes repeated ^A idempotent. opposite
-// searches backward.
-func (e *Engine) searchCurrentWord(opposite bool) error {
-	pattern, _, err := e.scr.curWordPattern()
-	if err != nil {
-		return err
+// curWordErr is the failure of ^A off a keyword (nvi M_BERR): in vi only
+// the bell, unless verbose is set.
+func (e *Engine) curWordErr() error {
+	if e.scr.opts.Bool("verbose") {
+		return fmt.Errorf("Cursor not in a word")
 	}
+	e.fe.Bell()
+	return nil
+}
+
+// searchCurrentWord implements ^A: search for the keyword at the cursor
+// (nvi vi/v_search.c v_searchw), moving the cursor to the keyword first.
+// opposite searches backward.
+func (e *Engine) searchCurrentWord(opposite bool) error {
+	s := e.scr
+	pattern, col, ok := s.curWordPattern()
+	if !ok {
+		return e.curWordErr()
+	}
+	s.cursor.Col = col
 	dir := searchFwd
 	if opposite {
 		dir = searchBack
 	}
-	return e.startSearch(pattern, dir)
-}
-
-// regexEscape backslash-escapes the BRE metacharacters in a literal word.
-func regexEscape(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch r {
-		case '.', '*', '[', ']', '^', '$', '\\':
-			b.WriteByte('\\')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
+	return e.startSearchFlags(pattern, dir, true)
 }
 
 // repeatSearchTarget computes the position of the count-th n (same direction)

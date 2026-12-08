@@ -38,10 +38,6 @@ type vimode struct {
 	searchOpReg   rune
 	searchOpCount int
 	searchStart   Pos
-	// searchStop is where nvi's motion search ends for its "wrapped to
-	// the original position" check: the target line at the match's column
-	// (set by searchLine).
-	searchStop Pos
 
 	// z command: [line]z[window][type] (nvi v_z.c).
 	zLine      int64 // count1 line (0 = current line)
@@ -691,13 +687,15 @@ func (m *vimode) searchWordMotion(e *Engine) {
 	s := e.scr
 	op, reg := m.op, m.opReg
 	m.op, m.opCount, m.opReg = 0, 0, 0
-	pattern, col, err := s.curWordPattern()
-	if err != nil {
-		s.msg, s.msgKind = err.Error(), MsgError
+	pattern, col, ok := s.curWordPattern()
+	if !ok {
+		if err := e.curWordErr(); err != nil {
+			s.msg, s.msgKind = err.Error(), MsgError
+		}
 		return
 	}
 	s.cursor.Col = col
-	re, err := e.compilePattern(pattern)
+	re, err := e.compilePatternFlags(pattern, true)
 	if err != nil {
 		s.msg, s.msgKind = err.Error(), MsgError
 		return

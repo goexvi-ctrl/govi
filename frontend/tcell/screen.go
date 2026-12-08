@@ -734,7 +734,7 @@ func (f *Frontend) drawStatus(sv engine.ScreenView, coff, row, cols int, split b
 }
 
 func (f *Frontend) placeCursor(sv engine.ScreenView, coff, roff, statusRow, gutter, cols, mapRows int) {
-	if sv.Mode() == engine.ModeExColon {
+	if sv.Mode() == engine.ModeExColon && !sv.SearchIncrCursor() {
 		msg, _ := sv.Message()
 		f.scr.ShowCursor(coff+engine.DisplayStringColumns(msg, 8), statusRow) // end of the colon line
 		return
