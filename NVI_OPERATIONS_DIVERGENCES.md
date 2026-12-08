@@ -92,7 +92,7 @@ Entries refer to these names.
 
 Crashes, hangs, data loss, and unsafe writes. Each item links to its full entry.
 
-All of these were fixed on 2026-12-07; the entries' "Fixed" bullets say what still
+All of these except D279 (found later) were fixed on 2026-12-07; the entries' "Fixed" bullets say what still
 differs. D065 is partial (H and L are unchanged, as decided). D126's final message,
 which differed because of [D100](#D100), matches since the D100 fix the same day.
 
@@ -125,6 +125,7 @@ which differed because of [D100](#D100), matches since the D100 fix the same day
 - [D234](#D234): `:9w`, `:5,9w`, `:9wq` with an address past the end **empty the file**;
   `:3x`, `:3wq`, `:3q` quit. nvi errors with "Illegal address".
 - [D265](#D265): Tab after an address on the colon line (`:$r f<Tab>`) **panics govi**. Fixed.
+- [D279](#D279): a register that runs itself (`"ayy@a` on a line `@a`) **crashes govi** with a Go stack overflow, losing unsaved work. Found after the fix pass; open, needs a decision.
 - [D243](#D243): `:w` **rewrites invalid UTF-8 bytes** (e.g. a Latin-1 file) as U+FFFD,
   even with no edit. nvi writes the bytes back unchanged.
 
@@ -144,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 278 (D001-D278). D258-D278 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 281 (D001-D281). D258-D281 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -225,9 +226,9 @@ Notes on the reading:
 34. [FIXED] [D005](#D005) -- Cursor after a linewise yank or delete (yy, Y, yj, yk, y'a, dj, d+, dG) -- nvi leaves the column alone, govi jumps to column 0 or the first nonblank; `yy` is used constantly and the next `i` / `x` / `w` lands elsewhere; also D068's `y'a` case (may be fixed: only the failing-`yk`-on-line-1 sub-case, by D065)
 35. [FIXED] [D006](#D006) -- D and C leave the sticky column at end-of-line -- after `D`, `j` / `k` go to the end of the next line as if `$` had been typed, so `Dj.` deletes one character instead of the tail; daily
 36. [FIXED] [D009](#D009) -- Cursor after u of an A append, and of S -- nvi returns to the end of the restored line, govi to column 0; `A...<Esc>u` is daily
-37. [D041](#D041) -- ^^ does not return to the alternate file's cursor line -- switching back lands on line 1; for anyone working in two files this is every switch
+37. [FIXED] [D041](#D041) -- ^^ does not return to the alternate file's cursor line -- switching back lands on line 1; for anyone working in two files this is every switch
 38. [FIXED] [D031](#D031) -- Marks are not moved back by an undo -- after `dd` above a mark and `u`, `'a` is one line off, and so is every range that uses it; marks plus undo is ordinary use
-39. [D025](#D025) -- Cursor column after J -- off by one when no blank is inserted, after ".", or with an empty line; J is daily. Sub-case: `["","cd"]` is a possible nvi bug (keep govi's column 0)
+39. [FIXED] [D025](#D025) -- Cursor column after J -- off by one when no blank is inserted, after ".", or with an empty line; J is daily. Sub-case: `["","cd"]` is a possible nvi bug (keep govi's column 0)
 40. [FIXED] [D034](#D034) -- Cursor column after ^E / ^Y push the cursor line, and after z<CR> z. z- -- nvi goes to column 0 or the first nonblank, govi keeps the column; all common keys
 41. [FIXED] [D082](#D082) -- `:ya A` / `:d A` replace the buffer instead of appending; a count after the buffer name is ignored -- `:g/pat/ya A` (collect the matching lines) keeps only the last one, and after `:ya A` vi's `"ap` finds buffer a empty; well-known idiom
 42. [FIXED] [D019](#D019) -- A count before the register prefix (`3"a3yy`) -- the yank is lost (p: "The default buffer is empty"); both orders are normal vi
@@ -238,13 +239,13 @@ Notes on the reading:
 47. [FIXED] [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % ` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
 48. [FIXED] [D016](#D016) -- "A append of two characterwise yanks or deletes -- nvi makes the appended text a new line, govi concatenates; `"ap` gives other text
 49. [FIXED] [D008](#D008) -- Cursor column after dM and after a redo of dd -- on the tab or column 0 instead of the first nonblank
-50. [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
+50. [FIXED (message)] [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
 51. [FIXED] [D076](#D076) -- `:N` / `:.` to the current line moves to the first nonblank -- nvi does not move the cursor
 52. [FIXED] [D066](#D066) -- `+ - _ G`, `d_` and `D` on a whitespace-only line -- nvi lands on the last blank, govi on column 0
-53. [D021](#D021) -- r with a count larger than the rest of the line -- nvi fails before reading the character, so the next key runs as a command; govi swallows it, and after `3r<Esc>` the count leaks into the next command
+53. [FIXED] [D021](#D021) -- r with a count larger than the rest of the line -- nvi fails before reading the character, so the next key runs as a command; govi swallows it, and after `3r<Esc>` the count leaks into the next command
 54. [FIXED] [D020](#D020) -- A failed counted put leaves its count pending -- `3p<CR>` with an empty buffer moves 3 lines instead of 1
-55. [D039](#D039) -- @buffer: the newline of a linewise buffer acts as + (nvi: ^J); a self-referencing register -- the cursor column after `@a` differs
-56. [D187](#D187) -- `3dn`: a count on the operator before n / N -- leftover of the [FIXED: counted / ? n N] entry; govi still takes the Nth match (not fixed today, per its Fixed bullet); rare
+55. [FIXED (newline)] [D039](#D039) -- @buffer: the newline of a linewise buffer acts as + (nvi: ^J); a self-referencing register -- the cursor column after `@a` differs
+56. [FIXED] [D187](#D187) -- `3dn`: a count on the operator before n / N -- leftover of the [FIXED: counted / ? n N] entry; govi still takes the Nth match (not fixed today, per its Fixed bullet); rare
 
 ### Level 4 -- less common commands and options, ex mode, startup flags, maps and abbreviations
 
@@ -403,7 +404,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D259](#D259) -- a filter does not save the replaced lines into the default buffer -- `yy:%!cmd` then `p` puts the wrong text
 - [FIXED] level 4: [D258](#D258) -- `:w other` does not clear the modified flag, so `:n` / `:q` refuse where nvi allows them -- decided: follow nvi
 - level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
-- level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
+- [FIXED] level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
 - level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
 - level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
 - level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
@@ -421,6 +422,9 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
 - level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
 - level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
+- level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Needs a decision on what govi does instead
+- level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
+- level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -454,7 +458,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D278, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D281, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -926,7 +930,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D021"></a>
 
-### D021 -- r with a count larger than the rest of the line
+### D021 -- r with a count larger than the rest of the line [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]r`
 - Fixture: `ab` ; `text6` ; `F`
@@ -935,6 +939,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: consumes the key as r's argument and changes nothing. `"3r<Esc>x"` -> `"ha beta gamma"` (the count 3 leaks into `x`).
 - Reproduced: 3/3
 - Notes: an exact-fit count (`"7rx"`) matches. With real typing, a typeahead flush may hide the extra key, but the failed command matches either way. The count leak after `<Esc>` does not depend on that.
+- Fixed (2026-12-07): r fails before reading the character when the line is empty or the count runs past its end (vi/v_replace.c), so the next key runs as a command; <Esc> in place of the character of r / f / t / m ... cancels the count, buffer and operator too, so `3r<Esc>x` deletes one character. Not copied: see [D281](#D281). Test: engine/rcount_test.go TestReplaceCountPastEnd.
 - Found by: normedit "r with count larger than the rest of the line"; normmisc "r with a count larger than the rest of the line"; insmap "r with a count larger than the line"
 
 <a id="D022"></a>
@@ -978,7 +983,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D025"></a>
 
-### D025 -- J: cursor position afterwards
+### D025 -- J: cursor position afterwards [FIXED]
 - Kind: behavioral
 - Operation(s): `J` `[count]J`
 - Fixture: `["a",""]` ; `["a.","b"]` ; `["","cd"]` ; `["a","  "]` ; a 13-line fixture
@@ -989,6 +994,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: the joined text matches in every case, including `.` doubling, `)`, counts, and trailing blanks. Only the cursor column differs: when the join inserts no space, after a `.`, or when joining with an empty line.
 - nvi-bug review (nb1): **possibly nvi bug (only this sub-case)**, confidence low-medium. Only the `["","cd"]` sub-case looks like an nvi slip: an empty first line leaves ex_join's `first` flag set, so the cursor lands on the last char instead of col 0, which the doc and the source comment call for. Other sub-cases follow vi.ref's J column rule; match nvi. Recommendation: govi keeps (0,0) for `["","cd"]`. The other D025 sub-cases should match nvi.
 - Correction from the re-check of earlier documents (section 12): Notes say the joined text matches "including `)`". It does not when the `)` is indented ([D227](#D227)).
+- Fixed (2026-12-07): J puts the cursor on the first blank of the separator (the first of two after `.` `?` `!`), as `:j` already did (ex_join: cno = len - (1 + extra)). The no-blank and empty-line cases already matched since the D227 fix. Kept: `["","cd"] J` (and `["","","cd"] 3J`) stays at column 0, where nvi goes to the last character (possible nvi bug). Tests: engine/joincursor_test.go TestJoinCursorColumn; the reference in join_equiv_test.go is updated.
 - Found by: normedit "J -- cursor position afterwards"
 
 <a id="D026"></a>
@@ -1177,7 +1183,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D039"></a>
 
-### D039 -- @buffer: a linewise buffer's trailing newline, and a self-referencing register
+### D039 -- @buffer: a linewise buffer's trailing newline, and a self-referencing register [FIXED (newline)]
 - Kind: behavioral
 - Operation(s): `@a`
 - Fixture: `["ll","  abcdef","abcdef","abcdef"]` ; `["l","abcdef",...]` ; an insert buffer `["ihello","world<Esc>"]` ; `a.txt` with line `"@a"`
@@ -1185,6 +1191,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the trailing newline acts as `^J`/`j` (keeps the column): cursor (2,2). The insert-buffer case ends at (2,4). A self-referencing `"ayy@a"` shows "DIR/a.txt: unmodified: line 1". The `i@a...` case ends with `"alpha beta"`.
 - govi: the newline acts as `<CR>`/`+` (first column): (2,0), (2,0). The self-reference prints nothing, and the `i@a...` case ends with `"@aalpha beta"`.
 - Reproduced: 3/3
+- Fixed (2026-12-07), the newline: @ replays a buffer's newlines as ^J (in command mode: j, keeping the column), as v_at pushes '\n'; insert mode and the colon line still end the line there. Test: engine/atnewline_test.go TestExecBufferNewlineIsCtrlJ. The self-referencing register is open as [D279](#D279): govi crashes on it.
 - Found by: normmisc "@buffer -- trailing newline of a line-wise buffer acts as + not ^J" and its cosmetic list (self-referencing register)
 
 <a id="D040"></a>
@@ -1202,7 +1209,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D041"></a>
 
-### D041 -- ^^ does not restore the cursor line of the alternate file
+### D041 -- ^^ does not restore the cursor line of the alternate file [FIXED]
 - Kind: behavioral
 - Operation(s): `^^`
 - Fixture: modesearch `a.txt`, `b.txt`
@@ -1210,6 +1217,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: back in a.txt, the cursor is on line 3, (2,0).
 - govi: lands on line 1.
 - Reproduced: 3/3
+- Fixed (2026-12-07): each file remembers the cursor it was left at, as nvi's FREF lno/cno do (common/exf.c file_end; saved when the last screen leaves the file). ^^, :e #, :n / :prev / :rew, :e! and :E return to it, with the line centered (file_cinit). A line that is gone gives line 1, column 0; a column past the end of the line gives nonblank(). The sticky column is the new cursor column. Left: the file-entry message ([D193](#D193)). Test: engine/filepos_test.go TestAlternateFileCursor.
 - Found by: modesearch "^^ cursor position"
 
 ## 3. Insert and replace modes
@@ -3199,7 +3207,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D187"></a>
 
-### D187 -- Counts with / ? n N [FIXED: counted / ? n N]
+### D187 -- Counts with / ? n N [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]/` `[count]?` `[count]n` `[count]N`, and with `d`
 - Fixture: modesearch `s.txt` ; `f1`
@@ -3210,6 +3218,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: modesearch could not decode nvi's exact rule for counted `/` (labelled a possible nvi bug at first). The general count rule is in [D028](#D028).
 - nvi-bug review (nb3): **not an nvi bug**. `/`, `?`, `n`, and `N` take no count in nvi (no V_CNT in vi/v_cmd.c; vi.ref shows no count), so nvi reports "Usage" and, in a burst, the rest of the keys run as ordinary commands: `3/the\r` is Usage, then `t h`, `e`, `<CR>`, which lands at (1,0). That is the whole "rule"; govi's Nth-match reading is the divergence.
 - Fixed (2026-12-07): by the [D028](#D028) rule, `[count]/`, `[count]?`, `[count]n`, `[count]N` and `d2n` now give nvi's Usage message. Not changed: `3dn` (count on the operator) still means the Nth match in govi.
+- Fixed (2026-12-07), the `3dn` leftover: a count on the operator before n / N is accepted and ignored, as v_searchn / v_searchN never read vp->count. Test: engine/searchopcount_test.go TestOperatorCountSearchRepeat.
 - Found by: modesearch "Count with / ? n N"; motion "n / N with a count; / with a count"; normmisc "count prefix ..." (3n/3N)
 
 <a id="D188"></a>
@@ -3872,7 +3881,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D233"></a>
 
-### D233 -- :s///gc: cursor after confirming the last match; "Interrupted" on q
+### D233 -- :s///gc: cursor after confirming the last match; "Interrupted" on q [FIXED (message)]
 - Kind: behavioral
 - Operation(s): `:s` with the `c` flag
 - Fixture: `["four score", "foo boo", "moo"]`
@@ -3882,6 +3891,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM "Inconclusive" (confirm needed a send per prompt); now tested per prompt.
 - Notes: `y,n`, `n,n`, a single match, and `:%s///gc` sequences match.
+- Fixed (2026-12-07), the message: q, a ^C key or an interrupt at the confirm prompt quits with "Interrupted" (ex_subst.c lquit sets G_INTERRUPTED); before, ^C at the prompt acted as n. Test: engine/substquit_test.go TestSubstConfirmQuitInterrupted. Not fixed, proposed nvi bug (the user decides): after a `y`, nvi sets sp->cno = match[0].rm_so without adding the search offset, so on "four score" `y`,`y` (or `n`,`y`) leaves the cursor in column 5, on the "s", which is not a changed position; govi stays on the last change (column 7). Recommendation: keep govi and move this sub-case to the nvi-bug group.
 - Found by: gd2: GOTERM_DIVERGENCES.md Inconclusive (`:s///c`)
 
 <a id="D234"></a>
@@ -4289,7 +4299,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D261"></a>
 
-### D261 -- w never stops on an empty line in nvi
+### D261 -- w never stops on an empty line in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): `w`, `W` (as a cursor motion)
 - Fixture: `["abc","","x"]`
@@ -4298,6 +4308,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: (1,0).
 - Reproduced: D002/D003 fix agent (goterm)
 - Notes: operator targets from an empty line already follow nvi since the D003 fix.
+- Fixed (2026-12-07): w / W skip empty lines (vi/v_word.c fword, cs_fblank); an empty last line is still where they stop. Operator targets (the 3b0f0a4 fix) are unchanged. Test: engine/wordempty_test.go TestWordSkipsEmptyLines.
 - Found by: D002/D003 fix agent
 
 <a id="D262"></a>
@@ -4513,6 +4524,45 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: operator-cursor fix agent (goterm and batch)
 - Notes: the fix is to skip only empty lines in shiftLines (engine/excmds.go); the cursor code from the D007 fix already handles the column. Not nvi-bug reviewed.
 - Found by: D005/D007/D008/D086 fix agent
+
+<a id="D279"></a>
+
+### D279 -- A register that runs itself crashes govi
+- Kind: crash
+- Operation(s): `@` with a buffer whose text runs `@` on the same buffer
+- Fixture: a line reading `@a`
+- Keys: `"\"ayy@a"`
+- nvi: loops for ever. ^C prints "Interrupted" but the loop goes on and later keys never run; the editor has to be killed.
+- govi: recurses until Go stops with "fatal error: stack overflow". Unsaved work is lost and no recovery snapshot is written.
+- Reproduced: misc fix agent (goterm)
+- Notes: copying nvi's hang is not wanted. Options: a depth limit that fails the `@` with an error, or queue the keys as nvi does (v_at pushes them onto the input queue rather than recursing) and let ^C throw the queue away. Needs a decision. Found while fixing [D039](#D039).
+- Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
+
+<a id="D280"></a>
+
+### D280 -- Keys run by @ are not map-expanded
+- Kind: behavioral
+- Operation(s): `@buffer` with a buffer that holds the left side of a map
+- Fixture: any file
+- Keys: `":map Q dd\r"`, a buffer a holding `Q`, then `"@a"`
+- nvi: v_at pushes the buffer onto the input queue, where maps apply: Q runs dd and a line is deleted.
+- govi: the keys bypass maps, so Q enters ex mode.
+- Reproduced: misc fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
+
+<a id="D281"></a>
+
+### D281 -- r<Esc> becomes the dot command in nvi
+- Kind: behavioral
+- Operation(s): `r<Esc>` then `.`
+- Fixture: any line of text
+- Keys: `"rxw3r\x1b."` ; `"r\x1b."`
+- nvi: the cancelled `r` is recorded as the dot command, so `rxw3r<Esc>.` replaces three characters; `r<Esc>.` writes a NUL into the line.
+- govi: the cancelled `r` is not recorded; `.` repeats the earlier `rx` (one character).
+- Reproduced: misc fix agent (goterm)
+- Notes: the NUL case looks like an nvi bug; do not copy it. Not nvi-bug reviewed.
+- Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
 
 ## Excluded / not counted
 
