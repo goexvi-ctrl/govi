@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -205,12 +204,15 @@ func nextField(s string) (field, rest string, ok bool) {
 }
 
 // resolveFile finds name under the connection's search paths and reports whether
-// the file is older than the database (nvi csc_file). If not found, the name is
-// returned unchanged with isOlder false.
+// the file is older than the database (nvi csc_file). The name returned is the
+// search path and the name joined by a '/' with no cleaning, as nvi's parse
+// builds it, so a database added as "cscope.out" gives "./m.c" and one added
+// as "sub/" gives "sub//m.c". If not found, the name is returned unchanged
+// with isOlder false.
 func (c *cscopeConn) resolveFile(name string) (path string, isOlder bool) {
 	for _, p := range c.paths {
-		cand := filepath.Join(p, name)
-		if info, err := os.Stat(cand); err == nil {
+		cand := p + "/" + name
+		if info, err := os.Stat(c.fsPath(cand)); err == nil {
 			return cand, info.ModTime().Before(c.mtime)
 		}
 	}

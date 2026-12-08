@@ -169,3 +169,72 @@ func TestOpenWarnsAboutRecovery(t *testing.T) {
 		t.Fatalf("open message = %q, want a recovery warning", msg)
 	}
 }
+
+// D315: :recover makes its (expanded) argument the alternate file before
+// anything else, as nvi's ex_recover does with set_alt_name, so it is set
+// when the buffer is modified, when there is nothing to recover, and when the
+// recovery works. With no argument, or two, it is a usage error and the
+// alternate file is unchanged.
+func TestRecoverSetsAltName(t *testing.T) {
+	cases := []struct {
+		keys, cmd, wantErr, wantAlt string
+	}{
+		{"", "recover r.txt", "No files named r.txt, readable by you, to recover", "r.txt"},
+		{"x", "recover r.txt", "No write since last change", "r.txt"},
+		{"x", "recover! r.txt", "No files named r.txt, readable by you, to recover", "r.txt"},
+		{"", "recover", "Usage: recover[!] file", ""},
+		{"", "recover!", "Usage: recover[!] file", ""},
+		{"", "recover a b", "Usage: recover[!] file", ""},
+		{"", "recover %", "No files named f.txt, readable by you, to recover", "f.txt"},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("one\ntwo\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		e := New(&captureFrontend{}, Options{})
+		e.cwd = dir
+		if err := e.Open("f.txt"); err != nil {
+			t.Fatal(err)
+		}
+		e.Resize(10, 40)
+		e.exExecute("set recdir=" + t.TempDir())
+		drive(e, c.keys)
+		err := e.exExecute(c.cmd)
+		if err == nil || !strings.HasPrefix(err.Error(), c.wantErr) {
+			t.Errorf("%q:%s: err %v, want %q", c.keys, c.cmd, err, c.wantErr)
+		}
+		if e.scr.altFile != c.wantAlt {
+			t.Errorf("%q:%s: alternate %q, want %q", c.keys, c.cmd, e.scr.altFile, c.wantAlt)
+		}
+	}
+
+	// A recovery that works leaves the argument as the alternate file too
+	// (rcv_read's file_init has no FS_SETALT), and ^^ then goes to it.
+	eA, path, recdir := newRecEngine(t, "alpha\nbeta\n")
+	drive(eA, "x")
+	eA.SyncRecovery()
+	dir := filepath.Dir(path)
+	if err := os.WriteFile(filepath.Join(dir, "other.txt"), []byte("other\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eB := New(&captureFrontend{}, Options{})
+	t.Cleanup(func() { eB.Close() })
+	eB.cwd = dir
+	eB.Resize(10, 40)
+	eB.exExecute("set recdir=" + recdir)
+	if err := eB.Open("other.txt"); err != nil {
+		t.Fatal(err)
+	}
+	// The absolute name: govi's findRecovery resolves a relative name against
+	// the process directory, not the editor's.
+	if err := eB.exExecute("recover " + path); err != nil {
+		t.Fatalf("recover: %v", err)
+	}
+	if got := bufText(eB); got != "lpha\nbeta" {
+		t.Fatalf("recovered %q", got)
+	}
+	if eB.scr.altFile != path {
+		t.Fatalf("alternate after recovery %q, want %q", eB.scr.altFile, path)
+	}
+}

@@ -287,6 +287,11 @@ func (e *Engine) exRecover(c *exCmd) error {
 		return c.usageError()
 	}
 	name := names[0]
+	// nvi's ex_recover (ex/ex_preserve.c) makes the name the alternate file
+	// before anything else, so it stays the alternate when the buffer is
+	// modified or there is nothing to recover. A recovery that works does not
+	// change it either: rcv_read's file_init is called without FS_SETALT.
+	e.scr.altFile = name
 	if e.scr.modified && !c.force {
 		return fmt.Errorf("No write since last change (use :recover! to override)")
 	}

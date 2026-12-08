@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -47,12 +46,21 @@ const findHelp = `find c|d|e|f|g|i|s|t buffer|pattern
 
 // cscopeConn is one running cscope subprocess connection (nvi CSC).
 type cscopeConn struct {
-	dir   string    // directory the database lives in (csc->dname)
+	// dir is the directory the database lives in, named as nvi names it
+	// (csc->dname): the directory argument as given, the part of a database
+	// path before its last '/', or "." for a bare database file name. It is
+	// what ":display connections" prints and the prefix of result file names.
+	dir   string
 	paths []string  // directories to search for result file names
 	mtime time.Time // database mtime; files older than it use the line number
-	cmd   *exec.Cmd
-	in    io.WriteCloser // cscope's stdin (we write queries here)
-	out   *bufio.Reader  // cscope's stdout (we read results here)
+	// resolve maps a name relative to the editor's current directory to one
+	// the filesystem can use (Engine.resolvePath). Like nvi, which stats the
+	// names with the process directory, it is applied at each use, so the
+	// names keep their nvi form after a :cd.
+	resolve func(string) string
+	cmd     *exec.Cmd
+	in      io.WriteCloser // cscope's stdin (we write queries here)
+	out     *bufio.Reader  // cscope's stdout (we read results here)
 }
 
 // cscopeCmd is one "cscope" subcommand (nvi CC).
@@ -154,34 +162,34 @@ func (e *Engine) cscopeAdd(arg string, force bool) error {
 		dname = names[0]
 	}
 
-	// The argument may be a database file or a directory containing one. Resolve
-	// to the directory that holds the database and the database file name.
-	// A failed stat is nvi's M_SYSERR on the name as typed, or on
-	// "name/cscope.out" for a directory (cscope_add).
-	target := e.resolvePath(dname)
-	info, err := os.Stat(target)
+	// The argument may be a database file or a directory containing one. Split
+	// it into the directory that holds the database and the database file name
+	// the way nvi's cscope_add does, keeping the directory as typed: a
+	// directory argument is the directory, "a/b/db" is "a/b" and "db", and a
+	// bare "db" is "." and "db". Result file names are built on that name
+	// (see resolveFile), so they come out as nvi's "./m.c" or "sub/m.c", not
+	// absolute paths. A failed stat is nvi's M_SYSERR on the name as typed, or
+	// on "name/cscope.out" for a directory.
+	info, err := os.Stat(e.resolvePath(dname))
 	if err != nil {
 		return fileSysErr(dname, err)
 	}
 	var dir, dbname string
 	if info.IsDir() {
-		dir = target
+		dir = dname
 		dbname = cscopeDBFile
-		if _, err := os.Stat(filepath.Join(dir, dbname)); err != nil {
+		info, err = os.Stat(e.resolvePath(dname + "/" + cscopeDBFile))
+		if err != nil {
 			return fileSysErr(dname+"/"+cscopeDBFile, err)
 		}
+	} else if i := strings.LastIndexByte(dname, '/'); i >= 0 {
+		dir, dbname = dname[:i], dname[i+1:]
 	} else {
-		dir = filepath.Dir(target)
-		dbname = filepath.Base(target)
+		dir, dbname = ".", dname
 	}
 
-	dbinfo, err := os.Stat(filepath.Join(dir, dbname))
-	if err != nil {
-		return err
-	}
-
-	conn := &cscopeConn{dir: dir, mtime: dbinfo.ModTime()}
-	conn.paths = cscopeGetPaths(dir)
+	conn := &cscopeConn{dir: dir, mtime: info.ModTime(), resolve: e.resolvePath}
+	conn.paths = conn.getPaths()
 	if err := conn.start(dbname); err != nil {
 		return err
 	}
@@ -193,11 +201,13 @@ func (e *Engine) cscopeAdd(arg string, force bool) error {
 	return nil
 }
 
-// cscopeGetPaths returns the directories to search for files named in cscope
+// getPaths returns the directories to search for files named in cscope
 // results (nvi get_paths): the colon-separated entries of a cscope.tpath file in
 // the database directory if present, otherwise the database directory itself.
-func cscopeGetPaths(dir string) []string {
-	data, err := os.ReadFile(filepath.Join(dir, cscopePaths))
+// The entries are used as written, relative to the current directory and not
+// to the database directory, as in nvi.
+func (c *cscopeConn) getPaths() []string {
+	data, err := os.ReadFile(c.fsPath(c.dir + "/" + cscopePaths))
 	if err == nil {
 		var paths []string
 		for _, p := range strings.Split(string(data), ":") {
@@ -209,14 +219,27 @@ func cscopeGetPaths(dir string) []string {
 			return paths
 		}
 	}
-	return []string{dir}
+	return []string{c.dir}
+}
+
+// fsPath is name made usable by the filesystem: resolved against the editor's
+// current directory. An empty name is the root, as for a database added as
+// "/cscope.out", whose directory nvi names "".
+func (c *cscopeConn) fsPath(name string) string {
+	if name == "" {
+		return "/"
+	}
+	if c.resolve == nil {
+		return name
+	}
+	return c.resolve(name)
 }
 
 // start forks the cscope subprocess in line-oriented mode (nvi run_cscope):
 // "cd <dir> && exec cscope -dl -f <dbname>".
 func (c *cscopeConn) start(dbname string) error {
 	cmd := exec.Command("cscope", "-dl", "-f", dbname)
-	cmd.Dir = c.dir
+	cmd.Dir = c.fsPath(c.dir)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err

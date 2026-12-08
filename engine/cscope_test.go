@@ -193,3 +193,85 @@ func TestCscopeHelp(t *testing.T) {
 		}
 	}
 }
+
+// D315: a cscope result is named the way nvi's parse/csc_file names it: the
+// database directory as cscope_add stored it ("." for a bare database file
+// name, the part before the last '/' of a path, a directory argument as
+// typed), a '/', and the name cscope reported, with no cleaning. So the
+// status line reads "./foo.c: ..." and not an absolute path, and
+// ":display connections" shows the same directory name.
+func TestCscopeResultNames(t *testing.T) {
+	if _, err := exec.LookPath("cscope"); err != nil {
+		t.Skip("cscope not installed")
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := func(dir string) {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "foo.c"), []byte(sampleC), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("cscope", "-b", "-k", "foo.c")
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("cscope build failed: %v\n%s", err, out)
+		}
+	}
+	build(root)
+	build(filepath.Join(root, "sub"))
+	build(filepath.Join(root, "tp"))
+	// A cscope.tpath names the search paths as written, relative to the
+	// current directory and not to the database directory.
+	if err := os.WriteFile(filepath.Join(root, "tp", cscopePaths), []byte("nowhere:sub\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(root, "other.txt")
+	if err := os.WriteFile(other, []byte("other\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct{ add, file, conn string }{
+		{"cscope.out", "./foo.c", "."},
+		{"sub/cscope.out", "sub/foo.c", "sub"},
+		{"sub", "sub/foo.c", "sub"},
+		{"sub/", "sub//foo.c", "sub/"},
+		{"./sub", "./sub/foo.c", "./sub"},
+		{root + "/sub", root + "/sub/foo.c", root + "/sub"},
+		{"tp", "sub/foo.c", "tp"},
+	}
+	for _, c := range cases {
+		e := New(&captureFrontend{}, Options{})
+		e.cwd = root
+		if err := e.Open("other.txt"); err != nil {
+			t.Fatal(err)
+		}
+		e.Resize(23, 80)
+		if err := e.RunEx("cscope add " + c.add); err != nil {
+			t.Fatalf("cs add %s: %v", c.add, err)
+		}
+		if err := e.RunEx("cscope find g add"); err != nil {
+			t.Fatalf("cs add %s: find: %v", c.add, err)
+		}
+		if e.scr.name != c.file {
+			t.Errorf("cs add %s: buffer %q, want %q", c.add, e.scr.name, c.file)
+		}
+		if e.scr.cursor.Line != 3 {
+			t.Errorf("cs add %s: cursor line %d, want 3", c.add, e.scr.cursor.Line)
+		}
+		if e.scr.altFile != "other.txt" {
+			t.Errorf("cs add %s: alternate %q, want other.txt", c.add, e.scr.altFile)
+		}
+		if err := e.RunEx("display connections"); err != nil {
+			t.Fatalf("display: %v", err)
+		}
+		want := " 1 " + c.conn + " (process "
+		if got := strings.Join(e.scr.pendingOutput, "\n"); !strings.HasPrefix(got, want) {
+			t.Errorf("cs add %s: display connections %q, want prefix %q", c.add, got, want)
+		}
+		e.Close()
+	}
+}
