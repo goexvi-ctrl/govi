@@ -144,7 +144,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 276 (D001-D276). D258-D276 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 277 (D001-D277). D258-D277 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -224,9 +224,9 @@ Notes on the reading:
 
 34. [D005](#D005) -- Cursor after a linewise yank or delete (yy, Y, yj, yk, y'a, dj, d+, dG) -- nvi leaves the column alone, govi jumps to column 0 or the first nonblank; `yy` is used constantly and the next `i` / `x` / `w` lands elsewhere; also D068's `y'a` case (may be fixed: only the failing-`yk`-on-line-1 sub-case, by D065)
 35. [FIXED] [D006](#D006) -- D and C leave the sticky column at end-of-line -- after `D`, `j` / `k` go to the end of the next line as if `$` had been typed, so `Dj.` deletes one character instead of the tail; daily
-36. [D009](#D009) -- Cursor after u of an A append, and of S -- nvi returns to the end of the restored line, govi to column 0; `A...<Esc>u` is daily
+36. [FIXED] [D009](#D009) -- Cursor after u of an A append, and of S -- nvi returns to the end of the restored line, govi to column 0; `A...<Esc>u` is daily
 37. [D041](#D041) -- ^^ does not return to the alternate file's cursor line -- switching back lands on line 1; for anyone working in two files this is every switch
-38. [D031](#D031) -- Marks are not moved back by an undo -- after `dd` above a mark and `u`, `'a` is one line off, and so is every range that uses it; marks plus undo is ordinary use
+38. [FIXED] [D031](#D031) -- Marks are not moved back by an undo -- after `dd` above a mark and `u`, `'a` is one line off, and so is every range that uses it; marks plus undo is ordinary use
 39. [D025](#D025) -- Cursor column after J -- off by one when no blank is inserted, after ".", or with an empty line; J is daily. Sub-case: `["","cd"]` is a possible nvi bug (keep govi's column 0)
 40. [FIXED] [D034](#D034) -- Cursor column after ^E / ^Y push the cursor line, and after z<CR> z. z- -- nvi goes to column 0 or the first nonblank, govi keeps the column; all common keys
 41. [FIXED] [D082](#D082) -- `:ya A` / `:d A` replace the buffer instead of appending; a count after the buffer name is ignored -- `:g/pat/ya A` (collect the matching lines) keeps only the last one, and after `:ya A` vi's `"ap` finds buffer a empty; well-known idiom
@@ -408,8 +408,8 @@ numbered list when the list is next renumbered.
 - level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
 - level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
 - [FIXED] level 1: [D265](#D265) -- Tab after an address on the colon line panics govi
-- level 3: [D266](#D266) -- `.` after `u` and another command undoes again
-- level 3: [D267](#D267) -- a register given to `.` is ignored
+- [FIXED] level 3: [D266](#D266) -- `.` after `u` and another command undoes again
+- [FIXED] level 3: [D267](#D267) -- a register given to `.` is ignored
 - level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
 - level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
 - level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
@@ -419,6 +419,7 @@ numbered list when the list is next renumbered.
 - level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
 - level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
 - level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
+- level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -452,7 +453,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D276, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D277, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -748,7 +749,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D009"></a>
 
-### D009 -- u after A (append) and after S: cursor
+### D009 -- u after A (append) and after S: cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `u` after `A`, after a multi-line `A`, and after `S`
 - Fixture: `ab` ; `F` ; `G`
@@ -757,6 +758,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: after undoing `A`, the cursor goes to col 0, or col 7 (the first character after the tab). `"wSX\x1bu"`: (0,4).
 - Reproduced: 3/3
 - Notes: `u` after `i`, `a`, `I`, `o`, `3o`, `3i`, `R`, and `C` matches. The buffer text always matches.
+- Fixed (2026-12-07): A and linewise c (cc, S, cj) record the undo cursor a second time just before the change, as nvi's LOG_CORRECT does: the last character for A, and column 0 (or the autoindent nonblank) for c. This is skipped for a command that comes from inside a map (MAPPED_KEYS_WAITING); @ buffers and pastes are not maps. Test: engine/undodot_test.go TestUndoCursorAfterAppendAndLinewiseChange.
 - Found by: normedit "u after A/I-type insert, and after S -- cursor restore"; insmap "u after an A (append-at-EOL) insert -- cursor"
 
 <a id="D010"></a>
@@ -1065,7 +1067,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D031"></a>
 
-### D031 -- Marks are not moved back by undo after an earlier line is deleted
+### D031 -- Marks are not moved back by undo after an earlier line is deleted [FIXED]
 - Kind: behavioral
 - Operation(s): `m`, `'`, `u`
 - Fixture: `["alpha beta","gamma delta","three","four","five","six"]`
@@ -1073,7 +1075,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `'a` returns to line 3, cursor (2,0).
 - govi: `'a` lands on line 2, cursor (1,0). The mark was shifted by the delete and not shifted back by the undo.
 - Reproduced: 3/3
-- Notes: deleting the marked line itself and then undoing matches.
+- Notes: deleting the marked line itself and then undoing matches. (Wrong: see the Fixed bullet.)
+- Fixed (2026-12-07): undo and redo move marks with the lines they put back or delete, and a delete logs the marks on its line so that undo puts them back (nvi LOG_MARK, mark_set with userset 0; a mark the user has set again since is kept). This covers u, . as undo, :undo and U. The note below was wrong: deleting the marked line and undoing also diverged (`jjmaddu1G'a`). Left: `jjmaddUu'a` is [D010](#D010). Tests: engine/undodot_test.go TestUndoMovesAndRestoresMarks, TestUndoMarkSurvivesSnapshot, TestUndoMovesMarksSharedScreens.
 - Found by: normmisc "marks -- not restored by undo when an earlier line was deleted"
 
 <a id="D032"></a>
@@ -4341,7 +4344,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D266"></a>
 
-### D266 -- . after u and another command undoes again
+### D266 -- . after u and another command undoes again [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after `u`
 - Fixture: `["abc def","ghi jkl"]`
@@ -4349,11 +4352,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `.` repeats the `x` (any command after `u` ends the undo direction; vi/vi.c v_cmd u_ccnt != ccnt): line 2 `"hi jkl"` / line 1 `"bc def"`.
 - govi: undoes again (nothing changes).
 - Reproduced: dot fix agent (goterm)
+- Fixed (2026-12-07): `.` repeats an undo only when it is the very next command after `u` (a per-screen check against the command counter, nvi u_ccnt); :undo does not count as `u`. Test: engine/undodot_test.go TestDotAfterUndoAndAnotherCommand.
 - Found by: dot fix agent
 
 <a id="D267"></a>
 
-### D267 -- A register given to . is ignored
+### D267 -- A register given to . is ignored [FIXED]
 - Kind: behavioral
 - Operation(s): `"x.`
 - Fixture: `["alpha beta gamma delta"]`
@@ -4361,6 +4365,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the dot uses buffer b (dp->buffer), so `"b` holds `"beta "` and the line is `"beta gamma delta"`.
 - govi: the dot reuses buffer a: `"gamma delta"`.
 - Reproduced: dot fix agent (goterm)
+- Fixed (2026-12-07): a buffer given to `.` replaces the dot command's buffer and is kept for later dots. As in nvi, a dot command recorded without a buffer still uses none (`dw"b.` deletes into the unnamed buffer), and a repeated numbered put advances from the new buffer (`"1p"2.` puts "3). Test: engine/undodot_test.go TestDotBufferReplacesBuffer.
 - Found by: dot fix agent
 
 <a id="D268"></a>
@@ -4474,6 +4479,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: first-nonblank fix agent (goterm)
 - Notes: same rule as [D066](#D066). Not nvi-bug reviewed.
 - Found by: D006/D034/D066/D076/D171 fix agent
+
+<a id="D277"></a>
+
+### D277 -- A command run from a map sets dot
+- Kind: behavioral
+- Operation(s): `.` after a mapped command
+- Fixture: any two-line file with words
+- Keys: `":map X x\rwXj."` ; `":map X xu\rwXj."`
+- nvi: a command that comes from a map does not become the dot command, so `.` repeats the change made before the map, or none: line 2 is left alone.
+- govi: `.` repeats the x from the map and deletes a character on line 2.
+- Reproduced: undo fix agent (goterm); the original binary does this too. The `xu` form matched only by accident before the D266 fix and now diverges as well.
+- Notes: possibly related and not probed: nvi does not record the undo cursor for commands that come from a map, so after `:map X wAabc^[`, `u` probably goes back to where X was typed; govi goes to the start of the change. Not nvi-bug reviewed.
+- Found by: D009/D031/D266/D267 fix agent
 
 ## Excluded / not counted
 
