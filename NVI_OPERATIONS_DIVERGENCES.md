@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 289 (D001-D289). D258-D289 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 291 (D001-D291). D258-D291 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -266,7 +266,7 @@ Notes on the reading:
 71. [FIXED] [D080](#D080) -- Addresses and counts past the end of the file, or 0 -- `:1t9` / `:1m7` silently go to the end instead of failing, `:ya 9` and `:5s/o/0/ 2` fail instead of clamping, `:0g`, `:0r`, `:0mark` are accepted. Sub-case: nvi's "unable to retrieve line N" for `:2d 9` is an nvi bug; clamp instead
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
 73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
-74. [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
+74. [FIXED] [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
 75. [FIXED (incremental search)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [FIXED] [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
@@ -319,7 +319,7 @@ Notes on the reading:
 124. [FIXED] [D032](#D032) -- ^D / ^U in a split screen scroll one line more -- half-window rounding
 125. [FIXED] [D238](#D238) -- ` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
 126. [FIXED] [D068](#D068) -- The initial '' mark, d`` ranges, the cursor after ``d`` `` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005)
-127. [D067](#D067) -- | with a count that lands inside a tab -- govi uses the character index, also for the sticky column
+127. [FIXED] [D067](#D067) -- | with a count that lands inside a tab -- govi uses the character index, also for the sticky column
 128. [FIXED] [D228](#D228) -- ^A as an operator motion (d^A, y^A, c^A) -- the operator is cancelled
 129. [FIXED] [D239](#D239) -- `.` in a new :E screen repeats the last change -- nvi: "No command to repeat"
 130. [D253](#D253) -- `2C` / `c2$` spanning lines keeps the blank before the cursor -- "abc X" where nvi gives "abcX"; not nvi-bug reviewed and nvi's result looks odd: check before matching (checked 2026-12-07: an nvi bug, nvi actually gives "abcX "; proposed keep govi, in the nvi-bug table)
@@ -331,13 +331,13 @@ Notes on the reading:
 136. [FIXED] [D147](#D147) -- ttywerase and altwerase both set -- nvi: the last one set wins
 137. [FIXED] [D148](#D148) -- beautify does not strip control characters -- the option has no effect on vi input
 138. [FIXED (noprint)] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
-139. [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
+139. [FIXED (one screen)] [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
 140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
 141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
 142. [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
 143. [D156](#D156) -- filec: file-name completion display on the ex line -- unverified (1/1)
 144. [FIXED] [D154](#D154) -- shell: $0 of the shell that runs :! commands -- "/bin/sh" where nvi gives "sh"
-145. [D157](#D157) -- tildeop: `"a~w` should be refused; cursor after `~b` -- Sub-cases: `~j` / `~k` starting mid-line is an nvi bug (keep govi); the `~b` cursor is a possible one (decide)
+145. [FIXED (buffer)] [D157](#D157) -- tildeop: `"a~w` should be refused; cursor after `~b` -- Sub-cases: `~j` / `~k` starting mid-line is an nvi bug (keep govi); the `~b` cursor is a possible one (decide)
 146. [FIXED] [D130](#D130) -- `:su` is parsed as substitute, not suspend -- "No previous substitution"
 147. [FIXED] [D131](#D131) -- Ex file commands accept ranges and arguments nvi rejects -- `:1,2f`, `:1cd`, `:1set`, `:version x`, `:prev +2` (may be fixed: only the `:1so` sub-case, with D127)
 148. [FIXED] [D118](#D118) -- `:cd` does not expand %, and accepts a range or extra arguments -- rare
@@ -405,7 +405,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D258](#D258) -- `:w other` does not clear the modified flag, so `:n` / `:q` refuse where nvi allows them -- decided: follow nvi
 - [FIXED] level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
 - [FIXED] level 3: [D261](#D261) -- `w` stops on an empty line where nvi skips it
-- level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
+- [FIXED] level 4: [D262](#D262) -- `{` `}` do not stop at a ^L line
 - [FIXED] level 4: [D263](#D263) -- `^T^D` at the end of an unindented line inserts a literal ^D
 - [FIXED] level 4: [D264](#D264) -- `cw` in an empty buffer inserts text
 - [FIXED] level 1: [D265](#D265) -- Tab after an address on the colon line panics govi
@@ -418,7 +418,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
 - [FIXED] level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
-- level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
+- [FIXED] level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
 - [FIXED] level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
 - [FIXED] level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
 - [FIXED] level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
@@ -433,6 +433,8 @@ numbered list when the list is next renumbered.
 - level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty'
 - level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls
 - level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
+- level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
+- level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -466,7 +468,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D289, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D291, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1018,7 +1020,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D026"></a>
 
-### D026 -- # (increment/decrement number): selection, format, cursor, overflow
+### D026 -- # (increment/decrement number): selection, format, cursor, overflow [FIXED]
 - Kind: behavioral
 - Operation(s): `#+` `#-` `##`
 - Fixture: single lines as listed
@@ -1035,6 +1037,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: nvi starts scanning at the cursor and skips only blanks. It parses from the cursor character to the end of the digit run, so a cursor in the middle of a number uses only the tail, and a `-` counts only if the cursor is on it. A leading 0 means octal and 0x means hex; nvi keeps digit case, width, and leading zeros, writes `+` when going from negative to positive, and leaves the cursor at the start of the number. govi searches forward for the next number, uses the whole number, and leaves the cursor on the last digit. These match: the cursor on the first digit, `-7` with the cursor on `-`, `0`, `a1`, `1.5`, counts, `##`, `u`, and `.`. Several of nvi's own results above (`"910"`, `"1-1"`) look like Possible nvi bug.
 - nvi-bug review (nb1): **historic/documented, not a bug**. vi.ref (vi.cmd.texi:986-990): "The current number begins at the first non-blank character at or after the current cursor position", so the tail parses (`"99" $#+` -> "910", `"10" $#-` -> "1-1") and the kept format and signs are documented. govi's overflow wrap (no "Resulting number too large") is a govi bug.
+- Fixed (2026-12-07): `#` parses as nvi's v_increment does. It starts at the first blank-skipped character at the cursor and runs to the end of the digits. Hex and octal keep the width, the zeros and the case of the x; `+`/`-` is kept only when the cursor is on it. Results that do not fit give "Resulting number too large/small", and the cursor stays put. Tests: engine/increment_test.go TestIncrementNvi, engine/deferred_test.go TestIncrement.
 - Found by: normedit "# (increment) -- number selection and format"
 
 <a id="D027"></a>
@@ -1093,6 +1096,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `"99999999999G"` / `"4294967297G"` give the same cursor in both; govi also prints "Movement past the end-of-file" ([D200](#D200)).
 - nvi-bug review (nb1): **possibly nvi bug (the overflow check; the "drop the count" result is nvi's normal error flow)**, confidence medium (source), low practical impact. nvi's overflow test assumes wraparound gives a smaller number (vi.c:1158, flagged XXX), so some oversized counts wrap silently (`27670116110564327420x` deletes to EOL), while ULONG_MAX+1 errors and then runs the command uncounted. Decide on one policy; do not copy the wrap. Recommendation: needs a decision. Either keep govi's saturation or copy "error, then run the command uncounted". Do not try to copy the missed-wrap cases. (Seen in passing: govi deletes only 1 char for `"18446744073709551615x"` = ULONG_MAX, where nvi deletes to the end of the line. That may be a govi limit worth a look.)
+- Facts for the decision (vimisc fix agent, 2026-12-07): nvi (vi/vi.c v_count) detects overflow only when the new value is smaller than the old, then reports "Number larger than 18446744073709551615" and the command runs uncounted in practice (`...9x` deletes 1); it misses wraps to a larger value (`27670116110564327420x` deletes to the end of the line). govi wraps silently in a 64-bit int: `99999999999999999999x` deletes to the end of the line, `99999999999999999999~` toggles every line, `d99999999999999999999w` deletes the whole file, `2d<huge>j` deletes 2 lines. Suggested single policy: check for overflow while reading the count (and in the operator-count product) and refuse the command with nvi's message. The separate crash on a huge counted insert (`9223372036854775807ix<Esc>` panicked, "makeslice: len out of range") is fixed: an insert whose repeats would exceed 100,000,000 keys goes in once with "Count too large; the text was inserted once" (engine/viinsert.go maxInsertRepeat; test engine/inscount_test.go TestHugeInsertCount). nvi spends hours in its loop there.
 - Found by: normmisc "huge counts -- overflow"
 
 <a id="D031"></a>
@@ -1612,7 +1616,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D067"></a>
 
-### D067 -- | with a count that lands inside a tab
+### D067 -- | with a count that lands inside a tab [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]|`
 - Fixture: `f1` (line 1 starts with a tab)
@@ -1621,6 +1625,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: (1,9) ; (1,11) ; (1,8)
 - Reproduced: 3/3
 - Notes: govi appears to use the character index instead of the screen column, both for `|` and for the sticky column afterwards.
+- Fixed (2026-12-07): the count of `|` is a screen column, as in nvi's v_ncol and vs_colpos, so a column inside a tab lands on the tab and the sticky column is the tab's. As a motion it fails when the cursor would not move. Test: engine/vimisc_test.go TestBarScreenColumn.
 - Found by: motion "| with a count that lands inside a tab"
 
 <a id="D068"></a>
@@ -1948,6 +1953,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: every other combination of `\u \l \U \L \e \E`, `\&`, `\0..\9`, `&`, `~`, `\<`, `\>`, empty pattern, and `^V^M` tried matched.
 - nvi-bug review (nb2): **possibly nvi bug**, confidence medium (the \L\u case); low (\u\L). nvi keeps one case-conversion state (ex_subst.c), so \u and \L override each other; this contradicts vi.ref's wording for \L ("until \e or \E") but is probably inherited from historic vi. Recommendation: needs a decision; low priority (rare input). Weak: vim gives govi's results.
+- Facts for the decision (vimisc fix agent, 2026-12-07): nvi (ex/ex_subst.c re_sub) keeps one case state: each of `\u \l \U \L` overwrites it, and a one-shot also drops a running `\L` / `\U`; conversion is ASCII only. govi keeps a one-shot and a mode separately, as vim does. Batch: `:%s/foo/\u\Lbar/` nvi `bar`, govi `Bar`; `:%s/Hello/\u\L&/` (the capitalize idiom) nvi `hello`, govi `Hello`; `:%s/foo/\Ubar\ubaz/` nvi `BARBaz`, govi `BARBAZ`; `:%s/foo/\U\lBAR/` both `bAR`. vim and vi.ref's wording for `\L` ("until \E") favor govi.
 - Found by: exedit "s case modifiers -- \\u followed by \\L ; \\L followed by \\u"
 
 <a id="D091"></a>
@@ -2675,7 +2681,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D142"></a>
 
-### D142 -- :set lines= / columns= do not resize the screen
+### D142 -- :set lines= / columns= do not resize the screen [FIXED (one screen)]
 - Kind: behavioral
 - Operation(s): `lines` `columns`
 - Fixture: `nl(100)` or one 120-char line
@@ -2683,6 +2689,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: redraws the screen at the new size (10 body rows / wrapping at 40 cols); `:set lines?` -> `lines=10`.
 - govi: the screen is unchanged; only the value is stored.
 - Reproduced: 3/3
+- Fixed (2026-12-07): `:set lines=N` / `columns=N` lay the screen out at that size, as nvi's screen restart does. The rest of the terminal is blank, ^D/^U scroll (lines-1)/2, `:set` lists the values as changed, and a terminal resize sets them back. Tests: engine/vimisc_test.go TestSetLinesColumnsResizes, frontend/tcell/screen_test.go TestSetLinesColumnsResizes. Still different: with split screens nvi backgrounds the other screens; `scroll` is re-derived; startup-file values are overridden by the terminal size.
 - Found by: options "lines / columns -- `:set lines=N` / `:set columns=N` do not resize the screen"; exfile "set -- syntax differences"
 
 <a id="D143"></a>
@@ -2873,7 +2880,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D157"></a>
 
-### D157 -- tildeop with a buffer prefix
+### D157 -- tildeop with a buffer prefix [FIXED (buffer)]
 - Kind: behavioral
 - Operation(s): `tildeop`, `"a~w`
 - Fixture: options' fixture
@@ -2883,6 +2890,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3 (nb3 recheck; options' original single run recorded the cursors the other way round)
 - Notes: options' cases tildeop-13 and -18. After `3~` or `~` alone, the prior command line stays shown in nvi only.
 - nvi-bug review (nb3): **likely nvi bug (linewise motion); possibly nvi bug (cursor)**, confidence high (linewise); medium (cursor). Additional: with tildeop, nvi's `~j`/`~k` start the change at the cursor column on the first line (v_ulcase.c:118 ignores VM_LMODE), an nvi bug. govi changes the whole lines. `"a~w` is correctly refused by nvi (tmotion has no V_OBUF). Recommendation: govi keeps whole-line case change for `~j`/`~k` (govi already uppercases both whole lines). Cursor after `~b`: needs a decision (govi's (0,0) follows the stated yank rule).
+- Fixed (2026-12-07): `"a~` (with or without tildeop) reports nvi's usage and does not run, because `~` has no V_OBUF. Test: engine/vimisc_test.go TestTildeBufferUsage. Still open, user decides: the cursor after `~<motion>`. nvi stays at the start position (`w~b` (0,6), `w~h` (0,6)) despite its "yank rules" comment; govi uses the yank rule (0,0). Kept (nvi bug): `~j`/`~k` mid-line.
 - Found by: options Coverage ("tildeop")
 
 ## 8. Maps and abbreviations
@@ -4437,7 +4445,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D262"></a>
 
-### D262 -- { } also stop at a line starting with ^L in nvi
+### D262 -- { } also stop at a line starting with ^L in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): `{`, `}` and operators with them
 - Fixture: `["a","\fb","c","d"]`
@@ -4445,6 +4453,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `}` goes to line 1 (0-based); `d}` deletes only `"a"`. The form feed test is built in, not part of the `paragraphs` option.
 - govi: `}` goes to line 3; `d}` deletes everything.
 - Reproduced: D059/D061 fix agent (goterm)
+- Fixed (2026-12-07): in text, `{` and `}` also stop at a line starting with ^L, which counts as one boundary and leaves the scan in text (nvi INTEXT_CHECK). Test: engine/vimisc_test.go TestParagraphFormFeed.
 - Found by: D059/D061 fix agent
 
 <a id="D263"></a>
@@ -4605,7 +4614,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D275"></a>
 
-### D275 -- An ex command does not reset the sticky column
+### D275 -- An ex command does not reset the sticky column [FIXED]
 - Kind: behavioral
 - Operation(s): any colon command, then j / k
 - Fixture: a file whose lines are long enough for column 2
@@ -4614,6 +4623,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: keeps the column from before the command: (3,2).
 - Reproduced: first-nonblank fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-07): after a colon command the cursor's column becomes the sticky column (nvi v_ex_done, VM_RCM_SET). Test: engine/vimisc_test.go TestExCommandSetsStickyColumn.
 - Found by: D006/D034/D066/D076/D171 fix agent
 
 <a id="D276"></a>
@@ -4806,6 +4816,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
+
+<a id="D290"></a>
+
+### D290 -- A buffer name before a command that takes none is ignored
+- Kind: behavioral
+- Operation(s): `"a` before j, w, >>, J, r, i, #, and the other commands without V_OBUF
+- Fixture: `["alpha beta gamma","line two","three"]`
+- Keys: `"aj` ; `"aw` ; `"a>>` ; `"aJ` ; `"arx` ; `"aiX<Esc>` ; `"a#+`
+- nvi: refuses the command with its usage message ("Usage: [count]j", "Usage: [count]>[count]motion", ...); only P X c d p s x y and C D S Y take a buffer (vi/vi.c "Illegal buffer").
+- govi: ignores the buffer and runs the command. Only `~` was fixed ([D157](#D157)).
+- Reproduced: vimisc fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D026/D067/D262/D157/D275/D142 fix agent
+
+<a id="D291"></a>
+
+### D291 -- ^C on the : or / line leaves the cursor column
+- Kind: behavioral
+- Operation(s): `^C` on the `:` or `/` prompt
+- Fixture: `["alpha beta gamma","line two"]`
+- Keys: `$:^C` ; `5l:^Cx` ; `5l/^Cj`
+- nvi: "Interrupted", and the cursor goes to column 0 (`5l:^Cx` deletes column 0).
+- govi: no message, the cursor stays (`5l:^Cx` deletes column 5).
+- Reproduced: vimisc fix agent (goterm)
+- Notes: not nvi-bug reviewed.
+- Found by: D026/D067/D262/D157/D275/D142 fix agent
 
 ## Excluded / not counted
 
