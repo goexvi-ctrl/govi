@@ -101,6 +101,11 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 		return fmt.Errorf("No match on lines %d,%d", l1, l2)
 	}
 	e.substFinalCursor(orig, lastLine, lastCol)
+	// A substitution that changed something autoprints in ex mode unless a
+	// print flag already showed the line (nvi ex_subst.c: E_AUTOPRINT).
+	if !strings.ContainsAny(flags, "pl#") {
+		c.autoprint = true
+	}
 	return nil
 }
 

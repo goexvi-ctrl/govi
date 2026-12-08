@@ -268,15 +268,31 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	}
 
 	// nvi order: the -t tag is looked up first, then the -c/+cmd command runs
-	// (c_option). Either may quit the editor (e.g. -c wq). Their errors show
-	// on the status line, not stderr, since the screen is about to start.
+	// (c_option), on the last line of the file. Either may quit the editor
+	// (e.g. -c wq). A tag error shows on the status line; the -c command's
+	// output and errors are shown before the first screen (the frontend's
+	// "Press Enter to continue"), or, in batch mode, on standard output.
 	if opts.Tag != "" {
 		eng.RunStartupEx("tag " + opts.Tag)
 	}
+	cmdOK := true
 	for _, cmd := range opts.Commands {
-		eng.RunStartupEx(cmd)
+		cmdOK = eng.RunStartupCmd(cmd, batch)
+	}
+	if batch {
+		for _, o := range eng.TakeStartupOutput() {
+			fmt.Fprintln(stdout, o)
+		}
+		// nvi stops the session when the -c command fails, before reading
+		// the script. (nvi then exits 0; govi reports the failure.)
+		if !cmdOK {
+			return 1
+		}
 	}
 	if eng.ShouldQuit() {
+		for _, o := range eng.TakeStartupOutput() {
+			fmt.Fprintln(stdout, o)
+		}
 		return 0
 	}
 

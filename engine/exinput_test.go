@@ -156,8 +156,9 @@ func TestExBareAddressPrints(t *testing.T) {
 	if out := e.ExFeedLine(""); len(out) != 1 || out[0] != "three" {
 		t.Fatalf("enter step 2 = %v", out)
 	}
-	// At end-of-file, another <enter> errors instead of advancing.
-	if out := e.ExFeedLine(""); len(out) != 1 || out[0] != "at end-of-file" {
+	// At end-of-file, another <enter> errors instead of advancing (nvi:
+	// "Illegal address: only 3 lines in the file").
+	if out := e.ExFeedLine(""); len(out) != 1 || out[0] != "Illegal address: only 3 lines in the file" {
 		t.Fatalf("enter at EOF = %v", out)
 	}
 }
@@ -189,7 +190,7 @@ func TestExStepTranscriptNoColons(t *testing.T) {
 	// One more <enter> is at EOF: the prompt stays, message below.
 	drive(e, "\r")
 	tr = (view{e.scr}).ExTranscript()
-	if tr[len(tr)-2] != ":" || tr[len(tr)-1] != "at end-of-file" {
+	if tr[len(tr)-2] != ":" || tr[len(tr)-1] != "Illegal address: only 3 lines in the file" {
 		t.Fatalf("EOF tail = %v", tr[len(tr)-2:])
 	}
 }

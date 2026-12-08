@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -27,7 +28,88 @@ func (e *Engine) ExActive() bool { return e.scr.mode == ModeExText }
 // initial file when the editor was invoked as ex (nvi keys this off the
 // program name -- ex/nex -- and the -e flag; see nvi common/main.c). :vi
 // returns to the vi screen as usual.
-func (e *Engine) EnterEx() { e.enterExMode() }
+//
+// Ex starts on the last line of the file, at its first nonblank (nvi
+// common/exf.c file_cinit), so an ex script with no address acts on the last
+// line, not the first. A -c/+cmd command that already ran (RunStartupCmd)
+// owns the cursor instead.
+func (e *Engine) EnterEx() {
+	if !e.startupCmdRan {
+		if n := e.scr.store.Lines(); n > 0 {
+			e.scr.cursor = Pos{Line: n, Col: e.scr.firstNonBlank(n)}
+		}
+	}
+	e.enterExMode()
+}
+
+// RunStartupCmd runs the -c / +cmd command-line command the way nvi runs
+// gp->c_option (common/exf.c file_cinit): with the current line set to the
+// last line of the file, column 0 -- "all initial commands were ex commands
+// and were always executed on the last line of the file" -- and as an ex
+// command, so a changing command autoprints (nvi's screen is still the ex
+// screen at that point; common/main.c) while a bare address does not print
+// (ex_run_str's E_NOPRDEF). An error is reported as "-c option, 1: msg" (the
+// if_name prefix of common/msg.c msgq). silent is ex batch mode, which drops
+// the autoprint and informational messages as it does for script lines.
+//
+// The output is kept for the host (TakeStartupOutput), which shows it before
+// the first screen and waits for Enter, as nvi main.c does. ok is false when
+// the command failed.
+func (e *Engine) RunStartupCmd(cmd string, silent bool) (ok bool) {
+	e.startupCmdRan = true
+	s := e.scr
+	if n := s.store.Lines(); n > 0 {
+		s.cursor = Pos{Line: n, Col: 0}
+	}
+	wasEx := s.mode == ModeExText
+	savedMsg, savedKind := s.msg, s.msgKind
+	s.msg, s.msgKind = "", MsgNone
+	s.mode = ModeExText
+
+	e.exOut = nil
+	e.exLineMode, e.exSilent, e.noPrintDefault = true, silent, true
+	err := e.exExecute(cmd)
+	out := e.exOut
+	e.exOut = nil
+	e.exLineMode, e.exSilent, e.noPrintDefault = false, false, false
+
+	cur := e.scr // the command may have switched screens
+	switch {
+	case err != nil:
+		out = append(out, "-c option, 1: "+err.Error())
+	case cur.msg != "" && !silent:
+		out = append(out, cur.msg)
+	}
+	if cur == s {
+		// The vi status row keeps the file-load message, as nvi's does.
+		s.msg, s.msgKind = savedMsg, savedKind
+	}
+	if !wasEx {
+		for _, x := range e.screens {
+			if x.mode == ModeExText {
+				x.mode = ModeCommand
+				x.exTranscript = nil
+			}
+		}
+		if cur.mode == ModeExText {
+			cur.mode = ModeCommand
+		}
+	}
+	// Entering vi centers the cursor line (nvi vi.c v_init: SC_SCR_CENTER).
+	cur.centerNext = true
+	e.startupOut = append(e.startupOut, out...)
+	return err == nil
+}
+
+// TakeStartupOutput returns and clears what the -c/+cmd command printed (see
+// RunStartupCmd). A terminal host prints it before starting the screen and,
+// when there is any, waits for Enter ("Press Enter to continue: ", nvi
+// common/main.c); the batch host copies it to standard output.
+func (e *Engine) TakeStartupOutput() []string {
+	out := e.startupOut
+	e.startupOut = nil
+	return out
+}
 
 // TakeMessage returns and clears the pending status message, if any. A
 // line-oriented ex host prints it before the first prompt (e.g. the file-load
@@ -91,7 +173,10 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		return nil, nil
 	}
 	if trimmed == "" {
-		text, _ := e.ExStep()
+		text, ok := e.ExStep()
+		if !ok && silent {
+			return e.exOut, errors.New(text) // a batch script stops here, like nvi's
+		}
 		e.exOut = append(e.exOut, text)
 		return e.exOut, nil
 	}
@@ -116,8 +201,12 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 // on failure the prompt stays and the message is shown below it.
 func (e *Engine) ExStep() (text string, ok bool) {
 	next := e.scr.cursor.Line + 1
-	if next > e.scr.store.Lines() {
-		return "at end-of-file", false
+	// Past the end, the implied +1 address is out of range (nvi ex.c
+	// ex_badaddr A_EOF / A_EMPTY).
+	if n := e.scr.store.Lines(); n == 0 {
+		return "Illegal address: the file is empty", false
+	} else if next > n {
+		return fmt.Sprintf("Illegal address: only %d lines in the file", n), false
 	}
 	e.scr.cursor = Pos{Line: next, Col: 0}
 	return FormatRawBytes(e.scr.lineRunes(next)), true
@@ -133,11 +222,14 @@ func (e *Engine) exPrintLines(l1, l2 int64) error {
 	return nil
 }
 
-// exitExMode returns to vi command mode.
+// exitExMode returns to vi command mode. Entering vi centers the cursor line
+// in the new screen (nvi vi.c v_init sets SC_SCR_CENTER).
 func (e *Engine) exitExMode() {
 	e.scr.mode = ModeCommand
 	e.scr.colon = nil
 	e.scr.exTranscript = nil
+	e.scr.centerNext = true
+	e.scr.scrollToCursor()
 }
 
 // exVisual implements :visual / :vi. A bare :vi returns to vi mode from ex
@@ -161,7 +253,9 @@ func (e *Engine) exVisual(c *exCmd) error {
 // exVsplit implements :vsplit [file] -- split the screen vertically and edit the
 // file (or the current file) in the new screen to the right (nvi vs_vsplit).
 func (e *Engine) exVsplit(c *exCmd) error {
-	path := strings.TrimSpace(c.arg)
+	// :vs takes the +cmd argument too (nvi's C_VSPLIT entry is ex_edit).
+	plusCmd, arg := splitPlusCmd(strings.TrimSpace(c.arg))
+	path := strings.TrimSpace(arg)
 	if path != "" {
 		names, err := e.expandFileArgs(path)
 		if err != nil {
@@ -175,7 +269,10 @@ func (e *Engine) exVsplit(c *exCmd) error {
 		// (nvi :vsplit is ex_edit, ex/ex_edit.c).
 		e.noteAltName(path)
 	}
-	return e.vsplitNewScreen(path)
+	if err := e.vsplitNewScreen(path); err != nil {
+		return err
+	}
+	return e.runPlusCmd(plusCmd, plusNewScreen)
 }
 
 // exEcho emits a line of ex output: to the line-host buffer when one is driving

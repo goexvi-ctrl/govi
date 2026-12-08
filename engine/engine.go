@@ -121,6 +121,16 @@ type Engine struct {
 	launchCtx LaunchContext
 	cwd       string // per-instance working directory (:cd, relative :read/:write)
 
+	// startupCmdRan records that the -c/+cmd command ran (nvi gp->c_option),
+	// which then owns the initial cursor: EnterEx leaves it alone.
+	startupCmdRan bool
+	// startupOut is what the -c/+cmd command printed, for the host to show
+	// before the first screen (see RunStartupCmd / TakeStartupOutput).
+	startupOut []string
+	// noPrintDefault keeps a bare address in ex mode from printing the line
+	// (nvi E_NOPRDEF, set by ex_run_str for -c and .exrc commands).
+	noPrintDefault bool
+
 	// cmdRunner, when non-nil, runs shell command lines in-process instead of
 	// spawning the shell option, for hosts where fork/exec is unavailable
 	// (iOS). See CommandRunner and SetCommandRunner.
@@ -376,9 +386,10 @@ func (e *Engine) ClearQuit() { e.quit = false }
 // configuration), as if typed on the colon line without the leading ':'.
 func (e *Engine) RunEx(cmd string) error { return e.exExecute(cmd) }
 
-// RunStartupEx runs a command-line startup ex command (-c/+cmd, -t tag) after
-// the initial file is opened, reporting failure on the status line the way
-// nvi runs c_option, rather than returning the error to the host.
+// RunStartupEx runs a command-line startup ex command (the -t tag lookup)
+// after the initial file is opened, reporting failure on the status line
+// rather than returning the error to the host. The -c/+cmd command has its
+// own entry point, RunStartupCmd.
 func (e *Engine) RunStartupEx(cmd string) { e.runColon(cmd) }
 
 // curView builds the read-only View over the editor state: a plain single-screen

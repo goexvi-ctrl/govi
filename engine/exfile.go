@@ -176,8 +176,7 @@ func (e *Engine) exEdit(c *exCmd) error {
 		if err := e.editNewScreen(path); err != nil {
 			return err
 		}
-		e.runPlusCmd(plusCmd)
-		return nil
+		return e.runPlusCmd(plusCmd, plusNewScreen)
 	}
 	if path == "" {
 		path = e.scr.name
@@ -192,7 +191,8 @@ func (e *Engine) exEdit(c *exCmd) error {
 	// Re-editing the current file (":e!" to discard changes) restores the cursor
 	// to where it was, rather than homing to line 1 (nvi remembers the position
 	// across the reload). Editing a different file starts at the top as usual.
-	reediting := plusCmd == "" && e.samePath(path, e.scr.name)
+	sameFile := e.samePath(path, e.scr.name)
+	reediting := plusCmd == "" && sameFile
 	savedCursor := e.scr.cursor
 	if err := e.Open(path); err != nil {
 		return err
@@ -201,25 +201,50 @@ func (e *Engine) exEdit(c *exCmd) error {
 		e.scr.cursor = savedCursor
 		e.scr.clampCursor()
 	}
-	// A "+cmd" argument runs once the file is loaded (:e +N file, :e +/pat file),
-	// like the command-line +cmd form (nvi ex_edit -> the same c_option path).
-	e.runPlusCmd(plusCmd)
-	return nil
+	// A "+cmd" argument runs once the file is loaded (:e +N file, :e +/pat file).
+	// Re-editing the current file centers the result, like any file nvi has
+	// seen before (common/exf.c file_cinit FR_CURSORSET -> SC_SCR_CENTER).
+	place := plusTop
+	if sameFile {
+		place = plusCenter
+	}
+	return e.runPlusCmd(plusCmd, place)
 }
 
-// runPlusCmd runs the ex command peeled off an :edit/:next "+cmd" argument, on
-// the freshly loaded file. Empty cmd is a no-op. Failures land on the status
-// line rather than aborting the (already successful) file switch.
-func (e *Engine) runPlusCmd(cmd string) {
+// plusPlace says where runPlusCmd puts the +cmd's landing line on the screen.
+type plusPlace int
+
+const (
+	plusTop       plusPlace = iota // a file not edited before: at the top (SC_SCR_TOP)
+	plusCenter                     // a file edited before: centered (SC_SCR_CENTER)
+	plusNewScreen                  // a new split screen: the normal scroll (vs_split)
+)
+
+// runPlusCmd runs the ex command peeled off an :edit/:vsplit "+cmd" argument,
+// on the freshly loaded file. Empty cmd is a no-op. Like nvi, the command
+// starts on the last line of the file, column 0 (ex/ex.c E_MOVETOEND: "Any
+// commands executed from a +cmd are executed starting at the first column of
+// the last line of the file"), so :e +s/x/y/ file changes the last line. Its
+// failure is the command's failure (nvi runs it as part of the :edit command
+// line), reported after the (already successful) file switch.
+func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 	if cmd == "" {
-		return
+		return nil
 	}
-	e.runColon(cmd)
-	// nvi positions a freshly loaded file so the +cmd's landing line is the top
-	// of the window (as "vi +N file" does from the command line), rather than
-	// leaving the window at line 1 with the cursor part-way down.
 	s := e.scr
-	s.top = clampLine(s, s.cursor.Line)
+	if n := s.store.Lines(); n > 0 {
+		s.cursor = Pos{Line: n, Col: 0}
+	}
+	err := e.exExecute(cmd)
+	s = e.scr
+	switch place {
+	case plusTop:
+		s.top = clampLine(s, s.cursor.Line)
+	case plusCenter:
+		s.centerNext = true
+		s.scrollToCursor()
+	}
+	return err
 }
 
 // exNext implements :n[!] -- edit the next file in the argument list. :N

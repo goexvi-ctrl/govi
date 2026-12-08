@@ -125,6 +125,7 @@ const recoverFlushDelay = 2 * time.Second
 // The tcell screen -- raw mode, alternate buffer -- starts on first entry to
 // vi mode, so a pure ex session never disturbs the terminal.
 func (f *Frontend) Run() {
+	f.startupPause()
 	if f.eng.ExActive() {
 		// Starting in ex mode: no screen yet, so size the engine (ex output
 		// formatting, the window option) from the tty directly.
@@ -149,6 +150,29 @@ func (f *Frontend) Run() {
 		w, h := f.scr.Size()
 		f.eng.Resize(textRows(h), w)
 		if f.runVisual(sigCh) {
+			return
+		}
+	}
+}
+
+// startupPause shows what the -c/+cmd command printed, before any screen
+// exists, and waits for a line, as nvi's main does when ex had to write to
+// the terminal during startup (common/main.c, SC_SCR_EX): the output, then
+// "Press Enter to continue: ", read in cooked mode up to a newline.
+func (f *Frontend) startupPause() {
+	out := f.eng.TakeStartupOutput()
+	if len(out) == 0 {
+		return
+	}
+	for _, o := range out {
+		fmt.Fprintln(os.Stdout, o)
+	}
+	fmt.Fprint(os.Stdout, "Press Enter to continue: ")
+	// Read byte by byte so nothing past the newline is consumed from stdin.
+	var b [1]byte
+	for {
+		n, err := os.Stdin.Read(b[:])
+		if err != nil || (n == 1 && (b[0] == '\n' || b[0] == '\r')) {
 			return
 		}
 	}

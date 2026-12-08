@@ -104,6 +104,11 @@ type screen struct {
 	// vi/v_ex.c); the status line shows "!" while the command is typed.
 	filterL1, filterL2 int64
 
+	// centerNext asks the next scrollToCursor with a known screen size to put
+	// the cursor line in the middle of the map (nvi v_init's SC_SCR_CENTER on
+	// entering vi, and file_cinit's re-edit of a known file).
+	centerNext bool
+
 	// exTranscript is the scrolling output shown while mode == ModeExText.
 	exTranscript []string
 
@@ -736,6 +741,11 @@ func (s *screen) scrollToCursor() {
 	}
 	if s.top < 1 {
 		s.top = 1
+	}
+	if s.centerNext {
+		s.centerNext = false
+		s.top = s.topForMiddle(s.cursor.Line)
+		return
 	}
 
 	// Small map: expand toward full height until the cursor fits (vs_refresh.c).

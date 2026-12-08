@@ -184,9 +184,10 @@ func (e *Engine) exExecute(line string) error {
 		if c.addrCount > 0 {
 			// In ex (line) mode a bare address prints the line(s) and makes the
 			// last one current; in vi it just moves the cursor (the line is
-			// already visible on screen). A line of a :source'd file never
-			// prints by default (nvi ex_init.c:284 E_NOPRDEF, ex.c:1301).
-			if e.scr.mode == ModeExText && e.sourcing == 0 {
+			// already visible on screen). A line of a :source'd file, or the
+			// -c/+cmd command, never prints by default (nvi ex_init.c:284
+			// E_NOPRDEF, ex.c:1301).
+			if e.scr.mode == ModeExText && e.sourcing == 0 && !e.noPrintDefault {
 				return e.exPrintLines(c.addr1, c.addr2)
 			}
 			e.gotoLine(c.addr2)

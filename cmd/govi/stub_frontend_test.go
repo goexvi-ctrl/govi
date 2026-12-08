@@ -302,3 +302,71 @@ func TestRun_noFileOpensTempBuffer(t *testing.T) {
 		t.Fatal("no-file invocation should open a temporary buffer")
 	}
 }
+
+// TestRun_exBatchStartsOnLastLine covers D174: a batch script starts on the
+// last line of the file (nvi common/exf.c file_cinit), so a command with no
+// address acts there, not on line 1.
+func TestRun_exBatchStartsOnLastLine(t *testing.T) {
+	file := writeFixture(t, "one\ntwo\nthree\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+		".=\np\ns/three/3/\nwq\n")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	if stdout != "3\nthree\n" {
+		t.Errorf("stdout = %q, want the last line's number and text", stdout)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "one\ntwo\n3\n" {
+		t.Errorf("file = %q, want the last line substituted", got)
+	}
+	// A bare <enter> past the end is an error that stops the script.
+	file = writeFixture(t, "one\n")
+	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", file}, false, "\n1d\nwq\n")
+	if code != 1 || stdout != "script, 1: Illegal address: only 1 lines in the file\n" {
+		t.Errorf("enter at EOF: code %d stdout %q", code, stdout)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "one\n" {
+		t.Errorf("file = %q; the script should have stopped", got)
+	}
+}
+
+// TestRun_commandFlagRunsOnLastLine covers D172: -c runs with the current
+// line at the last line, so s/one/ONE/ (line 1 only) fails instead of editing
+// line 1; in batch mode the failure is printed and stops the session.
+func TestRun_commandFlagRunsOnLastLine(t *testing.T) {
+	file := writeFixture(t, "one\ntwo\nthree\n")
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", "-c", "s/one/ONE/", file}, false, "wq\n")
+	if code != 1 || !strings.HasPrefix(stdout, "-c option, 1: ") {
+		t.Errorf("-c s/one/ONE/: code %d stdout %q; want a -c option, 1: error", code, stdout)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "one\ntwo\nthree\n" {
+		t.Errorf("file = %q; want it untouched", got)
+	}
+	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", "-c", "2d", file}, false, ".=\n1d\nwq\n")
+	if code != 0 || stdout != "2\n" {
+		t.Errorf("-c 2d: code %d stdout %q", code, stdout)
+	}
+	if got, _ := os.ReadFile(file); string(got) != "three\n" {
+		t.Errorf("file = %q, want three", got)
+	}
+
+	// In vi mode the command also starts on the last line.
+	file = writeFixture(t, "one\ntwo\nthree\n")
+	eng := startEngineAs(t, "govi", []string{"-n", "-c", "s/one/ONE/", file})
+	eng.WithView(func(v engine.View) {
+		if v.Cursor().Line != 3 || string(v.Line(1).Text) != "one" {
+			t.Errorf("vi -c s/one/ONE/: line %d, line 1 %q", v.Cursor().Line, v.Line(1).Text)
+		}
+	})
+	if out := eng.TakeStartupOutput(); len(out) != 1 || !strings.HasPrefix(out[0], "-c option, 1: ") {
+		t.Errorf("startup output = %q, want the -c error for the Press Enter pause", out)
+	}
+
+	// -e: ex mode starts on the last line too.
+	eng = startEngineAs(t, "govi", []string{"-n", "-e", file})
+	eng.WithView(func(v engine.View) {
+		if v.Cursor().Line != 3 {
+			t.Errorf("-e: start line %d, want 3", v.Cursor().Line)
+		}
+	})
+}
