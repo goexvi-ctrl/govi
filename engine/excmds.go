@@ -538,6 +538,9 @@ func (e *Engine) exWrite(c *exCmd) error {
 		if target == "" {
 			return fmt.Errorf("No current filename")
 		}
+		if err := dirWriteErr(e.resolvePath(target), target); err != nil {
+			return err
+		}
 		n, b, err := e.writeRange(e.resolvePath(target), l1, l2, appendMode)
 		if err != nil {
 			return err
@@ -640,6 +643,9 @@ func (e *Engine) Save(path string) error {
 		return fmt.Errorf("No current filename")
 	}
 	target := e.resolvePath(given)
+	if err := dirWriteErr(target, given); err != nil {
+		return err
+	}
 	// Whether the file exists yet controls nvi's "new file:" message prefix.
 	_, statErr := os.Stat(target)
 	wasNew := os.IsNotExist(statErr)
@@ -683,6 +689,17 @@ func (e *Engine) Save(path string) error {
 		e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", filepath.Base(target), n, b)
 	}
 	e.scr.msgKind = MsgInfo
+	return nil
+}
+
+// dirWriteErr is nvi's failure to open a directory for writing (common/exf.c
+// file_write: open(2) fails with EISDIR, reported as M_SYSERR): "Error: d: Is a
+// directory". govi's write would otherwise fail at the rename with a message
+// naming its temp file.
+func dirWriteErr(resolved, shown string) error {
+	if fi, err := os.Stat(resolved); err == nil && fi.IsDir() {
+		return fmt.Errorf("Error: %s: Is a directory", shown)
+	}
 	return nil
 }
 

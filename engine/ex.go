@@ -110,6 +110,7 @@ func init() {
 		{full: "cd", min: 2, fn: (*Engine).exCd},
 		{full: "chdir", min: 2, fn: (*Engine).exCd},
 		{full: "file", min: 1, fn: (*Engine).exFile},
+		{full: "mkexrc", min: 2, fn: (*Engine).exMkexrc},
 		{full: "tag", min: 2, fn: (*Engine).exTag, newScreen: true},
 		{full: "tagnext", min: 4, fn: (*Engine).exTagNext},
 		{full: "tagpop", min: 4, fn: (*Engine).exTagPop},
@@ -169,6 +170,9 @@ func (e *Engine) exExecute(line string) error {
 	}
 	if c == nil {
 		return nil
+	}
+	if err := e.needFileYet(c); err != nil {
+		return err
 	}
 	if err := e.checkEmptyFileAddrs(c); err != nil {
 		return err

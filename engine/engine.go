@@ -132,6 +132,7 @@ type Engine struct {
 	lastBang string
 
 	startup   bool // true while reading EXINIT / exrc startup information
+	noFileYet bool // no file read in yet (the startup sources): see needFileYet
 	inGlobal  bool // a :g/:v body is running (nvi SC_EX_GLOBAL)
 	sourcing  int  // nesting depth of running :source commands
 	launchCtx LaunchContext
@@ -148,6 +149,9 @@ type Engine struct {
 	// startupOut is what the -c/+cmd command printed, for the host to show
 	// before the first screen (see RunStartupCmd / TakeStartupOutput).
 	startupOut []string
+	// deferredCmd is a -c/+cmd command held back because the first file was
+	// new; it runs when an existing file is next loaded (runDeferredStartupCmd).
+	deferredCmd string
 	// noPrintDefault keeps a bare address in ex mode from printing the line
 	// (nvi E_NOPRDEF, set by ex_run_str for -c and .exrc commands).
 	noPrintDefault bool
@@ -227,8 +231,11 @@ func (e *Engine) switchExf(x *exf) {
 	// file_cinit: sp->rcm = sp->cno).
 	s.desiredCol = 0
 	s.desiredEOL = false
-	s.mode = ModeCommand
-	s.showModeLabel = "Command"
+	// A file switch in ex mode (Q, or ex batch mode) stays in ex mode.
+	if s.mode != ModeExText {
+		s.mode = ModeCommand
+		s.showModeLabel = "Command"
+	}
 	s.colon = nil
 	// Keep the vi state machine across the file switch. nvi's :n reuses the
 	// same screen and only swaps the underlying file, so the vi-private state
@@ -242,7 +249,30 @@ func (e *Engine) switchExf(x *exf) {
 // Open loads path into the active buffer. A missing file starts an empty,
 // unsaved buffer named path (vi's "new file"). Large files are paged from disk
 // rather than read whole.
+//
+// Once the file is in, nvi's file_cinit (common/exf.c) places the cursor: in
+// ex mode on the last line, at its first nonblank (the file stays in ex mode),
+// and a -c command held back for a new first file (RunStartupCmd) runs now if
+// this file exists.
 func (e *Engine) Open(path string) error {
+	if err := e.openFile(path); err != nil {
+		return err
+	}
+	s := e.scr
+	if s.mode == ModeExText {
+		if n := s.store.Lines(); n > 0 {
+			s.cursor = Pos{Line: n, Col: s.nviNonblank(n)}
+			s.desiredCol = s.displayCursorColOf(n, s.cursor.Col)
+			s.desiredEOL = false
+		}
+	}
+	if e.deferredCmd != "" && e.fileExists(s.name) {
+		e.runDeferredStartupCmd()
+	}
+	return nil
+}
+
+func (e *Engine) openFile(path string) error {
 	// Keep the file name exactly as given (relative or absolute), like nvi's
 	// FR_NAME: it is what the status line shows and, crucially, what later file
 	// operations re-resolve against the *current* directory. Only the filesystem
@@ -250,6 +280,7 @@ func (e *Engine) Open(path string) error {
 	// make a :w after a :cd write to the original directory instead of the new one.
 	name := strings.TrimSpace(path)
 	resolved := e.canonicalPath(name)
+	e.noFileYet = false // an :e in a startup file reads one in
 	// Remember the file we are leaving as the alternate file.
 	if e.scr != nil && e.scr.name != "" && e.scr.name != name {
 		e.scr.altFile = e.scr.name
@@ -261,6 +292,24 @@ func (e *Engine) Open(path string) error {
 		e.restoreFilePos(e.scr)
 		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
 		return nil
+	}
+	// nvi file_init (common/exf.c) edits anything that exists but warns when
+	// it is not a regular file. Its db layer reads no lines from a directory,
+	// so a directory is edited as an empty buffer under its name; reading it
+	// here would load the raw directory entries.
+	notRegular := ""
+	if fi, err := os.Stat(resolved); err == nil && !fi.Mode().IsRegular() {
+		notRegular = fmt.Sprintf("Warning: %s is not a regular file", name)
+		if fi.IsDir() {
+			e.releaseLock()
+			e.replaceBuffer(buffer.NewMem(), name)
+			setOpenReadonly(e.scr, resolved, false)
+			if len(e.scr.argv) > 1 {
+				e.scr.showFileCount = true
+			}
+			e.scr.msg, e.scr.msgKind = notRegular, MsgError
+			return nil
+		}
 	}
 	store, fh, err := buffer.NewPagedFile(resolved)
 	if err != nil {
@@ -305,6 +354,9 @@ func (e *Engine) Open(path string) error {
 	if e.hasRecovery(resolved) {
 		e.scr.msg = fmt.Sprintf("%s: recovery file exists; use :recover to restore it", e.scr.name)
 		e.scr.msgKind = MsgInfo
+	}
+	if notRegular != "" {
+		e.scr.msg, e.scr.msgKind = notRegular, MsgError
 	}
 	return nil
 }

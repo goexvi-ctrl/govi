@@ -408,8 +408,16 @@ func (e *Engine) vsplitNewScreen(name string) error {
 }
 
 // newScreenEdit loads name into a new sibling screen and places it with the
-// given split function, then sets both screens' transient status line.
+// given split function, then sets both screens' transient status line. The
+// new screen's argument list is the file it edits (nvi ex_N_edit:
+// ex_buildargv(sp, NULL, frp->name)).
 func (e *Engine) newScreenEdit(name string, split func(*Engine, *screen) error) error {
+	return e.newScreenEditArgs(name, nil, split)
+}
+
+// newScreenEditArgs is newScreenEdit with an explicit argument list for the
+// new screen (nvi ex_N_next, ":N file ..."); a nil argv means the file edited.
+func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engine, *screen) error) error {
 	name = strings.TrimSpace(name)
 	parent := e.scr
 	ns := e.newSiblingScreen()
@@ -425,6 +433,10 @@ func (e *Engine) newScreenEdit(name string, split func(*Engine, *screen) error) 
 		}
 		e.loadScreenFile(ns, name)
 	}
+	if argv == nil && ns.name != "" {
+		argv = []string{ns.name}
+	}
+	ns.argv, ns.argIdx = argv, 0
 	if err := split(e, ns); err != nil {
 		// Splitting failed (screen too small): drop the new screen and report.
 		e.releaseExf(ns)
@@ -454,6 +466,12 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	if x := e.findExf(s, resolved); x != nil {
 		attachExf(s, x)
 		e.restoreFilePos(s)
+		return
+	}
+	// A directory is edited as an empty buffer, with nvi's warning (see Open).
+	if fi, err := os.Stat(resolved); err == nil && fi.IsDir() {
+		s.msg = fmt.Sprintf("Warning: %s is not a regular file", name)
+		s.msgKind = MsgError
 		return
 	}
 	store, fh, err := buffer.NewPagedFile(resolved)

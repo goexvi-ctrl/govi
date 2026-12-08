@@ -11,25 +11,77 @@ import (
 
 const maxExrcSize = 1 << 20 // 1 MiB, matching nvi ex_source.c
 
+// runStartupScript runs the commands of one startup source -- EXINIT, NEXINIT
+// or an exrc file -- before any file has been read in. As in nvi (ex/ex_init.c
+// ex_run_str / ex_run_file, then ex_cmd), the first command that fails ends the
+// source: its later lines do not run. The error is reported as
+// "name, line: message" (msgq's if_name prefix), followed, when more commands
+// were left, by "Ex command failed: pending commands discarded" (ex/ex.c
+// ex_cmd). The messages are kept for the host to show before the first screen
+// with "Press Enter to continue" (see TakeStartupOutput). A carriage return is
+// part of the line, as in nvi, so a CRLF file fails on its first command.
 func (e *Engine) runStartupScript(name, text string) error {
 	e.startup = true
-	defer func() { e.startup = false }()
+	e.noFileYet = true
+	defer func() { e.startup = false; e.noFileYet = false }()
 
 	lines := strings.Split(text, "\n")
 	for i, raw := range lines {
-		line := strings.TrimRight(raw, "\r")
-		line = strings.TrimSpace(line)
+		line := strings.Trim(raw, " \t")
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
 		if err := e.exExecute(line); err != nil {
-			fmt.Fprintf(os.Stderr, "govi: %s:%d: %v\n", name, i+1, err)
+			e.startupOut = append(e.startupOut, fmt.Sprintf("%s, %d: %v", name, i+1, err))
+			if strings.TrimSpace(strings.Join(lines[i+1:], "")) != "" {
+				e.startupOut = append(e.startupOut,
+					fmt.Sprintf("%s, %d: Ex command failed: pending commands discarded", name, i+1))
+			}
+			return nil
 		}
 		if e.quit {
 			return nil
 		}
 	}
 	return nil
+}
+
+// needFileYet is nvi's check for a command run before any file has been read
+// in (the startup sources; sp->ep == NULL): a command that works on the file's
+// text fails with "The X command requires that a file have already been read
+// in" (ex/ex.h NEEDFILE), and so does any address, with "Command failed, no
+// file read in yet." for a bare address (ex/ex.c ex_badaddr).
+func (e *Engine) needFileYet(c *exCmd) error {
+	if !e.noFileYet {
+		return nil
+	}
+	if c.def == nil {
+		if c.addrCount > 0 {
+			return errors.New("Command failed, no file read in yet.")
+		}
+		return nil
+	}
+	name := c.def.full
+	switch name {
+	case "substitute":
+		name = "s"
+	case "vglobal":
+		name = "v"
+	}
+	if c.addrCount > 0 || needFileCmds[c.def.full] {
+		return fmt.Errorf("The %s command requires that a file have already been read in", name)
+	}
+	return nil
+}
+
+// needFileCmds are the commands whose nvi handlers start with NEEDFILE.
+var needFileCmds = map[string]bool{
+	"append": true, "insert": true, "change": true, "global": true, "vglobal": true,
+	"put": true, "k": true, "mark": true, "delete": true, "=": true, "yank": true,
+	"file": true, "join": true, "move": true, "copy": true, "t": true,
+	"preserve": true, "print": true, "list": true, "number": true, "#": true,
+	"<": true, ">": true, "substitute": true, "&": true, "~": true,
+	"write": true, "wq": true, "wn": true, "xit": true,
 }
 
 // maxSourceDepth bounds :source nesting. nvi has no limit -- a file that

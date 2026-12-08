@@ -118,13 +118,13 @@ func (e *Engine) LoadStartup() error {
 		cwd = ctx.Cwd
 	}
 
-	v, info, err := e.tryStartupFile(filepath.Join(cwd, pathNexrc), false, false)
+	v, info, err := e.tryStartupFileAs(filepath.Join(cwd, pathNexrc), pathNexrc, false, false)
 	if err != nil {
 		return err
 	}
 	switch v {
 	case exrcNoExist:
-		v, info, err = e.tryStartupFile(filepath.Join(cwd, pathExrc), false, false)
+		v, info, err = e.tryStartupFileAs(filepath.Join(cwd, pathExrc), pathExrc, false, false)
 		if err != nil {
 			return err
 		}
@@ -148,6 +148,12 @@ func sameStartupFile(home fileID, local os.FileInfo) bool {
 }
 
 func (e *Engine) tryStartupFile(path string, rootOwn, rootID bool) (exrcVerdict, os.FileInfo, error) {
+	return e.tryStartupFileAs(path, path, rootOwn, rootID)
+}
+
+// tryStartupFileAs is tryStartupFile with the name its error messages show:
+// nvi names the local startup files as it opened them, ".nexrc" or ".exrc".
+func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool) (exrcVerdict, os.FileInfo, error) {
 	v, info, err := exrcAllowed(path, rootOwn, rootID)
 	if err != nil {
 		return exrcNoPerm, nil, err
@@ -162,7 +168,7 @@ func (e *Engine) tryStartupFile(path string, rootOwn, rootID bool) (exrcVerdict,
 	if len(data) > maxExrcSize {
 		return exrcNoPerm, info, fmt.Errorf("%s: file too large", path)
 	}
-	if err := e.runStartupScript(path, string(data)); err != nil {
+	if err := e.runStartupScript(shown, string(data)); err != nil {
 		return exrcNoPerm, info, err
 	}
 	return exrcOK, info, nil

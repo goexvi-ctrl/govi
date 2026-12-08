@@ -795,6 +795,12 @@ func splitRunes(r []rune, sep rune) [][]rune {
 // readFileLines reads path and splits it into lines, dropping a single trailing
 // newline (matching how files load into the buffer).
 func readFileLines(path string) ([][]rune, error) {
+	// nvi ex_read (ex/ex_read.c): "Historically, vi did not permit reads from
+	// non-regular files, nor did it distinguish between "read !" and "read!",
+	// so there was no way to "force" it."
+	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() && fi.Mode()&os.ModeNamedPipe == 0 {
+		return nil, fmt.Errorf("Only regular files and named pipes may be read")
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

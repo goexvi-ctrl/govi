@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -56,6 +57,45 @@ func (e *Engine) EnterEx() {
 // the first screen and waits for Enter, as nvi main.c does. ok is false when
 // the command failed.
 func (e *Engine) RunStartupCmd(cmd string, silent bool) (ok bool) {
+	// nvi file_cinit runs the c_option only for a file that existed when it
+	// was loaded (!FR_NEWFILE). On a new file -- a name that does not exist,
+	// or no file at all (the temporary) -- the command waits for the next
+	// file that is loaded (:e, :n, ...); see runDeferredStartupCmd.
+	if e.scr.tempFile || e.scr.name == "" || !e.fileExists(e.scr.name) {
+		e.deferredCmd = cmd
+		return true
+	}
+	return e.runStartupCmdNow(cmd, silent)
+}
+
+// fileExists reports whether name (resolved against the current directory)
+// exists on disk.
+func (e *Engine) fileExists(name string) bool {
+	_, err := os.Stat(e.canonicalPath(name))
+	return err == nil
+}
+
+// runDeferredStartupCmd runs a -c / +cmd command that was held back because
+// the first file was new (RunStartupCmd), now that an existing file has been
+// loaded (nvi common/exf.c file_cinit, gp->c_option). Like the +cmd of :edit
+// it starts on the last line of the file, and it runs only once. Its failure
+// is reported on the message line, after the file switch.
+func (e *Engine) runDeferredStartupCmd() {
+	cmd := e.deferredCmd
+	if cmd == "" {
+		return
+	}
+	e.deferredCmd = ""
+	place := plusTop
+	if e.scr.centerNext {
+		place = plusCenter
+	}
+	if err := e.runPlusCmd(cmd, place); err != nil {
+		e.scr.msg, e.scr.msgKind = err.Error(), MsgError
+	}
+}
+
+func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	e.startupCmdRan = true
 	s := e.scr
 	if n := s.store.Lines(); n > 0 {
@@ -239,7 +279,16 @@ func (e *Engine) exitExMode() {
 // an argument this delegates to exEdit (which also handles the capital form).
 func (e *Engine) exVisual(c *exCmd) error {
 	if strings.TrimSpace(c.arg) != "" {
-		return e.exEdit(c)
+		// From ex mode, :vi file edits the file and enters vi, as it did
+		// before Open kept ex mode across a file switch. (nvi's ex-mode
+		// :visual takes no file name: "Usage: [line] vi[sual] ...".)
+		if err := e.exEdit(c); err != nil {
+			return err
+		}
+		if e.scr.mode == ModeExText {
+			e.exitExMode()
+		}
+		return nil
 	}
 	if c.newScreen {
 		return e.editNewScreen("")

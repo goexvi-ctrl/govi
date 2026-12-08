@@ -91,15 +91,32 @@ func (e *Engine) noteAltName(name string) {
 	}
 }
 
-// exFile implements :f[ile] [name] — show status and optionally rename the buffer.
+// exFile implements :f[ile] [name] -- show status and optionally rename the
+// buffer (nvi ex/ex_file.c ex_file). Its syntax is "f1o" (ex/ex_cmd.c): no
+// address and no !, and the argument is expanded like any file name (% and #,
+// shell metacharacters) and must come to at most one name, or it is a usage
+// error. A rename always marks the name changed and makes the old name the
+// alternate file, unless the buffer was a temporary one, which the new name
+// turns into an ordinary file.
 func (e *Engine) exFile(c *exCmd) error {
-	name := strings.TrimSpace(c.arg)
-	if name != "" {
-		old := e.scr.name
-		if old != "" && old != name {
-			e.scr.altFile = old
-			e.scr.nameChanged = true
+	const usage = "Usage: f[ile] [name]"
+	if c.addrCount > 0 || c.force {
+		return fmt.Errorf(usage)
+	}
+	if arg := strings.TrimSpace(c.arg); arg != "" {
+		names, err := e.expandFileArgs(arg)
+		if err != nil {
+			return err
 		}
+		if len(names) != 1 {
+			return fmt.Errorf(usage)
+		}
+		name := names[0]
+		if !e.scr.tempFile && e.scr.name != "" {
+			e.scr.altFile = e.scr.name
+		}
+		e.scr.tempFile = false
+		e.scr.nameChanged = true
 		e.scr.name = name
 		e.fe.SetTitle(filepath.Base(name))
 	}
@@ -261,20 +278,54 @@ func (e *Engine) checkModified(force bool, msg string) error {
 	return fmt.Errorf("%s", msg)
 }
 
+// exNext is nvi's ex_next (ex/ex_args.c): ":n[!] [+cmd] [file ...]". File
+// arguments (expanded like any file name: %, #, globs) replace the argument
+// list, and the first of them is edited; with none, the next file in the list
+// is. A "+cmd" runs once the file is loaded, as for :edit.
 func (e *Engine) exNext(c *exCmd) error {
-	if e.scr.argIdx+1 >= len(e.scr.argv) {
+	plusCmd, arg := splitPlusCmd(strings.TrimSpace(c.arg))
+	var names []string
+	if arg = strings.TrimSpace(arg); arg != "" {
+		var err error
+		if names, err = e.expandFileArgs(arg); err != nil {
+			return err
+		}
+	}
+	if len(names) == 0 && e.scr.argIdx+1 >= len(e.scr.argv) {
 		return fmt.Errorf("No more files to edit")
 	}
 	if c.newScreen {
-		// :N edits the parent's next file in a new screen, which inherits the
-		// arglist positioned at that file; the parent screen is left untouched.
-		return e.editArgNewScreen(e.scr.argIdx + 1)
+		// :N edits the parent's next file in a new screen; the parent screen
+		// is left untouched. With file arguments the new screen edits the
+		// first and gets them as its argument list (ex_N_next).
+		var err error
+		if len(names) == 0 {
+			err = e.editArgNewScreen(e.scr.argIdx + 1)
+		} else {
+			err = e.newScreenEditArgs(names[0], names, (*Engine).splitHoriz)
+		}
+		if err != nil {
+			return err
+		}
+		return e.runPlusCmd(plusCmd, plusNewScreen)
 	}
 	if err := e.checkModified(c.force, "No write since last change (use :n! to override)"); err != nil {
 		return err
 	}
-	e.scr.argIdx++
-	return e.Open(e.scr.argv[e.scr.argIdx])
+	if len(names) > 0 {
+		e.scr.argv = names
+		e.scr.argIdx = 0
+	} else {
+		e.scr.argIdx++
+	}
+	if err := e.Open(e.scr.argv[e.scr.argIdx]); err != nil {
+		return err
+	}
+	place := plusTop
+	if e.scr.centerNext {
+		place = plusCenter
+	}
+	return e.runPlusCmd(plusCmd, place)
 }
 
 // exPrev implements :prev[!] -- edit the previous file in the list. :Prev
@@ -294,8 +345,9 @@ func (e *Engine) exPrev(c *exCmd) error {
 }
 
 // editArgNewScreen opens the parent's argv[idx] file in a new horizontal split
-// (nvi :N/:P in a new screen). Like :E, the new screen starts with an empty
-// argument list; the parent screen keeps its own arglist position untouched.
+// (nvi :N/:P in a new screen, which run ex_edit). Like :E, the new screen's
+// argument list holds just that file; the parent screen keeps its own arglist
+// position untouched.
 func (e *Engine) editArgNewScreen(idx int) error {
 	parentArgv := e.scr.argv
 	if idx < 0 || idx >= len(parentArgv) {
@@ -306,11 +358,12 @@ func (e *Engine) editArgNewScreen(idx int) error {
 
 // exRewind implements :rewind[!] -- edit the first file in the list.
 func (e *Engine) exRewind(c *exCmd) error {
+	// nvi ex_rew: the missing list is reported before the modified check.
+	if len(e.scr.argv) == 0 {
+		return fmt.Errorf("No previous files to rewind")
+	}
 	if err := e.checkModified(c.force, "No write since last change (use :rewind! to override)"); err != nil {
 		return err
-	}
-	if len(e.scr.argv) == 0 {
-		return fmt.Errorf("No files to edit")
 	}
 	e.scr.argIdx = 0
 	return e.Open(e.scr.argv[0])
@@ -320,12 +373,13 @@ func (e *Engine) exRewind(c *exCmd) error {
 // brackets.
 func (e *Engine) exArgs(c *exCmd) error {
 	if len(e.scr.argv) == 0 {
-		e.scr.msg, e.scr.msgKind = "No files", MsgInfo
+		// nvi ex_args: an error message, though the command succeeds.
+		e.scr.msg, e.scr.msgKind = "No file list to display", MsgError
 		return nil
 	}
 	parts := make([]string, len(e.scr.argv))
 	for i, a := range e.scr.argv {
-		name := filepath.Base(a)
+		name := a // as given, directories and all (nvi ex_args)
 		if i == e.scr.argIdx {
 			name = "[" + name + "]"
 		}

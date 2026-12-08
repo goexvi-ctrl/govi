@@ -82,11 +82,16 @@ func TestRun_noSnapshotWarns(t *testing.T) {
 }
 
 // TestRun_commandCanQuit checks a -c command that exits (nvi c_option) ends
-// the session before the run loop starts.
+// the session before the run loop starts. The file must exist: on a new file
+// (or with no file) nvi holds the command back for the next file (D260).
 func TestRun_commandCanQuit(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
+	file := filepath.Join(t.TempDir(), "f.txt")
+	if err := os.WriteFile(file, []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	ran := false
-	code, _, _ := captureRun(t, []string{"-n", "-c", "q!"}, func() {
+	code, _, _ := captureRun(t, []string{"-n", "-c", "q!", file}, func() {
 		useStubFrontend()
 		runEditor = func(fe editorHost) { ran = true }
 	})
