@@ -158,9 +158,9 @@ var optDefs = []optDef{
 	// milliseconds, and tooltipfile the definitions file (see gui/README.md).
 	// Inert in terminal govi. Nothing shows until tooltipfile is set, so the
 	// hover default is harmless out of the box.
-	{name: "tooltip", typ: optStr, dS: "hover"},
-	{name: "tooltipdelay", typ: optNum, dN: 500},
-	{name: "tooltipfile", typ: optStr},
+	{name: "tooltip", typ: optStr, dS: "hover", govi: true},
+	{name: "tooltipdelay", typ: optNum, dN: 500, govi: true},
+	{name: "tooltipfile", typ: optStr, govi: true},
 	{name: "ttywerase", typ: optBool},
 	// unicode (govi only, default on): text input's ^X takes up to 6 hex
 	// digits and enters that Unicode code point. Off, ^X works as nvi's: at
@@ -863,11 +863,11 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 }
 
 // optNotInNvi reports an option nvi's :set does not list: govi's own
-// options, and the encodings (nvi lists them only when built with wide
+// options (the govi field), and the encodings (nvi lists them only when built with wide
 // character support).
 func optNotInNvi(name string) bool {
 	switch name {
-	case "fileencoding", "inputencoding", "tooltip", "tooltipdelay", "tooltipfile":
+	case "fileencoding", "inputencoding":
 		return true
 	}
 	d := optByName[name]

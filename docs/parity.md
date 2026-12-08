@@ -344,12 +344,21 @@ auditing reads of each name outside `engine/options.go`.
 
 ### govi-only extension options (not in nvi)
 
+This table is the register of every option govi has that nvi does not. Each new
+govi-only option gets a row here (and in README.md's options table) when it is
+added, for the planned annotated edition of the nvi reference manual. In the code
+these options carry `govi: true` in engine/options.go: they are found by full
+name or abbreviation only, never by a prefix.
+
 | Option | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `foreground` | no | ⚙️ | ✅ | GUI text color; inert in terminal |
 | `background` | no | ⚙️ | ✅ | GUI background color; inert in terminal |
 | `mode` | no | ⚙️ | ✅ | GUI selection mode (terminal/gui/contextual) |
 | `refresh` | no | ✅ | — | tcell repaint-throttle interval; GUI drives its own repaint |
+| `tooltip` | no | — | ✅ | GUI word tooltips: off, hover, manual (default hover; nothing shows until `tooltipfile` is set); inert in terminal |
+| `tooltipdelay` | no | — | ✅ | GUI tooltip hover delay in milliseconds (default 500) |
+| `tooltipfile` | no | — | ✅ | GUI tooltip definitions file (gui/README.md) |
 | `unicode` | no | ✅ | ✅ | On (default): `^X` takes up to 6 hex digits and enters a Unicode code point. Off: `^X` hex entry as in nvi, at most 2 digits entering a byte (0x80-0xff as a raw byte) |
 
 ---

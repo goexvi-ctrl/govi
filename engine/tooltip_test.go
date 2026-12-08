@@ -32,10 +32,13 @@ func TestSetTooltip(t *testing.T) {
 	if e.scr.opts.Str("tooltip") != "off" {
 		t.Fatalf("tooltip changed to %q after a rejected set", e.scr.opts.Str("tooltip"))
 	}
-	// The other two options: numeric delay and free-form file path. "tooltipd"
-	// and "tooltipf" are the shortest unambiguous prefixes ("tooltip" itself is
-	// an exact name).
-	if err := e.exExecute("set tooltipd=1200 tooltipf=/tmp/x.tips"); err != nil {
+	// The other two options: numeric delay and free-form file path. They are
+	// govi-only options, so they are found by full name only, never by a
+	// prefix ("tooltipd" is no option).
+	if err := e.exExecute("set tooltipd=1200"); err == nil {
+		t.Fatal("set tooltipd= should find no option")
+	}
+	if err := e.exExecute("set tooltipdelay=1200 tooltipfile=/tmp/x.tips"); err != nil {
 		t.Fatal(err)
 	}
 	if e.scr.opts.Int("tooltipdelay") != 1200 {
@@ -45,7 +48,7 @@ func TestSetTooltip(t *testing.T) {
 		t.Fatalf("tooltipfile = %q, want /tmp/x.tips", e.scr.opts.Str("tooltipfile"))
 	}
 	if err := e.exExecute("set toolt=hover"); err == nil {
-		t.Fatal("set toolt= should be ambiguous across the three tooltip options")
+		t.Fatal("set toolt= should find no option")
 	}
 	// SetStrOption (the host path) canonicalizes and validates the same way.
 	if err := e.SetStrOption("tooltip", "h"); err != nil {
