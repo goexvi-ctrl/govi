@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 318 (D001-D318). D258-D318 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 323 (D001-D323). D258-D323 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -359,7 +359,7 @@ Notes on the reading:
 
 162. [FIXED] [D191](#D191) -- report: "N lines deleted / yanked / added / changed / joined / shifted / moved" is never printed -- no feedback after every large delete, yank, put, `:s`, `:g` or undo, and the `report` option does nothing; the most visible message gap (includes D065's `d99j` leftover)
 163. [D193](#D193) -- File-entry status message and "N files to edit" -- seen at every file open and switch: "a.txt: 5 lines, 55 characters" where nvi says "a.txt: unmodified: line 1"
-164. [D192](#D192) -- Trailing period and program prefix on messages -- cross-cutting; one pass over the message texts (includes the period leftovers of D075 and D093)
+164. [FIXED] [D192](#D192) -- Trailing period and program prefix on messages -- cross-cutting; one pass over the message texts (includes the period leftovers of D075 and D093)
 165. [FIXED] [D150](#D150) -- showmode: the "*" appears too early; cw has no "$" marker -- the cw end marker is a visible vi habit
 166. [FIXED] [D176](#D176) -- Ex mode (Q, ^\, -e): output grows down from the top instead of scrolling up from the bottom -- the whole ex-mode screen layout; the contents match
 167. [FIXED] [D202](#D202) -- Empty-register and @ messages -- `p` with an empty buffer and `@@` say nothing
@@ -462,6 +462,11 @@ numbered list when the list is next renumbered.
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified"
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal
+- level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name
+- level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error
+- level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences
+- nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi
+- level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -495,7 +500,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D318, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D323, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -504,8 +509,8 @@ group), with the protected part named on their line.
 - [D004](#D004) -- fixed
 - [D028](#D028) -- fixed -- leftover (nvi keeps "Usage: ZZ" on screen while the next key waits) is covered by D208
 - [D065](#D065) -- fixed, and [KEEP - ASK FIRST (H/L)] -- H / L still clamp, as decided; the `d99j` message leftover is covered by D191
-- [D075](#D075) -- fixed -- leftovers are covered by D192 (period), D249, D250
-- [D093](#D093) -- fixed -- the period leftover is covered by D192
+- [D075](#D075) -- fixed -- leftovers are covered by D192 (period, fixed), D249, D250
+- [D093](#D093) -- fixed -- the period leftover is covered by D192 (fixed)
 - [D103](#D103) -- fixed -- its Notes (not its Fixed bullet) mention an uninvestigated status-row difference for interactive `:!!` after a filter; not ranked
 - [D107](#D107) -- fixed
 - [D108](#D108) -- fixed
@@ -1736,6 +1741,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: govi `engine/exmode.go presentExLines` always appends to pendingOutput in vi mode. Output of 2+ lines uses the overlay in both and matches. `:=` is fine. The prompt cursor column is in [D197](#D197).
 - Correction from the re-check of earlier documents (section 12): Notes say output of 2+ lines "uses the overlay in both and matches". That holds only up to 22 lines on a 24-row screen ([D215](#D215)).
 - Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
+- Period (2026-12-08): the "Left: trailing periods (D192)" note above is done ([D192](#D192)).
 - Found by: exedit "p / nu / l / # -- one-line ex print goes through the \"+=+=\" overlay"; normmisc "single-line ex output (:p) and shell output use the overlay in govi"; modesearch "^C at a / or : prompt"
 
 <a id="D072"></a>
@@ -1790,6 +1796,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no error: **`:'ad` deletes line 1** (`"aa foo"` gone, no message); `:'ap` prints line 1.
 - Reproduced: all runs (vi + batch)
 - Fixed (2026-12-07): the ex address parser reports "Mark a: not set" / "Mark a: the line was deleted" (nvi mark_get) and the command does not run (engine/ex.go, new `Deleted()` in engine/mark/mark.go). Probes match apart from the trailing period ([D192](#D192)). Not changed: `:t'a`/`:m'a` message ([D249](#D249)), bare `:'` ([D250](#D250)). Test: TestExMarkAddressUnset.
+- Period (2026-12-08): "Mark a: not set." now ends in a period in vi, as in nvi ([D192](#D192)).
 - Found by: exedit "k / mark -- ... unset mark used as an address silently resolves to a real line"
 
 <a id="D076"></a>
@@ -2048,6 +2055,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: **PANIC.** A Go stack trace is printed over the terminal and the editor dies. In batch: `panic: runtime error: index out of range [1] with length 0 ... engine/exsearch.go:586 (global)`.
 - Reproduced: 3/3 (vi), 3/3 (batch)
 - Fixed (2026-12-07): a `:g`/`:v` inside a global body is refused with nvi's "The global/v command can't be used as part of a global or v command" (engine `inGlobal` flag); the global loop now makes each matched line current before its body (nvi ex.c:2151). Batch output matches; vi mode differs only by the trailing period. Test: TestExGlobalNestedIsError. The same rework exposed and fixed [D248](#D248).
+- Period (2026-12-08): the nested-global message now has nvi's vi-mode period ([D192](#D192)).
 - Found by: exedit "g / v -- nested global crashes govi"
 
 <a id="D094"></a>
@@ -3456,7 +3464,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D192"></a>
 
-### D192 -- Trailing period and program prefix on messages
+### D192 -- Trailing period and program prefix on messages [FIXED]
 - Kind: cosmetic
 - Operation(s): most messages
 - Fixture: any
@@ -3465,6 +3473,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no period on those messages; a trailing `.` on RE errors; the prefix is `govi:`. Some file messages use the basename where nvi uses the full path (`:w!` -> "f.txt: 3 lines..." vs "/tmp/.../f.txt: 3 lines, 40 characters.").
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): the program prefix comes from argv[0]: `ex -r` with an empty recovery dir, via an `ex` symlink: nvi "ex: No files to recover", govi "govi: No files to recover" (corr, NVI_CORRECTNESS_REVIEW #37, 3/3).
+- Fixed (2026-12-08, user: follow nvi): the trailing period follows nvi's message path, not the text (engine/msgarea.go, a port of vs_msg/vs_ex_resolve). A message drops a period it ends with. The last message of a vi colon command gets one, also when the command comes from a map; a message line followed by one that needs a new line gets one; joined messages read "a; b.". No period: vi commands, `/` and `?` errors, the file status after `:e`/`:n`, the report, "Interrupted" (in a map: "Interrupted: mapped keys discarded"), ex output (`:=`, `:set x?`, `:args`, `:p`), the `!cmd` echo, `:!` messages (nvi SC_SCR_EXWROTE), and everything in ex mode, batch, `-c` and startup files. `:w !cmd` gets one, as in nvi. Kept texts: [D193](#D193) gets no period; [D194](#D194) gets one after a colon command and none after ZZ; [D205](#D205) and [D302](#D302) get none. Also: the messages of `|`-joined commands are all kept (`:w|zzz` shows both); `:args` wraps by nvi's count; the program prefix is argv[0]'s base name ("ex: No files to recover"), and getopt errors use argv[0] as given; a refused `.nexrc`/`.exrc` is reported as a startup message with no prefix (nvi exrc_isok) instead of on stderr under the screen. File messages already used the full path with "..." shortening. Checked: 204 probes against the oracle, 87 -> 166 matching; what is left is [D193](#D193), [D194](#D194) and [D205](#D205) (kept), [D323](#D323) (startup output position), entries already in the catalog (D119, D158, D165, D169, D295, D313) and deliberate govi texts (`:version`, `:set all`, usage lines); the `:!` position differences were [D307](#D307), since fixed. Found, not changed: [D319](#D319)-[D323](#D323). Tests: engine/msgperiod_test.go (TestMsgPeriodHelpers, TestMsgAreaPeriods, TestColonMessagePeriod, TestFileCommandPeriod, TestColonOutputNoPeriod, TestBarCommandsKeepMessages, TestReportAfterColonMessage, TestBangMessagesNoPeriod, TestExPathsNoPeriod), TestExrcDenialIsStartupMessage, TestRun_prognamePrefix, TestRun_getoptName.
 - Found by: exfile "Systematic cosmetic differences"; modesearch (systematic pattern); options Cosmetic; normmisc Cosmetic (`:e #`)
 
 <a id="D193"></a>
@@ -3518,6 +3527,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): a second editor on a locked file: nvi shows a 2-line overlay ("<path> already locked, session is read-only." / "<path>: unmodified, readonly: line 1") and "Press any key to continue:"; govi one status line "<path>: already locked, session is read-only". Because nvi waits for a key, a following `x` lands differently. Read-only behavior matches (gd2, GOTERM #45, 2/2; gd1, 3/3).
 - Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
+- Period (2026-12-08): the "Left: trailing periods (D192)" note above is done ([D192](#D192)).
 - Found by: exfile "Systematic cosmetic differences"; modesearch "minor cosmetic"
 
 <a id="D197"></a>
@@ -3531,6 +3541,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: cursor (23,79) (end of row), with a trailing space ("]: "). Long `:set all` pages end with "[q to quit]".
 - Reproduced: 3/3
 - Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
+- Period (2026-12-08): the "Left: trailing periods (D192)" note above is done ([D192](#D192)).
 - Found by: exedit "continue prompt -- cursor column and text"; normmisc "single-line ex output ..." (Notes); options Cosmetic
 
 <a id="D198"></a>
@@ -3545,6 +3556,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the `:s` usage strings also differ ("Usage: [line [,line]] s [[/;]RE[/;]repl..." vs "[range]s[ubstitute]..."). The "script, N:" prefix is missing from "false: exited with status 1" in batch mode.
 - Fixed (2026-12-08, user: "use nvi's wording"): `:s` that matches nothing outside a `:g` says "No match found" (was "No match on lines N,M"), with or without the c flag. `:s` with an empty pattern and no earlier one says "No previous regular expression" (EXM_NOPREVRE). The regex parser reports errors in Spencer's order (regcomp.c p_simp_re / p_ere_exp / p_count): a `\(` or ERE `(` at the end of the pattern is "parentheses not balanced", and a missing, too large or reversed count is "invalid repetition count(s)" before a missing close is seen, so `/\(` and `/a\{` give nvi's errors. RE errors no longer end in "." (nvi's regerror text has none; the vi-mode colon-command period is [D192](#D192)). A `:!` failure in batch mode starts with "script, N: " (or "file, N: " in a `:source`d file), as nvi's msgq does. Checked against the oracle: 45 BRE and 41 ERE malformed patterns and all of this entry's keys. `:s/~/Q/` was not a no-previous-RE case: both editors say "RE error: empty (sub)expression". The `:s` usage text already matched. Left: the trailing period on colon-command messages in vi mode ([D192](#D192)). Found, not changed: [D299](#D299), [D300](#D300), [D301](#D301), [D302](#D302). Tests: engine/nomatchmsg_test.go TestNviMessageWording, TestNviMessageWordingEx; engine/regex/regex_test.go TestCompileErrors, TestERECompileErrors; internal/conformance/errmsg_test.go TestBatchErrorMessages; cmd/govi/stub_frontend_test.go TestRun_exBatchBangStatusPrefix.
+- Period (2026-12-08): colon-command RE and no-match messages end in "." in vi; `/` and `?` errors do not, as in nvi ([D192](#D192)).
 - Found by: exedit "s/g/& messages and no-match behaviour -- text only"; normedit Cosmetic; normmisc Cosmetic; insmap ":abbreviate in ex command line" (Notes); modesearch "search after an invalid regex" and "minor cosmetic"; options Cosmetic
 
 <a id="D199"></a>
@@ -3675,6 +3687,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "No alternate file" ; the same text without the period
 - Reproduced: 3/3
 - Fixed (2026-12-08): ^^ with no alternate file says `No previous file to edit` (`:e #` already matched). Tests: engine/l5msgs_test.go TestCtrlCaretNoAlternate.
+- Period (2026-12-08): `:e #` messages now end in "." as in nvi ([D192](#D192)).
 - Found by: normmisc Cosmetic; modesearch "^^ cursor position" (messages)
 
 <a id="D208"></a>
@@ -3716,6 +3729,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Note (2026-12-07): the :set error texts are nvi's since the options port (D137 / D139); the trailing "." of nvi's vi-mode messages is not copied.
 - Checked (2026-12-08): the `:set` error texts match apart from the trailing period ([D192](#D192)).
+- Period (2026-12-08): `:set` errors now end in "." in vi, as in nvi ([D192](#D192)).
 - Found by: exfile "set error texts -- cosmetic"; options Cosmetic
 
 <a id="D211"></a>
@@ -3730,6 +3744,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Added from the re-check of earlier documents (section 12): `:visual` and `j:vi` behave like `:vi`: nvi "<file>: unmodified: line N", govi silent (pnew, 3/3).
 - Fixed (2026-12-08): `:r` gives "name: N lines, M characters"; write messages use the expanded name (`:w ~/tt.txt`), with nvi's ".../dir/file" trimming, and "new file:" for `:w>>` to a missing file; in vi mode `:vi` / `:visual` edit the current file again as `:e` does (the status text is govi's, [D193](#D193) KEEP). Left: `-S -c wq` prints its message on row 0 of the terminal after exit; nvi prints it at the bottom. Tests: engine/l5feedback_test.go TestReadFileMessage, TestWriteMessages, TestVisualReedits.
+- Period (2026-12-08): write and read messages now end in "." in vi, as in nvi ([D192](#D192)). The `-S -c wq` message position is part of [D323](#D323).
 - Found by: exfile "misc" and "read"; modesearch "minor cosmetic"
 
 <a id="section-12"></a>
@@ -3827,6 +3842,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: GOTERM #17 FIXED 2026-06-28 ("the overlay uses vs_msg layout"; only `:1,3p/l/#` were verified).
 - Notes: 22 lines or fewer match. The prompt column alone is [D197](#D197).
 - Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
+- Period (2026-12-08): the "Left: trailing periods (D192)" note above is done ([D192](#D192)).
 - Found by: gd1: GOTERM_DIVERGENCES.md #17
 
 <a id="D216"></a>
@@ -5312,6 +5328,68 @@ checked; entries checked only by reading nvi's source say so.
 - govi: gives it an empty stdin, so it inserts "got" at once, and `hello<CR>` runs as vi commands.
 - Reproduced: D307 fix agent (goterm), 2026-12-08
 - Found by: D307 fix agent
+
+<a id="D319"></a>
+
+### D319 -- `:e file|cmd` takes the whole argument as the file name
+- Kind: behavioral
+- Operation(s): `:e`, probably the other file-argument commands, followed by `|`
+- Fixture: any file
+- Keys: `":e g.txt|zzz\r"`
+- nvi: splits at `|`: edits g.txt, then reports "The zzz command is unknown.".
+- govi: edits a file named "g.txt|zzz".
+- Reproduced: D192 fix agent (oracle probe), 2026-12-08
+- Found by: D192 fix agent
+
+<a id="D320"></a>
+
+### D320 -- Batch `-e -s -c zzz`: no "Press Enter to continue" after the error
+- Kind: cosmetic
+- Operation(s): batch ex with a failing `-c` command
+- Fixture: any file
+- Keys: `ex -e -s -c zzz f < /dev/null`
+- nvi: after the -c error, writes "Press Enter to continue: " and a bell on stdout.
+- govi: writes only the error.
+- Reproduced: D192 fix agent (oracle probe), 2026-12-08
+- Found by: D192 fix agent
+
+<a id="D321"></a>
+
+### D321 -- Batch `tagpop` on an empty stack is an error in govi
+- Kind: behavioral
+- Operation(s): `:tagpop` in a batch script
+- Fixture: any file
+- Keys: script `tagpop` run with `ex -s`
+- nvi: "The tags stack is empty" is an informational message (M_INFO): silent under `-s`, and the script stops.
+- govi: prints "script, 1: The tags stack is empty" as an error.
+- Reproduced: D192 fix agent (oracle probe), 2026-12-08
+- Found by: D192 fix agent
+
+<a id="D322"></a>
+
+### D322 -- nvi reports its own file lock on `:r` and `:w!` of the current file
+- Kind: cosmetic
+- Operation(s): `:r f.txt` and `:w! /full/path/f.txt` where f.txt is the file being edited
+- Fixture: any file
+- Keys: `":r f.txt\r"` ; `":w! /full/path/f.txt\r"`
+- nvi: adds "f.txt: read lock was unavailable" (`:r`) or "...: write lock was unavailable" (`:w!`): it tries to lock the file it already holds locked.
+- govi: no lock message.
+- Reproduced: D192 fix agent (oracle probes c_read, b_read, c_wfull_bang), 2026-12-08
+- Notes: looks like an nvi bug; keep govi.
+- Found by: D192 fix agent
+
+<a id="D323"></a>
+
+### D323 -- Startup messages are printed at the top of the terminal
+- Kind: cosmetic
+- Operation(s): errors from `-c`, EXINIT, .nexrc/.exrc and `-w` at startup, with "Press Enter to continue"
+- Fixture: any file
+- Keys: `govi -c zzz f` ; `EXINIT='set zzz' govi f`
+- nvi: prints them on the bottom rows of the terminal.
+- govi: prints them at the top of the terminal. The text matches.
+- Reproduced: D192 fix agent (oracle probes, 12 cases), 2026-12-08
+- Notes: broader than the `-S -c wq` message position left in [D211](#D211).
+- Found by: D192 fix agent
 
 ## Excluded / not counted
 
