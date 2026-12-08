@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 282 (D001-D282). D258-D282 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 283 (D001-D283). D258-D283 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -249,9 +249,9 @@ Notes on the reading:
 
 ### Level 4 -- less common commands and options, ex mode, startup flags, maps and abbreviations
 
-57. [D160](#D160) -- A map whose rhs has ^V<CR> (or a plain <CR>) is not executed -- `:map x :s/a/b/^V^M` leaves the command typed on the ex line; ex commands in maps are the main use of :map (only the interactively typed form was tested, not an .exrc)
-58. [D164](#D164) -- The character argument of r, m, ' and of operators goes through :map -- with `:map x dd`, `rx` replaces with "d" and `dx` deletes the line; bites anyone who maps a letter key
-59. [D254](#D254) -- Mapped keys are not discarded after a failed command -- after a failing search in a map the rest (say `dd`) still runs, on the wrong line; from nvi's source, not run
+57. [FIXED] [D160](#D160) -- A map whose rhs has ^V<CR> (or a plain <CR>) is not executed -- `:map x :s/a/b/^V^M` leaves the command typed on the ex line; ex commands in maps are the main use of :map (only the interactively typed form was tested, not an .exrc)
+58. [FIXED] [D164](#D164) -- The character argument of r, m, ' and of operators goes through :map -- with `:map x dd`, `rx` replaces with "d" and `dx` deletes the line; bites anyone who maps a letter key
+59. [FIXED] [D254](#D254) -- Mapped keys are not discarded after a failed command -- after a failing search in a map the rest (say `dd`) still runs, on the wrong line; from nvi's source, not run
 60. [FIXED] [D114](#D114) -- `:n file ...` does not replace the argument list; `+cmd` is ignored -- acts as a plain `:next`; `:n *.c` is the classic way to load a new file list
 61. [D010](#D010) -- U (undo line changes) -- after `dd`, `o...<Esc>`, `J`, `yyjp` the result of U differs, and the cursor after `xxxU`. Sub-case: `ccU` / `SU` is an nvi bug (keep govi)
 62. [FIXED] [D136](#D136) -- `:set` queries -- `:set sw` (a bare name) is an error instead of showing the value, several queries show only the last, `:set noXXX?` and `ic ?` fail; `:se ts` is old habit
@@ -290,7 +290,7 @@ Notes on the reading:
 95. [D168](#D168) -- Abbreviations do not expand on the ex command line or in :a text -- nvi expands them there
 96. [D225](#D225) -- Abbreviations in Replace mode and with wrapmargin / wraplen -- the expansion is inserted instead of overwriting; wrapping uses the unexpanded width
 97. [D170](#D170) -- A map! rhs containing an abbreviation drops its trailing blank -- rare
-98. [D161](#D161) -- map! with a ^V-quoted control-character lhs; ^V before a mapped key -- such maps never fire, and ^V does not suppress a map
+98. [FIXED] [D161](#D161) -- map! with a ^V-quoted control-character lhs; ^V before a mapped key -- such maps never fire, and ^V does not suppress a map
 99. [D162](#D162) -- Input maps do not apply on the ex command line -- nvi applies `map!` there
 100. [D163](#D163) -- `#N` function-key maps and unrecognized escape sequences -- terminal dependent, low value
 101. [D095](#D095) -- `:g` with a / i / c -- text input and the `:g/s/c` result differ. Sub-case: nvi's error after `:g/a/a|X` is an nvi bug; append after every match without the error
@@ -420,12 +420,13 @@ numbered list when the list is next renumbered.
 - level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
 - level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
 - [FIXED] level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
-- level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
+- [FIXED] level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
 - level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
 - [FIXED] level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Fixed with a nesting limit (user decision)
-- level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
+- [FIXED] level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
 - level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
 - level 4: [D282](#D282) -- in `-e -s` batch mode `:args`, `:f` and `:set ts?` print nothing -- nvi prints them
+- level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -459,7 +460,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D282, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D283, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -2563,7 +2564,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided -- out of scope -- do not implement without asking:** Baud-rate window sizing is out of scope; accepting the names silently, as nvi does, does not conflict. Decided by: unclear. Source: historical/parity-new.md; docs/parity.md.
 - Note (2026-12-07): the first key (continuing after an error) is fixed by the D145 change; TestSetContinuesAfterError covers it, but the key itself was not re-run against nvi.
-- Fixed (2026-12-07), except the [OUT OF SCOPE] w300 / w1200 / w9600: words are split as nvi's argv_exp3 after ex.c's backslash rewrite (`tags=a\ b` is "a b"); there is no `name!` toggle and no `:set!` ("no ai! option", "no ! option"); `:1set`, `:set =`, `:set ts =4` give the usage line; every bad word is reported and the others still apply; a <CR> is part of a word. Not copied (nvi bug): nvi reads `\\` as a literal ^V, so it cannot read back a backslash from its own :mkexrc; govi reads one backslash. Left: a CRLF .exrc or :so file is still accepted, because the startup reader strips the CR from every line. Tests: engine/setopts_test.go TestSetBackslashQuotes, TestSetBangAndAddress, TestSetSeveralErrors, TestSetReadsMkexrcLines, TestSetCarriageReturnIsNotBlank.
+- Fixed (2026-12-07), except the [OUT OF SCOPE] w300 / w1200 / w9600: words are split as nvi's argv_exp3 after ex.c's backslash rewrite (`tags=a\ b` is "a b"); there is no `name!` toggle and no `:set!` ("no ai! option", "no ! option"); `:1set`, `:set =`, `:set ts =4` give the usage line; every bad word is reported and the others still apply; a <CR> is part of a word. Not copied (nvi bug): nvi reads `\\` as a literal ^V, so it cannot read back a backslash from its own :mkexrc; govi reads one backslash. A CRLF .exrc or :so file now fails as in nvi (the reader keeps the CR since the D160 fix). Tests: engine/setopts_test.go TestSetBackslashQuotes, TestSetBangAndAddress, TestSetSeveralErrors, TestSetReadsMkexrcLines, TestSetCarriageReturnIsNotBlank.
 - Found by: exfile "set -- syntax differences"; options "set parsing -- escapes and odd tokens"
 
 <a id="D138"></a>
@@ -2862,7 +2863,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D160"></a>
 
-### D160 -- A map rhs containing ^V<CR> (or a plain <CR>) is not executed
+### D160 -- A map rhs containing ^V<CR> (or a plain <CR>) is not executed [FIXED]
 - Kind: behavioral
 - Operation(s): `:map` with a CR in the rhs
 - Fixture: `F`
@@ -2870,11 +2871,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the quoted `<CR>` is stored in the rhs and runs: `x` runs the `s` command (`"blpha beta gamma"`), or the search lands on `gamma` (cursor (0,11)). Without the `^V` (`":map x :s/a/b/<CR>"`), nvi still runs the `s` command.
 - govi: `":s/a/b/"` is left typed on the ex line, not run (cursor (23,7)); `"/gamma"` likewise (cursor (23,6)). Without `^V`, govi does nothing.
 - Reproduced: 3/3
+- Fixed (2026-12-07): the :map / :unmap argument is parsed as nvi's "W" syntax (ex/ex.c): blanks and ^V quotes go to the command, only an unquoted | ends it, ^V| keeps the |, and the ^V quotes are then removed, so a ^V^M in the rhs is a <CR> that runs the :s or search. .exrc, EXINIT and :source lines keep a blank or <CR> that a trailing ^V quotes, and a plain <CR> at the end of such a line is no longer stripped (as in nvi; a CR-LF file now fails as nvi's does). Interactive, .exrc and EXINIT forms match nvi. Test: engine/mapsnvi_test.go TestMapRhsCarriageReturn.
 - Found by: insmap "map rhs containing ^V<CR>"
 
 <a id="D161"></a>
 
-### D161 -- map! with a ^V-quoted control-character lhs; ^V before a mapped key
+### D161 -- map! with a ^V-quoted control-character lhs; ^V before a mapped key [FIXED]
 - Kind: behavioral
 - Operation(s): `:map` `:map!` with control-character lhs; `^V` in insert mode
 - Fixture: `F`
@@ -2883,6 +2885,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: ^A is inserted literally; BS erases a character; in command mode, ^A searches ("Search wrapped"). `^V x` still expands the map (`"yz"`). The `^V^J` map leaves the buffer unchanged.
 - Reproduced: 3/3
 - Notes: insmap was unsure why the `^V^J` case deletes in nvi (observation only).
+- Fixed (2026-12-07): every key that is a character (control keys, <Enter>, <Esc>, <BS>, <Tab>) is matched against map left sides, and an unmatched key is dispatched exactly as typed; ^V in text input stops the next key's map. A ^V-quoted ^J still ends the colon line (nvi v_txt.c quotes every key but K_NL), which explains `:map ^V^J dd` deleting line 1 in nvi: `:map ` runs and ` dd` are vi keys. Test: engine/mapsnvi_test.go TestMapControlCharacterLhs.
 - Found by: insmap "map! lhs/rhs with ^V-quoted controls, and ^V in insert before a mapped key"; insmap ":map / :unmap / :unabbreviate -- error messages missing" (Notes)
 
 <a id="D162"></a>
@@ -2912,7 +2915,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D164"></a>
 
-### D164 -- The character argument of r, m, and operators goes through :map in govi
+### D164 -- The character argument of r, m, and operators goes through :map in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `r<c>` `m<c>` `d<map>` `c<map>` with `:map`
 - Fixture: `F`
@@ -2920,6 +2923,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the character after `r` (and `m`, `'`) is not mapped: `"rx"` -> `"xlpha beta gamma"`. `"dx"` does nothing visible. `"cx"` changes `"alpha"` to `"alph$"`.
 - govi: the character is mapped: `"rx"` -> `"dlpha beta gamma"`; `"m x"` is mapped; `"dx"` runs `dd` (deletes the line); `"cx"` -> `" beta gamma"`.
 - Reproduced: 3/3
+- Fixed (2026-12-07): keys nvi reads without EC_MAPCOMMAND are not mapped: the buffer name after " and @, the character of r f F t T m ' ` #, the second key of [[ ]] ZZ, z's keys, the :s///c answer and ex a / i / c text. Correction to the entry: an operator's motion key IS mapped in nvi (v_motion -> v_key with EC_MAPCOMMAND); `dx` with x -> dd deletes the line in nvi too, which only does not repaint while the map's second d waits; `cx` is cw, whose $ marker is D150. Test: engine/mapsnvi_test.go TestMapCharArgumentsUnmapped.
 - Found by: insmap "r and maps"
 
 <a id="D165"></a>
@@ -3172,7 +3176,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no message; continues, applying the remaining rc lines (`set ai` takes effect).
 - Reproduced: 3/3
 - Notes: EXINIT/NEXINIT precedence, `|`- and newline-separated EXINIT, ~/.exrc vs ~/.nexrc, "EXINIT set => HOME rc skipped", and `set exrc` all match.
-- Fixed (2026-12-07): the first failing command ends its startup source; the error ("EXINIT, 1: ..." / "<path>, N: ...", plus "Ex command failed: pending commands discarded" when commands remain) is shown before the first screen with "Press Enter to continue". Before a file is read in, commands that need a file, and addresses, fail as in nvi. Left: `:set` accepts a trailing ^M (CRLF .exrc), the D137 area; the GUI does not show these startup messages. Tests: engine/arglist_test.go TestStartupScriptStopsAtError, TestStartupScriptNoFileYet.
+- Fixed (2026-12-07): the first failing command ends its startup source; the error ("EXINIT, 1: ..." / "<path>, N: ...", plus "Ex command failed: pending commands discarded" when commands remain) is shown before the first screen with "Press Enter to continue". Before a file is read in, commands that need a file, and addresses, fail as in nvi. Left: the GUI does not show these startup messages. Tests: engine/arglist_test.go TestStartupScriptStopsAtError, TestStartupScriptNoFileYet.
+- Note (2026-12-07): a CR-LF .exrc or :source file now fails at its first line as in nvi: the startup reader no longer strips the CR, and `:set` treats it as part of a word ([D137](#D137)). Left: after a failing `:so` line nvi adds a second message, "<file>, 1: Ex command failed: pending commands discarded"; govi shows only the error.
 - Found by: options "startup scripts -- errors silently ignored"
 
 <a id="D184"></a>
@@ -4239,12 +4244,13 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D254"></a>
 
-### D254 -- Mapped keys are not discarded after a failed command
+### D254 -- Mapped keys are not discarded after a failed command [FIXED]
 - Kind: behavioral
 - Operation(s): a `:map` whose expansion contains a command that fails
 - nvi: "Vi command failed: mapped keys discarded" and the rest of the mapping is dropped (vi/vi.c:353).
 - govi: has no such step; the rest of the mapping runs.
-- Reproduced: not run (from nvi's source)
+- Reproduced: not run (from nvi's source); 2026-12-07: goterm, `":map Q /zzz^V^Mdd"` and `":map Q kdd"` -- nvi deletes nothing
+- Fixed (2026-12-07): a failed vi command (a bell, an error message, or <Esc> cancelling a partial command), a failed / ? search or a failed : command discards the mapped keys queued right after it (nvi v_event_flush(CH_MAPPED); ex/ex.c also flushes after a failed ex command); keys typed ahead or pushed by @ still run. The message shows only with verbose (otherwise a bell), as nvi's M_BERR. Not probed: nvi also discards mapped keys on ^C. Test: engine/mapsnvi_test.go TestMapFailedCommandFlushes.
 - Found by: counts fix agent
 
 <a id="D255"></a>
@@ -4526,7 +4532,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D277"></a>
 
-### D277 -- A command run from a map sets dot
+### D277 -- A command run from a map sets dot [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after a mapped command
 - Fixture: any two-line file with words
@@ -4535,6 +4541,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `.` repeats the x from the map and deletes a character on line 2.
 - Reproduced: undo fix agent (goterm); the original binary does this too. The `xu` form matched only by accident before the D266 fix and now diverges as well.
 - Notes: possibly related and not probed: nvi does not record the undo cursor for commands that come from a map, so after `:map X wAabc^[`, `u` probably goes back to where X was typed; govi goes to the start of the change. Not nvi-bug reviewed.
+- Fixed (2026-12-07): a command that read a mapped key does not become the dot command (vi/vi.c, "&& !mapped"); text typed through map! still does. The undo part of the note is [D283](#D283). Test: engine/mapsnvi_test.go TestMapCommandDoesNotSetDot.
 - Found by: D009/D031/D266/D267 fix agent
 
 <a id="D278"></a>
@@ -4566,7 +4573,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D280"></a>
 
-### D280 -- Keys run by @ are not map-expanded
+### D280 -- Keys run by @ are not map-expanded [FIXED]
 - Kind: behavioral
 - Operation(s): `@buffer` with a buffer that holds the left side of a map
 - Fixture: any file
@@ -4575,6 +4582,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the keys bypass maps, so Q enters ex mode.
 - Reproduced: misc fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- Fixed (2026-12-07): @ buffer keys go through the current mode's maps, except where nvi reads without maps ([D164](#D164)); a map's left side must end inside the buffer. The D039 ^J rule and the D279 limit still hold: `:map Q @a` with buffer a holding Q stops with "@ buffers nested too deeply" (nvi loops for ever). Test: engine/mapsnvi_test.go TestAtBufferKeysAreMapped.
 - Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
 
 <a id="D281"></a>
@@ -4603,6 +4611,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: not nvi-bug reviewed.
 - Fixed (2026-12-07) for `:set ts?` (the options port prints queries as command output). Left: `:args` and `:f`.
 - Found by: D114/D123/D117/D115/D183/D128/D260 fix agent
+
+<a id="D283"></a>
+
+### D283 -- u after a map undoes only part of what the map did
+- Kind: behavioral
+- Operation(s): `u` after a mapped command that makes several changes
+- Fixture: `["one two three","four five six"]`
+- Keys: `":map X wjxx\rXu"` ; `":map X wAabc^V^[\rXu"`
+- nvi: undoes everything the map did as one unit and puts the cursor where the map was typed: line 2 restored, cursor (0,0); for the A map, cursor (0,0).
+- govi: undoes only the last x ("fourfive six", cursor (1,4)); for the A map the cursor is (0,4).
+- Reproduced: maps fix agent (goterm)
+- Notes: was a "not probed" note under [D277](#D277). Not nvi-bug reviewed.
+- Found by: D160/D164/D254/D277/D280/D161 fix agent
 
 ## Excluded / not counted
 
