@@ -193,6 +193,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 				s.cursor.Col = s.nviNonblank(l1)
 			}
 		}
+		e.logCorrect(s.cursor)
 		e.beginChange()
 		// c never fills the numbered buffers (nvi v_itxt.c v_change).
 		s.regs.StoreCut(reg, txt, false)
@@ -250,6 +251,9 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		s.clampCursor()
 		m.changed = true
 	case 'c':
+		if !m.subst {
+			e.logCorrect(p1) // nvi v_change, at m_start
+		}
 		e.beginChange()
 		s.regs.StoreCut(reg, txt, false) // c: unnamed only (nvi v_change)
 		e.deleteChars(p1, p2)
@@ -696,6 +700,9 @@ func (e *Engine) openLine(m *vimode, below bool) {
 	var indent []rune
 	if s.opts.Bool("autoindent") && s.store.Lines() > 0 {
 		indent = leadingWhitespace(s.lineView(s.cursor.Line))
+	}
+	if s.store.Lines() > 0 {
+		e.logCorrect(Pos{Line: s.cursor.Line}) // nvi io, at column 0
 	}
 	e.beginChange()
 	if s.store.Lines() == 0 {

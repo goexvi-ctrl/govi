@@ -63,6 +63,13 @@ type Log struct {
 	// until Settle fixes it (see Settle).
 	settle bool
 
+	// anchor is the cursor at the last Settle or Anchor (nvi's
+	// ep->l_cursor); join marks the open change set as one begun by
+	// BeginJoin.
+	anchor   Pos
+	anchored bool
+	join     bool
+
 	// gen counts content mutations. It increments once per store mutation
 	// (including each line undo/redo restores) so callers can cheaply detect
 	// "did the buffer content change since I last looked" -- e.g. to invalidate
@@ -179,6 +186,30 @@ func (l *Log) Begin(cursor Pos) {
 	l.open++
 }
 
+// BeginJoin opens a change set for a command run from a map with no log
+// point before it (nvi vi/vi.c: the vi loop calls log_cursor only when no
+// mapped keys are waiting). nvi has one undo event per log_cursor, so such
+// a change starts at the cursor of the last Settle or Anchor, not at cursor,
+// and is added to the newest change set if no Settle, Undo or Redo came
+// since that one was committed: 'u' after a map undoes everything the map
+// did and returns to where it was typed (D283).
+func (l *Log) BeginJoin(cursor Pos) {
+	if l.open == 0 {
+		if l.anchored {
+			cursor = l.anchor
+		}
+		l.Begin(cursor)
+		l.join = true
+		return
+	}
+	l.Begin(cursor)
+}
+
+// Anchor records cursor as where the next change set begun by BeginJoin
+// starts, without settling the newest change set (nvi log_cursor when no
+// change was made since the last one).
+func (l *Log) Anchor(cursor Pos) { l.anchor, l.anchored = cursor, true }
+
 // Pending reports whether a change set is open and has recorded mutations.
 // The buffer may differ from the last saved copy even before End runs (e.g.
 // while still in insert mode).
@@ -196,8 +227,15 @@ func (l *Log) End(cursor Pos) {
 	if l.open > 0 {
 		return
 	}
+	join := l.join
+	l.join = false
 	if len(l.cur) > 0 {
-		l.undo = append(l.undo, changeset{recs: l.cur, before: l.curFrom, after: cursor})
+		if n := len(l.undo); join && l.settle && n > 0 {
+			l.undo[n-1].recs = append(l.undo[n-1].recs, l.cur...)
+			l.undo[n-1].after = cursor
+		} else {
+			l.undo = append(l.undo, changeset{recs: l.cur, before: l.curFrom, after: cursor})
+		}
 		l.redo = l.redo[:0]
 		l.settle = true
 	}
@@ -217,6 +255,7 @@ func (l *Log) Settle(cursor Pos) {
 		l.undo[len(l.undo)-1].after = cursor
 	}
 	l.settle = false
+	l.Anchor(cursor)
 }
 
 // beforeImage returns the current content of line lno for an undo record.

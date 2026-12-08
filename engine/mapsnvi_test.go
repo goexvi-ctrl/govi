@@ -219,6 +219,58 @@ func TestMapCommandDoesNotSetDot(t *testing.T) {
 	}
 }
 
+// TestUndoAfterMap covers D283: nvi's vi loop logs the cursor only before a
+// command that is not part of a map (vi/vi.c log_cursor), so everything a map
+// changes is one undo event that starts where the map was typed. An ex
+// command run from the map logs the cursor again (ex/ex.c), so it starts an
+// event of its own, which later vi commands of the map join; so do A, I, o,
+// O and c when no more keys of the map wait (vi/v_itxt.c LOG_CORRECT). Not
+// copied (nvi bug): a u inside a map leaves nvi's log broken (its
+// log_cursor writes the end record over the start record log_backward
+// stopped at), so a later u fails or reports "log put error".
+func TestUndoAfterMap(t *testing.T) {
+	const two = "one two three\nfour five six\n"
+	cases := []struct {
+		name, mapping, keys, want string
+		line                      int64
+		col                       int
+	}{
+		{"two x", "map X wjxx", "Xu", "one two three\nfour five six", 1, 0},
+		{"redo", "map X wjxx", "Xuu", "one two three\nfourive six", 2, 4},
+		{"insert", "map X wAabc\x16\x1b", "Xu", "one two three\nfour five six", 1, 0},
+		{"motion first", "map X wx", "jXu", "one two three\nfour five six", 2, 0},
+		{"open line", "map X jox\x16\x1bkx", "wXu", "one two three\nfour five six", 1, 4},
+		{"u in map", "map X xxu", "wX", "one two three\nfour five six", 1, 4},
+		{"count", "map X wjxx", "x2Xu", "ne two three\nfour five six", 1, 0},
+		{"ex in map", "map X x:s/e/E/\rwx", "wXu", "one wo three\nfour five six", 1, 4},
+		{"ex in map, redo", "map X x:s/e/E/\rwx", "wXuu", "onE o three\nfour five six", 1, 4},
+		{"typed change first", "map X wjxx", "xXuu", "ne two three\nfoufive six", 2, 3},
+		// As the map's last key A, I, o, O and c log the cursor again
+		// (LOG_CORRECT): the insert is an event of its own. s does not.
+		{"last A", "map X xA", "wXabc\x1bu", "one wo three\nfour five six", 1, 11},
+		{"last I", "map X wxI", "Xabc\x1bu", "one wo three\nfour five six", 1, 0},
+		{"last o", "map X wxo", "Xabc\x1bu", "one wo three\nfour five six", 1, 0},
+		{"last cw", "map X wxcw", "Xabc\x1bu", "one wo three\nfour five six", 1, 4},
+		{"last C", "map X wxC", "Xabc\x1bu", "one wo three\nfour five six", 1, 4},
+		{"last S", "map X wxS", "Xabc\x1bu", "one wo three\nfour five six", 1, 0},
+		{"last s", "map X wxs", "Xabc\x1bu", "one two three\nfour five six", 1, 0},
+		{"last i", "map X wxi", "Xabc\x1bu", "one two three\nfour five six", 1, 0},
+	}
+	for _, c := range cases {
+		e, _, _ := newTestEngine(t, two)
+		if err := e.exExecute(c.mapping); err != nil {
+			t.Fatal(err)
+		}
+		drive(e, c.keys)
+		if got := bufText(e); got != c.want {
+			t.Errorf("%s: %q: got %q, want %q", c.name, c.keys, got, c.want)
+		}
+		if cur := e.scr.cursor; cur.Line != c.line || cur.Col != c.col {
+			t.Errorf("%s: %q: cursor %d,%d, want %d,%d", c.name, c.keys, cur.Line, cur.Col, c.line, c.col)
+		}
+	}
+}
+
 // TestAtBufferKeysAreMapped covers D280: keys run by @ go through maps, as
 // nvi's v_at pushes them onto the input queue; a map that runs @ on itself
 // is still stopped by the D279 nesting limit.

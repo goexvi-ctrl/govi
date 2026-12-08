@@ -278,11 +278,15 @@ func (e *Engine) tagPush(name string, force, newScreen bool) error {
 // tagJumpWord implements ^]: jump to the tag named by the word under the
 // cursor (nvi v_tagpush: an unforced :tag).
 func (e *Engine) tagJumpWord() error {
-	word := e.scr.wordAt(e.scr.cursor.Line, e.scr.cursor.Col)
-	if word == "" {
-		return fmt.Errorf("Cursor not in a word")
+	// nvi's ^] is V_KEYW: v_cmd takes the keyword with v_curword, which
+	// moves the cursor to it, and v_tagpush runs :tag on it unexpanded
+	// (vi/v_ex.c), so on "-foo" the tag is "-foo".
+	kw, col, ok := e.scr.curWord()
+	if !ok {
+		return e.curWordErr()
 	}
-	return e.tagPush(word, false, false)
+	e.scr.cursor.Col = col
+	return e.tagPush(string(kw), false, false)
 }
 
 // StartupTag is nvi's ex_tag_first, the -t option (common/main.c): the tag is

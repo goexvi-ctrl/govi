@@ -201,3 +201,38 @@ func TestOnLineHook(t *testing.T) {
 		t.Fatalf("redo events = %v, want %s", got, want)
 	}
 }
+
+// TestBeginJoin: a change set begun by BeginJoin starts at the cursor of the
+// last Settle or Anchor and joins the newest change set while no Settle came
+// between them (nvi's undo event runs from one log_cursor to the next).
+func TestBeginJoin(t *testing.T) {
+	store := buffer.NewMemFromLines([][]rune{rs("abc"), rs("def")})
+	l := New(store)
+	l.Settle(Pos{Line: 1, Col: 0})
+	l.BeginJoin(Pos{Line: 1, Col: 2})
+	l.Set(1, rs("ab"))
+	l.End(Pos{Line: 1, Col: 1})
+	l.BeginJoin(Pos{Line: 2, Col: 1})
+	l.Set(2, rs("df"))
+	l.End(Pos{Line: 2, Col: 1})
+	l.Settle(Pos{Line: 2, Col: 1})
+	// A settled change set is not joined.
+	l.Begin(Pos{Line: 2})
+	l.Set(2, rs("f"))
+	l.End(Pos{Line: 2})
+	l.Settle(Pos{Line: 2})
+	l.BeginJoin(Pos{Line: 1, Col: 1})
+	l.Set(1, rs("b"))
+	l.End(Pos{Line: 1})
+
+	if cur, _ := l.Undo(); cur != (Pos{Line: 2}) || !sameLines(snapshot(store), []string{"ab", "f"}) {
+		t.Fatalf("undo 1: cursor %+v lines %q", cur, snapshot(store))
+	}
+	l.Undo()
+	if cur, _ := l.Undo(); cur != (Pos{Line: 1}) || !sameLines(snapshot(store), []string{"abc", "def"}) {
+		t.Fatalf("undo 3: cursor %+v lines %q", cur, snapshot(store))
+	}
+	if cur, _ := l.Redo(); cur != (Pos{Line: 2, Col: 1}) || !sameLines(snapshot(store), []string{"ab", "df"}) {
+		t.Fatalf("redo: cursor %+v lines %q", cur, snapshot(store))
+	}
+}

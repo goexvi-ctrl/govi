@@ -297,3 +297,54 @@ func TestBareAddressPastEOF(t *testing.T) {
 		t.Fatalf(":2 -> line %d", e.scr.cursor.Line)
 	}
 }
+
+// TestCtrlBracketKeyword is the ^] part of D189: ^] takes the keyword as ^A
+// does (nvi vi/vi.c v_curword: skip blanks and move the cursor to the
+// keyword, then its first character, whatever it is, and the word characters
+// after it, from the cursor on), and off a keyword it only rings the bell
+// (M_BERR; the message only with verbose). Positions are nvi's.
+func TestCtrlBracketKeyword(t *testing.T) {
+	cases := []struct {
+		keys, file string
+		line       int64
+		col        int
+		msg        string
+		bell       bool
+	}{
+		{"2l\x1d", "t1.txt", 1, 0, "", false},   // on '-' of "-foo"
+		{"l\x1d", "t1.txt", 1, 0, "", false},    // blank before "-foo"
+		{"3l\x1d", "t1.txt", 3, 0, "", false},   // on 'f' of "-foo": "foo"
+		{"4G3l\x1d", "t1.txt", 2, 0, "", false}, // on 'b' of "foobar": "bar"
+		{"5G\x1d", "t1.txt", 1, 0, "", false},   // leading blanks, then "-foo"
+		{"6G0\x1d", "main.txt", 6, 2, "qq: tag not found", false},
+		{"2G\x1d", "main.txt", 2, 1, "", true},
+		{"3G\x1d", "main.txt", 3, 0, "", true},
+		{":set verbose\r3G\x1d", "main.txt", 3, 0, "Cursor not in a word", false},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		t.Chdir(dir)
+		writeTemp(t, dir, "main.txt", "x -foo y\n  \n\nfoobar baz\n  -foo\n  qq\n")
+		writeTemp(t, dir, "t1.txt", "one\ntwo\nthree\nfour\n")
+		writeTemp(t, dir, "tags", "-foo\tt1.txt\t1\nbar\tt1.txt\t2\nfoo\tt1.txt\t3\nfoobar\tt1.txt\t4\n")
+		fe := &captureFrontend{}
+		e := New(fe, Options{})
+		if err := e.OpenArgs([]string{"main.txt"}); err != nil {
+			t.Fatal(err)
+		}
+		e.Resize(12, 60)
+		mustEx(t, e, "set tags=tags")
+		driveTerm(e, c.keys)
+		s := e.scr
+		if s.name != c.file || s.cursor.Line != c.line || s.cursor.Col != c.col {
+			t.Errorf("%q: at %s (%d,%d), want %s (%d,%d)", c.keys, s.name,
+				s.cursor.Line, s.cursor.Col, c.file, c.line, c.col)
+		}
+		if c.msg != "" && s.msg != c.msg || c.msg == "" && s.msgKind == MsgError && s.msg != "" {
+			t.Errorf("%q: message %q, want %q", c.keys, s.msg, c.msg)
+		}
+		if (fe.bells > 0) != c.bell {
+			t.Errorf("%q: %d bells, want bell %v", c.keys, fe.bells, c.bell)
+		}
+	}
+}

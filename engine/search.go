@@ -636,56 +636,40 @@ func (e *Engine) fileInfo() {
 	e.scr.msgKind = MsgInfo
 }
 
-// wordAt returns the word (sequence of word runes) covering or following column
-// col on the given line, or "" if none.
-func (s *screen) wordAt(lno int64, col int) string {
-	line := s.lineView(lno)
-	if len(line) == 0 {
-		return ""
-	}
-	if col >= len(line) {
-		col = len(line) - 1
-	}
-	// If not on a word rune, scan forward to one.
-	for col < len(line) && !isWordRune(line[col]) {
-		col++
-	}
-	if col >= len(line) {
-		return ""
-	}
-	start := col
-	for start > 0 && isWordRune(line[start-1]) {
-		start--
-	}
-	end := col
-	for end < len(line) && isWordRune(line[end]) {
-		end++
-	}
-	return string(line[start:end])
-}
-
-// curWordPattern returns the ^A search pattern for the keyword at the
-// cursor and the column the keyword starts at (nvi vi/vi.c v_curword).
-// Leading blanks are skipped: the keyword is its first character, whatever
-// it is, and the word characters after it. The pattern is an ERE
-// (SEARCH_EXTEND): a keyword starting with a word character gets \<, else a
-// special first character is escaped; one ending with a word character gets
-// \>, else ([^[:alnum:]_]|$), so a repeated ^A on a lone non-word character
-// finds the same keyword. ok is false when there is no keyword.
-func (s *screen) curWordPattern() (pattern string, col int, ok bool) {
+// curWord returns the keyword at the cursor, as ^A and ^] use it, and the
+// column it starts at (nvi vi/vi.c v_curword). Leading blanks are skipped:
+// the keyword is its first character, whatever it is, and the word
+// characters after it; it starts at the cursor, not at the start of the
+// word the cursor is in. ok is false on an empty or blank line, or with
+// only blanks after the cursor (see curWordErr). kw aliases the line.
+func (s *screen) curWord() (kw []rune, col int, ok bool) {
 	line := s.lineView(s.cursor.Line)
 	beg := s.cursor.Col
 	for beg < len(line) && unicode.IsSpace(line[beg]) {
 		beg++
 	}
 	if beg >= len(line) {
-		return "", 0, false
+		return nil, 0, false
 	}
 	end := beg + 1
 	for end < len(line) && isWordRune(line[end]) {
 		end++
 	}
-	kw := line[beg:end]
+	return line[beg:end], beg, true
+}
+
+// curWordPattern returns the ^A search pattern for the keyword at the
+// cursor (curWord) and the column the keyword starts at. The pattern is an
+// ERE (SEARCH_EXTEND): a keyword starting with a word character gets \<,
+// else a special first character is escaped; one ending with a word
+// character gets \>, else ([^[:alnum:]_]|$), so a repeated ^A on a lone
+// non-word character finds the same keyword. ok is false when there is no
+// keyword.
+func (s *screen) curWordPattern() (pattern string, col int, ok bool) {
+	kw, beg, ok := s.curWord()
+	if !ok {
+		return "", 0, false
+	}
 	var b strings.Builder
 	if isWordRune(kw[0]) {
 		b.WriteString(`\<`)
@@ -701,8 +685,8 @@ func (s *screen) curWordPattern() (pattern string, col int, ok bool) {
 	return b.String(), beg, true
 }
 
-// curWordErr is the failure of ^A off a keyword (nvi M_BERR): in vi only
-// the bell, unless verbose is set.
+// curWordErr is the failure of ^A or ^] off a keyword (nvi M_BERR): in vi
+// only the bell, unless verbose is set.
 func (e *Engine) curWordErr() error {
 	if e.scr.opts.Bool("verbose") {
 		return fmt.Errorf("Cursor not in a word")

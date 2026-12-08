@@ -126,6 +126,12 @@ type vimode struct {
 	// a map: nvi does not make such a command the dot command (vi/vi.c
 	// "commands which used mapped keys did not set the dot command"), D277.
 	recMapped bool
+	// cmdMapped is set when the current command's first key came from a
+	// map: nvi's vi loop did not log the cursor before it, so its changes
+	// join the map's undo event (beginChange, D283).
+	cmdMapped bool
+	// subst marks the c operator run for s (see logCorrect).
+	subst bool
 	// cmdBells is the engine's bell count when the current command began,
 	// and atErr records an @ command that failed before running its
 	// buffer: what tells the vi loop a command failed (D254).
@@ -185,6 +191,12 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		if !m.inserting && m.pending == 0 && !m.awaitReg && m.idle() {
 			m.rec = m.rec[:0]
 			m.recMapped = false
+			m.cmdMapped = e.curMapped
+			if !e.curMapped {
+				// nvi's vi loop logs the cursor before a command that
+				// is not part of a map (vi/vi.c log_cursor).
+				e.scr.log.Anchor(undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
+			}
 			m.cmdBells = e.bells
 			m.atErr = false
 		}
@@ -223,6 +235,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		if !e.mappedKeysWaiting() {
 			e.settleUndo()
 		}
+		m.cmdMapped = false // changes made outside a vi command do not join
 	}
 }
 
@@ -1259,7 +1272,9 @@ func (m *vimode) editKey(e *Engine, r rune) {
 	case 'S':
 		e.synthLineOperator(m, 'c')
 	case 's':
+		m.subst = true // v_subst, not v_change: no LOG_CORRECT
 		e.synthOperator(m, 'c', 'l')
+		m.subst = false
 	case 'p':
 		e.put(m, true)
 	case 'P':
@@ -1282,6 +1297,7 @@ func (m *vimode) editKey(e *Engine, r rune) {
 		e.enterInsert(m, s.cursor, false, 'i')
 	case 'I':
 		s.cursor.Col = s.firstNonBlank(s.cursor.Line)
+		e.logCorrect(s.cursor)
 		e.enterInsert(m, s.cursor, false, 'I')
 	case 'a':
 		c := s.cursor
@@ -1298,6 +1314,7 @@ func (m *vimode) editKey(e *Engine, r rune) {
 		if !e.mappedKeysWaiting() {
 			s.cursor.Col = max(c.Col-1, 0)
 		}
+		e.logCorrect(s.cursor)
 		e.enterInsert(m, c, false, 'A')
 	case 'o':
 		e.openLine(m, true)
@@ -1567,15 +1584,33 @@ func itoaRunes(n int) []rune {
 	return rev
 }
 
-// beginChange / endChange bracket a buffer mutation as one undo unit.
+// beginChange / endChange bracket a buffer mutation as one undo unit. A
+// vi command run from a map joins the map's undo event (undo.Log.BeginJoin).
 func (e *Engine) beginChange() {
-	e.scr.log.Begin(undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
+	pos := undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col}
+	if e.vi != nil && e.vi.cmdMapped {
+		e.scr.log.BeginJoin(pos)
+		return
+	}
+	e.scr.log.Begin(pos)
 }
 
 // settleUndo fixes the redo cursor of the newest change at the current
 // cursor (undo.Log.Settle; nvi log_cursor).
 func (e *Engine) settleUndo() {
 	e.scr.log.Settle(undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
+}
+
+// logCorrect is nvi's LOG_CORRECT (vi/v_itxt.c) for A, I, o, O and c: unless
+// more keys of a map are waiting, they log the cursor again at pos before
+// changing anything. For a command run from a map (beginChange) that
+// log_cursor ends the map's undo event, and the change starts a new one at
+// pos (D283); a typed command's change set already begins where it put the
+// cursor.
+func (e *Engine) logCorrect(pos Pos) {
+	if e.vi != nil && e.vi.cmdMapped && !e.mappedKeysWaiting() {
+		e.scr.log.Settle(undo.Pos{Line: pos.Line, Col: pos.Col})
+	}
 }
 
 func (e *Engine) endChange() {

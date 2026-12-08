@@ -229,6 +229,9 @@ func (e *Engine) exExecute(line string) error {
 	if e.scr.gMarks == nil {
 		e.settleUndo()
 	}
+	if e.vi != nil {
+		e.vi.cmdMapped = false // an ex command starts its own undo event
+	}
 	c, err := e.parseEx(line)
 	if err != nil {
 		return err

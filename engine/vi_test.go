@@ -73,6 +73,28 @@ func TestDelKeyCommandMode(t *testing.T) {
 	}
 }
 
+// TestDelKeyRepros runs the D037 repro keys with ^? sent as the rune 0x7f,
+// as GoVi.app and the iPad send the Backspace key: nvi has no ^? command
+// (vi/vi.c v_cmd: key > MAXVIKEY), with a count or after an operator too,
+// so the cursor stays and nothing changes. The terminal frontend cannot send
+// it: tcell delivers DEL and ^H as the same Backspace key (D037).
+func TestDelKeyRepros(t *testing.T) {
+	for _, c := range []struct {
+		keys string
+		want Pos
+	}{
+		{"jl\x7f", Pos{2, 1}},
+		{"3l3\x7f", Pos{1, 3}},
+		{"3ld\x7f", Pos{1, 3}},
+	} {
+		e, _, _ := newTestEngine(t, "abcdef ghi\njklmno pqr\nstu\n")
+		driveTerm(e, c.keys)
+		if e.scr.cursor != c.want || e.scr.msg != "^? isn't a vi command" || bufText(e) != "abcdef ghi\njklmno pqr\nstu" {
+			t.Errorf("%q: cursor %+v msg %q buf %q", c.keys, e.scr.cursor, e.scr.msg, bufText(e))
+		}
+	}
+}
+
 func TestViMotionsAndDelete(t *testing.T) {
 	viCase(t, "x", "hello\n", "x", "ello")
 	viCase(t, "3x", "hello\n", "3x", "lo")
