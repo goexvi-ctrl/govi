@@ -315,7 +315,7 @@ Notes on the reading:
 120. [FIXED] [D181](#D181) -- -v -e: -v always wins (nvi: the last flag) -- rare
 121. [FIXED] [D152](#D152) + [D219](#D219) -- `window` smaller than the screen: ^B, G, NG, ^D, ^U -- govi pages and places by the full screen
 122. [FIXED] [D220](#D220) -- z with a window size after it (z3. z3- z3+ z3^) -- the size is ignored
-123. [FIXED (bare z+ z^)] [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ. Excluded: `[count]z^` ([KEEP - ASK FIRST])
+123. [FIXED] [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ
 124. [FIXED] [D032](#D032) -- ^D / ^U in a split screen scroll one line more -- half-window rounding
 125. [FIXED] [D238](#D238) -- ` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
 126. [FIXED] [D068](#D068) -- The initial '' mark, d`` ranges, the cursor after ``d`` `` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005)
@@ -575,7 +575,7 @@ the user says otherwise.
 | [D017](#D017) | KEEP | counted p | earlier session |
 | [D084](#D084) | KEEP | :*a | earlier session |
 | [D058](#D058) | KEEP - ASK FIRST | column-0 underflow | earlier session |
-| [D035](#D035) | KEEP - ASK FIRST | z^ count | earlier session |
+| [D035](#D035) | (superseded) | z^ count: the user decided on 2026-12-08 to follow nvi | earlier session |
 | [D201](#D201) | KEEP | typeahead | earlier session |
 | [D244](#D244) | KEEP | whole entry | earlier session |
 | [D132](#D132) | KEEP | format | earlier session |
@@ -1176,7 +1176,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D035"></a>
 
-### D035 -- z^ and z+ with counts and the window option [KEEP - ASK FIRST (z^ count)] [FIXED (bare z+ z^)]
+### D035 -- z^ and z+ with counts and the window option [FIXED]
 - Kind: behavioral
 - Operation(s): `z^` `z+`
 - Fixture: `numbered 100`; a 5-line file
@@ -1185,8 +1185,9 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"3z^"` cursor (2,0). `"30z^"` top 8, cursor (22,0). `"50z^"` top 28. `"99z^"` top 77. `"100z^"` top 78. `window=5` `"30Gz+"` top 13, cursor (0,0). `"z+"` on 5 lines: cursor (4,0). `"99Gz+"`/`"98Gz+"` cursor (22,0).
 - Reproduced: 3/3
 - Notes: `z<CR>`, `z.`, and `z-` match apart from [D034](#D034).
-- **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** `[count]z^` does not copy nvi's off-by-one. No reason was recorded, and nvi does it on purpose (v_z.c, "we match the off-by-one characteristics of historic vi"), so ask first. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #40.
+- **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** `[count]z^` does not copy nvi's off-by-one. No reason was recorded, and nvi does it on purpose (v_z.c, "we match the off-by-one characteristics of historic vi"), so ask first. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #40. (Superseded 2026-12-08: the user decided to follow nvi.)
 - Fixed (2026-12-07), except the [count]z^ off-by-one, which is still KEEP - ASK FIRST: bare z+ / z^ use vs_sm_scroll Z_PLUS / Z_CARAT, including the window option and end-of-file cases. Test: engine/smap_test.go TestZPlusCaretWindow.
+- Fixed (2026-12-08): `[count]z^` follows nvi (user decision 2026-12-08): the line goes at the bottom, the line then on the top row (T) goes at the bottom, and the cursor goes to the first nonblank of T, as in nvi's v_z.c (its documentation says count1; nvi and vim use T). This covers the count clamped to the last line, a second count (`30z5^` -> top 22, (4,0)), the window option, the start of the file, wrapped lines (T may show only from a later row) and a T taller than the screen. All D035 keys and 70 probes match nvi; the one difference left is with `leftright` ([D143](#D143)). Test: engine/smap_test.go TestZCaretCount.
 - Found by: normmisc "z^ and z+ -- page semantics with counts / window option"
 
 <a id="D036"></a>
