@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 285 (D001-D285). D258-D285 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 289 (D001-D289). D258-D289 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -297,14 +297,14 @@ Notes on the reading:
 102. [FIXED] [D097](#D097) -- `:g//` after a :g that ran an :s reuses the wrong pattern -- the lines are left untouched
 103. [FIXED] [D091](#D091) -- `:s` and `:&` with a count -- the count is ignored on `&`; past EOF it is an error instead of clamping
 104. [FIXED] [D232](#D232) -- `:g` running an `:s` with an unclosed replacement drops its trailing blanks -- `:g/b/s/b/  ` loses the blanks
-105. [D214](#D214) -- `:pu` of a characterwise buffer opens a new line -- nvi puts it after the cursor character like p. Not nvi-bug reviewed: nvi's `:0pu` "unable to retrieve line 0" looks like a quirk, do not copy it
-106. [D083](#D083) -- `:pu` leaves the cursor on the last put line (nvi: the first); `:pu!` is accepted -- possible nvi bug (POSIX agrees with govi): user decides
-107. [D084](#D084) -- `:@` cannot run a buffer filled by ex `:ya` / `:d`; `:@A`; `:@a x` -- "Buffer a is empty" although `:pu a` works. Excluded: `:*a` ([KEEP], and an nvi bug)
+105. [FIXED] [D214](#D214) -- `:pu` of a characterwise buffer opens a new line -- nvi puts it after the cursor character like p. Not nvi-bug reviewed: nvi's `:0pu` "unable to retrieve line 0" looks like a quirk, do not copy it
+106. [FIXED (:pu!)] [D083](#D083) -- `:pu` leaves the cursor on the last put line (nvi: the first); `:pu!` is accepted -- possible nvi bug (POSIX agrees with govi): user decides
+107. [FIXED] [D084](#D084) -- `:@` cannot run a buffer filled by ex `:ya` / `:d`; `:@A`; `:@a x` -- "Buffer a is empty" although `:pu a` works. Excluded: `:*a` ([KEEP], and an nvi bug)
 108. [FIXED] [D079](#D079) -- Adjacent or combined addresses are not rejected -- `.1d` deletes the current line (nvi: the next); `$$`, `%1`, `1/foo/` are accepted
 109. [FIXED] [D250](#D250) -- A bare ' address with no mark name is accepted -- nvi: "No mark name supplied"
 110. [D248](#D248) -- `:g/pat/1` (a bare address as the body) prints the line -- leftover of the [FIXED] entry; nvi says "The  command is unknown", which looks like a quirk: check before matching. Checked 2026-12-07: an nvi bug (a read past the end of the body), keep govi (nvi-bug table)
-111. [D102](#D102) -- `:a` / `:i` / `:c` ignore autoindent; ^D in Q-mode input -- ex text input is flush left
-112. [D101](#D101) -- `:a` / `:i` / `:c` from vi: no ex input screen; erase keys and <Esc> act as in vi -- the resulting text matches in normal use
+111. [FIXED] [D102](#D102) -- `:a` / `:i` / `:c` ignore autoindent; ^D in Q-mode input -- ex text input is flush left
+112. [FIXED] [D101](#D101) -- `:a` / `:i` / `:c` from vi: no ex input screen; erase keys and <Esc> act as in vi -- the resulting text matches in normal use
 113. [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
 114. [FIXED] [D106](#D106) -- ^V^J inside a `:s` replacement splits the line -- nvi keeps the line whole
 115. [FIXED (e file)] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
@@ -417,11 +417,11 @@ numbered list when the list is next renumbered.
 - level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell
 - [FIXED] level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
-- level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
+- [FIXED] level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
 - level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
 - [FIXED] level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
 - [FIXED] level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
-- level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
+- [FIXED] level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
 - [FIXED] level 1: [D279](#D279) -- a register that runs itself (`"ayy@a` on a line `@a`) crashes govi with a Go stack overflow -- unsaved work is lost; nvi loops until killed. Fixed with a nesting limit (user decision)
 - [FIXED] level 4: [D280](#D280) -- keys run by `@` are not map-expanded -- `:map Q dd` and a buffer holding Q: nvi deletes a line, govi enters ex mode
 - [FIXED] level 4: [D281](#D281) -- `r<Esc>` becomes the dot command in nvi -- `rxw3r<Esc>.` replaces three characters in nvi, one in govi; `r<Esc>.` writes a NUL in nvi (likely nvi bug)
@@ -429,6 +429,10 @@ numbered list when the list is next renumbered.
 - level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
 - [FIXED] level 4: [D284](#D284) -- a register named after an operator (`d"aw`) is accepted -- nvi fails with "Buffers should be specified before the command"
 - nvi-bug group (proposed): [D285](#D285) -- `A^Tx^W^W` under ai erases text from before the insert in nvi; keep govi
+- level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
+- level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty'
+- level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls
+- level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -462,7 +466,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D285, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D289, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1829,7 +1833,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D083"></a>
 
-### D083 -- :pu leaves the cursor on the last put line (nvi: the first)
+### D083 -- :pu leaves the cursor on the last put line (nvi: the first) [FIXED (:pu!)]
 - Kind: behavioral
 - Operation(s): `:pu`
 - Fixture: `f8`
@@ -1840,11 +1844,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: the buffer contents match. Error text: "The default buffer is empty" / "Buffer a is empty" vs govi "The buffer is empty" ([D202](#D202)). Compare [D018](#D018).
 - nvi-bug review (nb2): **possibly nvi bug**, confidence medium. POSIX says :put leaves the current line on the last line put; nvi reuses vi p's first-line rule (common/put.c). govi matches POSIX here. Recommendation: needs a decision (POSIX vs oracle); low impact.
 - Correction from the re-check of earlier documents (section 12): Notes say "the buffer contents match". True only for linewise buffers ([D214](#D214)).
+- Fixed (2026-12-07), the `:pu!` part: :put has syntax "b" with no force flag (ex_cmd.c), so `!` is the buffer name ("Buffer ! is empty"); :pu's empty-buffer messages are nvi's. Test: TestExPutBangIsBuffer. The catalog's 'usage error' for `:pu!` was wrong. The cursor after a linewise `:pu` is unchanged, for the user's decision.
 - Found by: exedit "pu -- cursor lands on last put line, nvi on first"
 
 <a id="D084"></a>
 
-### D084 -- :@ / :* cannot execute a buffer filled by ex :ya / :d [KEEP (:*a)]
+### D084 -- :@ / :* cannot execute a buffer filled by ex :ya / :d [KEEP (:*a)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:@` `:*`
 - Fixture: `["s/o/0/","2d","foo","bar","foo bar","baz"]`
@@ -1855,6 +1860,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `:*a` on a vi-yanked line: nvi errors ("unable to retrieve line 0") but govi runs it (Possible nvi bug). The missing error messages are in [D202](#D202).
 - nvi-bug review (nb2): **likely nvi bug (only the `:*` sub-case)**, confidence high. nvi bug for `:*a`: the `*` command-table entry lacks E_ADDR2 (ex_cmd.c:73 vs `@` at :93), so ex_at runs the buffer on line 0 ("unable to retrieve line 0"). vi.ref documents * and @ as the same command. Recommendation: govi keeps its current behavior for `:*` (run it like `:@`).
 - **Decided -- keep govi's behavior:** Bare `:*a` runs the buffer like `:@a`. The rest of the entry (ex-yanked buffers not executable) is a govi bug. Decided by: earlier session. Source: docs/parity.md ("Deliberate difference"); historical/GOTERM_DIVERGENCES.md #37; agrees with the nvi-bug review.
+- Fixed (2026-12-07): :@ / :* parse nvi's "b" argument (any non-digit buffer, nothing after it: "Usage: @ [buffer]"), have no force flag, treat `"` as an ordinary (empty) buffer, record the buffer before looking at it, and with addresses run once per line. The ex-yanked buffer and `:@A` cases were already fixed by the D082 fix. `:*a` unchanged ([KEEP]). Test: TestExAtBufferArgument.
 - Found by: exedit "@ / * buffer execution from an ex-yanked buffer fails"
 
 <a id="D085"></a>
@@ -2084,7 +2090,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D101"></a>
 
-### D101 -- :a / :i / :c from vi: no ex input screen; erase keys and <Esc> act as in vi
+### D101 -- :a / :i / :c from vi: no ex input screen; erase keys and <Esc> act as in vi [FIXED]
 - Kind: behavioral
 - Operation(s): `:append` `:insert` `:change` from vi
 - Fixture: `f8` ; `F`
@@ -2093,11 +2099,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: edits in place in the vi screen, with no echo, mode message, or prompt. BS erases (line `"x"`). ^D/^T are inserted literally. ^X41 = `"A"`. `<Esc>` ends the append and keeps the text. `:a|foo` inserts `"bar"` only; `:2a|x` appends nothing.
 - Reproduced: 3/3
 - Notes: the resulting file and cursor line are identical for `:2a :a :0a :$a :2i :0i :1i :2c :2,4c :%c`, the empty forms, and undo. The `"."` terminator, `".."`, `" ."`, `".  "`, ranges, `!`, counts, and the empty buffer also match.
+- Fixed (2026-12-07): from vi, a/i/c show the ex input screen as a bottom block (command line, "Entering ex input mode.", lines, the line being typed, then the continue prompt); <Esc> and ^X are text; an interrupt drops the line being typed and returns with "Interrupted"; text after `|` is input (`:2a|x` used to run :x). Left: nvi scrolls the whole screen; nvi flushes typeahead sent with the command; BS/^T follow the tty's stty in nvi. Tests: TestExInputScreenFromVi, frontend/grid TestComposeOverlayExInput. Correction: the entry's `:a|foo` note is wrong; nvi appends foo, then reads more lines.
 - Found by: exedit "a / i / c in vi mode -- display mode"; insmap ":append/:insert/:change from vi ... -- ex input screen"
 
 <a id="D102"></a>
 
-### D102 -- :a / :i / :c ignore autoindent in govi (vi and Q mode)
+### D102 -- :a / :i / :c ignore autoindent in govi (vi and Q mode) [FIXED]
 - Kind: behavioral
 - Operation(s): ex text input with `ai`
 - Fixture: `f8` ; `F`
@@ -2105,6 +2112,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: autoindent applies to ex text lines: `"  new"`, `"  x"`; after `"\tindented line"`, `"\tfoo"`, `"\tbar"`; typed `"\tfoo"` under ai gives `"\t\tfoo"`, `"\t\tbar"`; `^D` outdents (`"\tbar"`).
 - govi: no autoindent (`"x"`, `"foo"`, `"bar"` flush left). In Q mode, `^D` after `"\tfoo"` ends or kills the input, so no lines are appended (buffer unchanged).
 - Reproduced: 3/3
+- Fixed (2026-12-07): ex text input applies autoindent (not with `!`, not in a script): the addressed line's indent first, then the previous line's; "." after the indent ends input; ^D at the indent outdents, in the terminal's cooked Q mode too (it arrives as EOF). Not copied: `:2,$c` with ai fails in nvi ("unable to retrieve line"). 0^D/^^D never fire in nvi's canonical-mode input and do not in govi. Test: TestExInputAutoindent.
 - Found by: exedit "a / i / c in vi mode" (Notes); insmap ":append/:insert/:change with autoindent"
 
 <a id="D103"></a>
@@ -3692,7 +3700,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D214"></a>
 
-### D214 -- :pu of a characterwise buffer opens a new line
+### D214 -- :pu of a characterwise buffer opens a new line [FIXED]
 - Kind: behavioral
 - Operation(s): `:pu`
 - Fixture: `["foo bar foo baz", "hello world", "aaa bbb", "one", "two", "three"]`
@@ -3702,6 +3710,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #25 OPEN (cursor line only; the characterwise case was not mentioned).
 - Notes: linewise `:pu` content matches; its cursor is [D083](#D083).
+- Fixed (2026-12-07): a characterwise buffer is put after the addressed character as p does, at the address's column (cursor column for no address, `.` or a search; the mark's for 'x; 0 for a number or $), and the cursor lands on the first character put. Not copied: nvi's `:0pu` / `:pu` in an empty file fail with "unable to retrieve line 0" (govi puts before the first character / makes the text the file), and nvi's cursor column comes from the old cursor, not the address (`$:2pu`). Test: engine/exputinput_test.go TestExPutCharwise.
 - Found by: gd1: GOTERM_DIVERGENCES.md #25
 
 <a id="D215"></a>
@@ -4582,7 +4591,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D274"></a>
 
-### D274 -- Shifts and :c do not save the replaced lines into the default buffer
+### D274 -- Shifts and :c do not save the replaced lines into the default buffer [FIXED]
 - Kind: behavioral
 - Operation(s): `>>` `<<` `:>` `:<` `:c`
 - Fixture: f8 (vi); a 3-line file a1 b2 c3 (batch)
@@ -4591,6 +4600,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the default buffer keeps the earlier yank: "alpha one" / "a1".
 - Reproduced: register fix agent (vi and batch)
 - Notes: the same rule as [D259](#D259) (filters), which is fixed. Not nvi-bug reviewed.
+- Fixed (2026-12-07): shiftLines and :c cut the lines they replace into the default buffer (no "1 rotation). Test: TestShiftAndChangeCutDefaultBuffer.
 - Found by: D082/D019/D015/D016/D259/D020/D018 fix agent
 
 <a id="D275"></a>
@@ -4636,7 +4646,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D278"></a>
 
-### D278 -- > and < leave lines of only blanks unshifted
+### D278 -- > and < leave lines of only blanks unshifted [FIXED]
 - Kind: behavioral
 - Operation(s): `>>` `<<` `>` `<` `:>` `:<`
 - Fixture: `["a","   ","b"]`
@@ -4645,6 +4655,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: leaves `"   "` unchanged, cursor (1,0).
 - Reproduced: operator-cursor fix agent (goterm and batch)
 - Notes: the fix is to skip only empty lines in shiftLines (engine/excmds.go); the cursor code from the D007 fix already handles the column. Not nvi-bug reviewed.
+- Fixed (2026-12-07): only empty lines are skipped; a left shift that changes nothing leaves the line alone. Test: TestShiftAllBlankLine.
 - Found by: D005/D007/D008/D086 fix agent
 
 <a id="D279"></a>
@@ -4743,6 +4754,58 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: inskeys fix agent (goterm)
 - Notes: nvi loses data that predates the insert; its ^W / ^U normally stop at the insert start. govi's behavior is the intended one. Not nvi-bug reviewed.
 - Found by: D055/D049/D221/D050/D022/D051/D053/D224/D054/D263/D281 fix agent
+
+<a id="D286"></a>
+
+### D286 -- Buffer names other than a-z and 1-9 are dropped
+- Kind: behavioral
+- Operation(s): `:ya` / `:pu` / `:d` with a buffer such as `*` or `!`
+- Fixture: `["a","b","c"]`
+- Keys: batch `1ya *` then `2pu *`; also `:ya!` and `:d!`
+- nvi: any character names a buffer: `:2pu *` puts `a`. In `:ya!` and `:d!` the `!` is buffer `!` (no force flag).
+- govi: drops the name ("The buffer is empty" or the default buffer is used); `!` is taken as a force flag.
+- Reproduced: puts fix agent (not re-checked by the main session)
+- Notes: not nvi-bug reviewed.
+- Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
+
+<a id="D287"></a>
+
+### D287 -- `""p` puts the default buffer
+- Kind: behavioral
+- Operation(s): vi `""p`
+- Fixture: any
+- Keys: `""p`
+- nvi: treats `"` as a buffer name: 'Buffer " is empty'.
+- govi: puts the default (unnamed) buffer.
+- Reproduced: puts fix agent (not re-checked by the main session)
+- Notes: not nvi-bug reviewed.
+- Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
+
+<a id="D288"></a>
+
+### D288 -- ^D at the : prompt in terminal Q mode
+- Kind: behavioral
+- Operation(s): `^D` at the ex `:` prompt (Q mode, terminal)
+- Fixture: any file of more than one screen
+- Keys: `Q` then `^D` at the `:` prompt
+- nvi: scrolls (ex ^D scroll).
+- govi: goes back to vi.
+- Reproduced: puts fix agent (not re-checked by the main session)
+- Notes: not nvi-bug reviewed.
+- Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
+
+<a id="D289"></a>
+
+### D289 -- Cursor column after :a / :i / :c
+- Kind: behavioral
+- Operation(s): `:a`, `:i`, `:c` from vi
+- Fixture: `["alpha beta","gamma"]`
+- Keys: `w:2a\rx\r.\r`
+- nvi: keeps the cursor column from before the command.
+- govi: goes to column 0.
+- Reproduced: puts fix agent (not re-checked by the main session)
+- Notes: not nvi-bug reviewed.
+- Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 ## Excluded / not counted
 
