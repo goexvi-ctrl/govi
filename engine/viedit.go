@@ -355,6 +355,14 @@ func (e *Engine) put(m *vimode, after bool) {
 		if txt.Kind == register.LineWise {
 			e.putLines(after, txt)
 		} else {
+			if !after && firstSet {
+				// Counted P: nvi puts every copy at the original cursor
+				// (vi/v_put.c v_Put; common/put.c returns sp->cno, the
+				// column the command started at), each before the last, so
+				// the copies come out whole and in order. Counted p keeps
+				// stacking from the new cursor (D017, [KEEP]).
+				s.cursor = firstStart
+			}
 			start := e.putChars(after, txt)
 			if !firstSet {
 				firstStart, firstSet = start, true
@@ -513,11 +521,14 @@ func (e *Engine) joinLines(m *vimode) {
 
 // joinRange joins line first with the n lines after it (n >= 1, all of which
 // must exist) into one line, for :join and J. The result is what joining the
-// lines one pair at a time gives: each following line loses its leading
-// blanks, and unless noSep (:join!) a separator goes between the text joined
-// so far and the next line -- none when that text is empty or already ends in
-// a blank, or when the next line starts with ')'; two spaces after '.', '?'
-// or '!'; one space otherwise.
+// lines one pair at a time gives, by nvi's rules (ex/ex_join.c ex_join):
+// an empty line adds nothing; while the text joined so far is empty, and with
+// noSep (:join!), the next line is appended verbatim; when that text ends in
+// a blank, the next line loses its leading blanks; when the next line's first
+// character is ')', it is appended verbatim (so an indented ")" still gets a
+// separator below); otherwise a separator -- two spaces after '.', '?' or
+// '!', one space otherwise -- goes in and the next line loses its leading
+// blanks.
 //
 // The joined line is built once, then stored with one setLine and the n
 // following lines removed through deleteLine, so marks and a running :g's
@@ -525,20 +536,32 @@ func (e *Engine) joinLines(m *vimode) {
 // restores the original lines. (Joining pairwise re-copied the growing line
 // and logged it for undo once per joined line: quadratic.)
 //
-// It returns, for the last join, the length of the text before the join point
-// and the length of the separator added there; the callers place the cursor
-// from them.
+// It returns, for the last join of a non-empty line (or, when every joined
+// line is empty, the first line's length and 0), the length of the text
+// before the join point and the length of the separator added there; the
+// callers place the cursor from them.
 func (s *screen) joinRange(first, n int64, noSep bool) (lastA, lastSep int) {
 	acc := cloneR(s.lineView(first))
-	for k := int64(1); k <= n; k++ {
-		b := s.lineView(first + k)
+	lastA = len(acc)
+	stripBlanks := func(b []rune) []rune {
 		i := 0
 		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
 			i++
 		}
-		b = b[i:]
+		return b[i:]
+	}
+	for k := int64(1); k <= n; k++ {
+		b := s.lineView(first + k)
+		if len(b) == 0 {
+			continue // nvi: empty lines just go away
+		}
 		lastA, lastSep = len(acc), 0
-		if !noSep && len(acc) > 0 && acc[len(acc)-1] != ' ' && acc[len(acc)-1] != '\t' && (len(b) == 0 || b[0] != ')') {
+		switch {
+		case noSep || len(acc) == 0 || b[0] == ')':
+			// Appended verbatim.
+		case acc[len(acc)-1] == ' ' || acc[len(acc)-1] == '\t':
+			b = stripBlanks(b)
+		default:
 			if c := acc[len(acc)-1]; c == '.' || c == '?' || c == '!' {
 				acc = append(acc, ' ', ' ')
 				lastSep = 2
@@ -546,6 +569,7 @@ func (s *screen) joinRange(first, n int64, noSep bool) (lastA, lastSep int) {
 				acc = append(acc, ' ')
 				lastSep = 1
 			}
+			b = stripBlanks(b)
 		}
 		acc = append(acc, b...)
 	}
@@ -557,23 +581,52 @@ func (s *screen) joinRange(first, n int64, noSep bool) (lastA, lastSep int) {
 }
 
 // toggleCase implements ~: toggle case of count chars, advancing the cursor.
+// As in nvi (vi/v_ulcase.c v_ulcase), a count running past the end of the
+// line goes on at the start of the following lines (the line break uses up
+// no count), the end of the file absorbs what is left, and so does an empty
+// line: the command stops there. The cursor lands after the last toggled
+// char, or on it when that char ends its line.
 func (e *Engine) toggleCase(m *vimode) {
 	s := e.scr
-	count := effCount(m.count)
+	cnt := effCount(m.count)
 	m.count, m.haveCount = 0, false
-	line := s.lineRunes(s.cursor.Line)
-	if len(line) == 0 {
+	if len(s.lineRunes(s.cursor.Line)) == 0 {
 		return
 	}
 	e.beginChange()
-	nl := cloneR(line)
-	col := s.cursor.Col
-	for i := 0; i < count && col < len(nl); i++ {
-		nl[col] = toggleCaseRune(nl[col])
-		col++
+	ln, cno, final := s.cursor.Line, s.cursor.Col, s.cursor.Col
+	for cnt > 0 {
+		if ln > s.store.Lines() {
+			ln--
+			break
+		}
+		nl := cloneR(s.lineRunes(ln))
+		if len(nl) == 0 {
+			// nvi's "empty lines decrement the count by one" never moves on
+			// to the next line, so the empty line takes the rest of the count.
+			final = 0
+			break
+		}
+		last := 0
+		if cno+cnt >= len(nl) {
+			last = len(nl) - 1
+			cnt -= len(nl) - cno
+			final = last
+		} else {
+			last = cno + cnt - 1
+			cnt = 0
+			final = last + 1
+		}
+		for i := cno; i <= last; i++ {
+			nl[i] = toggleCaseRune(nl[i])
+		}
+		s.setLine(ln, nl)
+		if cnt > 0 {
+			ln++
+		}
+		cno = 0
 	}
-	s.setLine(s.cursor.Line, nl)
-	s.cursor.Col = col
+	s.cursor = Pos{Line: ln, Col: final}
 	e.endChange()
 	s.clampCursor()
 	m.changed = true

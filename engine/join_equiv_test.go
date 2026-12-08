@@ -13,8 +13,9 @@ import (
 // :join and J used to join one pair of lines at a time, re-copying (and
 // logging for undo) the growing line once per joined line, which made
 // ":%j" on a large file quadratic. They now build the joined line once
-// (screen.joinRange). These tests keep the pairwise implementations,
-// verbatim from before the change, as the reference and check that the new
+// (screen.joinRange). These tests keep the pairwise implementations from
+// before the change (with the per-pair text rule since brought in line with
+// nvi's ex_join.c, joinPairRule) as the reference and check that the new
 // code leaves the same buffer, cursor, marks, :g line list, and the same
 // result for u and a second u (redo), over randomized inputs.
 
@@ -33,23 +34,14 @@ func (e *Engine) exJoinPairwise(c *exCmd) error {
 	s := e.scr
 	e.beginChange()
 	joinCol := 0
-	for l1 < l2 {
+	for first := true; l1 < l2; first = false {
 		a := cloneR(s.lineRunes(l1))
-		b := s.lineRunes(l1 + 1)
-		i := 0
-		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
-			i++
-		}
-		b = b[i:]
-		var sep []rune
-		if !c.force && len(a) > 0 && a[len(a)-1] != ' ' && a[len(a)-1] != '\t' && (len(b) == 0 || b[0] != ')') {
-			if ch := a[len(a)-1]; ch == '.' || ch == '?' || ch == '!' {
-				sep = []rune{' ', ' '}
-			} else {
-				sep = []rune{' '}
+		b, sep, skip := joinPairRule(a, s.lineRunes(l1+1), c.force)
+		if skip {
+			if first && len(a) > 0 {
+				joinCol = len(a) - 1
 			}
-		}
-		if len(sep) > 0 {
+		} else if len(sep) > 0 {
 			joinCol = len(a) // the inserted blank
 		} else if len(a) > 0 {
 			joinCol = len(a) - 1 // last char of the first part
@@ -81,20 +73,7 @@ func (e *Engine) joinLinesPairwise(m *vimode) {
 			break
 		}
 		a := cloneR(s.lineRunes(s.cursor.Line))
-		b := s.lineRunes(s.cursor.Line + 1)
-		i := 0
-		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
-			i++
-		}
-		b = b[i:]
-		var sep []rune
-		if len(a) > 0 && a[len(a)-1] != ' ' && a[len(a)-1] != '\t' && (len(b) == 0 || b[0] != ')') {
-			if c := a[len(a)-1]; c == '.' || c == '?' || c == '!' {
-				sep = []rune{' ', ' '}
-			} else {
-				sep = []rune{' '}
-			}
-		}
+		b, sep, skip := joinPairRule(a, s.lineRunes(s.cursor.Line+1), false)
 		joinCol := len(a) + len(sep) - 1
 		if joinCol < 0 {
 			joinCol = 0
@@ -102,11 +81,39 @@ func (e *Engine) joinLinesPairwise(m *vimode) {
 		nl := append(append(a, sep...), b...)
 		s.setLine(s.cursor.Line, nl)
 		s.deleteLine(s.cursor.Line + 1)
-		s.cursor.Col = joinCol
+		if !skip || k == 0 {
+			s.cursor.Col = joinCol
+		}
 	}
 	e.endChange()
 	s.clampCursor()
 	m.changed = true
+}
+
+// joinPairRule is nvi's rule (ex/ex_join.c) for joining line b onto the
+// text a joined so far: it returns what to append (sep, then b) and whether b
+// was an empty line, which adds nothing and leaves the cursor column alone.
+func joinPairRule(a, b []rune, force bool) (rest, sep []rune, skip bool) {
+	if len(b) == 0 {
+		return nil, nil, true
+	}
+	strip := func(b []rune) []rune {
+		i := 0
+		for i < len(b) && (b[i] == ' ' || b[i] == '\t') {
+			i++
+		}
+		return b[i:]
+	}
+	switch {
+	case force || len(a) == 0 || b[0] == ')':
+		return b, nil, false
+	case a[len(a)-1] == ' ' || a[len(a)-1] == '\t':
+		return strip(b), nil, false
+	}
+	if ch := a[len(a)-1]; ch == '.' || ch == '?' || ch == '!' {
+		return strip(b), []rune{' ', ' '}, false
+	}
+	return strip(b), []rune{' '}, false
 }
 
 // joinPool is the material random join inputs are made of: empty and
