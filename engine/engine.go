@@ -3,8 +3,10 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -769,12 +771,14 @@ func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, 
 	var f *os.File
 	var tmpName string
 	if appendMode {
-		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0644)
+		// 0666: a missing file gets 0666 less the umask, as nvi's open(2)
+		// in common/exf.c:file_write.
+		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0666)
 		if err != nil {
 			return 0, 0, err
 		}
 	} else {
-		f, err = os.CreateTemp(filepath.Dir(path), ".govi-*")
+		f, err = createSaveTemp(path)
 		if err != nil {
 			if e.canFallbackInPlace(err) {
 				return e.writeLinesInPlace(path, l1, l2)
@@ -845,7 +849,7 @@ func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int6
 		buf = append(buf, '\n')
 		n++
 	}
-	mode := os.FileMode(0644)
+	mode := os.FileMode(0666) // a new file: 0666 less the umask, as nvi
 	if info, statErr := os.Stat(path); statErr == nil {
 		mode = info.Mode().Perm()
 	}
@@ -853,6 +857,30 @@ func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int6
 		return 0, 0, err
 	}
 	return n, int64(len(buf)), nil
+}
+
+// createSaveTemp creates the temp file, beside path, that a save writes and
+// then renames over path. When path exists the temp file is 0600 (as
+// os.CreateTemp makes it) and the caller copies the old file's mode onto it
+// after writing, so a private file's text is never readable through the temp
+// file. When path does not exist the temp file is created with mode 0666, so
+// the kernel applies the umask and the new file gets 0666 less the umask, as
+// nvi's open(2) with 0666 in common/exf.c:file_write gives it. Letting the
+// kernel apply the umask avoids reading it, which in Go means setting it
+// (syscall.Umask), a process-wide change other goroutines could race with.
+func createSaveTemp(path string) (*os.File, error) {
+	dir := filepath.Dir(path)
+	if _, err := os.Stat(path); err == nil {
+		return os.CreateTemp(dir, ".govi-*")
+	}
+	for try := 0; ; try++ {
+		name := filepath.Join(dir, ".govi-"+strconv.FormatUint(uint64(rand.Uint32()), 10))
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0666)
+		if os.IsExist(err) && try < 10000 {
+			continue
+		}
+		return f, err
+	}
 }
 
 // canFallbackInPlace reports whether err from creating the atomic temp file is
@@ -866,7 +894,7 @@ func (e *Engine) canFallbackInPlace(err error) bool {
 // returns the line and byte counts written.
 func (e *Engine) writeFile(path string) (lines, bytes int64, err error) {
 	s := e.scr
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".govi-*")
+	tmp, err := createSaveTemp(path)
 	if err != nil {
 		if e.canFallbackInPlace(err) {
 			return e.writeLinesInPlace(path, 1, s.store.Lines())
