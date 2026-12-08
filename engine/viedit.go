@@ -28,7 +28,17 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	// colon line for its command.
 	if op == '!' {
 		l1, l2 := minmaxLine(s.cursor.Line, mot.to.Line)
-		e.startFilter(clampLine(s, l1), clampLine(s, l2))
+		l1, l2 = clampLine(s, l1), clampLine(s, l2)
+		if m.replaying {
+			// '.' does not prompt: it runs the last bang command over the
+			// new lines, without echoing it (nvi vi/v_ex.c v_filter,
+			// VC_ISDOT, expands "!" with argv_exp1).
+			if err := e.filterLines(l1, l2, e.lastBang); err != nil {
+				s.msg, s.msgKind = err.Error(), MsgError
+			}
+			return
+		}
+		e.startFilter(l1, l2)
 		return
 	}
 	// The < and > shift operators always work on whole lines.
@@ -107,6 +117,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled boo
 	case 'y':
 		s.regs.StoreYank(reg, txt)
 		s.cursor = Pos{Line: l1, Col: s.firstNonBlank(l1)}
+		m.yanked = true
 	case 'd':
 		e.beginChange()
 		s.regs.StoreDelete(reg, txt)
@@ -165,6 +176,7 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		s.regs.StoreYank(reg, txt)
 		s.cursor = p1
 		s.clampCursor()
+		m.yanked = true
 	case 'd':
 		e.beginChange()
 		s.regs.StoreDelete(reg, txt)

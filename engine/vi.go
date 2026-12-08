@@ -85,6 +85,9 @@ type vimode struct {
 	dot       []KeyEvent
 	replaying bool
 	changed   bool // current command modified the buffer
+	// yanked marks a command that sets dot without changing the buffer: nvi
+	// gives y (and Y) V_DOT in vi/v_cmd.c, so "yy" then "." yanks again.
+	yanked bool
 
 	// numbered-register put ring: putReg is the register the current command's
 	// put drew from (0 = none); dotPutReg is that register when the dot command
@@ -175,7 +178,7 @@ func (m *vimode) finishCommand(e *Engine) {
 	m.preserveCol = false
 	m.setEOL = false
 
-	if m.changed {
+	if m.changed || m.yanked {
 		if !m.replaying && len(m.rec) > 0 {
 			m.dot = append(m.dot[:0], m.rec...)
 			// Remember whether this dot command is a numbered-register put, so
@@ -186,13 +189,17 @@ func (m *vimode) finishCommand(e *Engine) {
 				m.dotPutReg = 0
 			}
 		}
-		// A new change ends the undo/redo sequence and makes '.' repeat this
-		// change; the next 'u' should undo (so reset direction to redo, which
-		// the 'u' toggle flips to undo).
+		// A new dot command ends the undo/redo sequence for '.' (nvi only
+		// repeats an undo when '.' immediately follows it). A change also
+		// means the next 'u' should undo (so reset direction to redo, which
+		// the 'u' toggle flips to undo); a yank leaves the direction alone.
 		m.dotUndo = false
-		m.lastStepRedo = true
+		if m.changed {
+			m.lastStepRedo = true
+		}
 	}
 	m.changed = false
+	m.yanked = false
 	m.count = 0
 	m.haveCount = false
 	m.reg = 0
@@ -303,11 +310,20 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		} else {
 			m.searchOp = 0
 		}
-		if r == '/' {
-			e.enterCmdline('/')
-		} else {
-			e.enterCmdline('?')
+		dir := searchFwd
+		if r == '?' {
+			dir = searchBack
 		}
+		// '.' repeating an operator with a search motion does not prompt: it
+		// searches again in the same direction with the last RE and no
+		// offset (nvi vi/v_search.c v_exaddr, VC_ISDOT).
+		if m.replaying && m.searchOp != 0 {
+			if err := e.runSearchLine("", dir); err != nil {
+				s.msg, s.msgKind = err.Error(), MsgError
+			}
+			return
+		}
+		e.enterCmdline(r)
 		return
 	case 'd', 'c', 'y', '!', '>', '<':
 		m.startOperator(r)
@@ -1056,6 +1072,10 @@ func keyDisplay(r rune) string {
 // it leaves the undo direction such that a following u redoes one step.
 func (m *vimode) restoreLine(e *Engine) {
 	s := e.scr
+	// U neither sets dot nor counts as an undo for '.' (nvi v_Undo has no
+	// V_DOT and leaves u_ccnt alone), so a following '.' repeats the last
+	// change: "xxU." deletes one character.
+	m.dotUndo = false
 	line := s.cursor.Line
 	var cur undo.Pos
 	undid := false
@@ -1077,7 +1097,6 @@ func (m *vimode) restoreLine(e *Engine) {
 	s.clampCursor()
 	s.modified = true
 	m.lastStepRedo = false // a following 'u' redoes the most recent undone step
-	m.dotUndo = true
 }
 
 // repeatDot replays the last buffer-changing command. A count before '.'
@@ -1105,10 +1124,13 @@ func (m *vimode) repeatDot(e *Engine) {
 		}
 		setDotPutDigit(m.dot, m.dotPutReg)
 	}
-	events := m.dot
+	// A count on '.' replaces the dot command's count and is kept for later
+	// dots (nvi vi/vi.c v_cmd sets dp->count, and DOT is the saved command
+	// itself), so "x3.." deletes 1, 3, 3.
 	if m.haveCount {
-		events = overrideCount(events, m.count)
+		m.dot = dotWithCount(m.dot, m.count)
 	}
+	events := m.dot
 	m.count, m.haveCount = 0, false
 
 	saved := append([]KeyEvent(nil), events...)
@@ -1146,23 +1168,63 @@ func setDotPutDigit(events []KeyEvent, d rune) {
 	}
 }
 
-// overrideCount strips the leading count digits of a recorded command and
-// prepends the digits of n.
-func overrideCount(events []KeyEvent, n int) []KeyEvent {
-	i := 0
-	for i < len(events) && events[i].Rune >= '1' && events[i].Rune <= '9' {
-		i++
-		for i < len(events) && events[i].Rune >= '0' && events[i].Rune <= '9' {
-			i++
+// dotWithCount returns the recorded dot command with its count replaced by n,
+// as nvi's '.' does with a new count (vi/vi.c v_cmd: dp->count = vp->count).
+// The keys are ["x][count]["x]cmd...; the command's count digits are
+// replaced. If cmd is an operator, the digits of a count given to its motion
+// are dropped: nvi sets DOTMOTION->count to 1 when '.' has a count
+// (vi/vi.c, "if a dot command gets a new count, any motion component goes
+// away"), so "d2j3." deletes with 3dj, not 3d2j.
+func dotWithCount(events []KeyEvent, n int) []KeyEvent {
+	plain := func(i int) rune {
+		if i < len(events) && events[i].Key == KeyNone && events[i].Mods == 0 {
+			return events[i].Rune
 		}
-		break
+		return 0
 	}
+	// skipDigits returns the index past a count starting at i (a count starts
+	// with 1-9; a leading 0 is the column-0 motion).
+	skipDigits := func(i int) int {
+		if r := plain(i); r < '1' || r > '9' {
+			return i
+		}
+		for i++; plain(i) >= '0' && plain(i) <= '9'; i++ {
+		}
+		return i
+	}
+	skipReg := func(i int) int {
+		if plain(i) == '"' && i+1 < len(events) {
+			return i + 2
+		}
+		return i
+	}
+	r1 := skipReg(0)
+	c1 := skipDigits(r1)
+	cmd := skipReg(c1)
 	out := make([]KeyEvent, 0, len(events)+4)
+	out = append(out, events[:r1]...)
 	for _, d := range itoaRunes(n) {
 		out = append(out, KeyEvent{Rune: d})
 	}
-	out = append(out, events[i:]...)
-	return out
+	out = append(out, events[c1:cmd]...)
+	if cmd >= len(events) {
+		return out
+	}
+	if plain(cmd) == 'D' && cmd+1 == len(events) {
+		// nvi ignores a count typed on D but stores D as its alias d$
+		// (vi/vi.c v_cmd, v_alias), so a count on '.' does apply: "D3."
+		// is 3d$.
+		return append(out, KeyEvent{Rune: 'd'}, KeyEvent{Rune: '$'})
+	}
+	out = append(out, events[cmd])
+	rest := cmd + 1
+	switch plain(cmd) {
+	case 'c', 'd', 'y', '<', '>', '!', '~':
+		// A recorded command is one command, so a '~' followed by more keys
+		// was the tildeop operator.
+		rest = skipDigits(rest)
+	}
+	return append(out, events[rest:]...)
 }
 
 func itoaRunes(n int) []rune {

@@ -749,6 +749,14 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		}
 		if err := e.filterLines(l1, l2, cmd); err != nil {
 			e.scr.msg, e.scr.msgKind = err.Error(), MsgError
+			return
+		}
+		// The vi ! operator finishes here, after its command keys were
+		// taken: finish it now so it sets dot (nvi V_DOT on !). A '.'
+		// replay finishes in vimode.key.
+		if m := e.vi; !m.replaying {
+			m.changed = true
+			m.finishCommand(e)
 		}
 	default:
 		// While cedit is set, log the command to the colon history before

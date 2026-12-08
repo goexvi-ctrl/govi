@@ -278,8 +278,13 @@ func (e *Engine) runSearchLine(line string, dir searchDir) error {
 	// an empty first line.
 	mot := motion{to: target, linewise: linewise, promote: true}
 	m.operate(e, op, m.searchOpReg, mot)
-	m.changed = false
-	m.count, m.haveCount = 0, false
+	// The operator finishes here, after its command keys were taken, so
+	// finish the command now: that sets dot to the recorded keys (d/, y?),
+	// which '.' replays without prompting. A c/ finishes when its insert
+	// ends; a '.' replay finishes in vimode.key.
+	if !m.replaying && !m.inserting {
+		m.finishCommand(e)
+	}
 	return nil
 }
 
@@ -534,7 +539,6 @@ func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 	}
 	s.cursor = start
 	m.operate(e, op, reg, motion{to: target, promote: true})
-	m.changed = false
 }
 
 // searchWrapOriginErr reports a motion search that wrapped back to exactly the

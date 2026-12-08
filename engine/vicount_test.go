@@ -260,7 +260,9 @@ func TestLineMotionPastEndVerbose(t *testing.T) {
 
 // A '.' whose replayed command fails (here 5. of a C, whose c$ goes past the
 // end) stops there: the rest of the recorded keys -- the inserted "xx" -- must
-// not run as new commands (two x deletes), and the dot command is unchanged.
+// not run as new commands (two x deletes). The count 5 is still kept for the
+// next dot, as in nvi (vi/vi.c v_cmd stores it in DOT before the command
+// runs), so j0. fails the same way; 1. then works on the second line.
 func TestDotStopsWhenReplayFails(t *testing.T) {
 	e, _, _ := newTestEngine(t, "abcd\nefgh\n")
 	drive(e, "llCxx\x1b")
@@ -272,7 +274,11 @@ func TestDotStopsWhenReplayFails(t *testing.T) {
 		t.Fatalf("5. after a failed C ran the leftover keys: buffer %q", got)
 	}
 	drive(e, "j0.")
+	if got := bufText(e); got != "abxx\nefgh" {
+		t.Fatalf("j0. did not keep the count 5: buffer %q", got)
+	}
+	drive(e, "1.")
 	if got := bufText(e); got != "abxx\nxx" {
-		t.Fatalf("dot command changed: buffer %q, want %q", got, "abxx\nxx")
+		t.Fatalf("1.: buffer %q, want %q", got, "abxx\nxx")
 	}
 }
