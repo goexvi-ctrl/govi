@@ -20,11 +20,16 @@ type motion struct {
 	// which forces line mode for an operator when the cursor starts in column 0
 	// (see v_sentence.c VM_LMODE).
 	endFlag bool
-	// doubled marks the doubled-operator current-line form (dd, cc, yy). nvi
-	// leaves the cursor on the first non-blank of the landing line for these, but
-	// at column 0 for a linewise d over a real motion (dj, d2j, d'a). A
-	// linewise d} to the end of the file sets it too (nvi VM_RCM_SETFNB).
+	// doubled marks the doubled-operator current-line form (dd, cc, yy): yy
+	// leaves the cursor where it was and dd goes to the first nonblank (nvi
+	// vi/v_yank.c, vi/v_delete.c VM_LDOUBLE).
 	doubled bool
+	// fnb marks a motion that, as an operator target, sets nvi's
+	// VM_RCM_SETFNB itself (vi/v_scroll.c goto_adjust for G H M L, d} to the
+	// end of the file, [[ from column 0): a linewise y or d then leaves the
+	// cursor on the first nonblank. Other linewise y / d targets use the
+	// sticky column (VM_RCM).
+	fnb bool
 	// exact marks an exclusive end that is already final (the operator word
 	// motions, opWordForward): operate does not back it up from column 0.
 	exact bool
@@ -211,7 +216,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 				return motion{}, false
 			}
 		}
-		return motion{to: Pos{Line: line, Col: s.nviNonblank(clampLine(s, line))}, linewise: true}, true
+		return motion{to: Pos{Line: line, Col: s.nviNonblank(clampLine(s, line))}, linewise: true, fnb: true}, true
 	// H, M, and L target SCREEN rows (nvi vs_sm_position): a wrapped line
 	// counts one row per sub-row, so they can land on a continuation row of a
 	// long line, at the next nonblank from that row's first character. They
@@ -222,7 +227,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			n = max
 		}
 		a, _ := s.advanceRows(rowAddr{lno: s.top}, n)
-		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true}, true
+		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'L':
 		// The bottom screen row; when the file ends within the screen this is
 		// its last real row (nvi P_BOTTOM backs up to the last line).
@@ -231,7 +236,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		if a.lno < s.top {
 			a = rowAddr{lno: s.top}
 		}
-		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true}, true
+		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'M':
 		// The middle row: (rows-1)/2 for a filled screen; the middle of the
 		// real rows when the file ends within the screen (nvi P_MIDDLE, which
@@ -245,7 +250,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			n = filled - filled/2
 		}
 		a, _ := s.advanceRows(rowAddr{lno: s.top}, n)
-		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true}, true
+		return motion{to: Pos{Line: a.lno, Col: s.nnbFrom(a.lno, s.rowStartCol(a))}, linewise: true, fnb: true}, true
 	case 'w':
 		return e.wordForward(cur, count, false, false), true
 	case 'W':

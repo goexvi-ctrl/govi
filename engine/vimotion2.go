@@ -183,8 +183,8 @@ func (e *Engine) paragraphFwd(count int) (motion, bool) {
 	}
 	if isOp && lmode {
 		// nvi deletes whole lines to EOF, then puts the cursor on the first
-		// non-blank (VM_RCM_SETFNB), as dd does.
-		return motion{to: Pos{Line: last}, linewise: true, doubled: true}, true
+		// non-blank (vi/v_paragraph.c sets VM_RCM_SETFNB for d only).
+		return motion{to: Pos{Line: last}, linewise: true, fnb: e.vi.op == 'd'}, true
 	}
 	// nvi's } goes to column 0 of the last line when it starts above it, and a
 	// characterwise d} leaves the last line's tail: it uses the length of the
@@ -670,5 +670,7 @@ func (e *Engine) sectionBack(count int) (motion, bool) {
 			break
 		}
 	}
-	return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
+	// nvi vi/v_section.c v_sectionb: from column 0 the cut is linewise and
+	// the cursor goes to the first nonblank (VM_RCM_SETFNB).
+	return motion{to: Pos{Line: lno, Col: 0}, promote: true, fnb: true}, true
 }

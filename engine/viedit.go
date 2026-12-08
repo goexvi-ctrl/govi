@@ -84,36 +84,16 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 		if op == '<' {
 			dir = -1
 		}
-		origLine, origCol := s.cursor.Line, s.cursor.Col
-		oldLead := len(leadingWhitespace(s.lineView(l1)))
+		// nvi runs :< / :> over the lines (vi/v_ex.c v_shiftl, v_shiftr), so
+		// the cursor follows ex/ex_shift.c: it stays on its line when that
+		// line is in the range (>k, >'a, a backward >G), else it goes to the
+		// first nonblank of the last line (the column-0 back-up case).
 		e.shiftLines(l1, l2, dir)
-		// nvi keeps the cursor on the same character, moved by the change in the
-		// line's indent, rather than snapping to the first non-blank -- so ">>"
-		// then "." (or "ll.") tracks the character the shift pushed. This holds
-		// even when the cursor sat inside the indent (0>> keeps column+shiftwidth).
-		// A shift whose operator started on another line falls back to the first
-		// non-blank of the top line. When the column-0 back-up left the cursor's
-		// own line out of the range, nvi (ex/ex_shift.c) goes to the first
-		// nonblank of the last line shifted.
-		col := s.firstNonBlank(l1)
-		if origLine == l1 {
-			newLead := len(leadingWhitespace(s.lineView(l1)))
-			col = origCol + newLead - oldLead
-			if col < 0 {
-				col = 0
-			}
-			if maxc := s.lineLen(l1) - 1; maxc >= 0 && col > maxc {
-				col = maxc
-			}
-		} else if origLine > l2 {
-			l1, col = l2, s.firstNonBlank(l2)
-		}
-		s.cursor = Pos{Line: l1, Col: col}
 		m.changed = true
 		return
 	}
 	if lines {
-		m.operateLines(e, op, reg, l1, l2, mot.doubled)
+		m.operateLines(e, op, reg, l1, l2, mot)
 		return
 	}
 	m.operateChars(e, op, reg, p1, p2)
@@ -142,29 +122,47 @@ func allBlank(r []rune) bool {
 	return true
 }
 
-func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled bool) {
+// linewiseCursor places the cursor on line lno after a linewise y or d, by
+// the VM_RCM_* flag nvi ends up with (vi/vi.c v_motion and the cursor switch
+// after the command): the first nonblank for dd and the fnb motions
+// (VM_RCM_SETFNB), else the sticky column (VM_RCM, vs_rcm), which the command
+// leaves in place for the next j / k. yy (VM_RCM_SET with an unmoved
+// m_final) is handled by the caller.
+func (m *vimode) linewiseCursor(s *screen, lno int64, fnb bool) {
+	if fnb {
+		s.cursor = Pos{Line: lno, Col: s.nviNonblank(lno)}
+		return
+	}
+	s.cursor = Pos{Line: lno, Col: s.maintainedCol(lno)}
+	m.preserveCol = true
+}
+
+func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion) {
 	s := e.scr
 	txt := e.collectLines(l1, l2)
 	txt.Kind = register.LineWise
 	switch op {
 	case 'y':
 		s.regs.StoreYank(reg, txt)
-		s.cursor = Pos{Line: l1, Col: s.firstNonBlank(l1)}
+		// nvi vi/v_yank.c: yy leaves the cursor alone; any other linewise
+		// yank ends on the range's first line (every motion's m_final is
+		// the earlier end), in the sticky column or at the first nonblank.
+		if !mot.doubled {
+			m.linewiseCursor(s, l1, mot.fnb)
+		}
 		m.yanked = true
 	case 'd':
 		e.beginChange()
 		// A linewise d always fills "1 (nvi v_delete, CUT_NUMOPT|CUT_LINEMODE).
 		s.regs.StoreCut(reg, txt, true)
 		e.deleteLines(l1, l2)
+		// nvi vi/v_delete.c: the cursor stays on the first line's number
+		// (the last line when the range ran to the end of the file); dd
+		// goes to its first nonblank (VM_LDOUBLE), a motion to the sticky
+		// column or the first nonblank. Set it before endChange so a redo
+		// restores it.
+		m.linewiseCursor(s, clampLine(s, l1), mot.doubled || mot.fnb)
 		e.endChange()
-		tl := clampLine(s, l1)
-		// nvi lands dd on the first non-blank of the new current line, but a
-		// linewise d over a real motion (dj, d2j, d'a) at column 0.
-		col := 0
-		if doubled {
-			col = s.firstNonBlank(tl)
-		}
-		s.cursor = Pos{Line: tl, Col: col}
 		m.changed = true
 	case 'c':
 		// nvi v_change re-logs the cursor at the first line's column 0, or
@@ -422,7 +420,8 @@ func (e *Engine) putLines(after bool, txt register.Text) {
 		s.appendLine(at+int64(i), cloneR(ln))
 	}
 	first := at + 1
-	s.cursor = Pos{Line: first, Col: s.firstNonBlank(clampLine(s, first))}
+	// nvi common/put.c: nonblank(), the last blank of an all-blank line.
+	s.cursor = Pos{Line: first, Col: s.nviNonblank(clampLine(s, first))}
 }
 
 // putChars inserts a characterwise register and leaves the cursor on the LAST

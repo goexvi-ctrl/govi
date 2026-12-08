@@ -289,21 +289,31 @@ func (e *Engine) shift(c *exCmd, ch rune) error {
 		dir = -levels
 	}
 	e.shiftLines(l1, l2, dir)
-	s := e.scr
-	s.cursor = Pos{Line: clampLine(s, l2), Col: s.firstNonBlank(clampLine(s, l2))}
 	return nil
 }
 
 // shiftLines shifts the indentation of lines [l1,l2] by dir shiftwidths (dir +1
 // right, -1 left), rebuilding the leading whitespace with tabs to the tabstop.
 // Shared by the ex < > commands and the vi < > operators.
+//
+// The cursor follows nvi ex/ex_shift.c shift(): a cursor on a line of the
+// range stays on that line, its column moved by the change in the number of
+// indent characters (and left alone when it sat inside the removed indent);
+// otherwise it goes to the first nonblank of the last line of the range. In
+// vi, nvi's db_set repaints the cursor line first, and vs_line (vi/vs_line.c)
+// clamps the column to the new line's length before shift() adjusts it, so
+// "$<<" ends one character short of the character it was on; that is copied.
 func (e *Engine) shiftLines(l1, l2 int64, dir int) {
 	s := e.scr
 	ts := s.opts.Int("tabstop")
 	sw := s.opts.Int("shiftwidth")
+	cur, curset := s.cursor, false
 	e.beginChange()
 	for ln := l1; ln <= l2; ln++ {
 		line := s.lineRunes(ln)
+		if ln == cur.Line {
+			curset = true // an empty or unchanged line keeps the cursor too
+		}
 		// Measure and strip existing leading whitespace.
 		width, i := 0, 0
 		for i < len(line) {
@@ -324,8 +334,24 @@ func (e *Engine) shiftLines(l1, l2 int64, dir int) {
 		if newWidth < 0 {
 			newWidth = 0
 		}
-		s.setLine(ln, append(makeIndent(newWidth, ts), line[i:]...))
+		indent := makeIndent(newWidth, ts)
+		if ln == cur.Line {
+			newLen := len(indent) + len(line) - i
+			cur.Col = min(cur.Col, newLen-1) // vs_line
+			if newIdx := len(indent); newIdx > i {
+				cur.Col += newIdx - i
+			} else if cur.Col >= i-newIdx {
+				cur.Col -= i - newIdx
+			}
+		}
+		s.setLine(ln, append(indent, line[i:]...))
 	}
+	if !curset {
+		cur = Pos{Line: l2, Col: s.nviNonblank(l2)}
+	}
+	// vi/v_ex.c v_ex_done: the column must exist.
+	cur.Col = max(0, min(cur.Col, s.lineLen(cur.Line)-1))
+	s.cursor = cur
 	e.endChange()
 }
 
