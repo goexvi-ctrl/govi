@@ -214,9 +214,9 @@ Notes on the reading:
 26. [FIXED] [D023](#D023) -- r<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
 27. [FIXED] [D046](#D046) -- <CR> inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
 28. [NOT REPRODUCED] [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
-29. [D230](#D230) -- `:g/re/:cmd` with a leading colon does nothing -- silent no-op, a regression of an earlier fix (may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched)
-30. [D094](#D094) -- :g iterations: `.,+1j`, `=`, `.=`, `t.` inside :g, final cursor -- wrong lines joined or printed (may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching). Sub-case: nvi's abort in `g/e/t.` is an nvi bug; duplicate each matching line instead
-31. [D096](#D096) -- `:g` running `:s` with ^V^M in the replacement does not split the line -- the matched text is deleted and no line break is inserted; occasional
+29. [FIXED] [D230](#D230) -- `:g/re/:cmd` with a leading colon does nothing -- silent no-op, a regression of an earlier fix (may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched)
+30. [FIXED] [D094](#D094) -- :g iterations: `.,+1j`, `=`, `.=`, `t.` inside :g, final cursor -- wrong lines joined or printed (may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching). Sub-case: nvi's abort in `g/e/t.` is an nvi bug; duplicate each matching line instead
+31. [FIXED] [D096](#D096) -- `:g` running `:s` with ^V^M in the replacement does not split the line -- the matched text is deleted and no line break is inserted; occasional
 32. [FIXED] [D024](#D024) -- ~ with a count past the end of the line stops there -- nvi goes on into the following lines; `99~` toggles less text; occasional
 33. [FIXED (counted P)] [D017](#D017) -- Counted P of a characterwise buffer -- `yw3P` gives "abcabcabc   abc def" (nvi: "abc abc abc abc def"); occasional. Excluded: counted p ([KEEP], and an nvi bug)
 
@@ -295,7 +295,7 @@ Notes on the reading:
 101. [D095](#D095) -- `:g` with a / i / c -- text input and the `:g/s/c` result differ. Sub-case: nvi's error after `:g/a/a|X` is an nvi bug; append after every match without the error
 102. [D097](#D097) -- `:g//` after a :g that ran an :s reuses the wrong pattern -- the lines are left untouched
 103. [D091](#D091) -- `:s` and `:&` with a count -- the count is ignored on `&`; past EOF it is an error instead of clamping
-104. [D232](#D232) -- `:g` running an `:s` with an unclosed replacement drops its trailing blanks -- `:g/b/s/b/  ` loses the blanks
+104. [FIXED] [D232](#D232) -- `:g` running an `:s` with an unclosed replacement drops its trailing blanks -- `:g/b/s/b/  ` loses the blanks
 105. [D214](#D214) -- `:pu` of a characterwise buffer opens a new line -- nvi puts it after the cursor character like p. Not nvi-bug reviewed: nvi's `:0pu` "unable to retrieve line 0" looks like a quirk, do not copy it
 106. [D083](#D083) -- `:pu` leaves the cursor on the last put line (nvi: the first); `:pu!` is accepted -- possible nvi bug (POSIX agrees with govi): user decides
 107. [D084](#D084) -- `:@` cannot run a buffer filled by ex `:ya` / `:d`; `:@A`; `:@a x` -- "Buffer a is empty" although `:pu a` works. Excluded: `:*a` ([KEEP], and an nvi bug)
@@ -1915,7 +1915,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D094"></a>
 
-### D094 -- :g iterations: lines removed by earlier iterations, and . / = inside :g
+### D094 -- :g iterations: lines removed by earlier iterations, and . / = inside :g [FIXED]
 - Kind: behavioral
 - Operation(s): `:g` with `j`, `=`, `t`
 - Fixture: `f8` ; `fq`
@@ -1924,6 +1924,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `.,+1j` does nothing, with no error. `.=` prints nothing visible in vi (in batch it prints the matched line text, not the number). `=` prints 1,3,5 (the current line numbers). `g/e/t.` runs to completion with a different buffer (copies appended after the end of the file). `g/foo/+1j` -> "Invalid address" (the buffers are equal). The final cursor after `-1,.j`/`+1j` differs (nvi line 1, govi 8).
 - Reproduced: 2/2 (vi: join, `.=`); batch deterministic (`t.`, `=`)
 - nvi-bug review (nb2): **likely nvi bug (the `g/e/t.` sub-case)**, confidence high. nvi bug for g/e/t.: ex_g_insdel (ex_global.c:303-308) processes the newly split range twice, shifting the remaining :g range by 2 per inserted line, so the :g walks past EOF ("Illegal address: only 12 lines"). g/e/t0 and g/e/t$ work. Correct behavior duplicates every matching line. Recommendation: govi should implement the correct result (each line duplicated), not nvi's abort; govi's current result (copies appended at EOF) is also wrong.
+- Fixed (2026-12-07): the buffers and final cursors already matched after the D248/D093 rework. In vi mode the lines a :g body prints one per match (`:g/e/.=`, `:g/e/=`) now collect in the overlay, as nvi's vs_msg does (printLine in engine/exmode.go); a single line stays on the status row. `g/e/t.` duplicates every matching line (nvi's "Illegal address" abort is an nvi bug and is not copied). Left: "8 lines joined" ([D191](#D191)), the join error texts ([D085](#D085), [D080](#D080)), the prompt cursor column ([D197](#D197)). Tests: TestExGlobalOutputOverlay, TestExGlobalIterations; conformance global-join-pairs, global-line-numbers, global-copy-ends.
 - Found by: exedit "g -- commands executed on lines removed/merged by earlier iterations, and `.`/`=` semantics inside :g"
 
 <a id="D095"></a>
@@ -1942,7 +1943,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D096"></a>
 
-### D096 -- :g running an :s whose replacement is ^V^M
+### D096 -- :g running an :s whose replacement is ^V^M [FIXED]
 - Kind: behavioral
 - Operation(s): `:g` + `:s` with a newline in the replacement
 - Fixture: `f8`
@@ -1951,6 +1952,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the `e` is deleted and there is no line break.
 - Reproduced: 2/2
 - Notes: the same replacement without `:g` (`":%s/ /^V^M/g"`, `":s/e/^V^MX/"`) matches.
+- Fixed (2026-12-07): the cause was the parser, not the substitute code: the :g argument went through strings.TrimSpace (parseArgPipe in engine/ex.go), so the unclosed replacement lost its ^V^M; nvi's ex_g_setup copies the rest of the line as it is. Batch scripts also keep a CR before the newline now (runBatch in cmd/govi/main.go no longer uses a line scanner that drops it). A split inserts the leading pieces before the line and leaves the last piece in it (ex_subst.c db_insert then db_set; storeSplitLine), so marks follow the last piece and :g ends on the last inserted line (line 15 for the repro). Also fixes [D232](#D232). Left: in batch, a script line ending in CR (`1p<CR>`) runs in govi and is rejected by nvi ("Usage" / "Unknown command name"); batch `%p` prints a tab raw where nvi expands it ([D072](#D072) family). Tests: TestExGlobalSubstSplit, TestExSubstSplitMovesMarks, TestRun_exBatchKeepsCR; conformance global-subst-cr-split, global-subst-cr-closed, subst-cr-unclosed, subst-cr-split-mark.
 - Found by: exedit "g -- ^V^M in the replacement of an s run by :g"
 
 <a id="D097"></a>
@@ -3797,7 +3799,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D230"></a>
 
-### D230 -- :g/re/:cmd -- a leading colon in the :g / :v command is not stripped
+### D230 -- :g/re/:cmd -- a leading colon in the :g / :v command is not stripped [FIXED]
 - Kind: behavioral
 - Operation(s): `:g` `:v` with a `:`-prefixed command
 - Fixture: `["alpha", "beta", "gamma", "delta", "epsilon"]`
@@ -3807,6 +3809,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: **Regression**: GOTERM #39 FIXED 2026-06-28 (the fix text names "inline idioms like `:g/re/:p`").
 - Notes: top-level `:::2d`, `: 2d`, `:1d|:1d`, and `:source` of `:cmd` lines match.
+- Fixed (2026-12-07): already fixed by the D248 rework (the body runs as written, and parseEx skips leading colons); all five repro keys match in vi and batch. Tests: TestExGlobalBodyLeadingColon (engine/global_body_test.go); conformance global-colon-subst, global-colon-delete, vglobal-colon-delete.
 - Found by: gd2: GOTERM_DIVERGENCES.md #39
 
 <a id="D231"></a>
@@ -3825,7 +3828,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D232"></a>
 
-### D232 -- :g running an :s with an unclosed replacement drops its trailing blanks
+### D232 -- :g running an :s with an unclosed replacement drops its trailing blanks [FIXED]
 - Kind: behavioral
 - Operation(s): `:g` / `:v` + `:s/pat/repl` with no closing delimiter
 - Fixture: `["abc", "bcd"]`, `:set list` to show blanks
@@ -3835,6 +3838,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #60 FIXED 2026-07-13 (the fix covers the `:` line and the ex argument parser, not the `:g` command string).
 - Notes: direct `:s/b/\t`, `:s/b/ `, `:%s/b/_ `, and `:s#b#  ` match.
+- Fixed (2026-12-07) with [D096](#D096): the :g argument keeps its trailing blanks. Tests: TestExGlobalSubstSplit; conformance global-subst-trailing-blanks.
 - Found by: gd2: GOTERM_DIVERGENCES.md #60
 
 <a id="D233"></a>
