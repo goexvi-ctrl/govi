@@ -31,7 +31,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
-		if err := e.exExecute(line); err != nil {
+		if err := e.exExecute(line); err != nil && err != errSilent {
 			e.startupOut = append(e.startupOut, fmt.Sprintf("%s, %d: %v", name, i+1, err))
 			if strings.TrimSpace(strings.Join(lines[i+1:], "")) != "" {
 				e.startupOut = append(e.startupOut,
@@ -167,8 +167,8 @@ func (e *Engine) exSource(c *exCmd) error {
 		}
 		if err := e.exExecute(line); err != nil {
 			var se *SourceError
-			if errors.As(err, &se) || errors.Is(err, errInterrupted) {
-				return err // already located in a nested file, or ^C
+			if errors.As(err, &se) || errors.Is(err, errInterrupted) || err == errSilent {
+				return err // already located in a nested file, ^C, or no message
 			}
 			return &SourceError{File: name, Line: i + 1, Err: err}
 		}

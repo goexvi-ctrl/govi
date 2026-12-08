@@ -140,12 +140,14 @@ func TestCoalesceTypingKeepsOneRecord(t *testing.T) {
 		t.Fatalf("set record = %+v", r)
 	}
 
-	if _, ok := l.UndoLineOnly(2); ok {
-		t.Fatalf("U on line 2 undid a change confined to line 1")
+	if n, _, _, _ := l.LineUndo(2); n != 0 {
+		t.Fatalf("U on line 2 took a change that ended on line 1")
 	}
-	if _, ok := l.UndoLineOnly(1); !ok {
-		t.Fatalf("U on line 1 refused a change confined to line 1")
+	n, line, found, pure := l.LineUndo(1)
+	if n != 1 || !found || !pure || string(line) != "first" {
+		t.Fatalf("U on line 1: n %d line %q found %v pure %v", n, string(line), found, pure)
 	}
+	l.Undo() // a pure walk is undone change set by change set
 	if got := snapshot(store); !sameLines(got, []string{"first", strings.Repeat("x", 4999), "last"}) {
 		t.Fatalf("after U: %q", got)
 	}

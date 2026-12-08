@@ -21,19 +21,17 @@ import (
 
 // exJoinPairwise is exJoin as it was before joinRange.
 func (e *Engine) exJoinPairwise(c *exCmd) error {
-	l1, l2, err := e.rangeOf(c)
+	l1, l2, err := e.joinRangeOf(c)
 	if err != nil {
 		return err
-	}
-	if l1 == l2 {
-		l2 = l1 + 1 // ":j" with one line joins it with the next
-	}
-	if l2 > e.scr.lineCount() {
-		return fmt.Errorf("Invalid address")
 	}
 	s := e.scr
 	e.beginChange()
 	joinCol := 0
+	if l1 == l2 { // a one-line range: nvi ex_join rewrites the line
+		joinCol = max(s.lineLen(l1)-1, 0)
+		s.setLine(l1, cloneR(s.lineRunes(l1)))
+	}
 	for first := true; l1 < l2; first = false {
 		a := cloneR(s.lineRunes(l1))
 		b, sep, skip := joinPairRule(a, s.lineRunes(l1+1), c.force)

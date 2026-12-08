@@ -117,7 +117,7 @@ func insertState(e *Engine) string {
 	s, m := e.scr, e.vi
 	return fmt.Sprintf("%q|%v|mode %v|top %d|ins %q|saved %q|carat %q ai %d|match %v %v|dot %d|msg %q",
 		bufText(e), s.cursor, s.mode, s.top, string(m.insertText), string(m.savedInsert),
-		m.aiCarat, m.aiCount, s.matchActive, s.matchPos, len(m.dot), s.msg)
+		m.aiCarat, m.aiCount, s.matchActive, s.matchPos, len(s.dot), s.msg)
 }
 
 func TestInsertRepeatMatchesRuneByRune(t *testing.T) {

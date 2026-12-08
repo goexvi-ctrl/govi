@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -60,8 +61,8 @@ type exCmdDef struct {
 }
 
 // exAddr is the address form an ex command takes: nvi's E_ADDR* command flags
-// (ex/ex.h, ex/ex_cmd.c). checkEmptyFileAddrs uses it to default and verify
-// the addresses of a command run on an empty file the way nvi does.
+// (ex/ex.h, ex/ex_cmd.c). checkAddrs uses it to default and verify a
+// command's addresses the way nvi does.
 type exAddr uint8
 
 const (
@@ -155,9 +156,13 @@ func init() {
 	}
 }
 
+// errSilent fails an ex command without a message: the command already rang
+// the bell (an nvi M_BERR message in vi mode without verbose).
+var errSilent = errors.New("")
+
 // runColon executes the ex command typed on the vi colon line.
 func (e *Engine) runColon(line string) {
-	if err := e.exExecute(line); err != nil {
+	if err := e.exExecute(line); err != nil && err != errSilent {
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
 		if msgs := strings.Split(err.Error(), "\n"); len(msgs) > 1 {
@@ -175,6 +180,11 @@ func (e *Engine) exExecute(line string) error {
 	if e.scr.mode == ModeExText {
 		e.scr.ccnt++
 	}
+	// nvi logs the cursor before each ex command outside a :global (ex/ex.c
+	// log_cursor): the redo cursor of the change the last command made.
+	if e.scr.gMarks == nil {
+		e.settleUndo()
+	}
 	c, err := e.parseEx(line)
 	if err != nil {
 		return err
@@ -185,7 +195,7 @@ func (e *Engine) exExecute(line string) error {
 	if err := e.needFileYet(c); err != nil {
 		return err
 	}
-	if err := e.checkEmptyFileAddrs(c); err != nil {
+	if err := e.checkAddrs(c); err != nil {
 		return err
 	}
 	// A non-relative address (number, $, 'mark, /?) records the previous context
@@ -232,18 +242,17 @@ func (e *Engine) exExecute(line string) error {
 	return nil
 }
 
-// checkEmptyFileAddrs is nvi's address defaulting and verification (ex/ex.c
-// ex_cmd: "Set the default addresses", then addr_verify) for a file with no
-// lines, where db_last is 0 and no line number exists. Only the address 0 can
-// pass, and only for a command that permits it (E_ADDR_ZERO) or takes it as
-// its default (E_ADDR_ZERODEF); vi's bare address (":0", ":$", E_USELASTCMD)
-// also may be 0. Any other address is "Illegal address: the file is empty".
-// A file with lines is left to the commands' own checks.
-func (e *Engine) checkEmptyFileAddrs(c *exCmd) error {
+// checkAddrs is nvi's address defaulting and verification (ex/ex.c ex_cmd:
+// "Set the default addresses", then addr_verify), run before any command.
+// The address 0 passes only for a command that permits it (E_ADDR_ZERO) or,
+// in an empty file, takes it as its default (E_ADDR_ZERODEF); vi's bare
+// address (":0", E_USELASTCMD) also may be 0. An address past the end is
+// "Illegal address: only N lines in the file", or "the file is empty". A
+// count past the end is clamped later, by the commands (rangeOf).
+func (e *Engine) checkAddrs(c *exCmd) error {
 	s := e.scr
-	if s.store.Lines() != 0 {
-		return nil
-	}
+	lines := s.store.Lines()
+	empty := lines == 0
 	flags, name, useLast := addr2, "print", false // a bare address is print
 	if c.def != nil {
 		flags, name = c.def.addr, c.def.full
@@ -254,7 +263,7 @@ func (e *Engine) checkEmptyFileAddrs(c *exCmd) error {
 		useLast = true
 	}
 	zero := flags&addrZero != 0
-	zeroDef := flags&addrZeroDef != 0
+	zeroDef := flags&addrZeroDef != 0 && empty
 	a1, a2, n := c.addr1, c.addr2, c.addrCount
 	switch {
 	case flags&addr1 != 0:
@@ -273,7 +282,7 @@ func (e *Engine) checkEmptyFileAddrs(c *exCmd) error {
 		}
 	case flags&addr2All != 0:
 		if n == 0 {
-			n, a1, a2 = 2, 1, 0 // the entire (empty) file
+			n, a1, a2 = 2, 1, lines // the entire file
 			if zeroDef {
 				a1, zero = 0, true
 			}
@@ -295,8 +304,10 @@ func (e *Engine) checkEmptyFileAddrs(c *exCmd) error {
 			if !zero && (s.mode == ModeExText || !useLast) {
 				return fmt.Errorf("The %s command doesn't permit an address of 0", name)
 			}
-		case a > 0:
+		case a > lines && empty:
 			return fmt.Errorf("Illegal address: the file is empty")
+		case a > lines:
+			return fmt.Errorf("Illegal address: only %d lines in the file", lines)
 		}
 		return nil
 	}
@@ -323,9 +334,14 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	p.skipBlanks()
 	// Permit (and ignore) leading colons, e.g. ":g/re/:p" or a sourced script
 	// line written as ":2d". nvi strips any run of leading colons (ex.c: "any
-	// command could have preceding colons").
+	// command could have preceding colons"), then takes a '"' right after
+	// them as a comment, then skips blanks. A second run of colons is only
+	// skipped after the addresses, so ": :2d" is an unknown command.
 	for p.peek() == ':' {
 		p.next()
+	}
+	if p.peek() == '"' {
+		return nil, nil
 	}
 	p.skipBlanks()
 	if p.eof() {
@@ -344,13 +360,35 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	}
 	c.absAddr = p.absAddr
 
-	p.skipBlanks()
+	// Blanks and more colons may come between the addresses and the command
+	// name (nvi ex.c: ":3,5:print" worked historically).
+	for !p.eof() && (p.peek() == ' ' || p.peek() == '\t' || p.peek() == ':') {
+		p.next()
+	}
 	name := p.parseName()
 	if name == "" {
-		if c.addrCount == 0 {
-			return nil, nil
+		switch {
+		case p.eof(), p.peek() == '\x04': // ^D is D081, not implemented
+			if c.addrCount == 0 {
+				return nil, nil
+			}
+			return c, nil // address-only: goto
+		case p.peek() != '|':
+			// nvi ex.c: a command name starts with a letter or is one
+			// of the single-character commands.
+			return nil, fmt.Errorf("Unknown command name")
 		}
-		return c, nil // address-only: goto
+		// An address (or nothing) followed by '|' is the default print
+		// command, and the rest runs after it (nvi ex.c: vi moves to
+		// the line only when nothing follows the address). With no
+		// address it prints the next line, except in a :global.
+		p.next()
+		c.def, _ = findCmd("print")
+		c.pipeRest = string(p.s[p.pos:])
+		if c.addrCount == 0 && p.e.scr.gMarks == nil {
+			c.addr1, c.addr2, c.addrCount = p.e.scr.cursor.Line+1, p.e.scr.cursor.Line+1, 1
+		}
+		return c, nil
 	}
 
 	// A capital first letter on one of the screen commands requests that the
@@ -366,14 +404,22 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 
 	def, err := findCmd(name)
 	if err != nil {
-		// Historic vi let any of the c, g and r flags follow the s command
-		// directly: ":sgc3p" is ":s" with flags (nvi ex.c, ex_cmd). nvi looks
-		// the name up first, so "sc" and "scr" are its :script.
-		if !substFlagName(name) {
+		switch {
+		case len(name) == 2 && name[0] == 'k':
+			// Historic vi let the mark name follow the k directly:
+			// ":ka" is ":k a" (nvi ex.c, ex_cmd).
+			p.pos--
+			def, _ = findCmd("k")
+		case substFlagName(name):
+			// Historic vi let any of the c, g and r flags follow the s
+			// command directly: ":sgc3p" is ":s" with flags (nvi ex.c,
+			// ex_cmd). nvi looks the name up first, so "sc" and "scr"
+			// are its :script.
+			p.pos -= len(name) - 1
+			def, _ = findCmd("s")
+		default:
 			return nil, err
 		}
-		p.pos -= len(name) - 1
-		def, _ = findCmd("s")
 	}
 	// The capitalized form resolved to a command that cannot open a new screen
 	// (e.g. :P -> print); run it normally, like nvi (which drops the new-screen
@@ -439,7 +485,8 @@ loop:
 			p.next()
 		case '%':
 			if state == addrFound {
-				break loop // nvi: "Illegal address combination"; not yet here (D079)
+				p.err = errAddrCombo
+				return
 			}
 			p.next()
 			// The whole file; in an empty file it is 0,0 (nvi: "If it's
@@ -466,12 +513,15 @@ loop:
 			}
 			state = addrNeed
 		default:
-			if state == addrFound {
-				break loop // an address after an address: the same (D079)
-			}
 			a, ok := p.parseAddr(cur)
 			if !ok {
 				break loop // not an address: the command name, or an error
+			}
+			if state == addrFound {
+				// Two addresses with no separator: "$$", "1/re/",
+				// "%1" (nvi ex_range, A_COMBO).
+				p.err = errAddrCombo
+				return
 			}
 			switch c.addrCount {
 			case 0:
@@ -666,40 +716,63 @@ func findCmd(name string) (*exCmdDef, error) {
 
 // --- address parsing ---
 
+// errAddrCombo is nvi's A_COMBO error (ex/ex.c ex_badaddr).
+var errAddrCombo = fmt.Errorf("Illegal address combination")
+
+// parseAddr parses one line address and its offsets: nvi's ex_line (ex/ex.c).
+// ok is false when the text does not start an address, or on an error (then
+// p.err is set). After the base address, blank-separated numbers and signs
+// are all offsets: "2 2 3" is 7, "3 + 1" is 5 (a sign with no number counts
+// 1), "^" is "-", and ".1" is ".+1". A bare offset is relative to the current
+// line. An offset that would go below line 0 is an error.
 func (p *exParser) parseAddr(cur int64) (int64, bool) {
 	p.skipBlanks()
 	p.col = 0
 	base, ok := p.parseAddrBase(cur)
-	if !ok {
-		// A bare +/- offset is relative to the current line.
-		if p.peek() == '+' || p.peek() == '-' {
-			base, ok, p.col = cur, true, p.curCol
-		} else {
-			return 0, false
-		}
+	if p.err != nil {
+		return 0, false
 	}
-	// Offsets: +N, -N (repeatable).
+	p.skipBlanks()
+	isOff := func(r rune) bool { return r >= '0' && r <= '9' || r == '+' || r == '-' || r == '^' }
+	if p.eof() || !isOff(p.peek()) {
+		return base, ok
+	}
+	if !ok {
+		base, ok, p.col = cur, true, p.curCol
+	}
+	var total int64
 	for {
 		p.skipBlanks()
-		r := p.peek()
-		if r != '+' && r != '-' {
+		if p.eof() || !isOff(p.peek()) {
 			break
 		}
-		p.next()
-		p.skipBlanks()
-		n, hadNum := p.parseNumber()
-		if !hadNum {
-			n = 1
+		r := p.next()
+		if r >= '0' && r <= '9' {
+			p.pos--
+		} else if p.eof() || p.peek() < '0' || p.peek() > '9' {
+			if r == '+' {
+				total++
+			} else {
+				total--
+			}
+			continue
 		}
-		if r == '+' {
-			base += n
-		} else {
-			base -= n
+		n, _ := p.parseNumber()
+		if r == '-' || r == '^' {
+			n = -n
 		}
+		total += n
 	}
-	return base, true
+	if total < 0 && -total > base {
+		p.err = fmt.Errorf("Reference to a line number less than 0")
+		return 0, false
+	}
+	return base + total, true
 }
 
+// parseAddrBase parses the base of an address, without offsets. ok is false
+// (and nothing is consumed) when the text does not start one, or on an error
+// (p.err is set).
 func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 	if p.eof() {
 		return 0, false
@@ -725,6 +798,7 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 	case r == '\'':
 		p.next()
 		if p.eof() {
+			p.err = fmt.Errorf("No mark name supplied") // nvi ex_line
 			return 0, false
 		}
 		name := p.next()
@@ -735,9 +809,10 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 		}
 		if name == '\'' || name == '`' {
 			// nvi sets the context mark when a file is loaded (exf.c:621), so
-			// it is never "not set" there; an unset one here keeps resolving
-			// to the current line as before.
-			return 0, false
+			// it is never "not set" there; an unset one here resolves to the
+			// current line.
+			p.col = p.curCol
+			return cur, true
 		}
 		// An unset or deleted mark is an error, and the command does not run
 		// (nvi ex.c:1886 ex_line -> mark_get, mark.c:117-124).

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,7 +21,12 @@ const exDefaultShiftwidth = 8
 
 // rangeOf returns the line range for a command, defaulting to the current line
 // when the user gave no address. A trailing count argument (consumed from arg)
-// converts the range to [addr2, addr2+count-1], as in vi.
+// converts the range to [addr2, addr2+count-1], as in vi; a count of 0 is an
+// error, and one that runs past the end of the file stops at the last line
+// (nvi ex.c, the "c" syntax and addr_verify: "Historic ex/vi permitted
+// commands with counts to go past EOF"). nvi clamps only when two addresses
+// were given or defaulted, so ":2d 9" fails there with "unable to retrieve
+// line 7"; that is an nvi bug (catalog D080), and govi clamps every form.
 func (e *Engine) rangeOf(c *exCmd) (int64, int64, error) {
 	l1, l2 := c.addr1, c.addr2
 	if c.addrCount == 0 {
@@ -28,8 +34,11 @@ func (e *Engine) rangeOf(c *exCmd) (int64, int64, error) {
 		l2 = l1
 	}
 	if cnt, rest, ok := leadingCount(c.arg); ok {
+		if cnt == 0 {
+			return 0, 0, fmt.Errorf("Count may not be zero")
+		}
 		l1 = l2
-		l2 = l1 + cnt - 1
+		l2 = min(l1+cnt-1, max(l1, e.scr.store.Lines()))
 		c.arg = strings.TrimSpace(rest)
 	}
 	if l1 < 1 || l2 > e.scr.lineCount() || l1 > l2 {
@@ -39,12 +48,21 @@ func (e *Engine) rangeOf(c *exCmd) (int64, int64, error) {
 }
 
 // rangeNoCount is like rangeOf but never consumes a trailing count from arg; it
-// is used by commands (move, copy) whose argument is a destination address.
+// is used by commands (move, copy) whose argument is a destination address,
+// and by the substitute commands, which parse their own count.
 func (e *Engine) rangeNoCount(c *exCmd) (int64, int64, error) {
 	l1, l2 := c.addr1, c.addr2
 	if c.addrCount == 0 {
 		l1 = e.scr.cursor.Line
 		l2 = l1
+	}
+	if l1 == 0 && c.def != nil && c.def.addr&addrZero != 0 {
+		// The substitute commands permit the address 0 and start at line
+		// 1 (nvi ex_s); "0" or "0,0" is no lines, so nothing matches.
+		if l2 == 0 {
+			return 1, 0, nil
+		}
+		l1 = 1
 	}
 	if l1 < 1 || l2 > e.scr.lineCount() || l1 > l2 {
 		return 0, 0, fmt.Errorf("Invalid address")
@@ -172,8 +190,15 @@ func (e *Engine) exPut(c *exCmd) error {
 // the addressed line (default current), matching the vi m command (nvi ex_mark).
 func (e *Engine) exMark(c *exCmd) error {
 	name := strings.TrimSpace(c.arg)
-	if len([]rune(name)) != 1 {
-		return fmt.Errorf("Usage: mark <character>")
+	switch {
+	case name == "":
+		// nvi ex_cmd.c syntax "w1r": the key is required.
+		if c.def.full == "k" {
+			return fmt.Errorf("Usage: [line] k key")
+		}
+		return fmt.Errorf("Usage: [line] ma[rk] key")
+	case len([]rune(name)) != 1:
+		return fmt.Errorf("Mark names must be a single character") // nvi ex_mark
 	}
 	lno := c.addr2
 	if c.addrCount == 0 {
@@ -183,22 +208,22 @@ func (e *Engine) exMark(c *exCmd) error {
 	return nil
 }
 
+// exJoin is nvi's ex_join (ex/ex_join.c). With no address, or one address,
+// the join takes in one more line than the range or count names ("The count
+// for the join command was off-by-one, historically"): ":j" and ":2j" join
+// two lines, ":j 3" four. Two addresses join exactly those lines, so ":2,2j"
+// joins nothing. A range or count past the end stops at the last line.
 func (e *Engine) exJoin(c *exCmd) error {
-	l1, l2, err := e.rangeOf(c)
+	s := e.scr
+	l1, l2, err := e.joinRangeOf(c)
 	if err != nil {
 		return err
 	}
-	if l1 == l2 {
-		l2 = l1 + 1 // ":j" with one line joins it with the next
-	}
-	if l2 > e.scr.lineCount() {
-		return fmt.Errorf("Invalid address")
-	}
-	s := e.scr
 	e.beginChange()
 	// Join l1..l2 into one line, placing the cursor at the last join boundary
 	// (nvi/vi J: on the inserted separator, or the last char of the first part
-	// when no separator is added with !).
+	// when no separator is added with !). A one-line range rewrites the line
+	// unchanged and leaves the cursor on its last character, as nvi does.
 	lastA, lastSep := s.joinRange(l1, l2-l1, c.force)
 	joinCol := 0
 	if lastSep > 0 {
@@ -212,14 +237,41 @@ func (e *Engine) exJoin(c *exCmd) error {
 	return nil
 }
 
+// joinRangeOf returns the lines :j joins (see exJoin), from its addresses and
+// its "[count] [flags]" argument.
+func (e *Engine) joinRangeOf(c *exCmd) (int64, int64, error) {
+	s := e.scr
+	l1, l2 := c.addr1, c.addr2
+	if c.addrCount == 0 {
+		l1, l2 = s.cursor.Line, s.cursor.Line
+	}
+	cnt, rest, hasCount := leadingCount(c.arg)
+	if hasCount {
+		if cnt == 0 {
+			return 0, 0, fmt.Errorf("Count may not be zero")
+		}
+		l1, l2 = l2, l2+cnt-1
+	}
+	if strings.Trim(rest, " \t+-^#lp") != "" {
+		return 0, 0, fmt.Errorf("Usage: [line [,line]] j[oin][!] [count] [flags]")
+	}
+	if l1+1 > s.store.Lines() {
+		return 0, 0, fmt.Errorf("No following lines to join")
+	}
+	if c.addrCount < 2 {
+		l2++
+	}
+	return l1, min(l2, s.store.Lines()), nil
+}
+
 func (e *Engine) exMove(c *exCmd) error {
 	l1, l2, err := e.rangeNoCount(c)
 	if err != nil {
 		return err
 	}
-	dest, ok := e.resolveAddrArg(c.arg)
-	if !ok {
-		return fmt.Errorf("Destination address required")
+	dest, err := e.exDestAddr(c, "[line [,line]] m[ove] line", "")
+	if err != nil {
+		return err
 	}
 	if dest >= l1 && dest <= l2 {
 		return fmt.Errorf("Destination is inside the source range")
@@ -251,9 +303,13 @@ func (e *Engine) exCopy(c *exCmd) error {
 	if err != nil {
 		return err
 	}
-	dest, ok := e.resolveAddrArg(c.arg)
-	if !ok {
-		return fmt.Errorf("Destination address required")
+	usage := "[line [,line]] co[py] line [flags]"
+	if c.def.full == "t" {
+		usage = "[line [,line]] t line [flags]"
+	}
+	dest, err := e.exDestAddr(c, usage, "+-^#lp")
+	if err != nil {
+		return err
 	}
 	s := e.scr
 	lines := e.collectLinesRaw(l1, l2)
@@ -283,6 +339,10 @@ func (e *Engine) shift(c *exCmd, ch rune) error {
 	l1, l2, err := e.rangeOf(c)
 	if err != nil {
 		return err
+	}
+	// Only flags may follow the count (nvi ex_cmd.c syntax "ca1").
+	if strings.Trim(c.arg, " \t+-^#lp") != "" {
+		return fmt.Errorf("Usage: [line [,line]] %c[%c...] [count] [flags]", ch, ch)
 	}
 	dir := levels
 	if ch == '<' {
@@ -771,8 +831,22 @@ func (e *Engine) exWriteNext(c *exCmd) error {
 // shares the undo/redo direction toggle with the vi-mode 'u' command (ep->lundo),
 // so alternating :undo commands alternate undo and redo.
 func (e *Engine) exUndo(c *exCmd) error {
-	e.vi.doUndoCommand(e, false)
-	return nil
+	ok, redo := e.vi.undoStep(e, false)
+	if ok {
+		return nil
+	}
+	// nvi log_backward / log_forward: an M_BERR message, which fails the
+	// command (so a :g stops) but in vi only rings the bell unless verbose
+	// is set (common/msg.c).
+	msg := "No changes to undo"
+	if redo {
+		msg = "No changes to re-do"
+	}
+	if e.scr.mode != ModeExText && !e.scr.opts.Bool("verbose") {
+		e.fe.Bell()
+		return errSilent
+	}
+	return errors.New(msg)
 }
 
 // exAt implements :@ buffer / :* buffer -- execute the named buffer's contents
@@ -984,15 +1058,31 @@ func (e *Engine) collectLinesRaw(l1, l2 int64) [][]rune {
 	return out
 }
 
-// resolveAddrArg parses a single address (used for move/copy destinations).
-func (e *Engine) resolveAddrArg(arg string) (int64, bool) {
-	arg = strings.TrimSpace(arg)
+// exDestAddr parses the destination line of :co, :t and :m: nvi's "l"
+// argument (ex/ex.c ex_cmd, ex_line). It is required, it may be 0, and it must
+// exist. Only the characters in flags may follow it (the "1" flags of :co and
+// :t, which govi accepts and ignores).
+func (e *Engine) exDestAddr(c *exCmd, usage, flags string) (int64, error) {
+	arg := strings.TrimLeft(c.arg, " \t")
 	if arg == "" {
-		return 0, false
+		return 0, fmt.Errorf("Usage: %s", usage)
 	}
-	p := &exParser{e: e, s: []rune(arg)}
-	if arg[0] == '$' {
-		return e.scr.lineCount(), true
+	p := &exParser{e: e, s: []rune(arg), curCol: e.scr.cursor.Col}
+	dest, ok := p.parseAddr(e.scr.cursor.Line)
+	if p.err != nil {
+		return 0, p.err
 	}
-	return p.parseAddr(e.scr.cursor.Line)
+	if !ok {
+		return 0, fmt.Errorf("%s: bad line specification", arg)
+	}
+	if n := e.scr.store.Lines(); dest > n {
+		if n == 0 {
+			return 0, fmt.Errorf("Illegal address: the file is empty")
+		}
+		return 0, fmt.Errorf("Illegal address: only %d lines in the file", n)
+	}
+	if strings.Trim(string(p.s[p.pos:]), " \t"+flags) != "" {
+		return 0, fmt.Errorf("Usage: %s", usage)
+	}
+	return dest, nil
 }

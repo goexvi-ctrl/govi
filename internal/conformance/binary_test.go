@@ -77,6 +77,22 @@ var batchOutputCases = []struct {
 	{"global-join-pairs", "alpha one\nbeta two\ngamma three\ndelta four\n", []string{"g/e/.,+1j", "%p", ".="}},
 	{"global-line-numbers", "a1\nb\na2\na3\n", []string{"g/a/.=", "g/a/="}},
 	{"global-copy-ends", "aa foo\nbb\ncc foo\n", []string{"g/foo/t0", "g/foo/t$", "%p", ".="}},
+	// Address offsets (nvi ex_line; D079), ":ka" (D074), "|" after an
+	// address (the default print), and :j counts (nvi ex_join; D085).
+	// Error cases are in the engine tests: a failing command makes the
+	// oracle exit 1.
+	{"addr-offsets", "a\nb\nc\nd\ne\nf\ng\n", []string{"3 + 1p", "2 2p", "/c/ 1p", "3^p", "2;.1p", "3--p"}},
+	{"mark-k-attached", "a\nb\nc\nd\n", []string{"3ka", "1p", "'ap", "'a,$d", "%p"}},
+	{"addr-pipe-default", "a\nb\nc\nd\n", []string{"2|d", "%p"}},
+	{"join-counts", substFixture, []string{"1j 2", "2,2j", "%p", ".="}},
+	{"join-count-range", substFixture, []string{"2,3j 2", "%p", ".="}},
+	{"join-count-past-end", substFixture, []string{"1j!9", "%p"}},
+	// Counts past the end stop at the last line, and :s takes the address
+	// 0 (D080).
+	{"count-past-end", substFixture, []string{"ya 9", "1pu", "3,4s/o/0/ 9", "%p"}},
+	{"subst-zero", substFixture, []string{"0,2s/o/0/", "%p"}},
+	// The redo cursor is where :d left it (D099).
+	{"undo-redo-cursor", "a\nb\nc\nd\ne\n", []string{"2,3d", "u", "u", ".="}},
 }
 
 // substFixture is the catalog's "fs" fixture.

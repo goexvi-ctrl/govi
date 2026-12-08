@@ -915,7 +915,13 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		// Do not trim here: parseEx skips leading blanks itself, and a substitute
 		// keeps trailing blanks that belong to an unclosed replacement (":s/b/<tab>"
 		// yields "a<tab>c"). The per-command arg parser trims where appropriate.
-		e.runColon(line)
+		// nvi's ex parser sees the prompt's ':' as part of the line, so the
+		// leading colons are stripped before blanks are: ": :2d" is an
+		// unknown command and ": \"x" is not a comment (nvi ex.c ex_cmd).
+		e.runColon(":" + line)
+		if !e.mappedKeysWaiting() {
+			e.settleUndo() // the vi loop after the ':' command (nvi vi/vi.c)
+		}
 	}
 }
 

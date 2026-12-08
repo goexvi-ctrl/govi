@@ -171,11 +171,11 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			i--
 			// A count applies the substitution to count lines starting at
 			// the last addressed line (nvi/POSIX).
+			// A count past the end stops at the last line, and a count
+			// from the address 0 starts at line 1 (nvi ex_s).
 			l1 = l2
-			l2 = l1 + count - 1
-			if l2 > s.lineCount() {
-				return fmt.Errorf("Invalid address")
-			}
+			l2 = min(l1+count-1, max(l1, s.store.Lines()))
+			l1 = max(l1, 1)
 		case '#', 'l', 'p':
 			printed = true
 		case 'c', 'g':

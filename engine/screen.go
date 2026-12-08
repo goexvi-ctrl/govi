@@ -75,6 +75,15 @@ type screen struct {
 	// last change (vi/vi.c v_cmd). 0 when there is none.
 	uCcnt uint64
 
+	// dot is the vi command '.' repeats, and dotPutReg the register when it
+	// is a numbered put ("1p..."9p), so '.' can walk the delete ring (nvi:
+	// "1p then . puts "2, "3, ...); 0 otherwise. Both belong to the screen,
+	// as in nvi (VIP(sp)->sdot): a new screen (:E, :N, :vs) starts with no
+	// command to repeat (vi/v_init.c v_screen_copy), while editing another
+	// file in the same screen keeps it.
+	dot       []KeyEvent
+	dotPutReg rune
+
 	// roFromPerm records that `readonly` was set at open because the file
 	// was not writable (nvi file_init, common/exf.c), so opening a writable
 	// file later clears it again without undoing a -R or :set readonly.

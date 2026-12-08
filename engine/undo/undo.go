@@ -28,8 +28,13 @@ const (
 // after holds the new line (set, insert). A recMark rec changes no line: it
 // records mark name at (lno, col) as it was just before the line it was on was
 // deleted (nvi common/log.c LOG_MARK, logged by mark_insdel).
+//
+// A recInsert rec into which later Sets of the same line were folded (see
+// coalescible) has reset set, and before holds the line as it was inserted:
+// what nvi's first LOG_LINE_RESET_B for the new line would hold, for U.
 type rec struct {
 	kind   recKind
+	reset  bool
 	name   rune
 	lno    int64
 	col    int
@@ -40,7 +45,7 @@ type rec struct {
 type changeset struct {
 	recs   []rec
 	before Pos // cursor before the change (undo lands here)
-	after  Pos // cursor after the change (redo lands here)
+	after  Pos // cursor after the change (redo lands here); see Settle
 }
 
 // Log records edits to a LineStore and supports undo/redo.
@@ -53,6 +58,10 @@ type Log struct {
 
 	undo []changeset
 	redo []changeset
+
+	// settle: the after cursor of the newest change set is provisional
+	// until Settle fixes it (see Settle).
+	settle bool
 
 	// gen counts content mutations. It increments once per store mutation
 	// (including each line undo/redo restores) so callers can cheaply detect
@@ -190,8 +199,24 @@ func (l *Log) End(cursor Pos) {
 	if len(l.cur) > 0 {
 		l.undo = append(l.undo, changeset{recs: l.cur, before: l.curFrom, after: cursor})
 		l.redo = l.redo[:0]
+		l.settle = true
 	}
 	l.cur = nil
+}
+
+// Settle records cursor as the after cursor (where a redo lands, and the line
+// U checks) of the newest change set, if no Settle has done so since it was
+// committed. nvi writes this record (LOG_CURSOR_END) not when a change ends but
+// when the next command starts (common/log.c log_cursor, called from the vi
+// loop after each command and from the ex parser before each command), so it
+// holds the cursor as the whole command left it: ":2,3d" then two ":u" put
+// the cursor on line 2, where :d left it. Without a Settle the cursor given to
+// End stands.
+func (l *Log) Settle(cursor Pos) {
+	if l.settle && l.open == 0 && len(l.undo) > 0 {
+		l.undo[len(l.undo)-1].after = cursor
+	}
+	l.settle = false
 }
 
 // beforeImage returns the current content of line lno for an undo record.
@@ -234,6 +259,7 @@ func (l *Log) SetKnown(lno int64, before, line []rune) {
 // line costs amortized O(1) per rune in both copying and retained memory.
 func (l *Log) Extend(lno int64, suffix []rune) {
 	if last := l.coalescible(lno); last != nil {
+		last.fold()
 		last.after = l.store.Extend(lno, suffix)
 		l.note(LineChanged, lno)
 		return
@@ -251,6 +277,7 @@ func (l *Log) coalesceSet(lno int64, line []rune) bool {
 	if last == nil {
 		return false
 	}
+	last.fold()
 	last.after = l.store.Set(lno, line)
 	l.note(LineChanged, lno)
 	return true
@@ -266,7 +293,7 @@ func (l *Log) coalesceSet(lno int64, line []rune) bool {
 // (redo) or backward (undo) gives the same buffer as replaying the two. Undo
 // of a Set restores the first record's before-image; undo of an Insert deletes
 // the line whatever it holds; redo writes the latest after-image either way.
-// Every record keeps its line number, so UndoLineOnly (U) sees the same set of
+// Every record keeps its line number, so LineUndo (U) sees the same set of
 // lines. Only an open change set is folded: an unbracketed edit is committed
 // as its own change set at once, so there is no "last record" to extend.
 func (l *Log) coalescible(lno int64) *rec {
@@ -278,6 +305,14 @@ func (l *Log) coalescible(lno int64) *rec {
 		return nil
 	}
 	return last
+}
+
+// fold notes that a Set of the record's line is about to be folded into it:
+// an insert record keeps the line as inserted (see rec).
+func (r *rec) fold() {
+	if r.kind == recInsert && !r.reset {
+		r.reset, r.before = true, r.after
+	}
 }
 
 // Insert inserts line before lno, recording the change. The after-image aliases
@@ -329,6 +364,7 @@ func (l *Log) record(r rec) {
 		l.undo = append(l.undo, changeset{recs: l.cur})
 		l.redo = l.redo[:0]
 		l.cur = nil
+		l.settle = false
 		return
 	}
 	l.cur = append(l.cur, r)
@@ -346,6 +382,7 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 	if len(l.undo) == 0 {
 		return Pos{}, false
 	}
+	l.settle = false
 	cs := l.undo[len(l.undo)-1]
 	l.undo = l.undo[:len(l.undo)-1]
 	for i := len(cs.recs) - 1; i >= 0; i-- {
@@ -370,21 +407,51 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 	return cs.before, true
 }
 
-// UndoLineOnly undoes the most recent change set, but only if every record in
-// it is on line lno. It returns the restore cursor and whether it undid
-// anything. This backs vi's U command, which restores the current line by
-// rolling back the changes confined to it.
-func (l *Log) UndoLineOnly(lno int64) (cursor Pos, ok bool) {
-	if len(l.undo) == 0 {
-		return Pos{}, false
-	}
-	cs := l.undo[len(l.undo)-1]
-	for _, r := range cs.recs {
-		if r.lno != lno {
-			return Pos{}, false
+// LineUndo is the walk of nvi's U (vi/v_undo.c v_Undo, common/log.c
+// log_setline). It goes back over the newest change sets as long as one ended
+// with the cursor on line lno, and stops after one that began on another line.
+// n is the number of change sets it went over (none if the newest one ended
+// on another line). line is how lno looked before them: the oldest
+// before-image of lno in their records, or for a line they inserted and then
+// changed, the line as inserted; found is false when none of their records
+// changed lno. Lines they inserted or deleted, and changes to other lines, are
+// not part of it. pure reports that they changed nothing but lno, so that n
+// Undo calls restore exactly line.
+//
+// One case goes further than nvi: a change set that deleted line lno and
+// inserted a new line in its place (cc, S) replaced the line, so the deleted
+// text is the earlier image. nvi logs cc the same way and its U ignores the
+// delete, so it empties the line; catalog D010 judges that an nvi bug.
+func (l *Log) LineUndo(lno int64) (n int, line []rune, found, pure bool) {
+	pure = true
+	for i := len(l.undo) - 1; i >= 0; i-- {
+		cs := l.undo[i]
+		if cs.after.Line != lno {
+			break
+		}
+		n++
+		inserted := false // passed (backward) an insert of lno in this set
+		for j := len(cs.recs) - 1; j >= 0; j-- {
+			r := cs.recs[j]
+			switch {
+			case r.kind == recSet && r.lno == lno:
+				line, found = r.before, true
+			case r.kind == recInsert && r.lno == lno:
+				if r.reset {
+					line, found = r.before, true
+				}
+				inserted, pure = true, false
+			case r.kind == recDelete && r.lno == lno && inserted:
+				line, found, inserted = r.before, true, false
+			case r.kind != recMark:
+				pure = false
+			}
+		}
+		if cs.before.Line != lno {
+			break
 		}
 	}
-	return l.Undo()
+	return n, line, found, pure
 }
 
 // Redo replays the most recently undone change set and returns the cursor
@@ -393,6 +460,7 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 	if len(l.redo) == 0 {
 		return Pos{}, false
 	}
+	l.settle = false
 	cs := l.redo[len(l.redo)-1]
 	l.redo = l.redo[:len(l.redo)-1]
 	for _, r := range cs.recs {
