@@ -63,12 +63,13 @@ func TestDelKeyCommandMode(t *testing.T) {
 	if e.scr.cursor.Col != 0 {
 		t.Fatalf("^? moved the cursor to col %d; it should be inert", e.scr.cursor.Col)
 	}
-	// In insert mode the same key erases.
+	// In insert mode the same key erases (the inserted text only: nvi never
+	// erases what was there before the insert).
 	e2, _, _ := newTestEngine(t, "ab\n")
-	drive(e2, "A")
+	drive(e2, "Axy")
 	e2.Input(KeyEvent{Rune: 0x7f})
-	if got := bufText(e2); got != "a" {
-		t.Fatalf("insert-mode ^? erase: got %q, want %q", got, "a")
+	if got := bufText(e2); got != "abx" {
+		t.Fatalf("insert-mode ^? erase: got %q, want %q", got, "abx")
 	}
 }
 

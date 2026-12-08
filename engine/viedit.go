@@ -139,6 +139,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, doubled boo
 		s.cursor = Pos{Line: l1, Col: len(indent)}
 		m.startInsert(e, s.cursor, false, 'c')
 		m.aiCount = len(indent)
+		m.insertEnter.Col = 0 // the kept indent is erasable autoindent (nvi tp->offset 0)
 	case '~':
 		e.beginChange()
 		for ln := l1; ln <= l2; ln++ {
@@ -563,8 +564,10 @@ func (e *Engine) openLine(m *vimode, below bool) {
 		s.cursor = Pos{Line: s.cursor.Line, Col: len(indent)}
 	}
 	m.startInsert(e, s.cursor, false, map[bool]rune{true: 'o', false: 'O'}[below])
-	// The copied whitespace is autoindent: ^D may erase it (nvi tp->ai).
+	// The copied whitespace is autoindent: ^D may erase it (nvi tp->ai), and
+	// so may the erase keys (nvi tp->offset is 0).
 	m.aiCount = len(indent)
+	m.insertEnter.Col = 0
 }
 
 // leadingWhitespace returns a copy of the run of spaces/tabs at the start of a

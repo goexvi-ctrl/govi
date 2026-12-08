@@ -29,6 +29,7 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	m.replaceMode = replace
 	m.insertText = m.insertText[:0]
 	m.overtyped = m.overtyped[:0]
+	m.insBreaks = m.insBreaks[:0]
 	m.insertCmd = cmd
 	m.insertCount = effCount(m.count)
 	m.count, m.haveCount = 0, false
@@ -201,6 +202,7 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 	if i < 0 {
 		return
 	}
+	m.noteBreak(s.cursor.Line, append(cloneR(line[:i]), line[col:]...), i, col-(i+1))
 	s.setLine(s.cursor.Line, cloneR(line[:i]))
 	s.appendLine(s.cursor.Line, cloneR(line[i+1:]))
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: col - (i + 1)}
@@ -382,6 +384,7 @@ func (m *vimode) insertArrowVert(e *Engine, dir int) {
 // insertArrowReset re-anchors the insert session after an arrow move.
 func (m *vimode) insertArrowReset(e *Engine, changedLine bool) {
 	m.insertEnter = e.scr.cursor
+	m.insBreaks = m.insBreaks[:0] // erasing never backs up across the jump
 	m.aiCarat = 0
 	if changedLine {
 		m.aiCount = 0 // the autoindent count is specific to the line we left
@@ -392,6 +395,7 @@ func (m *vimode) insertNewline(e *Engine) {
 	s := e.scr
 	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
+	m.noteBreak(s.cursor.Line, cloneR(line), col, 0)
 	head := cloneR(line[:col])
 	tail := cloneR(line[col:])
 	s.setLine(s.cursor.Line, head)
@@ -510,50 +514,157 @@ func (m *vimode) aiResolveLine(e *Engine, ln int64, ai int, isCursor bool) {
 	}
 }
 
-// insertBackspace implements ^H / Backspace in insert mode: erase the
-// character before the cursor, or at column 0 join the current line onto the
-// previous one. At the very start of the buffer (line 1, col 0) there is
-// nothing to erase and no line to join, so this is a deliberate no-op; govi
-// does not ring the bell there as traditional vi does.
+// insBreak is one line break made during the current insert: the line as it
+// was just before the break, the cursor column there, its autoindent count,
+// and how many R-mode overtyped entries belonged to it. nvi keeps the same
+// state in the previous TEXT (sv_len, sv_cno, ai) and restores it when an
+// erase key backs up over the break (v_txt.c txt_backup).
+type insBreak struct {
+	line  int64
+	full  []rune
+	col   int
+	ai    int
+	nOver int
+}
+
+// noteBreak records a line break about to be made at col on line ln, whose
+// content is then full. moved is the count of runes before the cursor that
+// the break carries to the new line (a wrapmargin break moves the current
+// word); their R-mode overtyped entries go with them.
+func (m *vimode) noteBreak(ln int64, full []rune, col, moved int) {
+	n := len(m.overtyped) - moved
+	if n < 0 {
+		n = 0
+	}
+	m.insBreaks = append(m.insBreaks, insBreak{line: ln, full: full, col: col, ai: m.aiCount, nOver: n})
+}
+
+// insertLo is the column the erase keys stop at on the cursor's line: where
+// the insert began on its first line, column 0 on a line the insert opened
+// (nvi tp->offset). Text before it predates the insert and is never erased.
+func (m *vimode) insertLo(e *Engine) int {
+	if len(m.insBreaks) > 0 || e.scr.cursor.Line != m.insertEnter.Line {
+		return 0
+	}
+	return m.insertEnter.Col
+}
+
+// insertBackup handles an erase key at column 0: when this insert broke the
+// line above, rejoin it, restoring the line as it was when the break was
+// typed with the cursor where it was (nvi txt_backup). It reports false, with
+// the bell, at the line the insert began on.
+func (m *vimode) insertBackup(e *Engine) bool {
+	s := e.scr
+	n := len(m.insBreaks)
+	if n == 0 || m.insBreaks[n-1].line != s.cursor.Line-1 {
+		m.eraseBell(e, "Already at the beginning of the insert")
+		return false
+	}
+	b := m.insBreaks[n-1]
+	m.insBreaks = m.insBreaks[:n-1]
+	s.setLine(b.line, b.full)
+	s.deleteLine(s.cursor.Line)
+	s.cursor = Pos{Line: b.line, Col: b.col}
+	m.aiCount = b.ai
+	if len(m.overtyped) > b.nOver {
+		m.overtyped = m.overtyped[:b.nOver]
+	}
+	return true
+}
+
+// eraseBell reports an erase key with nothing to erase: nvi M_BERR, the bell
+// unless verbose is set. A '.' replay is silent (nvi TXT_REPLAY).
+func (m *vimode) eraseBell(e *Engine, msg string) {
+	if m.replaying {
+		return
+	}
+	if e.scr.opts.Bool("verbose") {
+		e.scr.msg, e.scr.msgKind = msg, MsgError
+	} else {
+		e.fe.Bell()
+	}
+}
+
+// insertEraseTo erases the cursor's line from column to up to the cursor and
+// leaves the cursor at to. In R mode each erased character that was overtyped
+// gets its original back (nvi txt_Rresolve); the overtyped entries of the
+// current line belong to the characters just before the cursor, so anything
+// erased below them (autoindent) is simply deleted. Erasing into the
+// autoindent shrinks it (nvi: --tp->ai).
+func (m *vimode) insertEraseTo(e *Engine, to int) {
+	s := e.scr
+	line := s.lineView(s.cursor.Line)
+	col := clampIdx(s.cursor.Col, len(line))
+	if to >= col {
+		return
+	}
+	var restored []rune
+	if m.replaceMode {
+		base := 0
+		if n := len(m.insBreaks); n > 0 {
+			base = m.insBreaks[n-1].nOver
+		}
+		for i := col - 1; i >= to && len(m.overtyped) > base; i-- {
+			orig := m.overtyped[len(m.overtyped)-1]
+			m.overtyped = m.overtyped[:len(m.overtyped)-1]
+			if orig != noOrig {
+				restored = append(restored, orig)
+			}
+		}
+		slices.Reverse(restored)
+	}
+	nl := cloneR(line[:to])
+	nl = append(nl, restored...)
+	nl = append(nl, line[col:]...)
+	s.setLine(s.cursor.Line, nl)
+	s.cursor.Col = to
+	if to < m.aiCount {
+		m.aiCount = to
+	}
+}
+
+// insertBackspace implements ^H / Backspace in insert mode (nvi v_txt.c
+// K_VERASE): erase the character before the cursor, or in R mode restore the
+// character it overtyped. Text that predates the insert is never erased: at
+// the insert start it rings the bell. At column 0 of a line this insert
+// opened it rejoins the previous line, erasing nothing more.
 func (m *vimode) insertBackspace(e *Engine) {
 	s := e.scr
-	// Replace mode: backspace steps left and restores the overtyped original
-	// (nvi R behavior), rather than deleting a character. Once back at the insert
-	// start (nothing left overtyped) it does nothing.
-	if m.replaceMode {
-		if len(m.overtyped) == 0 || s.cursor.Col == 0 {
-			return
-		}
-		orig := m.overtyped[len(m.overtyped)-1]
-		m.overtyped = m.overtyped[:len(m.overtyped)-1]
-		line := s.lineView(s.cursor.Line)
-		col := clampIdx(s.cursor.Col, len(line))
-		if orig == noOrig {
-			s.setLine(s.cursor.Line, append(cloneR(line[:col-1]), line[col:]...)) // delete the appended char
-		} else {
-			nl := cloneR(line)
-			nl[col-1] = orig
-			s.setLine(s.cursor.Line, nl)
-		}
-		s.cursor.Col = col - 1
+	if s.cursor.Col == 0 {
+		m.insertBackup(e)
 		return
 	}
-	if s.cursor.Col > 0 {
-		line := s.lineView(s.cursor.Line)
-		col := clampIdx(s.cursor.Col, len(line))
-		nl := append(cloneR(line[:col-1]), line[col:]...)
-		s.setLine(s.cursor.Line, nl)
-		s.cursor.Col = col - 1
+	col := clampIdx(s.cursor.Col, s.lineLen(s.cursor.Line))
+	if col <= m.insertLo(e) {
+		m.eraseBell(e, "No more characters to erase")
 		return
 	}
-	if s.cursor.Line > 1 {
-		prev := s.cursor.Line - 1
-		prevLen := s.lineLen(prev)
-		merged := append(cloneR(s.lineView(prev)), s.lineView(s.cursor.Line)...)
-		s.setLine(prev, merged)
-		s.deleteLine(s.cursor.Line)
-		s.cursor = Pos{Line: prev, Col: prevLen}
+	m.insertEraseTo(e, col-1)
+}
+
+// insertEraseStart is the shared start of ^W and ^U (nvi K_VWERASE and
+// K_VKILL): at column 0 back up onto the previous line first, then find the
+// limit of the erase -- the end of the autoindent if the cursor is past it,
+// else the insert start, dropping the autoindent. ok is false (after the
+// bell) when there is nothing to erase.
+func (m *vimode) insertEraseStart(e *Engine) (line []rune, col, limit int, ok bool) {
+	s := e.scr
+	if s.cursor.Col == 0 && !m.insertBackup(e) {
+		return nil, 0, 0, false
 	}
+	line = s.lineView(s.cursor.Line)
+	col = clampIdx(s.cursor.Col, len(line))
+	limit = m.insertLo(e)
+	if col <= limit {
+		m.eraseBell(e, "No more characters to erase")
+		return nil, 0, 0, false
+	}
+	if m.aiCount > limit && col > m.aiCount {
+		limit = m.aiCount
+	} else {
+		m.aiCount = 0
+	}
+	return line, col, limit, true
 }
 
 // insertWordErase implements ^W: delete the whitespace and word before the
@@ -565,16 +676,15 @@ func (m *vimode) insertBackspace(e *Engine) {
 //   - altwerase: like the default but the first erased character's class is
 //     ignored, so ^W erases "/c".
 // The erase stops at the insertion start (nvi bounds it at tp->offset), so it
-// cannot delete text that predates the insertion.
+// cannot delete text that predates the insertion; at column 0 of a line the
+// insert opened it first rejoins the previous line.
 func (m *vimode) insertWordErase(e *Engine) {
 	s := e.scr
-	line := s.lineView(s.cursor.Line)
-	col := clampIdx(s.cursor.Col, len(line))
-	blank := func(r rune) bool { return r == ' ' || r == '\t' }
-	lo := 0
-	if s.cursor.Line == m.insertEnter.Line && m.insertEnter.Col <= col {
-		lo = m.insertEnter.Col
+	line, col, lo, ok := m.insertEraseStart(e)
+	if !ok {
+		return
 	}
+	blank := func(r rune) bool { return r == ' ' || r == '\t' }
 	i := col
 	// Skip trailing <blank>s first (all three modes do this).
 	for i > lo && blank(line[i-1]) {
@@ -604,26 +714,20 @@ func (m *vimode) insertWordErase(e *Engine) {
 			}
 		}
 	}
-	nl := append(cloneR(line[:i]), line[col:]...)
-	s.setLine(s.cursor.Line, nl)
-	s.cursor.Col = i
+	m.insertEraseTo(e, i)
 }
 
-// insertLineErase implements insert-mode ^U: erase from the cursor back to the
-// start of the text inserted on the current line (insertEnter), or to column 0
-// when the insertion began on an earlier line (nvi txt.c TXT_BS to the insert
-// start).
+// insertLineErase implements insert-mode ^U (nvi K_VKILL): erase back to the
+// end of the autoindent if the cursor is past it, else to the insert start on
+// this line (column 0 on a line the insert opened). At column 0 it first
+// rejoins the previous line, so repeated ^U erase back through the lines this
+// insert typed, but never past where it began.
 func (m *vimode) insertLineErase(e *Engine) {
-	s := e.scr
-	line := s.lineView(s.cursor.Line)
-	col := clampIdx(s.cursor.Col, len(line))
-	lo := 0
-	if s.cursor.Line == m.insertEnter.Line && m.insertEnter.Col <= col {
-		lo = m.insertEnter.Col
+	_, _, lo, ok := m.insertEraseStart(e)
+	if !ok {
+		return
 	}
-	nl := append(cloneR(line[:lo]), line[col:]...)
-	s.setLine(s.cursor.Line, nl)
-	s.cursor.Col = lo
+	m.insertEraseTo(e, lo)
 }
 
 // insertIndent implements insert-mode ^T (nvi v_txt.c txt_dent, isindent=1):

@@ -61,6 +61,11 @@ type vimode struct {
 	hexBuf      []rune // accumulated hex digits
 	savedInsert []rune // text of the last completed insertion (for NUL replay)
 
+	// insBreaks records each line break made during this insert (<CR>, or a
+	// wrapmargin break), newest last: nvi's queue of TEXT lines, which lets
+	// <BS>, ^W and ^U at column 0 back up onto the previous line (txt_backup).
+	insBreaks []insBreak
+
 	// autoindent state for insert-mode ^D (nvi v_txt.c tp->ai / carat / nochange).
 	// aiCount is the count of leading autoindent whitespace runes on the current
 	// line; ^D only erases within it, past it ^D is a literal control character.
