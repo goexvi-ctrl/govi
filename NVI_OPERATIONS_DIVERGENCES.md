@@ -144,7 +144,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 277 (D001-D277). D258-D277 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 278 (D001-D278). D258-D278 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -222,7 +222,7 @@ Notes on the reading:
 
 ### Level 3 -- common commands that leave a different cursor, register or mode
 
-34. [D005](#D005) -- Cursor after a linewise yank or delete (yy, Y, yj, yk, y'a, dj, d+, dG) -- nvi leaves the column alone, govi jumps to column 0 or the first nonblank; `yy` is used constantly and the next `i` / `x` / `w` lands elsewhere; also D068's `y'a` case (may be fixed: only the failing-`yk`-on-line-1 sub-case, by D065)
+34. [FIXED] [D005](#D005) -- Cursor after a linewise yank or delete (yy, Y, yj, yk, y'a, dj, d+, dG) -- nvi leaves the column alone, govi jumps to column 0 or the first nonblank; `yy` is used constantly and the next `i` / `x` / `w` lands elsewhere; also D068's `y'a` case (may be fixed: only the failing-`yk`-on-line-1 sub-case, by D065)
 35. [FIXED] [D006](#D006) -- D and C leave the sticky column at end-of-line -- after `D`, `j` / `k` go to the end of the next line as if `$` had been typed, so `Dj.` deletes one character instead of the tail; daily
 36. [FIXED] [D009](#D009) -- Cursor after u of an A append, and of S -- nvi returns to the end of the restored line, govi to column 0; `A...<Esc>u` is daily
 37. [D041](#D041) -- ^^ does not return to the alternate file's cursor line -- switching back lands on line 1; for anyone working in two files this is every switch
@@ -231,16 +231,16 @@ Notes on the reading:
 40. [FIXED] [D034](#D034) -- Cursor column after ^E / ^Y push the cursor line, and after z<CR> z. z- -- nvi goes to column 0 or the first nonblank, govi keeps the column; all common keys
 41. [FIXED] [D082](#D082) -- `:ya A` / `:d A` replace the buffer instead of appending; a count after the buffer name is ignored -- `:g/pat/ya A` (collect the matching lines) keeps only the last one, and after `:ya A` vi's `"ap` finds buffer a empty; well-known idiom
 42. [FIXED] [D019](#D019) -- A count before the register prefix (`3"a3yy`) -- the yank is lost (p: "The default buffer is empty"); both orders are normal vi
-43. [D086](#D086) -- Cursor after `:>` / `:<` over a range -- nvi keeps a cursor that is inside the range, govi moves to the last line; `:.,+3>` is common in code (nvi's rule is deliberate, see the entry's review)
-44. [D007](#D007) -- Cursor after > < ! with a backward motion or mark, and after `$<<` -- nvi stays on the original line; govi moves to the first line of the range
+43. [FIXED (cursor)] [D086](#D086) -- Cursor after `:>` / `:<` over a range -- nvi keeps a cursor that is inside the range, govi moves to the last line; `:.,+3>` is common in code (nvi's rule is deliberate, see the entry's review)
+44. [FIXED] [D007](#D007) -- Cursor after > < ! with a backward motion or mark, and after `$<<` -- nvi stays on the original line; govi moves to the first line of the range
 45. [FIXED (space indent)] [D171](#D171) -- Startup cursor is at column 0, not the first nonblank of line 1 -- the first `x` / `i` after opening a file with an indented first line hits another character. Excluded: the tab-indented case is [KEEP - ASK FIRST], though it is the same fix and the recorded reason was wrong: ask
 46. [FIXED] [D018](#D018) -- Cursor after a counted linewise P -- nvi is on the first inserted line, govi on the last
 47. [FIXED] [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % ` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
 48. [FIXED] [D016](#D016) -- "A append of two characterwise yanks or deletes -- nvi makes the appended text a new line, govi concatenates; `"ap` gives other text
-49. [D008](#D008) -- Cursor column after dM and after a redo of dd -- on the tab or column 0 instead of the first nonblank
+49. [FIXED] [D008](#D008) -- Cursor column after dM and after a redo of dd -- on the tab or column 0 instead of the first nonblank
 50. [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
 51. [FIXED] [D076](#D076) -- `:N` / `:.` to the current line moves to the first nonblank -- nvi does not move the cursor
-52. [FIXED (motions)] [D066](#D066) -- `+ - _ G`, `d_` and `D` on a whitespace-only line -- nvi lands on the last blank, govi on column 0
+52. [FIXED] [D066](#D066) -- `+ - _ G`, `d_` and `D` on a whitespace-only line -- nvi lands on the last blank, govi on column 0
 53. [D021](#D021) -- r with a count larger than the rest of the line -- nvi fails before reading the character, so the next key runs as a command; govi swallows it, and after `3r<Esc>` the count leaks into the next command
 54. [FIXED] [D020](#D020) -- A failed counted put leaves its count pending -- `3p<CR>` with an empty buffer moves 3 lines instead of 1
 55. [D039](#D039) -- @buffer: the newline of a linewise buffer acts as + (nvi: ^J); a self-referencing register -- the cursor column after `@a` differs
@@ -418,8 +418,9 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
 - level 4: [D274](#D274) -- `>>`, `:>`, `:<` and `:c` do not save the replaced lines into the default buffer -- a later `p` puts older text
 - level 4: [D275](#D275) -- an ex command does not reset the sticky column -- `ll:3<CR>j` lands in column 2, nvi column 0
-- level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
+- [FIXED] level 4: [D276](#D276) -- cursor after a linewise P that starts on an all-blank line -- column 0 instead of the last blank
 - level 4: [D277](#D277) -- a command run from a map sets dot -- `:map X x`, then `wXj.` deletes a character; nvi leaves the line alone
+- level 4: [D278](#D278) -- `>` / `<` leave lines of only blanks unshifted -- nvi shifts every non-empty line
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -453,7 +454,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D277, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D278, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -696,7 +697,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D005"></a>
 
-### D005 -- Cursor after a linewise yank or delete (yy, yj, Y, yk, y+, dj ...)
+### D005 -- Cursor after a linewise yank or delete (yy, yj, Y, yk, y+, dj ...) [FIXED]
 - Kind: behavioral
 - Operation(s): `yy` `Y` `yj` `yk` `y+` `y-` `y_` `dj` `d2j` `d+` `dG` `dL`
 - Fixture: `["ab cd", "ef"]` (normedit); f1 (motion)
@@ -705,6 +706,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: moves to col 0 or the first nonblank: `"xab cd"`; (0,0); (0,0); (1,8); (1,0); (4,0); (4,0).
 - Reproduced: 3/3
 - Notes: resolved conflict (recheck 3/3, burst and steps): `yk`, `y-`, `y2k`, and `y'a` diverge the same way as `yy`/`yj` (nvi keeps the column, govi goes to column 0 or the first nonblank), also on plain ASCII lines: `["ab cd","ef gh"]` `"jwykix\x1b"` -> nvi (0,3) `"ab xcd"`, govi (0,0) `"xab cd"`. `yG`, `yH`, `y}`, and `y{` match. normedit's "yk matched" used `"jyk$"` (the `$` hides the column) and a 1-character line above (column clamps to 0). A failing `yk` on line 1 also moves govi's cursor to col 0 (nvi: bell, cursor stays).
+- Fixed (2026-12-07): a linewise y or d over a motion ends on the first line of the range in the sticky column and leaves the sticky column alone (nvi VM_RCM); yy does not move the cursor; dd, and G / H / M / L targets (also d} to the end of the file and [[ from column 0), go to nonblank() (vi/v_scroll.c goto_adjust). The `yk` on line 1 sub-case already matched; the entry's `dG` / `dL` row is 3, not 4. Test: engine/opcursor_test.go TestLinewiseYankDeleteCursor.
 - Found by: normedit "yy / yj -- cursor afterwards"; motion "linewise y / d cursor position"
 
 <a id="D006"></a>
@@ -723,7 +725,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D007"></a>
 
-### D007 -- > < ! with a backward motion or mark: cursor afterwards
+### D007 -- > < ! with a backward motion or mark: cursor afterwards [FIXED]
 - Kind: behavioral
 - Operation(s): `>k` `<k` `>'a` `<<`
 - Fixture: `["a b","c d","e"]` ; `["  a b","  c d"]` ; an indented fixture (normedit's "neText") ; `["\t\ta b"]`
@@ -732,11 +734,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the cursor moves to the first line of the range: (0,8), (0,0), (0,8). `"$<<"`: col 10.
 - Reproduced: 3/3
 - Notes: forward forms (`>j`, `>}`) match.
+- Fixed (2026-12-07): > and < follow ex/ex_shift.c: a cursor whose line is in the range stays on that line, its column moved by the change in indent; otherwise it goes to the first nonblank of the last line. `$<<` copies nvi's one-column-early result (vs_line clamps the column to the shorter line before the shift subtracts the removed indent); the code comment says so. Test: engine/opcursor_test.go TestShiftCursor.
 - Found by: normedit "linewise > < ! with backward motion / mark -- cursor afterwards"
 
 <a id="D008"></a>
 
-### D008 -- dM, and redo of dd: cursor column
+### D008 -- dM, and redo of dd: cursor column [FIXED]
 - Kind: behavioral
 - Operation(s): `dM`; `dd` then `uu`
 - Fixture: `["a","b","c","\tfoo","\tbar","e","f"]` ; `["a","  b","c"]`
@@ -745,6 +748,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: (0,7) (on the tab character) ; (0,0)
 - Reproduced: 3/3
 - Notes: plain `dd` matches.
+- Fixed (2026-12-07): dM goes to the first nonblank; a linewise d places the cursor before the change is logged, so a redo restores it (dduu, djuu, dGuu). Test: engine/opcursor_test.go TestLinewiseYankDeleteCursor.
 - Found by: normedit "dM and redo of dd -- cursor column after linewise delete"
 
 <a id="D009"></a>
@@ -1552,7 +1556,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D066"></a>
 
-### D066 -- First-nonblank motions on a whitespace-only line [FIXED (motions)]
+### D066 -- First-nonblank motions on a whitespace-only line [FIXED]
 - Kind: behavioral
 - Operation(s): `_` `+` `-` `^M` `G` `d_` `D`
 - Fixture: `["ab","   ","ef"]`
@@ -1563,6 +1567,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `^` itself matches.
 - Note (2026-12-07): the same rule shows in two more places: the cursor at startup on an all-blank first line (`["   ",...]`: nvi (0,2), govi (0,0)), and after `dd`/`dG` or a whole-line `d}` that lands on a line of only blanks (`["a","  ","b"]` `Gdd`: nvi (1,1), govi (1,0)).
 - Fixed (2026-12-07) for the motions: + - _ G <Enter> ' and a search line offset, a bare :N, z, and the startup cursor use nvi's nonblank() (nviNonblank), so on an all-blank line they stop on the last blank; 2GD now matches. Left (operator code): `2Gd_` (d_ keeps the cursor column in nvi; `jlld_` also gives nvi (1,1), govi (1,0)) and dd / dG / d} landing on an all-blank line (`Gdd`: nvi (1,1), govi (1,0)). Ex commands that still use govi's firstNonBlank (:>, :r, !, :s, :g, :tag) are untested on all-blank lines. Test: engine/nonblank_test.go TestNonblankAllBlankLine.
+- Fixed (2026-12-07), the rest: d_ keeps the sticky column, and dd / dG / d} landing on a line of only blanks put the cursor on its last blank (operator-cursor fix). Test: engine/opcursor_test.go TestLinewiseYankDeleteCursor.
 - Found by: motion "first non-blank motions on a whitespace-only line"
 
 <a id="D067"></a>
@@ -1589,6 +1594,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: accepts the count: (0,0) ; (0,0). `"d''"`/`"Gd''"` do nothing. ``` "5G3Gd``" ``` leaves an extra blank line. ``` "5G3G$d``" ``` cursor (2,0). `"4j6lmaG6ly'a"` cursor (3,2).
 - Reproduced: 3/3
 - Note (2026-12-07, D069 fix): the d`` extra line is fixed. `5G3G$d``` now differs only in the cursor: nvi (2,24) keeps the `$` column, govi (2,0).
+- Note (2026-12-07): the `y'a` cursor matched already; its sticky-column case `j6lma4jy'a` was wrong and is fixed with [D005](#D005).
 - Found by: motion "' and ` with count, and initial '' mark"
 
 <a id="D069"></a>
@@ -1827,7 +1833,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D086"></a>
 
-### D086 -- :> / :< cursor after shifting a range where some lines had no indent; flags and counts
+### D086 -- :> / :< cursor after shifting a range where some lines had no indent; flags and counts [FIXED (cursor)]
 - Kind: behavioral
 - Operation(s): `:>` `:<`
 - Fixture: `fq`
@@ -1837,6 +1843,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - nvi-bug review (nb2): **deliberate nvi change**. ex/ex_shift.c:151-166 keeps the cursor if it is on a shifted line ("permits shifting of marked areas"), else the last line of the range. POSIX and historic ex use the last line of the range, so govi's vi result (line 6) is the POSIX one; govi's batch result (line 5) matches neither.
 - Added from the re-check of earlier documents (section 12): with every line indented, `:1,3>`, `:1,3<`, `:%>`, `:1> 3`, `:1,2>>>` with the cursor inside the range: nvi leaves the cursor on its line, govi moves it to the last line (gd1, GOTERM #5/#22/#25).
+- Fixed (2026-12-07) for the cursor, in vi and in batch (`2,3>` then `%<` then `.=`: 3 in both now). Left: `:2><` is accepted (nvi: usage error) and `:>0` says "Invalid address" (nvi: "Count may not be zero"). Test: engine/opcursor_test.go TestShiftCursor.
 - Found by: exedit "> < -- cursor after a range shift where some lines had no indent"
 
 <a id="D087"></a>
@@ -4469,7 +4476,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D276"></a>
 
-### D276 -- Cursor after a linewise P that starts on an all-blank line
+### D276 -- Cursor after a linewise P that starts on an all-blank line [FIXED]
 - Kind: behavioral
 - Operation(s): `P` (and probably `p`) of a linewise buffer whose first line is all blanks
 - Fixture: `["ab","   ","ef"]`
@@ -4478,6 +4485,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: (1,0).
 - Reproduced: first-nonblank fix agent (goterm)
 - Notes: same rule as [D066](#D066). Not nvi-bug reviewed.
+- Fixed (2026-12-07): a linewise put lands on nonblank() of the first line put. Test: engine/opcursor_test.go TestLinewisePutCursor.
 - Found by: D006/D034/D066/D076/D171 fix agent
 
 <a id="D277"></a>
@@ -4492,6 +4500,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: undo fix agent (goterm); the original binary does this too. The `xu` form matched only by accident before the D266 fix and now diverges as well.
 - Notes: possibly related and not probed: nvi does not record the undo cursor for commands that come from a map, so after `:map X wAabc^[`, `u` probably goes back to where X was typed; govi goes to the start of the change. Not nvi-bug reviewed.
 - Found by: D009/D031/D266/D267 fix agent
+
+<a id="D278"></a>
+
+### D278 -- > and < leave lines of only blanks unshifted
+- Kind: behavioral
+- Operation(s): `>>` `<<` `>` `<` `:>` `:<`
+- Fixture: `["a","   ","b"]`
+- Keys: `"j>>"` ; batch `2>`, `w`
+- nvi: skips only empty lines; the blank line becomes `"\t   "`, cursor (1,8). The batch run writes the shifted line to the file.
+- govi: leaves `"   "` unchanged, cursor (1,0).
+- Reproduced: operator-cursor fix agent (goterm and batch)
+- Notes: the fix is to skip only empty lines in shiftLines (engine/excmds.go); the cursor code from the D007 fix already handles the column. Not nvi-bug reviewed.
+- Found by: D005/D007/D008/D086 fix agent
 
 ## Excluded / not counted
 
