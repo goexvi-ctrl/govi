@@ -14,14 +14,16 @@ import "testing"
 // texts here have none.
 func TestNviMessageWording(t *testing.T) {
 	cases := []struct{ keys, msg string }{
-		{":s/zzz/X/\r", "No match found"},
-		{":%s/zzz/X/\r", "No match found"},
-		{":s/zzz/X/c\r", "No match found"},
-		{":s/foo/X/\x1b", "No match found"},
+		// A colon command's last message gets a period in vi (D192); a vi
+		// command's (&, /) does not.
+		{":s/zzz/X/\r", "No match found."},
+		{":%s/zzz/X/\r", "No match found."},
+		{":s/zzz/X/c\r", "No match found."},
+		{":s/foo/X/\x1b", "No match found."},
 		{":g/fox/s/zzz/X/\r", ""}, // inside :g a line with no match is no error
 		{"&", "No previous regular expression"},
-		{":&\r", "No previous regular expression"},
-		{":s//X/\r", "No previous regular expression"},
+		{":&\r", "No previous regular expression."},
+		{":s//X/\r", "No previous regular expression."},
 		{"/\\(\r", "RE error: parentheses not balanced"},
 		{"/a\\{\r", "RE error: invalid repetition count(s)"},
 		{"/a\\{1\r", "RE error: braces not balanced"},
@@ -29,8 +31,8 @@ func TestNviMessageWording(t *testing.T) {
 		{"/[a\r", "RE error: brackets ([ ]) not balanced"},
 		{"/\\(a\\)\\2\r", "RE error: invalid backreference number"},
 		{"/a**\r", "RE error: repetition-operator operand invalid"},
-		{":s/\\(/x/\r", "RE error: parentheses not balanced"},
-		{":s/a\\{/x/\r", "RE error: invalid repetition count(s)"},
+		{":s/\\(/x/\r", "RE error: parentheses not balanced."},
+		{":s/a\\{/x/\r", "RE error: invalid repetition count(s)."},
 		{":set extended\r/(\r", "RE error: parentheses not balanced"},
 	}
 	for _, c := range cases {

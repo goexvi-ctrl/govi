@@ -86,6 +86,9 @@ func (e *Engine) runBangNoRange(cmd string) error {
 		}
 	}
 	cols, rows := e.bangCols(), e.bangRows()
+	if e.scr.mode != ModeExText {
+		e.exWrote = true // nvi ex_exec_proc runs it on the ex screen
+	}
 	e.ensureCwd()
 	var out string
 	var err error

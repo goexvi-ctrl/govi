@@ -50,8 +50,13 @@ func TestQuitWithMoreFilesToEdit(t *testing.T) {
 		if e.ShouldQuit() {
 			t.Fatalf("%q with 2 files left quit at once", quit)
 		}
-		if got := msgOf(e); !strings.HasSuffix(got, "2 more files to edit") {
-			t.Fatalf("%q message = %q, want \"2 more files to edit\"", quit, got)
+		// A colon command's message ends in a period, ZZ's does not (D192).
+		want := "2 more files to edit"
+		if strings.HasPrefix(quit, ":") {
+			want += "."
+		}
+		if got := msgOf(e); !strings.HasSuffix(got, want) {
+			t.Fatalf("%q message = %q, want %q", quit, got, want)
 		}
 		drive(e, quit)
 		if !e.ShouldQuit() {
@@ -96,7 +101,11 @@ func TestWriteQuitMoreFilesWritesFirst(t *testing.T) {
 		if got := readFile(t, paths[0]); got != "aa\nbbb\n" {
 			t.Fatalf("x%q wrote %q", quit, got)
 		}
-		if got := msgOf(e); !strings.HasSuffix(got, ": 2 lines, 7 characters; 2 more files to edit") {
+		want := ": 2 lines, 7 characters; 2 more files to edit"
+		if strings.HasPrefix(quit, ":") {
+			want += "." // a colon command's, not ZZ's (D192)
+		}
+		if got := msgOf(e); !strings.HasSuffix(got, want) {
 			t.Fatalf("x%q message = %q", quit, got)
 		}
 	}
@@ -110,7 +119,7 @@ func TestWriteNextOnLastFileWrites(t *testing.T) {
 	if got := readFile(t, paths[0]); got != "aa\n" {
 		t.Fatalf(":wn on the last file wrote %q, want %q", got, "aa\n")
 	}
-	if got := msgOf(e); got != paths[0]+": 1 lines, 3 characters; No more files to edit" {
+	if got := msgOf(e); got != paths[0]+": 1 lines, 3 characters; No more files to edit." {
 		t.Fatalf(":wn message = %q", got)
 	}
 	if e.scr.dirty() {
@@ -134,7 +143,7 @@ func TestPartialWriteOwnFileRefused(t *testing.T) {
 	for _, cmd := range []string{":1,2w\r", ":2,3w\r", ":1,2wq\r", ":1,2wn\r", ":1,2w %\r", "x:1,2x\r"} {
 		e, paths := openArgsEngine(t, [2]string{"a.txt", body}, [2]string{"b.txt", "B\n"})
 		drive(e, cmd)
-		if got := msgOf(e); got != "Partial file, not written; use ! to override" {
+		if got := msgOf(e); got != "Partial file, not written; use ! to override." {
 			t.Fatalf("%q message = %q", cmd, got)
 		}
 		if got := readFile(t, paths[0]); got != body {
@@ -276,9 +285,9 @@ func TestReadonlyAtOpenForUnwritableFile(t *testing.T) {
 		t.Fatalf("^G = %q, want readonly", got)
 	}
 	for _, c := range []struct{ keys, want string }{
-		{"x:w\r", "Read-only file, not written; use ! to override"},
-		{":wq\r", "Read-only file, not written; use ! to override"},
-		{":x\r", "Read-only file, not written; use ! to override"},
+		{"x:w\r", "Read-only file, not written; use ! to override."},
+		{":wq\r", "Read-only file, not written; use ! to override."},
+		{":x\r", "Read-only file, not written; use ! to override."},
 		{"ZZ", "Read-only file, not written"},
 	} {
 		drive(e, c.keys)
@@ -369,7 +378,7 @@ func TestWriteNextIncompleteWriteStays(t *testing.T) {
 		if !e.scr.dirty() {
 			t.Fatalf("%q left the buffer unmodified", tc.keys)
 		}
-		if got := msgOf(e); !strings.HasSuffix(got, "; "+want) {
+		if got := msgOf(e); !strings.HasSuffix(got, "; "+want+".") {
 			t.Fatalf("%q message = %q", tc.keys, got)
 		}
 		if got := readFile(t, paths[0]); got != "aaa\nbbb\n" {

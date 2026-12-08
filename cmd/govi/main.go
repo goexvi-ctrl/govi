@@ -91,8 +91,21 @@ func main() {
 // run is the real entry point; it returns an exit code for main (and tests).
 func run(args []string) int {
 	scripted := !term.IsTerminal(int(os.Stdin.Fd()))
+	getoptName = os.Args[0]
+	// The program name in messages is argv[0]'s base name, as nvi's
+	// gs_init sets gp->progname: "ex: No files to recover" through an ex
+	// link (D192).
 	return runIO(filepath.Base(os.Args[0]), args, scripted, os.Stdin, os.Stdout, os.Stderr)
 }
+
+// progName is the program name for messages outside runIO: argv[0]'s base
+// name (nvi gs_init).
+func progName() string { return filepath.Base(os.Args[0]) }
+
+// getoptName is the name getopt(3) starts its errors with: argv[0] as given
+// ("./ex: illegal option -- Z"), as the C library's getopt nvi calls does.
+// Empty (tests), the program name is used.
+var getoptName string
 
 // exProgname reports whether the program name selects ex mode, the way nvi
 // keys SC_EX off argv[0] being ex or nex; goex is govi's spelling.
@@ -212,7 +225,11 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// nvi (common/main.c) exits 1 on every command-line error, with getopt's
 	// message and the short usage for a bad option.
 	if err := set.Getopt(append([]string{progname}, args...), nil); err != nil {
-		fmt.Fprintf(stderr, "%s: %s\n", progname, getoptMessage(err))
+		name := progname
+		if getoptName != "" {
+			name = getoptName
+		}
+		fmt.Fprintf(stderr, "%s: %s\n", name, getoptMessage(err))
 		fmt.Fprint(stderr, usageText)
 		return 1
 	}
@@ -264,7 +281,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		var err error
 		fe, err = newEditorFrontend()
 		if err != nil {
-			fmt.Fprintf(stderr, "govi: cannot initialize terminal: %v\n", err)
+			fmt.Fprintf(stderr, "%s: cannot initialize terminal: %v\n", progname, err)
 			return 1
 		}
 	}
@@ -303,7 +320,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	if !opts.NoStartup && !batch {
 		if err := eng.LoadStartup(); err != nil {
 			fe.Close()
-			fmt.Fprintf(stderr, "govi: %v\n", err)
+			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
 			return 1
 		}
 		if eng.ShouldQuit() {
@@ -328,11 +345,11 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 			fe.Close()
 			entries, err := eng.ListRecoverable()
 			if err != nil {
-				fmt.Fprintf(stderr, "govi: %v\n", err)
+				fmt.Fprintf(stderr, "%s: %v\n", progname, err)
 				return 1
 			}
 			if len(entries) == 0 {
-				fmt.Fprintln(stdout, "govi: No files to recover")
+				fmt.Fprintf(stdout, "%s: No files to recover\n", progname)
 				return 0
 			}
 			for _, ent := range entries {
@@ -352,19 +369,19 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		tmpPath, err := eng.MakeTempFile()
 		if err != nil {
 			fe.Close()
-			fmt.Fprintf(stderr, "govi: %v\n", err)
+			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
 			return 1
 		}
 		defer os.Remove(tmpPath)
 		if err := eng.Open(tmpPath); err != nil {
 			fe.Close()
-			fmt.Fprintf(stderr, "govi: %v\n", err)
+			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
 			return 1
 		}
 		eng.SetTemporary()
 	} else if err := eng.OpenArgs(openArgs); err != nil {
 		fe.Close()
-		fmt.Fprintf(stderr, "govi: %v\n", err)
+		fmt.Fprintf(stderr, "%s: %v\n", progname, err)
 		return 1
 	}
 

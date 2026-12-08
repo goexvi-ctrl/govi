@@ -121,7 +121,7 @@ func TestSetSeveralErrors(t *testing.T) {
 	e, _, _ := newTestEngine(t, "x\n")
 	e.Resize(23, 80)
 	got := setShown(t, e, "set ts= 4")
-	want := "set: ts option:  is an illegal number.\nset: no 4 option: 'set all' gives all option values"
+	want := "set: ts option:  is an illegal number.\nset: no 4 option: 'set all' gives all option values."
 	if got != want {
 		t.Fatalf("shown %q, want %q", got, want)
 	}
@@ -157,10 +157,10 @@ func TestSetOptionNames(t *testing.T) {
 		{"set to?", "timeout"},
 		{"set tabs?", "tabstop=8"},
 		{"set no", `noprint=""`},
-		{"set auto?", "set: no auto option: 'set all' gives all option values"},
-		{"set s?", "set: no s option: 'set all' gives all option values"},
-		{"set nosuch", "set: no such option: 'set all' gives all option values"},
-		{"set nonop", "set: nop option isn't a boolean"},
+		{"set auto?", "set: no auto option: 'set all' gives all option values."},
+		{"set s?", "set: no s option: 'set all' gives all option values."},
+		{"set nosuch", "set: no such option: 'set all' gives all option values."},
+		{"set nonop", "set: nop option isn't a boolean."},
 	} {
 		if got := setShown(t, e, c.cmd); got != c.want {
 			t.Errorf(":%s showed %q, want %q", c.cmd, got, c.want)
@@ -406,13 +406,13 @@ func TestSetPrefixSkipsGoviOptions(t *testing.T) {
 	e.Resize(23, 80)
 	for _, c := range []struct{ cmd, want string }{
 		{"set h?", "hardtabs=0"},
-		{"set fo?", "set: no fo option: 'set all' gives all option values"},
-		{"set ref?", "set: no ref option: 'set all' gives all option values"},
-		{"set uni?", "set: no uni option: 'set all' gives all option values"},
+		{"set fo?", "set: no fo option: 'set all' gives all option values."},
+		{"set ref?", "set: no ref option: 'set all' gives all option values."},
+		{"set uni?", "set: no uni option: 'set all' gives all option values."},
 		{"set unicode?", "unicode"},
 		{"set fg?", `foreground=""`},
 		{"set refresh?", `refresh="20ms"`},
-		{"set too?", "set: no too option: 'set all' gives all option values"},
+		{"set too?", "set: no too option: 'set all' gives all option values."},
 		{"set tooltipdelay?", "tooltipdelay=500"},
 	} {
 		if got := setShown(t, e, c.cmd); got != c.want {

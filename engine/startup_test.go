@@ -286,3 +286,37 @@ func TestExrcRejectsGroupWritable(t *testing.T) {
 		t.Fatalf("group-writable .exrc should be rejected, got %v", v)
 	}
 }
+
+// D192: a startup file that is not read is reported like any message, with
+// the path nvi names it by (the current directory and the name for a local
+// file) and no program-name prefix, before the first screen.
+func TestExrcDenialIsStartupMessage(t *testing.T) {
+	dir := t.TempDir()
+	home := filepath.Join(dir, "home")
+	if err := os.Mkdir(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(dir, ".nexrc")
+	if err := os.WriteFile(local, []byte("set number\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(local, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("NEXINIT", "")
+	t.Setenv("EXINIT", "set exrc")
+	t.Chdir(dir)
+	e := newBareEngine(t)
+	if err := e.LoadStartup(); err != nil {
+		t.Fatal(err)
+	}
+	cwd, _ := os.Getwd()
+	want := []string{filepath.Join(cwd, ".nexrc") + ": not sourced: writeable by a user other than the owner"}
+	if got := e.TakeStartupOutput(); len(got) != 1 || got[0] != want[0] {
+		t.Fatalf("startup output %q, want %q", got, want)
+	}
+	if e.scr.opts.Bool("number") {
+		t.Fatal("the refused file was read")
+	}
+}

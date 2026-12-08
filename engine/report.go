@@ -119,22 +119,28 @@ func (e *Engine) viReport() {
 // own: the two then wait at "Press any key to continue" (vs_msg draws the
 // divider for the second line, vs_resolve waits with SCROLL_W).
 func (e *Engine) colonReport() {
-	s := e.scr
-	msg := s.modRpt()
-	if msg == "" {
-		return
+	if msg := e.scr.modRpt(); msg != "" {
+		e.afterColonMsg(MsgInfo, msg)
 	}
+}
+
+// afterColonMsg shows a message the vi loop makes after a colon command is
+// resolved (the report, "Interrupted"): it gets no period, and it starts a
+// new line below one the command left (nvi vs_resolve / vi.c, after
+// vs_ex_resolve finished that line).
+func (e *Engine) afterColonMsg(kind MessageKind, msg string) {
+	s := e.scr
 	switch {
 	case s.marea != nil && s.marea.waiting():
 		s.marea.afterMsg = joinMsg(s.marea.afterMsg, msg)
 	case s.msg == "":
 		s.marea = nil
-		s.msg, s.msgKind = msg, MsgInfo
+		s.msg, s.msgKind = msg, kind
 	default:
 		a := e.msgAreaFor(s)
-		a.message(s.msgKind, s.msg)
+		a.output(s.msgKind, s.msg)
 		a.lcontinue = 0
-		a.message(MsgInfo, msg)
+		a.message(kind, msg)
 		a.lcontinue = 0
 		s.msg, s.msgKind = "", MsgNone
 		a.scroll(swPlain)

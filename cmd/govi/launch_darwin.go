@@ -39,7 +39,7 @@ var (
 // the govi:// URL to GoVi.app (cold or already running); no bundle lookup needed.
 func runGUI(silent, wait bool, files []string) int {
 	if wait && len(files) == 0 {
-		fmt.Fprintln(os.Stderr, "govi: -G requires at least one file")
+		fmt.Fprintln(os.Stderr, progName()+": -G requires at least one file")
 		return 2
 	}
 	// GoVi.app runs as the user who owns the active graphical session and reads
@@ -49,19 +49,19 @@ func runGUI(silent, wait bool, files []string) int {
 	if cuid, err := consoleUID(); err == nil {
 		if me := os.Getuid(); uint32(me) != cuid {
 			fmt.Fprintf(os.Stderr,
-				"govi: -g must run as the user of the active graphical session (uid %d), but you are uid %d\n",
+				"%s: -g must run as the user of the active graphical session (uid %d), but you are uid %d\n", progName(),
 				cuid, me)
 			return 1
 		}
 	}
 	dir, err := launchPayloadDir()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "govi:", err)
+		fmt.Fprintln(os.Stderr, progName()+":", err)
 		return 1
 	}
 	paths, err := resolveOpenPaths(files)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "govi:", err)
+		fmt.Fprintln(os.Stderr, progName()+":", err)
 		return 1
 	}
 	if len(paths) == 0 {
@@ -72,18 +72,18 @@ func runGUI(silent, wait bool, files []string) int {
 	if wait {
 		fifo, err = makeWaitFifoFn()
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "govi:", err)
+			fmt.Fprintln(os.Stderr, progName()+":", err)
 			return 1
 		}
 	}
 
 	token, err := writePayload(dir, silent, paths, fifo, "", -1)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "govi:", err)
+		fmt.Fprintln(os.Stderr, progName()+":", err)
 		return 1
 	}
 	if err := runCommand("open", "govi://open?ctx="+token); err != nil {
-		fmt.Fprintln(os.Stderr, "govi:", err)
+		fmt.Fprintln(os.Stderr, progName()+":", err)
 		return 1
 	}
 
@@ -148,7 +148,7 @@ func resolveOpenPaths(files []string) ([]string, error) {
 		if _, err := osStat(p); err != nil {
 			cf, err := os.OpenFile(p, os.O_CREATE, 0o644)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "govi: cannot create %s\n", p)
+				fmt.Fprintf(os.Stderr, "%s: cannot create %s\n", progName(), p)
 				continue
 			}
 			cf.Close()

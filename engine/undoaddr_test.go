@@ -96,8 +96,8 @@ func TestExCommandNameParse(t *testing.T) {
 	})
 	// On the vi colon line the prompt's ':' counts: ": \"x" is no comment.
 	for _, c := range []struct{ keys, msg, want string }{
-		{": :2d\r", "Unknown command name", "a\nb\nc\nd\ne"},
-		{": \"x\r", "Unknown command name", "a\nb\nc\nd\ne"},
+		{": :2d\r", "Unknown command name.", "a\nb\nc\nd\ne"},
+		{": \"x\r", "Unknown command name.", "a\nb\nc\nd\ne"},
 		{":\"x\r", "", "a\nb\nc\nd\ne"},
 		{":: 2d\r", "", "a\nc\nd\ne"},
 	} {
@@ -258,7 +258,7 @@ func TestExUndoRedoCursor(t *testing.T) {
 	}
 	drive(e, ":set verbose\r")
 	drive(e, ":u\r")
-	if e.scr.msg != "No changes to undo" {
+	if e.scr.msg != "No changes to undo." {
 		t.Fatalf("vi :u with verbose: msg %q", e.scr.msg)
 	}
 }

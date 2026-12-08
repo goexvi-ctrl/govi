@@ -270,7 +270,7 @@ func (e *Engine) runColon(line string) {
 	start := e.scr
 	startFile := start.exf
 	start.pendingOutput = nil
-	e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs = nil, "", false, nil
+	e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs, e.exWrote = nil, "", false, nil, false
 	// With output still on the screen (after ':' at the continue prompt, or
 	// a filec listing) the command line stays on the bottom row and scrolls
 	// up with the new output (nvi v_ex).
@@ -282,7 +282,12 @@ func (e *Engine) runColon(line string) {
 	wasOut, wasIn := e.termOut, e.inColon
 	e.inColon = true
 	defer func() { e.inColon = wasIn }()
-	if err := e.exExecute(line); err != nil && err != errSilent {
+	interrupted := false
+	if err := e.exExecute(line); err == errInterrupted {
+		// nvi's vi loop reports it after the command is resolved (vi.c
+		// gc_err_noflush), so it gets no period.
+		interrupted = true
+	} else if err != nil && err != errSilent {
 		msgs := strings.Split(err.Error(), "\n")
 		// "pending commands discarded" is an M_BERR message: in vi only
 		// the bell, unless verbose is set (nvi common/msg.c msgq).
@@ -319,7 +324,7 @@ func (e *Engine) runColon(line string) {
 			}
 		}
 		start.pendingOutput, start.marea = nil, nil
-		e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs = nil, "", false, nil
+		e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs, e.exWrote = nil, "", false, nil, false
 		return
 	}
 	// After a file or screen switch the user cannot go on with more ex
@@ -338,9 +343,19 @@ func (e *Engine) runColon(line string) {
 	// The report option: once for the whole command line, a :g included
 	// (nvi reports from vs_resolve, after the command is done), but not
 	// between the commands of a map.
+	if interrupted {
+		msg := "Interrupted"
+		if e.mappedNext {
+			// The rest of a map is thrown away (vi.c v_event_flush).
+			e.flushMapped = true
+			msg = "Interrupted: mapped keys discarded"
+		}
+		e.afterColonMsg(MsgError, msg)
+	}
 	if !e.mappedKeysWaiting() {
 		e.colonReport()
 	}
+	e.colonMsg = e.scr.msg
 }
 
 // exExecute runs an ex command line: the command, then each command after a
@@ -359,7 +374,31 @@ func (e *Engine) exExecute(line string) error {
 		if c == nil || c.pipeRest == "" {
 			return nil
 		}
+		e.keepBarMsg()
 		line = c.pipeRest
+	}
+}
+
+// keepBarMsg keeps the message a command left before the next command on
+// the line runs, so that both are shown: nvi shows each message as it is
+// made (common/msg.c msgq), ":w|w" giving "f: 3 lines, 9 characters; f: 3
+// lines, 9 characters." in vi. In ex mode it is printed now; in vi it joins
+// the message queue. The status line of a file just entered stays where it
+// is (it is shown after the messages, exResolve).
+func (e *Engine) keepBarMsg() {
+	s := e.scr
+	if s.msg == "" || e.inGlobal || e.startup {
+		return
+	}
+	if s.mode == ModeExText {
+		if !e.exSilent {
+			e.exEcho(s.msg)
+		}
+		s.msg, s.msgKind = "", MsgNone
+		return
+	}
+	if s.msg != e.statusMsg {
+		e.queueMsg()
 	}
 }
 

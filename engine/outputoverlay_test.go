@@ -197,7 +197,7 @@ func TestSeveralMessages(t *testing.T) {
 	e.Resize(23, 80)
 	drive(e, ":set ts=0 sw=0\r")
 	lines, div, prompt := page(e)
-	want := []string{"set: the ts option may never be set to 0.", "set: the sw option may never be set to 0"}
+	want := []string{"set: the ts option may never be set to 0.", "set: the sw option may never be set to 0."}
 	if !div || !slices.Equal(lines, want) || prompt != promptLastPage {
 		t.Fatalf("divider %v lines %q prompt %q", div, lines, prompt)
 	}

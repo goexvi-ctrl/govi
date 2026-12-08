@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -157,7 +158,7 @@ func (f *Frontend) Run() {
 			continue
 		}
 		if err := f.ensureScreen(); err != nil {
-			fmt.Fprintf(os.Stderr, "govi: cannot initialize terminal: %v\n", err)
+			fmt.Fprintf(os.Stderr, "%s: cannot initialize terminal: %v\n", filepath.Base(os.Args[0]), err)
 			return
 		}
 		// Entering (or returning to) vi: repaint the full-screen display.

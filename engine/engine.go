@@ -86,6 +86,13 @@ type Engine struct {
 	// (a :set query after an error), which nvi writes on from the end of
 	// the last message.
 	outAfterMsgs []string
+	// colonMsg is the message the last colon command left on the status
+	// row, its period already written (D192): viResolve leaves it as it is.
+	colonMsg string
+	// exWrote is nvi's SC_SCR_EXWROTE for a colon command: :! ran on the
+	// terminal, so the command's messages are written as they are, with no
+	// period (vs_msg's ex path; D192).
+	exWrote bool
 
 	// tagWarned holds the tags files whose read error has been reported, so
 	// it is shown once (nvi TAGF_ERR_WARN) until the file is read again or

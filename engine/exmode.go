@@ -523,7 +523,8 @@ func (e *Engine) printLine(s string) {
 		}
 		e.gMsg, e.gMsgSet = s, true
 	}
-	e.scr.msg, e.scr.msgKind = s, MsgInfo
+	// MsgNone: a line of output, which gets no period (nvi M_NONE).
+	e.scr.msg, e.scr.msgKind = s, MsgNone
 }
 
 // exInputState collects the text typed after an ex a/i/c command until a line

@@ -61,9 +61,9 @@ func TestBufferEmptyMessages(t *testing.T) {
 		// The name is recorded before the buffer is looked at, so @@
 		// names it again (nvi's v_at reports ^@ here, an nvi bug).
 		{"@b@@", "a\n", "@b@@", "a", "Buffer b is empty", 0},
-		{":@b", "a\n", ":@b\r", "a", "Buffer b is empty", 0},
-		{":pu b", "a\n", ":pu b\r", "a", "Buffer b is empty", 0},
-		{":pu ^A", "a\n", ":pu \x16\x01\r", "a", "Buffer ^A is empty", 0},
+		{":@b", "a\n", ":@b\r", "a", "Buffer b is empty.", 0},
+		{":pu b", "a\n", ":pu b\r", "a", "Buffer b is empty.", 0},
+		{":pu ^A", "a\n", ":pu \x16\x01\r", "a", "Buffer ^A is empty.", 0},
 	})
 }
 
@@ -106,13 +106,13 @@ func TestInsertNulReplayAfterArrow(t *testing.T) {
 // D294: :ab with one word, and with no abbreviations.
 func TestAbbreviateMessages(t *testing.T) {
 	runMsgCases(t, []msgCase{
-		{":ab x", "a\n", ":ab x\r", "a", "Usage: ab[brev] [word replace]", 0},
-		{":ab", "a\n", ":ab\r", "a", "No abbreviations to display", 0},
-		{":ab blanks", "a\n", ":ab   \r", "a", "No abbreviations to display", 0},
+		{":ab x", "a\n", ":ab x\r", "a", "Usage: ab[brev] [word replace].", 0},
+		{":ab", "a\n", ":ab\r", "a", "No abbreviations to display.", 0},
+		{":ab blanks", "a\n", ":ab   \r", "a", "No abbreviations to display.", 0},
 	})
 	e, _, _ := newTestEngine(t, "a\n")
 	driveTerm(e, ":ab foo foobar\r:ab\r")
-	if e.scr.msg == "No abbreviations to display" {
+	if e.scr.msg == "No abbreviations to display." {
 		t.Errorf(":ab with an abbreviation defined says there are none")
 	}
 }
@@ -121,9 +121,9 @@ func TestAbbreviateMessages(t *testing.T) {
 func TestSubstCountOverflow(t *testing.T) {
 	three := "line 1\nline 2\nline 3\n"
 	runMsgCases(t, []msgCase{
-		{"overflow", three, ":s/l/L/ 99999999999999999999\r", "line 1\nline 2\nline 3", "Count overflow", 0},
-		{"ULONG_MAX+1", three, ":s/l/L/ 18446744073709551616\r", "line 1\nline 2\nline 3", "Count overflow", 0},
-		{"& overflow", three, ":s/l/L/\r:2& 99999999999999999999\r", "Line 1\nline 2\nline 3", "Count overflow", 0},
+		{"overflow", three, ":s/l/L/ 99999999999999999999\r", "line 1\nline 2\nline 3", "Count overflow.", 0},
+		{"ULONG_MAX+1", three, ":s/l/L/ 18446744073709551616\r", "line 1\nline 2\nline 3", "Count overflow.", 0},
+		{"& overflow", three, ":s/l/L/\r:2& 99999999999999999999\r", "Line 1\nline 2\nline 3", "Count overflow.", 0},
 		{"ULONG_MAX", three, ":s/l/L/ 18446744073709551615\r", "Line 1\nLine 2\nLine 3", "", 0},
 		{"past int64", three, ":2s/l/L/ 9223372036854775808\r", "line 1\nLine 2\nLine 3", "", 0},
 		{"2", three, ":s/l/L/ 2\r", "Line 1\nLine 2\nline 3", "", 0},
@@ -139,11 +139,11 @@ func TestWriteMessages(t *testing.T) {
 	dir := filepath.Dir(path)
 	t.Setenv("HOME", dir)
 	for _, c := range []struct{ cmd, msg string }{
-		{":w>> " + dir + "/new.txt\r", dir + "/new.txt: new file: 3 lines, 21 characters"},
-		{":w>> " + dir + "/new.txt\r", dir + "/new.txt: appended: 3 lines, 21 characters"},
-		{":w ~/tt.txt\r", dir + "/tt.txt: new file: 3 lines, 21 characters"},
-		{":2,3w " + dir + "/r.txt\r", dir + "/r.txt: new file: 2 lines, 14 characters"},
-		{":w\r", path + ": 3 lines, 21 characters"},
+		{":w>> " + dir + "/new.txt\r", dir + "/new.txt: new file: 3 lines, 21 characters."},
+		{":w>> " + dir + "/new.txt\r", dir + "/new.txt: appended: 3 lines, 21 characters."},
+		{":w ~/tt.txt\r", dir + "/tt.txt: new file: 3 lines, 21 characters."},
+		{":2,3w " + dir + "/r.txt\r", dir + "/r.txt: new file: 2 lines, 14 characters."},
+		{":w\r", path + ": 3 lines, 21 characters."},
 	} {
 		driveTerm(e, c.cmd)
 		if e.scr.msg != c.msg {
@@ -157,7 +157,7 @@ func TestWriteMessages(t *testing.T) {
 	}
 	e.Resize(24, 80)
 	driveTerm(e, ":w "+long+"/c.txt\r")
-	if want := ".../bbbbbbbbbbbbbbbbbbbb/c.txt: new file: 3 lines, 21 characters"; e.scr.msg != want {
+	if want := ".../bbbbbbbbbbbbbbbbbbbb/c.txt: new file: 3 lines, 21 characters."; e.scr.msg != want {
 		t.Errorf("long name: msg %q, want %q", e.scr.msg, want)
 	}
 }

@@ -31,7 +31,7 @@ func TestInterruptSetBeforeLaunchingInputIsHonored(t *testing.T) {
 		t.Fatalf("interrupt lost: substitute ran despite a ^C set before Enter (line1=%q, want aaa)", got)
 	}
 	if e.scr.msg != "Interrupted" {
-		t.Fatalf("msg = %q, want Interrupted", e.scr.msg)
+		t.Fatalf("msg = %q, want Interrupted (no period: the vi loop reports it after the command)", e.scr.msg)
 	}
 }
 

@@ -209,10 +209,12 @@ func TestExCdArgument(t *testing.T) {
 // D282: :args and :f print in a batch script, where ordinary informational
 // messages are silenced (nvi prints them through ex_printf and msgq_status).
 func TestExBatchArgsAndFile(t *testing.T) {
-	e, _, path := newTestEngine(t, "a\nb\n")
-	e.scr.argv, e.scr.argIdx = []string{path}, 0
+	// The name as given: a short one, as a long path starts a new line
+	// first (nvi ex_args counts the columns).
+	e, _, _ := newTestEngine(t, "a\nb\n")
+	e.scr.argv, e.scr.argIdx = []string{"f.txt"}, 0
 	e.EnterEx()
-	if out, msg := exBatch(e, "args"); out != "["+path+"]" || msg != "" {
+	if out, msg := exBatch(e, "args"); out != "[f.txt]" || msg != "" {
 		t.Errorf("args: %q %q", out, msg)
 	}
 	if out, msg := exBatch(e, "f"); !strings.HasSuffix(out, ": unmodified: line 2 of 2 [100%]") || msg != "" {

@@ -342,3 +342,34 @@ func captureRunAs(t *testing.T, progname string, args []string, setup func()) (i
 	code := runIO(progname, args, false, strings.NewReader(""), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
+
+// D192: messages start with argv[0]'s base name, as nvi's do (gs_init sets
+// gp->progname): "ex: No files to recover" through an ex link.
+func TestRun_prognamePrefix(t *testing.T) {
+	recdir := t.TempDir()
+	t.Setenv("EXINIT", "set recdir="+recdir)
+	t.Setenv("NEXINIT", "")
+	t.Setenv("HOME", t.TempDir())
+	for _, name := range []string{"ex", "vi", "foo"} {
+		code, stdout, _ := captureRunAs(t, name, []string{"-r"}, useStubFrontend)
+		if want := name + ": No files to recover\n"; code != 0 || stdout != want {
+			t.Errorf("%s -r: %d %q, want %q", name, code, stdout, want)
+		}
+	}
+	code, _, stderr := captureRunAs(t, "vi", []string{"-c", "a", "-c", "b"}, nil)
+	if want := "vi: only one -c command may be specified.\n"; code != 1 || stderr != want {
+		t.Errorf("vi -c a -c b: %d %q", code, stderr)
+	}
+}
+
+// D192: a getopt error names the program by argv[0] as given, as the C
+// library's getopt does ("./ex: illegal option -- Z").
+func TestRun_getoptName(t *testing.T) {
+	old := getoptName
+	t.Cleanup(func() { getoptName = old })
+	getoptName = "./ex"
+	code, _, stderr := captureRunAs(t, "ex", []string{"-Z"}, nil)
+	if want := "./ex: illegal option -- Z\n" + usageText; code != 1 || stderr != want {
+		t.Fatalf("./ex -Z: %d %q, want %q", code, stderr, want)
+	}
+}

@@ -245,7 +245,8 @@ func (a *msgArea) output(mtype MessageKind, text string) {
 // message is nvi's vs_msg for a vi message (M_INFO, M_ERR): a message that
 // does not fit on one line is split at blanks; one that fits after the
 // previous message joins it after "; ", otherwise it starts a new line (the
-// previous one gets its period).
+// previous one gets its period). A trailing period of the message itself is
+// dropped (see finish for where nvi writes one).
 func (a *msgArea) message(mtype MessageKind, line string) {
 	line = strings.TrimSuffix(line, "\n")
 	padding := 2
@@ -296,15 +297,63 @@ func (a *msgArea) message(mtype MessageKind, line string) {
 			t = e
 		}
 		n -= t - s
-		// nvi drops a final period here, to put it back when the line is
-		// finished (vs_ex_resolve); govi's messages carry no period (D192),
-		// so the text is kept as it is.
+		// A final period is dropped so that messages can be joined; the line
+		// gets one back only when a colon command ends with it unfinished
+		// (vs_ex_resolve) or a later message needs a new line.
+		if n == 0 && e-s > 1 && rs[e-1] == '.' {
+			e--
+		}
 		a.output(mtype, string(rs[s:e]))
 		if n != 0 {
 			a.output(MsgNone, "\n")
 		}
 		s = t
 	}
+}
+
+// show writes a queued message, or a line of output (MsgNone), which nvi
+// writes as it is (vs_msg M_NONE).
+func (a *msgArea) show(m queuedMsg) {
+	if m.kind == MsgNone {
+		a.output(MsgNone, m.text+"\n")
+		return
+	}
+	a.message(m.kind, m.text)
+}
+
+// finish is the start of nvi's vs_ex_resolve: a message line a colon
+// command left unfinished gets its period, and the next output starts a new
+// line.
+func (a *msgArea) finish() {
+	if a.lcontinue != 0 {
+		a.output(a.mtype, ".")
+	}
+	a.lcontinue = 0
+	a.mtype = MsgNone
+}
+
+// The trailing period of a message (D192). nvi's message texts mostly have
+// none; its vi screen adds one where a colon command's last message ends
+// (vi/vs_msg.c vs_ex_resolve) and where a message line is followed by one
+// that needs a new line (vs_msg), and drops one the text ends with when it
+// writes a message (vs_msg), so that messages can be joined with "; ". Ex
+// mode, batch scripts and the output printed before the screen starts
+// (-c, the startup files) show the text as it is (vs_msg SC_EX).
+
+// msgDropPeriod is a message as nvi's vs_msg writes it: without a final
+// period, unless the text is the period alone.
+func msgDropPeriod(m string) string {
+	if len(m) > 1 && strings.HasSuffix(m, ".") {
+		return m[:len(m)-1]
+	}
+	return m
+}
+
+// colonMsgText is a single message a colon command left, as it stays on the
+// status row: its period dropped by vs_msg and written back by
+// vs_ex_resolve.
+func colonMsgText(m string) string {
+	return msgDropPeriod(m) + "."
 }
 
 // scroll is nvi's vs_scroll: move the area up a row (deleting the screen row
@@ -425,16 +474,21 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	msgs := e.msgQueue
 	e.msgQueue = nil
 	status := ""
-	if s.msg != "" {
-		if s.msg == e.statusMsg {
-			status = s.msg
-		} else {
-			msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
-		}
+	switch {
+	case s.msg == "":
+	case s.msg == e.statusMsg:
+		status = s.msg
+	case s.msgKind == MsgNone && len(msgs) == 0:
+		// A line of output (printLine): no period.
+		out = append(append([]string(nil), out...), s.msg)
+	default:
+		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
 	}
 	e.statusMsg = ""
 	waitYes := e.exWaitYes
 	e.exWaitYes = false
+	exWrote := e.exWrote
+	e.exWrote = false
 	after := e.outAfterMsgs
 	e.outAfterMsgs = nil
 	if len(after) > 0 && len(msgs) == 0 {
@@ -443,12 +497,12 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 
 	// The common cases need no area: nothing, a single message that fits,
 	// or a single short line of output, which stays on the status row.
-	if s.marea == nil && !waitYes && status == "" && len(after) == 0 {
+	if s.marea == nil && !waitYes && !exWrote && status == "" && len(after) == 0 {
 		switch {
 		case len(out) == 0 && len(msgs) == 0:
 			return
-		case len(out) == 0 && len(msgs) == 1 && e.msgFits(msgs[0].text):
-			s.msg, s.msgKind = msgs[0].text, msgs[0].kind
+		case len(out) == 0 && len(msgs) == 1 && msgs[0].kind != MsgNone && e.msgFits(msgDropPeriod(msgs[0].text)):
+			s.msg, s.msgKind = colonMsgText(msgs[0].text), msgs[0].kind
 			return
 		case len(out) == 1 && len(msgs) == 0 && msgWidth(msgDisplayText(out[0])) <= e.msgCols(s):
 			s.msg, s.msgKind = msgDisplayText(out[0]), MsgInfo
@@ -462,14 +516,19 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 		a.output(MsgNone, l+"\n")
 	}
 	for _, m := range msgs {
-		a.message(m.kind, m.text)
+		if exWrote {
+			// Written on the ex screen: as it is (vs_msg SC_SCR_EXWROTE).
+			a.output(m.kind, m.text+"\n")
+			continue
+		}
+		a.show(m)
 	}
 	for _, l := range after {
 		a.output(MsgNone, l+"\n")
 	}
 	// vs_ex_resolve: the partial line is finished; with fewer than two lines
 	// and no wait asked for, nothing waits.
-	a.lcontinue = 0
+	a.finish()
 	if !waitYes && a.totalcount < 2 {
 		if status != "" {
 			// The new file's status line (nvi vs_resolve, SC_STATUS).
@@ -513,6 +572,12 @@ func (e *Engine) viResolve() {
 		s.msg = e.truncStatus(s.msg)
 		return
 	}
+	// A vi command's message is written without a final period (vs_msg);
+	// the one a colon command left already has the period vs_ex_resolve
+	// gives it.
+	if s.msg != e.colonMsg && s.msgKind != MsgNone {
+		s.msg = msgDropPeriod(s.msg)
+	}
 	if e.msgFits(s.msg) {
 		return
 	}
@@ -544,7 +609,7 @@ func (e *Engine) viResolveQueue() {
 	e.statusMsg = ""
 	a := e.msgAreaFor(s)
 	for _, m := range msgs {
-		a.message(m.kind, m.text)
+		a.show(m)
 	}
 	if status != "" {
 		a.message(MsgInfo, e.truncStatus(status))

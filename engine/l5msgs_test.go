@@ -117,7 +117,7 @@ func TestTagMissingTagsFile(t *testing.T) {
 	mustEx(t, e, "set tags=nosuch")
 	e.Resize(24, 80)
 	drive(e, ":ta zzz\r")
-	if want := "zzz: tag not found; Error: nosuch: No such file or directory"; e.scr.msg != want {
+	if want := "zzz: tag not found; Error: nosuch: No such file or directory."; e.scr.msg != want {
 		t.Fatalf(":ta zzz in vi: %q, want %q", e.scr.msg, want)
 	}
 }
@@ -138,7 +138,7 @@ func TestTagAddressErrorThenStatus(t *testing.T) {
 	}
 	drive(e, ":e main.txt\r:ta nof\r")
 	lines, div, prompt := page(e)
-	if !div || len(lines) != 2 || lines[0] != "nof: the tag's line number is past the end of the file" ||
+	if !div || len(lines) != 2 || lines[0] != "nof: the tag's line number is past the end of the file." ||
 		lines[1] != "t.c: 1 lines, 8 characters" || prompt != promptContinue {
 		t.Fatalf(":ta nof: divider %v lines %q prompt %q", div, lines, prompt)
 	}
@@ -229,11 +229,11 @@ func TestPendingCommandsDiscarded(t *testing.T) {
 	e.Resize(24, 80)
 	b := fe.bells
 	drive(e, ":zzz|1p\r")
-	if e.scr.msg != "The zzz command is unknown" || fe.bells != b+1 {
+	if e.scr.msg != "The zzz command is unknown." || fe.bells != b+1 {
 		t.Errorf("vi :zzz|1p: %q, %d bells", e.scr.msg, fe.bells-b)
 	}
 	drive(e, ":set verbose\r:zzz|1p\r")
-	if want := "The zzz command is unknown; " + pendingDiscardedMsg; e.scr.msg != want {
+	if want := "The zzz command is unknown; " + pendingDiscardedMsg + "."; e.scr.msg != want {
 		t.Errorf("verbose :zzz|1p: %q, want %q", e.scr.msg, want)
 	}
 }
@@ -294,11 +294,11 @@ func TestRecoverResizeVersionMessages(t *testing.T) {
 		t.Errorf(":resize +99: %q, %d bells", e.scr.msg, fe.bells-b)
 	}
 	drive(e, ":set verbose\r:resize +99\r")
-	if e.scr.msg != "The screen cannot grow" {
+	if e.scr.msg != "The screen cannot grow." {
 		t.Errorf("verbose :resize +99: %q", e.scr.msg)
 	}
 	drive(e, ":resize -99\r")
-	if e.scr.msg != "The screen can only shrink to 1 rows" {
+	if e.scr.msg != "The screen can only shrink to 1 rows." {
 		t.Errorf("verbose :resize -99: %q", e.scr.msg)
 	}
 	if v := VersionString(); !strings.HasPrefix(v, "Version govi-") ||

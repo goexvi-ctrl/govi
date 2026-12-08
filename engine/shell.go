@@ -245,7 +245,9 @@ func (e *Engine) bangEcho(s string) {
 		e.exEcho(s)
 		return
 	}
-	e.scr.msg, e.scr.msgKind = s, MsgInfo
+	// Not a message: nvi redisplays the expanded command on the colon line
+	// (vs_update), so it gets no period (D192, D205).
+	e.scr.msg, e.scr.msgKind = s, MsgNone
 }
 
 // bangError reports a utility failure the way nvi's proc_wait does: as a

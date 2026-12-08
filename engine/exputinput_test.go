@@ -47,21 +47,21 @@ func TestExPutBangIsBuffer(t *testing.T) {
 	if got := bufText(e); got != "a\nb" {
 		t.Errorf(":pu! put %q", got)
 	}
-	if e.scr.msg != "Buffer ! is empty" {
+	if e.scr.msg != "Buffer ! is empty." {
 		t.Errorf(":pu! message %q", e.scr.msg)
 	}
 	e, _, _ = newTestEngine(t, "a\nb\n")
 	drive(e, ":pu\r")
-	if e.scr.msg != "The default buffer is empty" {
+	if e.scr.msg != "The default buffer is empty." {
 		t.Errorf(":pu message %q", e.scr.msg)
 	}
 	drive(e, ":pu x\r")
-	if e.scr.msg != "Buffer x is empty" {
+	if e.scr.msg != "Buffer x is empty." {
 		t.Errorf(":pu x message %q", e.scr.msg)
 	}
 	// '"' is a buffer name in ex, not the default buffer.
 	drive(e, "yy:pu \"\r")
-	if got := bufText(e); got != "a\nb" || e.scr.msg != "Buffer \" is empty" {
+	if got := bufText(e); got != "a\nb" || e.scr.msg != "Buffer \" is empty." {
 		t.Errorf(":pu \" put %q, message %q", got, e.scr.msg)
 	}
 }
@@ -79,13 +79,13 @@ func TestExAtBufferArgument(t *testing.T) {
 		{":3@a", "s/o/0/\nfoo\nfoo\nfoo\n", ":1ya a\r:3@a\r", "s/o/0/\nfoo\nf0o\nfoo", 0, 0},
 	})
 	msgs := []struct{ keys, want string }{
-		{"\"ayy:@a x\r", "Usage: @ [buffer]"},
-		{"\"1yy:@1\r", "Usage: @ [buffer]"},
-		{"\"ayy:*a x\r", "Usage: * [buffer]"},
-		{"yy:@\"\r", "Buffer \" is empty"},
-		{"\"ayy:@!\r", "Buffer ! is empty"},
-		{":@$\r", "Buffer $ is empty"},
-		{":@b\r:@@\r", "Buffer b is empty"}, // nvi records b before it looks
+		{"\"ayy:@a x\r", "Usage: @ [buffer]."},
+		{"\"1yy:@1\r", "Usage: @ [buffer]."},
+		{"\"ayy:*a x\r", "Usage: * [buffer]."},
+		{"yy:@\"\r", "Buffer \" is empty."},
+		{"\"ayy:@!\r", "Buffer ! is empty."},
+		{":@$\r", "Buffer $ is empty."},
+		{":@b\r:@@\r", "Buffer b is empty."}, // nvi records b before it looks
 	}
 	for _, m := range msgs {
 		e, _, _ := newTestEngine(t, f)

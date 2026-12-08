@@ -135,10 +135,10 @@ func (e *Engine) exFile(c *exCmd) error {
 	return nil
 }
 
-// exStatusLine shows a line that nvi prints even in a -s batch script, which
-// silences ordinary informational messages: :args output goes through
-// ex_printf, and :f's file status through msgq_status, which calls the screen's
-// message routine directly (common/msg.c). In vi it is the message line.
+// exStatusLine shows :f's file status, which nvi prints even in a -s batch
+// script, where ordinary informational messages are silenced: msgq_status
+// calls the screen's message routine directly (common/msg.c). In vi it is a
+// message of the colon command, so it ends with a period (D192).
 func (e *Engine) exStatusLine(s string) {
 	if e.scr.mode == ModeExText {
 		e.printLine(s)
@@ -399,14 +399,40 @@ func (e *Engine) exArgs(c *exCmd) error {
 		e.scr.msg, e.scr.msgKind = "No file list to display", MsgError
 		return nil
 	}
-	parts := make([]string, len(e.scr.argv))
+	// nvi ex_args writes the names with ex_printf, starting a new line by
+	// its own count of the columns (ported as it is, including how the
+	// separator is counted). It is output, not a message: no period in vi
+	// (D192).
+	cols := e.exCols()
+	var lines []string
+	var b strings.Builder
+	col, sep := 0, 0
 	for i, a := range e.scr.argv {
-		name := a // as given, directories and all (nvi ex_args)
-		if i == e.scr.argIdx {
-			name = "[" + name + "]"
+		cur := i == e.scr.argIdx
+		n := len(a) + sep
+		if cur {
+			n += 2
 		}
-		parts[i] = name
+		col += n
+		if col >= cols-1 {
+			col, sep = n, 0
+			lines = append(lines, b.String())
+			b.Reset()
+		} else if i != 0 {
+			sep = 1
+			b.WriteByte(' ')
+		}
+		if cur {
+			b.WriteString("[" + a + "]") // as given, directories and all
+		} else {
+			b.WriteString(a)
+		}
 	}
-	e.exStatusLine(strings.Join(parts, " "))
+	lines = append(lines, b.String())
+	if len(lines) == 1 {
+		e.printLine(lines[0])
+	} else {
+		e.showOutput(lines)
+	}
 	return nil
 }

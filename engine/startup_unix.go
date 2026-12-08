@@ -159,6 +159,11 @@ func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool) (exr
 		return exrcNoPerm, nil, err
 	}
 	if v != exrcOK {
+		if v == exrcNoPerm && info != nil {
+			// nvi exrc_isok reports a refused file with msgq, so it is
+			// shown with the startup output before the first screen.
+			e.startupOut = append(e.startupOut, exrcDenial(path, info, rootOwn, rootID))
+		}
 		return v, info, nil
 	}
 	data, err := os.ReadFile(path)
@@ -182,18 +187,17 @@ func exrcAllowed(path string, rootOwn, rootID bool) (exrcVerdict, os.FileInfo, e
 		}
 		return exrcNoPerm, nil, err
 	}
+	if exrcOwnerOK(info, rootOwn, rootID) && info.Mode().Perm()&0022 == 0 {
+		return exrcOK, info, nil
+	}
+	return exrcNoPerm, info, nil
+}
+
+// exrcOwnerOK is nvi exrc_isok's ownership test.
+func exrcOwnerOK(info os.FileInfo, rootOwn, rootID bool) bool {
 	euid := os.Geteuid()
 	uid := fileUID(info)
-	allowed := (rootOwn && uid == 0) || (rootID && euid == 0) || int(uid) == euid
-	if !allowed {
-		exrcDeny(path, rootOwn)
-		return exrcNoPerm, info, nil
-	}
-	if info.Mode().Perm()&0022 != 0 {
-		fmt.Fprintf(os.Stderr, "govi: %s: not sourced: writeable by a user other than the owner\n", path)
-		return exrcNoPerm, info, nil
-	}
-	return exrcOK, info, nil
+	return (rootOwn && uid == 0) || (rootID && euid == 0) || int(uid) == euid
 }
 
 func fileUID(info os.FileInfo) uint32 {
@@ -204,10 +208,17 @@ func fileUID(info os.FileInfo) uint32 {
 	return st.Uid
 }
 
-func exrcDeny(path string, rootOwn bool) {
-	if rootOwn {
-		fmt.Fprintf(os.Stderr, "govi: %s: not sourced: not owned by you or root\n", path)
-	} else {
-		fmt.Fprintf(os.Stderr, "govi: %s: not sourced: not owned by you\n", path)
+// exrcDenial is nvi exrc_isok's message for a startup file it will not
+// read. The path is the one opened: nvi names a local file by the current
+// directory and its name, which is the path govi opens it by. Like any
+// message it has no program-name prefix.
+func exrcDenial(path string, info os.FileInfo, rootOwn, rootID bool) string {
+	switch {
+	case exrcOwnerOK(info, rootOwn, rootID):
+		return fmt.Sprintf("%s: not sourced: writeable by a user other than the owner", path)
+	case rootOwn:
+		return fmt.Sprintf("%s: not sourced: not owned by you or root", path)
+	default:
+		return fmt.Sprintf("%s: not sourced: not owned by you", path)
 	}
 }
