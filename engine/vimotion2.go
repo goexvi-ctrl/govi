@@ -234,7 +234,7 @@ func (e *Engine) underscoreMotion(count int) (motion, bool) {
 		return motion{}, false
 	}
 	lno = clampLine(s, lno)
-	return motion{to: Pos{Line: lno, Col: s.firstNonBlank(lno)}, linewise: true}, true
+	return motion{to: Pos{Line: lno, Col: s.nviNonblank(lno)}, linewise: true}, true
 }
 
 func isCsBlank(r rune) bool { return r == ' ' || r == '\t' }

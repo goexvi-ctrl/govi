@@ -190,7 +190,12 @@ func (e *Engine) exExecute(line string) error {
 			if e.scr.mode == ModeExText && e.sourcing == 0 && !e.noPrintDefault {
 				return e.exPrintLines(c.addr1, c.addr2)
 			}
-			e.gotoLine(c.addr2)
+			// The cursor moves only when the line changes, then to the
+			// first nonblank (nvi ex/ex.c "IF THE LINE CHANGES"); :. and
+			// :N to the current line keep the column.
+			if lno := clampLine(e.scr, c.addr2); lno != e.scr.cursor.Line {
+				e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
+			}
 			return nil
 		}
 		return nil

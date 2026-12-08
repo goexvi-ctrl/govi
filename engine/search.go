@@ -368,7 +368,7 @@ func (e *Engine) searchLine(line string, dir searchDir) (Pos, bool, error) {
 				n = -n
 			}
 			cur = Pos{Line: clampLine(s, pos.Line+n), Col: 0}
-			cur.Col = s.firstNonBlank(cur.Line)
+			cur.Col = s.nviNonblank(cur.Line)
 			linewise = true
 		}
 		// A ; chain re-searches from the current match; the char after ; may

@@ -176,15 +176,16 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 // completes, and clears transient state.
 func (m *vimode) finishCommand(e *Engine) {
 	// Maintain the desired display column for vertical motions: j/k/^F/...
-	// preserve it; every other command resets it to the cursor's column (or to
-	// end-of-line after $).
-	if m.preserveCol {
+	// preserve it; $ only sets the end-of-line flag and keeps the old column
+	// (nvi VM_RCM_SETLAST does not update sp->rcm), which ^E and ^Y still use;
+	// every other command resets it to the cursor's column.
+	if m.preserveCol || m.setEOL {
 		if m.setEOL {
 			e.scr.desiredEOL = true
 		}
 	} else {
 		e.scr.desiredCol = e.scr.displayCursorColOf(e.scr.cursor.Line, e.scr.cursor.Col)
-		e.scr.desiredEOL = m.setEOL
+		e.scr.desiredEOL = false
 	}
 	m.preserveCol = false
 	m.setEOL = false
@@ -691,8 +692,10 @@ func (m *vimode) scrollDown(e *Engine, n int) {
 	}
 	s.top = newTop
 	if s.cursor.Line < newTop {
+		// nvi vs_sm_up (CNTRL_E): the pushed cursor goes to the desired
+		// column, ignoring the end-of-line flag a $ set.
 		s.cursor.Line = newTop
-		s.cursor.Col = s.maintainedCol(newTop)
+		s.cursor.Col = s.colAtDisplay(newTop, s.desiredCol)
 	}
 	m.preserveCol = true
 }
@@ -711,7 +714,7 @@ func (m *vimode) scrollUp(e *Engine, n int) {
 	s.top = newTop
 	if bl := s.bottomLine(newTop); s.cursor.Line > bl {
 		s.cursor.Line = bl
-		s.cursor.Col = s.maintainedCol(bl)
+		s.cursor.Col = s.colAtDisplay(bl, s.desiredCol) // as for ^E (vs_sm_down)
 	}
 	m.preserveCol = true
 }
@@ -848,7 +851,11 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			return
 		}
 		prev := e.scr.cursor
-		e.screenPosition(m, c, m.zLine, m.zLine != 0, m.zCount2, m.zCount2Set)
+		if e.screenPosition(m, c, m.zLine, m.zLine != 0, m.zCount2, m.zCount2Set) {
+			// z is VM_RCM_SETFNB (nvi vi/v_cmd.c): the cursor goes to the
+			// first nonblank of its line, whatever the column was.
+			e.scr.cursor.Col = e.scr.nviNonblank(e.scr.cursor.Line)
+		}
 		// z is V_ABS_L: set the previous context if the line changed.
 		e.setPrevContext(prev, e.scr.cursor, absLine)
 		m.zLine = 0
@@ -929,7 +936,7 @@ func validBufferName(name rune) bool {
 // screenPosition implements [line]z[window]<type> (nvi v_z.c / vs_sm_fill).
 // haveLine selects count1; haveWin with win>0 sets a small scroll map (vs_crel)
 // and always places the line at the top — z3., z3-, and z3<enter> are equivalent.
-func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, win int, haveWin bool) {
+func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, win int, haveWin bool) bool {
 	s := e.scr
 	target := s.cursor.Line
 	if haveLine {
@@ -957,7 +964,7 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 		if s.top < 1 {
 			s.top = 1
 		}
-		return
+		return true
 	}
 	// z without a window size resets the map to the window-option default
 	// (nvi t_minrows), not necessarily the full screen.
@@ -972,7 +979,7 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 		// window-2), cursor to the new top line.
 		if !haveLine {
 			m.pageDown(e, s.effectiveMapRows(), true)
-			return
+			return true
 		}
 		s.top = target
 	case '^':
@@ -982,7 +989,7 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 		// the line form is not replicated).
 		if !haveLine {
 			m.pageUp(e, s.effectiveMapRows(), true)
-			return
+			return true
 		}
 		s.top = s.topForBottom(target)
 	case '.':
@@ -991,11 +998,12 @@ func (e *Engine) screenPosition(m *vimode, typ rune, line int64, haveLine bool, 
 		s.top = s.topForBottom(target)
 	default:
 		e.fe.Bell()
-		return
+		return false
 	}
 	if s.top < 1 {
 		s.top = 1
 	}
+	return true
 }
 
 // editKey handles single-key edit and miscellaneous commands.

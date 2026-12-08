@@ -706,6 +706,10 @@ func (e *Engine) synthOperator(m *vimode, op, motionKey rune) {
 	total := effCount(m.count)
 	m.count, m.haveCount = 0, false
 	mot, ok := e.computeMotion(motionKey, total, true, 0)
+	// D and C are d$ and c$ (nvi vi/vi.c v_alias): the $ is the operator's
+	// motion, so it does not make the sticky column end-of-line (v_motion
+	// drops the motion's VM_RCM flags for the operator's VM_RCM_SET).
+	m.setEOL = false
 	if !ok {
 		e.fe.Bell()
 		return

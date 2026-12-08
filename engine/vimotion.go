@@ -142,13 +142,8 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	case '0':
 		return motion{to: Pos{Line: cur.Line, Col: 0}}, true
 	case '^':
-		col := s.firstNonBlank(cur.Line)
-		// On a line with no non-blank, nvi's ^ stops on the last blank rather than
-		// column 0 (firstNonBlank returns 0 for an all-blank line).
-		if line := s.lineView(cur.Line); len(line) > 0 && col == 0 && (line[0] == ' ' || line[0] == '\t') {
-			col = len(line) - 1
-		}
-		return motion{to: Pos{Line: cur.Line, Col: col}}, true
+		// On a line with no nonblank, nvi's ^ stops on the last blank.
+		return motion{to: Pos{Line: cur.Line, Col: s.nviNonblank(cur.Line)}}, true
 	case '|':
 		col := count - 1
 		if col < 0 {
@@ -188,20 +183,23 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			return motion{}, false
 		}
 		return e.verticalMotion(target), true
+	// + - G _ ' (and <Enter>, which is +) land on nvi's nonblank() of the
+	// target line (vi/vi.c VM_RCM_SETFNB): the last blank of a line that
+	// is all blanks, not column 0.
 	case '+':
 		line := cur.Line + int64(count)
 		if line > s.lineCount() {
 			e.downErr(cur.Line)
 			return motion{}, false
 		}
-		return motion{to: Pos{Line: line, Col: s.firstNonBlank(line)}, linewise: true}, true
+		return motion{to: Pos{Line: line, Col: s.nviNonblank(line)}, linewise: true}, true
 	case '-':
 		line := cur.Line - int64(count)
 		if line < 1 {
 			e.upErr(cur.Line)
 			return motion{}, false
 		}
-		return motion{to: Pos{Line: line, Col: s.firstNonBlank(line)}, linewise: true}, true
+		return motion{to: Pos{Line: line, Col: s.nviNonblank(line)}, linewise: true}, true
 	case 'G':
 		line := s.lineCount()
 		if explicit {
@@ -213,7 +211,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 				return motion{}, false
 			}
 		}
-		return motion{to: Pos{Line: line, Col: s.firstNonBlank(clampLine(s, line))}, linewise: true}, true
+		return motion{to: Pos{Line: line, Col: s.nviNonblank(clampLine(s, line))}, linewise: true}, true
 	// H, M, and L target SCREEN rows (nvi vs_sm_position): a wrapped line
 	// counts one row per sub-row, so they can land on a continuation row of a
 	// long line, at the next nonblank from that row's first character. They
@@ -297,7 +295,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		return motion{}, false
 	case markLineMotion:
 		if mk, ok := s.marks.Get(charArg); ok {
-			return motion{to: Pos{Line: mk.Line, Col: s.firstNonBlank(clampLine(s, mk.Line))}, linewise: true}, true
+			return motion{to: Pos{Line: mk.Line, Col: s.nviNonblank(clampLine(s, mk.Line))}, linewise: true}, true
 		}
 		return motion{}, false
 	}

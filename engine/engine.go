@@ -258,6 +258,7 @@ func (e *Engine) Open(path string) error {
 	e.releaseLock()              // drop any lock held on the previous file
 	e.replaceBuffer(store, name) // closes the previous per-screen file handle
 	e.scr.file = fh
+	e.scr.homeCursor()
 	setOpenReadonly(e.scr, resolved, true)
 	if len(e.scr.argv) > 1 {
 		e.scr.showFileCount = true
@@ -283,6 +284,26 @@ func (e *Engine) Open(path string) error {
 		e.scr.msgKind = MsgInfo
 	}
 	return nil
+}
+
+// homeCursor puts the cursor of a freshly loaded file on line 1 at nvi's
+// nonblank() (common/exf.c file_cinit): the first nonblank, or the last blank
+// of an all-blank line. That column is also the desired column for j and k
+// ("The initial column is also the most attractive column"). A line whose
+// indent holds a tab keeps column 0 for now: that case of D171 is marked
+// KEEP - ASK FIRST in NVI_OPERATIONS_DIVERGENCES.md.
+func (s *screen) homeCursor() {
+	col := s.nviNonblank(1)
+	line := s.lineView(1)
+	for _, c := range line[:min(col+1, len(line))] {
+		if c == '\t' {
+			col = 0
+			break
+		}
+	}
+	s.cursor = Pos{Line: 1, Col: col}
+	s.desiredCol = s.displayCursorColOf(1, col)
+	s.desiredEOL = false
 }
 
 // setOpenReadonly applies nvi's file_init readonly rule (common/exf.c:396-402)
