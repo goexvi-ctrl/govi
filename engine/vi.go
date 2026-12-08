@@ -89,6 +89,10 @@ type vimode struct {
 	// rQuote is set when r's character began with ^V: the next key is the
 	// character, taken literally (nvi v_replace.c quote).
 	rQuote bool
+	// charQuote is set when the character of f F t T m ` ' [ ] Z z # began
+	// with ^V (nvi vi/vi.c v_key EC_QUOTED): an interrupt key is then a
+	// character.
+	charQuote bool
 
 	// insBreaks records each line break made during this insert (<CR>, or a
 	// wrapmargin break), newest last: nvi's queue of TEXT lines, which lets
@@ -1029,16 +1033,34 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		}
 		return
 	}
-	c := ev.Rune
-	if ev.Key == KeyEnter {
-		c = '\r'
+	// The character is read as nvi's v_cmd reads every key of a command
+	// (vi/vi.c KEY and v_key): taken as typed, a control character too, so
+	// f^A looks for a ^A, not an "a". ^V is skipped and quotes the next key,
+	// which only keeps an interrupt key from interrupting: a second ^V
+	// quotes again and <escape> still cancels.
+	quoted := m.charQuote
+	m.charQuote = false
+	if r, ok := literalRune(ev); ok && r == 0x16 && ev.Key == KeyNone {
+		m.charQuote = true
+		m.pending = key
+		return
 	}
-	if isLinefeedEvent(ev) {
-		// A raw <newline> (^J) is the character \n: r splits the line like
-		// <Enter> (replaceChar handles both), f/t search for it in vain.
-		c = '\n'
+	if !quoted && colonInterrupt(ev) {
+		// An interrupt ends the command (v_key E_INTERRUPT; vi.c "236|
+		// Interrupted").
+		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+		m.zLine = 0
+		m.zCount2, m.zCount2Set = 0, false
+		m.count, m.haveCount = 0, false
+		m.reg = 0
+		m.op, m.opCount, m.opReg = 0, 0, 0
+		return
 	}
-	if ev.Key == KeyEscape {
+	// A raw <newline> (^J) is the character \n and <Enter> is \r: f/t
+	// search for them in vain. ^@ is the character NUL: f^@ finds one in
+	// the line, m^@ sets a mark of that name.
+	c, ok := literalRune(ev)
+	if ev.Key == KeyEscape || ev.Rune == 0x1b {
 		// <escape> for the character cancels the whole command, count,
 		// buffer and operator with it (nvi vi/vi.c v_cmd KEY -> esc; and
 		// vi/v_replace.c, where r<escape> just returns), so the count does
@@ -1050,8 +1072,8 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		return // cancel
 	}
-	if c == 0 {
-		return
+	if !ok {
+		return // a key with no character (an arrow, a function key)
 	}
 	switch key {
 	case 'f', 'F', 't', 'T':
@@ -1084,21 +1106,18 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			// case).
 			e.scr.msg, e.scr.msgKind = "Usage: ZZ", MsgError
 		}
-	case '[':
-		if c == '[' {
+	case '[', ']':
+		// Only [[ and ]] are commands; any other second key fails with
+		// the usage, an M_ERR message and no bell (nvi vi/vi.c v_cmd,
+		// the '[' ']' 'Z' special case: v_emsg VIM_USAGE). After an
+		// operator the usage is the operator's.
+		switch {
+		case c == '[' && key == '[':
 			m.doMotion(e, sectionBackMotion, 0)
-		} else if m.op != 0 {
-			m.rejectCount(e, "") // nvi: the operator's usage
-		} else {
-			e.fe.Bell()
-		}
-	case ']':
-		if c == ']' {
+		case c == ']' && key == ']':
 			m.doMotion(e, sectionFwdMotion, 0)
-		} else if m.op != 0 {
-			m.rejectCount(e, "")
-		} else {
-			e.fe.Bell()
+		default:
+			m.rejectCount(e, string(key)+string(key))
 		}
 	case 'z':
 		if c >= '0' && c <= '9' {
@@ -1481,7 +1500,10 @@ func (m *vimode) restoreLine(e *Engine) {
 	// change: "xxU." deletes one character.
 	line := s.cursor.Line
 	if !s.log.CanUndo() {
-		e.fe.Bell() // nvi log_setline: nothing logged
+		// nvi log_setline: with nothing logged it fails with no message,
+		// so no bell either; a failed command still discards the rest of
+		// a map.
+		m.cmdErr = true
 		return
 	}
 	n, img, found, pure := s.log.LineUndo(line)

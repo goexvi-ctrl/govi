@@ -295,6 +295,20 @@ func (l *Log) Set(lno int64, line []rune) {
 	l.note(LineChanged, lno)
 }
 
+// Touch records line lno as set to what it already holds: a change that
+// changes nothing, but is a change set of its own for undo, redo and U.
+// nvi's text input writes its line back when it ends whether or not
+// anything was typed (vi/v_txt.c txt_resolve, db_set), so after "A<Esc>"
+// u undoes that and rings no bell (D316). The store is not written. It
+// does nothing outside a Begin/End bracket.
+func (l *Log) Touch(lno int64) {
+	if l.open == 0 {
+		return
+	}
+	cur := l.beforeImage(lno)
+	l.record(rec{kind: recSet, lno: lno, before: cur, after: cur})
+}
+
 // SetKnown is Set for callers that already hold the current content of lno
 // (e.g. the substitute loop, which just read the line to compute the
 // replacement). before must equal the line being replaced. The record takes

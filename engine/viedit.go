@@ -686,6 +686,11 @@ func (e *Engine) toggleCase(m *vimode) {
 	s := e.scr
 	cnt := effCount(m.count)
 	m.count, m.haveCount = 0, false
+	if s.store.Lines() == 0 {
+		// nvi v_ulcase cannot get line 1: VIM_EMPTY, an M_BERR message.
+		e.viBerr("The file is empty")
+		return
+	}
 	if len(s.lineRunes(s.cursor.Line)) == 0 {
 		return
 	}
@@ -748,8 +753,12 @@ func (e *Engine) openLine(m *vimode, below bool) {
 	if s.store.Lines() > 0 {
 		e.logCorrect(Pos{Line: s.cursor.Line}) // nvi io, at column 0
 	}
+	// In an empty file nvi's io adds no line before the text input (only
+	// txt_resolve makes line 1), so showmode's "*" is the file's state
+	// before the o or O; elsewhere the new line is already a change.
+	empty, dirty := s.store.Lines() == 0, s.dirty()
 	e.beginChange()
-	if s.store.Lines() == 0 {
+	if empty {
 		s.log.Insert(1, cloneR(indent))
 		s.cursor = Pos{Line: 1, Col: len(indent)}
 	} else if below {
@@ -760,6 +769,9 @@ func (e *Engine) openLine(m *vimode, below bool) {
 		s.cursor = Pos{Line: s.cursor.Line, Col: len(indent)}
 	}
 	m.startInsert(e, s.cursor, false, map[bool]rune{true: 'o', false: 'O'}[below])
+	if empty {
+		s.insDirty = dirty
+	}
 	// The copied whitespace is autoindent: ^D may erase it (nvi tp->ai), and
 	// so may the erase keys (nvi tp->offset is 0).
 	m.aiCount = len(indent)

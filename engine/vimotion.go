@@ -436,6 +436,16 @@ func (e *Engine) motionBerr(msg string) {
 	}
 }
 
+// viBerr fails a vi command with an nvi M_BERR message: the bell, or with
+// the verbose option the message and no bell (common/msg.c msgq).
+func (e *Engine) viBerr(msg string) {
+	if e.scr.opts.Bool("verbose") {
+		e.scr.msg, e.scr.msgKind = msg, MsgError
+		return
+	}
+	e.fe.Bell()
+}
+
 func (e *Engine) upErr(from int64) {
 	if !e.scr.opts.Bool("verbose") {
 		return
