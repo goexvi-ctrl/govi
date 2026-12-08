@@ -93,8 +93,8 @@ Entries refer to these names.
 Crashes, hangs, data loss, and unsafe writes. Each item links to its full entry.
 
 All of these were fixed on 2026-12-07; the entries' "Fixed" bullets say what still
-differs. Two are partial: D126 (the hang is fixed; the final message differs because
-of [D100](#D100)) and D065 (H and L are unchanged, as decided).
+differs. D065 is partial (H and L are unchanged, as decided). D126's final message,
+which differed because of [D100](#D100), matches since the D100 fix the same day.
 
 - [D248](#D248): a `:g` body with its own address **acts on the wrong line**:
   `:g/x/1d` on line 2 ran `21d`, deleting line 21 of a 30-line file. Fixed.
@@ -143,7 +143,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 257 (D001-D257).
+- Entries in the catalog: 260 (D001-D260). D258-D260 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -182,12 +182,12 @@ Notes on the reading:
 
 ### Level 1 -- data loss, wrong file contents, unsafe writes, crashes and hangs
 
-1. [D252](#D252) -- New files are created with mode 0600 -- nvi gives 0666 less umask; every file govi creates (`vi newfile`, `:w other`) gets the wrong permissions, silently, daily; small fix (mode of the temp file), the atomic save stays
-2. [D174](#D174) + [D172](#D172) + [D116](#D116) -- Ex mode, -c / +cmd and `:e +cmd` start on line 1 (nvi: the last line) -- an `ex -s` script or a -c command with a default or relative address edits the wrong line and writes it (a bare `a` appends after line 1, not at the end; `-c 's/x/y/'` changes line 1); silent wrong file contents, hit only by scripts and -c users. The same entries hold display leftovers (-c output and "Press Enter", `:e +2` and startup `+` placement, `:vs +N`), which are level 5
-3. [D100](#D100) + [D126](#D126) -- Empty-buffer model: one empty line (nvi: 0 lines) -- `:%!cmd` with no output then `:w` writes "\n" instead of a 0-byte file; `:.=` prints 1; batch `:p` / `:d` / `:a` on an empty file do not fail. D126 is the [FIXED (hang)] leftover (final message of a self-sourcing file) and the first bullet of D256 has the same cause; rare
-4. [D122](#D122) -- `:q` after `:bg` exits the editor -- nvi brings the background screen back; govi quits with it hidden, so a modified file held only by a background screen can be lost (the same-file case is guarded since the D121 fix; another file in the background is untested); `^^` after `:bg` also fails; rare
-5. [D113](#D113) -- `:wn>> file` appends, then switches files anyway -- nvi stays because the buffer is still modified; govi leaves it and the unsaved edits to the first file go; very rare (may be fixed: :wn was reworked today for D108/D109; D113 itself is not named, so low confidence)
-6. [D145](#D145) -- `secure` can be turned off -- `:set nosecure` undoes -S / `set secure`, so the restriction can be bypassed; a safety property rather than data loss, rare, one-line fix
+1. [FIXED] [D252](#D252) -- New files are created with mode 0600 -- nvi gives 0666 less umask; every file govi creates (`vi newfile`, `:w other`) gets the wrong permissions, silently, daily; small fix (mode of the temp file), the atomic save stays
+2. [FIXED] [D174](#D174) + [D172](#D172) + [D116](#D116) -- Ex mode, -c / +cmd and `:e +cmd` start on line 1 (nvi: the last line) -- an `ex -s` script or a -c command with a default or relative address edits the wrong line and writes it (a bare `a` appends after line 1, not at the end; `-c 's/x/y/'` changes line 1); silent wrong file contents, hit only by scripts and -c users. The same entries hold display leftovers (-c output and "Press Enter", `:e +2` and startup `+` placement, `:vs +N`), which are level 5
+3. [FIXED] [D100](#D100) + [D126](#D126) -- Empty-buffer model: one empty line (nvi: 0 lines) -- `:%!cmd` with no output then `:w` writes "\n" instead of a 0-byte file; `:.=` prints 1; batch `:p` / `:d` / `:a` on an empty file do not fail. D126 is the [FIXED (hang)] leftover (final message of a self-sourcing file) and the first bullet of D256 has the same cause; rare
+4. [FIXED] [D122](#D122) -- `:q` after `:bg` exits the editor -- nvi brings the background screen back; govi quits with it hidden, so a modified file held only by a background screen can be lost (the same-file case is guarded since the D121 fix; another file in the background is untested); `^^` after `:bg` also fails; rare
+5. [FIXED] [D113](#D113) -- `:wn>> file` appends, then switches files anyway -- nvi stays because the buffer is still modified; govi leaves it and the unsaved edits to the first file go; very rare (may be fixed: :wn was reworked today for D108/D109; D113 itself is not named, so low confidence)
+6. [FIXED] [D145](#D145) -- `secure` can be turned off -- `:set nosecure` undoes -S / `set secure`, so the restriction can be bypassed; a safety property rather than data loss, rare, one-line fix
 
 ### Level 2 -- common commands with a different buffer result
 
@@ -394,11 +394,20 @@ Notes on the reading:
 198. [D112](#D112) -- `:wq !cat` (one word) message and the `:w !cmd` prompt -- leftover of the [FIXED] entry; message / prompt only
 199. [D247](#D247) -- `ex -F` prints a message nvi does not -- Excluded: -l lisp ([OUT OF SCOPE])
 
+### Added after the ranking
+
+Entries found after the ranking was made. Each has the level it would get; place it in the
+numbered list when the list is next renumbered.
+
+- level 3: [D259](#D259) -- a filter does not save the replaced lines into the default buffer -- `yy:%!cmd` then `p` puts the wrong text
+- [FIXED] level 4: [D258](#D258) -- `:w other` does not clear the modified flag, so `:n` / `:q` refuse where nvi allows them -- decided: follow nvi
+- level 4: [D260](#D260) -- `-c` on a file that does not exist runs on the empty buffer instead of waiting for the next file
+
 ### Possibly fixed already (flagged, not tested)
 
 Item numbers refer to the ranked list above.
 
-- item 5 (D113): may be fixed: :wn was reworked today for D108/D109; D113 itself is not named, so low confidence
+- item 5 (D113): tested 2026-12-07: it was not fixed by the :wn rework; fixed by its own change the same day
 - item 25 (D027, D092): may be fixed: only the `3&` sub-case -- & is in today's no-count table, D028
 - item 29 (D230): may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched
 - item 30 (D094): may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching
@@ -407,7 +416,7 @@ Item numbers refer to the ranked list above.
 - item 126 (D068): may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005
 - item 147 (D131): may be fixed: only the `:1so` sub-case, with D127
 - item 160 (D030): may be fixed: partly -- `d<huge>j` and `<huge>j` now fail via D065
-- Not fixed although related to today's work, per the entries or commits: D187's `3dn`, D126's final message (waits for D100), D183 (startup files), D122, D251, D253.
+- Not fixed although related to today's work, per the entries or commits: D187's `3dn`, D183 (startup files), D251, D253. (D126's final message and D122 were fixed later the same day.)
 
 ### nvi-bug group
 
@@ -426,7 +435,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D260, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -443,7 +452,7 @@ group), with the protected part named on their line.
 - [D109](#D109) -- fixed
 - [D110](#D110) -- fixed, and [KEEP (forced write)] -- a forced write still replaces a read-only file and the atomic save stays, as the user decided
 - [D111](#D111) -- fixed
-- [D121](#D121) -- fixed -- leftovers are covered by D122, D255, D256
+- [D121](#D121) -- fixed -- leftovers are covered by D255, D256
 - [D127](#D127) -- fixed -- the ex-overlay display leftover is covered by D071
 - [D234](#D234) -- fixed
 - [D243](#D243) -- fixed, and [KEEP] -- byte preservation, decided by the user
@@ -1679,6 +1688,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3 (vi), batch
 - Notes: the error texts alone are cosmetic; the behavioral part is the t/m/co acceptance and the count handling.
 - nvi-bug review (nb2): **likely nvi bug (only the one-address-plus-count sub-case)**, confidence high. nvi bug for `:2d 9` / `:2>9` / `:2ya 9`: ex.c's past-EOF clamp (whose comment says counts past EOF must succeed) only runs when addrcnt == 2, and a 2004 change stopped setting addrcnt = 2 for one-address commands, so these fail with an internal "unable to retrieve line 7" while `d 9` and `4,5d 9` clamp. Recommendation: needs a decision -- nvi's stated intent (clamp) is what govi should do for all address forms; neither the nvi internal error nor govi's "Invalid address" is right. At minimum govi should not copy "unable to retrieve line N".
+- Note (2026-12-07, D100 fix): on an empty file, `:%s/x/y/`, `:0s/x/y/`, `:0&` and `:0~` say "Invalid address"; nvi says "No match found" or "No previous regular expression".
 - Found by: exedit "addresses beyond EOF / 0 -- error text and accepted destinations"
 
 <a id="D081"></a>
@@ -1936,7 +1946,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D100"></a>
 
-### D100 -- Empty-buffer model: 0 lines (nvi) vs one empty line (govi)
+### D100 -- Empty-buffer model: 0 lines (nvi) vs one empty line (govi) [FIXED]
 - Kind: behavioral
 - Operation(s): `:.=` `:$=` `:%!` `:p` `:d` `:a` on an empty buffer
 - Fixture: `f8` ; an empty file (batch)
@@ -1945,6 +1955,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `:.=` -> `1`. `:%!true` then `:w` writes `"\n"`. In batch, `:1,$p` prints an empty line, `:a` works, and `:1p`/`:d` are accepted.
 - Reproduced: 2/2 (vi), batch
 - Notes: `:%d` then `:w` writes 0 bytes in govi too, so only the `!` filter path writes `"\n"`.
+- Fixed (2026-12-07): the ex layer treats an empty file as 0 lines while vi still shows one empty line: `.`, `$` and `%` are 0 (nvi ex_line, ex_range), `:=` prints 0, and a central check (checkEmptyFileAddrs in engine/ex.go; nvi addr_verify with the E_ADDR* flags of ex_cmd.c) gives "Illegal address: the file is empty" / "The X command doesn't permit an address of 0" where nvi does. `:%!` with no output and `:c` with no text no longer leave a phantom line, so `:w` writes 0 bytes (filterLines in engine/shell.go and exInputFinish in engine/exmode.go re-inserted an empty line). `:a`, `:c`, `:pu` and `:r` default to line 0 of an empty file. In batch, 68 of 70 commands on an empty file now match nvi byte for byte. Left: `:%s/x/y/` on an empty file says "Invalid address" (nvi "No match found"; see [D080](#D080)). Tests: engine/emptyfile_ex_test.go.
 - Found by: exedit "empty buffer model -- 0 lines (nvi) vs one empty line (govi)"
 
 <a id="D101"></a>
@@ -2113,7 +2124,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D113"></a>
 
-### D113 -- :wn>> file still switches files
+### D113 -- :wn>> file still switches files [FIXED]
 - Kind: behavioral
 - Operation(s): `:wn >>`
 - Fixture: args `M B C`
@@ -2121,6 +2132,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: appends to b.txt, then refuses to switch ("File modified since last complete write..."); it stays on main.txt, still modified.
 - govi: appends, then switches to b.txt (showing the appended contents).
 - Reproduced: 3/3
+- Fixed (2026-12-07; the earlier :wn rework had not fixed it): exWriteNext runs nvi's file_m1 modification check after an incomplete write (an append, or a range that is not the whole buffer; nvi common/exf.c file_write clears the modified flag only for FS_ALL without FS_APPEND), so `:wn>> b.txt` and `:1,2wn d.txt` stay on the modified buffer with "File modified since last complete write; write or use ! to override". `:wn!` still switches, autowrite now writes the buffer first and switches (before, govi switched without autowriting), and a whole-buffer `:wn file` still switches. `:wq >> file`, `:x >> file` and `:w >> file` then `:n` already matched. Left: govi joins the write message and the error with "; " where nvi shows two lines. Test: TestWriteNextIncompleteWriteStays (engine/writequit_test.go). See also [D258](#D258).
 - Found by: exfile "wn >> -- append form still switches files"
 
 <a id="D114"></a>
@@ -2150,7 +2162,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D116"></a>
 
-### D116 -- :e +cmd runs on line 1 (nvi: on the last line); :e +N and :vs +N
+### D116 -- :e +cmd runs on line 1 (nvi: on the last line); :e +N and :vs +N [FIXED]
 - Kind: behavioral
 - Operation(s): `:e +cmd`, `:Edit +N`, `:vs +N`
 - Fixture: `B` (start `M`)
@@ -2160,6 +2172,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: compare startup `-c`/`+cmd` in [D172](#D172).
 - Added from the re-check of earlier documents (section 12): startup `+` and `+$` on a 30-line file at 12x40: nvi centers the last line (top `"line 25"`, cursor (5,0); 100 lines: top 95); govi puts it on the bottom row (top `"line 20"`, cursor (10,0); top 90). `:e! +20`: nvi centers line 20 at row 5; govi puts it on row 0. `+20` and `-c 40` match (corr, NVI_CORRECTNESS_REVIEW #21, 2/2).
+- Fixed (2026-12-07): `:e +cmd`, `:E +cmd` and `:vs +cmd` start at column 0 of the last line (nvi E_MOVETOEND), and a failing +cmd is the command's error (in batch it stops the script). `:vs` accepts +cmd. Placement follows nvi: top for a newly edited file, centered on a re-edit (`:e +2`, `:e! +20`), the normal scroll for a new screen (`:Edit +2` gives (13,0)). Startup `+`/`+$` is centered (see [D172](#D172)). Tests: engine TestEditPlusCmdRunsOnLastLine, TestEditPlusNPlacement, TestVsplitPlusCmd, TestStartupCmdCentersFirstScreen. All five repro keys and the re-check cases match nvi in goterm.
 - Found by: exfile "edit -- +cmd runs on the last line in nvi"
 
 <a id="D117"></a>
@@ -2223,12 +2236,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: both screens show the same buffer: an edit in one appears in the other; `:q` of one screen keeps the modified buffer (it prompts); `:w` in either screen writes the edited text.
 - govi: each screen has its own copy: the other screen keeps the pre-edit text; `x:Edit` shows `"one"` in the new split while the buffer is modified; **`:w` in the stale screen writes the old text back** (main.txt stays `"one\ntwo\nthree\n"` instead of `"two\nthree\n"`).
 - Reproduced: 3/3
-- Fixed (2026-12-07): screens now share a per-file record (new engine/exf.go, modelled on nvi's EXF): text, undo log, marks, name, modified state and file handle are shared; cursor, top line, options and argument list stay per screen. `:Edit`/`:vs` with no name share the current file; `:E file`, `:vs file`, `:e`, `:n`, tags and `^^` share a file already open elsewhere (same device/inode). Edits through one screen move the other's top line and cursor (also on undo/redo, via a new `undo.Log.OnLine` hook). The stale-screen `:w` data loss is gone. Remaining probe differences are display timing and the [D122](#D122) interaction (see there). Tests: engine/exf_test.go, TestOnLineHook.
+- Fixed (2026-12-07): screens now share a per-file record (new engine/exf.go, modelled on nvi's EXF): text, undo log, marks, name, modified state and file handle are shared; cursor, top line, options and argument list stay per screen. `:Edit`/`:vs` with no name share the current file; `:E file`, `:vs file`, `:e`, `:n`, tags and `^^` share a file already open elsewhere (same device/inode). Edits through one screen move the other's top line and cursor (also on undo/redo, via a new `undo.Log.OnLine` hook). The stale-screen `:w` data loss is gone. Remaining probe differences are display timing; the [D122](#D122) interaction was fixed the same day. Tests: engine/exf_test.go, TestOnLineHook.
 - Found by: exfile "Edit/split on the same file -- not a shared buffer"
 
 <a id="D122"></a>
 
-### D122 -- :q after :bg exits the editor; ^^ after :bg
+### D122 -- :q after :bg exits the editor; ^^ after :bg [FIXED]
 - Kind: behavioral
 - Operation(s): `:bg`, then `:q` or `^^`
 - Fixture: `M`, `B`
@@ -2236,7 +2249,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the backgrounded b.txt screen comes back (b.txt shown). `^^` edits b.txt.
 - govi: exits. `^^` -> "No alternate file".
 - Reproduced: 3/3
-- Note (2026-12-07): since the [D121](#D121) fix, `:q` still refuses when the only other screen on the modified file is in the background, because govi would exit and lose the changes. When this entry is fixed, `exfSurvivesQuit` in engine/exf.go can become plain `exfShared`.
+- Fixed (2026-12-07): quitting the last displayed screen (`:q`, `:q!`, `:wq`, `:x`, `ZZ`) brings back the first background screen (the one hidden longest ago) instead of exiting, as nvi's `vi()` does with `vs_discard` and `vs_swap` (finishQuit in engine/split.go; the `:fg` swap is now the shared replaceScreen). The editor exits only when no screen is hidden, so a modified file held only by a background screen is no longer lost. `exfSurvivesQuit` is gone; `:q` uses plain `exfShared`. `:E file` and `:vs file` set the alternate name of the screen they ran in (nvi ex_edit set_alt_name), so `^^` after `:bg` edits b.txt; the new screen still has none ([D040](#D040), unchanged). The key string `"x:bg\r:q!\r"` exits in both editors (`:bg` fails with one screen); the intended `":Edit b.txt\rx:bg\rx:q!\r"` now matches. Left: message wording ([D194](#D194)), `:di s` display ([D120](#D120)). Tests: engine/bgquit_test.go (5 tests), TestSharedQuitWithOnlyBackgroundShare (rewritten).
 - Found by: exfile "bg -- :q after :bg exits the editor"
 
 <a id="D123"></a>
@@ -2287,7 +2300,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D126"></a>
 
-### D126 -- :so of a file that sources itself hangs govi [FIXED (hang)]
+### D126 -- :so of a file that sources itself hangs govi [FIXED]
 - Kind: behavioral
 - Operation(s): `:so[urce]`
 - Fixture: `M` and `s.ex` = `"1d\nso s.ex\n"`
@@ -2295,7 +2308,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: ends with "s.ex, 1: Illegal address: the file is empty."
 - govi: **never returns**: the screen freezes at `":"` and further keys are ignored.
 - Reproduced: 3/3
-- Fixed (2026-12-07): the hang is gone: `:so` now stops at the first error ([D127](#D127)) and has a nesting limit of 1000 (nvi has none; a file that only sources itself loops forever in nvi, and used to overflow govi's stack). The final message still differs ("s.ex, 2: s.ex: too many nested source commands" vs nvi's "s.ex, 1: Illegal address: the file is empty") because govi's `1d` on an empty buffer does not fail ([D100](#D100)). Test: TestExSourceRecursion.
+- Fixed (2026-12-07): the hang is gone: `:so` now stops at the first error ([D127](#D127)) and has a nesting limit of 1000 (nvi has none; a file that only sources itself loops forever in nvi, and used to overflow govi's stack). The final message still differs ("s.ex, 2: s.ex: too many nested source commands" vs nvi's "s.ex, 1: Illegal address: the file is empty") because govi's `1d` on an empty buffer did not fail ([D100](#D100)). Since the D100 fix (same day), `1d` on the emptied file fails, so the final message is nvi's "s.ex, 1: Illegal address: the file is empty". Tests: TestExSourceRecursion, TestExSourceEmptiesFile.
 - Found by: exfile "source -- error does not abort the file; output lost; recursion hangs"
 
 <a id="D127"></a>
@@ -2336,6 +2349,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: single-line results and `:r file` agree. The `:r file` message difference is in [D211](#D211).
 - nvi-bug review (nb2): **possibly nvi bug**, confidence low-medium. POSIX puts the cursor on the first line read in visual mode, as nvi does for :r file; nvi's filter read deliberately uses the last line (ex_filter.c:167), so govi's first-line result is the POSIX one. Recommendation: needs a decision; nvi's choice is explicit in the source.
+- Note (2026-12-07): the unnamed-empty-buffer `:r` cursor now matches nvi (D100 fix).
 - Found by: exfile "read -- no-arg form, `!` without space, cursor after multi-line :r !cmd, empty buffer"
 
 <a id="D130"></a>
@@ -2450,6 +2464,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: stops at the error (sw stays 8). `tags="a\\"` (stores `a\`, then reports "b: ambiguous"). Accepts `ai!`, `set!`, and `ws!` silently (toggles or ignores the `!`). Accepts `:1set`. `ts= 4` -> one error. `w300?` -> "no w300 option".
 - Reproduced: 3/3
 - **Decided -- out of scope -- do not implement without asking:** Baud-rate window sizing is out of scope; accepting the names silently, as nvi does, does not conflict. Decided by: unclear. Source: historical/parity-new.md; docs/parity.md.
+- Note (2026-12-07): the first key (continuing after an error) is fixed by the D145 change; TestSetContinuesAfterError covers it, but the key itself was not re-run against nvi.
 - Found by: exfile "set -- syntax differences"; options "set parsing -- escapes and odd tokens"
 
 <a id="D138"></a>
@@ -2544,7 +2559,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D145"></a>
 
-### D145 -- secure can be turned off
+### D145 -- secure can be turned off [FIXED]
 - Kind: behavioral
 - Operation(s): `secure`
 - Fixture: any
@@ -2552,6 +2567,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "set: the secure option may not be turned off"; it stays `secure`.
 - govi: accepted (`nosecure`).
 - Reproduced: 3/3
+- Fixed (2026-12-07): `secure` is now OPT_NOUNSET and global, as in nvi (common/options.c): `nosecure` (also `nosecure?`, `nosecure=x`, and govi's `secure!` when on) fails with "set: the secure option may not be turned off" whether or not secure is on; the rest of the `:set` line still applies (and `:set` fails, dropping the rest of a `|` chain). `:set secure` now applies to every split and background screen: before, `:E f`, `:set secure`, `^Ww`, `:!cmd` (or `:bg`, `:set secure`, `:fg`, `:!cmd`) ran the shell. 43 commands checked with secure set: apart from that, govi never ran a shell where nvi refuses. Tests: engine/secure_test.go TestSetSecureMayNotBeTurnedOff, TestSetNoSecureWhenOff, TestSetContinuesAfterError, TestSecureIsGlobal. Left: EXINIT errors are silent ([D183](#D183)); `secure=0` wording ([D210](#D210)); `secure!` when off ([D137](#D137)).
 - Found by: options "secure -- can be turned off"
 
 <a id="D146"></a>
@@ -2894,7 +2910,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D172"></a>
 
-### D172 -- -c / +cmd runs on line 1 and prints nothing (nvi: on the last line, with output)
+### D172 -- -c / +cmd runs on line 1 and prints nothing (nvi: on the last line, with output) [FIXED]
 - Kind: behavioral
 - Operation(s): `-c cmd`, `+cmd`
 - Fixture: `a.txt`
@@ -2903,6 +2919,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: runs on line 1: line 1 becomes `"alpha ONE"`, with no output and no prompt. `/zzz/` -> just "Pattern not found" on the status row.
 - Reproduced: 3/3
 - Notes: compare [D116](#D116) (`:e +cmd`).
+- Fixed (2026-12-07): `-c`/`+cmd` runs on the last line, column 0, as an ex command (RunStartupCmd). A change autoprints; a bare address does not print. Errors are prefixed "-c option, 1:". Any output is shown before the vi screen with "Press Enter to continue: " (tcell startupPause). In batch the output goes to stdout, and a failure stops the session with exit status 1 (nvi stops but exits 0, which looks like an nvi bug; govi keeps exit 1, user 2026-12-07). nvi's `-e -s -c p` prints "Press Enter to continue: " and swallows the first script line; govi does not copy that. The first vi screen centers the cursor line (v_init), so startup `+` and `+$` match. A successful `:s` now autoprints in ex mode (part of [D177](#D177)). Tests: engine TestRunStartupCmdOnLastLine and TestStartupCmdCentersFirstScreen; cmd/govi TestRun_commandFlagRunsOnLastLine. Left: the Press Enter screen is drawn from the top ([D176](#D176)); a `-c` on a file that does not exist is not deferred ([D260](#D260)).
 - Found by: modesearch "startup -c / +cmd -- command runs on line 1 and is silent"
 
 <a id="D173"></a>
@@ -2915,11 +2932,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "-c option, 1: Illegal address: only 5 lines in the file" + Press Enter; the cursor is not moved.
 - govi: silently goes to the last line (4,0).
 - Reproduced: 3/3
+- Note (2026-12-07): in batch, a bare out-of-range address (`99`) prints an empty line and the script continues; nvi says "Illegal address" and stops. A range check on bare addresses would fix both cases.
 - Found by: modesearch "startup -c N / +N past end of file"
 
 <a id="D174"></a>
 
-### D174 -- Ex mode (-e, and batch -e -s) starts on line 1 (nvi: on the last line)
+### D174 -- Ex mode (-e, and batch -e -s) starts on line 1 (nvi: on the last line) [FIXED]
 - Kind: behavioral
 - Operation(s): `-e` startup; batch `-e -s`
 - Fixture: `a.txt` ; batch `f5`
@@ -2928,6 +2946,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the current line is 1: `f` -> "line 1 of 5 [20%]"; a bare CR prints `"beta two"`; batch `.=` -> 1.
 - Reproduced: 3/3
 - Notes: the screen placement of `-e` output is [D176](#D176).
+- Fixed (2026-12-07): ex mode starts on the last line at its first nonblank (EnterEx; nvi common/exf.c file_cinit), and a bare CR past the end says "Illegal address: only N lines in the file" ("the file is empty" for an empty file; in batch it stops the script). Tests: engine TestEnterExStartsOnLastLine; cmd/govi TestRun_exBatchStartsOnLastLine and TestRun_commandFlagRunsOnLastLine; conformance TestExBatchBinaryConformance start-line, start-print, start-subst, start-delete, start-append, start-step. Left: the screen placement ([D176](#D176)) and the startup message text ([D193](#D193)).
 - Found by: modesearch "startup -e -- ex mode starts at line 1 (nvi: last line) and screen layout"; exedit "batch channel -- initial current line and bare-address scripts"
 
 <a id="D175"></a>
@@ -2967,6 +2986,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `e b.txt` switches to full-screen vi showing b.txt. `vi b.txt` opens b.txt in vi. `Esc p` is silent. `s` prints nothing.
 - Reproduced: 3/3
 - Notes: ex-mode `^D` is in [D081](#D081).
+- Note (2026-12-07, from the D174 and D113 fixes): in a batch `-e -s` script, after `e b.txt` (also `n`, `wn`) govi leaves ex mode, so later `.=` and `p` print nothing; nvi stays in ex mode and starts the new file on its last line. Whoever fixes this entry should give the file switch the D174 last-line rule. The `s` autoprint part is fixed by the D172 change.
 - Found by: modesearch "ex mode `:e file` / `vi file` / ^D"; normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode" (Notes)
 
 <a id="D178"></a>
@@ -3057,6 +3077,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "The ! command is not supported when the secure edit option is set"
 - Reproduced: 3/3
 - Notes: `:!ls`, `:sh`, and `:w x` match apart from the trailing `.`.
+- Note (2026-12-07, D145 fix): `:stop`, `:suspend` and `^Z` also differ: nvi "The stop command is not supported when the secure edit option is set." (likewise suspend, ^Z); govi "Suspend is not permitted in secure mode". `:script`, `:perl` and `:tcl` give "The X command is unknown" in govi, which does not implement them.
 - Found by: modesearch "-S secure messages"
 
 ## 10. Search
@@ -4068,7 +4089,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D252"></a>
 
-### D252 -- New files are created with mode 0600
+### D252 -- New files are created with mode 0600 [FIXED]
 - Kind: behavioral
 - Operation(s): `:w newfile` (any write that creates a file)
 - Fixture: umask 022
@@ -4077,6 +4098,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: new.txt is 0600: the temp file from `os.CreateTemp` keeps its mode; only an existing file's mode is copied.
 - Reproduced: 1/1 (batch); rechecked 2026-12-07 at umask 022, 002 and 077: nvi gives 0644, 0664 and 0600, govi gives 0600 every time, so it is not a umask effect. `os.CreateTemp` always makes 0600, and the umask can only take bits away.
 - Notes: keep the atomic save ([D110](#D110) decision); give the temp file 0666 less umask when no file exists. The `:w>>` path creates a missing file with a fixed 0644 rather than 0666, so it gives 0644 instead of 0664 at umask 002.
+- Fixed (2026-12-07): a save that creates a file makes its temp file with perm 0666, so the kernel applies the umask (createSaveTemp in engine/engine.go); when the file exists the temp file is still 0600 and gets the old mode after the write, as before. `:w>>` and the in-place fallback (writeLinesInPlace) create a missing file with 0666. Matches nvi at umask 022/002/077 for `:w`, `:Nw`, `:w>>`, `:wq`, `:x`. Recovery and backup files stay 0600, as nvi's (recover.c rcv_mktemp, exf.c file_backup). GoVi.app's launch path (cmd/govi/launch_darwin.go) still creates a missing file with a fixed 0644 (decided by the user 2026-12-07: GoVi.app files are 0644). Tests: TestWriteNewFileModeFollowsUmask, TestWriteExistingFileKeepsMode, TestWriteInPlaceNewFileModeFollowsUmask (engine/filemode_test.go).
 - Found by: writes fix agent
 
 <a id="D253"></a>
@@ -4115,7 +4137,7 @@ checked; entries checked only by reading nvi's source say so.
 
 ### D256 -- Other split-screen differences seen while fixing D121
 - Kind: display / behavioral (minor)
-- `:%d` then `^W`: govi's status says "empty file" where nvi says "line 1" (see [D100](#D100)).
+- `:%d` then `^W`: govi's status says "empty file" where nvi says "line 1" (see [D100](#D100); not re-checked after the D100 fix).
 - After `dG` through the other screen's cursor, nvi keeps that screen pointing past the end of the file; govi corrects it when you switch to it.
 - nvi sometimes refreshes the other screen's status line after an edit (seen with vertical splits) and sometimes leaves it stale; govi does not refresh it until it is redrawn.
 - `Ohello` then `^W` (switch screens) while in insert mode: nvi keeps "hello"; govi erases it.
@@ -4134,6 +4156,44 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: engine test (found by TestInsertRepeatMatchesRuneByRune while merging)
 - Fixed (2026-12-07): `repeatDot` stops when the replayed command is over before its last key (engine/vi.go). Test: TestDotStopsWhenReplayFails.
 - Found by: merge of the fix agents' work
+
+<a id="D258"></a>
+
+### D258 -- Writing the whole buffer to another file does not clear the modified flag [FIXED]
+- Kind: behavioral
+- Operation(s): `:w file`, then `:n` / `:q` / `:e`
+- Fixture: args `M B`
+- Keys: `"dd:w other.txt\r:n\r"`
+- nvi: the write clears the modified flag (common/exf.c file_write: FS_ALL without FS_APPEND, whatever the file name), so `:n` switches to b.txt; `:q` and `:e` are allowed too.
+- govi: "No write since last change" (the buffer stays modified).
+- Reproduced: D113 fix agent (batch and goterm)
+- Notes: govi's result was the safer one, since main.txt itself was not written; the user decided to follow nvi (2026-12-07).
+- Fixed (2026-12-07): Save clears the modified flag after any whole-buffer write, whatever the name (recovery and lock state still follow only the buffer's own file). `:w other` / `:w! other` / `:1,$w other` then `:n`, `:q` or `:e` now succeed as in nvi; `:w >> other` and a partial range still leave the buffer modified. exWriteNext now always runs the file_m1 check, as nvi's ex_next does (the D113 special case for whole-buffer writes is no longer needed). Test: TestWriteOtherClearsModified (engine/writequit_test.go).
+- Found by: D113 fix agent
+
+<a id="D259"></a>
+
+### D259 -- A filter does not save the lines it replaces into the default buffer
+- Kind: behavioral
+- Operation(s): `!` motions, `:range!cmd`
+- Fixture: `["a","b","c","d"]` (batch) ; `f8` (vi)
+- Keys: batch `"1y"`, `"2,3!sort -r"`, `"$pu"`, `"%p"` ; vi `"yy:%!true\rp"`
+- nvi: the filtered lines are cut into the default buffer before they are deleted (ex/ex_filter.c:264): batch ends with "b c" put; vi `p` puts back the 8 filtered lines.
+- govi: the default buffer keeps the earlier yank: batch puts "a"; vi `p` puts back line 1 only.
+- Reproduced: D100 fix agent (batch and goterm)
+- Found by: D100 fix agent
+
+<a id="D260"></a>
+
+### D260 -- -c on a file that does not exist
+- Kind: behavioral
+- Operation(s): `-c cmd`, `+cmd`
+- Fixture: a missing file name, then another file in the argument list
+- Keys: args `-c 's/a/A/' missing.txt a.txt`
+- nvi: the command is kept for the next file that is loaded.
+- govi: runs it on the empty buffer and reports an error.
+- Reproduced: D174 fix agent
+- Found by: D174 fix agent
 
 ## Excluded / not counted
 
