@@ -25,6 +25,45 @@ type exCmd struct {
 	autoprint    bool   // handler requests autoprint for this invocation (the
 	// range form of :!, nvi ex_bang setting E_AUTOPRINT dynamically)
 	noBang bool // run for vi's ZZ, which has no ! form (nvi v_zexit: no FS_POSSIBLE)
+	// flags are the print flags and line offset given after the arguments
+	// (nvi's "1" syntax: E_C_HASH, E_C_LIST, E_C_PRINT, flagoff).
+	flags exFlags
+}
+
+// exFlags are the "+ - ^ # l p" flags of an ex command (nvi ex/ex.c ex_cmd,
+// the "1" case). # l p print the new current line after the command in ex
+// mode; + and - (or ^) move the current line by one each.
+type exFlags struct {
+	hash, list, print bool
+	off               int64
+}
+
+func (f exFlags) printing() bool { return f.hash || f.list || f.print }
+
+// takeFlags parses the flags argument s of c: blanks, a run of flag
+// characters, and blanks. It reports false when anything else is left, which
+// is nvi's usage error ("2p l #" stops at the blank after "l").
+func (c *exCmd) takeFlags(s string) bool {
+	s = strings.TrimLeft(s, " \t")
+	i := 0
+loop:
+	for ; i < len(s); i++ {
+		switch s[i] {
+		case '+':
+			c.flags.off++
+		case '-', '^':
+			c.flags.off--
+		case '#':
+			c.flags.hash = true
+		case 'l':
+			c.flags.list = true
+		case 'p':
+			c.flags.print = true
+		default:
+			break loop
+		}
+	}
+	return strings.TrimLeft(s[i:], " \t") == ""
 }
 
 // overrideHint is the "; use ! to override" tail of nvi's write refusals,
@@ -97,6 +136,11 @@ func init() {
 		{full: ">", min: 1, fn: (*Engine).exShiftRight, autoprint: true, addr: addr2},
 		{full: "<", min: 1, fn: (*Engine).exShiftLeft, autoprint: true, addr: addr2},
 		{full: "=", min: 1, fn: (*Engine).exLineNumber, addr: addr1 | addrZero | addrZeroDef},
+		// stop and suspend come before substitute: nvi looks a name up in
+		// table order, and its substitute entry is just "s", so ":st" is
+		// stop and ":su" is suspend (ex.c ex_comm_search; catalog D130).
+		{full: "stop", min: 2, fn: (*Engine).exStop},
+		{full: "suspend", min: 2, fn: (*Engine).exStop},
 		{full: "substitute", min: 1, fn: (*Engine).exSubstitute, substArg: true, addr: addr2 | addrZero},
 		{full: "global", min: 1, fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
 		{full: "vglobal", min: 1, fn: (*Engine).exVglobal, wholeLine: true, addr: addr2All},
@@ -125,8 +169,6 @@ func init() {
 		{full: "preserve", min: 3, fn: (*Engine).exPreserve},
 		{full: "recover", min: 3, fn: (*Engine).exRecover},
 		{full: "shell", min: 2, fn: (*Engine).exShell},
-		{full: "stop", min: 4, fn: (*Engine).exStop},
-		{full: "suspend", min: 3, fn: (*Engine).exStop},
 		{full: "gui", min: 3, fn: (*Engine).exGui},
 		{full: "version", min: 2, fn: (*Engine).exVersion},
 		{full: "!", min: 1, fn: (*Engine).exBang, wholeLine: true, addr: addr2None},
@@ -192,6 +234,9 @@ func (e *Engine) exExecute(line string) error {
 	if c == nil {
 		return nil
 	}
+	if err := e.checkSyntax(c); err != nil {
+		return err
+	}
 	if err := e.needFileYet(c); err != nil {
 		return err
 	}
@@ -228,16 +273,94 @@ func (e *Engine) exExecute(line string) error {
 	if err := c.def.fn(e, c); err != nil {
 		return err
 	}
-	// autoprint: in ex (line) mode, commands flagged E_AUTOPRINT echo the new
-	// current line when the autoprint option is set (nvi ex.c). It is suppressed
-	// inside a :global (gMarks non-nil) and does not apply to vi colon commands.
-	if (c.def.autoprint || c.autoprint) && e.scr.mode == ModeExText && e.scr.gMarks == nil && !e.exSilent &&
+	// A flag offset moves the new current line (nvi ex.c, "Integrate any
+	// offset parsed by the underlying command").
+	if off := c.flags.off; off != 0 && e.scr.store.Lines() > 0 {
+		lno := e.scr.cursor.Line
+		switch {
+		case off < 0 && lno <= -off:
+			return fmt.Errorf("Flag offset to before line 1")
+		case off > 0 && lno+off > e.scr.store.Lines():
+			return fmt.Errorf("Flag offset past end-of-file")
+		}
+		e.scr.cursor.Line = lno + off
+		e.scr.clampCursor()
+	}
+	// In ex (line) mode a # l or p flag prints the new current line with
+	// those flags. Without one, commands flagged E_AUTOPRINT echo the line
+	// when the autoprint option is set (nvi ex.c). Autoprint is suppressed
+	// inside a :global (gMarks non-nil); neither applies to vi colon
+	// commands. The print commands print with their flags themselves: nvi
+	// means to clear the flags for them (E_CLRFLAG) but tests the wrong
+	// field, so "2p #" prints the line twice there (catalog D088, an nvi bug).
+	if e.scr.mode == ModeExText && e.scr.store.Lines() > 0 && c.flags.printing() {
+		ln := e.scr.cursor.Line
+		e.presentExLines([]string{e.exLineText(ln, c.flags.hash, c.flags.list)})
+	} else if (c.def.autoprint || c.autoprint) && e.scr.mode == ModeExText && e.scr.gMarks == nil && !e.exSilent &&
 		e.scr.opts.Bool("autoprint") && e.scr.store.Lines() > 0 {
 		e.printLine(string(e.scr.lineRunes(e.scr.cursor.Line)))
 	}
 	// Run any command after a '|' separator (nvi ex.c command loop).
 	if c.pipeRest != "" {
 		return e.exExecute(c.pipeRest)
+	}
+	return nil
+}
+
+// nviUsage is nvi's usage text for the commands whose table entry takes no
+// address (ex/ex_cmd.c, no E_ADDR* flag): giving one an address is a usage
+// error (ex/ex.c ex_cmd: "It's an error to specify an address for a command
+// that doesn't take them"). :* is left out: govi keeps its own :* addressing
+// (catalog D084), and :gui is govi's own.
+var nviUsage = map[string]string{
+	"abbreviate": "ab[brev] [word replace]", "args": "ar[gs]", "bg": "bg",
+	"cd": "cd[!] [directory]", "chdir": "chd[ir][!] [directory]",
+	"cscope":  "cs[cope] command [args]",
+	"display": "display b[uffers] | c[onnections] | s[creens] | t[ags]",
+	"edit":    "[Ee][dit][!] [+cmd] [file]", "ex": "[Ee]x[!] [+cmd] [file]",
+	"exusage": "[exu]sage [command]", "file": "f[ile] [name]", "fg": "[Ff]g [file]",
+	"help": "he[lp]", "map": "map[!] [keys replace]", "mkexrc": "mkexrc[!] file",
+	"next": "[Nn][ext][!] [+cmd] [file ...]", "preserve": "pre[serve]",
+	"previous": "[Pp]rev[ious][!]", "quit": "q[uit][!]", "recover": "recover[!] file",
+	"resize": "resize [+-]rows", "rewind": "rew[ind][!]",
+	"set":   "se[t] [option[=[value]]...] [nooption ...] [option? ...] [all]",
+	"shell": "sh[ell]", "source": "so[urce] file", "stop": "st[op][!]",
+	"suspend": "su[spend][!]", "tag": "[Tt]a[g][!] [string]", "tagnext": "tagn[ext][!]",
+	"tagpop": "tagp[op][!] [number | file]", "tagprev": "tagpr[ev][!]",
+	"tagtop": "tagt[op][!]", "unabbreviate": "una[bbrev] word", "undo": "u[ndo]",
+	"unmap": "unm[ap][!] word", "version": "version", "viusage": "[viu]sage [key]",
+	"vsplit": "vs[plit] [+cmd] [file]",
+}
+
+// noArgCmds are the commands whose nvi syntax is "" or "!": anything after
+// the name (and the !) is a usage error (ex/ex.c: "There shouldn't be anything
+// left").
+var noArgCmds = map[string]bool{
+	"args": true, "bg": true, "help": true, "preserve": true, "previous": true,
+	"quit": true, "rewind": true, "shell": true, "stop": true, "suspend": true,
+	"tagnext": true, "tagprev": true, "tagtop": true, "undo": true, "version": true,
+}
+
+// viOnlyCmds are nvi's E_VIONLY commands. In ex mode nvi refuses them
+// before it looks at the addresses (ex/ex.c), so checkSyntax leaves them to
+// their handlers there.
+var viOnlyCmds = map[string]bool{"bg": true, "fg": true, "resize": true, "vsplit": true}
+
+// checkSyntax is the part of nvi's argument parse (ex/ex.c ex_cmd) that
+// govi's handlers do not do themselves: an address given to a command that
+// takes none, and an argument given to a command that takes none, are usage
+// errors.
+func (e *Engine) checkSyntax(c *exCmd) error {
+	if c.def == nil {
+		return nil
+	}
+	name := c.def.full
+	usage, ok := nviUsage[name]
+	if !ok || (viOnlyCmds[name] && e.scr.mode == ModeExText) {
+		return nil
+	}
+	if c.addrCount > 0 || (noArgCmds[name] && strings.TrimSpace(c.arg) != "") {
+		return fmt.Errorf("Usage: %s", usage)
 	}
 	return nil
 }
@@ -437,9 +560,10 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	// The substitute commands have no force flag either (syntax "s" in nvi's
 	// ex_cmd.c): in ":s!a!b!" the '!' is the delimiter, and ":&!" is a usage
 	// error. :set has none either (syntax "wN"): ":set! ai" sets "!" and ai.
+	// Nor has :v (syntax "s"): in ":v!x!d" the '!' is the delimiter.
 	if p.peek() == '!' && def.full != "!" && def.full != "read" &&
 		def.full != "substitute" && def.full != "&" && def.full != "~" &&
-		def.full != "set" {
+		def.full != "set" && def.full != "vglobal" {
 		p.next()
 		c.force = true
 	}

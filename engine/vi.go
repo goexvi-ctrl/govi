@@ -377,6 +377,15 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		return
 	}
 
+	// A buffer named after the operator, before its motion, fails the whole
+	// command; the keys after the '"' are new commands (nvi vi/vi.c
+	// v_key_parse: VIM_COMBUF when reading a motion).
+	if m.op != 0 && r == '"' {
+		m.rejectMotion(e, "", false)
+		e.scr.msg = "Buffers should be specified before the command"
+		return
+	}
+
 	// After an operator, a command that is not a motion fails before it
 	// reads any character argument (nvi vi/vi.c v_cmd); z, Z, [ and ] read
 	// theirs first (charArg).

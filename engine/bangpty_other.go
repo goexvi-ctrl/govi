@@ -4,12 +4,11 @@ package engine
 
 import (
 	"bytes"
-	"os/exec"
 	"strings"
 )
 
 func (e *Engine) runBangPTY(shell, cmd, cwd string, cols, rows int) (string, error) {
-	c := exec.Command(shell, "-c", cmd)
+	c := ShellCommand(shell, cmd)
 	if cwd != "" {
 		c.Dir = cwd
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"govi/engine/buffer"
@@ -14,6 +15,15 @@ import (
 // Shell filtering: the ! operator (and :range!cmd) pipe a range of lines through
 // a shell command, replacing them with its output; :!cmd runs a command without
 // filtering. This corresponds to nvi's ex/ex_bang.c and filter handling.
+
+// ShellCommand runs "shell -c cmd" with the shell's base name as its argv[0]
+// ($0), as nvi's execl(shell, basename, "-c", cmd, NULL) does (ex_shell.c
+// ex_exec_proc, ex_filter.c, ex_argv.c argv_sexp): ":!echo $0" prints "sh".
+func ShellCommand(shell, cmd string) *exec.Cmd {
+	c := exec.Command(shell, "-c", cmd)
+	c.Args[0] = filepath.Base(shell)
+	return c
+}
 
 func (e *Engine) shellProg() string {
 	if sh := e.scr.opts.Str("shell"); sh != "" {
@@ -31,7 +41,7 @@ func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) 
 		return e.runViaRunner(cmd, input, cols, rows)
 	}
 	shell := e.shellProg()
-	c := exec.Command(shell, "-c", cmd)
+	c := ShellCommand(shell, cmd)
 	e.ensureCwd()
 	if e.cwd != "" {
 		c.Dir = e.cwd
@@ -72,7 +82,7 @@ func (e *Engine) runShellStdout(cmd string) (string, error) {
 		return stdout, nil
 	}
 	shell := e.shellProg()
-	c := exec.Command(shell, "-c", cmd)
+	c := ShellCommand(shell, cmd)
 	e.ensureCwd()
 	if e.cwd != "" {
 		c.Dir = e.cwd

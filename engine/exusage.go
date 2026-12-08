@@ -20,6 +20,9 @@ func (c *exCmd) usageError() error {
 	if c.def != nil {
 		name = c.def.full
 	}
+	if u, ok := nviUsage[name]; ok {
+		return fmt.Errorf("Usage: %s", u)
+	}
 	if u, ok := exCmdMeta[name]; ok && u.usage != "" {
 		return fmt.Errorf("Usage: %s", u.usage)
 	}

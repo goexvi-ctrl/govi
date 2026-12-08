@@ -99,8 +99,8 @@ func takeExBuffer(c *exCmd, withFlags bool) {
 
 // exBufferArg parses the "[buffer] [count] [flags]" argument of :d and :ya:
 // the buffer (takeExBuffer), then a check that only an optional nonzero count
-// and, withFlags, the flags + - ^ # l p follow; anything else is nvi's usage
-// error. The count is left in c.arg for rangeOf.
+// and, withFlags, the flags + - ^ # l p (into c.flags) follow; anything else
+// is nvi's usage error. The count is left in c.arg for rangeOf.
 func exBufferArg(c *exCmd, withFlags bool, usage string) error {
 	takeExBuffer(c, withFlags)
 	n, rest, ok := leadingCount(c.arg)
@@ -108,7 +108,12 @@ func exBufferArg(c *exCmd, withFlags bool, usage string) error {
 		return fmt.Errorf("Count may not be zero")
 	}
 	if withFlags {
-		rest = strings.TrimLeft(strings.TrimSpace(rest), "+-^#lp")
+		if !c.takeFlags(rest) {
+			return fmt.Errorf("Usage: %s", usage)
+		}
+		a := strings.TrimSpace(c.arg) // the count, without the flags
+		c.arg = strings.TrimSpace(a[:len(a)-len(rest)])
+		return nil
 	}
 	if strings.TrimSpace(rest) != "" {
 		return fmt.Errorf("Usage: %s", usage)
@@ -252,7 +257,7 @@ func (e *Engine) joinRangeOf(c *exCmd) (int64, int64, error) {
 		}
 		l1, l2 = l2, l2+cnt-1
 	}
-	if strings.Trim(rest, " \t+-^#lp") != "" {
+	if !c.takeFlags(rest) {
 		return 0, 0, fmt.Errorf("Usage: [line [,line]] j[oin][!] [count] [flags]")
 	}
 	if l1+1 > s.store.Lines() {
@@ -269,7 +274,7 @@ func (e *Engine) exMove(c *exCmd) error {
 	if err != nil {
 		return err
 	}
-	dest, err := e.exDestAddr(c, "[line [,line]] m[ove] line", "")
+	dest, err := e.exDestAddr(c, "[line [,line]] m[ove] line", false)
 	if err != nil {
 		return err
 	}
@@ -307,7 +312,7 @@ func (e *Engine) exCopy(c *exCmd) error {
 	if c.def.full == "t" {
 		usage = "[line [,line]] t line [flags]"
 	}
-	dest, err := e.exDestAddr(c, usage, "+-^#lp")
+	dest, err := e.exDestAddr(c, usage, true)
 	if err != nil {
 		return err
 	}
@@ -341,7 +346,7 @@ func (e *Engine) shift(c *exCmd, ch rune) error {
 		return err
 	}
 	// Only flags may follow the count (nvi ex_cmd.c syntax "ca1").
-	if strings.Trim(c.arg, " \t+-^#lp") != "" {
+	if !c.takeFlags(c.arg) {
 		return fmt.Errorf("Usage: [line [,line]] %c[%c...] [count] [flags]", ch, ch)
 	}
 	dir := levels
@@ -431,6 +436,9 @@ func makeIndent(width, tabstop int) []rune {
 }
 
 func (e *Engine) exLineNumber(c *exCmd) error {
+	if !c.takeFlags(c.arg) {
+		return fmt.Errorf("Usage: [line] = [flags]")
+	}
 	n := c.addr2
 	if c.addrCount == 0 {
 		n = e.scr.store.Lines() // the last line; 0 in an empty file (nvi ex_equal)
@@ -1060,9 +1068,9 @@ func (e *Engine) collectLinesRaw(l1, l2 int64) [][]rune {
 
 // exDestAddr parses the destination line of :co, :t and :m: nvi's "l"
 // argument (ex/ex.c ex_cmd, ex_line). It is required, it may be 0, and it must
-// exist. Only the characters in flags may follow it (the "1" flags of :co and
-// :t, which govi accepts and ignores).
-func (e *Engine) exDestAddr(c *exCmd, usage, flags string) (int64, error) {
+// exist. Only flags may follow it, and only withFlags (the "1" flags of :co
+// and :t).
+func (e *Engine) exDestAddr(c *exCmd, usage string, withFlags bool) (int64, error) {
 	arg := strings.TrimLeft(c.arg, " \t")
 	if arg == "" {
 		return 0, fmt.Errorf("Usage: %s", usage)
@@ -1081,7 +1089,8 @@ func (e *Engine) exDestAddr(c *exCmd, usage, flags string) (int64, error) {
 		}
 		return 0, fmt.Errorf("Illegal address: only %d lines in the file", n)
 	}
-	if strings.Trim(string(p.s[p.pos:]), " \t"+flags) != "" {
+	if rest := string(p.s[p.pos:]); withFlags && !c.takeFlags(rest) ||
+		!withFlags && strings.TrimSpace(rest) != "" {
 		return 0, fmt.Errorf("Usage: %s", usage)
 	}
 	return dest, nil

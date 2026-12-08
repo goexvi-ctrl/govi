@@ -120,9 +120,20 @@ func (e *Engine) exFile(c *exCmd) error {
 		e.scr.name = name
 		e.fe.SetTitle(filepath.Base(name))
 	}
-	e.scr.msg = e.fileStatus()
-	e.scr.msgKind = MsgInfo
+	e.exStatusLine(e.fileStatus())
 	return nil
+}
+
+// exStatusLine shows a line that nvi prints even in a -s batch script, which
+// silences ordinary informational messages: :args output goes through
+// ex_printf, and :f's file status through msgq_status, which calls the screen's
+// message routine directly (common/msg.c). In vi it is the message line.
+func (e *Engine) exStatusLine(s string) {
+	if e.scr.mode == ModeExText {
+		e.printLine(s)
+		return
+	}
+	e.scr.msg, e.scr.msgKind = s, MsgInfo
 }
 
 // File-list ex commands: :edit, :next, :previous/:rewind, :args. These move
@@ -385,6 +396,6 @@ func (e *Engine) exArgs(c *exCmd) error {
 		}
 		parts[i] = name
 	}
-	e.scr.msg, e.scr.msgKind = strings.Join(parts, " "), MsgInfo
+	e.exStatusLine(strings.Join(parts, " "))
 	return nil
 }

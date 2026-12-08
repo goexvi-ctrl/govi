@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"govi/engine/buffer"
 	"govi/engine/regex"
@@ -91,7 +92,7 @@ func (e *Engine) subAgain(c *exCmd, flags, usage string) error {
 	}
 	s := e.scr
 	if s.lastSubstRE == "" {
-		return fmt.Errorf("No previous substitution")
+		return fmt.Errorf("No previous regular expression") // nvi ex_subagain EXM_NOPREVRE
 	}
 	re, err := e.compileSaved(s.lastSubstRE)
 	if err != nil {
@@ -154,11 +155,16 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			s.lastSubstFlags += string(f)
 		}
 	}
-	rflag, printed, hasCount := false, false, false
+	rflag, hasCount := false, false
+	var lflag, nflag, pflag bool
 	rs := []rune(flags)
 	for i := 0; i < len(rs); i++ {
 		switch r := rs[i]; r {
-		case ' ', '\t', '+', '-':
+		case ' ', '\t':
+		case '+':
+			c.flags.off++
+		case '-':
+			c.flags.off--
 		case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 			if hasCount {
 				return usage
@@ -176,8 +182,12 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			l1 = l2
 			l2 = min(l1+count-1, max(l1, s.store.Lines()))
 			l1 = max(l1, 1)
-		case '#', 'l', 'p':
-			printed = true
+		case '#':
+			nflag = true
+		case 'l':
+			lflag = true
+		case 'p':
+			pflag = true
 		case 'c', 'g':
 			toggle(r)
 		case 'r':
@@ -198,6 +208,9 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 	}
 	if !rflag && fl&subMustSetR != 0 {
 		return usage
+	}
+	if (lflag || nflag || pflag) && strings.ContainsRune(s.lastSubstFlags, 'c') && s.mode != ModeExText {
+		return fmt.Errorf("The #, l and p flags may not be combined with the c flag in vi mode")
 	}
 	global := strings.ContainsRune(s.lastSubstFlags, 'g')
 	replRunes := []rune(s.lastSubstRepl) // decode once, not per line
@@ -234,6 +247,17 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			added := int64(len(segs) - 1)
 			end += added
 			lno += added
+			// The # l p flags print each changed line (the last piece of
+			// a split one), once per flag (nvi ex_subst.c s()).
+			if lflag {
+				e.presentExLines([]string{e.exLineText(lno, false, true)})
+			}
+			if nflag {
+				e.presentExLines([]string{e.exLineText(lno, true, false)})
+			}
+			if pflag {
+				e.presentExLines([]string{e.exLineText(lno, false, false)})
+			}
 		}
 		lno++
 	}
@@ -250,7 +274,7 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 	e.substFinalCursor(orig, lastLine, lastCol)
 	// A substitution that changed something autoprints in ex mode unless a
 	// print flag already showed the line (nvi ex_subst.c: E_AUTOPRINT).
-	if !printed {
+	if !lflag && !nflag && !pflag {
 		c.autoprint = true
 	}
 	return nil
@@ -624,12 +648,25 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 	if c.addrCount == 0 {
 		l1, l2 = 1, s.lineCount()
 	}
+	// Any non-alphanumeric but '\\' and '|' may delimit the RE; anything
+	// else, or no RE at all, is a usage error (nvi ex_global.c ex_g_setup).
+	// ":g!foo!d" is :g! with 'f' as the delimiter, so it fails.
+	if r, _ := utf8.DecodeRuneInString(c.arg); c.arg == "" || unicode.IsLetter(r) ||
+		unicode.IsDigit(r) || r == '\\' || r == '|' || r == '\n' {
+		if c.def != nil && c.def.full == "vglobal" {
+			return fmt.Errorf("Usage: [line [,line]] v [;/]RE[;/] [commands]")
+		}
+		return fmt.Errorf("Usage: [line [,line]] g[lobal][!] [;/]RE[;/] [commands]")
+	}
 	pattern, cmd := splitGlobal(c.arg)
 	// The body keeps its trailing blanks and CRs: an unclosed substitute
 	// replacement (":g/x/s/x/<blanks>" or a ^V^M) is that text (nvi ex_g_setup
 	// copies the rest of the line as is). An empty or all-blank body prints.
 	if strings.Trim(cmd, " \t") == "" {
 		cmd = "p"
+	}
+	if pattern == "" && s.lastPattern == "" {
+		return fmt.Errorf("No previous regular expression") // ex_g_setup EXM_NOPREVRE
 	}
 	re, err := e.compilePattern(pattern)
 	if err != nil {

@@ -407,6 +407,14 @@ func (e *Engine) exInputActive() bool { return e.scr.exInput != nil }
 // exStartInput begins collecting input for an a/i/c command.
 func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 	s := e.scr
+	// a and i take nothing but "!" (nvi syntax "!"), c a count ("!ca"; the
+	// count is taken by rangeOf below).
+	if kind != 'c' && strings.TrimSpace(c.arg) != "" {
+		if kind == 'a' {
+			return fmt.Errorf("Usage: [line] a[ppend][!]")
+		}
+		return fmt.Errorf("Usage: [line] i[nsert][!]")
+	}
 	st := &exInputState{kind: kind}
 	switch kind {
 	case 'a':
@@ -437,10 +445,40 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 		if err != nil {
 			return err
 		}
+		if strings.TrimSpace(c.arg) != "" {
+			return fmt.Errorf("Usage: [line [,line]] c[hange][!] [count]")
+		}
 		st.delL1, st.delL2 = l1, l2
 	}
 	s.exInput = st
+	if e.inGlobal {
+		// In a :g body the command reads no input: its text is what
+		// follows the '|' (nvi ex_append.c ex_aci).
+		st.lines, c.pipeRest = globalInputText(c.pipeRest)
+		e.exInputFinish()
+	}
 	return nil
+}
+
+// globalInputText splits the text after "a|", "i|" or "c|" in a :g body into
+// the lines to insert (nvi ex_aci): the lines are separated by newlines, an
+// empty line is kept only at the end, and a line holding just "." ends the
+// text, the rest being more commands for the body, which it returns.
+func globalInputText(text string) (lines [][]rune, rest string) {
+	for text != "" {
+		line, after, nl := strings.Cut(text, "\n")
+		if line != "" || !nl {
+			if line == "." {
+				return lines, after
+			}
+			lines = append(lines, []rune(line))
+		}
+		if nl && after == "" {
+			lines = append(lines, nil) // a trailing newline: an empty line
+		}
+		text = after
+	}
+	return lines, ""
 }
 
 // exInputKey handles a keypress while collecting a/i/c input. Lines accumulate
@@ -559,30 +597,50 @@ func (e *Engine) exPrint(c *exCmd) error  { return e.printRange(c, false, false)
 func (e *Engine) exNumber(c *exCmd) error { return e.printRange(c, true, false) }
 func (e *Engine) exList(c *exCmd) error   { return e.printRange(c, false, true) }
 
+// printUsage is nvi's usage text for the print commands.
+var printUsage = map[string]string{
+	"print":  "[line [,line]] p[rint] [count] [#l]",
+	"number": "[line [,line]] nu[mber] [count] [l]",
+	"#":      "[line [,line]] # [count] [l]",
+	"list":   "[line [,line]] l[ist] [count] [#]",
+}
+
 func (e *Engine) printRange(c *exCmd, number, list bool) error {
 	l1, l2, err := e.rangeOf(c)
 	if err != nil {
 		return err
 	}
-	useList := list || e.scr.opts.Bool("list")
-	ps := e.scr.printSet()
+	// The flags after the count add to the command's own: "2p #l" prints
+	// the line numbered and listed (nvi ex_pr passes cmdp->iflags).
+	if !c.takeFlags(c.arg) {
+		return fmt.Errorf("Usage: %s", printUsage[c.def.full])
+	}
+	number = number || c.flags.hash
+	list = list || c.flags.list
+	c.flags.hash, c.flags.list, c.flags.print = false, false, false
 	var out []string
 	for ln := l1; ln <= l2; ln++ {
-		runes := ps.expand(e.scr.lineRunes(ln))
-		var text string
-		if useList {
-			text = FormatListLine(runes)
-		} else {
-			text = FormatRawBytes(runes) // raw file bytes as \xNN (nvi ex_prchars)
-		}
-		if number {
-			text = fmt.Sprintf("%6d  %s", ln, text)
-		}
-		out = append(out, text)
+		out = append(out, e.exLineText(ln, number, list))
 	}
 	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: 0}
 	e.presentExLines(out)
 	return nil
+}
+
+// exLineText is line ln as ex prints it (nvi ex_print): numbered with "#",
+// in list form with "l" or the list option.
+func (e *Engine) exLineText(ln int64, number, list bool) string {
+	runes := e.scr.printSet().expand(e.scr.lineRunes(ln))
+	var text string
+	if list || e.scr.opts.Bool("list") {
+		text = FormatListLine(runes)
+	} else {
+		text = FormatRawBytes(runes) // raw file bytes as \xNN (nvi ex_prchars)
+	}
+	if number {
+		text = fmt.Sprintf("%6d  %s", ln, text)
+	}
+	return text
 }
 
 // presentExLines shows ex command output: echoed to the transcript in ex (Q)

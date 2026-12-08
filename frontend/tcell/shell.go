@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+
+	"govi/engine"
 )
 
 // RunShell suspends the full-screen display and runs an interactive shell, then
@@ -19,7 +21,7 @@ func (f *Frontend) RunShell(shell string, inExMode bool) error {
 	}
 
 	// nvi runs $shell -c "$shell -i".
-	cmd := exec.Command(shell, "-c", shell+" -i")
+	cmd := engine.ShellCommand(shell, shell+" -i")
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

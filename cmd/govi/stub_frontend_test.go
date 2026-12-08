@@ -497,3 +497,16 @@ func TestRun_exBatchKeepsCR(t *testing.T) {
 		t.Errorf("file = %q, want each line split at its first e", got)
 	}
 }
+
+// A system error in a batch script keeps its "Error: " ahead of the script
+// position, as nvi's M_SYSERR does: "Error: script, 1: f: Not a directory".
+func TestRun_exBatchSysErrPrefix(t *testing.T) {
+	file := writeFixture(t, "a\n")
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false, "cd %\n")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	if want := "Error: script, 1: " + file + ": Not a directory\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}

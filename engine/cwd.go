@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // SetCwd sets this editor instance's working directory (per tab in GoVi.app).
@@ -78,7 +80,22 @@ func (e *Engine) exCd(c *exCmd) error {
 		}
 	}
 
-	dir := strings.TrimSpace(c.arg)
+	// The syntax is "!f1o" (ex/ex_cmd.c): the argument is expanded like a
+	// file name (% and #, shell metacharacters) and must come to at most one
+	// name.
+	dir := ""
+	if arg := strings.TrimSpace(c.arg); arg != "" {
+		names, err := e.expandFileArgs(arg)
+		if err != nil {
+			return err
+		}
+		if len(names) > 1 {
+			return fmt.Errorf("Usage: %s", nviUsage[c.def.full])
+		}
+		if len(names) == 1 {
+			dir = names[0]
+		}
+	}
 	homeCd := dir == ""
 	if homeCd {
 		home, err := os.UserHomeDir()
@@ -89,13 +106,16 @@ func (e *Engine) exCd(c *exCmd) error {
 	}
 
 	e.ensureCwd()
-	if abs, ok := e.cdTo(dir); ok {
+	abs, cdErr := e.cdTo(dir)
+	if cdErr == nil {
 		e.cwd = abs
 		return nil
 	}
 
+	// A failure is nvi's M_SYSERR for the directory, with the error of the
+	// last chdir tried (ex_cd.c: "Error: dir: Not a directory").
 	if homeCd || cdDirectOnly(dir) {
-		return fmt.Errorf("%s", dir)
+		return fmt.Errorf("Error: %s: %s", dir, sysErrText(cdErr))
 	}
 
 	cdpath := e.scr.opts.Str("cdpath")
@@ -112,41 +132,45 @@ func (e *Engine) exCd(c *exCmd) error {
 			base = e.cwd
 		}
 		candidate := filepath.Join(base, dir)
-		if abs, ok := e.cdTo(candidate); ok {
+		abs, err := e.cdTo(candidate)
+		if err == nil {
 			e.cwd = abs
 			e.scr.msg = fmt.Sprintf("New current directory: %s", abs)
 			e.scr.msgKind = MsgInfo
 			return nil
 		}
+		cdErr = err
 	}
-	return fmt.Errorf("%s", dir)
+	return fmt.Errorf("Error: %s: %s", dir, sysErrText(cdErr))
 }
 
-func (e *Engine) cdTo(dir string) (string, bool) {
+// cdTo resolves dir against the working directory and checks that it is a
+// directory, returning chdir(2)'s error when it would fail.
+func (e *Engine) cdTo(dir string) (string, error) {
 	target := dir
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(e.cwd, target)
 	}
 	target = filepath.Clean(target)
 	info, err := os.Stat(target)
-	if err != nil || !info.IsDir() {
-		return "", false
-	}
-	abs, err := filepath.Abs(target)
 	if err != nil {
-		return "", false
+		var pe *os.PathError
+		if errors.As(err, &pe) {
+			return "", pe.Err
+		}
+		return "", err
 	}
-	return abs, true
+	if !info.IsDir() {
+		return "", syscall.ENOTDIR
+	}
+	return filepath.Abs(target)
 }
 
+// cdDirectOnly reports a directory that :cd tries only as given, not along
+// cdpath: one beginning with "/", ".", or ".." followed by "/" or nothing
+// (ex_cd.c).
 func cdDirectOnly(dir string) bool {
-	if filepath.IsAbs(dir) {
-		return true
-	}
-	if dir == "." {
-		return true
-	}
-	return strings.HasPrefix(dir, "../") || strings.HasPrefix(dir, "./")
+	return strings.HasPrefix(dir, "/") || dir == "." || dir == ".." || strings.HasPrefix(dir, "../")
 }
 
 func cdpathPrefixes(cdpath string) []string {

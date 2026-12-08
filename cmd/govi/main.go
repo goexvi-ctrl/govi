@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
@@ -430,7 +429,7 @@ func (nullHost) Run()                                 {}
 // nobody types on, and a command that reads its input (e.g. a repeated filter
 // via !!) would wait forever.
 func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error) {
-	c := exec.Command(shell, "-c", cmd)
+	c := engine.ShellCommand(shell, cmd)
 	c.Dir = cwd
 	c.Stdin = h.stdin
 	c.Stderr = h.stderr
@@ -469,7 +468,13 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 				fmt.Fprintln(stdout, err)
 			} else {
 				// One line per message (a :set reports each bad argument).
+				// A system error (nvi M_SYSERR, "Error: name: reason")
+				// keeps its "Error: " in front of the place (common/msg.c).
 				for _, m := range strings.Split(err.Error(), "\n") {
+					if rest, ok := strings.CutPrefix(m, "Error: "); ok {
+						fmt.Fprintf(stdout, "Error: script, %d: %s\n", lineno, rest)
+						continue
+					}
 					fmt.Fprintf(stdout, "script, %d: %s\n", lineno, m)
 				}
 			}

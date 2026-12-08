@@ -93,7 +93,20 @@ var batchOutputCases = []struct {
 	{"subst-zero", substFixture, []string{"0,2s/o/0/", "%p"}},
 	// The redo cursor is where :d left it (D099).
 	{"undo-redo-cursor", "a\nb\nc\nd\ne\n", []string{"2,3d", "u", "u", ".="}},
+	// The # l p flags print the new current line, + and - move it, and :s
+	// prints each changed line (D088). The print commands' own flags are
+	// left out: nvi prints those lines twice (an nvi bug).
+	{"print-flags", exFq, []string{"2,3t$ #", "2d #", "2d 2 l", "1,3j p", "%s/foo/X/ #", "1s/X/Y/ p#l", "2= #", "2,3t0 +", ".=", "2d -", ".="}},
+	// In :g, a i c take their text from the body, not the input (D095).
+	{"global-aci-text", "a line\ntwo spaces\nlast\nmore a\n", []string{"g/one/a", "g/s/i|Z", "g/l/c", "%p", ".="}},
+	// :v has no ! flag, so '!' delimits its RE (D098).
+	{"vglobal-bang-delim", exFq, []string{"v!foo!d", "%p"}},
+	// The shell's $0 is its base name (D154).
+	{"shell-argv0", "a\n", []string{"%!echo $0", "%p"}},
 }
+
+// exFq is the catalog's "fq" fixture.
+const exFq = "aa foo\nbb bar\ncc foo bar\ndd baz\nee foo\nff qux\n"
 
 // substFixture is the catalog's "fs" fixture.
 const substFixture = "foo bar foo\nfoo baz\nqux foo foo foo\nnone\nHello World\n"
