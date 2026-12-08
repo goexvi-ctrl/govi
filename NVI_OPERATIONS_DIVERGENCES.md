@@ -445,27 +445,27 @@ numbered list when the list is next renumbered.
 - level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
 - level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing -- [FIXED] 2026-12-08
 - level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi
-- level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified)
+- level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified) -- keep for now, research
 - level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty" -- [FIXED] 2026-12-08
 - level 5: [D304](#D304) -- error messages are not in reverse video
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0
 - level 5: [D306](#D306) -- Q then `vi` rings a bell
 - level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs -- fixed 2026-12-08
-- level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses
-- level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file)
-- level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits
+- level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses -- decided: keep govi
+- level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file) -- decided: keep govi, research writing in place
+- level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits -- decided: keep govi
 - level 5: [D311](#D311) -- `!!<CR>` then `.`: message text
 - level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified)
 - level 5: [D313](#D313) -- `:pre` on an unchanged buffer
-- level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi)
+- level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi) -- decided: keep govi
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases
-- level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified"
+- level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal
 - level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name
 - level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences
-- nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi
+- nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
 - level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows
 
 ### Possibly fixed already (flagged, not tested)
@@ -593,7 +593,12 @@ the user says otherwise.
 | [D208](#D208) | KEEP | repaint while a command is pending | user (2026-12-08) |
 | [D291](#D291) | KEEP | cursor stays after ^C on the : / line | user (2026-12-08) |
 | [D299](#D299) | KEEP | `:s` count 0 substitutes nothing | user (2026-12-08) |
-| [D302](#D302) | KEEP | `:!false` exit-status message | user (2026-12-08) |
+| [D302](#D302) | KEEP (for now; research) | `:!false` exit-status message | user (2026-12-08) |
+| [D308](#D308) | KEEP | `:e` of an unreadable file is refused | user (2026-12-08) |
+| [D309](#D309) | KEEP (research) | safe write; whether to write in place into the file | user (2026-12-08) |
+| [D310](#D310) | KEEP | starting on an unreadable file exits | user (2026-12-08) |
+| [D314](#D314) | KEEP | `:cs find` with no match (nvi hangs) | user (2026-12-08) |
+| [D322](#D322) | KEEP | no lock message on `:r` / `:w!` of the current file (nvi bug) | user (2026-12-08) |
 | [D189](#D189) | `^A` under nomagic never matches: v_searchw's `[[:<:]]` / `[[:>:]]` go through re_conv, which escapes their `[` (`:set nomagic` `5G^A` on d.txt: nvi "Pattern not found", govi finds it) | likely (fix agent, from the source) | keep govi |
 | [D285](#D285) | `^W` / `^U` after `^T` under autoindent erase text from before the insert (`A^Tx^W^W` on `foo` leaves `f`) | likely (fix agent) | keep govi |
 | [D248](#D248) | `:g/x/1`: nvi reads the number past the end of its copy of the body ("The  command is unknown"; a bus error in batch); its own `:g/x/ 1` prints line 1 per match, as govi does | likely (fix agent, from the source) | keep govi |
@@ -5109,7 +5114,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D302"></a>
 
-### D302 -- `:!false` in vi mode: the exit-status message [KEEP]
+### D302 -- `:!false` in vi mode: the exit-status message [KEEP (for now; research)]
 - Kind: cosmetic
 - Operation(s): `:!false` in vi mode
 - Fixture: any
@@ -5119,6 +5124,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D198 fix agent (goterm), 2026-12-08; not looked into further
 - Notes: not nvi-bug reviewed; the screen state may depend on when the probe read it.
 - **Decided (user, 2026-12-08):** keep govi's exit-status message.
+- **Revised (user, 2026-12-08, later):** not sure; mark for future research and do not change govi for now.
 - Found by: D198 fix agent
 
 <a id="D303"></a>
@@ -5189,7 +5195,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D308"></a>
 
-### D308 -- `:e` of an unreadable file
+### D308 -- `:e` of an unreadable file [KEEP]
 - Kind: behavioral
 - Operation(s): `:e f` where f is not readable
 - Fixture: any
@@ -5198,11 +5204,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: refuses: `Error: f: Permission denied`.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: nvi's text looks like a bug; not nvi-bug reviewed.
+- **Decided (user, 2026-12-08):** keep govi: `:e` of an unreadable file is refused.
 - Found by: Level 5 wording fix agent
 
 <a id="D309"></a>
 
-### D309 -- `:w!` into a read-only directory
+### D309 -- `:w!` into a read-only directory [KEEP]
 - Kind: behavioral
 - Operation(s): `:w!` where the directory is read-only and the file writable
 - Fixture: any
@@ -5211,11 +5218,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: fails with Permission denied: its safe write needs a temp file in that directory.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: govi's atomic save was kept on purpose ([D110](#D110)); a fallback to an in-place write would match nvi.
+- **Decided (user, 2026-12-08):** keep govi's safe write for now. Future research: whether `:w` should write directly into the file (in place, as nvi does) when the directory does not allow a temp file, or always.
 - Found by: Level 5 wording fix agent
 
 <a id="D310"></a>
 
-### D310 -- Starting on an unreadable file
+### D310 -- Starting on an unreadable file [KEEP]
 - Kind: behavioral
 - Operation(s): `govi f` where f is not readable
 - Fixture: any
@@ -5224,6 +5232,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: exits with `govi: Error: ...`.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-08):** keep govi: starting on an unreadable file exits.
 - Found by: Level 5 wording fix agent
 
 <a id="D311"></a>
@@ -5267,7 +5276,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D314"></a>
 
-### D314 -- `:cs find` with no match
+### D314 -- `:cs find` with no match [KEEP]
 - Kind: behavioral
 - Operation(s): `:cs find` that finds nothing
 - Fixture: any
@@ -5276,6 +5285,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `No matches for query` (nvi's own text).
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: likely nvi bug: keep govi.
+- **Decided (user, 2026-12-08):** keep govi (nvi hangs).
 - Found by: Level 5 wording fix agent
 
 <a id="D315"></a>
@@ -5315,6 +5325,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "only one -c command may be specified": the flag parser in cmd/govi/main.go splits the value on commas.
 - Reproduced: Level 5 feedback fix agent, 2026-12-08
 - Notes: any -c command with an address range, `:s` with a comma in the pattern and the like are refused.
+- **Decided (user, 2026-12-08):** leave it for now: the fix needs a change in pborman/getopt.
 - Found by: Level 5 feedback fix agent
 
 <a id="D318"></a>
@@ -5367,7 +5378,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D322"></a>
 
-### D322 -- nvi reports its own file lock on `:r` and `:w!` of the current file
+### D322 -- nvi reports its own file lock on `:r` and `:w!` of the current file [KEEP]
 - Kind: cosmetic
 - Operation(s): `:r f.txt` and `:w! /full/path/f.txt` where f.txt is the file being edited
 - Fixture: any file
@@ -5376,6 +5387,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no lock message.
 - Reproduced: D192 fix agent (oracle probes c_read, b_read, c_wfull_bang), 2026-12-08
 - Notes: looks like an nvi bug; keep govi.
+- **Decided (user, 2026-12-08):** keep govi (nvi bug).
 - Found by: D192 fix agent
 
 <a id="D323"></a>
