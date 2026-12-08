@@ -19,13 +19,24 @@ func fitStatus(line string, cols int) string {
 	return "..." + string(r[len(r)-(cols-3):])
 }
 
+// statusName is the name the status line gives a screen: its file name,
+// "[No file]", or "[Command edit window]" for the cedit window. (nvi edits
+// the history in a temporary file and shows that file's name, which tells
+// the user nothing; govi names the window instead.)
+func (s *screen) statusName() string {
+	switch {
+	case s.comedit:
+		return "[Command edit window]"
+	case s.name == "":
+		return "[No file]"
+	}
+	return s.name
+}
+
 // fileStatus builds the :f / ^G status line (nvi msgq_status).
 func (e *Engine) fileStatus() string {
 	s := e.scr
-	name := s.name
-	if name == "" {
-		name = "[No file]"
-	}
+	name := s.statusName()
 	var b strings.Builder
 	b.WriteString(name)
 	b.WriteString(": ")

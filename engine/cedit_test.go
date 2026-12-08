@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // cclLines returns the colon history buffer's lines as strings.
 func cclLines(e *Engine) []string {
@@ -365,5 +368,25 @@ func TestCeditSearchPromptsNotLogged(t *testing.T) {
 	e.Input(KeyEvent{Key: KeyEnter})
 	if e.cclStore != nil {
 		t.Fatalf("search logged to colon history: %q", cclLines(e))
+	}
+}
+
+// D155: the cedit window's status line names the window, not a file (nvi
+// shows the name of its temporary history file).
+func TestCeditWindowStatusName(t *testing.T) {
+	e, _, _ := newTestEngine(t, "one\ntwo\n")
+	e.Resize(24, 80)
+	setCedit(e, "\x1b")
+	typeColon(e, "set nu")
+	openCedit(e)
+	w := findComedit(e)
+	if w == nil {
+		t.Fatal("no comedit screen")
+	}
+	if got, want := w.msg, "[Command edit window]: unmodified: line 1"; got != want {
+		t.Errorf("split status = %q, want %q", got, want)
+	}
+	if got := e.fileStatus(); !strings.HasPrefix(got, "[Command edit window]: ") {
+		t.Errorf("^G status = %q", got)
 	}
 }

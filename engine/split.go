@@ -216,10 +216,7 @@ func (e *Engine) setStatusMsg(s *screen) {
 // split or screen switch (common/msg.c msgq_status without MSTAT_SHOWLAST),
 // truncated to the screen width the nvi way.
 func (e *Engine) screenStatusMsg(s *screen) string {
-	name := s.name
-	if name == "" {
-		name = "[No file]"
-	}
+	name := s.statusName()
 	var b strings.Builder
 	b.WriteString(name)
 	nameEnd := len([]rune(b.String())) // index of the ':' after the name (nvi np)
