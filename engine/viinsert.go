@@ -32,6 +32,7 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	m.insBreaks = m.insBreaks[:0]
 	m.insKeys = m.insKeys[:0]
 	m.abState, m.abSkipRecord = e.abStart(), false
+	m.bsQuote, m.wmSkip, m.phLen = false, false, 0
 	m.insertCmd = cmd
 	m.insertCount = effCount(m.count)
 	m.count, m.haveCount = 0, false
@@ -56,9 +57,19 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		defer m.recordInsKey(ev)
 	}
 
+	// After a <blank> made wrapmargin break the line, a <space> typed next
+	// is discarded (nvi v_txt.c wm_skip, checked before anything else).
+	if m.wmSkip {
+		m.wmSkip = false
+		if ev.Key == KeyNone && ev.Mods == 0 && ev.Rune == ' ' {
+			return
+		}
+	}
+
 	// ^V quotes the next key: insert it literally with no special handling.
 	if m.literalNext {
 		m.literalNext = false
+		m.phClear(e)
 		// Even a quoted <newline> ends the line (nvi v_txt.c applies Q_VTHIS
 		// to every key but K_NL): a buffer line cannot contain one. A quoted
 		// <Enter> stays a literal carriage return.
@@ -82,16 +93,38 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 
 	// ^X collects up to 6 hex digits -- enough for any Unicode code point -- and
 	// inserts that character. It ends at 6 digits or on the first non-hex key.
+	// While it is pending the line shows ^X and the digits (nvi puts them in
+	// the line). An erase key erases the ^X when no digit follows it, else
+	// the character the digits make (nvi converts them first).
 	if m.hexMode {
-		if isHexDigit(ev.Rune) {
+		if ev.Key == KeyNone && ev.Mods&(ModCtrl|ModAlt) == 0 && isHexDigit(ev.Rune) {
 			m.hexBuf = append(m.hexBuf, ev.Rune)
 			if len(m.hexBuf) >= 6 {
 				m.finishHex(e)
+			} else {
+				m.phShow(e, append([]rune{0x18}, m.hexBuf...), false)
 			}
+			return
+		}
+		if isEraseKey(ev) && len(m.hexBuf) == 0 {
+			m.phClear(e)
+			m.hexMode = false
 			return
 		}
 		m.finishHex(e)
 		// fall through to process the terminating key normally
+	}
+
+	// An erase or kill key just after a '\\' replaces the backslash with
+	// itself, taken literally (nvi v_txt.c K_BACKSLASH: "Quote next
+	// erase/kill"). ^W is not quoted.
+	bsQuote := m.bsQuote
+	m.bsQuote = false
+	if bsQuote && (isEraseKey(ev) || isKillKey(ev)) {
+		if r, ok := literalRune(ev); ok {
+			m.replaceBackslash(e, r)
+		}
+		return
 	}
 
 	// The ^^D / 0^D autoindent-erase forms require the '^' or '0' to be the key
@@ -111,8 +144,9 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 			m.abState = abResolve(m.abState)
 			m.insertNewline(e)
 			m.insertText = append(m.insertText, '\n')
-		case 'v': // literal next
+		case 'v': // literal next: nvi shows a '^' under the cursor meanwhile
 			m.literalNext = true
+			m.phShow(e, []rune{'^'}, true)
 		case 'c': // ^C, the interrupt character: end the insert
 			m.interruptInsert(e)
 		case 'w': // erase the word before the cursor
@@ -132,18 +166,16 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 			m.abState = abNext(m.abState, 0x18)
 			m.hexMode = true
 			m.hexBuf = m.hexBuf[:0]
-		case 'z': // ^Z: leave insert and suspend (historic nvi discards input)
-			m.leaveInsertForSuspend(e)
-			if err := e.doSuspend(false); err != nil {
-				e.scr.msg, e.scr.msgKind = err.Error(), MsgError
-			}
+			m.phShow(e, []rune{0x18}, false)
 		case '@': // NUL: replay the previous insertion
 			m.insertRunes(e, m.savedInsert)
 			m.insertText = append(m.insertText, m.savedInsert...)
 		default:
-			// An unhandled control key (^A ^B ^G ^K ^P ...) is inserted literally,
-			// rendered in caret notation (nvi vi/v_txt.c: a control with no insert
-			// binding lands in the buffer), instead of being discarded.
+			// An unhandled control key (^A ^B ^G ^K ^P ^Z ^_ ...) is inserted
+			// literally, rendered in caret notation (nvi vi/v_txt.c: a control
+			// with no insert binding lands in the buffer; ^Z is K_CNTRLZ, which
+			// text input does not handle, and the tty's suspend character is
+			// off while vi runs), instead of being discarded.
 			if r, ok := ctrlRune(ev); ok && r != 0 {
 				if m.beautifyDrops(e, r) {
 					return
@@ -212,8 +244,92 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		}
 		m.insertRune(e, ev.Rune)
 		m.insertText = append(m.insertText, ev.Rune)
-		m.maybeWrapMargin(e)
+		m.bsQuote = ev.Rune == '\\'
+		m.maybeWrapMargin(e, ev.Rune)
 	}
+}
+
+// isEraseKey reports the erase keys of text input: <Backspace>, ^H and DEL
+// (nvi K_VERASE: ^H and the tty's erase character).
+func isEraseKey(ev KeyEvent) bool {
+	switch {
+	case ev.Key == KeyBackspace:
+		return true
+	case ev.Key != KeyNone:
+		return false
+	case ev.Mods&ModCtrl != 0:
+		return ev.Rune == 'h'
+	}
+	return ev.Rune == '\b' || ev.Rune == 0x7f
+}
+
+// isKillKey reports the line kill key of text input, ^U (nvi K_VKILL).
+func isKillKey(ev KeyEvent) bool {
+	return ev.Key == KeyNone && ev.Mods&ModCtrl != 0 && ev.Rune == 'u'
+}
+
+// replaceBackslash puts r in place of the '\\' just before the cursor (nvi
+// v_txt.c Q_BTHIS: the cursor backs over the backslash and r is entered
+// over it). In R mode the backslash's overtyped original stays remembered.
+func (m *vimode) replaceBackslash(e *Engine, r rune) {
+	s := e.scr
+	line := s.lineView(s.cursor.Line)
+	col := clampIdx(s.cursor.Col, len(line))
+	if col == 0 || line[col-1] != '\\' {
+		return
+	}
+	nl := cloneR(line)
+	nl[col-1] = r
+	s.setLine(s.cursor.Line, nl)
+	if n := len(m.insertText); n > 0 && m.insertText[n-1] == '\\' {
+		m.insertText[n-1] = r
+	}
+}
+
+// phShow shows text at the cursor as the placeholder of a pending ^V or ^X,
+// replacing any placeholder already shown: nvi enters the '^' of ^V, and the
+// ^X and the hex digits after it, into the line until the key that resolves
+// them (v_txt.c K_VLNEXT, K_HEXCHAR). In R mode the placeholder covers the
+// characters it lands on, as nvi's overwrite does. The cursor goes on the
+// placeholder with onIt (^V), else after it.
+func (m *vimode) phShow(e *Engine, text []rune, onIt bool) {
+	m.phClear(e)
+	s := e.scr
+	line := s.lineView(s.cursor.Line)
+	col := clampIdx(s.cursor.Col, len(line))
+	n := 0
+	if m.replaceMode {
+		n = min(len(text), len(line)-col)
+	}
+	m.phSaved = append(m.phSaved[:0], line[col:col+n]...)
+	nl := make([]rune, 0, len(line)+len(text))
+	nl = append(nl, line[:col]...)
+	nl = append(nl, text...)
+	nl = append(nl, line[col+n:]...)
+	s.setLine(s.cursor.Line, nl)
+	m.phCol, m.phLen = col, len(text)
+	s.cursor.Col = col
+	if !onIt {
+		s.cursor.Col += len(text)
+	}
+}
+
+// phClear takes the placeholder phShow put in the line out again, giving
+// back what it covered, and leaves the cursor where it was shown.
+func (m *vimode) phClear(e *Engine) {
+	if m.phLen == 0 {
+		return
+	}
+	s := e.scr
+	line := s.lineView(s.cursor.Line)
+	end := min(m.phCol+m.phLen, len(line))
+	nl := make([]rune, 0, len(line))
+	nl = append(nl, line[:m.phCol]...)
+	nl = append(nl, m.phSaved...)
+	nl = append(nl, line[end:]...)
+	s.setLine(s.cursor.Line, nl)
+	s.cursor.Col = m.phCol
+	m.phLen = 0
 }
 
 // beautifyDrops reports whether the beautify option drops the unquoted
@@ -233,7 +349,14 @@ func (m *vimode) beautifyDrops(e *Engine, r rune) bool {
 // current word, moving that word to a new line. wrapmargin (nvi O_WRAPMARGIN)
 // sets the break column relative to the right edge (cols - wrapmargin); wraplen
 // (O_WRAPLEN) sets it absolutely. If both are set wrapmargin wins, matching nvi.
-func (m *vimode) maybeWrapMargin(e *Engine) {
+// r is the character just typed.
+//
+// As in nvi (vi/v_txt.c txt_margin, then k_cr): the blank is looked for only
+// back to the autoindent or the start of the insert, the <blank>s before the
+// word are deleted from the end of the line, and the new line gets the
+// autoindent like a typed <CR>. A <blank> that causes the break makes a
+// <space> typed next be discarded (wm_skip).
+func (m *vimode) maybeWrapMargin(e *Engine, r rune) {
 	s := e.scr
 	wm := s.opts.Int("wrapmargin")
 	wl := s.opts.Int("wraplen")
@@ -249,25 +372,45 @@ func (m *vimode) maybeWrapMargin(e *Engine) {
 	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
 	dl := makeDisplayLineP(line, s.opts.Int("tabstop"), s.opts.Bool("list"), s.printSet())
-	if DisplayColumn(dl, col) <= breakCol {
+	if col == 0 || DisplayColumn(dl, col) <= breakCol {
 		return
 	}
+	blank := func(r rune) bool { return r == ' ' || r == '\t' }
 	// Break at the last blank before the current word; a word with no blank
 	// before it is left long (nvi does not split a single over-long word).
+	lo := max(m.aiCount, m.insertLo(e))
 	i := col - 1
-	for i >= 0 && line[i] != ' ' && line[i] != '\t' {
+	for !blank(line[i]) {
+		if i <= lo {
+			return
+		}
 		i--
 	}
-	if i < 0 {
-		return
+	// Delete the <blank>s before the word, down to the autoindent or the
+	// start of the insert.
+	h := i
+	for h > 0 && blank(line[h-1]) && h > lo {
+		h--
 	}
-	m.noteBreak(s.cursor.Line, append(cloneR(line[:i]), line[col:]...), i, col-(i+1))
-	s.setLine(s.cursor.Line, cloneR(line[:i]))
-	s.appendLine(s.cursor.Line, cloneR(line[i+1:]))
-	s.cursor = Pos{Line: s.cursor.Line + 1, Col: col - (i + 1)}
+	head := cloneR(line[:h])
+	var indent []rune
+	if s.opts.Bool("autoindent") {
+		if m.aiRestore != nil {
+			indent = m.aiRestore // a ^^D asked for the indent back (nvi nochange)
+		} else {
+			indent = leadingWhitespace(head) // v_txt_auto(sp, OOBLNO, tp, tp->cno, ntp)
+		}
+	}
+	m.aiRestore = nil
+	moved := col - (i + 1)
+	m.noteBreak(s.cursor.Line, append(cloneR(head), line[col:]...), len(head), moved)
+	s.setLine(s.cursor.Line, head)
+	s.appendLine(s.cursor.Line, append(cloneR(indent), line[i+1:]...))
+	s.cursor = Pos{Line: s.cursor.Line + 1, Col: len(indent) + moved}
 	m.aiAbove = append(m.aiAbove, m.aiCount)
-	m.aiCount = 0
+	m.aiCount = len(indent)
 	m.abState = abResolve(m.abState) // nvi goes through k_cr: LINE_RESOLVE
+	m.wmSkip = blank(r)
 }
 
 func (m *vimode) insertRune(e *Engine, r rune) {
@@ -300,8 +443,10 @@ func (m *vimode) insertRune(e *Engine, r rune) {
 
 	// showmatch: briefly flash the matching open bracket. nvi flashes only
 	// for ')' and '}' (v_txt.c K_RIGHTPAREN/K_RIGHTBRACE); including ']' is
-	// vim's set.
-	if (r == ')' || r == '}') && s.opts.Bool("showmatch") {
+	// vim's set. Replayed input -- the repeats of a counted insert and '.'
+	// -- does not flash (v_txt.c resolve: "goto replay" comes before
+	// txt_showmatch), or the cursor would be left on the match.
+	if (r == ')' || r == '}') && s.opts.Bool("showmatch") && !m.insReplay && !m.replaying {
 		if mp, ok := e.findOpenMatch(Pos{Line: s.cursor.Line, Col: col}); ok {
 			s.matchActive = true
 			s.matchPos = mp
@@ -402,6 +547,7 @@ func (m *vimode) typeRuns(e *Engine, evs []KeyEvent) {
 	}
 	m.insertRunes(e, text)
 	m.insertText = append(m.insertText, text...)
+	m.bsQuote = text[len(text)-1] == '\\'
 	if !m.insReplay {
 		m.insKeys = append(m.insKeys, evs...)
 	}
@@ -799,35 +945,63 @@ func (m *vimode) insertLineErase(e *Engine) {
 
 // insertIndent implements insert-mode ^T (nvi v_txt.c txt_dent, isindent=1):
 // advance the cursor's screen column to the next shiftwidth boundary. Any
-// <blank>s immediately before the cursor are first consumed, then the gap from
-// the remaining text to the target column is filled with <tab>s (each worth a
-// full tabstop) and trailing <space>s, inserted AT THE CURSOR. This differs
-// from vim, which shifts the line's leading indent regardless of the cursor.
+// <blank>s immediately before the cursor, back to the start of the insert,
+// are first consumed, then the gap from the remaining text to the target
+// column is filled with <tab>s (each worth a full tabstop) and trailing
+// <space>s, inserted AT THE CURSOR -- in R mode they overwrite, like any
+// typed character. This differs from vim, which shifts the line's leading
+// indent regardless of the cursor.
 func (m *vimode) insertIndent(e *Engine) {
+	s := e.scr
+	col := clampIdx(s.cursor.Col, s.lineLen(s.cursor.Line))
+	target := m.dentColumn(e, col)
+	target += s.opts.Int("shiftwidth") - target%s.opts.Int("shiftwidth")
+	m.dentTo(e, target, true)
+}
+
+// dentColumn is the screen column of col on the cursor line as txt_dent
+// counts it: <tab>s to the next tabstop, everything else one column.
+func (m *vimode) dentColumn(e *Engine, col int) int {
+	s := e.scr
+	line := s.lineView(s.cursor.Line)
+	ts := s.opts.Int("tabstop")
+	c := 0
+	for i := 0; i < col && i < len(line); i++ {
+		if line[i] == '\t' {
+			c += ts - c%ts
+		} else {
+			c++
+		}
+	}
+	return c
+}
+
+// aiEnd is the column where the cursor line's autoindent ends: nvi's
+// tp->ai + tp->offset, the insert start on its first line when it has no
+// autoindent.
+func (m *vimode) aiEnd(e *Engine) int {
+	return max(m.aiCount, m.insertLo(e))
+}
+
+// dentTo is the rest of nvi's txt_dent: back up over the <blank>s before
+// the cursor, no further than the start of the insert, then fill with
+// <tab>s and <space>s up to screen column target (none if the text left is
+// already there). The autoindent becomes what the fill leaves before the
+// cursor for ^D (isindent false) and for a ^T at the end of the autoindent
+// (nvi ai_reset).
+func (m *vimode) dentTo(e *Engine, target int, isindent bool) {
 	s := e.scr
 	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
-	ts, sw := s.opts.Int("tabstop"), s.opts.Int("shiftwidth")
-	scrcol := func(n int) int {
-		c := 0
-		for i := 0; i < n; i++ {
-			if line[i] == '\t' {
-				c += ts - c%ts
-			} else {
-				c++
-			}
-		}
-		return c
-	}
-	target := scrcol(col)
-	target += sw - target%sw
-
-	lo := col
-	for lo > 0 && (line[lo-1] == ' ' || line[lo-1] == '\t') {
-		lo--
+	ts := s.opts.Int("tabstop")
+	aiReset := !isindent || col == m.aiEnd(e)
+	lo := m.insertLo(e)
+	b := col
+	for b > lo && (line[b-1] == ' ' || line[b-1] == '\t') {
+		b--
 	}
 	var fill []rune
-	for cno := scrcol(lo); cno < target; {
+	for cno := m.dentColumn(e, b); cno < target; {
 		if step := ts - cno%ts; cno+step <= target {
 			fill = append(fill, '\t')
 			cno += step
@@ -836,13 +1010,28 @@ func (m *vimode) insertIndent(e *Engine) {
 			cno++
 		}
 	}
-	nl := cloneR(line[:lo])
+	nl := cloneR(line[:b])
 	nl = append(nl, fill...)
-	nl = append(nl, line[col:]...)
+	if m.replaceMode {
+		// The fill overwrites from b on: the backed-over <blank>s, then
+		// the characters after the cursor (remembered for <BS>).
+		for i := col; i < b+len(fill); i++ {
+			if i < len(line) {
+				m.overtyped = append(m.overtyped, line[i])
+			} else {
+				m.overtyped = append(m.overtyped, noOrig)
+			}
+		}
+		if drop := col - (b + len(fill)); drop > 0 {
+			m.overtyped = m.overtyped[:max(len(m.overtyped)-drop, 0)]
+		}
+		nl = append(nl, line[min(max(col, b+len(fill)), len(line)):]...)
+	} else {
+		nl = append(nl, line[col:]...)
+	}
 	s.setLine(s.cursor.Line, nl)
-	atBoundary := col == m.aiCount // ^T at the end of the indent extends it (nvi ai_reset)
-	s.cursor.Col = lo + len(fill)
-	if atBoundary {
+	s.cursor.Col = b + len(fill)
+	if aiReset {
 		m.aiCount = s.cursor.Col
 	}
 }
@@ -853,8 +1042,11 @@ func (m *vimode) insertIndent(e *Engine) {
 //   - plain ^D erases back to the previous shiftwidth column within the indent;
 //   - 0^D erases all the autoindent;
 //   - ^^D erases all the autoindent but restores it on the next opened line.
+//
 // With no autoindent option, at column 0, or once the cursor has moved past the
-// autoindent, ^D falls through to a literal ^D, matching historic vi.
+// autoindent, ^D falls through to a literal ^D, matching historic vi. The
+// autoindent can start at the start of the insert: "A^T^D" on "foo" takes
+// back what the ^T added (nvi tests tp->cno against tp->ai + tp->offset).
 func (m *vimode) insertCtrlD(e *Engine, carat rune) {
 	s := e.scr
 	literal := func() {
@@ -872,22 +1064,23 @@ func (m *vimode) insertCtrlD(e *Engine, carat rune) {
 	if s.cursor.Col == 0 {
 		return // first column, nothing to erase: ignore (historic practice)
 	}
+	noAI := m.aiCount <= m.insertLo(e)
 	switch carat {
 	case '^': // ^^D: erase all the indent, restore it on the next line.
-		if m.aiCount == 0 || s.cursor.Col > m.aiCount+1 {
+		if noAI || s.cursor.Col > m.aiCount+1 {
 			literal()
 			return
 		}
 		m.aiRestore = cloneR(s.lineView(s.cursor.Line)[:m.aiCount])
 		m.eraseToLeftMargin(e)
 	case '0': // 0^D: erase all the indent.
-		if m.aiCount == 0 || s.cursor.Col > m.aiCount+1 {
+		if noAI || s.cursor.Col > m.aiCount+1 {
 			literal()
 			return
 		}
 		m.eraseToLeftMargin(e)
 	default: // ^D: erase back one shiftwidth.
-		if m.aiCount == 0 || s.cursor.Col > m.aiCount {
+		if noAI || s.cursor.Col > m.aiCount {
 			literal()
 			return
 		}
@@ -907,34 +1100,20 @@ func (m *vimode) eraseToLeftMargin(e *Engine) {
 	m.aiCount = 0
 }
 
-// insertDedent rebuilds the leading autoindent so the first non-blank sits at the
-// previous shiftwidth boundary (nvi txt_dent with isindent=0). Everything before
-// the cursor is autoindent whitespace, so it is replaced wholesale.
+// insertDedent moves the cursor back to the previous shiftwidth column (nvi
+// txt_dent with isindent=0): the <blank>s before it are replaced by the fill
+// that reaches that column.
 func (m *vimode) insertDedent(e *Engine) {
 	s := e.scr
-	line := s.lineView(s.cursor.Line)
-	col := clampIdx(s.cursor.Col, len(line))
-	ts, sw := s.opts.Int("tabstop"), s.opts.Int("shiftwidth")
-	if sw <= 0 {
-		sw = ts
-	}
-	current := 0
-	for i := 0; i < col; i++ {
-		if line[i] == '\t' {
-			current += ts - current%ts
-		} else {
-			current++
-		}
-	}
+	current := m.dentColumn(e, clampIdx(s.cursor.Col, s.lineLen(s.cursor.Line)))
 	if current == 0 {
 		return
 	}
-	target := ((current - 1) / sw) * sw
-	indent := makeIndent(target, ts)
-	nl := append(cloneR(indent), line[col:]...)
-	s.setLine(s.cursor.Line, nl)
-	s.cursor.Col = len(indent)
-	m.aiCount = len(indent)
+	sw := s.opts.Int("shiftwidth")
+	if sw <= 0 {
+		sw = s.opts.Int("tabstop")
+	}
+	m.dentTo(e, ((current-1)/sw)*sw, false)
 }
 
 func isHexDigit(r rune) bool {
@@ -944,10 +1123,15 @@ func isHexDigit(r rune) bool {
 // finishHex inserts the character whose hex code (up to 6 digits) was collected
 // after ^X. This is a deliberate modern extension of nvi's ^X: any Unicode code
 // point can be entered -- 2 digits for a byte, 4 for the BMP, 6 for astral
-// planes. An out-of-range or surrogate value is inserted as U+FFFD.
+// planes. An out-of-range or surrogate value is inserted as U+FFFD. With no
+// digits the ^X itself stays, a literal character (nvi v_txt.c: txt_hex
+// runs only once a digit follows the ^X).
 func (m *vimode) finishHex(e *Engine) {
 	m.hexMode = false
+	m.phClear(e)
 	if len(m.hexBuf) == 0 {
+		m.insertRune(e, 0x18)
+		m.insertText = append(m.insertText, 0x18)
 		return
 	}
 	v := 0
@@ -973,28 +1157,6 @@ func hexVal(r rune) int {
 		return int(r-'A') + 10
 	}
 	return 0
-}
-
-// leaveInsertForSuspend exits insert mode for ^Z without applying an insert
-// count repeat or updating the NUL-replay buffer.
-func (m *vimode) leaveInsertForSuspend(e *Engine) {
-	s := e.scr
-	m.hexMode = false
-	m.hexBuf = m.hexBuf[:0]
-	m.literalNext = false
-	changed := len(m.insertText) > 0 || m.insertCmd == 'o' || m.insertCmd == 'O' || m.insertCmd == 'c'
-	m.inserting = false
-	m.replaceMode = false
-	s.mode = ModeCommand
-	s.showModeLabel = "Command"
-	if s.cursor.Col > 0 {
-		s.cursor.Col--
-	}
-	e.endChange()
-	s.clampCursor()
-	if changed {
-		m.changed = true
-	}
 }
 
 func (m *vimode) finishInsert(e *Engine) {

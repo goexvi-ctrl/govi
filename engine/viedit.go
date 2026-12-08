@@ -481,8 +481,9 @@ func (e *Engine) putChars(after bool, txt register.Text) Pos {
 	return start
 }
 
-// replaceChar implements r: replace count chars under/after the cursor with c.
-func (e *Engine) replaceChar(c rune, count int, m *vimode) {
+// replaceChar implements r: replace count chars under/after the cursor with c,
+// or with one line break when split is set (see replaceArg).
+func (e *Engine) replaceChar(c rune, count int, split bool, m *vimode) {
 	s := e.scr
 	line := s.lineRunes(s.cursor.Line)
 	if s.cursor.Col+count > len(line) {
@@ -490,7 +491,7 @@ func (e *Engine) replaceChar(c rune, count int, m *vimode) {
 		return
 	}
 	e.beginChange()
-	if c == '\r' || c == '\n' {
+	if split {
 		// r<Enter>: replace the count target chars with a line break, splitting
 		// the line. The replaced chars are dropped; text after them moves to a new
 		// line and the cursor lands at its start (nvi v_replace).

@@ -323,7 +323,7 @@ These are the authoritative references; the summaries below match them.
 | **`^D` `^T`** | Shift left / right (with autoindent) |
 | **`^X`** *hex* | Insert a Unicode code point — up to 6 hex digits (2/4/6 for a byte / BMP / astral); ends at 6 digits or a non-hex key |
 | **`^@`** (NUL) | Replay previous insertion |
-| **`^Z`** | Suspend (leaves insert mode; terminal only) |
+| **`^Z`** | Inserted literally, as in nvi (suspend from command mode) |
 
 With **`autoindent`** (**`:set ai`**), new lines inherit the current line's
 leading whitespace.

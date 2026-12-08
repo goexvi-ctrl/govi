@@ -85,6 +85,11 @@ type screen struct {
 	// file in the same screen keeps it.
 	dot       []KeyEvent
 	dotPutReg rune
+	// rLast is the character of the last r command, which '.' of an r
+	// cancelled with <escape> uses (nvi VIP(sp)->rlast); rLastSet says
+	// there is one.
+	rLast    rune
+	rLastSet bool
 
 	// roFromPerm records that `readonly` was set at open because the file
 	// was not writable (nvi file_init, common/exf.c), so opening a writable
@@ -113,6 +118,7 @@ type screen struct {
 	colon          []rune
 	cmdPrefix      rune
 	cmdLiteralNext bool // ^V: insert next character literally
+	cmdBsQuote     bool // a '\\' was just typed: it quotes an erase or kill key
 	cmdHexMode     bool // ^X: collecting a hexadecimal character code
 	cmdHexBuf      []rune
 

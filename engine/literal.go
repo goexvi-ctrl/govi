@@ -62,8 +62,10 @@ func literalRune(ev KeyEvent) (rune, bool) {
 		return '\n', true
 	case '\t':
 		return '\t', true
-	case '\b', 0x7f:
+	case '\b':
 		return '\b', true
+	case 0x7f: // DEL (^?) is itself, as in nvi: ^V<DEL> enters a ^?
+		return 0x7f, true
 	case 0x1b:
 		return 0x1b, true
 	}

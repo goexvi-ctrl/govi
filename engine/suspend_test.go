@@ -24,7 +24,10 @@ func TestCtrlZSuspend(t *testing.T) {
 	}
 }
 
-func TestCtrlZSuspendFromInsert(t *testing.T) {
+// TestCtrlZInInsertIsLiteral: ^Z does not suspend from insert mode; it is
+// entered like other control characters (nvi has no text-input binding for
+// it and turns the tty's suspend character off, D221).
+func TestCtrlZInInsertIsLiteral(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})
 	e.OpenArgs(nil)
@@ -33,11 +36,14 @@ func TestCtrlZSuspendFromInsert(t *testing.T) {
 	e.Input(KeyEvent{Rune: 'i'})
 	e.Input(KeyEvent{Rune: 'x'})
 	e.Input(KeyEvent{Rune: 'z', Mods: ModCtrl})
-	if e.scr.mode != ModeCommand {
-		t.Fatalf("expected command mode after ^Z in insert, got %v", e.scr.mode)
+	if e.scr.mode != ModeInsert {
+		t.Fatalf("expected insert mode after ^Z in insert, got %v", e.scr.mode)
 	}
-	if !fe.suspended {
-		t.Fatal("^Z in insert should suspend")
+	if fe.suspended {
+		t.Fatal("^Z in insert should not suspend")
+	}
+	if got := string(e.scr.lineView(1)); got != "x\x1a" {
+		t.Fatalf("line %q, want %q", got, "x\x1a")
 	}
 }
 

@@ -67,6 +67,25 @@ type vimode struct {
 	hexBuf      []rune // accumulated hex digits
 	savedInsert []rune // text of the last completed insertion (for NUL replay)
 
+	// bsQuote is set just after a '\' is typed: an erase or kill key next
+	// replaces it with that control character (nvi v_txt.c K_BACKSLASH,
+	// Q_BTHIS). wmSkip is set when a typed <blank> made wrapmargin break
+	// the line: a <space> typed next is discarded (nvi wm_skip).
+	bsQuote bool
+	wmSkip  bool
+
+	// A pending ^V or ^X is shown in the line as nvi shows it: phLen
+	// placeholder runes ("^", or ^X and the hex digits so far) at column
+	// phCol; in R mode they cover the characters in phSaved, which come
+	// back when the placeholder goes (see phShow).
+	phCol   int
+	phLen   int
+	phSaved []rune
+
+	// rQuote is set when r's character began with ^V: the next key is the
+	// character, taken literally (nvi v_replace.c quote).
+	rQuote bool
+
 	// insBreaks records each line break made during this insert (<CR>, or a
 	// wrapmargin break), newest last: nvi's queue of TEXT lines, which lets
 	// <BS>, ^W and ^U at column 0 back up onto the previous line (txt_backup).
@@ -956,6 +975,10 @@ func (m *vimode) applyMotionOrOp(e *Engine, mot motion, ok bool) {
 func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 	key := m.pending
 	m.pending = 0
+	if key == 'r' {
+		m.replaceArg(e, ev)
+		return
+	}
 	c := ev.Rune
 	if ev.Key == KeyEnter {
 		c = '\r'
@@ -984,10 +1007,6 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 	case 'f', 'F', 't', 'T':
 		m.findCmd, m.findChar = key, c
 		m.doMotion(e, key, c)
-	case 'r':
-		total := effCount(m.count)
-		m.count, m.haveCount = 0, false
-		e.replaceChar(c, total, m)
 	case 'm':
 		e.scr.marks.Set(c, mark.Mark{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
 	case '`':
@@ -1072,6 +1091,57 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			m.changed = true
 		}
 	}
+}
+
+// replaceArg handles the key read for r's character (nvi vi/v_replace.c
+// v_replace). The character is taken as typed, control characters too
+// (r^A puts a ^A); ^V quotes the next key, so r^V<Esc> and r^V<CR> put an
+// <escape> and a carriage return in the line. <CR> and <newline> split the
+// line instead, a quoted <CR> excepted. An unquoted <escape> or ^C cancels
+// the count and buffer, but nvi's r still succeeds without reading a
+// character: it becomes the dot command, and '.' then replaces with the
+// character of the last r (vip->rlast), so "rxw3r<Esc>." puts three x.
+// Before any r had a character nvi's '.' writes a NUL; govi fails instead.
+func (m *vimode) replaceArg(e *Engine, ev KeyEvent) {
+	s := e.scr
+	quoted := m.rQuote
+	m.rQuote = false
+	if !quoted && ev.Key == KeyNone && ev.Mods&ModCtrl != 0 && ev.Rune == 'v' {
+		m.rQuote = true
+		m.pending = 'r'
+		return
+	}
+	total := effCount(m.count)
+	m.count, m.haveCount = 0, false
+	var c rune
+	split := false
+	switch {
+	case !quoted && (ev.Key == KeyEscape || colonInterrupt(ev)):
+		if !m.replaying {
+			m.reg = 0
+			m.op, m.opCount, m.opReg = 0, 0, 0
+			m.yanked = true // sets dot without changing the buffer
+			if ev.Key != KeyEscape {
+				s.msg, s.msgKind = "Interrupted", MsgError
+			}
+			return
+		}
+		if !s.rLastSet {
+			e.fe.Bell()
+			return
+		}
+		c = s.rLast
+		split = c == '\n' || c == '\r'
+	default:
+		r, ok := literalRune(ev)
+		if !ok {
+			return
+		}
+		c = r
+		split = c == '\n' || c == '\r' && !quoted
+		s.rLast, s.rLastSet = c, true
+	}
+	e.replaceChar(c, total, split, m)
 }
 
 // execBuffer implements @<buffer>: run the named register's contents as vi

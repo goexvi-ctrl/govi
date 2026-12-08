@@ -57,6 +57,19 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		}
 	}
 
+	// On the vi prompt, as in insert mode, an erase or kill key just after
+	// a '\\' replaces it with itself (nvi v_txt.c K_BACKSLASH).
+	bsQuote := s.cmdBsQuote
+	s.cmdBsQuote = false
+	if bsQuote && (isEraseKey(ev) || isKillKey(ev) || ev.Rune == 0x15) {
+		if n := len(s.colon); n > 0 && s.colon[n-1] == '\\' {
+			if r, ok := literalRune(ev); ok {
+				s.colon[n-1] = r
+				return
+			}
+		}
+	}
+
 	if colonInterrupt(ev) {
 		s.resetColonEdit()
 		if opts.onEscape != nil {
@@ -131,6 +144,7 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 				s.cmdAbState = abNext(s.cmdAbState, ev.Rune)
 			}
 			s.colon = appendColonRune(s.colon, ev.Rune)
+			s.cmdBsQuote = opts.prompt && ev.Rune == '\\'
 		}
 	}
 }
@@ -253,6 +267,7 @@ func (s *screen) cmdlineFinishHex() rune {
 
 func (s *screen) resetColonEdit() {
 	s.cmdLiteralNext = false
+	s.cmdBsQuote = false
 	s.cmdHexMode = false
 	s.cmdHexBuf = s.cmdHexBuf[:0]
 }
