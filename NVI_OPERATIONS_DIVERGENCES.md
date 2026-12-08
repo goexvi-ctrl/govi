@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 331 (D001-D331). D258-D331 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 338 (D001-D338). D258-D338 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -455,14 +455,14 @@ numbered list when the list is next renumbered.
 - level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file) -- decided: keep govi, research writing in place
 - level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits -- decided: keep govi
 - level 5: [D311](#D311) -- `!!<CR>` then `.`: message text -- decided: follow nvi
-- level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified) -- decided: follow nvi
+- level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified) -- decided: follow nvi -- [FIXED] 2026-12-08 (with D319)
 - level 5: [D313](#D313) -- `:pre` on an unchanged buffer -- decided: follow nvi
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi) -- decided: keep govi
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing -- decided: follow nvi (parts 1, 2); part 3 to look at
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases -- [FIXED] 2026-12-08
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi
-- level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name
+- level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name -- [FIXED] 2026-12-08
 - level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
@@ -475,6 +475,13 @@ numbered list when the list is next renumbered.
 - level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source)
 - level 5: [D330](#D330) -- no TERM or an unknown one: nvi refuses to run a batch script
 - nvi-bug group (proposed): [D331](#D331) -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script; keep govi
+- level 5: [D332](#D332) -- after `:e f|cmd`, the message block is drawn over the new file's text, not the old one's
+- level 4: [D333](#D333) -- `:e f|%s/.../` leaves the screen at the top instead of putting the cursor line first
+- level 4: [D334](#D334) -- `:h` is not taken as `:help`
+- level 5: [D335](#D335) -- `:f` after editing a missing file says "unmodified", not "new file"
+- level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk)
+- level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1
+- nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -508,7 +515,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D331, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D338, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5263,16 +5270,17 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D312"></a>
 
-### D312 -- A ^V-quoted `|` in `:exusage` and `:map` arguments
+### D312 -- A ^V-quoted `|` in `:exusage` and `:map` arguments [FIXED]
 - Kind: behavioral
 - Operation(s): `:exusage a^V|b`, `:map a^V|b x|map`
 - Fixture: any
 - Keys: `":exusage a\x16|b\r"`
-- nvi: not checked.
+- nvi: takes the ^V-quoted `|` as part of the argument: `:exusage a^V|b` gives "The a|b command is unknown", and `:map a^V|b x|map` maps `a|b` to `x`, then lists it.
 - govi: splits the command at the quoted `|`.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: unverified against nvi.
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi; with [D319](#D319)): govi takes the ^V-quoted `|` as part of the argument, as nvi does. Only the `:map` listing is missing, which is [D295](#D295). Test: TestBarSplitRule.
 - Found by: Level 5 wording fix agent
 
 <a id="D313"></a>
@@ -5360,7 +5368,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D319"></a>
 
-### D319 -- `:e file|cmd` takes the whole argument as the file name
+### D319 -- `:e file|cmd` takes the whole argument as the file name [FIXED]
 - Kind: behavioral
 - Operation(s): `:e`, probably the other file-argument commands, followed by `|`
 - Fixture: any file
@@ -5368,6 +5376,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: splits at `|`: edits g.txt, then reports "The zzz command is unknown.".
 - govi: edits a file named "g.txt|zzz".
 - Reproduced: D192 fix agent (oracle probe), 2026-12-08
+- Fixed (2026-12-08, user: split the same way nvi does): a `|` ends ex commands as in nvi's ex_cmd. Only `!`, `:g`, `:v`, `:r !` and `:w !` (a blank, then `!`) take the rest of the line. `:e`, `:ex`, `:n`, `:vs` and vi-mode `:vi` take their `+cmd` to the first unquoted blank, then split. `:s` skips its RE and replacement. A ^V (also ^Q, but not in `:source`, exrc, EXINIT or `-c`) quotes a `|` or newline and is dropped; a backslash quotes nothing (`:e g\|h` is `:e g\` then `:h`). A `+cmd` is put in front of the rest of the line with nothing between (`:e +2 f|zzz` runs `2zzz`, as nvi's "Prepend the + command"); ^V, not a backslash, quotes a blank in it, and a bare `+` runs nothing. After `:e f|cmd`, f's status line follows cmd's messages, except after a switch to a new screen. Not copied: a ^V inside a `+cmd` corrupts nvi's command buffer (`:e +set^V ts=3 g.txt` sets ts=33 and edits `g.tx`; `e +2^V m.txt|p` is a bus error). Checked: screen probes 39 -> 53 of 90 matching, batch 11 -> 18 of 26; what is left is D193, D295/D158, D101, D222, `:mk` option differences and [D332](#D332)-[D337](#D337). Tests: engine/barsplit_test.go (TestBarSplitRule, TestEditBarRunsRest, TestEditPlusCmdJoinsRest, TestNewScreenBarNoStatus, TestExMoreCommandsQuote).
 - Found by: D192 fix agent
 
 <a id="D320"></a>
@@ -5523,6 +5532,92 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: nvi bug; record only, keep govi.
 - Found by: D305 fix agent
+
+<a id="D332"></a>
+
+### D332 -- The text above the message block after a file switch
+- Kind: cosmetic
+- Operation(s): `:e file|cmd` with a message from cmd
+- Fixture: two files
+- Keys: `":e g.txt|zzz\r"`
+- nvi: draws the block "The zzz command is unknown." / "g.txt: unmodified: line 1" / "Press any key to continue:" over the old file's text, which is not redrawn yet.
+- govi: draws the same block over g.txt's text.
+- Reproduced: D319 fix agent (goterm), 2026-12-08
+- Found by: D319 fix agent
+
+<a id="D333"></a>
+
+### D333 -- Screen placement after a file switch and a command that moves the cursor
+- Kind: behavioral
+- Operation(s): `:e file|cmd`
+- Fixture: m.txt of 5 lines
+- Keys: `":e m.txt|%s/m/M/\r"`
+- nvi: line 5 (the cursor line) is at the top of the screen, as after a `+cmd`.
+- govi: the screen shows lines 1-5, with the cursor on line 5.
+- Reproduced: D319 fix agent (goterm), 2026-12-08
+- Found by: D319 fix agent
+
+<a id="D334"></a>
+
+### D334 -- `:h` is not `:help`
+- Kind: behavioral
+- Operation(s): `:h`
+- Fixture: any
+- Keys: `":h\r"`
+- nvi: runs `:help` (the only command starting with h, so ex_comm_search takes it).
+- govi: "The h command is unknown" (help needs at least `he`).
+- Reproduced: D319 fix agent, 2026-12-08
+- Found by: D319 fix agent
+
+<a id="D335"></a>
+
+### D335 -- `:f` after editing a file that does not exist says "unmodified"
+- Kind: cosmetic
+- Operation(s): `:e nofile` then `:f` (batch)
+- Fixture: no such file
+- Keys: batch `e nofile`, `f`
+- nvi: "nofile: new file: empty file".
+- govi: "nofile: unmodified: empty file".
+- Reproduced: D319 fix agent (batch), 2026-12-08
+- Found by: D319 fix agent
+
+<a id="D336"></a>
+
+### D336 -- "pending commands discarded" after a quoted `|` in the argument
+- Kind: cosmetic
+- Operation(s): a failing command whose argument holds a quoted `|` (batch, or vi with `verbose`)
+- Fixture: any
+- Keys: batch `s/zz/b|c/` ; `set ts=4^V|set sw=2`
+- nvi: after the error, also "Ex command failed: pending commands discarded": its err: path rescans the argument for a `|`, but only for commands whose argument parsing leaves the text in place (`:d ^V|x` does not do it).
+- govi: only the error.
+- Reproduced: D319 fix agent (batch), 2026-12-08
+- Notes: looks like an nvi quirk; probably keep govi.
+- Found by: D319 fix agent
+
+<a id="D337"></a>
+
+### D337 -- Ex-mode `:vi` with no terminal
+- Kind: behavioral
+- Operation(s): `:vi` in a batch script
+- Fixture: any
+- Keys: batch `vi`
+- nvi: "ex/vi: Vi's standard input and output must be a terminal", exit status 1.
+- govi: does nothing, exit status 0.
+- Reproduced: D319 fix agent (batch), 2026-12-08
+- Found by: D319 fix agent
+
+<a id="D338"></a>
+
+### D338 -- `\>` at the start of a later `:s///g` match
+- Kind: behavioral
+- Operation(s): `:s` with `g` and a pattern that starts with `\>` (or another context-dependent assertion)
+- Fixture: `["ab<e>)"]`
+- Keys: batch `%s#\>..#Y#g`
+- nvi: "abY>)": after the first match, the search goes on from the match end without seeing the character before it, so `\>` cannot match there.
+- govi: "abYY": `\>` matches between "e" and ">", so ">)" is replaced too.
+- Reproduced: main session (batch), 2026-12-08; found by TestRegexBREFuzz (seed 1796773375734737000), which fails on that seed at HEAD too
+- Notes: govi's answer is the one the pattern asks for; nvi's comes from Spencer regexec's REG_NOTBOL start. Probably keep govi, and teach the fuzzer to skip this case.
+- Found by: main session, while merging D319
 
 ## Excluded / not counted
 
