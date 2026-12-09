@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 464 (D001-D464). D258-D464 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 466 (D001-D466). D258-D466 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -492,7 +492,7 @@ numbered list when the list is next renumbered.
 - level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D345](#D345) -- a script that ends without `q` exits 1 in nvi (looks like an nvi bug)
 - level 5: [D346](#D346) -- a/i/c input lines are counted as script lines in govi's error prefix
-- level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
+- [FIXED] level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
 - level 5: [D348](#D348) -- `noopen` does not block `:visual`
 - level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
 - level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
@@ -601,7 +601,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
 - [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
 - level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
-- level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
+- [FIXED] level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
 - [FIXED] level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
 - level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
 - level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
@@ -610,6 +610,8 @@ numbered list when the list is next renumbered.
 - level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
 - level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
 - level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
+- level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
+- level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -643,7 +645,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D464, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D466, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5933,7 +5935,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D347"></a>
 
-### D347 -- Any `:g` leaves the buffer modified in a script
+### D347 -- Any `:g` leaves the buffer modified in a script [FIXED]
 - Kind: behavioral (govi bug)
 - Operation(s): `:g`, `:v` that change nothing, then `:q`
 - Fixture: any file
@@ -5942,6 +5944,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "script, 2: No write since last change (use ! to override)", exit 1. Reproduces at 10148af; vi mode not checked.
 - Reproduced: D325 fix agent (batch), 2026-12-08
 - Also in vi mode (fixd435 agent, 2026-12-09, at 9c41710): see [D456](#D456).
+- Fixed (2026-12-09, with [D456](#D456)): scripts running `:g`, `:v`, `:g/.../|w`, `:1,1j` on an empty line, no-op `:<`/`:>`, or 0-line `:a`/`:i`/`:r` leave the buffer unmodified, so `q` exits 0. Tests: internal/conformance/batchscript_test.go TestBatchScripts (noop-*); engine/noopmod_test.go.
 - Found by: D325 fix agent
 
 <a id="D348"></a>
@@ -7460,7 +7463,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D456"></a>
 
-### D456 -- A `:s` or `:g` that changes nothing marks the buffer modified (vi mode too)
+### D456 -- A `:s` or `:g` that changes nothing marks the buffer modified (vi mode too) [FIXED]
 - Kind: behavioral
 - Operation(s): `:s`, `:%s`, `:g` with no change, then `:q`
 - Fixture: `hello`, `world`
@@ -7469,6 +7472,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "No write since last change (use ! to override)"; `:f` says "modified"; a recovery file is made.
 - Reproduced: fixd435 agent (goterm), 2026-12-09, at 9c41710
 - Notes: the script form is [D347](#D347).
+- Fixed (2026-12-09, user: Gemini picks it up): the line-edit primitives (setLine, extendLine, setLineKnown, insertLine, appendLine, deleteLine, setFirstLine, touchLine) set the modified flag and count a mutation, as nvi's db_set/db_append/db_insert/db_delete and log_line do; endChange starts recovery and resets the undo direction only when a line changed. `:s`, `:&`, `:~`, `&`, `g&`, `:g`, `:v`, `:s///c` answered n or q, `:g/.../|w`, empty `:r`/`:a`/`:i`, shifts of empty or unindented lines, `:1,1j` on an empty line and `~` on non-letters leave an unmodified buffer unmodified with no recovery file and keep the undo direction; `:s/h/h/`, `:2m1`, `!!cat`, `i<Esc>` still modify (as nvi). `x`, `:w`, `u` recreates the recovery file. Left: `~~` with tildeop on non-letters (nvi reads past the line, v_ulcase.c, and marks it modified; govi does not); [D465](#D465), [D466](#D466). Tests: engine/noopmod_test.go TestNoopCommandsStayUnmodified, TestNoopLikeCommandsThatModify, TestNoopCommandsPreserveUndoAndDot.
 - Found by: fixd435 agent
 
 <a id="D457"></a>
@@ -7574,6 +7578,30 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixuni agent and the G-11 verification (goterm), 2026-12-09
 - Notes: Gemini review G-11 part 2.
 - Found by: Gemini code review (G-11), fixuni agent
+
+<a id="D465"></a>
+
+### D465 -- `u` with nothing to undo is silent under `verbose`
+- Kind: cosmetic
+- Operation(s): `u` in vi mode with verbose set
+- Fixture: `hello`, `world`
+- Keys: `:set verbose`, `u` (also after `:s/zzz/y/`)
+- nvi: "No changes to undo" on the bottom row (common/log.c log_backward uses M_BERR, which msg.c prints when verbose is set).
+- govi: rings the bell only (engine/vi.go doUndoCommand); `:u` already checks verbose.
+- Reproduced: fixd456 agent (goterm), 2026-12-09
+- Found by: fixd456 agent
+
+<a id="D466"></a>
+
+### D466 -- `:q` inside `:g` quits instead of failing
+- Kind: behavioral
+- Operation(s): a file- or screen-changing command in the body of `:g`
+- Fixture: `hello`, `world`
+- Keys: script `g/h/s/h/j/|w|q`
+- nvi: exit 1, "script, 1: Global/v command running when the file/screen changed", then "Ex command failed: pending commands discarded" (ex/ex.c).
+- govi: the buffer is clean after `|w`, so `:q` quits (before [D456](#D456) it refused with "No write since last change" because the buffer was wrongly still modified).
+- Reproduced: fixd456 agent (batch), 2026-12-09
+- Found by: fixd456 agent
 
 ## Excluded / not counted
 
