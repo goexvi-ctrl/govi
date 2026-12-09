@@ -154,6 +154,9 @@ func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (
 	c.Env = shellEnv(e.bangCols(), e.bangRows())
 	var buf bytes.Buffer
 	c.Stdout, c.Stderr = &buf, &buf
+	if e.scr.mode != ModeExText && !e.termOut {
+		e.readHeld = true // runColon gives the display back
+	}
 	interrupted, err := rd.TermRead(c)
 	if interrupted {
 		return buf.String(), errInterrupted
@@ -297,7 +300,7 @@ func (e *Engine) termColon(line string) {
 	}
 	e.colonLine = ":" + line
 	err := e.exExecute(":" + line)
-	if err == nil || err == errSilent {
+	if err == nil || err == errSilent || err == errQuiet {
 		return
 	}
 	if errors.Is(err, errInterrupted) {

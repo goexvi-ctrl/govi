@@ -46,9 +46,11 @@ type Frontend struct {
 	// buffer to 0x0 while keeping the old w/h, and a draw against that spins
 	// forever on zero-width cells.
 	suspended bool
-	// termLeft is set while a :! command has the terminal (TermLeave): the
-	// screen is suspended, and TermReturn resumes it.
+	// termLeft is set while a :! command has the terminal (TermLeave), or
+	// a vi read filter has set the display aside (TermRead, with readHeld
+	// set): the screen is suspended, and TermReturn resumes it.
 	termLeft bool
+	readHeld bool
 	// sigCh is the channel the editor's signals arrive on (installSignals),
 	// set aside while a :! command runs on the terminal (TermRun).
 	sigCh chan os.Signal

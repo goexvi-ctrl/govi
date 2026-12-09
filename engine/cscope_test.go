@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // sampleC is a small C program with a couple of distinct symbols cscope can
@@ -273,5 +274,61 @@ func TestCscopeResultNames(t *testing.T) {
 			t.Errorf("cs add %s: display connections %q, want prefix %q", c.add, got, want)
 		}
 		e.Close()
+	}
+}
+
+// TestCscopeOlderWholeSeconds checks that the "file older than the database"
+// test compares whole seconds, as nvi's csc_file does (sb.st_mtime <
+// csc->mtime): a file changed in the same second as the database is not older,
+// so the jump searches for the pattern; one a second earlier is older, so the
+// jump goes by line number (D341).
+func TestCscopeOlderWholeSeconds(t *testing.T) {
+	base := time.Unix(1700000000, 0)
+	cases := []struct {
+		name    string
+		file    time.Time
+		want    int64
+		isOlder bool
+	}{
+		// Same second, earlier sub-second time: not older, so the pattern
+		// is searched for and finds add() on its new line 5.
+		{"same-second", base.Add(200 * time.Millisecond), 5, false},
+		// An earlier second: older, so the recorded line 3 is used.
+		{"earlier-second", base.Add(-500 * time.Millisecond), 3, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := buildCscopeDB(t)
+			src := filepath.Join(dir, "foo.c")
+			// Two new lines at the top move add() from line 3 to line 5.
+			if err := os.WriteFile(src, []byte("\n\n"+sampleC), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			db := base.Add(900 * time.Millisecond)
+			if err := os.Chtimes(filepath.Join(dir, "cscope.out"), db, db); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(src, c.file, c.file); err != nil {
+				t.Fatal(err)
+			}
+			e := New(&captureFrontend{}, Options{})
+			defer e.Close()
+			if err := e.Open(src); err != nil {
+				t.Fatal(err)
+			}
+			e.Resize(23, 80)
+			if err := e.RunEx("cscope add " + dir); err != nil {
+				t.Fatalf("cscope add: %v", err)
+			}
+			if _, older := e.cscopes[0].resolveFile("foo.c"); older != c.isOlder {
+				t.Errorf("resolveFile older = %v, want %v", older, c.isOlder)
+			}
+			if err := e.RunEx("cscope find g add"); err != nil {
+				t.Fatalf("find: %v", err)
+			}
+			if e.scr.cursor.Line != c.want {
+				t.Errorf("cursor line = %d, want %d", e.scr.cursor.Line, c.want)
+			}
+		})
 	}
 }

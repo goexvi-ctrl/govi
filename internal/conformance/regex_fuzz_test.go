@@ -50,7 +50,7 @@ func runRegexFuzz(t *testing.T, extended bool) {
 	}
 	t.Logf("%s fuzzer seed=%d trials=%d timeout=%s", mode, seed, n, timeout)
 
-	var diverged int
+	var diverged, kept int
 	const maxReport = 12
 	for i := 0; i < n; i++ {
 		trial := genRETrial(rng, extended)
@@ -59,7 +59,15 @@ func runRegexFuzz(t *testing.T, extended bool) {
 		want := RunBatchBinaryFull(oracle, sess, timeout)
 		got := RunBatchBinaryFull(govi, sess, timeout)
 
-		if diff := reFuzzDiff(want, got); diff != "" {
+		diff := reFuzzDiff(want, got)
+		if diff == contentDiffers && d338Explains(trial, want.Content, got.Content) {
+			// D338, kept by decision: a later match of a g
+			// substitution that starts with \< or \>.
+			kept++
+			t.Logf("trial %d: D338 (kept) cmds %v input %q", i, trial.cmds, trial.input)
+			continue
+		}
+		if diff != "" {
 			diverged++
 			if diverged <= maxReport {
 				t.Errorf("trial %d (seed=%d) %s\n  cmds %v\n  input %q\n  %s\n  nvi  content=%q ok=%v timeout=%v\n  govi content=%q ok=%v timeout=%v",
@@ -71,6 +79,9 @@ func runRegexFuzz(t *testing.T, extended bool) {
 	}
 	if diverged > maxReport {
 		t.Errorf("...and %d more divergences (seed=%d)", diverged-maxReport, seed)
+	}
+	if kept > 0 {
+		t.Logf("%d trials differed only by D338 (kept)", kept)
 	}
 	if diverged > 0 {
 		t.Fatalf("%d/%d %s fuzzer trials diverged (seed=%d); re-run with GOVI_REGEX_FUZZ_SEED=%d",
@@ -107,10 +118,13 @@ func reFuzzDiff(nvi, govi BatchOutcome) string {
 			nviOK, goviOK, nvi.ExitErr, govi.ExitErr)
 	}
 	if normalizeBuf(nvi.Content) != normalizeBuf(govi.Content) {
-		return "buffer content differs"
+		return contentDiffers
 	}
 	return ""
 }
+
+// contentDiffers is reFuzzDiff's reason when only the buffers differ.
+const contentDiffers = "buffer content differs"
 
 // isOracleCrash reports an nvi process death that is not a clean non-zero exit
 // (RE error / "No match found"). Those are oracle bugs; do not fail govi on them.
@@ -141,6 +155,10 @@ type reTrial struct {
 	input string
 	cmds  []string
 	note  string
+	// The substitution the last command makes, for d338Explains.
+	pat, repl              string
+	global                 bool
+	extended, magic, icase bool
 }
 
 // genRETrial builds one input buffer + ex script. extended selects ERE
@@ -149,6 +167,7 @@ type reTrial struct {
 func genRETrial(rng *rand.Rand, extended bool) reTrial {
 	var cmds []string
 	note := "magic"
+	tr := reTrial{extended: extended, magic: true}
 	if extended {
 		cmds = append(cmds, "set extended")
 		note = "extended"
@@ -156,10 +175,12 @@ func genRETrial(rng *rand.Rand, extended bool) reTrial {
 	if rng.Intn(5) == 0 {
 		cmds = append(cmds, "set nomagic")
 		note += "+nomagic"
+		tr.magic = false
 	}
 	if rng.Intn(4) == 0 {
 		cmds = append(cmds, "set ic")
 		note += "+ic"
+		tr.icase = true
 	}
 
 	var pat string
@@ -176,11 +197,9 @@ func genRETrial(rng *rand.Rand, extended bool) reTrial {
 	}
 	cmds = append(cmds, fmt.Sprintf("%%s%c%s%c%s%c%s", delim, pat, delim, repl, delim, flag))
 
-	return reTrial{
-		input: genInput(rng),
-		cmds:  cmds,
-		note:  note,
-	}
+	tr.input, tr.cmds, tr.note = genInput(rng), cmds, note
+	tr.pat, tr.repl, tr.global = pat, repl, flag == "g"
+	return tr
 }
 
 func genInput(rng *rand.Rand) string {

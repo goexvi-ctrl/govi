@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"testing"
+
+	tc "github.com/gdamore/tcell/v2"
 )
 
 // keepAltScreen sets TCELL_ALTSCREEN=disable only while tcell's Suspend or
@@ -47,5 +49,32 @@ func TestTermReadSuspended(t *testing.T) {
 	}
 	if c.Stdin != os.Stdin {
 		t.Fatal("the command's input is not the terminal")
+	}
+}
+
+// In vi TermRead sets the display aside and leaves it so: the engine writes a
+// message the command ended with on the terminal, or not, and then gives the
+// display back with TermReturn (D329).
+func TestTermReadHeld(t *testing.T) {
+	sim := tc.NewSimulationScreen("")
+	fe, err := NewWithScreen(sim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sim.SetSize(40, 10)
+	fe.Attach(newTestEngine(t, fe))
+	fe.inited = true
+	c := exec.Command("/bin/sh", "-c", "echo out")
+	var buf bytes.Buffer
+	c.Stdout, c.Stderr = &buf, &buf
+	if interrupted, err := fe.TermRead(c); interrupted || err != nil || buf.String() != "out\n" {
+		t.Fatalf("interrupted %v err %v output %q", interrupted, err, buf.String())
+	}
+	if !fe.suspended || !fe.termLeft || !fe.readHeld {
+		t.Fatalf("after TermRead: suspended %v termLeft %v readHeld %v", fe.suspended, fe.termLeft, fe.readHeld)
+	}
+	fe.TermReturn()
+	if fe.suspended || fe.termLeft || fe.readHeld {
+		t.Fatalf("after TermReturn: suspended %v termLeft %v readHeld %v", fe.suspended, fe.termLeft, fe.readHeld)
 	}
 }

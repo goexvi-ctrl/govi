@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	tc "github.com/gdamore/tcell/v2"
 	"golang.org/x/term"
 
 	"govi/engine"
@@ -35,17 +34,26 @@ func (f *Frontend) TermLeave() error {
 	return nil
 }
 
-// TermReturn goes back to the full-screen display TermLeave left. The screen
-// is cleared, and the engine, told the size again, paints it whole.
+// TermReturn goes back to the full-screen display TermLeave or a vi read
+// filter (TermRead) left. The screen is cleared, and the engine, told the size
+// again, paints it whole. After a read filter the alternate screen was never
+// left, so it is not entered again.
 func (f *Frontend) TermReturn() {
 	if !f.termLeft {
 		return
 	}
-	f.termLeft = false
+	held := f.readHeld
+	f.termLeft, f.readHeld = false, false
 	if f.closed {
 		return
 	}
-	if err := f.scr.Resume(); err != nil {
+	var err error
+	if held {
+		keepAltScreen(func() { err = f.scr.Resume() })
+	} else {
+		err = f.scr.Resume()
+	}
+	if err != nil {
 		return
 	}
 	f.suspended = false
@@ -79,37 +87,26 @@ func (f *Frontend) TermRun(c *exec.Cmd) (bool, error) {
 // the alternate screen, as nvi's ex_read.c does for a filter read: the
 // terminal goes back to the cooked mode the editor started in, with the
 // cursor at the start of the bottom row (nvi cl_screen: "Move to the last
-// line in the current screen"), so what is typed is echoed there; then the
-// display is taken back and painted whole (nvi vs_ex_resolve, with
-// SC_EX_WAIT_NO: no continue prompt). In ex line mode, at the continue
-// prompt of a :! run on the terminal, or in a session that never entered
-// vi, the terminal is the editor's already.
+// line in the current screen"), so what is typed is echoed there. The
+// display stays set aside until TermReturn, so that a message the command
+// ends with can be written on the terminal, as nvi's vs_msg does while
+// SC_SCR_EXWROTE is set (D329). In ex line mode, at the continue prompt of
+// a :! run on the terminal, or in a session that never entered vi, the
+// terminal is the editor's already.
 func (f *Frontend) TermRead(c *exec.Cmd) (bool, error) {
 	c.Stdin = os.Stdin
 	if !f.inited || f.closed || f.suspended {
 		return f.runOnTerminal(c)
 	}
-	w, h := f.scr.Size()
+	_, h := f.scr.Size()
 	var err error
 	keepAltScreen(func() { err = f.scr.Suspend() })
 	if err != nil {
 		return false, err
 	}
-	f.suspended = true
+	f.suspended, f.termLeft, f.readHeld, f.aheadDone = true, true, true, false
 	fmt.Fprintf(os.Stdout, "\x1b[%d;1H", h)
-	interrupted, runErr := f.runOnTerminal(c)
-	keepAltScreen(func() { err = f.scr.Resume() })
-	if err != nil {
-		return interrupted, runErr
-	}
-	f.suspended = false
-	f.forceSync = true // tcell cleared the screen: paint every cell
-	if nw, nh := f.scr.Size(); nw != w || nh != h {
-		// Resized meanwhile: tell the engine as a resize event, after
-		// this command.
-		f.scr.PostEvent(tc.NewEventResize(nw, nh))
-	}
-	return interrupted, runErr
+	return f.runOnTerminal(c)
 }
 
 // keepAltScreen runs fn, a tcell Suspend or Resume, so that it does not

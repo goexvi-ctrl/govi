@@ -234,9 +234,11 @@ func (e *Engine) berr(msg string) error {
 	return errors.New(msg)
 }
 
-// errQuiet fails an ex command whose message nvi drops in a script: an
-// M_INFO message under SC_EX_SILENT (common/msg.c msgq). The command still
-// fails, so a script stops, and the commands it discards are still reported.
+// errQuiet fails an ex command with no message of its own: an M_INFO message
+// nvi drops in a script (SC_EX_SILENT, common/msg.c msgq), or a vi read
+// filter whose utility exited nonzero (ex_filter.c, D329). The command still
+// fails: a script stops, the commands it discards are still reported, and
+// in vi the rest of a map is thrown away.
 var errQuiet = errors.New("")
 
 // errVisualNoTerm fails :visual in a :global of a batch script: nvi runs vi
@@ -346,7 +348,7 @@ func (e *Engine) runColon(line string) {
 	wasOut, wasIn := e.termOut, e.inColon
 	e.inColon = true
 	defer func() { e.inColon = wasIn }()
-	interrupted := false
+	interrupted, shown := false, false
 	if err := e.exExecute(line); err == errInterrupted {
 		// nvi's vi loop reports it after the command is resolved (vi.c
 		// gc_err_noflush), so it gets no period.
@@ -367,6 +369,13 @@ func (e *Engine) runColon(line string) {
 			}
 			msgs = kept
 		}
+		if len(msgs) == 0 || len(msgs) == 1 && msgs[0] == "" {
+			// errQuiet, or only a dropped M_BERR report: no message,
+			// but the command failed, so the rest of a map is thrown
+			// away (nvi ex_cmd err:).
+			msgs = nil
+			e.flushMappedKeys("Ex command failed: mapped keys discarded")
+		}
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
 		first := msgKindOf(err)
@@ -383,6 +392,19 @@ func (e *Engine) runColon(line string) {
 		} else if len(msgs) == 1 {
 			e.scr.msg, e.scr.msgKind = msgs[0], first
 			e.flushMappedKeys("Ex command failed: mapped keys discarded")
+		}
+		shown = len(msgs) > 0 || e.flushMapped && e.scr.opts.Bool("verbose")
+	}
+	if e.readHeld {
+		// A vi read filter set the display aside. nvi's vs_msg writes a
+		// message on the terminal while SC_SCR_EXWROTE is set, and
+		// vs_ex_resolve then waits at the continue prompt; with nothing
+		// written, SC_EX_WAIT_NO goes back at once (ex_read.c, D329).
+		e.readHeld = false
+		if shown && !e.termOut && e.scr.mode != ModeExText && !e.ShouldQuit() {
+			e.termOut = true // termResolve writes the messages and waits
+		} else {
+			e.host.(TerminalRunner).TermReturn()
 		}
 	}
 	if e.scr.mode == ModeExText || e.ShouldQuit() {

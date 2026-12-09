@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // cscope support: :cscope (alias :cs) drives one or more cscope subprocesses,
@@ -51,8 +50,12 @@ type cscopeConn struct {
 	// path before its last '/', or "." for a bare database file name. It is
 	// what ":display connections" prints and the prefix of result file names.
 	dir   string
-	paths []string  // directories to search for result file names
-	mtime time.Time // database mtime; files older than it use the line number
+	paths []string // directories to search for result file names
+	// mtime is the database's modification time in whole seconds; files
+	// older than it use the line number. Like nvi (csc->mtime = st_mtime)
+	// it drops the sub-second part, so a file changed in the same second
+	// as the database does not count as older.
+	mtime int64
 	// resolve maps a name relative to the editor's current directory to one
 	// the filesystem can use (Engine.resolvePath). Like nvi, which stats the
 	// names with the process directory, it is applied at each use, so the
@@ -188,7 +191,7 @@ func (e *Engine) cscopeAdd(arg string, force bool) error {
 		dir, dbname = ".", dname
 	}
 
-	conn := &cscopeConn{dir: dir, mtime: info.ModTime(), resolve: e.resolvePath}
+	conn := &cscopeConn{dir: dir, mtime: info.ModTime().Unix(), resolve: e.resolvePath}
 	conn.paths = conn.getPaths()
 	if err := conn.start(dbname); err != nil {
 		return err

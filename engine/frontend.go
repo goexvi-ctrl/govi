@@ -277,10 +277,11 @@ type TermReader interface {
 	// full-screen display is not left for the normal screen (nvi ex_read.c
 	// does not switch out of the alternate screen for a filter read): the
 	// cursor goes to the start of the bottom row and the terminal is put in
-	// cooked mode, so what is typed is echoed there, and afterwards the
-	// display is painted whole again (nvi scr_screen(SC_EX), then
-	// vs_ex_resolve). In ex line mode, or at the continue prompt of a :!
-	// run on the terminal, the terminal is already the editor's. A ^C
+	// cooked mode, so what is typed is echoed there (nvi scr_screen(SC_EX)).
+	// The display stays set aside, as after TermLeave, until TermReturn
+	// paints it whole again (nvi vs_ex_resolve): a message can be written
+	// on the terminal first. In ex line mode, or at the continue prompt of
+	// a :! run on the terminal, the terminal is already the editor's. A ^C
 	// typed meanwhile goes to the command, and interrupted reports it, as
 	// TermRun's does.
 	TermRead(c *exec.Cmd) (interrupted bool, err error)

@@ -36,6 +36,9 @@ func (e *Engine) runStartupScript(name, text string) error {
 				err = withDiscard(err)
 			}
 			for _, m := range strings.Split(err.Error(), "\n") {
+				if m == "" {
+					continue // errQuiet: the command failed with no message
+				}
 				e.startupError(fmt.Sprintf("%s, %d: %s", name, i+1, m))
 			}
 			return nil
@@ -120,9 +123,11 @@ type SourceError struct {
 func (e *SourceError) Error() string {
 	// Each message of the error gets the place (a failure that discarded
 	// the rest of the file is two messages).
-	msgs := strings.Split(e.Err.Error(), "\n")
-	for i, m := range msgs {
-		msgs[i] = fmt.Sprintf("%s, %d: %s", e.File, e.Line, m)
+	var msgs []string
+	for _, m := range strings.Split(e.Err.Error(), "\n") {
+		if m != "" { // errQuiet: a failure with no message
+			msgs = append(msgs, fmt.Sprintf("%s, %d: %s", e.File, e.Line, m))
+		}
 	}
 	return strings.Join(msgs, "\n")
 }

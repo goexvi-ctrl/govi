@@ -505,7 +505,8 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 // its output as lines to insert into the buffer (nvi ex/ex_read.c). failed is
 // set, with err nil, when the utility ran and failed: its output is still
 // read in (ex_filter.c reads the pipe before proc_wait), but the command
-// fails in ex (see exRead). It is also set, to errInterrupted, when a
+// fails (see exRead): in vi with no message (errQuiet) unless a signal killed
+// the utility. It is also set, to errInterrupted, when a
 // utility reading the terminal was interrupted. In the terminal the utility
 // reads the terminal (runReadTerminal); elsewhere its standard input is
 // empty.
@@ -550,11 +551,14 @@ func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error)
 		if !utilityFailed(err) {
 			return nil, nil, fmt.Errorf("%s: %v", cmd, err)
 		}
-		// In ex the command fails. In vi nvi fails it too, with no
-		// message (ex_filter.c: proc_wait is silent when SC_VI); govi's
-		// vi still lets it succeed.
-		if e.scr.mode == ModeExText {
+		// The command fails (ex_filter.c proc_wait). In vi a nonzero exit
+		// status fails it silently, "historic practice" (proc_wait's
+		// silent argument is set for FILTER_READ in SC_VI); a signal is
+		// still reported (D329).
+		if _, _, sig := killedBySignal(err); e.scr.mode == ModeExText || sig {
 			failed = errors.New(bangErrorMsg(cmd, err))
+		} else {
+			failed = errQuiet
 		}
 	}
 	return splitOutputLines(out), failed, nil

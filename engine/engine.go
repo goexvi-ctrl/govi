@@ -226,6 +226,10 @@ type Engine struct {
 	termOut  bool
 	termEcho string
 	termIntr bool // a command run while termOut was interrupted: no wait
+	// readHeld is set while a vi read filter (:r !cmd) has the display set
+	// aside (TermReader): runColon either shows the command's message on
+	// the terminal with the continue prompt, or goes back at once.
+	readHeld bool
 	termNL   bool // the ':' line just read ends with no newline yet (termNewline)
 	termGap  bool // a prompt went over its ':' line: a blank line comes next
 	// exWaitNo is set by :shell: nvi returns from it without the continue
