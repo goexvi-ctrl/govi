@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 456 (D001-D456). D258-D456 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 457 (D001-D457). D258-D457 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -586,7 +586,7 @@ numbered list when the list is next renumbered.
 - level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
 - level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
 - [FIXED] level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
-- level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
+- [FIXED] level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
 - level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
 - level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
 - level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
@@ -598,10 +598,11 @@ numbered list when the list is next renumbered.
 - level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
 - level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
 - level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
-- level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
+- [FIXED] level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
 - [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
 - level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
 - level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
+- level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -635,7 +636,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D456, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D457, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7248,7 +7249,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D441"></a>
 
-### D441 -- GoVi.app: engine calls during a long command (tooltip race on macOS, tab close on iOS)
+### D441 -- GoVi.app: engine calls during a long command (tooltip race on macOS, tab close on iOS) [FIXED]
 - Kind: behavioral (GUI)
 - Operation(s): a long `:g` / `:s` in GoVi.app
 - Fixture: 400k lines
@@ -7257,6 +7258,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: macOS: the tooltip timer fires while engineInput pumps the run loop and calls GoviTooltipAt -> WithView with no lock: the race detector reports a data race. iOS: the poll callback pumps the run loop; close does not check engineBusy, so the engine is closed mid-command (391,808 of 400k lines read back empty) and Save can write a half-applied buffer.
 - Reproduced: verification agent vgui (throwaway Go test with -race), 2026-12-08, at 04a0b6e
 - Notes: Gemini's own claim (GoviClose racing a command on macOS) is refuted: engineInput defers everything but ^C.
+- Fixed (2026-12-09, user: fix one at a time): each engine has a command gate in gui/bridge (gate.go). A call made while the engine runs a command is turned away: queries give their last or an empty answer (GoviModified says modified), saves fail, input is dropped, a resize or mode change is applied after the command, and GoviClose closes the engine only when the command is done. Both apps wait for the command before running closes, saves, tab switches, settings changes and the tooltip timer. Built (macOS app, iOS simulator), not run. Left: a macOS window closed from another window's step() skips its close prompt (the engine is still safe). Tests: gui/bridge TestGateQueriesDuringCommand (-race), TestGateCommandWaitsForQuery, TestGateSaveDuringCommand, TestGateCloseDuringCommand.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-16); verified 2026-12-08
 
 <a id="D442"></a>
@@ -7403,7 +7405,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D453"></a>
 
-### D453 -- Regex: `*` recurses per repetition (stack overflow on long lines) and `.*X` is quadratic
+### D453 -- Regex: `*` recurses per repetition (stack overflow on long lines) and `.*X` is quadratic [FIXED]
 - Kind: behavioral (crash)
 - Operation(s): searches and substitutes with `*` / `.*` / `[^,]*` on long lines
 - Fixture: one line of 5M characters; one of 40K
@@ -7412,6 +7414,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "fatal error: stack overflow" (about 256 bytes of stack per character; unsaved work since the last recovery sync is lost); the search takes 47 s and allocates tens of GB (engine/regex match.go, regex.go).
 - Reproduced: verification agent vtext (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Fix idea: loop for single-character or class operands of `*`; prune start positions (or a linear matcher without back-references). The per-column MatchLast cost is not a problem.
+- Fixed (2026-12-09, user: general fix, Gemini 4 Neon, reviewed by Opus): the recursive continuation-passing matcher is replaced by Spencer-style engines: back-reference-free patterns compile to a flat NFA run as a state-set simulation (uint64 masks up to 64 instructions, bitsets above) that finds leftmost-longest bounds in one linear pass for MatchAt and MatchLast; an iterative PikeVM over the match span assigns captures in the old priority order; back-references run on an iterative backtracker with explicit stacks behind a prescreen NFA; Spencer's findmust literal prefilter; ^C polled on every path. Same results as the old engine in about 73M differential checks. :s/.*/x/ on 5M characters 0.08 s (nvi 0.12 s); /.*foo on 40K 0.01 s (nvi 0.03 s); [^,]*, on 10M 0.18 s. Left: patterns over 4096 NFA instructions without back-references (for example `\(a*b*\)\{0,255\}`) fall back to the backtracker and stay exponential, though interruptible ([D457](#D457)); the backtracker's heap stacks use 100-300 bytes per character on multi-megabyte lines with back-references. Tests: engine/regex TestLinearTimeAndStackSafety, TestMatchDifferential, TestMatchDifferentialStructured, TestMatchConcurrentAndReentrant, TestInterruptAbortsPathologicalMatch, TestBackrefPrescreenIgnoreCase; engine TestSearchInterruptibleInsideOneLine.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-36); verified 2026-12-08
 
 <a id="D454"></a>
@@ -7451,6 +7454,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixd435 agent (goterm), 2026-12-09, at 9c41710
 - Notes: the script form is [D347](#D347).
 - Found by: fixd435 agent
+
+<a id="D457"></a>
+
+### D457 -- Regex: patterns over 4096 NFA instructions fall back to the exponential backtracker
+- Kind: performance
+- Operation(s): searches and substitutes with large counted repeats of nullable groups
+- Fixture: one line `xy` repeated 40 times, then `z`
+- Keys: `/\(x\{0,3\}y\{0,3\}\)\{1,200\}`; also `\(a*b*\)\{0,255\}` compiles over the cap
+- nvi: Spencer's engine handles counted repeats by expanding them too (regcomp.c repeat); not measured.
+- govi: each optional iteration of a nullable body costs about 30 instructions, so such patterns exceed maxNFAInsts (4096) and run on the backtracker: 1.09 s for 20 repeats of `xy`, not finished in 10 minutes for 40. ^C stops it.
+- Reproduced: D453 review agent, 2026-12-09
+- Notes: left over from the [D453](#D453) rewrite. Ideas: raise the cap, compile counted repeats of nullable bodies more compactly, or count iterations in the NFA.
+- Found by: D453 review agent
 
 ## Excluded / not counted
 
