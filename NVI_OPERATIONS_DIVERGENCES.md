@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 406 (D001-D406). D258-D406 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 408 (D001-D408). D258-D408 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -552,6 +552,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 1: [D404](#D404) -- a failed write was ignored and replaced the file with a truncated one; now reported, old file kept (Gemini G-1, G-34)
 - [FIXED] level 4: [D405](#D405) -- a batch script line over 64 KiB ended the script silently (Gemini G-13)
 - level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
+- [FIXED] level 1: [D407](#D407) -- split screens shared one recovery file and lock; a :w in one deleted the other's recovery file (Gemini G-3)
+- [FIXED] level 1: [D408](#D408) -- `:recover <path>` deleted the file it named (Gemini G-21)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -585,7 +587,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D406, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D408, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6719,6 +6721,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: gwrite fix agent, 2026-12-08
 - Notes: part of Gemini G-15 (the emergency handler); if SIGXFSZ is not caught there, the checked write path of [D404](#D404) reports EFBIG.
 - Found by: gwrite fix agent
+
+<a id="D407"></a>
+
+### D407 -- Split screens share one recovery file and one lock [FIXED]
+- Kind: behavioral (data loss)
+- Operation(s): `:E` / `:vs` split screens with unsaved changes; `:w` / `:e` in one of them
+- Fixture: `a.txt`, `b.txt`
+- Keys: `x` in a.txt, `:E b.txt`, `x`, `:w`
+- nvi: a.txt's recovery file and lock stay; b.txt is locked when `:E` reads it; `:E` puts the cursor on line 1's first nonblank (EXF holds rcv_path and the lock fd per file; common/exf.c file_init, file_end).
+- govi: a.txt's recovery file was deleted and its lock dropped; edits in b.txt overwrote a's recovery file; b.txt was never locked; the cursor started at column 0.
+- Reproduced: Gemini code review (G-3), re-run by the main session (goterm), 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): recovery and lock state are per file and dropped only when the last screen leaves the file; split screens take the lock and place the cursor as nvi does. Left: the govi-only open-time recovery check ([D352](#D352)) does not run for a file opened in a new screen. Tests: engine/recsplit_test.go TestSplitWriteKeepsOtherRecovery, TestSplitEditKeepsOtherRecovery, TestSplitQuitRemovesOnlyItsRecovery, TestSplitSyncKeepsFilesApart, TestSplitNewScreenHomeCursor; engine/recsplit_unix_test.go TestSplitLocksPerFile, TestSplitLockedFileReadonly.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-3)
+
+<a id="D408"></a>
+
+### D408 -- `:recover <path>` deletes the file it names [FIXED]
+- Kind: behavioral (data loss)
+- Operation(s): `:recover` / `:recover!` with a path (a govi extension, [D353](#D353))
+- Fixture: a file outside recdir that starts with a govi recovery header; or a `:preserve` snapshot
+- Keys: `:recover! /dir/victim.txt`, then `:q!` or `:w`
+- nvi: accepts only a name, never a path ("No files named ..."); nothing is deleted.
+- govi: recovered the file, then deleted it on `:q!` or `:w`, including a `:preserve` snapshot.
+- Reproduced: Gemini code review (G-21), re-run by the main session, 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): a recovered file becomes the buffer's recovery file only when it is in recdir, is not a `:preserve` snapshot made this session, and is not another open file's recovery file; otherwise it is only read, and the text gets a new recovery file. Tests: TestRecoverPathOutsideRecdirKept, TestRecoverPreserveSnapshotKept, TestRecoverRecdirFileTakenOver, TestRecoverOwnRecoveryFile.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-21)
 
 ## Excluded / not counted
 
