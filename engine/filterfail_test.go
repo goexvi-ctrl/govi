@@ -43,6 +43,7 @@ func TestExFilterFailure(t *testing.T) {
 			var out []string
 			var err error
 			if c.batch {
+				e.SetBatchMode()
 				out, err = e.ExBatchLine(c.line)
 			} else {
 				out = e.ExFeedLine(c.line)

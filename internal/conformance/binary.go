@@ -115,7 +115,7 @@ type BatchOutcome struct {
 
 // RunBatchBinaryFull is RunBatchBinary plus timeout and "read file even on
 // failure". timeout <= 0 means no deadline. The binary is always invoked as
-// `BIN -e -s FILE` with the script on stdin -- the same public surface a user
+// `BIN -e -s [ARGS] FILE` with the script on stdin -- the same public surface a user
 // (and nvi's re_conv / option layer) sees; it does not link Spencer's regcomp.
 func RunBatchBinaryFull(bin string, s ExSession, timeout time.Duration) BatchOutcome {
 	var out BatchOutcome
@@ -148,7 +148,8 @@ func RunBatchBinaryFull(bin string, s ExSession, timeout time.Duration) BatchOut
 
 	stdout := new(bytes.Buffer)
 	stderr := new(bytes.Buffer)
-	cmd := exec.CommandContext(ctx, bin, "-e", "-s", file)
+	args := append(append([]string{"-e", "-s"}, s.Args...), file)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(script.String())
 	cmd.Stdout = stdout

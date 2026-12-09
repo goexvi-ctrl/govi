@@ -754,6 +754,7 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		s.clampCursor()
 		if err := e.exExecute(cmd); err != nil {
 			// The body's failure discards the rest of the :global.
+			e.gBodyFailed = true
 			return withDiscard(err)
 		}
 	}

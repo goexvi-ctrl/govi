@@ -75,14 +75,15 @@ func TestRunStartupCmdOnLastLine(t *testing.T) {
 		t.Errorf("cursor line %d, want 2", e.scr.cursor.Line)
 	}
 
-	// A bare address moves without printing (E_NOPRDEF); batch mode drops
-	// the autoprint.
+	// A bare address moves without printing (E_NOPRDEF); batch mode turns
+	// autoprint off.
 	e, _, _ = newTestEngine(t, fiveLines)
 	e.RunStartupCmd("3", false)
 	if out := e.TakeStartupOutput(); len(out) != 0 || e.scr.cursor.Line != 3 {
 		t.Errorf("-c 3: output %q, line %d; want none, 3", out, e.scr.cursor.Line)
 	}
 	e, _, _ = newTestEngine(t, fiveLines)
+	e.SetBatchMode()
 	e.RunStartupCmd("s/five/5/", true)
 	if out := e.TakeStartupOutput(); len(out) != 0 {
 		t.Errorf("batch autoprint = %q, want none", out)

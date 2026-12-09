@@ -294,6 +294,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		// $TERM's terminfo entry or 24x80, overridden by LINES and COLUMNS,
 		// as in nvi (cl_ssize) (D305).
 		eng.SetExSize(batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv))
+		eng.SetBatchMode()
 	}
 	// :gui hands the live session (unwritten changes, undo history, marks,
 	// registers and all) to GoVi.app. Off macOS guiHandoff is nil and :gui says
@@ -406,9 +407,15 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		for _, o := range eng.TakeStartupOutput() {
 			fmt.Fprintln(stdout, o)
 		}
-		// nvi stops the session when the -c command fails, before reading
-		// the script. (nvi then exits 0; govi reports the failure.)
-		if !cmdOK {
+		// A -c command whose own function fails (no match, a bad :set)
+		// ends the session before the script is read, as in nvi (ex_cmd's
+		// SC_EXIT_FORCE, common/main.c). nvi exits 0 there, which looks
+		// like an nvi bug; govi exits 1 (user, 2026-12-07). One that fails
+		// in its parsing (an unknown command, a bad address) does not:
+		// the whole script runs, and its exit status is the script's.
+		// nvi asks "Press Enter to continue" there and reads the answer
+		// from the script; govi does not ask (D320).
+		if !cmdOK && eng.StartupCmdEndsBatch() {
 			return 1
 		}
 	}
@@ -424,7 +431,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		eng.EnterEx()
 	}
 	if batch {
-		return runBatch(eng, stdin, stdout)
+		return runBatch(eng, stdin, stdout, stderr)
 	}
 
 	runEditor(fe)
@@ -465,7 +472,7 @@ func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error
 // a/i/c input text), explicit output goes to stdout with no prompts and no
 // informative messages, and the first failing command aborts the script with
 // exit 1 -- nvi's -s batch mode. EOF without :q simply ends the session.
-func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
+func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int {
 	sc := bufio.NewScanner(stdin)
 	// Split on newlines only: a CR before the newline is part of the command,
 	// as in nvi (":s/x/<CR>" breaks the line), so bufio.ScanLines, which drops
@@ -479,37 +486,113 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout io.Writer) int {
 		}
 		return 0, nil, nil
 	})
-	for lineno := 1; !eng.ShouldQuit() && sc.Scan(); lineno++ {
-		eng.SetScriptLine(lineno)
-		out, err := eng.ExBatchLine(sc.Text())
-		for _, o := range out {
-			fmt.Fprintln(stdout, o)
-		}
-		if err != nil {
-			// A failure inside a :source'd file is reported at that file's
-			// line, not the script's (nvi msgq uses the innermost if_name).
-			var se *engine.SourceError
-			if errors.As(err, &se) {
-				fmt.Fprintln(stdout, err)
-			} else {
-				// One line per message (a :set reports each bad argument).
-				// A system error (nvi M_SYSERR, "Error: name: reason")
-				// keeps its "Error: " in front of the place (common/msg.c).
-				for _, m := range strings.Split(err.Error(), "\n") {
-					if m == "" {
-						// A message nvi does not show in a script (an
-						// M_INFO one); the script still stops (D321).
-						continue
-					}
-					if rest, ok := strings.CutPrefix(m, "Error: "); ok {
-						fmt.Fprintf(stdout, "Error: script, %d: %s\n", lineno, rest)
-						continue
-					}
-					fmt.Fprintf(stdout, "script, %d: %s\n", lineno, m)
-				}
+	lineno := 0
+	for !eng.ShouldQuit() && sc.Scan() {
+		text := sc.Text()
+		for {
+			lineno++
+			cmd, rest, scroll := scriptLine(text, eng.ExCollecting())
+			if scroll {
+				// nvi writes the newline when it reads the ^D, "in case
+				// the command fails" (ex/ex_txt.c).
+				fmt.Fprintln(stdout)
 			}
-			return 1
+			if !runScriptLine(eng, cmd, lineno, stdout, stderr) {
+				return 1
+			}
+			if !scroll {
+				break
+			}
+			// The rest of the line after the ^D is read as the next
+			// command, with the next line number (D325).
+			text = rest
 		}
 	}
 	return 0
+}
+
+// scriptLine applies nvi's ex_txt (ex/ex_txt.c) to a line of the script. A
+// ^D with only blanks before it in a command line ends the line: the command
+// is ^D (scroll), and the rest of the line, after the ^D, is the next
+// command; scroll is then true. Any other ^D is dropped: one after other
+// characters of a command, and every one in a/i/c input text (a script has
+// no autoindent for it to work on).
+func scriptLine(text string, input bool) (cmd, rest string, scroll bool) {
+	if !input {
+		lead := len(text) - len(strings.TrimLeft(text, " \t"))
+		if lead < len(text) && text[lead] == '\x04' {
+			return "\x04", text[lead+1:], true
+		}
+	}
+	return strings.ReplaceAll(text, "\x04", ""), "", false
+}
+
+// runScriptLine runs one command line of the script and writes what it
+// printed. It reports false when the script stops (exit 1): the command
+// failed, or it was :visual, which needs a terminal.
+func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io.Writer) bool {
+	eng.SetScriptLine(lineno)
+	out, err := eng.ExBatchLine(cmd)
+	before, visual := eng.BatchVisual()
+	if !visual {
+		before = len(out)
+	}
+	for _, o := range out[:before] {
+		fmt.Fprintln(stdout, o)
+	}
+	if !visual {
+		if err != nil {
+			for _, m := range scriptErrors(err, lineno) {
+				fmt.Fprintln(stdout, m)
+			}
+			return false
+		}
+		return true
+	}
+	// :visual: nvi leaves ex at the end of the line, so what the rest of
+	// the line printed went to vi's message queue; with no terminal vi
+	// fails, and the queue is written to standard error, an error with
+	// "ex/vi: " in front (vi/vs_msg.c, common/gs.c gs_end) (D337).
+	for _, o := range out[before:] {
+		fmt.Fprintln(stderr, o)
+	}
+	if err != nil {
+		for _, m := range scriptErrors(err, lineno) {
+			if !strings.HasPrefix(m, "Error: ") { // M_SYSERR has none
+				m = "ex/vi: " + m
+			}
+			fmt.Fprintln(stderr, m)
+		}
+		return false
+	}
+	fmt.Fprintln(stderr, "ex/vi: Vi's standard input and output must be a terminal")
+	return false
+}
+
+// scriptErrors returns the lines that report err, a failure at the script's
+// line lineno, with nvi's "script, N: " in front (common/msg.c msgq).
+func scriptErrors(err error, lineno int) []string {
+	// A failure inside a :source'd file is reported at that file's
+	// line, not the script's (nvi msgq uses the innermost if_name).
+	var se *engine.SourceError
+	if errors.As(err, &se) {
+		return []string{err.Error()}
+	}
+	var lines []string
+	// One line per message (a :set reports each bad argument). A system
+	// error (nvi M_SYSERR, "Error: name: reason") keeps its "Error: " in
+	// front of the place (common/msg.c).
+	for _, m := range strings.Split(err.Error(), "\n") {
+		if m == "" {
+			// A message nvi does not show in a script (an M_INFO one);
+			// the script still stops (D321).
+			continue
+		}
+		if rest, ok := strings.CutPrefix(m, "Error: "); ok {
+			lines = append(lines, fmt.Sprintf("Error: script, %d: %s", lineno, rest))
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("script, %d: %s", lineno, m))
+	}
+	return lines
 }

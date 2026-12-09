@@ -55,6 +55,7 @@ type ExSession struct {
 	Input    string   // initial file contents
 	Commands []string // ex commands, e.g. {"%s/a/b/g"}; a final "wq" is appended automatically
 	Env      []string // extra environment ("COLUMNS=40"), for RunBatchBinaryFull
+	Args     []string // extra arguments before the file ("-c", "zzz"), for RunBatchBinaryFull
 }
 
 // RunOracleEx runs the session against the C nvi oracle in ex batch mode and

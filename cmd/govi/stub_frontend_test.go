@@ -242,8 +242,8 @@ func TestRun_tagFlagWithFiles(t *testing.T) {
 }
 
 // TestRun_commandPastEOF is D173: -c N past the end of the file reports
-// nvi's error before the first screen (batch: stops with exit 1), and the
-// address is not clamped.
+// nvi's error before the first screen, and the address is not clamped. In
+// batch mode the error is a parsing one, so the script runs after it (D320).
 func TestRun_commandPastEOF(t *testing.T) {
 	file := writeFixture(t, "one\ntwo\nthree\n")
 	eng := startEngineAs(t, "govi", []string{"-n", "-c", "99", file})
@@ -251,7 +251,7 @@ func TestRun_commandPastEOF(t *testing.T) {
 		t.Errorf("-c 99: startup output %q", out)
 	}
 	code, stdout, _ := runBatchIO(t, "ex", []string{"-s", "+99", file}, false, "p\n")
-	if code != 1 || stdout != "-c option, 1: Illegal address: only 3 lines in the file\n" {
+	if code != 0 || stdout != "-c option, 1: Illegal address: only 3 lines in the file\nthree\n" {
 		t.Errorf("ex -s +99: code %d stdout %q", code, stdout)
 	}
 }
@@ -468,7 +468,9 @@ func TestRun_exBatchStartsOnLastLine(t *testing.T) {
 
 // TestRun_commandFlagRunsOnLastLine covers D172: -c runs with the current
 // line at the last line, so s/one/ONE/ (line 1 only) fails instead of editing
-// line 1; in batch mode the failure is printed and stops the session.
+// line 1; in batch mode the failure is printed and ends the session before
+// the script, as in nvi (D320), with status 1 where nvi's is 0 (kept, user
+// 2026-12-07).
 func TestRun_commandFlagRunsOnLastLine(t *testing.T) {
 	file := writeFixture(t, "one\ntwo\nthree\n")
 	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", "-c", "s/one/ONE/", file}, false, "wq\n")

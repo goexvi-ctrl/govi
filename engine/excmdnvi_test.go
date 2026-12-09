@@ -127,6 +127,7 @@ func TestExPrintFlags(t *testing.T) {
 	}
 	for _, c := range cases {
 		e, _, _ := newTestEngine(t, excmdFq)
+		e.SetBatchMode()
 		e.EnterEx()
 		var outs []string
 		errText := ""

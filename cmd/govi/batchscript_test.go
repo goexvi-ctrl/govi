@@ -1,0 +1,152 @@
+package main
+
+import (
+	"os"
+	"testing"
+)
+
+// TestRun_batchStartupCmdFails: a -c command that fails in its parsing (an
+// unknown command, a bad address) is reported with no "Press Enter to
+// continue", and then the whole script runs; the exit status is the
+// script's. One whose own function fails ends the session before the
+// script is read, as in nvi (D320), with status 1 where nvi's is 0 (kept,
+// user 2026-12-07).
+func TestRun_batchStartupCmdFails(t *testing.T) {
+	cases := []struct {
+		name, cmd, script string
+		code              int
+		stdout            string
+		file              string
+	}{
+		{"unknown", "zzz", "1p\n2p\nwq\n", 0,
+			"-c option, 1: The zzz command is unknown\na\nb\n", "a\nb\n"},
+		{"unknown-script-edits", "zzz", "1d\nwq\n", 0,
+			"-c option, 1: The zzz command is unknown\n", "b\n"},
+		{"unknown-script-fails", "zzz", "1p\nyyy\n2p\n", 1,
+			"-c option, 1: The zzz command is unknown\na\nscript, 2: The yyy command is unknown\n", "a\nb\n"},
+		{"bad-address", "5000", "1p\nq\n", 0,
+			"-c option, 1: Illegal address: only 2 lines in the file\na\n", "a\nb\n"},
+		{"discarded", "zzz|2p", "1p\nq\n", 0,
+			"-c option, 1: The zzz command is unknown\n-c option, 1: Ex command failed: pending commands discarded\na\n", "a\nb\n"},
+		{"after-output", "2p|zzz", "1p\nq\n", 0,
+			"b\n-c option, 1: The zzz command is unknown\na\n", "a\nb\n"},
+		{"global-body", "g/a/zzz", "1p\nq!\n", 0,
+			"-c option, 1: The zzz command is unknown\n-c option, 1: Ex command failed: pending commands discarded\na\n", "a\nb\n"},
+		{"vi-bar-unknown", "vi|zzz", "1p\nq\n", 0,
+			"-c option, 1: The zzz command is unknown\na\n", "a\nb\n"},
+		{"no-match-ends", "s/zzz/X/", "1d\nwq\n", 1,
+			"-c option, 1: No match found\n", "a\nb\n"},
+		{"bad-set-ends", "set foo", "1d\nwq\n", 1,
+			"-c option, 1: set: no foo option: 'set all' gives all option values\n", "a\nb\n"},
+		{"change-then-fail-ends", "1d|s/zzz/X/", "wq\n", 1,
+			"-c option, 1: No match found\n", "a\nb\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			file := writeFixture(t, "a\nb\n")
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-c", c.cmd, file}, false, c.script)
+			if code != c.code {
+				t.Errorf("exit %d, want %d (stderr %q)", code, c.code, stderr)
+			}
+			if stdout != c.stdout {
+				t.Errorf("stdout %q, want %q", stdout, c.stdout)
+			}
+			if stderr != "" {
+				t.Errorf("stderr %q, want none", stderr)
+			}
+			if got, err := os.ReadFile(file); err != nil || string(got) != c.file {
+				t.Errorf("file %q, %v; want %q", got, err, c.file)
+			}
+		})
+	}
+}
+
+// TestRun_batchVisual: :visual in a script fails, as there is no terminal
+// for vi. What the rest of its line prints, and the error, go to standard
+// error, an error with "ex/vi: " in front, as nvi's message queue does at
+// its exit. In a :global it fails with no message (D337).
+func TestRun_batchVisual(t *testing.T) {
+	const noTerm = "ex/vi: Vi's standard input and output must be a terminal\n"
+	cases := []struct {
+		name, script   string
+		stdout, stderr string
+	}{
+		{"vi", "vi\n1p\n", "", noTerm},
+		{"visual", "visual\n1p\n", "", noTerm},
+		{"addressed", "2vi\n1p\n", "", noTerm},
+		{"bar-print", "1p|vi|2p\n1p\n", "a\n", "b\n" + noTerm},
+		{"bar-error", "vi|zzz\n1p\n", "", "ex/vi: script, 1: The zzz command is unknown\n"},
+		{"bar-quit", "vi|q\n1p\n", "", noTerm},
+		{"global", "g/a/vi\n1p\n", "", ""},
+		{"global-print", "g/a/p|vi\n1p\n", "a\n", ""},
+		{"second-line", "1p\nvi\n2p\n", "a\n", noTerm},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			file := writeFixture(t, "a\nb\n")
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			if code != 1 {
+				t.Errorf("exit %d, want 1", code)
+			}
+			if stdout != c.stdout {
+				t.Errorf("stdout %q, want %q", stdout, c.stdout)
+			}
+			if stderr != c.stderr {
+				t.Errorf("stderr %q, want %q", stderr, c.stderr)
+			}
+		})
+	}
+	// In a -c command it changes nothing: the script runs.
+	file := writeFixture(t, "a\nb\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-c", "vi|2p", file}, false, "1p\n")
+	if code != 0 || stdout != "b\na\n" || stderr != "" {
+		t.Errorf("-c vi|2p: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
+// TestRun_batchCtrlD: a ^D with only blanks before it ends a script line
+// there: a newline is written, the ^D command scrolls, and the rest of the
+// line is the next command, with the next line number. Any other ^D is
+// dropped (nvi ex_txt) (D325).
+func TestRun_batchCtrlD(t *testing.T) {
+	cases := []struct {
+		name, script, stdout string
+		code                 int
+	}{
+		{"scroll", "1\n\x04\n.=\n", "a\n\nb\nc\nd\ne\nf\n6\n", 0},
+		{"rest", "1\n\x04p\n.=\n", "a\n\nb\nc\nd\ne\ne\n5\n", 0},
+		{"blanks", "1\n \t\x04.=\n", "a\n\nb\nc\nd\ne\n5\n", 0},
+		{"twice", "1\n\x04\x04.=\n", "a\n\nb\nc\nd\ne\n\nf\ng\nh\ni\n9\n", 0},
+		{"line-numbers", "1\n\x04\nzzz\n", "a\n\nb\nc\nd\ne\nf\nscript, 4: The zzz command is unknown\n", 1},
+		{"mid-command", "1p\x04\n", "a\n", 0},
+		{"subst", "1s/a/x\x04y/\n1p\n", "xy\n", 0},
+		{"input-text", "1a\nx\x04y\n\x04\n.\n1,3p\n", "a\nxy\n\n", 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("LINES", "10")
+			file := writeFixture(t, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n")
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			if code != c.code {
+				t.Errorf("exit %d, want %d (stderr %q)", code, c.code, stderr)
+			}
+			if stdout != c.stdout {
+				t.Errorf("stdout %q, want %q", stdout, c.stdout)
+			}
+		})
+	}
+}
+
+// TestRun_batchOptions: batch mode turns off autoprint, prompt, verbose
+// and warn, so :set lists them; a script that sets autoprint gets it
+// (D326).
+func TestRun_batchOptions(t *testing.T) {
+	t.Setenv("TERM", "xterm")
+	file := writeFixture(t, "abc\ndef\n")
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false,
+		"set\nset ap\n1s/a/A/\n2d\nq!\n")
+	want := "noautoprint     noprompt        term=\"xterm\"    nowarn\nAbc\nAbc\n"
+	if code != 0 || stdout != want {
+		t.Errorf("exit %d, stdout %q, want %q", code, stdout, want)
+	}
+}

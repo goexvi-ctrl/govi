@@ -227,6 +227,11 @@ func (e *Engine) berr(msg string) error {
 // fails, so a script stops, and the commands it discards are still reported.
 var errQuiet = errors.New("")
 
+// errVisualNoTerm fails :visual in a :global of a batch script: nvi runs vi
+// there and then, which fails with no terminal, and neither its message nor
+// a "pending commands discarded" is shown (D337).
+var errVisualNoTerm = errors.New("")
+
 // infoFail fails an ex command with an nvi M_INFO message, which a script's
 // silent mode (nvi SC_EX_SILENT, set by -s or a script on standard input)
 // does not show; the command fails all the same (D321).
@@ -281,7 +286,7 @@ func (d *discardErr) Unwrap() error { return d.err }
 // interrupt or a silent failure is left as it is.
 func withDiscard(err error) error {
 	var d *discardErr
-	if err == nil || err == errSilent || errors.Is(err, errInterrupted) || errors.As(err, &d) {
+	if err == nil || err == errSilent || err == errVisualNoTerm || errors.Is(err, errInterrupted) || errors.As(err, &d) {
 		return err
 	}
 	return &discardErr{err}
@@ -514,7 +519,13 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 		}
 		return c, nil
 	}
+	e.gBodyFailed = false
 	if err := c.def.fn(e, c); err != nil {
+		// A :global whose body failed is not itself a failing function:
+		// nvi runs the body from ex_cmd, which judges each command.
+		if !e.gBodyFailed {
+			e.exFnFailed = true
+		}
 		return c, err
 	}
 	// ex reports the lines a command changed as soon as it is done, before
@@ -542,10 +553,12 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	// commands. The print commands print with their flags themselves: nvi
 	// means to clear the flags for them (E_CLRFLAG) but tests the wrong
 	// field, so "2p #" prints the line twice there (catalog D088, an nvi bug).
+	// Batch mode turns the option off (SetBatchMode) instead of ignoring it,
+	// so a script that sets it gets the autoprint, as in nvi (D326).
 	if e.scr.mode == ModeExText && e.scr.store.Lines() > 0 && c.flags.printing() {
 		ln := e.scr.cursor.Line
 		e.presentExLines([]string{e.exLineText(ln, c.flags.hash, c.flags.list)})
-	} else if (c.def.autoprint || c.autoprint) && e.scr.mode == ModeExText && e.scr.gMarks == nil && !e.exSilent &&
+	} else if (c.def.autoprint || c.autoprint) && e.scr.mode == ModeExText && e.scr.gMarks == nil &&
 		e.scr.opts.Bool("autoprint") && e.scr.store.Lines() > 0 {
 		e.presentExLines([]string{e.exLineText(e.scr.cursor.Line, false, false)})
 	}

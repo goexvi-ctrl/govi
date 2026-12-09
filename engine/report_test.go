@@ -128,6 +128,7 @@ func TestReportExMode(t *testing.T) {
 		}
 	}
 	e, _, _ := newTestEngine(t, numberedLines(20))
+	e.SetBatchMode()
 	e.EnterEx()
 	e.TakeMessage()
 	if out, _ := e.ExBatchLine("1,10d"); len(out) != 0 {

@@ -174,6 +174,20 @@ type Engine struct {
 	exOut      []string
 	exOutInv   []bool // which exOut lines are error messages (appendMarked)
 	exSilent   bool   // batch script (nvi -s / SC_EX_SILENT): suppress autoprint etc.
+	// exFnFailed is set when an ex command's own function failed, as
+	// against its parsing (unknown command, bad address, usage): nvi's
+	// ex_cmd ends a scripted session for the first (SC_EXIT_FORCE) but not
+	// for the second, which decides what a failing -c does in batch mode.
+	exFnFailed  bool
+	gBodyFailed bool // the :global that just returned failed in its body
+	// batchStartup is set while the -c command of a batch session runs.
+	batchStartup bool
+	// batchVisual is set when :visual ran in a batch script line, and
+	// batchVisualAt is how much of exOut was printed before it: nvi switches
+	// to vi at the end of the line, which fails with no terminal, and what
+	// the rest of the line prints goes to its message queue (D337).
+	batchVisual   bool
+	batchVisualAt int
 
 	// ifName and ifLine are where the running ex command came from when the
 	// user did not type it: "script" and its line in batch mode, or a

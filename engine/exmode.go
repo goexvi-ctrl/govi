@@ -136,7 +136,9 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 
 	e.exOut, e.exOutInv = nil, nil
 	e.exLineMode, e.exSilent, e.noPrintDefault = true, silent, true
+	e.exFnFailed, e.batchStartup = false, silent
 	err := e.exExecute(cmd)
+	e.batchStartup = false
 	out, inv := e.exOut, e.exOutInv
 	e.exOut, e.exOutInv = nil, nil
 	// nvi does not report what the -c command changed.
@@ -189,6 +191,14 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	}
 	return err == nil
 }
+
+// StartupCmdEndsBatch reports whether the -c command that just failed ends
+// a batch session before its script is read. nvi's ex_cmd sets
+// SC_EXIT_FORCE in a script when a command's own function fails (no match,
+// a bad :set, an empty tag stack), and common/main.c then ends the session
+// (nvi with status 0; govi's host exits 1, user 2026-12-07). A command that fails in its parsing (unknown command, bad
+// address, usage) does not, and the script runs (D320).
+func (e *Engine) StartupCmdEndsBatch() bool { return e.exFnFailed }
 
 // AddStartupMessage queues a startup error found by the host (a bad -w size)
 // to be shown with the startup output (see TakeStartupOutput).
@@ -304,6 +314,10 @@ func (e *Engine) ExInputEOF() bool {
 	return true
 }
 
+// ExCollecting reports whether an a/i/c command is collecting input text,
+// so that the next line read is text, not a command.
+func (e *Engine) ExCollecting() bool { return e.scr.exInput != nil }
+
 // ExFeedLine processes one line entered at the ex prompt by a line-oriented host
 // (which has already echoed it) and returns the output lines to print. Entering
 // "visual"/"vi" leaves ex mode (ExActive then reports false).
@@ -331,6 +345,7 @@ func (e *Engine) ExBatchLine(line string) ([]string, error) {
 // exFeed is the shared line-host feed behind ExFeedLine and ExBatchLine.
 func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	e.exOut, e.exOutInv = nil, nil
+	e.batchVisual, e.batchVisualAt = false, 0
 	e.exLineMode = true
 	e.exSilent = silent
 	defer func() { e.exLineMode, e.exSilent = false, false }()
@@ -350,8 +365,10 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	trimmed := strings.TrimSpace(line)
 	switch trimmed {
 	case "vi", "visual", "vis":
-		e.exitExMode()
-		return nil, nil
+		if !silent { // a batch script has no terminal for vi (exVisual)
+			e.exitExMode()
+			return nil, nil
+		}
 	}
 	if trimmed == "" {
 		text, ok := e.ExStep()
@@ -379,6 +396,17 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		e.scr.msg = ""
 	}
 	return e.exOut, nil
+}
+
+// BatchVisual reports whether the batch script line just run (ExBatchLine)
+// ran :visual, and how many of its output lines came before it. nvi
+// switches to vi at the end of such a line and fails, as it has no
+// terminal: "Vi's standard input and output must be a terminal", exit 1.
+// What the rest of the line printed, and its errors, go to nvi's message
+// queue, which is written to standard error at the exit (common/gs.c
+// gs_end, "ex/vi: " in front of an error) (D337).
+func (e *Engine) BatchVisual() (before int, ok bool) {
+	return e.batchVisualAt, e.batchVisual
 }
 
 // ExInterrupt handles an interrupt that a line host took while it waited for
@@ -476,8 +504,14 @@ func (e *Engine) exVisual(c *exCmd) error {
 		// In ex mode :visual is nvi's C_VISUAL_EX entry: "[line] vi[sual]
 		// [-|.|+|^] [window_size] [flags]", which takes no file name and
 		// enters vi on the line (ex/ex_visual.c).
-		if !exVisualArgOK(c.arg) {
+		// The entry's syntax has no "!" (nvi ex_cmd.c C_VISUAL_EX).
+		if c.force || !exVisualArgOK(c.arg) {
 			return fmt.Errorf("Usage: [line] vi[sual] [-|.|+|^] [window_size] [flags]")
+		}
+		if e.exSilent && e.inGlobal {
+			// In a :global nvi runs vi at once (ex_visual), which fails
+			// with no terminal; its message is lost and the script stops.
+			return errVisualNoTerm
 		}
 		if c.addrCount > 0 {
 			lno := c.addr1
@@ -487,7 +521,19 @@ func (e *Engine) exVisual(c *exCmd) error {
 			lno = clampLine(e.scr, lno)
 			e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
 		}
-		e.exitExMode()
+		switch {
+		case e.batchStartup:
+			// A batch -c command: nvi's main.c switches back to ex
+			// mode after it, so this changes nothing.
+		case e.exSilent:
+			// A batch script line: the switch to vi happens, and
+			// fails, at the end of the line (BatchVisual).
+			if !e.batchVisual {
+				e.batchVisual, e.batchVisualAt = true, len(e.exOut)
+			}
+		default:
+			e.exitExMode()
+		}
 		return nil
 	}
 	if strings.TrimSpace(c.arg) != "" || c.plus {

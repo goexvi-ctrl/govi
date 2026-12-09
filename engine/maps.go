@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -84,10 +85,17 @@ func (e *Engine) exAbbreviate(c *exCmd) error {
 	return nil
 }
 
+// exUnabbreviate deletes an abbreviation. Its argument is one word (nvi's
+// "w1r" syntax); deleting a word that is not an abbreviation is an error
+// (M_ERR), so a script stops there (nvi ex_abbrev.c ex_unabbr) (D328).
 func (e *Engine) exUnabbreviate(c *exCmd) error {
-	lhs := strings.TrimSpace(c.arg)
-	if lhs == "" {
-		return fmt.Errorf("unabbreviate: missing argument")
+	words := strings.Fields(c.arg)
+	if len(words) != 1 {
+		return fmt.Errorf("Usage: %s", nviUsage["unabbreviate"])
+	}
+	lhs := words[0]
+	if _, ok := e.scr.maps.abbrev[lhs]; !ok {
+		return errors.New(`"` + lhs + `" is not an abbreviation`)
 	}
 	delete(e.scr.maps.abbrev, lhs)
 	return nil
