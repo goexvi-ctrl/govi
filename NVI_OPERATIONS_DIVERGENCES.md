@@ -594,7 +594,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
 - level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
 - [FIXED] level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
-- level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi
+- level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi -- decided (user 2026-12-09): keep govi
 - level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
 - level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
 - level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
@@ -605,7 +605,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
 - level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
 - level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
-- level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug)
+- level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug) -- decided (user 2026-12-09): keep govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -7145,6 +7145,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: writes, replacing the other program's change.
 - Reproduced: verification agent vfile (throwaway Go test plus nvi source), 2026-12-08, at 04a0b6e
 - Fixed (2026-12-08, user: fix one at a time): an unforced, non-append write of the file's own name is refused with "f.txt: file modified more recently than this copy; use ! to override" when the file's dev/inode or mtime changed since it was read or written (no "; use ! to override" for ZZ or the autowrite of :stop/^Z and :!). Covers :w, :w %, :wq, :x, :wn, ranges with writeany, the autowrite of :n, and GoVi.app's Save (Save As writes forced: the save panel has asked). govi compares mtime to the nanosecond (as nvi2) where nvi 1.81 compares whole seconds, so it also refuses a change made in the same second. Tests: TestD432WriteRefusedWhenFileNewer, TestD432PartialWriteRefusedWhenFileNewer, TestD432NoBangForms, TestD432AutowriteAndWn, TestD432ReplacedRemovedCreated, TestD432HostSave; goterm probe matches nvi in 17 cases.
+- **Decided (user, 2026-12-09):** keep the nanosecond mtime comparison; nvi 1.81's whole seconds are a leftover of the era it was written in and are not copied.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-2 (found while verifying)); verified 2026-12-08
 
 <a id="D433"></a>
@@ -7359,7 +7360,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D449"></a>
 
-### D449 -- An interrupted `:%!` keeps the lines; nvi deletes them
+### D449 -- An interrupted `:%!` keeps the lines; nvi deletes them [KEEP]
 - Kind: behavioral
 - Operation(s): interrupting a whole-file filter
 - Fixture: `f.txt`, 30 lines
@@ -7369,6 +7370,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
 - Notes: govi's result is arguably better; proposed keep govi (user to decide).
 - Unchanged by the D445 fix (2026-12-09); `!!` keeps its line too, where nvi deletes it (showing a `+=+=+` page).
+- **Decided (user, 2026-12-09):** keep govi: an interrupted `:%!` or `!!` keeps its lines.
 - Found by: verification agent, found while verifying G-18
 
 <a id="D450"></a>
@@ -7503,7 +7505,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D460"></a>
 
-### D460 -- Regex: `\>$` matches at the end of a line in govi only
+### D460 -- Regex: `\>$` matches at the end of a line in govi only [KEEP]
 - Kind: behavioral (nvi bug)
 - Operation(s): a word-end assertion followed by `$`
 - Fixture: a line `abc`
@@ -7512,6 +7514,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `abcX` (the assertions are closed to a fixed point).
 - Reproduced: fixd445 agent (conformance fuzzer TestRegexBREFuzz, GOVI_REGEX_FUZZ_SEED=1796843517260694000), re-run by the main session, 2026-12-09; the D453 agent counted 106 such cases against Spencer
 - Notes: proposed keep govi (nvi bug). TestRegexBREFuzz uses a time-based seed, so it fails now and then on this category until the fuzzer skips it or the keep is decided.
+- **Decided (user, 2026-12-09):** keep govi (nvi bug). TestRegexBREFuzz should stop counting this category as a divergence.
 - Found by: fixd445 agent
 
 ## Excluded / not counted
