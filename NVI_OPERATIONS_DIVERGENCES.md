@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 466 (D001-D466). D258-D466 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 469 (D001-D469). D258-D469 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -582,8 +582,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
 - [FIXED] level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
 - [FIXED] level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
-- level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
-- level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
+- [FIXED] level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
+- [FIXED] level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
 - [FIXED] level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
 - [FIXED] level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
 - [FIXED] level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
@@ -597,7 +597,7 @@ numbered list when the list is next renumbered.
 - level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi -- decided (user 2026-12-09): keep govi
 - [FIXED] level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
 - [FIXED] level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
-- level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
+- [FIXED] level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
 - [FIXED] level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
 - [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
 - level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
@@ -612,6 +612,9 @@ numbered list when the list is next renumbered.
 - level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
 - level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
 - level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
+- level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
+- level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
+- level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -645,7 +648,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D466, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D469, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7211,7 +7214,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D437"></a>
 
-### D437 -- GoVi.app: a colon line wider than the window is cut off, cursor off the grid
+### D437 -- GoVi.app: a colon line wider than the window is cut off, cursor off the grid [FIXED]
 - Kind: behavioral (GUI)
 - Operation(s): typing a long `:` command in GoVi.app
 - Fixture: a 20-column window
@@ -7219,11 +7222,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: wraps the colon line and scrolls (as govi's terminal frontend does).
 - govi: GoVi.app truncates the line at the right edge and puts the cursor at column 31 of 20 (frontend/grid/grid.go drawSpansAt, placeCursor have no wrap).
 - Reproduced: verification agent varch (grid compose test), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-09, user: lean on Grok): GoVi.app wraps a colon line as the terminal does, through engine.ColonLayout (one screen of columns per row; a wide character that does not fit starts the next row), and scrolls so the cursor stays on the grid. Left: after a wrapped colon line is shortened the terminal keeps the extra blank row until the command ends and the grid drops it (nvi leaves the erased glyphs, [D105](#D105)); [D467](#D467). Tests: frontend/tcell/gridmatch_test.go TestGridColonWrapMatchesTcell, TestGridWideColonWrapMatchesTcell.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-28); verified 2026-12-08
 
 <a id="D438"></a>
 
-### D438 -- GoVi.app ignores `:set columns` / `:set lines` on a single screen
+### D438 -- GoVi.app ignores `:set columns` / `:set lines` on a single screen [FIXED]
 - Kind: behavioral (GUI)
 - Operation(s): `:set co=N`, `:set li=N` in GoVi.app
 - Fixture: 10 lines of 50 characters; a 60x8 window
@@ -7231,6 +7235,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: lays the screen out at the new size ([D142](#D142)).
 - govi: the engine wraps and scrolls for N, but the grid draws at the window size: `~` rows under real text, output and prompts at the window bottom, mouse clicks mapped through the wrong width (frontend/grid/grid.go composeEditor uses g.Cols/g.Rows).
 - Reproduced: verification agent varch (grid compose test), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-09, user: lean on Grok): after `:set columns` or `:set lines` the grid composes text, the status line and ex output at the engine's screen size, clamped to the window, and maps the mouse through that width; the rest of the window stays blank, as nvi's v_init does. Tests: frontend/tcell/gridmatch_test.go TestGridSetColumnsMatchesTcell, TestGridSetLinesFileInfoMatchesTcell, TestGridSetLinesOutputMatchesTcell.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-28); verified 2026-12-08
 
 <a id="D439"></a>
@@ -7415,7 +7420,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D452"></a>
 
-### D452 -- `:cs kill` hangs when cscope is still writing
+### D452 -- `:cs kill` hangs when cscope is still writing [FIXED]
 - Kind: behavioral
 - Operation(s): `:cscope kill` / `reset` / quitting with a connection
 - Fixture: a cscope that writes 300 KB after its stdin closes
@@ -7424,6 +7429,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: closes only stdin, then waits: hangs for good (engine/cscope.go terminate).
 - Reproduced: verification agent vtext (throwaway Go test and goterm, mock cscope), 2026-12-08, at 04a0b6e
 - Notes: A real cscope rarely does this.
+- Fixed (2026-12-09, user: lean on Grok): `:cs kill`, `:cs reset` and quit close cscope's read pipe before its stdin, as nvi's terminate fcloses from_fp before to_fp, so a child still writing gets EPIPE instead of blocking the wait; a child still running after one second is killed (nvi's waitpid has no bound). Left: [D468](#D468), [D469](#D469). Tests: engine/cscope_d452_test.go TestCscopeKillWhileWritingD452, TestCscopeResetWhileWritingD452, TestCscopeQuitWhileWritingD452, TestCscopeKillStuckChildD452, TestCscopeQuitStuckChildD452, TestCscopeKillWhileStderrWritingD452.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-12); verified 2026-12-08
 
 <a id="D453"></a>
@@ -7608,6 +7614,42 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the buffer is clean after `|w`, so `:q` quits (before [D456](#D456) it refused with "No write since last change" because the buffer was wrongly still modified).
 - Reproduced: fixd456 agent (batch), 2026-12-09
 - Found by: fixd456 agent
+
+<a id="D467"></a>
+
+### D467 -- A colon line taller than the screen shows its start, not the cursor
+- Kind: cosmetic
+- Operation(s): a colon line longer than rows times columns
+- Fixture: any file
+- Keys: on a 6x20 screen, `:` followed by 130 `b`s
+- nvi: scrolls so the cursor stays on the last row, just past the text; the screen shows the tail of the line (last row 11 `b`s, cursor (5,11)).
+- govi: the terminal and the GoVi.app grid draw from the start of the line and fill every row; the cursor is parked at (5,11) in the middle of a full row and the tail is off screen (frontend/tcell/screen.go wrapColonLine).
+- Reproduced: fixgrid agent (goterm), 2026-12-09
+- Found by: fixgrid agent
+
+<a id="D468"></a>
+
+### D468 -- A cscope that exits mid-query keeps its connection
+- Kind: behavioral
+- Operation(s): `:cs find` when cscope dies
+- Fixture: a mock cscope that writes `partial` and exits
+- Keys: `:cs add <dir>`, then `:cs find g zz`
+- nvi: `<dir>: "partial"`, then `Error: <dir>: Input/output error.`; parse's io_err calls terminate, which drops the connection.
+- govi: `Error: <dir>: EOF.` and the connection stays (`connections=1`); a later `:cs kill` reaps it at once.
+- Reproduced: fixd452 agent (mock cscope), 2026-12-09
+- Found by: fixd452 agent
+
+<a id="D469"></a>
+
+### D469 -- cscope output before the count line is discarded
+- Kind: behavioral
+- Operation(s): `:cs find` when cscope prints lines that are not `cscope: N lines`
+- Fixture: a mock cscope that prints `noise` forever, or 300KB of `x` with no newline then `cscope: 0 lines`
+- Keys: `:cs find g zz`
+- nvi: reads with a 2048-byte fgets; each line that is not the count line is shown as `<dir>: "..."`, and the screen fills to `Press any key to continue [q to quit]`.
+- govi: those lines are discarded. Endless `noise` never returns and the screen stays on `:`; for the 300KB of `x` the count shares its newline, so govi says `No matches for query`.
+- Reproduced: fixd452 agent (mock cscope), 2026-12-09
+- Found by: fixd452 agent
 
 ## Excluded / not counted
 
