@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 408 (D001-D408). D258-D408 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 410 (D001-D410). D258-D410 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -511,14 +511,14 @@ numbered list when the list is next renumbered.
 - level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row -- decided: follow nvi
 - level 5: [D364](#D364) -- `shell` naming a missing program: Go's "fork/exec ..." text instead of nvi's "Error: execl: ..." -- decided: follow nvi
 - level 4: [D365](#D365) -- an empty `shell` option: nvi refuses ("No shell edit option specified"), govi runs /bin/sh -- decided: follow nvi
-- level 4: [D366](#D366) -- with `stty -ixon`, ^Q is nvi's literal-next character; govi inserts it -- decided: follow nvi (^Q literal-next)
+- [FIXED] level 4: [D366](#D366) -- with `stty -ixon`, ^Q is nvi's literal-next character; govi inserts it -- decided: follow nvi (^Q literal-next)
 - level 5: [D367](#D367) -- `Q` and `sh` in ex mode: nvi writes a blank row first, govi overwrites the shell's last row -- decided: follow nvi
 - level 5: [D368](#D368) -- Q `stop` with autowrite: the write message comes after the resume -- decided: follow nvi
 - level 5: [D369](#D369) -- batch `sh`: nvi runs the shell, govi says "Shell not available" and stops -- decided: follow nvi
-- level 5: [D370](#D370) -- `matchtime=0`: nvi holds the showmatch flash until the next key -- decided: follow nvi
-- level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
-- level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime -- decided: follow nvi
-- level 4: [D373](#D373) -- `escapetime` / `notimeout` ignored for a lone <Esc> and the terminal's cursor keys (the "Left" part of D151) -- decided: follow nvi; GoVi.app differs
+- [FIXED] level 5: [D370](#D370) -- `matchtime=0`: nvi holds the showmatch flash until the next key -- decided: follow nvi
+- [FIXED] level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
+- [FIXED] level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime -- decided: follow nvi
+- [FIXED] level 4: [D373](#D373) -- `escapetime` / `notimeout` ignored for a lone <Esc> and the terminal's cursor keys (the "Left" part of D151) -- decided: follow nvi; GoVi.app differs
 - level 3: [D374](#D374) -- `d0 d^ y0 y^ c0 c^ >0 <0` with an empty range: nvi fails with a bell, govi acts (`c0X<Esc>` inserts) -- decided: follow nvi
 - level 5: [D375](#D375) -- `dG dH dL dM d} d'a yG <G >G` in an empty file: nvi bells, govi is silent -- decided: follow nvi
 - level 5: [D376](#D376) -- `)` on a last line that is empty or blank: nvi is silent, govi rings -- decided: follow nvi
@@ -539,7 +539,7 @@ numbered list when the list is next renumbered.
 - level 5: [D391](#D391) -- an unreadable .exrc: Go's open error with the path twice -- decided: follow nvi
 - nvi-bug group (proposed): [D392](#D392) -- nvi crashes (SIGSEGV) on `cd` in EXINIT / a startup script; keep govi -- decided: keep govi
 - level 4: [D393](#D393) -- `-t tag` (and `:tag` into another file): nvi centers the tag line, govi puts it on the first row -- decided: follow nvi
-- level 5: [D394](#D394) -- a message exactly as wide as the screen fits in nvi, wraps into the overlay in govi -- decided: follow nvi; keep govi for the dropped character at cols+1
+- [FIXED] level 5: [D394](#D394) -- a message exactly as wide as the screen fits in nvi, wraps into the overlay in govi -- decided: follow nvi; keep govi for the dropped character at cols+1
 - level 4: [D395](#D395) -- `:Ta tag` then `:tagpop`: nvi returns to line 1, govi to the line it was on -- decided: trace nvi first; keep govi unless nvi intends line 1
 - level 4: [D396](#D396) -- tag addresses `/pat/;/pat2/` and `$`: govi fails a tag nvi finds -- decided: follow nvi
 - level 4: [D397](#D397) -- a tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi says "Pattern not found" -- decided: follow nvi
@@ -554,6 +554,8 @@ numbered list when the list is next renumbered.
 - level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
 - [FIXED] level 1: [D407](#D407) -- split screens shared one recovery file and lock; a :w in one deleted the other's recovery file (Gemini G-3)
 - [FIXED] level 1: [D408](#D408) -- `:recover <path>` deleted the file it named (Gemini G-21)
+- level 5: [D409](#D409) -- ^V or ^Q alone in command mode: govi says "^V isn't a vi command", nvi says nothing
+- level 5: [D410](#D410) -- verbose text-input messages ("No more characters to erase") are not erased by the next key
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -587,7 +589,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D408, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D410, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1520,6 +1522,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07): ^V DEL enters ^? (GUI hosts send rune 0x7f), and a pending ^V shows `^` under the cursor (in R mode over the character). Left: in the terminal ^V DEL still enters ^H (tcell, see [D049](#D049)). `^V ^Q` entering ^Q follows the [D222](#D222) decision (govi enters ^S and ^Q; nvi's tty eats them). Test: engine/inskeys_test.go TestInsertLiteralNext.
 - Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `^V DEL` now enters ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): "the tty swallows ^Q" holds only with ixon (the default). With `stty -ixon`, `^V^Q` enters ^Q in nvi and a bare ^Q is nvi's literal-next character; see [D366](#D366). The outcome of this entry's `^V^Q` line depends on the answer there.
+- Re-checked (2026-12-08): with [D366](#D366), ^V^Q enters ^Q and a bare ^Q quotes like ^V, as nvi under -ixon. Test: TestCtrlQLiteralNext.
 - Found by: insmap "^V quoting -- ^V<DEL>, ^V^Q, ^V alone"; options cosmetic list ("^V in insert mode")
 
 <a id="D051"></a>
@@ -2308,6 +2311,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07), the <Esc> item only: <Esc> runs the line, as in [D185](#D185). The arrow keys, ^X, ^Q, ^S and long lines still differ.
 - Fixed (2026-12-07): ^X on the colon line is hex entry, as in insert mode, and a colon line wider than the screen wraps upward (tcell). ^Q/^S are kept (D222). Arrows/Home/Del are unchanged: nvi runs the line at the <Esc> and the rest of the sequence as vi commands. Tests: TestColonCtrlXHex. Left: the GUI (grid) frontend does not wrap the colon line yet.
 - Re-checked (research agent r1term, 2026-12-08): "^Q and ^S are consumed by the tty" holds only with ixon; under `-ixon`, `:^Q<Esc>` leaves the line open in nvi (^Q is literal-next) and runs it in govi ([D366](#D366)).
+- Fixed (2026-12-08, via [D366](#D366)): ^Q on the colon line is literal-next (":^Q<Esc>" leaves the line open with ^[); ^S is still inserted. Test: TestCtrlQLiteralNext.
 - Found by: normmisc ": command line -- ^X, ^Q, ^S, arrows, long lines, ^W display"
 
 <a id="D105"></a>
@@ -4070,6 +4074,7 @@ additions and 11 corrections (listed at the end of this section).
 - Left (tty timing, not copied): `ifoo^Cx` sent in one write loses the queued `x` in nvi because the tty discards input on SIGINT.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): the KEEP premise is only half right. Under `stty -ixon`, nvi inserts ^S literally but treats ^Q as literal-next ([D366](#D366)); it never inserts a ^Q. Under ixon (the default) the ^S / ^Q behavior is confirmed: nvi never sees them (the tty takes them; with ixany any key restarts output; no wedge was seen). Also confirmed: in vi mode nvi keeps the user's IXON, ISIG and OPOST (susp, quit, dsusp, lnext, discard, status disabled), while govi's raw mode turns IXON, ISIG and OPOST off; both restore the modes on exit. The ^Q part goes back to the user (section 7).
 - **Decided (user, 2026-12-08):** the ^Q half is changed by [D366](#D366): ^Q becomes literal-next as in nvi. ^S stays inserted.
+- Fixed (2026-12-08, user, via [D366](#D366)): ^Q is literal-next, no longer inserted; ^S is still inserted (KEEP). Test: TestCtrlQLiteralNext.
 - Found by: parity: parity-gaps-report #4 ("Insert-mode ^C"); gd1: GOTERM_DIVERGENCES.md #31
 
 <a id="D223"></a>
@@ -6123,7 +6128,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D366"></a>
 
-### D366 -- With flow control off (`stty -ixon`), ^Q is nvi's literal-next character
+### D366 -- With flow control off (`stty -ixon`), ^Q is nvi's literal-next character [FIXED]
 - Kind: behavioral
 - Operation(s): `^Q` in insert mode and on the colon line, when the user's terminal has flow control off
 - Fixture: `file`; `stty -ixon` in the shell before starting the editor
@@ -6134,6 +6139,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi common/key.c:82 `{K_VLNEXT, '\021'}` (^Q, "if not used in flow control") and vi/v_txt.c. This contradicts the premise of the [D222](#D222) KEEP ("under stty -ixon nvi inserts them literally, as govi does"): true for ^S only. govi always turns IXON off (its raw mode), so it is always in nvi's -ixon situation. With ixon (the default) nvi never sees ^S or ^Q (the tty takes them; with ixany any key restarts output), which matches [D222](#D222). Not an nvi bug: historic vi practice.
 - Proposed (Fable, 2026-12-08): needs the user: D222 was decided believing nvi inserts both ^S and ^Q under -ixon; should ^Q become literal-next (a synonym for ^V) in govi? Recommendation: yes; ^S stays inserted and ^V^Q still types a ^Q, so the user's concern (the keys must stay typeable in GoVi.app and on the iPad) is met. GoVi.app has no tty; the -ixon behavior is the natural model there too.
 - **Decided (user, 2026-12-08):** follow nvi: with flow control off, ^Q is literal-next like ^V (never inserted), in the terminal and GoVi.app. ^S stays inserted ([D222](#D222)).
+- Fixed (2026-12-08, user: follow nvi): ^Q is literal-next like ^V wherever ^V is (text input, the colon and search line, r, f/t, "x, @x); a pending ^Q shows "^"; ^V^Q still enters a ^Q; ^S is still inserted. ex a/i/c text takes ^Q as itself, as nvi's cooked tty does. Terminal and GoVi.app. Left: ^V or ^Q alone in command mode gives "^V isn't a vi command" where nvi says nothing ([D409](#D409)). Tests: engine/ctrlq_test.go TestCtrlQLiteralNext, TestBufferNameEveryChar.
 - Found by: research agent r1term
 
 <a id="D367"></a>
@@ -6183,7 +6189,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D370"></a>
 
-### D370 -- matchtime=0: nvi holds the showmatch flash until the next key
+### D370 -- matchtime=0: nvi holds the showmatch flash until the next key [FIXED]
 - Kind: cosmetic
 - Operation(s): `showmatch` with `matchtime=0`
 - Fixture: `foo(bar`
@@ -6194,11 +6200,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_txt.c:2773 waits with `v_event_get(sp, NULL, matchtime*100, EC_TIMEOUT)`; with 0, cl/cl_read.c:97-103 sets `tp = NULL`, a read with no timeout: the same "0 means no timeout" rule as keytime=0, which govi already copies for maps (Engine.MapTimeout). Probably an accident of nvi's code rather than a design, but consistent. govi: frontend/tcell/screen.go runVisual arms `time.After(0)`. The matchtime 1, 7 and 30 timings match within 25 ms.
 - Proposed (Fable, 2026-12-08): follow nvi. The next key ends the wait and is processed normally, so nothing is lost. Confidence medium: nvi's documentation does not describe 0. The GUI hosts (GoviMatchTimeMS) need the same "0 = until the next key" rule.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): matchtime=0 holds the showmatch flash until the next key, in the terminal and the GUI hosts. Test: frontend/tcell TestTermKeysWaits.
 - Found by: research agent r2timing
 
 <a id="D371"></a>
 
-### D371 -- showmatch with no matching bracket: no bell, no "Unmatched )"
+### D371 -- showmatch with no matching bracket: no bell, no "Unmatched )" [FIXED]
 - Kind: behavioral
 - Operation(s): `showmatch`; `)` or `}` typed with no open bracket before it in the file
 - Fixture: `foo bar`
@@ -6209,11 +6216,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_txt.c:2750-2754 `msgq(sp, M_BERR, "Unmatched %s", KEY_NAME(sp, endc))` when cs_prev reaches the start of the file; common/msg.c turns M_BERR into a bell alone unless `verbose` is set. Not an nvi bug. govi: engine/viinsert.go (findOpenMatch's false result is ignored).
 - Proposed (Fable, 2026-12-08): follow nvi. The user followed nvi on bells ([D203](#D203)). GoVi.app: the same bell applies.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): an unmatched ")" or "}" rings the bell, or with verbose shows "Unmatched )", which the next key erases; skipped when keys are waiting (the tcell frontend reports keys read ahead). Left: "A)<Esc>" sent in one write still rings, because tcell holds the <Esc> (needs a tcell API). Tests: TestShowmatchUnmatched, TestShowmatchKeysWaiting, frontend/tcell TestKeysTypedAhead.
 - Found by: research agent r2timing
 
 <a id="D372"></a>
 
-### D372 -- showmatch with the match above the screen: govi parks the cursor
+### D372 -- showmatch with the match above the screen: govi parks the cursor [FIXED]
 - Kind: cosmetic
 - Operation(s): `showmatch`, match not on the screen
 - Fixture: 60 lines; line 1 is `(open`, the rest `line N`; 24x80
@@ -6224,11 +6232,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: vi/v_txt.c:2764-2766 returns without waiting when the match is before the first line on the screen. govi sets matchActive anyway; frontend/tcell/screen.go placeCursor parks the cursor when the match line is above the top. With matchtime=0 both show nothing.
 - Proposed (Fable, 2026-12-08): follow nvi. Do not set matchActive when the match is above the top line (engine) or fix placeCursor; a govi defect, not a design.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): a match before the first character on the screen is not flashed; the cursor stays after the bracket. Test: TestShowmatchAboveScreen.
 - Found by: research agent r2timing
 
 <a id="D373"></a>
 
-### D373 -- escapetime is ignored for a lone <Esc> and for cursor keys
+### D373 -- escapetime is ignored for a lone <Esc> and for cursor keys [FIXED]
 - Kind: behavioral
 - Operation(s): `escapetime`, `timeout`; <Esc> in insert and command mode; the terminal's cursor keys
 - Fixture: `alpha beta gamma / second line / third line`; insert mode at the end of line 2 (`jA`)
@@ -6239,6 +6248,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi installs the terminal's key strings as maps (cl/cl_term.c), so every <Esc> is a partial map match; common/key.c v_event_get times it with O_ESCAPETIME, or not at all for `notimeout` or 0 (cl_read.c `tp = NULL`). govi decodes escape sequences in tcell with a fixed timer (tcell input.go escTimeout), so the engine never sees <Esc> as a prefix. govi does honor escapetime for a user map whose left side starts with <Esc>. This is the "Left: escapetime for terminal escape sequences" part of [D151](#D151). Side effect: in `3A)<Esc>` sent in one write govi briefly flashes the showmatch (~40 ms) while tcell holds the <Esc>; nvi skips the flash because keys are waiting (v_txt.c:1411).
 - Proposed (Fable, 2026-12-08): follow nvi in the terminal. A user on a slow link raises escapetime so that arrow keys split across packets still work; in govi such a key becomes Esc plus "[A". The escapetime=0 / notimeout result is nvi's documented timeout behavior, not a bug. Effort medium (the tcell fork's escTimeout must take the option's value, including "never"). At the default the difference is about 40 ms. GoVi.app differs: keys arrive as events, so <Esc> should resolve at once there.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): the tcell frontend gives the engine its key sequences (Engine.SetTermKeys), matched like maps: a lone <Esc> waits escapetime (less tcell's 60 ms), or with escapetime=0 / notimeout until the next key, and a split "<Esc>[A" is still the up key. GoVi.app sets none, so <Esc> is taken at once. At the default escapetime a lone <Esc> now takes about 100 ms, as in nvi. Left: the one-write showmatch case of D371. Tests: TestTermKeysEscapeTime, TestNoTermKeysEscapeAtOnce, frontend/tcell TestTermKeysWaits, TestTermKeySeqsDecode, cmd/govi TestPtySplitCursorKey.
 - Found by: research agent r2timing
 
 <a id="D374"></a>
@@ -6543,7 +6553,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D394"></a>
 
-### D394 -- A one-line message exactly as wide as the screen fits in nvi, wraps into an overlay in govi
+### D394 -- A one-line message exactly as wide as the screen fits in nvi, wraps into an overlay in govi [FIXED]
 - Kind: cosmetic (message wrapping boundary)
 - Operation(s): any status-row message whose text is exactly `cols` characters: `:set x?` output and a plain error message
 - Fixture: `:set tags=<N a's>` then `:set tags?` (output `tags="aaa..."` is 6+N+1 characters; N = 53 at 12x60, N = 73 at 24x80); `:tag <44 a's>` (message `aaaa: tag not found.`, 60 characters)
@@ -6554,6 +6564,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: Fable's challenge 4 asked to test the two paths separately: both show the same boundary (an ex output line and a plain `msgq` error). nvi's fit test accepts len == cols (vs_msg.c:343 sets `maxcols = sp->cols - 1`, which does not obviously agree: not traced). The dropped last character at cols+1 looks like an nvi bug (not for copying).
 - Proposed (Fable, 2026-12-08): follow nvi when the text is exactly `cols` wide (one row, no prompt); keep govi (nvi bug) for the character nvi drops at `cols`+1. An extra "Press any key" prompt for a line that fits is a real nuisance. msgarea.go is a port of vs_msg; confidence low to medium until traced.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): what a colon command leaves on the status row is no longer split again at cols-1, so ex output and an ex message exactly cols wide stay on one row with no prompt; vi messages still split at cols-1. The character nvi drops at cols+1 is kept (nvi bug). Test: engine/exoutwidth_test.go TestColonLineExactWidth.
 - Found by: research agent r4excfg
 
 <a id="D395"></a>
@@ -6747,6 +6758,31 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Gemini code review (G-21), re-run by the main session, 2026-12-08
 - Fixed (2026-12-08, user: fix the confirmed review bugs): a recovered file becomes the buffer's recovery file only when it is in recdir, is not a `:preserve` snapshot made this session, and is not another open file's recovery file; otherwise it is only read, and the text gets a new recovery file. Tests: TestRecoverPathOutsideRecdirKept, TestRecoverPreserveSnapshotKept, TestRecoverRecdirFileTakenOver, TestRecoverOwnRecoveryFile.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-21)
+
+<a id="D409"></a>
+
+### D409 -- ^V or ^Q alone in command mode
+- Kind: cosmetic
+- Operation(s): ^V / ^Q as a vi command
+- Fixture: any file
+- Keys: `"\x16"` ; `"\x11"` (with `stty -ixon`)
+- nvi: no message; the next key is quoted and runs as a command (vi/vi.c:1204).
+- govi: "^V isn't a vi command" (or "^Q ..."); the next key also runs.
+- Reproduced: keysdisp fix agent, 2026-12-08
+- Found by: keysdisp fix agent
+
+<a id="D410"></a>
+
+### D410 -- Text-input messages with verbose are not erased by the next key
+- Kind: cosmetic
+- Operation(s): `verbose` messages during text input
+- Fixture: `abc`
+- Keys: `":set verbose\r"`, `"A\x15\x15"`, then `"x"`
+- nvi: "No more characters to erase" goes away at the next key.
+- govi: the message stays.
+- Reproduced: keysdisp fix agent, 2026-12-08
+- Notes: the insMsg field added for [D371](#D371) handles this for showmatch; setting it in eraseBell would fix it.
+- Found by: keysdisp fix agent
 
 ## Excluded / not counted
 
