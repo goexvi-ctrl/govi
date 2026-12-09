@@ -576,8 +576,8 @@ numbered list when the list is next renumbered.
 - level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
 - level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
 - level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
-- level 1: [D431](#D431) -- the buffer reads the open file lazily: another program rewriting it in place (or govi's own in-place `:w` on iOS) blanks or shifts lines, and `:w` saves the damage
-- level 2: [D432](#D432) -- `:w` does not refuse when the file changed on disk since it was read ("file modified more recently than this copy")
+- [FIXED] level 1: [D431](#D431) -- the buffer reads the open file lazily: another program rewriting it in place (or govi's own in-place `:w` on iOS) blanks or shifts lines, and `:w` saves the damage
+- [FIXED] level 2: [D432](#D432) -- `:w` does not refuse when the file changed on disk since it was read ("file modified more recently than this copy")
 - level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
 - level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
 - level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
@@ -7113,7 +7113,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D431"></a>
 
-### D431 -- The buffer reads the open file lazily: an in-place rewrite of the file blanks or shifts buffer lines
+### D431 -- The buffer reads the open file lazily: an in-place rewrite of the file blanks or shifts buffer lines [FIXED]
 - Kind: behavioral (data loss)
 - Operation(s): any edit session while the file is rewritten in place (O_TRUNC) by another program; on iOS, govi's own in-place `:w`
 - Fixture: a file of 3000 lines (or 500k lines)
@@ -7122,11 +7122,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: buffer.Paged reads lines from the file on demand: lines past the new end read as empty, or the text shifts; the next :w writes the damage with no warning. A read error also comes back as an empty line (original.go blockAt).
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Not reachable through govi's own writes on darwin/linux (the in-place fallback is set only in gui/bridge/cmdrunner_ios.go). Fix idea: after an in-place write swap the original for a snapshot; detect a changed backing file (size/mtime/inode) and fail loudly.
+- Fixed (2026-12-08, user: fix one at a time): opening a file takes a private snapshot (an APFS clonefile or Linux FICLONE clone, else a copy made during the line scan into the directory option or TMPDIR, else memory up to 256 MiB; above that the open fails with "Unable to create temporary file"), unlinked at once, so an in-place rewrite of the file (by another program, or govi's own iOS in-place write) no longer changes the buffer. A line that cannot be read gives nvi's "Error: unable to retrieve line N" instead of an empty line. 1 GB open: 0.67 s before, 0.30 s after. Tests: TestD431RewriteUnderBuffer, TestD431InPlacePartialWrite, TestD431InPlaceDeleteThenWrite, TestD431ReadErrorReported, TestSnapshotImmuneToInPlaceRewrite, TestReadErrorIsNotAnEmptyLine.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-2); verified 2026-12-08
 
 <a id="D432"></a>
 
-### D432 -- `:w` does not check whether the file changed on disk since it was read
+### D432 -- `:w` does not check whether the file changed on disk since it was read [FIXED]
 - Kind: behavioral
 - Operation(s): `:w` after the file was changed by another program
 - Fixture: `f.txt`
@@ -7134,6 +7135,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "f.txt: file modified more recently than this copy; use ! to override" (common/exf.c file_write, st_mtime / dev / inode test); `:w!` writes.
 - govi: writes, replacing the other program's change.
 - Reproduced: verification agent vfile (throwaway Go test plus nvi source), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-08, user: fix one at a time): an unforced, non-append write of the file's own name is refused with "f.txt: file modified more recently than this copy; use ! to override" when the file's dev/inode or mtime changed since it was read or written (no "; use ! to override" for ZZ or the autowrite of :stop/^Z and :!). Covers :w, :w %, :wq, :x, :wn, ranges with writeany, the autowrite of :n, and GoVi.app's Save (Save As writes forced: the save panel has asked). govi compares mtime to the nanosecond (as nvi2) where nvi 1.81 compares whole seconds, so it also refuses a change made in the same second. Tests: TestD432WriteRefusedWhenFileNewer, TestD432PartialWriteRefusedWhenFileNewer, TestD432NoBangForms, TestD432AutowriteAndWn, TestD432ReplacedRemovedCreated, TestD432HostSave; goterm probe matches nvi in 17 cases.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-2 (found while verifying)); verified 2026-12-08
 
 <a id="D433"></a>
