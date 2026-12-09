@@ -6,7 +6,8 @@ import (
 
 // colonEditOpts configures shared colon/ex command-line editing (nvi v_tcmd).
 type colonEditOpts struct {
-	leaveOnEmptyBackspace bool // vi colon: backspace past start cancels the line
+	leaveOnEmptyBackspace bool   // vi colon: backspace past start cancels the line
+	onBackspaceOut        func() // called after a backspace past the start left the line
 	onEnter               func(line string)
 	onEscape              func()
 
@@ -150,6 +151,9 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		if len(s.colon) == 0 && opts.leaveOnEmptyBackspace {
 			s.mode = ModeCommand
 			s.filterL1, s.filterL2 = 0, 0
+			if opts.onBackspaceOut != nil {
+				opts.onBackspaceOut()
+			}
 		} else {
 			s.colonBackspace()
 		}

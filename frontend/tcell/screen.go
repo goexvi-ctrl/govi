@@ -8,6 +8,7 @@ package tcell
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -173,16 +174,15 @@ func (f *Frontend) Run() {
 
 // startupPause shows what the -c/+cmd command printed, before any screen
 // exists, and waits for a line, as nvi's main does when ex had to write to
-// the terminal during startup (common/main.c, SC_SCR_EX): the output, then
-// "Press Enter to continue: ", read in cooked mode up to a newline.
+// the terminal during startup (common/main.c, SC_SCR_EX): the output, from
+// the bottom row of the terminal (writeStartupLines), then "Press Enter to
+// continue: ", read in cooked mode up to a newline.
 func (f *Frontend) startupPause() {
 	out := f.eng.TakeStartupLines()
 	if len(out) == 0 {
 		return
 	}
-	for _, o := range out {
-		printMsgLine(os.Stdout, o.Text, o.Inverse)
-	}
+	writeStartupLines(os.Stdout, exScreenRows(), out)
 	fmt.Fprint(os.Stdout, "Press Enter to continue: ")
 	// Read byte by byte so nothing past the newline is consumed from stdin.
 	var b [1]byte
@@ -277,11 +277,8 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 
 	in := bufio.NewReader(os.Stdin)
 	out := os.Stdout
-	tty := term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
-	if tty {
-		_, h := termSize()
-		fmt.Fprintf(out, "\x1b[%d;1H", h)
-	}
+	tty := exScreenTTY()
+	io.WriteString(out, exScreenStart(exScreenRows()))
 
 	// A message queued before the REPL starts (the file-load line at an
 	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does.

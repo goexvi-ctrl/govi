@@ -88,10 +88,10 @@ func (e *Engine) syncRecovery(force bool) {
 	e.recoverDirty = false
 }
 
-func (e *Engine) writeRecovery(path string) {
+func (e *Engine) writeRecovery(path string) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".rec-*")
 	if err != nil {
-		return
+		return err
 	}
 	tmpName := tmp.Name()
 	tmp.Chmod(0o600)
@@ -110,24 +110,28 @@ func (e *Engine) writeRecovery(path string) {
 		w.Write(lineBuf)
 		w.WriteByte('\n')
 	}
-	if w.Flush() != nil || tmp.Close() != nil {
-		os.Remove(tmpName)
-		return
+	err = w.Flush()
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
 	}
-	os.Rename(tmpName, path)
+	if err == nil {
+		err = os.Rename(tmpName, path)
+	}
+	if err != nil {
+		os.Remove(tmpName)
+	}
+	return err
 }
 
 // removeRecovery deletes this session's recovery file (after a clean save or
-// exit). A :preserve'd file is detached instead of deleted -- the point of
-// :preserve is that the snapshot survives for a later vi -r, as in nvi; any
-// further changes then start a fresh recovery file.
+// exit). The snapshots :preserve makes are separate files and are not touched:
+// they survive for a later vi -r, as in nvi.
 func (e *Engine) removeRecovery() {
-	if e.recoverPath != "" && !e.recoverKeep {
+	if e.recoverPath != "" {
 		os.Remove(e.recoverPath)
 	}
 	e.recoverPath = ""
 	e.recoverDirty = false
-	e.recoverKeep = false
 }
 
 // recoveredFile holds a parsed recovery file.
@@ -256,16 +260,30 @@ func (e *Engine) Recover(name string) error {
 }
 
 // exPreserve implements :preserve.
+//
+// As in nvi (ex/ex_preserve.c, common/recover.c rcv_sync with RCV_SNAPSHOT),
+// every :preserve copies the buffer to a new recovery file of its own, whether
+// or not the buffer is modified -- an unchanged, read-only, new or unnamed
+// buffer is preserved too. The copy is never removed by this session, so it
+// outlives a later save or exit; the session's own recovery file is kept
+// current and is removed on a clean exit as usual.
 func (e *Engine) exPreserve(c *exCmd) error {
 	if e.scr.name == "" {
 		return fmt.Errorf("No current filename to preserve")
 	}
-	if !e.scr.modified {
-		e.scr.msg, e.scr.msgKind = "No changes to preserve", MsgInfo
-		return nil
-	}
 	e.syncRecovery(true)
-	e.recoverKeep = true
+	dir := e.recdir()
+	f, err := os.CreateTemp(dir, "recover."+filepath.Base(e.scr.name)+".")
+	if err != nil {
+		// nvi rcv_mktemp: M_SYSERR on the directory name.
+		return fileSysErr(dir, err)
+	}
+	snap := f.Name()
+	f.Close()
+	if err := e.writeRecovery(snap); err != nil {
+		os.Remove(snap)
+		return fileSysErr(snap, err)
+	}
 	e.scr.msg, e.scr.msgKind = "File preserved", MsgInfo
 	return nil
 }

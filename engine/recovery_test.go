@@ -238,3 +238,100 @@ func TestRecoverSetsAltName(t *testing.T) {
 		t.Fatalf("alternate after recovery %q, want %q", eB.scr.altFile, path)
 	}
 }
+
+// D313: :preserve writes a snapshot of the buffer whether or not it is
+// modified -- an unchanged, read-only, new or unnamed buffer too -- and says
+// "File preserved" (nvi ex/ex_preserve.c, common/recover.c rcv_sync with
+// RCV_SNAPSHOT). Each :preserve makes its own snapshot, which outlives a
+// normal exit.
+func TestPreserveUnchanged(t *testing.T) {
+	check := func(t *testing.T, e *Engine, recdir string, want []string) {
+		t.Helper()
+		if err := e.exExecute("preserve"); err != nil {
+			t.Fatalf(":preserve: %v", err)
+		}
+		if e.scr.msg != "File preserved" || e.scr.msgKind != MsgInfo {
+			t.Errorf("message %q (%v)", e.scr.msg, e.scr.msgKind)
+		}
+		files := recoverFiles(t, recdir)
+		if len(files) != 1 {
+			t.Fatalf("recover files %v, want one snapshot", files)
+		}
+		rec, err := parseRecovery(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rec.lines) != len(want) {
+			t.Fatalf("snapshot %q, want %q", rec.lines, want)
+		}
+		for i := range want {
+			if string(rec.lines[i]) != want[i] {
+				t.Fatalf("snapshot %q, want %q", rec.lines, want)
+			}
+		}
+		if abs := e.resolvePath(e.scr.name); rec.orig != abs {
+			t.Errorf("snapshot of %q, want %q", rec.orig, abs)
+		}
+		if err := e.exExecute("q"); err != nil {
+			t.Fatalf(":q: %v", err)
+		}
+		if got := recoverFiles(t, recdir); len(got) != 1 {
+			t.Errorf("after :q recover files %v, want the snapshot", got)
+		}
+	}
+	t.Run("unchanged", func(t *testing.T) {
+		e, _, recdir := newRecEngine(t, "one\ntwo\n")
+		check(t, e, recdir, []string{"one", "two"})
+	})
+	t.Run("readonly", func(t *testing.T) {
+		e, _, recdir := newRecEngine(t, "one\n")
+		e.exExecute("set readonly")
+		check(t, e, recdir, []string{"one"})
+	})
+	t.Run("newfile", func(t *testing.T) {
+		recdir := t.TempDir()
+		e := New(&captureFrontend{}, Options{})
+		if err := e.Open(filepath.Join(t.TempDir(), "new.txt")); err != nil {
+			t.Fatal(err)
+		}
+		e.Resize(10, 40)
+		e.exExecute("set recdir=" + recdir)
+		check(t, e, recdir, nil)
+	})
+	t.Run("unnamed", func(t *testing.T) {
+		recdir := t.TempDir()
+		e := New(&captureFrontend{}, Options{})
+		e.exExecute("set directory=" + t.TempDir())
+		name, err := e.MakeTempFile()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Open(name); err != nil {
+			t.Fatal(err)
+		}
+		e.SetTemporary()
+		e.Resize(10, 40)
+		e.exExecute("set recdir=" + recdir)
+		check(t, e, recdir, nil)
+	})
+}
+
+// Each :preserve adds a snapshot; the session's own recovery file is still
+// removed on a clean exit, so a modified buffer preserved twice leaves two.
+func TestPreserveSnapshots(t *testing.T) {
+	e, _, recdir := newRecEngine(t, "one\n")
+	e.exExecute("preserve")
+	e.exExecute("preserve")
+	if got := recoverFiles(t, recdir); len(got) != 2 {
+		t.Fatalf("after two :preserve: %v", got)
+	}
+	drive(e, "x") // a live recovery file joins them
+	if got := recoverFiles(t, recdir); len(got) != 3 {
+		t.Fatalf("after a change: %v", got)
+	}
+	e.exExecute("preserve")
+	e.exExecute("q!")
+	if got := recoverFiles(t, recdir); len(got) != 3 {
+		t.Errorf("after :q! the three snapshots stay, the live file goes: %v", got)
+	}
+}

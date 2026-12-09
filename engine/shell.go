@@ -575,6 +575,21 @@ func (e *Engine) startFilter(l1, l2 int64) {
 	e.startPromptInput()
 }
 
+// filterAbandoned ends a vi ! command whose prompt was left with nothing
+// typed: <CR> or <escape> on the empty prompt, or a backspace over the '!'.
+// nvi's v_filter returns success for any end of the prompt other than
+// TERM_OK (vi/v_ex.c: "Check to see if the user changed their mind"), so the
+// command still sets dot, though nothing changed and no undo step is made. A
+// later '.' runs the previous bang command over its lines, or fails with
+// "No previous command to replace "!"" when there is none (v_filter's
+// VC_ISDOT path expands "!" with argv_exp1).
+func (e *Engine) filterAbandoned() {
+	if m := e.vi; m != nil && !m.replaying {
+		m.yanked = true // sets dot without changing the buffer
+		m.finishCommand(e)
+	}
+}
+
 func splitOutputLines(s string) [][]rune {
 	if s == "" {
 		return nil

@@ -373,3 +373,22 @@ func TestRun_getoptName(t *testing.T) {
 		t.Fatalf("./ex -Z: %d %q, want %q", code, stderr, want)
 	}
 }
+
+// D211, D323: what a quitting -c command prints (-c wq) goes to standard
+// output through the ex screen (tcellfe.WriteStartupLines, which starts on
+// the terminal's last row when there is one).
+func TestRun_cWqMessage(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "f.txt")
+	if err := os.WriteFile(f, []byte("ab\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EXINIT", "set recdir="+t.TempDir())
+	code, out, stderr := captureRun(t, []string{"-c", "wq", f}, useStubFrontend)
+	if code != 0 || stderr != "" {
+		t.Fatalf("code %d stderr %q", code, stderr)
+	}
+	if want := f + ": 1 lines, 3 characters\n"; out != want {
+		t.Errorf("stdout %q, want %q", out, want)
+	}
+}

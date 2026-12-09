@@ -413,9 +413,10 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		}
 	}
 	if eng.ShouldQuit() {
-		for _, o := range eng.TakeStartupOutput() {
-			fmt.Fprintln(stdout, o)
-		}
+		// What the quitting command printed (-c wq: "file: N lines, M
+		// characters") goes on nvi's ex screen, from the terminal's last
+		// row (D211, D323).
+		tcellfe.WriteStartupLines(stdout, eng.TakeStartupLines())
 		return 0
 	}
 

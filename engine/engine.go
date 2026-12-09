@@ -167,7 +167,6 @@ type Engine struct {
 	recoverPath  string    // this session's recovery file, "" if none yet
 	recoverSync  time.Time // last time the recovery file was written
 	recoverDirty bool      // changes exist that the recovery file lacks
-	recoverKeep  bool      // :preserve ran; keep the file past save/exit (nvi RCV_PRESERVE)
 
 	// Line-oriented ex (Q) output: while exLineMode is set, command output is
 	// collected into exOut for a line-at-a-time host instead of the transcript.
@@ -988,12 +987,20 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 		s.colon = nil
 		s.filterL1, s.filterL2 = 0, 0
 		e.vi.searchOp = 0 // cancel a deferred operator-search (d/pat aborted)
+		if s.cmdPrefix == '!' {
+			e.filterAbandoned()
+		}
 	}
 	opts := colonEditOpts{
 		prompt:                true,
 		leaveOnEmptyBackspace: true,
-		onEnter:               onEnter,
-		onEscape:              onEscape,
+		onBackspaceOut: func() {
+			if s.cmdPrefix == '!' {
+				e.filterAbandoned()
+			}
+		},
+		onEnter:  onEnter,
+		onEscape: onEscape,
 		// <escape> runs the line, as historic vi did (nvi v_tcmd sets
 		// TXT_ESCAPE). On an empty line it sets TERM_ESC: the search
 		// prompts still run (the bare prompt repeats the last pattern, nvi
@@ -1059,6 +1066,7 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		if line == "" {
 			// <CR> on the empty prompt: the user changed their mind
 			// (nvi v_filter, TERM_CR), nothing is said.
+			e.filterAbandoned()
 			return
 		}
 		if cmd == "" {
