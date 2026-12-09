@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 476 (D001-D476). D258-D476 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 477 (D001-D477). D258-D477 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -495,8 +495,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
 - level 5: [D348](#D348) -- `noopen` does not block `:visual`
 - level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
-- level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
-- level 5: [D351](#D351) -- `vi -r` success message differs; no "older versions" notice
+- [FIXED] level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
+- [FIXED] level 5: [D351](#D351) -- `vi -r` success message differs; no "older versions" notice
 - level 5: [D352](#D352) -- govi-only "recovery file exists" warning when opening a file -- kept; now cheap, interruptible, and off with -N
 - level 5: [D353](#D353) -- `:recover` accepts a recovery file's path (govi extension)
 - level 5: [D354](#D354) -- `-r` listing order
@@ -616,12 +616,13 @@ numbered list when the list is next renumbered.
 - level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
 - level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
 - level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
-- level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
+- [FIXED] level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
 - level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
 - level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
 - nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
 - level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
+- level 4: [D477](#D477) -- a new split screen starts with no alternate file name; nvi copies it (screen_init)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -655,7 +656,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D476, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D477, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6009,7 +6010,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D350"></a>
 
-### D350 -- The alternate file name after re-editing the same file, and the temp file as alternate
+### D350 -- The alternate file name after re-editing the same file, and the temp file as alternate [FIXED]
 - Kind: behavioral
 - Operation(s): `:e` of the current file; `:e #` after starting with no file
 - Fixture: a.txt; no file
@@ -6018,11 +6019,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `e #` fails ("No filename to substitute for #") after re-editing the same name, and edits the temp file (vi.NNN) in the no-file case.
 - Reproduced: D335 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `:e` of the file being edited makes it the alternate name, so `:e #` and `^^` work. `:e file` sets the alternate even when the edit fails or a temporary file is edited; leaving the temporary file of a no-file start clears the alternate ("No filename to substitute for #", "No previous file to edit"); `:e` and `:e!` with no name keep it; `:vs file` follows the same rule (ex_edit, file_init). Left: [D477](#D477). Tests: engine/altname_d350_test.go TestEditSameFileAltD350, TestTempFileNotAltD350.
 - Found by: D335 fix agent
 
 <a id="D351"></a>
 
-### D351 -- The `vi -r` success message
+### D351 -- The `vi -r` success message [FIXED]
 - Kind: cosmetic
 - Operation(s): `vi -r name`, `:recover name`
 - Fixture: r.txt preserved twice, other.txt once
@@ -6033,6 +6035,7 @@ checked; entries checked only by reading nvi's source say so.
 - Re-checked (research agent r2timing, 2026-12-08; catmerge, HEAD 27ed928): the startup path `vi -r a.txt` after `x`, `:pre` and SIGTERM (two recovery files) still differs: nvi shows a message block "There are older versions of this file for you to recover." ending in "Press any key to continue:" and then "a.txt: modified: line 1"; govi shows 'Recovered "a.txt" (3 lines); write to save' and no notice. With one recovery file nvi shows only the status. nvi common/recover.c rcv_read, message 069/070 (line ~724). The "older versions" notice needs a count of recovery files for the name. Fable: follow nvi; decide how it meets [D193](#D193) (section 7). This is research item NEW-r2timing-6; no new entry. The `:recover` messages were matched under D135; this is the startup path.
 - **Decided (user, 2026-12-08):** the D193 KEEP covers the status line after `vi -r name` too: keep govi's wording for it. The "older versions" notice is a separate question.
 - **Decided (user, 2026-12-09):** follow nvi: add the "older versions" notice (the status line stays as [D193](#D193)).
+- Fixed (2026-12-09, user: follow nvi; the status line stays as [D193](#D193)): `vi -r name` and `:recover name` show "There are older versions of this file for you to recover" when more than one recovery file is for the name, and "There are other files for you to recover" when the directory holds others (rcv_read 069/070), before govi's status line: on the first screen with Press any key, in `:recover`'s message area, before the screen in ex and `vi -c`, and not at all in a batch script. A recovery file named by its path gets none. The `:recover` status line no longer ends in a period. Tests: engine/recovernotice_d351_test.go TestRecoverStartupNoticesD351, TestRecoverColonNoticesD351, TestRecoverByPathNoNoticeD351; cmd/govi/recovernotice_test.go TestRun_recoverNoticesD351.
 - Found by: D339-D344 fix agent
 
 <a id="D352"></a>
@@ -7739,7 +7742,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D471"></a>
 
-### D471 -- `:E` of another file with an unusable recovery directory
+### D471 -- `:E` of another file with an unusable recovery directory [FIXED]
 - Kind: cosmetic
 - Operation(s): `:E file` when recdir is not writable
 - Fixture: recdir mode 0500; a.txt, b.txt
@@ -7748,6 +7751,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the overlay is the two recovery lines and "Press any key to continue: "; the new file's text is already drawn and its status is not in the overlay.
 - Reproduced: fixd455 agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): the overlay is "Error: <recdir>: Permission denied.", the new screen's modeline over the second message with its period at the old end ("b.txt ... ."), the file status, then "Press any key to continue:", none of it in inverse video; the new screen's rows show the old text until the key, and when the new screen opens above, the old screen shows its modeline until then. Left: `:vs` gets the overlay order but not the old text. Test: engine/recoveryopen_test.go TestRecoveryOpenSplitOverlayD471.
 - Found by: fixd455 agent
 
 <a id="D472"></a>
@@ -7815,6 +7819,19 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "3 lines changed; 3 lines deleted" ; "6 lines changed; 6 lines deleted" (the same before the D292 fix).
 - Reproduced: fixmotion agent (goterm), 2026-12-09
 - Found by: fixmotion agent
+
+<a id="D477"></a>
+
+### D477 -- A new split screen starts with no alternate file name
+- Kind: behavioral
+- Operation(s): `#` and `^^` in a screen made by `:E` (and other splits)
+- Fixture: a.txt, b.txt
+- Keys: `vi a.txt`, `:e b.txt`, `:E`, `:!echo alt=#`
+- nvi: "alt=.../a.txt": screen_init (common/screen.c) copies the alternate name into the new screen.
+- govi: "No filename to substitute for #": newSiblingScreen copies no alternate (engine/screen.go says it starts with none).
+- Reproduced: fixfiles agent (goterm), 2026-12-09
+- Notes: related to [D040](#D040) (`^^` in a new `:E` screen), left for discussion.
+- Found by: fixfiles agent
 
 ## Excluded / not counted
 
