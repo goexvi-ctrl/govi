@@ -136,6 +136,104 @@ func TestOrigSeqCursorOrders(t *testing.T) {
 	_ = p
 }
 
+// TestOrigCacheEntryLimitBoundsShortLines is D436: an empty line adds no
+// runes, so the rune budget never evicted, and a whole-file pass kept one
+// entry per line. The entry limit must stop that, for empty lines and for
+// one-rune lines (which also fill the map long before the rune budget),
+// while still keeping the most recently used line and dropping the oldest.
+func TestOrigCacheEntryLimitBoundsShortLines(t *testing.T) {
+	check := func(t *testing.T, line []rune) {
+		t.Helper()
+		c := newOrigCache()
+		n := origCacheEntryLimit + 1000
+		for i := 0; i < n; i++ {
+			c.put(int64(i), line)
+		}
+		if len(c.m) > origCacheEntryLimit {
+			t.Fatalf("cached %d lines, limit %d", len(c.m), origCacheEntryLimit)
+		}
+		if len(c.m) < origCacheEntryLimit {
+			t.Fatalf("cached %d lines, want the full limit %d", len(c.m), origCacheEntryLimit)
+		}
+		if c.runes != len(c.m)*len(line) {
+			t.Fatalf("rune count %d, want %d", c.runes, len(c.m)*len(line))
+		}
+		if c.runes > origCacheRuneBudget {
+			t.Fatalf("rune count %d exceeds budget %d", c.runes, origCacheRuneBudget)
+		}
+		if _, ok := c.get(int64(n - 1)); !ok {
+			t.Fatal("most-recently-used entry was evicted")
+		}
+		if _, ok := c.get(0); ok {
+			t.Fatal("least-recently-used entry was not evicted")
+		}
+	}
+	t.Run("empty", func(t *testing.T) { check(t, nil) })
+	t.Run("one", func(t *testing.T) { check(t, []rune{'a'}) })
+}
+
+// TestOrigCacheEntryLimitLeavesRuneWindow checks that a normal source line
+// still fills the cache by the rune budget, not by the entry cap, so the
+// window those files get is unchanged.
+func TestOrigCacheEntryLimitLeavesRuneWindow(t *testing.T) {
+	c := newOrigCache()
+	const lineLen = 64
+	line := make([]rune, lineLen)
+	n := origCacheRuneBudget/lineLen + 10
+	for i := 0; i < n; i++ {
+		c.put(int64(i), line)
+	}
+	if c.runes > origCacheRuneBudget {
+		t.Fatalf("cache rune count %d exceeds budget %d", c.runes, origCacheRuneBudget)
+	}
+	want := origCacheRuneBudget / lineLen
+	if len(c.m) != want {
+		t.Fatalf("cached %d lines, want %d (the rune budget)", len(c.m), want)
+	}
+	if len(c.m) >= origCacheEntryLimit {
+		t.Fatalf("entry cap %d bound a %d-rune line", origCacheEntryLimit, lineLen)
+	}
+}
+
+// TestOrigCacheShortLinesRereadAfterEviction reads a file of empty lines and
+// short lines through a cache whose entry limit is a handful, then re-reads
+// the lines the limit evicted. The source, not the cache, has to supply them,
+// and they must still be the original text.
+func TestOrigCacheShortLinesRereadAfterEviction(t *testing.T) {
+	const nlines = 40
+	var b strings.Builder
+	want := make([]string, nlines)
+	for i := 0; i < nlines; i++ {
+		switch {
+		case i%3 == 0:
+			want[i] = ""
+		case i%3 == 1:
+			want[i] = "a"
+		default:
+			want[i] = fmt.Sprintf("line-%d", i)
+		}
+		b.WriteString(want[i])
+		b.WriteByte('\n')
+	}
+	p := NewPagedBytes([]byte(b.String()))
+	p.orig.cache.entryLimit = 4
+
+	for pass := 0; pass < 2; pass++ {
+		for i := 0; i < nlines; i++ {
+			got, err := p.Get(int64(i + 1))
+			if err != nil {
+				t.Fatalf("pass %d Get(%d): %v", pass, i+1, err)
+			}
+			if string(got) != want[i] {
+				t.Fatalf("pass %d Get(%d) = %q, want %q", pass, i+1, string(got), want[i])
+			}
+		}
+	}
+	if len(p.orig.cache.m) > p.orig.cache.entryLimit {
+		t.Fatalf("cache holds %d entries, limit %d", len(p.orig.cache.m), p.orig.cache.entryLimit)
+	}
+}
+
 // TestOrigCacheReReadsAfterEviction confirms that after the cache evicts a line,
 // re-reading it from the source still returns correct content.
 func TestOrigCacheReReadsAfterEviction(t *testing.T) {
