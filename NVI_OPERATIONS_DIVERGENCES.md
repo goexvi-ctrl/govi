@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 410 (D001-D410). D258-D410 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 411 (D001-D411). D258-D411 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -538,11 +538,11 @@ numbered list when the list is next renumbered.
 - level 5: [D390](#D390) -- startup error text: `Error:` prefix placement and the "no file read in yet" wording -- decided: follow nvi
 - level 5: [D391](#D391) -- an unreadable .exrc: Go's open error with the path twice -- decided: follow nvi
 - nvi-bug group (proposed): [D392](#D392) -- nvi crashes (SIGSEGV) on `cd` in EXINIT / a startup script; keep govi -- decided: keep govi
-- level 4: [D393](#D393) -- `-t tag` (and `:tag` into another file): nvi centers the tag line, govi puts it on the first row -- decided: follow nvi
+- [FIXED] level 4: [D393](#D393) -- `-t tag` (and `:tag` into another file): nvi centers the tag line, govi puts it on the first row -- decided: follow nvi
 - [FIXED] level 5: [D394](#D394) -- a message exactly as wide as the screen fits in nvi, wraps into the overlay in govi -- decided: follow nvi; keep govi for the dropped character at cols+1
-- level 4: [D395](#D395) -- `:Ta tag` then `:tagpop`: nvi returns to line 1, govi to the line it was on -- decided: trace nvi first; keep govi unless nvi intends line 1
-- level 4: [D396](#D396) -- tag addresses `/pat/;/pat2/` and `$`: govi fails a tag nvi finds -- decided: follow nvi
-- level 4: [D397](#D397) -- a tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi says "Pattern not found" -- decided: follow nvi
+- level 4: [D395](#D395) -- `:Ta tag` then `:tagpop`: nvi returns to line 1, govi to the line it was on -- decided: trace nvi first; keep govi unless nvi intends line 1 -- kept after the trace (nvi bug)
+- [FIXED] level 4: [D396](#D396) -- tag addresses `/pat/;/pat2/` and `$`: govi fails a tag nvi finds -- decided: follow nvi
+- [FIXED] level 4: [D397](#D397) -- a tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi says "Pattern not found" -- decided: follow nvi
 - level 5: [D398](#D398) -- `:set lisp` / `nolisp`: nvi says "The lisp option is not implemented.", govi is silent -- decided: follow nvi
 - level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files -- decided: follow nvi
 - [FIXED] level 4: [D400](#D400) -- `:g` was quadratic in the number of matched lines (Gemini G-33)
@@ -556,6 +556,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 1: [D408](#D408) -- `:recover <path>` deleted the file it named (Gemini G-21)
 - level 5: [D409](#D409) -- ^V or ^Q alone in command mode: govi says "^V isn't a vi command", nvi says nothing
 - level 5: [D410](#D410) -- verbose text-input messages ("No more characters to erase") are not erased by the next key
+- level 5: [D411](#D411) -- `-t tag -c cmd`: nvi shows the command's output on the status row, govi on the startup screen with Press Enter
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -589,7 +590,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D410, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D411, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6538,7 +6539,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D393"></a>
 
-### D393 -- `-t tag` on the command line, and `:tag` into another file: nvi puts the tag line on screen as it would for a new file, govi on the first row
+### D393 -- `-t tag` on the command line, and `:tag` into another file: nvi puts the tag line on screen as it would for a new file, govi on the first row [FIXED]
 - Kind: behavioral (screen placement)
 - Operation(s): `vi -t tag` (found tag); `:tag` / `^]` to a tag in another file
 - Fixture: `big.txt` = 30 lines `line 01` .. `line 30`; tags `big03` 3, `big15` 15, `big25` 25, `big30` 30, `bigpat` `/^line 27$/`, `bar f6.txt 4`; `f6.txt` 6 lines; 12x60 (tags file sorted)
@@ -6549,6 +6550,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: same family as [D116](#D116) / [D172](#D172) (startup placement: nvi centers the first screen after a startup command); D172's fix covers +cmd and -c, not -t. The in-session part (`:tag` into another file) was not in the addendum; it is the same placement rule for a file just opened, and the 30-line file shows the same top line as `-t`.
 - Proposed (Fable, 2026-12-08): follow nvi (for `-t`). The same rule as D172's fix; run the `-t` jump before the first-screen placement. The lines above the tag are scrolled off in govi even when the whole file fits. Include `:tag` / `^]` into another file (found at the re-check; not seen by Fable).
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): a tag jump into another file (-t, :tag, ^], :Ta) centers the tag line (nvi ex_tag_first / ex_tag_nswitch SC_SCR_CENTER); -c after -t runs on the tag line, and ex -t starts there. Left: how -c output is shown after -t ([D411](#D411)). Tests: engine TestStartupTagCentersLine, TestStartupTagThenCmd, TestTagIntoOtherFileCenters.
 - Found by: research agent r4excfg
 
 <a id="D394"></a>
@@ -6569,7 +6571,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D395"></a>
 
-### D395 -- `:Ta tag` then `:tagpop` in the new screen: nvi returns to line 1, govi to the line where `:Ta` was typed
+### D395 -- `:Ta tag` then `:tagpop` in the new screen: nvi returns to line 1, govi to the line where `:Ta` was typed [KEEP]
 - Kind: behavioral
 - Operation(s): `:Tag` (new screen) + `:tagpop`
 - Fixture: sorted tags (`bar f.txt /^bar here$/`, `foo g.txt /^foo in g$/`), `g.txt` = `g1 / foo in g / g3 / g4 / g5`, `f.txt` = `bar here / two / three`
@@ -6580,11 +6582,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: [D125](#D125) fixed the pop itself; the origin line differs. nvi ex/ex_tag.c tagq_push saves the old screen's lno/cno in rtqp, but when the new screen has copied the tag stack (ex_tag_copy) rtqp is the existing head queue, so the saved origin may land on the previous tag's entry; not traced to a conclusion (Fable's challenge 6: the same-file fixture is the second fixture asked for, and it matches). The `:ta foo` jump itself also differs in placement ([D393](#D393)).
 - Proposed (Fable, 2026-12-08): needs the user: after `:Ta` in a new screen, should `:tagpop` return to line 1 as nvi does, or to the line the user was on? Recommendation: decide after the source is traced; if no intent is found, keep govi. nvi's result looks like a side effect of how the new screen is set up, but there is no crash, no loss and no source comment, so it does not meet the "clearly a bug" test; it does lose the user's place.
 - **Decided (user, 2026-12-08):** trace nvi's source first; if nvi's code shows no intent to return to line 1, keep govi (return to the line where `:Ta` was typed).
+- Kept (2026-12-08, user: trace first): nvi's line 1 is a bug. tag_pop (ex/ex_tag.c:440-443) sets FR_CURSORSET on the file being left (sp->frp), not on tp->frp, so the saved line survives only when no other screen has the file open (exf.c file_end). govi returns to the :Ta line, now centered like nvi's FR_CURSORSET return. Test: engine TestTaPopReturnsToOrigin.
 - Found by: research agent r4excfg
 
 <a id="D396"></a>
 
-### D396 -- Tag address forms: `/pat/;/pat2/` and `$`
+### D396 -- Tag address forms: `/pat/;/pat2/` and `$` [FIXED]
 - Kind: behavioral
 - Operation(s): `:tag` (and `-t`, `^]`) with a tags-file address that is more than `N` or `/pat/` or `?pat?`
 - Fixture: `g.txt` = `g1 / g2 func2 / g3 funcx / g4 fun / g5`; tags lines `fun<TAB>g.txt<TAB>/^g4 fun$/;/g5/` and `func<TAB>f.txt<TAB>$`
@@ -6595,11 +6598,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: traced by Fable: nvi ex/ex_tag.c:949 calls f_search with SEARCH_PARSE, which reads one delimited pattern and ignores the rest, so `/pat/;/pat2/` jumps to the first pattern, and `$` is read as a delimiter with an empty pattern. Only the exotic forms; the common ctags forms match.
 - Proposed (Fable, 2026-12-08): follow nvi. govi fails a tag nvi finds. Confidence high for `/pat/;/pat2/`, medium for the exact `$` message. Engine tag address parsing.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): tag addresses are read like f_search SEARCH_PARSE: any first character is the delimiter, text after the closing delimiter is ignored, and "$" or "//" use the last search pattern ("No previous search pattern; tag: search pattern not found" with none). Left: govi strips ctags `;"` fields before the cheap fallback cuts at the last "(", nvi does not (not probed). Tests: engine TestTagAddressForms, TestTagParsePattern.
 - Found by: research agent r4excfg
 
 <a id="D397"></a>
 
-### D397 -- A tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi does not
+### D397 -- A tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi does not [FIXED]
 - Kind: behavioral
 - Operation(s): `n`, `N` after `:tag`, `^]` or `-t`
 - Fixture: `f.txt` = `alpha / void foo(int a, int b) / x = a*b; / cost $5 (net) / tail`; tags `foo<TAB>f.txt<TAB>/^void foo(int a)$/` (found by nvi's "cheap fallback" `^void foo`)
@@ -6610,6 +6614,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex/ex_tag.c ctag_search: f_search records the pattern as the last RE; the comment says "Historically, tags set the search direction if it wasn't already set" (`sp->searchdir = FORWARD`).
 - Proposed (Fable, 2026-12-08): follow nvi. Deliberate historic behavior; `n` after a tag jump is an nvi habit. Engine tag jump: store the pattern and direction.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): the tag's pattern (the fallback's when that matched) becomes the last search pattern even when not found; a found tag leaves an existing search direction alone; after a failed first tag search n/N say "No previous search pattern". Left: nvi reuses the tag's compiled pattern, so n ignores ignorecase/extended until one is set again; govi recompiles (source reading only). Test: engine TestTagSetsSearchPattern.
 - Found by: research agent r4excfg
 
 <a id="D398"></a>
@@ -6783,6 +6788,18 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: keysdisp fix agent, 2026-12-08
 - Notes: the insMsg field added for [D371](#D371) handles this for showmatch; setting it in eraseBell would fix it.
 - Found by: keysdisp fix agent
+
+<a id="D411"></a>
+
+### D411 -- `-t tag` with `-c cmd`: where the command's output goes
+- Kind: cosmetic
+- Operation(s): `-c` together with `-t`
+- Fixture: a tags file and a 30-line file
+- Keys: `vi -c p -t big15` ; `vi -c zzz -t big15` ; `vi -c 's/line/LINE/' -t big15` ; `ex -s -c 's/line/LINE/' -t big15`
+- nvi: in vi mode -c runs as a vi colon command after the jump: output ("line 15") and errors ("-c option, 1: The zzz command is unknown.") go on the status row, with no "Press Enter" and no file status line. In ex mode the -c command is dropped (likely an nvi bug).
+- govi: runs -c on the tag line on the startup ex screen: the output or error, then "Press Enter to continue:"; the vi status row keeps the file line. Ex mode runs the command.
+- Reproduced: tags fix agent, 2026-12-08
+- Found by: tags fix agent
 
 ## Excluded / not counted
 
