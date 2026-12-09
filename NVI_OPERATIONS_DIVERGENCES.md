@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 403 (D001-D403). D258-D403 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 406 (D001-D406). D258-D406 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -549,6 +549,9 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D401](#D401) -- `:0s/pat/rep/ count` range from address 0 now follows nvi (Gemini G-10)
 - nvi-bug group (proposed): [D402](#D402) -- nvi skips the character after a `:s` count (`1p`, `1g`); keep govi
 - nvi-bug group (proposed): [D403](#D403) -- nvi wraps a `:s` count of 2^32 or more; keep govi
+- [FIXED] level 1: [D404](#D404) -- a failed write was ignored and replaced the file with a truncated one; now reported, old file kept (Gemini G-1, G-34)
+- [FIXED] level 4: [D405](#D405) -- a batch script line over 64 KiB ended the script silently (Gemini G-13)
+- level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -582,7 +585,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D403, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D406, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6677,6 +6680,45 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: gperf fix agent, 2026-12-08
 - Notes: an nvi overflow bug.
 - Found by: gperf fix agent
+
+<a id="D404"></a>
+
+### D404 -- A failed write is ignored and replaces the file with a truncated one [FIXED]
+- Kind: behavioral (data loss)
+- Operation(s): `:w`, `:wq`, `:w file`, `:w >> file`, range writes, when the write fails (disk full, file-size limit, I/O error)
+- Fixture: a 2000-byte file
+- Keys: `ulimit -f 1`; batch `1s/A/B/` then `wq`
+- nvi: "Error: script, 2: f.txt: File too large" and "f.txt: WARNING: FILE TRUNCATED", exit 1; nvi writes in place, so the file is left at 512 bytes (with SIGXFSZ not ignored nvi is killed, exit 153). The buffer stays modified (ex/ex_write.c ex_writefp, common/exf.c file_write).
+- govi: no message, exit 0; the truncated temp file was renamed over the file, modified was cleared and the recovery file deleted.
+- Reproduced: Gemini code review (G-1), re-run by the main session, 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): writes go through a 64 KiB buffer (also Gemini G-34, two unbuffered syscalls per line before); every write, flush, fsync (regular files only, as nvi) and close is checked. A failure reports nvi's "Error: name: <strerror>", removes the temp file so the old file stays whole (nvi's truncation is not copied), keeps the buffer modified and the recovery file, and `:wq` does not quit. The in-place fallback (iOS) adds nvi's "WARNING: FILE TRUNCATED" when it did truncate. Left: in the terminal the emergency signal handler still kills govi on SIGXFSZ ([D406](#D406)); filters ignore write errors on the child's stdin. Tests: engine/writefail_test.go TestWriteFailUnderFileSizeLimit, TestWriteAppendDevNull, TestWriteLargeBufferExact; cmd/govi/batchwrite_test.go TestRun_exBatchWriteFail.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-1, G-34)
+
+<a id="D405"></a>
+
+### D405 -- A batch script line over 64 KiB ends the script silently [FIXED]
+- Kind: behavioral
+- Operation(s): `-e -s` / `-s` scripts on stdin
+- Fixture: `start`
+- Keys: script `a`, a 70,000-byte line, `.`, `wq`
+- nvi: appends the line and writes it; exit 0, 70007 bytes.
+- govi: the line and everything after it were dropped; exit 0, file unchanged.
+- Reproduced: Gemini code review (G-13), re-run by the main session, 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): batch lines are read whole, any length; a failed read says "Error: input: <reason>" and exits 1 (nvi cl_read M_SYSERR "input"). Tests: cmd/govi/batchwrite_test.go TestRun_exBatchLongLine, TestRun_exBatchReadError.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-13)
+
+<a id="D406"></a>
+
+### D406 -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error
+- Kind: behavioral
+- Operation(s): a write past the file-size limit in vi mode in the terminal
+- Fixture: a 2000-byte file
+- Keys: `ulimit -f 1; trap '' XFSZ; vi f.txt`, then `:w! g2`
+- nvi: "g2: WARNING: FILE TRUNCATED." with the continue prompt; the editor keeps running (without the trap nvi is killed too).
+- govi: the screen is cleared, "Filesize limit exceeded", exit 153 with no preserve: the C emergency handler in frontend/tcell/emergency_unix.go replaces the inherited SIG_IGN.
+- Reproduced: gwrite fix agent, 2026-12-08
+- Notes: part of Gemini G-15 (the emergency handler); if SIGXFSZ is not caught there, the checked write path of [D404](#D404) reports EFBIG.
+- Found by: gwrite fix agent
 
 ## Excluded / not counted
 
