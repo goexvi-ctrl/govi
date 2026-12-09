@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 460 (D001-D460). D258-D460 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 464 (D001-D464). D258-D464 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -584,7 +584,7 @@ numbered list when the list is next renumbered.
 - level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
 - level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
 - level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
-- level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
+- [FIXED] level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
 - [FIXED] level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
 - [FIXED] level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
 - level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
@@ -595,8 +595,8 @@ numbered list when the list is next renumbered.
 - level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
 - [FIXED] level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
 - level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi -- decided (user 2026-12-09): keep govi
-- level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
-- level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
+- [FIXED] level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
+- [FIXED] level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
 - level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
 - [FIXED] level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
 - [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
@@ -606,6 +606,10 @@ numbered list when the list is next renumbered.
 - level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
 - level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
 - level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug) -- decided (user 2026-12-09): keep govi
+- level 4: [D461](#D461) -- U+0085 and U+00A0 split file-name arguments (strings.Fields); nvi splits on blanks only
+- level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
+- level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
+- level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -639,7 +643,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D460, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D464, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7227,7 +7231,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D439"></a>
 
-### D439 -- Wide characters on the status and colon lines are drawn one column each
+### D439 -- Wide characters on the status and colon lines are drawn one column each [FIXED]
 - Kind: behavioral
 - Operation(s): messages and colon commands containing CJK or other wide characters
 - Fixture: none
@@ -7236,6 +7240,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the terminal drops characters (`:f \u65e5\u672c.txt` reports `\u65e5.txt: name changed`, `:e \u65e5\u672c\u8a9e.txt` shows `:e \u65e5\u8a9etxt`); GoVi.app overlaps the glyphs; in both the cursor sits past the text. Buffer rows are correct. (frontend/tcell/screen.go drawStatus, drawSpansAt, drawText; frontend/grid the same.)
 - Reproduced: verification agent varch (goterm and grid tests), 2026-12-08, at 04a0b6e
 - Notes: names written as \u escapes (U+65E5 U+672C U+8A9E, each two columns wide).
+- Fixed (2026-12-09, user: fix one at a time): the status, colon and message lines, ex output and the GoVi.app grid step by display width, a wide character taking two columns with a continuation cell as in the text rows; the cursor goes after the text, a wide character that does not fit at the end of a wrapped colon-line row goes to the next row, and messages are split and status lines and modelines cut by columns. [D437](#D437) (no wrap in GoVi.app) untouched. Tests: frontend/tcell/widestatus_test.go TestFrontendWideColonLine, TestFrontendWideStatusMessage, TestFrontendWideColonWrap, TestColonLayout; frontend/grid/widestatus_test.go TestGridWideColonLine, TestGridWideMessage; engine/unicodedisplay_test.go TestMessageWideCharsSplitByColumns, TestFitStatusWideColumns, TestTruncStatusWideColumns, TestModelineWideName.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-28); verified 2026-12-08
 
 <a id="D440"></a>
@@ -7375,7 +7380,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D450"></a>
 
-### D450 -- File-name completion splits a multibyte character
+### D450 -- File-name completion splits a multibyte character [FIXED]
 - Kind: behavioral
 - Operation(s): `filec` completion on the colon line
 - Fixture: files `caf\u00e9`, `caf\u00e8` (or `\u3042.txt`, `\u3044.txt`)
@@ -7384,11 +7389,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: compares bytes and inserts U+FFFD: `:e caf\ufffd`; Enter then opens a name that does not exist (engine/filecomplete.go).
 - Reproduced: verification agent vtext (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: NFD names can also be split between a letter and its accent.
+- Fixed (2026-12-09, user: fix one at a time): file-name completion cuts the shared prefix between whole characters (nvi txt_fc compares characters), and also stops before a combining mark or other part of a grapheme cluster the names do not share, so `caf\u00e9`/`caf\u00e8` and NFD names leave `caf` and no U+FFFD. Left: [D462](#D462). Tests: engine/filecomplete_test.go TestCommonNamePrefix, TestColonFileCompleteMultibyte.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-11); verified 2026-12-08
 
 <a id="D451"></a>
 
-### D451 -- C1 control characters are drawn as a blank column
+### D451 -- C1 control characters are drawn as a blank column [FIXED]
 - Kind: cosmetic
 - Operation(s): displaying U+0080-U+009F
 - Fixture: a line holding U+0080
@@ -7397,6 +7403,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: one blank column; the character cannot be seen (engine/display.go runeWidth).
 - Reproduced: verification agent vtext (throwaway Go test and raw terminal output), 2026-12-08, at 04a0b6e
 - Notes: Gemini's claim that C1 bytes reach the terminal is refuted.
+- Fixed (2026-12-09, user: fix one at a time): C1 control characters show as `\xNN` (4 columns; `\ooo` with octal in the text and ex print), as nvi's v_key_name does, in buffer rows, `:p`/`:l`, messages, the status line, the colon line and the `:!` prompt line; `|`, `$`, `l` and the cursor count the 4 columns. The local nvi draws a blank for the backslash and places its cursor as if each were 5 columns; govi follows the source. Left: octal on the colon line and in messages. Tests: engine/unicodedisplay_test.go TestC1ControlDisplay, TestC1ControlExPrint, TestC1ControlColonAndMessage, TestGlyphWidth; frontend/tcell/widestatus_test.go TestFrontendC1ColonLine; frontend/grid/widestatus_test.go TestGridC1Control; frontend/tcell/termline_test.go TestReadTermLine.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-11); verified 2026-12-08
 
 <a id="D452"></a>
@@ -7517,6 +7524,56 @@ checked; entries checked only by reading nvi's source say so.
 - **Decided (user, 2026-12-09):** keep govi (nvi bug). TestRegexBREFuzz should stop counting this category as a divergence.
 - The regex fuzzer (internal/conformance regex_fuzz_d460_test.go, d460Explains) counts a trial whose pattern has a word assertion next to another assertion as kept when contents or the exit status differ (2026-12-09).
 - Found by: fixd445 agent
+
+<a id="D461"></a>
+
+### D461 -- U+0085 and U+00A0 split file-name arguments
+- Kind: behavioral
+- Operation(s): file-name arguments containing Unicode spaces
+- Fixture: any file
+- Keys: `:f a\u0085b` and `:f a\u00a0b`
+- nvi: `a\x85b: name changed, ...` and `a\u00a0b: name changed, ...` (splits on blanks only).
+- govi: `Usage: f[ile] [name].` for both: strings.Fields (engine/argvexp.go) splits on every Unicode space.
+- Reproduced: fixuni agent (goterm), 2026-12-09
+- Found by: fixuni agent
+
+<a id="D462"></a>
+
+### D462 -- Completion fails again after completing an NFD name
+- Kind: behavioral
+- Operation(s): filec completion of decomposed (NFD) names, twice
+- Fixture: files `cafe\u0301x1`, `cafe\u0301x2`; `:set filec=@`
+- Keys: `:e caf@@`
+- nvi: the second `@` lists both names.
+- govi: the first `@` leaves NFC `caf\u00e9x` (replaceColonWord normalizes the colon line); the second rings the bell, because globFileNames compares the NFC word with the NFD names by HasPrefix.
+- Reproduced: fixuni agent (goterm), 2026-12-09
+- Found by: fixuni agent
+
+<a id="D463"></a>
+
+### D463 -- A tab on the second row of a wrapped colon line
+- Kind: cosmetic
+- Operation(s): a literal tab on a colon line longer than the screen
+- Fixture: 60 columns
+- Keys: a colon line of 82 columns, then ^V Tab
+- nvi: cursor at column 24 of the second row (tab stops counted from the row).
+- govi: column 28 (counted from the start of the line, FormatColonLine).
+- Reproduced: fixuni agent (goterm), 2026-12-09
+- Notes: probably the same fix as [D424](#D424) (TAB_RESET).
+- Found by: fixuni agent
+
+<a id="D464"></a>
+
+### D464 -- Combining marks take a column of their own
+- Kind: cosmetic
+- Operation(s): display of combining characters
+- Fixture: a line `e\u0301`; files `cafe\u0301x` (NFD)
+- Keys: open the file; or a filec listing of the names
+- nvi: not comparable (the local build shows bytes); its KEY_COL also gives a zero-width character one column and draws it on a space.
+- govi: the mark gets its own blank cell (`cafe x`): runeWidth gives U+0301 width 1, and tcell draws a space for it, so the accent is lost.
+- Reproduced: fixuni agent and the G-11 verification (goterm), 2026-12-09
+- Notes: Gemini review G-11 part 2.
+- Found by: Gemini code review (G-11), fixuni agent
 
 ## Excluded / not counted
 
