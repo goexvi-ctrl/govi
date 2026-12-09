@@ -351,10 +351,33 @@ func (e *Engine) MoveCursorTo(line int64, col int) {
 	s.scrollToCursor()
 }
 
+// hostRange orders a caret range from a GUI host and moves each end to the
+// nearest caret in the buffer. The host computes ranges from the screen, so a
+// stale or bogus one must not walk billions of lines or delete lines that are
+// not there (D440).
+func (e *Engine) hostRange(a, b Pos) (Pos, Pos) {
+	return orderPos(e.hostCaret(a), e.hostCaret(b))
+}
+
+// hostCaret returns the caret nearest p: before the first line is the start
+// of the buffer, after the last line its end, and a column is clamped into
+// [0, line length].
+func (e *Engine) hostCaret(p Pos) Pos {
+	s := e.scr
+	switch n := s.lineCount(); {
+	case p.Line < 1:
+		return Pos{Line: 1, Col: 0}
+	case p.Line > n:
+		return Pos{Line: n, Col: s.lineLen(n)}
+	}
+	p.Col = min(max(p.Col, 0), s.lineLen(p.Line))
+	return p
+}
+
 // RangeText returns the text in the half-open range [a, b) with embedded
 // newlines between lines. Backs copy/cut to the host clipboard.
 func (e *Engine) RangeText(a, b Pos) string {
-	a, b = orderPos(a, b)
+	a, b = e.hostRange(a, b)
 	txt := e.collectChars(a, b)
 	parts := make([]string, len(txt.Lines))
 	for i, ln := range txt.Lines {
@@ -366,7 +389,7 @@ func (e *Engine) RangeText(a, b Pos) string {
 // DeleteRange deletes [a, b) as one undo unit, leaving the cursor at a. Backs
 // cut and deleting a selection with Backspace/Delete.
 func (e *Engine) DeleteRange(a, b Pos) {
-	a, b = orderPos(a, b)
+	a, b = e.hostRange(a, b)
 	e.beginChange()
 	e.deleteChars(a, b)
 	e.endChange()
@@ -379,7 +402,7 @@ func (e *Engine) DeleteRange(a, b Pos) {
 // the first inserted run, so the user keeps typing (GUI replace-on-type). The
 // deletion and insertion are one undo unit, closed when insert mode ends (ESC).
 func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
-	a, b = orderPos(a, b)
+	a, b = e.hostRange(a, b)
 	e.beginChange()
 	e.deleteChars(a, b)
 	e.scr.cursor = a
@@ -395,7 +418,7 @@ func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
 // ReplaceSelectionText deletes [a, b), inserts text at a as one undo unit, and
 // stays in command mode (GUI paste over a selection).
 func (e *Engine) ReplaceSelectionText(a, b Pos, text string) {
-	a, b = orderPos(a, b)
+	a, b = e.hostRange(a, b)
 	e.beginChange()
 	e.deleteChars(a, b)
 	e.insertPlainText(a, text)

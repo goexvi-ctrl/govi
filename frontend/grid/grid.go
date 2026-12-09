@@ -588,6 +588,10 @@ func Locate(v engine.View, rows, cols, x, y int) engine.Pos {
 	if y >= tr {
 		y = tr - 1
 	}
+	// A cell left of the screen maps like column 0, one right of it like the
+	// column just past the last (the caret after the row's last character), so
+	// a drag that leaves the screen sideways stays on its row.
+	x = min(max(x, 0), max(cols, 1))
 	gutter := engine.GutterWidth(v.LineCount(), v.Number())
 
 	vp := v.Viewport()

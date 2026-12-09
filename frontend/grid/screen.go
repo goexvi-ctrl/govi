@@ -1,6 +1,10 @@
 package grid
 
-import "govi/engine"
+import (
+	"strings"
+
+	"govi/engine"
+)
 
 // Cell is a screen cell coordinate (column x, row y) in the composed grid.
 type Cell struct {
@@ -34,23 +38,42 @@ func (s ScreenSelection) ordered() (start, end Cell) {
 	return s.B, s.A
 }
 
+// The host hands these functions cell coordinates straight from the mouse,
+// and a drag can leave the window in any direction, so every corner may be
+// negative or past the grid. Each function clamps to the grid before it
+// indexes or allocates: cells outside the grid are never selected.
+
+// linearSpan returns the columns [x0, x1] that a reading-order selection from
+// start through end covers on row y, clamped to the grid's columns. ok is
+// false when the selection covers no cell of row y (the start lies past the
+// right edge, or the end left of column 0).
+func linearSpan(g Grid, start, end Cell, y int) (x0, x1 int, ok bool) {
+	x0, x1 = 0, g.Cols-1
+	if y == start.Y {
+		x0 = max(start.X, 0)
+	}
+	if y == end.Y {
+		x1 = min(end.X, g.Cols-1)
+	}
+	return x0, x1, x0 <= x1
+}
+
+// linearRows returns the grid rows [y0, y1] a reading-order selection from
+// start through end touches; y0 > y1 when it touches none.
+func linearRows(g Grid, start, end Cell) (y0, y1 int) {
+	return max(start.Y, 0), min(end.Y, g.Rows-1)
+}
+
 func forEachLinearCell(g Grid, sel ScreenSelection, fn func(x, y int)) {
 	start, end := sel.ordered()
-	for y := start.Y; y <= end.Y; y++ {
-		if y < 0 || y >= g.Rows {
+	y0, y1 := linearRows(g, start, end)
+	for y := y0; y <= y1; y++ {
+		x0, x1, ok := linearSpan(g, start, end, y)
+		if !ok {
 			continue
 		}
-		x0, x1 := 0, g.Cols-1
-		if y == start.Y {
-			x0 = start.X
-		}
-		if y == end.Y {
-			x1 = end.X
-		}
 		for x := x0; x <= x1; x++ {
-			if x >= 0 && x < g.Cols {
-				fn(x, y)
-			}
+			fn(x, y)
 		}
 	}
 }
@@ -83,49 +106,50 @@ func ApplyScreenLinearSelView(g *Grid, v engine.View, rows, cols int, sel *Scree
 	})
 }
 
-// ScreenLinearRangeText returns text from sel.A through sel.B in reading order.
+// ScreenLinearRangeText returns text from sel.A through sel.B in reading order,
+// one line per grid row with trailing blanks trimmed. Corners may be given in
+// either order and may lie outside the grid: only cells inside it are copied,
+// and a row the selection crosses without covering any of its cells (a start
+// past the right edge, an end left of column 0) gives an empty line.
 func ScreenLinearRangeText(g Grid, sel ScreenSelection) string {
 	start, end := sel.ordered()
+	y0, y1 := linearRows(g, start, end)
 	var rows []string
-	for y := start.Y; y <= end.Y; y++ {
-		if y < 0 || y >= g.Rows {
+	for y := y0; y <= y1; y++ {
+		x0, x1, ok := linearSpan(g, start, end, y)
+		if !ok {
+			rows = append(rows, "")
 			continue
 		}
-		x0, x1 := 0, g.Cols-1
-		if y == start.Y {
-			x0 = start.X
-		}
-		if y == end.Y {
-			x1 = end.X
-		}
-		last := -1
-		runes := make([]rune, x1-x0+1)
-		for x := x0; x <= x1; x++ {
-			r := ' '
-			if x >= 0 && x < g.Cols {
-				r = g.At(x, y).Rune
-				if r == 0 {
-					r = ' '
-				} else {
-					last = x - x0
-				}
-			}
-			runes[x-x0] = r
-		}
-		if last < 0 {
-			rows = append(rows, "")
+		rows = append(rows, rowText(g, y, x0, x1))
+	}
+	return strings.Join(rows, "\n")
+}
+
+// rowText returns the cells [x0, x1] of row y, which the caller has clamped
+// to the grid, with empty cells as blanks and trailing empty cells trimmed.
+func rowText(g Grid, y, x0, x1 int) string {
+	runes := make([]rune, 0, x1-x0+1)
+	last := 0
+	for x := x0; x <= x1; x++ {
+		r := g.At(x, y).Rune
+		if r == 0 {
+			r = ' '
 		} else {
-			rows = append(rows, string(runes[:last+1]))
+			last = len(runes) + 1
 		}
+		runes = append(runes, r)
 	}
-	if len(rows) == 0 {
-		return ""
-	}
-	out := rows[0]
-	for i := 1; i < len(rows); i++ {
-		out += "\n" + rows[i]
-	}
-	return out
+	return string(runes[:last])
+}
+
+// clampRect clamps the rectangle selection sel to the grid. ok is false when
+// no cell of the grid lies inside it.
+func clampRect(g Grid, sel ScreenSelection) (x1, y1, x2, y2 int, ok bool) {
+	x1, y1, x2, y2 = sel.norm()
+	x1, y1 = max(x1, 0), max(y1, 0)
+	x2, y2 = min(x2, g.Cols-1), min(y2, g.Rows-1)
+	return x1, y1, x2, y2, x1 <= x2 && y1 <= y2
 }
 
 // ApplyScreenSel paints StyleReverse on every cell in sel.
@@ -133,56 +157,31 @@ func ApplyScreenSel(g *Grid, sel *ScreenSelection) {
 	if sel == nil {
 		return
 	}
-	x1, y1, x2, y2 := sel.norm()
+	x1, y1, x2, y2, ok := clampRect(*g, *sel)
+	if !ok {
+		return
+	}
 	for y := y1; y <= y2; y++ {
 		for x := x1; x <= x2; x++ {
-			if x < 0 || y < 0 || x >= g.Cols || y >= g.Rows {
-				continue
-			}
-			i := y*g.Cols + x
-			g.Cells[i].Style |= engine.StyleReverse
+			g.Cells[y*g.Cols+x].Style |= engine.StyleReverse
 		}
 	}
 }
 
 // ScreenRangeText returns the text in sel from a composed grid: one row per
 // screen line, cells joined left-to-right, rows separated by '\n', trailing
-// blanks on each row trimmed (matching GoviRowText).
+// blanks on each row trimmed (matching GoviRowText). Only cells inside the
+// grid are copied.
 func ScreenRangeText(g Grid, sel ScreenSelection) string {
-	x1, y1, x2, y2 := sel.norm()
-	var rows []string
-	for y := y1; y <= y2; y++ {
-		if y < 0 || y >= g.Rows {
-			continue
-		}
-		last := -1
-		runes := make([]rune, x2-x1+1)
-		for x := x1; x <= x2; x++ {
-			r := ' '
-			if x >= 0 && x < g.Cols {
-				r = g.At(x, y).Rune
-				if r == 0 {
-					r = ' '
-				} else {
-					last = x - x1
-				}
-			}
-			runes[x-x1] = r
-		}
-		if last < 0 {
-			rows = append(rows, "")
-		} else {
-			rows = append(rows, string(runes[:last+1]))
-		}
-	}
-	if len(rows) == 0 {
+	x1, y1, x2, y2, ok := clampRect(g, sel)
+	if !ok {
 		return ""
 	}
-	out := rows[0]
-	for i := 1; i < len(rows); i++ {
-		out += "\n" + rows[i]
+	rows := make([]string, 0, y2-y1+1)
+	for y := y1; y <= y2; y++ {
+		rows = append(rows, rowText(g, y, x1, x2))
 	}
-	return out
+	return strings.Join(rows, "\n")
 }
 
 type editorRowKind int
@@ -259,6 +258,9 @@ func advanceRune(v engine.View, p engine.Pos) engine.Pos {
 }
 
 func editorRowKindAt(v engine.View, rows, cols, y int) editorRowKind {
+	if y < 0 {
+		return rowBlank // above the screen: nothing is drawn there
+	}
 	tr := textRows(rows)
 	if y >= tr {
 		return rowStatus

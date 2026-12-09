@@ -203,3 +203,44 @@ func TestScrollLines(t *testing.T) {
 		t.Errorf("clamp bottom = %d, want 10", e.scr.top)
 	}
 }
+
+// GUI hosts pass caret ranges computed from the screen (D440): out-of-range,
+// negative and reversed ends are clamped into the buffer, never followed past
+// it.
+func TestGUIRangeOutOfRange(t *testing.T) {
+	const big = int64(1) << 40
+	tests := []struct {
+		name string
+		a, b Pos
+		text string // RangeText
+		del  string // buffer after DeleteRange
+	}{
+		{"lines before and after the buffer", Pos{-big, -5}, Pos{big, 1 << 30}, "hello\nworld", ""},
+		{"reversed", Pos{big, 0}, Pos{1, 3}, "lo\nworld", "hel"},
+		{"columns past the line", Pos{1, 99}, Pos{2, -4}, "\n", "helloworld"},
+		{"line 0", Pos{0, 99}, Pos{1, 2}, "he", "llo\nworld"},
+		{"negative column", Pos{2, -9}, Pos{2, 2}, "wo", "hello\nrld"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e, _, _ := newTestEngine(t, "hello\nworld\n")
+			if got := e.RangeText(tt.a, tt.b); got != tt.text {
+				t.Errorf("RangeText = %q, want %q", got, tt.text)
+			}
+			e.DeleteRange(tt.a, tt.b)
+			if got := bufText(e); got != tt.del {
+				t.Errorf("DeleteRange left %q, want %q", got, tt.del)
+			}
+		})
+	}
+	e, _, _ := newTestEngine(t, "hello\nworld\n")
+	e.ReplaceSelectionText(Pos{big, 1 << 30}, Pos{-big, -1 << 30}, "X")
+	if got := bufText(e); got != "X" {
+		t.Errorf("ReplaceSelectionText over everything left %q, want %q", got, "X")
+	}
+	e, _, _ = newTestEngine(t, "hello\nworld\n")
+	e.ReplaceSelectionType(Pos{2, 99}, Pos{big, 0}, "Y")
+	if got := bufText(e); got != "hello\nworldY" {
+		t.Errorf("ReplaceSelectionType past the end left %q, want %q", got, "hello\nworldY")
+	}
+}

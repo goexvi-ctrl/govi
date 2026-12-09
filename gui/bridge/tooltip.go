@@ -58,7 +58,8 @@ func GoviTooltipDelayMS(h C.longlong) C.int {
 // word. The tooltipfile is (re)loaded here when its path or content changed.
 //
 //export GoviTooltipAt
-func GoviTooltipAt(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) *C.char {
+func GoviTooltipAt(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) (out *C.char) {
+	defer recoverQuery("GoviTooltipAt", func() { out = C.CString("") })
 	in := get(h)
 	if in == nil {
 		return C.CString("")

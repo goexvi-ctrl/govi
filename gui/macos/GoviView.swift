@@ -731,11 +731,20 @@ final class GoviView: NSView, NSTextInputClient {
 
     // MARK: - Mouse selection
 
+    // cellAt returns the grid cell under event, clamped into the grid: a drag
+    // that leaves the window reports the nearest edge cell, so the engine is
+    // never handed a cell it did not lay out (D440).
     private func cellAt(_ event: NSEvent) -> (x: Int32, y: Int32) {
         let p = convert(event.locationInWindow, from: nil)
-        let x = max(0, Int((p.x - padding) / cellW))
-        let y = max(0, Int((p.y - padding) / cellH))
-        return (Int32(x), Int32(y))
+        return (Self.clampCell((p.x - padding) / cellW, cols),
+                Self.clampCell((p.y - padding) / cellH, rows))
+    }
+
+    // clampCell turns a fractional cell coordinate into a cell index in
+    // [0, count-1] (0 when count is 0 or v is not finite).
+    private static func clampCell(_ v: CGFloat, _ count: Int) -> Int32 {
+        guard v.isFinite, count > 0 else { return 0 }
+        return Int32(min(max(v.rounded(.down), 0), CGFloat(count - 1)))
     }
 
     private func optionRectSelect(_ event: NSEvent) -> Bool {

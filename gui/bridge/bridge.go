@@ -637,6 +637,9 @@ func GoviCompose(h C.longlong, rows, cols C.int) {
 	if in == nil {
 		return
 	}
+	// Composing only reads the engine; a failed layout leaves no grid (the
+	// host draws nothing) rather than a half-styled one.
+	defer recoverQuery("GoviCompose", func() { in.gridOK = false })
 	in.rows, in.cols = int(rows), int(cols)
 	var sel *grid.Selection
 	if in.bufSelActive {
@@ -680,7 +683,8 @@ func GoviCols(h C.longlong) C.int {
 // cells rendered as spaces and trailing blanks trimmed (malloc'd; caller frees).
 //
 //export GoviRowText
-func GoviRowText(h C.longlong, y C.int) *C.char {
+func GoviRowText(h C.longlong, y C.int) (out *C.char) {
+	defer recoverQuery("GoviRowText", func() { out = C.CString("") })
 	in := get(h)
 	if in == nil || !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
 		return C.CString("")
@@ -704,7 +708,8 @@ func GoviRowText(h C.longlong, y C.int) *C.char {
 // video) and '0' otherwise (malloc'd; caller frees).
 //
 //export GoviRowStyle
-func GoviRowStyle(h C.longlong, y C.int) *C.char {
+func GoviRowStyle(h C.longlong, y C.int) (out *C.char) {
+	defer recoverQuery("GoviRowStyle", func() { out = C.CString("") })
 	in := get(h)
 	if in == nil || !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
 		return C.CString("")
@@ -729,6 +734,7 @@ func GoviRowStyle(h C.longlong, y C.int) *C.char {
 //
 //export GoviCellToPos
 func GoviCellToPos(h C.longlong, x, y C.int, line *C.longlong, col *C.int) {
+	defer recoverQuery("GoviCellToPos", nil)
 	in := get(h)
 	if in == nil {
 		return
@@ -744,6 +750,7 @@ func GoviCellToPos(h C.longlong, x, y C.int, line *C.longlong, col *C.int) {
 //
 //export GoviWordRange
 func GoviWordRange(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) {
+	defer recoverQuery("GoviWordRange", nil)
 	in := get(h)
 	if in == nil {
 		return
@@ -761,6 +768,7 @@ func GoviWordRange(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.lo
 //
 //export GoviLineRange
 func GoviLineRange(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) {
+	defer recoverQuery("GoviLineRange", nil)
 	in := get(h)
 	if in == nil {
 		return
@@ -813,7 +821,8 @@ func GoviSetScreenSelection(h C.longlong, active, linear C.int, ax, ay, bx, by C
 // caller frees).
 //
 //export GoviScreenRangeText
-func GoviScreenRangeText(h C.longlong, ax, ay, bx, by C.int) *C.char {
+func GoviScreenRangeText(h C.longlong, ax, ay, bx, by C.int) (out *C.char) {
+	defer recoverQuery("GoviScreenRangeText", func() { out = C.CString("") })
 	in := get(h)
 	if in == nil || !in.gridOK {
 		return C.CString("")
@@ -829,7 +838,8 @@ func GoviScreenRangeText(h C.longlong, ax, ay, bx, by C.int) *C.char {
 // (malloc'd; caller frees).
 //
 //export GoviScreenLinearRangeText
-func GoviScreenLinearRangeText(h C.longlong, ax, ay, bx, by C.int) *C.char {
+func GoviScreenLinearRangeText(h C.longlong, ax, ay, bx, by C.int) (out *C.char) {
+	defer recoverQuery("GoviScreenLinearRangeText", func() { out = C.CString("") })
 	in := get(h)
 	if in == nil || !in.gridOK {
 		return C.CString("")
@@ -845,7 +855,8 @@ func GoviScreenLinearRangeText(h C.longlong, ax, ay, bx, by C.int) *C.char {
 // writes *line/*col when the cell is editable buffer text; 0 otherwise.
 //
 //export GoviScreenToBuffer
-func GoviScreenToBuffer(h C.longlong, x, y C.int, line *C.longlong, col *C.int) C.int {
+func GoviScreenToBuffer(h C.longlong, x, y C.int, line *C.longlong, col *C.int) (out C.int) {
+	defer recoverQuery("GoviScreenToBuffer", func() { out = 0 })
 	in := get(h)
 	if in == nil {
 		return 0
@@ -869,7 +880,8 @@ func GoviScreenToBuffer(h C.longlong, x, y C.int, line *C.longlong, col *C.int) 
 // non-buffer cell (status, ~, gutter endpoint, overlay, ex transcript).
 //
 //export GoviSelectionEditRange
-func GoviSelectionEditRange(h C.longlong, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) C.int {
+func GoviSelectionEditRange(h C.longlong, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) (out C.int) {
+	defer recoverQuery("GoviSelectionEditRange", func() { out = 0 })
 	in := get(h)
 	if in == nil || !in.screenSelActive || !in.screenSelLinear {
 		return 0
@@ -920,7 +932,8 @@ func GoviPaneCount(h C.longlong) C.int {
 // when the pane does not exist.
 //
 //export GoviPaneGeom
-func GoviPaneGeom(h C.longlong, i C.int, roff, coff, rows, cols, active *C.int) C.int {
+func GoviPaneGeom(h C.longlong, i C.int, roff, coff, rows, cols, active *C.int) (out C.int) {
+	defer recoverQuery("GoviPaneGeom", func() { out = 0 })
 	in := get(h)
 	if in == nil {
 		return 0
@@ -946,7 +959,8 @@ func GoviPaneGeom(h C.longlong, i C.int, roff, coff, rows, cols, active *C.int) 
 // transcript mode). Returns 1, or 0 when the pane does not exist.
 //
 //export GoviPaneScrollInfo
-func GoviPaneScrollInfo(h C.longlong, i C.int, top, lines *C.longlong, viewRows, scrollable *C.int) C.int {
+func GoviPaneScrollInfo(h C.longlong, i C.int, top, lines *C.longlong, viewRows, scrollable *C.int) (out C.int) {
+	defer recoverQuery("GoviPaneScrollInfo", func() { out = 0 })
 	in := get(h)
 	if in == nil {
 		return 0
@@ -992,7 +1006,13 @@ func GoviPaneSetTop(h C.longlong, i C.int, top C.longlong) {
 // outside every pane), 1 text area, 2 status row, 3 vertical divider column.
 //
 //export GoviPaneAt
-func GoviPaneAt(h C.longlong, x, y C.int, region *C.int) C.int {
+func GoviPaneAt(h C.longlong, x, y C.int, region *C.int) (out C.int) {
+	defer recoverQuery("GoviPaneAt", func() {
+		out = 0
+		if region != nil {
+			*region = C.int(grid.PaneNone)
+		}
+	})
 	in := get(h)
 	if in == nil {
 		*region = C.int(grid.PaneNone)
@@ -1012,7 +1032,8 @@ func GoviPaneAt(h C.longlong, x, y C.int, region *C.int) C.int {
 // that status row is not a draggable divider.
 //
 //export GoviPaneBelow
-func GoviPaneBelow(h C.longlong, i C.int) C.int {
+func GoviPaneBelow(h C.longlong, i C.int) (out C.int) {
+	defer recoverQuery("GoviPaneBelow", func() { out = -1 })
 	in := get(h)
 	if in == nil {
 		return -1
@@ -1026,7 +1047,8 @@ func GoviPaneBelow(h C.longlong, i C.int) C.int {
 // column resizes against (the full-border pane directly to its right), or -1.
 //
 //export GoviPaneRight
-func GoviPaneRight(h C.longlong, i C.int) C.int {
+func GoviPaneRight(h C.longlong, i C.int) (out C.int) {
+	defer recoverQuery("GoviPaneRight", func() { out = -1 })
 	in := get(h)
 	if in == nil {
 		return -1
@@ -1079,7 +1101,8 @@ func GoviMoveCursor(h C.longlong, line C.longlong, col C.int) {
 // frees). Backs copy/cut.
 //
 //export GoviRangeText
-func GoviRangeText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.int) *C.char {
+func GoviRangeText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.int) (out *C.char) {
+	defer recoverQuery("GoviRangeText", func() { out = C.CString("") })
 	if in := get(h); in != nil {
 		return C.CString(in.eng.RangeText(pos(l1, c1), pos(l2, c2)))
 	}
@@ -1121,6 +1144,7 @@ func GoviReplaceText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.
 //
 //export GoviEndPos
 func GoviEndPos(h C.longlong, line *C.longlong, col *C.int) {
+	defer recoverQuery("GoviEndPos", nil)
 	in := get(h)
 	if in == nil {
 		return
@@ -1200,18 +1224,19 @@ func GoviLineCount(h C.longlong) C.longlong {
 // Backs spell checking, which works on whole logical lines.
 //
 //export GoviLineText
-func GoviLineText(h C.longlong, line C.longlong) *C.char {
+func GoviLineText(h C.longlong, line C.longlong) (out *C.char) {
+	defer recoverQuery("GoviLineText", func() { out = C.CString("") })
 	in := get(h)
 	if in == nil {
 		return C.CString("")
 	}
-	out := ""
+	text := ""
 	in.eng.WithView(func(v engine.View) {
 		if line >= 1 && int64(line) <= v.LineCount() {
-			out = string(v.Line(int64(line)).Text)
+			text = string(v.Line(int64(line)).Text)
 		}
 	})
-	return C.CString(out)
+	return C.CString(text)
 }
 
 // GoviPosToCell maps a buffer caret (line, col) to its screen cell, writing the
@@ -1220,6 +1245,7 @@ func GoviLineText(h C.longlong, line C.longlong) *C.char {
 //
 //export GoviPosToCell
 func GoviPosToCell(h C.longlong, line C.longlong, col C.int, x *C.int, y *C.int, visible *C.int) {
+	defer recoverQuery("GoviPosToCell", nil)
 	in := get(h)
 	if in == nil {
 		return
