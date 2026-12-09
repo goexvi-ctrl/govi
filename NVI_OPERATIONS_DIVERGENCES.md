@@ -680,7 +680,7 @@ group), with the protected part named on their line.
 - [D056](#D056) -- [KEEP - ASK FIRST] -- erased characters stay drawn in nvi
 - [D060](#D060) -- [DISCUSS FIRST] -- nroff macros, paragraphs / sections options
 - [D073](#D073) -- [DISCUSS FIRST] -- :z not implemented
-- [D081](#D081) -- [DISCUSS FIRST] -- ex ^D scroll
+- [FIXED] [D081](#D081) -- ex ^D scroll (re-checked 2026-12-09: matches nvi)
 - [D105](#D105) -- [KEEP - ASK FIRST] -- ^W on the colon line leaves text drawn in nvi
 - [D119](#D119) -- [DISCUSS FIRST] -- :display b format
 - [D120](#D120) -- [DISCUSS FIRST] -- :display c / s
@@ -780,7 +780,7 @@ the user says otherwise.
 | [D060](#D060) | DISCUSS FIRST | whole entry | earlier session |
 | [D143](#D143) | DISCUSS FIRST | whole entry | earlier session |
 | [D159](#D159) | DISCUSS FIRST | remap | earlier session |
-| [D081](#D081) | DISCUSS FIRST | whole entry | earlier session |
+| [D081](#D081) | DISCUSS FIRST (now FIXED, 2026-12-09) | whole entry | earlier session |
 | [D073](#D073) | DISCUSS FIRST | whole entry | earlier session |
 | [D119](#D119) | DISCUSS FIRST | whole entry | earlier session |
 | [D120](#D120) | DISCUSS FIRST | whole entry | earlier session |
@@ -2034,7 +2034,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D081"></a>
 
-### D081 -- Ex ^D (scroll) does nothing in govi, and leaves ex mode [DISCUSS FIRST]
+### D081 -- Ex ^D (scroll) does nothing in govi, and leaves ex mode [DISCUSS FIRST] [FIXED]
 - Kind: behavioral
 - Operation(s): ex `^D`
 - Fixture: `f8` ; `numbered 5` ; `a.txt`
@@ -2044,6 +2044,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 2/2 (vi `:^D`); 3/3 (Q mode)
 - **Decided -- deferred -- do not fix without discussion:** Ex-mode `^D` scroll was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #6.
 - Found (2026-12-08, D325 fix agent): on a tty, Q mode reads in canonical mode; a ^D at the start of the line is a 0-length read that cl_read turns into VEOF, and ex_txt applies the script rule (a leading ^D is the scroll command, a mid-line ^D is dropped). With !G_SCRIPTED, ex_cmd's E_NRSEP case calls scr_ex_adjust(EX_TERM_SCROLL), which moves up over the newline and erases the ":" prompt, so the scroll output starts on the prompt's row and nvi stays in ex mode. govi's Q mode still leaves for vi on ^D.
+- Re-checked (2026-12-09, goterm, 12x40, 30 lines, HEAD d51e539): matches nvi. From vi, `:2` then `:^D` shows lines 3-7 in the overlay in both; in Q mode, `2` then `^D` prints lines 2-7 and stays at the `:` prompt in both. Fixed earlier by 43d3984 (engine ExScroll, the line host's ^D); the entry had not been updated.
 - Found by: exedit "^D (ex scroll) -- no-op in govi"; normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode" (Notes); modesearch "ex mode `:e file` / `vi file` / ^D"
 
 <a id="D082"></a>
