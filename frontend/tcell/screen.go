@@ -320,9 +320,13 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	readCh := make(chan readResult, 1)
 	reading := false
 	eofs := 0
+	reprompt := true
 	for f.eng.ExActive() && !f.eng.ShouldQuit() {
 		prompt := f.eng.ExPrompt()
-		fmt.Fprint(out, prompt)
+		if reprompt {
+			fmt.Fprint(out, prompt)
+		}
+		reprompt = true
 		if !reading {
 			reading = true
 			go func() {
@@ -347,6 +351,10 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 				// (INTERRUPTED(sp)) { ex_puts("\n") ..."); an a/i/c text
 				// line ends the text input with "Interrupted".
 				if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
+					if f.eng.ExConfirming() {
+						// The message goes below the [ynq] prompt.
+						fmt.Fprintln(out)
+					}
 					m := f.eng.ExInterrupt()
 					printMsgLine(out, m, m != "" && f.eng.InverseErrors())
 					interrupted = true
@@ -368,6 +376,12 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			fmt.Fprint(out, "\r\x1b[K")
 			continue
 		}
+		// A ^D at the start of a :s///c answer is discarded (nvi ex_txt),
+		// and the answer is read on, after the terminal's echo of it.
+		if err != nil && line == "" && tty && f.eng.ExConfirmCtrlD() {
+			reprompt = false
+			continue
+		}
 		// A ^D at the start of the ":" line is the ex ^D command, which
 		// scrolls (nvi cl_read turns the tty's EOF into the VEOF
 		// character; only fifty in a row are an end of file).
@@ -378,6 +392,18 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		}
 		if err != nil { // EOF or read error: return to visual mode
 			fmt.Fprintln(out)
+			// A :s///c question left unanswered fails (nvi ex_txt).
+			lines, cerr := f.eng.ExConfirmEOF()
+			for _, o := range lines {
+				fmt.Fprintln(out, o)
+			}
+			if cerr != nil {
+				for _, m := range strings.Split(cerr.Error(), "\n") {
+					if m != "" {
+						printMsgLine(out, m, f.eng.InverseErrors())
+					}
+				}
+			}
 			f.eng.RunEx("visual")
 			return
 		}

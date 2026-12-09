@@ -907,11 +907,14 @@ type snap struct {
 	mode   Mode
 	msg    string
 	kind   MessageKind
+	// confirm: a :s///c question is up (its prompt is not s.msg).
+	confirm bool
 }
 
 func (e *Engine) snap() snap {
 	s := e.scr
-	return snap{cursor: s.cursor, top: s.top, topSub: s.topSub, mode: s.mode, msg: s.msg, kind: s.msgKind}
+	return snap{cursor: s.cursor, top: s.top, topSub: s.topSub, mode: s.mode, msg: s.msg, kind: s.msgKind,
+		confirm: s.subConfirm != nil}
 }
 
 // Input feeds one event to the engine and repaints as needed.
@@ -1010,17 +1013,17 @@ func (e *Engine) diff(b snap) ChangeSet {
 		CursorMoved:    a.cursor != b.cursor,
 		Scrolled:       a.top != b.top || a.topSub != b.topSub,
 		ModeChanged:    a.mode != b.mode,
-		MessageChanged: a.msg != b.msg || a.kind != b.kind,
+		MessageChanged: a.msg != b.msg || a.kind != b.kind || a.confirm != b.confirm,
 	}
 }
 
 func (e *Engine) interrupt() {
 	s := e.scr
 	if s.subConfirm != nil {
-		// An interrupt at the confirm prompt quits (nvi), and the report
-		// of what was changed follows.
-		s.msg, s.msgKind = "Interrupted", MsgError
-		e.finishSubstConfirm()
+		// An interrupt at the confirm prompt quits, as q does (nvi
+		// ex_subst.c E_INTERRUPT), and the report of what was changed
+		// follows.
+		e.endSubstConfirm(confirmQuitErr{})
 	}
 	if s.exInput != nil {
 		e.exInputInterrupt()
@@ -1046,9 +1049,14 @@ func (e *Engine) dispatchKey(ev KeyEvent) {
 		e.exInputKey(ev)
 		return
 	}
-	// While a :s///c confirmation is pending, every key answers the prompt.
-	if e.scr.subConfirm != nil {
-		e.substConfirmKey(ev)
+	// While a :s///c confirmation is pending, every key answers the prompt
+	// (in ex mode, edits the answer line).
+	if sc := e.scr.subConfirm; sc != nil {
+		if sc.line {
+			e.substConfirmLineKey(ev)
+		} else {
+			e.substConfirmKey(ev)
+		}
 		return
 	}
 	switch e.scr.mode {

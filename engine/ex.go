@@ -472,6 +472,20 @@ func (e *Engine) exExecute(line string) error {
 		if c == nil || c.pipeRest == "" {
 			return nil
 		}
+		if sc := e.scr.subConfirm; sc != nil {
+			// The command waits for :s///c answers: the rest of the
+			// line runs when they are in (nvi reads them inside the
+			// command).
+			rest := c.pipeRest
+			sc.then = append(sc.then, func(err error) error {
+				if err != nil {
+					return withDiscard(err)
+				}
+				e.keepBarMsg()
+				return e.exExecute(rest)
+			})
+			return nil
+		}
 		e.keepBarMsg()
 		line = c.pipeRest
 	}
@@ -571,6 +585,23 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 		}
 		return c, err
 	}
+	if sc := e.scr.subConfirm; sc != nil {
+		// The command (a :s///c, or a :g running one) waits for answers;
+		// it is done, and reports and prints, once they are in.
+		sc.then = append(sc.then, func(err error) error {
+			if err != nil {
+				return err
+			}
+			return e.exCmdDone(c)
+		})
+		return c, nil
+	}
+	return c, e.exCmdDone(c)
+}
+
+// exCmdDone is the end of a command that succeeded: its report, flag offset
+// and print flags or autoprint (nvi ex/ex.c ex_cmd after the function).
+func (e *Engine) exCmdDone(c *exCmd) error {
 	// ex reports the lines a command changed as soon as it is done, before
 	// its autoprint (nvi ex/ex.c ex_cmd: mod_rpt when SC_EX).
 	if e.scr.mode == ModeExText && !e.noPrintDefault {
@@ -582,9 +613,9 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 		lno := e.scr.cursor.Line
 		switch {
 		case off < 0 && lno <= -off:
-			return c, fmt.Errorf("Flag offset to before line 1")
+			return fmt.Errorf("Flag offset to before line 1")
 		case off > 0 && lno+off > e.scr.store.Lines():
-			return c, fmt.Errorf("Flag offset past end-of-file")
+			return fmt.Errorf("Flag offset past end-of-file")
 		}
 		e.scr.cursor.Line = lno + off
 		e.scr.clampCursor()
@@ -605,7 +636,7 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 		e.scr.opts.Bool("autoprint") && e.scr.store.Lines() > 0 {
 		e.presentExLines([]string{e.exLineText(e.scr.cursor.Line, false, false)})
 	}
-	return c, nil // exExecute runs c.pipeRest
+	return nil
 }
 
 // scrollAddrs sets the addresses of the ^D command: "The ^D scroll command

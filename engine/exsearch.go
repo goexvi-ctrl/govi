@@ -241,12 +241,12 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 	global := strings.ContainsRune(s.lastSubstFlags, 'g')
 	replRunes := []rune(s.lastSubstRepl) // decode once, not per line
 	// The c flag asks about each replacement (nvi "Confirm change? [n]"). The
-	// command returns to the event loop with the prompt up and the y/n/q
-	// answers arrive as later keys (substConfirmKey). Inside a :g the body
-	// runs synchronously and cannot pause for input, so the flag is ignored
-	// there and the substitution is applied unconditionally.
-	if strings.ContainsRune(s.lastSubstFlags, 'c') && s.gMarks == nil {
-		return e.startSubstConfirm(re, replRunes, global, l1, l2)
+	// command returns with the question asked and the session open; the
+	// answers come later (keys in vi, lines in ex mode), and what the
+	// session holds up, a :g's other lines included, runs when it is over
+	// (D383, D384).
+	if strings.ContainsRune(s.lastSubstFlags, 'c') {
+		return e.startSubstConfirm(c, re, replRunes, global, l1, l2, lflag, nflag, pflag)
 	}
 	e.beginChange()
 	any := false
@@ -329,13 +329,32 @@ func (e *Engine) substFinalCursor(orig Pos, lastLine int64, lastCol int) {
 	s.cursor = Pos{Line: ln, Col: s.firstNonBlank(ln)}
 }
 
-// confirmPrompt is nvi's status-line question for each :s///c candidate.
+// confirmPrompt is nvi's question for each :s///c candidate in vi. It is not
+// a message: nvi writes it on the bottom row with vs_update (ex_subst.c), so
+// it gets no period (D385) and it goes with the session (D386). The view
+// shows it while a vi session waits (view.Message); s.msg is not used.
 const confirmPrompt = "Confirm change? [n]"
+
+// confirmQuitErr ends a confirmed substitution answered q, or interrupted
+// at its question (nvi ex_subst.c lquit). The :s itself succeeds, but nvi
+// sets the interrupt flag, so ex_cmd fails the command line: what is still
+// pending is discarded ("Ex command failed: pending commands discarded")
+// and the user is told "Interrupted" -- in vi and on the ex prompt, not in
+// a script, which just stops (see substConfirmLineErr).
+type confirmQuitErr struct{}
+
+func (confirmQuitErr) Error() string { return "Interrupted" }
 
 // substConfirm is the paused state of a :s///c substitution: the scan
 // position between candidate matches while the engine waits for the y/n/q
 // answer. The whole exchange sits inside one beginChange/endChange bracket so
 // the accepted replacements undo as a unit, like the unconfirmed command.
+//
+// nvi asks from inside the command and reads the answer there; govi returns
+// to its caller with the session open and takes the answer when it comes
+// (a key in vi, a line in ex mode). What the session held up -- the rest of
+// the :s command, the commands after it on the line, the lines a :g has
+// still to visit -- waits in then, and runs when the session is over.
 type substConfirm struct {
 	re      *regex.Regex
 	repl    []rune
@@ -346,28 +365,63 @@ type substConfirm struct {
 	prevEnd int         // end of the previous match on lno (-1 none)
 	m       regex.Match // candidate awaiting the answer
 	matched bool        // some candidate was found (vs "No match")
+
+	// c is the :s command, which autoprints when the session is done.
+	c *exCmd
+	// The # l p print flags (allowed with c only in ex mode): each changed
+	// line is printed when the scan leaves it (nvi ex_subst.c endmatch).
+	lflag, nflag, pflag bool
+	changed             bool // the line being scanned was changed
+
+	// line is ex mode's form (nvi ex_subst.c, not SC_VI): each candidate's
+	// line is printed, then a line of ^ under the match ending in "[ynq]",
+	// and the answer is the first character of the line read after it.
+	// prompt is that last line, which the host prints as the prompt.
+	line   bool
+	prompt string
+
+	// then runs, in order, once the session is over, each getting the
+	// error the work before it ended with and returning its own.
+	then []func(error) error
 }
 
-// startSubstConfirm begins a confirmed substitution and shows the prompt for
-// the first candidate. It returns an error if nothing in the range matches.
-func (e *Engine) startSubstConfirm(re *regex.Regex, repl []rune, global bool, l1, l2 int64) error {
+// startSubstConfirm begins a confirmed substitution and asks about the first
+// candidate. It returns an error if nothing in the range matches, unless a
+// :g runs it (nvi ex_subst.c: no message in a global command).
+func (e *Engine) startSubstConfirm(c *exCmd, re *regex.Regex, repl []rune, global bool, l1, l2 int64, lflag, nflag, pflag bool) error {
 	s := e.scr
-	s.subConfirm = &substConfirm{re: re, repl: repl, global: global, lno: l1, end: l2, prevEnd: -1}
+	sc := &substConfirm{re: re, repl: repl, global: global, lno: max(l1, 1), end: l2, prevEnd: -1,
+		c: c, lflag: lflag, nflag: nflag, pflag: pflag, line: s.mode == ModeExText}
+	s.subConfirm = sc
 	e.beginChange()
-	if !e.substConfirmAdvance() {
+	if !e.substConfirmNext() {
+		// Every match is a candidate, so nothing was asked about.
+		s.subConfirm = nil
+		e.endChange()
+		if s.gMarks != nil {
+			return nil
+		}
 		return errNoMatchFound
 	}
+	if !sc.line {
+		// The prompt replaces what the command line left on the bottom
+		// row (nvi vs_update), and goes with the session.
+		s.msg, s.msgKind = "", MsgNone
+	}
+	e.substConfirmShow()
 	return nil
 }
 
-// substConfirmAdvance scans from the paused position to the next candidate,
-// parks the cursor on the match (with the buffer text still unchanged, like
-// nvi), and puts the confirm question on the status line. When the range is
-// exhausted it completes the command and returns false.
-func (e *Engine) substConfirmAdvance() bool {
+// substConfirmNext scans from the paused position to the next candidate and
+// reports whether there is one. When it leaves a line it is done with, a
+// changed line is printed for the print flags.
+func (e *Engine) substConfirmNext() bool {
 	s := e.scr
 	sc := s.subConfirm
 	for sc.lno <= sc.end {
+		if e.Interrupted() {
+			return false
+		}
 		in := s.lineView(sc.lno)
 		for {
 			m, ok := sc.re.MatchAt(in, sc.pos)
@@ -385,50 +439,162 @@ func (e *Engine) substConfirmAdvance() bool {
 			}
 			sc.m = m
 			sc.matched = true
-			col := m.Start
-			if col >= len(in) {
-				col = len(in) - 1 // a $ match sits past EOL (nvi clamps too)
-			}
-			if col < 0 {
-				col = 0
-			}
-			s.cursor = Pos{Line: sc.lno, Col: col}
-			s.msg, s.msgKind = confirmPrompt, MsgInfo
 			return true
 		}
-		sc.lno++
-		sc.pos = 0
-		sc.prevEnd = -1
+		e.substConfirmNextLine()
 	}
-	e.finishSubstConfirm()
 	return false
 }
 
-// substConfirmKey answers the pending prompt: y substitutes, q stops the
+// substConfirmNextLine moves the scan to the start of the next line, first
+// printing the line it leaves if it was changed and a print flag was given.
+func (e *Engine) substConfirmNextLine() {
+	sc := e.scr.subConfirm
+	e.substConfirmPrintLine()
+	sc.lno++
+	sc.pos = 0
+	sc.prevEnd = -1
+}
+
+// substConfirmPrintLine prints the line being scanned, once for each of the
+// # l p flags, if a substitution changed it (nvi ex_subst.c endmatch).
+func (e *Engine) substConfirmPrintLine() {
+	sc := e.scr.subConfirm
+	if !sc.changed {
+		return
+	}
+	sc.changed = false
+	if sc.lflag {
+		e.presentExLines([]string{e.exLineText(sc.lno, false, true)})
+	}
+	if sc.nflag {
+		e.presentExLines([]string{e.exLineText(sc.lno, true, false)})
+	}
+	if sc.pflag {
+		e.presentExLines([]string{e.exLineText(sc.lno, false, false)})
+	}
+}
+
+// substConfirmShow asks about the candidate the scan stopped at. In vi the
+// cursor goes to the match, with the buffer text still unchanged, and the
+// view shows the prompt. In ex mode the line is printed and the ^ line under
+// the match becomes the prompt (nvi ex_print, ex_scprint); the cursor stays.
+func (e *Engine) substConfirmShow() {
+	s := e.scr
+	sc := s.subConfirm
+	in := s.lineView(sc.lno)
+	from, to := sc.m.Start, sc.m.End
+	if len(in) == 0 {
+		from, to = 0, 0 // nvi corrects for a change before the first character
+	}
+	if !sc.line {
+		// Only vi corrects for a match after the last character (a $
+		// match sits past EOL).
+		col := min(from, len(in)-1)
+		s.cursor = Pos{Line: sc.lno, Col: max(col, 0)}
+		return
+	}
+	e.presentExLines([]string{e.exLineText(sc.lno, false, false)})
+	lines := strings.Split(e.confirmMarker(in, from, to), "\n")
+	e.presentExLines(lines[:len(lines)-1])
+	sc.prompt = lines[len(lines)-1]
+}
+
+// confirmMarker is nvi's ex_scprint: blanks under the line up to the match,
+// a ^ under each column of it (one for an empty match), then "[ynq]". With
+// the number option it starts eight columns in, where the number would be,
+// though the line above is printed without one. The text breaks into lines
+// at the screen width, as ex output does.
+func (e *Engine) confirmMarker(in []rune, from, to int) string {
+	s := e.scr
+	p := exPrinter{cols: e.exCols(), ts: s.opts.Int("tabstop"), list: s.opts.Bool("list")}
+	if p.ts < 1 {
+		p.ts = 8
+	}
+	if s.opts.Bool("number") {
+		p.repeat([]rune("        "), 0)
+	}
+	ps := s.printSet()
+	from = min(from, len(in))
+	p.repeat(ps.expand(in[:from]), ' ')
+	n := 1
+	if to > from {
+		n = to - from
+	}
+	under := in[from:min(from+n, len(in))]
+	if len(under) == 0 {
+		under = []rune{' '}
+	}
+	p.repeat(ps.expand(under), '^')
+	p.repeat([]rune("[ynq]"), 0)
+	return p.b.String()
+}
+
+// substConfirmKey answers the pending vi prompt: y substitutes, q stops the
 // command, anything else (n, Enter, Escape, ...) declines -- nvi's default.
 func (e *Engine) substConfirmKey(ev KeyEvent) {
-	sc := e.scr.subConfirm
+	ans := 'n'
 	switch {
 	case ev.Key == KeyNone && ev.Rune == 'y' && ev.Mods == 0:
-		e.substConfirmApply()
+		ans = 'y'
 	case ev.Key == KeyNone && ev.Rune == 'q' && ev.Mods == 0, colonInterrupt(ev):
-		// q, like an interrupt, quits by setting the interrupt flag (nvi
-		// ex/ex_subst.c lquit: G_INTERRUPTED), so vi reports "Interrupted".
-		// The report of what was changed follows (finishSubstConfirm).
-		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
-		e.finishSubstConfirm()
-		return
+		ans = 'q'
+	}
+	e.substConfirmAnswer(ans)
+}
+
+// substConfirmLineKey edits the answer line of an ex-mode session driven by
+// keys (the GUI's ex mode); <CR> gives the answer.
+func (e *Engine) substConfirmLineKey(ev KeyEvent) {
+	s := e.scr
+	e.colonEditKey(ev, colonEditOpts{
+		onEnter: func(line string) {
+			s.colon = nil
+			if sc := s.subConfirm; sc != nil {
+				e.exEcho(sc.prompt + line)
+			}
+			e.substConfirmLine(line)
+		},
+	})
+}
+
+// substConfirmLine takes the answer line of an ex-mode session: its first
+// character is the answer (nvi ex_subst.c reads the line with ex_txt and
+// takes lb[0]), so "yes" is y and an empty line is no. It returns the error
+// the command line ended with, when the answer ended it.
+func (e *Engine) substConfirmLine(line string) error {
+	ans := rune(0)
+	if r := []rune(line); len(r) > 0 {
+		ans = r[0]
+	}
+	return e.substConfirmAnswer(ans)
+}
+
+// substConfirmAnswer acts on an answer and asks about the next candidate, or
+// ends the session when there is none. It returns what endSubstConfirm does.
+func (e *Engine) substConfirmAnswer(ans rune) error {
+	sc := e.scr.subConfirm
+	switch ans {
+	case 'y':
+		e.substConfirmApply()
+	case 'q':
+		return e.endSubstConfirm(confirmQuitErr{})
 	default:
 		sc.prevEnd = sc.m.End
 		sc.pos = sc.m.End
 	}
 	if !sc.global {
 		// Without the g flag only the first match on each line is offered.
-		sc.lno++
-		sc.pos = 0
-		sc.prevEnd = -1
+		e.substConfirmNextLine()
 	}
-	e.substConfirmAdvance()
+	if e.substConfirmNext() {
+		e.substConfirmShow()
+		return nil
+	}
+	if e.Interrupted() {
+		return e.endSubstConfirm(confirmQuitErr{})
+	}
+	return e.endSubstConfirm(nil)
 }
 
 // substConfirmApply performs the accepted replacement in place, so the screen
@@ -453,6 +619,7 @@ func (e *Engine) substConfirmApply() {
 	added := int64(len(segs) - 1)
 	sc.end += added
 	sc.lno += added
+	sc.changed = true
 	s.rptCount(rptAdded, added) // nvi ex_subst.c
 	s.rptChange(sc.lno)
 	// Resume scanning right after the expansion on its final line; prevEnd
@@ -471,28 +638,137 @@ func (e *Engine) substConfirmApply() {
 	if col < 0 {
 		col = 0
 	}
+	// nvi sets the cursor to each change; in vi it is on the match anyway.
 	s.cursor = Pos{Line: sc.lno, Col: col}
 }
 
-// finishSubstConfirm completes a confirmed substitution: closes the undo
-// bracket and clears the prompt. nvi leaves the cursor at the last consulted
-// position rather than moving to the last change, so the cursor stays put.
-func (e *Engine) finishSubstConfirm() {
+// endSubstConfirm ends the session with err: nil when the range is done, a
+// confirmQuitErr for q or an interrupt, errQuiet when the answers ran out (a
+// script's end of file: nvi's ex_txt fails, so the :s does, with no message
+// of its own). The undo bracket is closed, and what the session held up
+// runs. It returns the error the command line ended with in a line host
+// (ExFeed), or nil when another session is now waiting.
+func (e *Engine) endSubstConfirm(err error) error {
 	s := e.scr
-	if s.subConfirm == nil {
-		return
+	sc := s.subConfirm
+	if sc == nil {
+		return nil
+	}
+	if err != errQuiet {
+		// nvi stores the line it was on, and prints it for the flags,
+		// unless the :s fails.
+		e.substConfirmPrintLine()
 	}
 	s.subConfirm = nil
 	e.endChange()
-	if s.msg == confirmPrompt {
+	if !sc.line && s.msg == e.colonMsg {
+		// What the command line left on the bottom row went under the
+		// prompt (vs_update).
 		s.msg, s.msgKind = "", MsgNone
 	}
-	// The command is done only now: report what it changed.
-	if s.mode == ModeExText {
-		e.exReport()
-	} else {
-		e.viReport()
+	if err == nil && sc.c != nil && !sc.lflag && !sc.nflag && !sc.pflag {
+		sc.c.autoprint = true // nvi ex_subst.c E_AUTOPRINT
 	}
+	for i, f := range sc.then {
+		err = f(err)
+		if p := e.scr.subConfirm; p != nil {
+			// Another session asks now; the rest waits for it.
+			p.then = append(p.then, sc.then[i+1:]...)
+			return nil
+		}
+	}
+	return e.substConfirmDone(err)
+}
+
+// substConfirmDone finishes the command line a session held up, which ended
+// with err: the report of what was changed, and the error, which a line
+// host gets back to show.
+func (e *Engine) substConfirmDone(err error) error {
+	s := e.scr
+	switch {
+	case e.exLineMode:
+		e.exReport()
+		return e.substConfirmLineErr(err)
+	case s.mode == ModeExText:
+		e.exReport()
+		if err = e.substConfirmLineErr(err); err != nil {
+			for i, m := range strings.Split(err.Error(), "\n") {
+				k := MsgError
+				if i == 0 {
+					k = msgKindOf(err)
+				}
+				if m != "" {
+					e.exEchoMsg(m, k)
+				}
+			}
+		} else if s.msg != "" {
+			e.exEchoMsg(s.msg, s.msgKind)
+			s.msg = ""
+		}
+		return nil
+	}
+	e.substConfirmViDone(err)
+	return nil
+}
+
+// substConfirmLineErr is how ex mode reports the error a session's command
+// line ended with. After q (or an interrupt) nvi's ex_cmd discards what was
+// pending, with its message, and its ex loop then says "Interrupted"; a
+// script stops before that, so it gets only the first (D383).
+func (e *Engine) substConfirmLineErr(err error) error {
+	var q confirmQuitErr
+	if !errors.As(err, &q) {
+		return err
+	}
+	var d *discardErr
+	discarded := errors.As(err, &d)
+	switch {
+	case e.exSilent && discarded:
+		return &discardErr{errQuiet}
+	case e.exSilent:
+		return errQuiet
+	case discarded:
+		return errors.New(pendingDiscardedMsg + "\nInterrupted")
+	}
+	return errInterrupted
+}
+
+// substConfirmViDone is the end of a vi command line that a session held up
+// (the rest of runColon's work): an error the later commands ended with is
+// shown, with the output they made; after q, "Interrupted" (vi.c
+// gc_err_noflush), the discarded commands only ringing the bell, as M_BERR
+// messages do without verbose; then the report.
+func (e *Engine) substConfirmViDone(err error) {
+	s := e.scr
+	var q confirmQuitErr
+	quit := errors.As(err, &q)
+	var msgs []string
+	if err != nil && err != errSilent {
+		for _, m := range strings.Split(err.Error(), "\n") {
+			switch {
+			case m == "" || quit && m == q.Error():
+			case strings.HasSuffix(m, pendingDiscardedMsg) && !s.opts.Bool("verbose"):
+				e.fe.Bell()
+			default:
+				msgs = append(msgs, m)
+			}
+		}
+	}
+	if n := len(msgs); n > 0 {
+		e.queueMsg()
+		for _, m := range msgs[:n-1] {
+			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		}
+		s.msg, s.msgKind = msgs[n-1], MsgError
+	}
+	if s.msg != "" || len(e.msgQueue) > 0 || len(s.pendingOutput) > 0 {
+		e.exResolve(s, swEx)
+		e.colonMsg = s.msg
+	}
+	if quit {
+		e.afterColonMsg(MsgError, q.Error())
+	}
+	e.viReport()
 }
 
 // substituteLine applies re to a single line, replacing the first match or all
@@ -733,16 +1009,23 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 	s.gMarks = newGLines(matches)
 	s.gLastEdit = 0
 	e.inGlobal, e.gMsgSet = true, false
-	defer func() { s.gMarks, e.inGlobal = nil, false }()
 
 	// Run the whole global as one undo group: nvi undoes an entire :g with a
 	// single u. beginChange/endChange nest, so the per-line sub-commands collapse
 	// into this one change set.
 	e.beginChange()
-	defer e.endChange()
-	for i := range matches {
+	return e.globalRun(cmd, 0)
+}
+
+// globalRun runs the :g body on the matched lines from the i'th on. A body
+// that waits for :s///c answers stops the run; it goes on with the next
+// line when the session is over (D384), as nvi's :g, which waits inside the
+// :s, does.
+func (e *Engine) globalRun(cmd string, i int) error {
+	s := e.scr
+	for ; i < s.gMarks.Len(); i++ {
 		if e.Interrupted() {
-			return errInterrupted // keep the body commands already run (nvi)
+			return e.globalEnd(s, errInterrupted) // keep the body commands already run (nvi)
 		}
 		target := s.gMarks.Line(i)
 		if target < 1 || target > s.lineCount() {
@@ -756,10 +1039,21 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		// address uses it (":g/x/1d" deletes line 1, not line "<n>1").
 		s.cursor.Line = target
 		s.clampCursor()
-		if err := e.exExecute(cmd); err != nil {
+		err := e.exExecute(cmd)
+		if sc := s.subConfirm; sc != nil {
+			next := i + 1
+			sc.then = append(sc.then, func(err error) error {
+				if err != nil {
+					return e.globalEnd(s, withDiscard(err))
+				}
+				return e.globalRun(cmd, next)
+			})
+			return nil
+		}
+		if err != nil {
 			// The body's failure discards the rest of the :global.
 			e.gBodyFailed = true
-			return withDiscard(err)
+			return e.globalEnd(s, withDiscard(err))
 		}
 	}
 	// nvi's final cursor is the line of the last insert/delete a body command
@@ -772,7 +1066,15 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		s.cursor.Line = ln
 		s.clampCursor()
 	}
-	return nil
+	return e.globalEnd(s, nil)
+}
+
+// globalEnd ends the :g that runs on s: its undo group closes and its
+// marks go.
+func (e *Engine) globalEnd(s *screen, err error) error {
+	e.endChange()
+	s.gMarks, e.inGlobal = nil, false
+	return err
 }
 
 // splitSubst parses pattern/replacement/flags from a substitute argument whose

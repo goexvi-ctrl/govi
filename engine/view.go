@@ -43,6 +43,10 @@ func (v view) Message() (string, MessageKind) {
 	if v.s.mode == ModeExColon || v.s.mode == ModeExText {
 		return v.colonDisplayMessage(), MsgNone
 	}
+	if sc := v.s.subConfirm; sc != nil && !sc.line {
+		// The :s///c question, written on the bottom row (nvi vs_update).
+		return fitStatus(confirmPrompt, v.s.statusCols()), MsgNone
+	}
 	if v.s.msg != "" {
 		return fitStatus(v.s.msg, v.s.statusCols()), v.s.msgKind
 	}

@@ -295,7 +295,10 @@ func (s *screen) resetColonEdit() {
 // status line.
 func (v view) colonDisplayMessage() string {
 	line := v.s.colon
-	if v.s.exInput == nil {
+	if sc := v.s.subConfirm; sc != nil && sc.line {
+		// An ex-mode :s///c answer, typed after the ^ line's "[ynq]".
+		line = append([]rune(sc.prompt), line...)
+	} else if v.s.exInput == nil {
 		prefix := v.s.cmdPrefix
 		if prefix == 0 {
 			prefix = ':'

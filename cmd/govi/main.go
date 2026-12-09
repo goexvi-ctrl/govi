@@ -579,6 +579,17 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 			break
 		}
 		text = strings.TrimSuffix(text, "\n")
+		if eng.ExConfirming() {
+			// The answer to a :s///c question. nvi reads it with ex_txt,
+			// as it reads a/i/c text; it is not a command line, so an
+			// error it leads to is reported at the command's line (D383).
+			cmd, _, _ := scriptLine(text, true)
+			if !runScriptLine(eng, cmd, lineno, stdout, stderr) {
+				return 1
+			}
+			confirmPrompt(eng, stdout)
+			continue
+		}
 		for {
 			lineno++
 			cmd, rest, scroll := scriptLine(text, eng.ExCollecting())
@@ -590,6 +601,7 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 			if !runScriptLine(eng, cmd, lineno, stdout, stderr) {
 				return 1
 			}
+			confirmPrompt(eng, stdout)
 			if !scroll {
 				break
 			}
@@ -597,6 +609,20 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 			// command, with the next line number (D325).
 			text = rest
 		}
+	}
+	if eng.ExConfirming() {
+		// The script ended at a :s///c question: nvi's ex_txt fails at
+		// the end of file, so the :s does, and the script with it (D383).
+		out, err := eng.ExConfirmEOF()
+		for _, o := range out {
+			fmt.Fprintln(stdout, o)
+		}
+		if err != nil {
+			for _, m := range scriptErrors(err, lineno) {
+				fmt.Fprintln(stdout, m)
+			}
+		}
+		return 1
 	}
 	return 0
 }
@@ -613,6 +639,16 @@ func readErrText(err error) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// confirmPrompt writes the prompt of a :s///c question the script line just
+// run asks, if it asks one: the ^ line under the match ending in "[ynq]",
+// with no newline, as nvi's ex_scprint writes it. The answer, read from the
+// script, is not echoed, so what is printed next follows on the same line.
+func confirmPrompt(eng *engine.Engine, stdout io.Writer) {
+	if eng.ExConfirming() {
+		fmt.Fprint(stdout, eng.ExPrompt())
+	}
 }
 
 // scriptLine applies nvi's ex_txt (ex/ex_txt.c) to a line of the script. A

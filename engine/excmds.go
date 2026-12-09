@@ -994,15 +994,33 @@ func (e *Engine) exAt(c *exCmd) error {
 	if c.addrCount > 0 {
 		l1, l2 = c.addr1, c.addr2
 	}
-	for lno := l1; lno <= l2 && !e.quit; lno++ {
-		if c.addrCount > 0 {
+	return e.atRun(c.addrCount > 0, txt.Lines, l1, l2, 0)
+}
+
+// atRun runs the buffer's lines as :@ does, from line j of the buffer for
+// line lno of the range on. A line that waits for :s///c answers stops the
+// run, which goes on when the session is over.
+func (e *Engine) atRun(addressed bool, lines [][]rune, lno, l2 int64, j int) error {
+	for ; lno <= l2 && !e.quit; lno, j = lno+1, 0 {
+		if addressed && j == 0 {
 			if lno > e.scr.store.Lines() {
 				break
 			}
 			e.scr.cursor.Line = lno
 		}
-		for _, ln := range txt.Lines {
-			if err := e.exExecute(string(ln)); err != nil {
+		for ; j < len(lines); j++ {
+			err := e.exExecute(string(lines[j]))
+			if sc := e.scr.subConfirm; sc != nil {
+				nl, nj := lno, j+1
+				sc.then = append(sc.then, func(err error) error {
+					if err != nil {
+						return withDiscard(err)
+					}
+					return e.atRun(addressed, lines, nl, l2, nj)
+				})
+				return nil
+			}
+			if err != nil {
 				// nvi runs the buffer from the command queue (ex_at), so
 				// a failure discards it (ex_cmd: at_found).
 				return withDiscard(err)

@@ -295,6 +295,11 @@ func (e *Engine) TakeMessage() (string, MessageKind) {
 // ":" normally, or while an a/i/c command is collecting input text the
 // autoindent of the next line ("" without autoindent).
 func (e *Engine) ExPrompt() string {
+	if sc := e.scr.subConfirm; sc != nil && sc.line {
+		// A :s///c question: the ^ line under the match, ending in
+		// "[ynq]", with no newline (nvi ex_scprint).
+		return sc.prompt
+	}
 	if e.scr.exInput != nil {
 		// The autoindent the next line starts with (nvi txt_prompt prints
 		// it); the host prints it and the engine puts it back in front of
@@ -321,6 +326,36 @@ func (e *Engine) ExInputEOF() bool {
 // ExCollecting reports whether an a/i/c command is collecting input text,
 // so that the next line read is text, not a command.
 func (e *Engine) ExCollecting() bool { return e.scr.exInput != nil }
+
+// ExConfirming reports whether a :s///c command waits for an answer, so
+// that the next line read is the answer (its first character: y, n or q),
+// not a command. The host prints ExPrompt, with no newline, before reading
+// it (D383).
+func (e *Engine) ExConfirming() bool {
+	sc := e.scr.subConfirm
+	return sc != nil && sc.line
+}
+
+// ExConfirmCtrlD handles an end of file (the tty's ^D) read by a line host
+// at the start of a :s///c answer: nvi reads the answer with ex_txt, which
+// discards a ^D there (no autoindent to take back), so the answer is read
+// on. It reports false when no answer is wanted.
+func (e *Engine) ExConfirmCtrlD() bool { return e.ExConfirming() }
+
+// ExConfirmEOF ends a :s///c session whose answers ran out, at the end of a
+// script or a closed input: nvi's ex_txt fails, so the :s fails, with no
+// message of its own (D383). The commands it held up are discarded. It
+// returns what the host prints and the error the command line ended with.
+func (e *Engine) ExConfirmEOF() ([]string, error) {
+	if !e.ExConfirming() {
+		return nil, nil
+	}
+	e.exOut, e.exOutInv = nil, nil
+	e.exLineMode = true
+	defer func() { e.exLineMode = false }()
+	err := e.endSubstConfirm(errQuiet)
+	return e.exOut, err
+}
 
 // ExFeedLine processes one line entered at the ex prompt by a line-oriented host
 // (which has already echoed it) and returns the output lines to print. Entering
@@ -360,6 +395,11 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		e.exInputLine(st, string(e.scr.colon)+line)
 		return e.exOut, nil
 	}
+	if e.ExConfirming() {
+		// The answer to a :s///c question (ExPrompt). The command line it
+		// held up may go on, and end with an error, here.
+		return e.exFeedDone(e.substConfirmLine(line), silent)
+	}
 
 	if IsBackslashLine(line) {
 		e.quitFromBackslash()
@@ -383,7 +423,13 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, text, !ok)
 		return e.exOut, nil
 	}
-	if err := e.exExecute(line); err != nil {
+	return e.exFeedDone(e.exExecute(line), silent)
+}
+
+// exFeedDone ends exFeed's run of a command line that ended with err: a
+// script gets the error back, a terminal its messages printed.
+func (e *Engine) exFeedDone(err error, silent bool) ([]string, error) {
+	if err != nil {
 		if silent {
 			return e.exOut, err
 		}
@@ -420,6 +466,20 @@ func (e *Engine) BatchVisual() (before int, ok bool) {
 // prompt nothing is done (nvi ex.c starts a new line and prompts again).
 // No bell is rung, as in nvi's ex.
 func (e *Engine) ExInterrupt() string {
+	if e.ExConfirming() {
+		// At a :s///c question an interrupt is q (nvi ex_subst.c): the
+		// command line stops, "Interrupted".
+		e.exOut, e.exOutInv = nil, nil
+		e.exLineMode = true
+		err := e.endSubstConfirm(confirmQuitErr{})
+		e.exLineMode = false
+		lines := e.exOut
+		e.exOut, e.exOutInv = nil, nil
+		if err != nil {
+			lines = append(lines, strings.Split(err.Error(), "\n")...)
+		}
+		return strings.Join(lines, "\n")
+	}
 	if e.scr.exInput == nil {
 		return ""
 	}
@@ -1192,6 +1252,37 @@ func (p *exPrinter) chars(runes []rune, list bool) {
 				p.col = 0
 			}
 			p.b.WriteRune(c)
+			p.col += cw
+		}
+	}
+}
+
+// repeat is nvi's ex_prchars with a repeat character (ex_scprint's marker
+// line): each character takes the columns its name would, all written as
+// rc, a <tab> (unless list) as far as the next tab stop; the text goes to a
+// new line at the screen width. rc 0 writes the characters (chars).
+func (p *exPrinter) repeat(runes []rune, rc rune) {
+	if rc == 0 {
+		p.chars(runes, p.list)
+		return
+	}
+	for _, r := range runes {
+		if r == '\t' && !p.list {
+			for n := p.ts - p.col%p.ts; p.col < p.cols && n > 0; n-- {
+				p.b.WriteRune(rc)
+				p.col++
+			}
+			continue
+		}
+		for _, c := range exCharName(r) {
+			cw := runeWidth(c, 0, 8, false)
+			if p.col > 0 && p.col+cw > p.cols {
+				p.b.WriteByte('\n')
+				p.col = 0
+			}
+			for range cw {
+				p.b.WriteRune(rc)
+			}
 			p.col += cw
 		}
 	}

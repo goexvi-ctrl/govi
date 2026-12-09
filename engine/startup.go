@@ -169,30 +169,59 @@ func (e *Engine) exSource(c *exCmd) error {
 	}
 
 	e.sourcing++
-	oldName, oldLine := e.ifName, e.ifLine
-	defer func() { e.sourcing--; e.ifName, e.ifLine = oldName, oldLine }()
-	for i, raw := range strings.Split(string(data), "\n") {
-		line := rcLine(raw)
+	return e.sourceRun(name, strings.Split(string(data), "\n"), 0, e.ifName, e.ifLine)
+}
+
+// sourceRun runs the lines of a sourced file from the i'th on. A line that
+// waits for :s///c answers stops the run, which goes on when the session is
+// over: nvi reads the answers inside the command. oldName and oldLine are
+// the place to go back to when the file is done.
+func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, oldLine int) error {
+	done := func(err error) error {
+		e.sourcing--
+		e.ifName, e.ifLine = oldName, oldLine
+		return err
+	}
+	fail := func(lno int, err error) error {
+		var se *SourceError
+		var q confirmQuitErr
+		switch {
+		case errors.As(err, &q):
+			return withDiscard(err) // q at a question: as an interrupt
+		case errors.As(err, &se) || errors.Is(err, errInterrupted) || err == errSilent:
+			return err // already located in a nested file, ^C, or no message
+		}
+		// The rest of the file, and whatever sourced it, is discarded.
+		return &SourceError{File: name, Line: lno, Err: withDiscard(err)}
+	}
+	for ; i < len(lines); i++ {
+		line := rcLine(lines[i])
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
 		e.ifName, e.ifLine = name, i+1
-		if err := e.exExecute(line); err != nil {
-			var se *SourceError
-			if errors.As(err, &se) || errors.Is(err, errInterrupted) || err == errSilent {
-				return err // already located in a nested file, ^C, or no message
-			}
-			// The rest of the file, and whatever sourced it, is discarded.
-			return &SourceError{File: name, Line: i + 1, Err: withDiscard(err)}
-		}
-		if e.Interrupted() {
-			return errInterrupted // ex.c:1384 an interrupt acts as an error
-		}
-		if e.quit {
+		err := e.exExecute(line)
+		if sc := e.scr.subConfirm; sc != nil {
+			lno := i + 1
+			sc.then = append(sc.then, func(err error) error {
+				if err != nil {
+					return done(fail(lno, err))
+				}
+				return e.sourceRun(name, lines, lno, oldName, oldLine)
+			})
 			return nil
 		}
+		if err != nil {
+			return done(fail(i+1, err))
+		}
+		if e.Interrupted() {
+			return done(errInterrupted) // ex.c:1384 an interrupt acts as an error
+		}
+		if e.quit {
+			return done(nil)
+		}
 	}
-	return nil
+	return done(nil)
 }
 
 // fileSysErr is nvi's M_SYSERR report about a file (common/msg.c msgq_str

@@ -237,10 +237,12 @@ func TestSubstConfirm(t *testing.T) {
 	}
 	check := func(step string, line int64, col int, prompt bool) {
 		t.Helper()
-		if prompt && e.scr.msg != "Confirm change? [n]" {
-			t.Fatalf("%s: msg = %q, want confirm prompt", step, e.scr.msg)
+		// The prompt is shown on the status row, not set as a message.
+		shown, _ := view{e.scr}.Message()
+		if prompt && shown != "Confirm change? [n]" {
+			t.Fatalf("%s: status row = %q, want confirm prompt", step, shown)
 		}
-		if !prompt && e.scr.msg == "Confirm change? [n]" {
+		if !prompt && shown == "Confirm change? [n]" {
 			t.Fatalf("%s: confirm prompt still up", step)
 		}
 		if e.scr.cursor.Line != line || e.scr.cursor.Col != col {
