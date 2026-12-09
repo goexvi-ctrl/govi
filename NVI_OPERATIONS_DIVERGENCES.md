@@ -581,7 +581,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
 - [FIXED] level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
 - [FIXED] level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
-- level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
+- [FIXED] level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
 - level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
 - level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
 - [FIXED] level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
@@ -7197,7 +7197,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D436"></a>
 
-### D436 -- The line cache is bounded by runes, not by entry count
+### D436 -- The line cache is bounded by runes, not by entry count [FIXED]
 - Kind: performance (memory)
 - Operation(s): any whole-file pass (`:%s`, `:g`, `:w`, recovery write) on a large file
 - Fixture: a file of 5M empty lines (4 MB)
@@ -7206,6 +7206,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: origCache holds one entry per line with runes=0: 373 MB live heap (449 MB for 5M one-rune lines) (engine/buffer/original_cache.go).
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Fix idea: charge each entry a fixed cost, or cap the entry count.
+- Fixed (2026-12-09, user: lean on Grok): the decoded-line cache also caps its entry count at 1,048,576 (the rune budget divided by a 16-rune line), so a whole-file pass no longer keeps one entry per blank line. 5M empty lines: 373 MB live heap before, 84 MB after; 5M one-character lines: 449 MB before, 100 MB after (those passes are somewhat slower: lines past the cap are re-read). A 100 MB source file is unchanged (103 MB, :%s and :w no slower), because its lines fill the rune budget first. Tests: engine/buffer/original_cache_test.go TestOrigCacheEntryLimitBoundsShortLines, TestOrigCacheEntryLimitLeavesRuneWindow, TestOrigCacheShortLinesRereadAfterEviction.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-35); verified 2026-12-08
 
 <a id="D437"></a>
