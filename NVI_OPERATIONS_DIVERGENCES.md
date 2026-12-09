@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 457 (D001-D457). D258-D457 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 460 (D001-D460). D258-D460 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -590,10 +590,10 @@ numbered list when the list is next renumbered.
 - level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
 - level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
 - level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
-- level 3: [D445](#D445) -- ^C during a filter kills only the shell; `sleep` and other children keep running
-- level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
+- [FIXED] level 3: [D445](#D445) -- ^C during a filter kills only the shell; `sleep` and other children keep running
+- [FIXED] level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
 - level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
-- level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
+- [FIXED] level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
 - level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi
 - level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
 - level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
@@ -603,6 +603,9 @@ numbered list when the list is next renumbered.
 - level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
 - level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
 - [FIXED] level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
+- level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
+- level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
+- level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -636,7 +639,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D457, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D460, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7302,7 +7305,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D445"></a>
 
-### D445 -- ^C during a filter kills only the shell; its children keep running
+### D445 -- ^C during a filter kills only the shell; its children keep running [FIXED]
 - Kind: behavioral
 - Operation(s): interrupting `:!`-family filters
 - Fixture: `f.txt`
@@ -7311,11 +7314,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `sleep 48` keeps running; the waiting goroutine and pipes live until it exits (engine/interrupt.go Process.Kill, no process group).
 - Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
 - Notes: The bangcapture PTY path does not leak (the shell is a session leader). Fix idea: Setpgid and kill -pid.
+- Fixed (2026-12-09, user: fix one at a time): ^C stops the whole command, as nvi's terminal does. With a terminal the command stays in the editor's process group (so it can still read /dev/tty), and the shell and each process descended from it get SIGINT; with none (GoVi.app) it gets its own process group, which gets the SIGINT. What has not ended 1 s later is killed; a & job holding none of the command's pipes is kept, as in nvi. Unlike nvi's proc_wait, govi does not block on a command that ignores SIGINT or a & job holding the pipe (killed after 1 s). Terminal :! and :sh unchanged (the typed ^C reaches them); cscope unchanged (it ignores SIGINT in both editors). Tests: engine/procgroup_test.go TestInterruptFilterStopsChildren, TestInterruptFilterKillsIgnorer, TestInterruptFilterKeepsBackgroundJob, TestInterruptWriteFilterAndCaptureStopChildren, TestFilterProcessGroup, TestDescendants.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-18); verified 2026-12-08
 
 <a id="D446"></a>
 
-### D446 -- ^C cannot stop a backtick file-name expansion
+### D446 -- ^C cannot stop a backtick file-name expansion [FIXED]
 - Kind: behavioral
 - Operation(s): `:e` with a backtick or shell-glob argument
 - Fixture: any file
@@ -7324,6 +7328,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: waits the full 38 seconds (engine/shell.go shellExpand uses c.Output()).
 - Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
 - Notes: Names from % and # reach the shell unquoted in both editors (nvi ex/ex_argv.c).
+- Fixed (2026-12-09, user: fix one at a time): shell file-name expansion is interruptible (awaitCmd); ^C shows "Interrupted" at once and leaves no process. Left: ex-mode messages ([D458](#D458)). Tests: engine/procgroup_test.go TestInterruptShellExpansion, TestShellExpansionOutput.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-25); verified 2026-12-08
 
 <a id="D447"></a>
@@ -7340,7 +7345,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D448"></a>
 
-### D448 -- Linux: a successful captured `:!` may report an I/O error
+### D448 -- Linux: a successful captured `:!` may report an I/O error [FIXED]
 - Kind: behavioral (unverified)
 - Operation(s): `:!cmd` through the PTY capture (`bangcapture`, or a `:!` not typed on the colon line)
 - Fixture: none
@@ -7349,6 +7354,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: bangpty_unix.go keeps the copy error when the command succeeded, and a Linux pty master returns EIO after the child exits. Not run: no Linux host here.
 - Reproduced: verification agent vproc (code reading), 2026-12-08, at 04a0b6e
 - Notes: Plausible only. Fix idea: treat EIO from the copy as end of output.
+- Fixed (2026-12-09, untested on Linux): EIO from the pty master is taken as end of output (copyPTY). Test: engine/procgroup_test.go TestCopyPTYEIO (simulated).
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-18); verified 2026-12-08
 
 <a id="D449"></a>
@@ -7362,6 +7368,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: keeps the 30 lines.
 - Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
 - Notes: govi's result is arguably better; proposed keep govi (user to decide).
+- Unchanged by the D445 fix (2026-12-09); `!!` keeps its line too, where nvi deletes it (showing a `+=+=+` page).
 - Found by: verification agent, found while verifying G-18
 
 <a id="D450"></a>
@@ -7468,6 +7475,44 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: left over from the [D453](#D453) rewrite. Ideas: raise the cap, compile counted repeats of nullable bodies more compactly, or count iterations in the NFA.
 - Fixed (2026-12-09, user: general fix, Gemini 4 Neon): no back-reference-free pattern falls back to the backtracker. The flat NFA shares non-empty repeat bodies between the zero and positive tracks, threads jumps and folds dead splits, and allows 8192 instructions, so `\(a*b*\)\{0,255\}` (2,041 instructions) and `\(x\{0,3\}y\{0,3\}\)\{1,200\}` (3,000) run on the bitset NFA: 0.12 ms and 0.14 ms on the examples (nvi 18 ms and 44 ms). Larger nested repeats compile in O(pattern) to a counter-based NFA (countnfa.go), linear in the line length for a fixed pattern (the constant grows with the nested counters: `(a{0,255}){0,255}` on 100 a's takes 126 ms; nvi's Spencer engine takes 452 ms, and segfaults on 4-deep `{0,255}`), ^C polled throughout; a minimum-length prefilter rejects short lines. Same results as the frozen reference in the differential tests (re-run by the main session with seven more seeds) and 563K counted-repeat checks. Tests: engine/regex TestCountNFADifferential, TestLargeCountedRepeatsDifferential, TestD457LargeAndNestedCountedRepeats; benchmarks BenchmarkD457*, BenchmarkOrdinaryWorkload, BenchmarkCompileLargePatterns.
 - Found by: D453 review agent
+
+<a id="D458"></a>
+
+### D458 -- An interrupted shell command in ex mode or a startup command shows only "Interrupted"
+- Kind: cosmetic
+- Operation(s): ^C during a filter or a backtick expansion in ex mode, or from `-c`
+- Fixture: `f.txt`
+- Keys: `vi -e f.txt`, `%!sleep 9; echo done`, ^C; also ``e `sleep 9; echo zz` ``, ^C; also `vi -c '%!sleep 9; echo done' f.txt`, ^C
+- nvi: proc_wait's messages (only vi mode drops them, vi/vs_msg.c): "sleep 9; echo done: received signal: Interrupt", "!", "Interrupted"; for the expansion "I/O error: zsh", "zsh: received signal: Interrupt", "Shell expansion failed", "Interrupted"; for `-c` "-c option, 1: sleep 9; echo done: received signal: Interrupt", then "!".
+- govi: "Interrupted" only (`-c option, 1: Interrupted`).
+- Reproduced: fixd445 agent (goterm), 2026-12-09
+- Found by: fixd445 agent
+
+<a id="D459"></a>
+
+### D459 -- A filter that reads /dev/tty does not get the keys typed
+- Kind: behavioral
+- Operation(s): a filter that reads the terminal
+- Fixture: any file
+- Keys: `:1!sh -c 'read x </dev/tty; echo got $x'`, then type `hi` ^J
+- nvi: line 1 becomes "got hi".
+- govi: govi's own input reader takes the keys, and the filter waits until ^C.
+- Reproduced: fixd445 agent (goterm), 2026-12-09; same at HEAD before the fix
+- Notes: matters for `:w !sudo tee %`.
+- Found by: fixd445 agent
+
+<a id="D460"></a>
+
+### D460 -- Regex: `\>$` matches at the end of a line in govi only
+- Kind: behavioral (nvi bug)
+- Operation(s): a word-end assertion followed by `$`
+- Fixture: a line `abc`
+- Keys: `:%s#\>$#X#g`
+- nvi: "No match found". Spencer's engine steps assertions one at a time (BOW/EOW before the end-of-line state), so `\>$`, `\<^`, `\<\<` fail where the position satisfies both.
+- govi: `abcX` (the assertions are closed to a fixed point).
+- Reproduced: fixd445 agent (conformance fuzzer TestRegexBREFuzz, GOVI_REGEX_FUZZ_SEED=1796843517260694000), re-run by the main session, 2026-12-09; the D453 agent counted 106 such cases against Spencer
+- Notes: proposed keep govi (nvi bug). TestRegexBREFuzz uses a time-based seed, so it fails now and then on this category until the fuzzer skips it or the keep is decided.
+- Found by: fixd445 agent
 
 ## Excluded / not counted
 
