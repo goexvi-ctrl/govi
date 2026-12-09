@@ -209,7 +209,7 @@ parity row can be checked against the source description quickly.
 | `put` | yes | ✅ | ✅ | |
 | `quit` | yes | ✅ | ✅ | |
 | `read` | yes | ✅ | ✅ | |
-| `recover` | yes | ✅ | ✅ | |
+| `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept) |
 | `resize` | yes | ✅ | ✅ | grow/shrink current split |
 | `rewind` | yes | ✅ | ✅ | |
 | `s` (substitute) | yes | ✅ | ✅ | |

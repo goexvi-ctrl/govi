@@ -590,7 +590,7 @@ named by the **`recdir`** option (default **`/var/tmp/vi.recover`**).
 | List recoverable sessions | **`govi -r`** |
 | Recover a file | **`govi -r filename`** |
 | Force recovery sync | **`:preserve`** |
-| Recover from inside the editor | **`:recover [file]`** |
+| Recover from inside the editor | **`:recover [file]`** (*file* may also be the path of a recovery file, a govi extension) |
 
 Recovery files use govi's own format (not binary nvi recovery). The GUI flushes
 recovery data automatically after a short idle period.
