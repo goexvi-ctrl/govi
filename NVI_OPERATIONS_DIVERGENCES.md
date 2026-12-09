@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 350 (D001-D350). D258-D350 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 357 (D001-D357). D258-D357 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -482,18 +482,25 @@ numbered list when the list is next renumbered.
 - level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk) -- decided: keep govi
 - level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1 -- decided: follow nvi -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi -- decided: keep govi
-- level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name -- decided: follow nvi
-- level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug) -- decided: fix
+- level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name -- decided: follow nvi -- [FIXED] 2026-12-08
+- level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug) -- decided: fix -- [FIXED] 2026-12-08
 - level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times -- decided: follow nvi
-- level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi -- decided: fix
-- level 5: [D343](#D343) -- no bell for other keys at the startup prompt -- decided: follow nvi
-- level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row -- decided: follow nvi
+- level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi -- decided: fix -- [FIXED] 2026-12-08
+- level 5: [D343](#D343) -- no bell for other keys at the startup prompt -- decided: follow nvi -- [FIXED] 2026-12-08
+- level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D345](#D345) -- a script that ends without `q` exits 1 in nvi (looks like an nvi bug)
 - level 5: [D346](#D346) -- a/i/c input lines are counted as script lines in govi's error prefix
 - level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
 - level 5: [D348](#D348) -- `noopen` does not block `:visual`
 - level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
 - level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
+- level 5: [D351](#D351) -- `vi -r` success message differs; no "older versions" notice
+- level 5: [D352](#D352) -- govi-only "recovery file exists" warning when opening a file
+- level 5: [D353](#D353) -- `:recover` accepts a recovery file's path (govi extension)
+- level 5: [D354](#D354) -- `-r` listing order
+- level 5: [D355](#D355) -- Q after the startup prompt writes over the prompt row
+- level 4: [D356](#D356) -- `lines`/`columns` during startup are 24x80, not the terminal's
+- level 5: [D357](#D357) -- `-c 'e file'` shows the file status at a Press Enter prompt
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -527,7 +534,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D350, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D357, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5669,7 +5676,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D339"></a>
 
-### D339 -- `:recover` matches the recovery file by path, not by the recorded name
+### D339 -- `:recover` matches the recovery file by path, not by the recorded name [FIXED]
 - Kind: behavioral
 - Operation(s): `:recover name`
 - Fixture: r.txt preserved with `:pre`
@@ -5678,11 +5685,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: recovers it, because it compares absolute paths. The recovered buffer is named by its absolute path, so `^G` and `:w` show `/.../r.txt`, and in a narrow window the status overflows into "Press any key".
 - Reproduced: D315 fix agent, 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): `:recover name` and `-r name` find a recovery file by the name the file was edited by, compared as a string (nvi rcv_read strcmp), so `./r.txt` or an absolute path does not find a file edited as `r.txt`. The recovery file records that name, `-r` lists it, and the recovered buffer takes it. Found, not changed: [D351](#D351)-[D354](#D354). Tests: engine/recovery_test.go TestRecoverMatchesRecordedName; cmd/govi/main_test.go TestRun_recoverRecordedName.
 - Found by: D315 fix agent
 
 <a id="D340"></a>
 
-### D340 -- `:recover` after `:cd` looks in the launch directory
+### D340 -- `:recover` after `:cd` looks in the launch directory [FIXED]
 - Kind: behavioral (govi bug)
 - Operation(s): `:cd`, then `:recover name`
 - Fixture: sub/f.txt preserved
@@ -5692,6 +5700,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D315 fix agent, 2026-12-08
 - Notes: a govi bug whatever the D339 decision; resolving the name with the engine's resolvePath would fix it.
 - **Decided (user, 2026-12-08):** fix (govi bug).
+- Fixed (2026-12-08, user: fix): with [D339](#D339) the directory no longer matters: a file edited as `f.txt` in sub is found by `:cd sub`, `:recover f.txt` (as in nvi) and written back to `sub/f.txt`. A relative `recdir` and a recovery file named directly are taken from the editor's directory, not the process's. Tests: TestRecoverMatchesRecordedName, TestRecoverRelativeToEditorCwd.
 - Found by: D315 fix agent
 
 <a id="D341"></a>
@@ -5710,7 +5719,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D342"></a>
 
-### D342 -- ^C at the startup "Press Enter to continue" kills govi
+### D342 -- ^C at the startup "Press Enter to continue" kills govi [FIXED]
 - Kind: behavioral
 - Operation(s): the startup prompt after a `-c`, EXINIT or exrc error
 - Fixture: any file
@@ -5719,11 +5728,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the process is killed by SIGINT (no handler is installed yet); the screen stays at "Press Enter to continue: ^C".
 - Reproduced: D323 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** fix (govi bug).
+- Fixed (2026-12-08, user: fix): ^C at the startup prompt ends the wait (nvi common/main.c, E_INTERRUPT) and vi starts with no file status line. The first command runs with the interrupt set (a search or `:s` stops at once), then shows "Interrupted" after its own message; Q prints it before ex's first prompt. A fatal signal at the prompt ends the editor. Left: a `:`/`/` line as the first command shows "Interrupted" alone where nvi shows a two-line page (as [D291](#D291) chose); `:1,2p` still prints; `:g` rings no bell; after ^G nvi blanks the status text. Found, not changed: [D355](#D355). Tests: engine/startintr_test.go TestStartupInterrupted; frontend/tcell TestStartupWait; cmd/govi/pty_test.go TestPtyStartupPrompt.
 - Found by: D323 fix agent
 
 <a id="D343"></a>
 
-### D343 -- No bell for other keys at the startup prompt
+### D343 -- No bell for other keys at the startup prompt [FIXED]
 - Kind: cosmetic
 - Operation(s): the startup prompt
 - Fixture: any file
@@ -5732,11 +5742,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no bell.
 - Reproduced: D323 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): each character but a newline at the startup prompt rings the bell (`\a`), as nvi's wait loop does; a UTF-8 character rings once, ^C none. Checked: `abc<CR>` 3, `<Esc><CR>` 1, `a<Tab>b^V^A<CR>` 4, `<CR>` and `^J` 0. Tests: TestStartupWait, TestPtyStartupPrompt.
 - Found by: D323 fix agent
 
 <a id="D344"></a>
 
-### D344 -- The `-c wq` exit message is not shortened to fit
+### D344 -- The `-c wq` exit message is not shortened to fit [FIXED]
 - Kind: cosmetic
 - Operation(s): `-c wq` on a long path
 - Fixture: a file with a long absolute path
@@ -5745,6 +5756,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints the full path, which wraps onto two rows.
 - Reproduced: D323 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): a write message made before the screen exists (`-c wq`, `-c x`, `-c 'w file'`) is cut to the terminal width found at startup, as nvi's file_write does with sp->cols (set before the startup files, so `:set columns` there does not change it). Checked at 60 and 40 columns, `-e`, a new file, and a path with no `/` that fits. Found, not changed: [D356](#D356), [D357](#D357). Tests: cmd/govi/main_test.go TestRun_cWqMessageShortened; engine/startintr_test.go TestWriteMsgStartupCols.
 - Found by: D323 fix agent
 
 <a id="D345"></a>
@@ -5820,6 +5832,94 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `e #` fails ("No filename to substitute for #") after re-editing the same name, and edits the temp file (vi.NNN) in the no-file case.
 - Reproduced: D335 fix agent (batch), 2026-12-08
 - Found by: D335 fix agent
+
+<a id="D351"></a>
+
+### D351 -- The `vi -r` success message
+- Kind: cosmetic
+- Operation(s): `vi -r name`, `:recover name`
+- Fixture: r.txt preserved twice, other.txt once
+- Keys: `vi -r r.txt`
+- nvi: "There are older versions of this file for you to recover." and "There are other files for you to recover; r.txt: modified: line 1" (rcv_read messages 069/070, then the file status).
+- govi: 'Recovered "r.txt" (3 lines); write to save'.
+- Reproduced: D339 fix agent and r2timing research, 2026-12-08
+- Found by: D339-D344 fix agent
+
+<a id="D352"></a>
+
+### D352 -- A govi-only warning when a file has a recovery file
+- Kind: cosmetic
+- Operation(s): opening a file with a recovery file
+- Fixture: r.txt preserved
+- Keys: `vi r.txt`
+- nvi: "r.txt: unmodified: line 1".
+- govi: "r.txt: recovery file exists; use :recover % to restore it".
+- Reproduced: D339 fix agent, 2026-12-08
+- Notes: a govi-only warning; decide whether to keep it.
+- Found by: D339-D344 fix agent
+
+<a id="D353"></a>
+
+### D353 -- `:recover` accepts the path of a recovery file
+- Kind: behavioral
+- Operation(s): `:recover /recdir/recover.r.txt.123`
+- Fixture: a preserved file
+- Keys: `:recover <path of the recovery file>`
+- nvi: "No files named ..., readable by you, to recover".
+- govi: recovers it (an undocumented govi extension).
+- Reproduced: D339 fix agent, 2026-12-08
+- Notes: decide whether to keep the extension.
+- Found by: D339-D344 fix agent
+
+<a id="D354"></a>
+
+### D354 -- `-r` listing order
+- Kind: cosmetic
+- Operation(s): `vi -r` with no name
+- Fixture: several preserved files
+- Keys: `vi -r`
+- nvi: lists in directory order.
+- govi: sorts by recovery-file name.
+- Reproduced: D339 fix agent, 2026-12-08
+- Notes: minor; nvi's order is not defined.
+- Found by: D339-D344 fix agent
+
+<a id="D355"></a>
+
+### D355 -- Q after the startup prompt writes over the prompt row
+- Kind: cosmetic
+- Operation(s): Q right after the startup prompt
+- Fixture: any file
+- Keys: `vi -c zzz f`, then `<CR>` (or `^C`), then `Q`
+- nvi: v_exmode writes "\n" after leaving vi, so the prompt text moves up a row and ex output starts below it.
+- govi: writes over the bottom row, e.g. ":1pss Enter to continue: ^C".
+- Reproduced: D342 fix agent (goterm), 2026-12-08
+- Found by: D339-D344 fix agent
+
+<a id="D356"></a>
+
+### D356 -- `lines` and `columns` during startup
+- Kind: behavioral
+- Operation(s): `:set lines? columns?` in -c or EXINIT
+- Fixture: any file, a 60x10 terminal
+- Keys: `vi -c 'set columns? lines?' f`
+- nvi: "columns=60 lines=10" (opts_init reads the terminal size).
+- govi: "columns=80 lines=24" (the size is set only when the screen starts).
+- Reproduced: D344 fix agent (goterm), 2026-12-08
+- Notes: related to [D142](#D142).
+- Found by: D339-D344 fix agent
+
+<a id="D357"></a>
+
+### D357 -- `-c 'e file'` shows the file status at a prompt
+- Kind: cosmetic
+- Operation(s): `-c e file`
+- Fixture: a long path
+- Keys: `vi -c 'e /long/dir/g.txt' f`
+- nvi: starts vi and shows the file status on the status line, shortened.
+- govi: shows "/long/.../g.txt: 1 lines, 2 characters" at a "Press Enter to continue" prompt.
+- Reproduced: D344 fix agent (goterm), 2026-12-08
+- Found by: D339-D344 fix agent
 
 ## Excluded / not counted
 
