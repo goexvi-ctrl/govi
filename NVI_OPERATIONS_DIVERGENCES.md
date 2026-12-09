@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 344 (D001-D344). D258-D344 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 348 (D001-D348). D258-D348 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -463,15 +463,15 @@ numbered list when the list is next renumbered.
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name -- [FIXED] 2026-12-08
-- level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error -- decided: no prompt, run the script
+- level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error -- decided: no prompt, run the script -- [FIXED] 2026-12-08
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
 - level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes) -- decided: follow nvi
-- level 5: [D325](#D325) -- `^D` in a script: nvi prints a blank line first -- decided: follow nvi
-- level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn -- decided: follow nvi
+- level 5: [D325](#D325) -- `^D` in a script: nvi prints a blank line first -- decided: follow nvi -- [FIXED] 2026-12-08
+- level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn -- decided: follow nvi -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D327](#D327) -- nvi prints the last line again after `1,2p l`; keep govi -- decided: keep govi
-- level 5: [D328](#D328) -- `:unabbr` of a word that is not an abbreviation succeeds -- decided: follow nvi
+- level 5: [D328](#D328) -- `:unabbr` of a word that is not an abbreviation succeeds -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source) -- decided: follow nvi
 - level 5: [D330](#D330) -- no TERM or an unknown one: nvi refuses to run a batch script -- decided: keep govi
 - nvi-bug group (proposed): [D331](#D331) -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script; keep govi -- decided: keep govi
@@ -480,7 +480,7 @@ numbered list when the list is next renumbered.
 - level 4: [D334](#D334) -- `:h` is not taken as `:help` -- decided: follow nvi
 - level 5: [D335](#D335) -- `:f` after editing a missing file says "unmodified", not "new file" -- decided: follow nvi
 - level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk) -- decided: keep govi
-- level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1 -- decided: follow nvi
+- level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1 -- decided: follow nvi -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi -- decided: keep govi
 - level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name -- decided: follow nvi
 - level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug) -- decided: fix
@@ -488,6 +488,10 @@ numbered list when the list is next renumbered.
 - level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi -- decided: fix
 - level 5: [D343](#D343) -- no bell for other keys at the startup prompt -- decided: follow nvi
 - level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row -- decided: follow nvi
+- level 5: [D345](#D345) -- a script that ends without `q` exits 1 in nvi (looks like an nvi bug)
+- level 5: [D346](#D346) -- a/i/c input lines are counted as script lines in govi's error prefix
+- level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
+- level 5: [D348](#D348) -- `noopen` does not block `:visual`
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -521,7 +525,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D344, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D348, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1906,6 +1910,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: from vi, nothing happens. In ex mode, `^D` leaves ex mode and returns to vi.
 - Reproduced: 2/2 (vi `:^D`); 3/3 (Q mode)
 - **Decided -- deferred -- do not fix without discussion:** Ex-mode `^D` scroll was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #6.
+- Found (2026-12-08, D325 fix agent): on a tty, Q mode reads in canonical mode; a ^D at the start of the line is a 0-length read that cl_read turns into VEOF, and ex_txt applies the script rule (a leading ^D is the scroll command, a mid-line ^D is dropped). With !G_SCRIPTED, ex_cmd's E_NRSEP case calls scr_ex_adjust(EX_TERM_SCROLL), which moves up over the newline and erases the ":" prompt, so the scroll output starts on the prompt's row and nvi stays in ex mode. govi's Q mode still leaves for vi on ^D.
 - Found by: exedit "^D (ex scroll) -- no-op in govi"; normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode" (Notes); modesearch "ex mode `:e file` / `vi file` / ^D"
 
 <a id="D082"></a>
@@ -5395,7 +5400,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D320"></a>
 
-### D320 -- Batch `-e -s -c zzz`: no "Press Enter to continue" after the error
+### D320 -- Batch `-e -s -c zzz`: no "Press Enter to continue" after the error [FIXED]
 - Kind: cosmetic
 - Operation(s): batch ex with a failing `-c` command
 - Fixture: any file
@@ -5405,6 +5410,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D192 fix agent (oracle probe), 2026-12-08
 - Checked (2026-12-08): with a script on stdin, nvi's prompt reads its answer from the script: `printf '1p\n2p\n3p\n' | ex -e -s -c zzz f` prints the error, "Press Enter to continue: " and two bells, then loses `1p` and prints only b and c (exit 1). govi prints the error and runs none of the script (exit 1). Asked the user (who thinks nvi's prompt is a bug) how to proceed.
 - **Decided (user, 2026-12-08):** print the `-c` error with no prompt (nvi's prompt reads its answer from the script, a bug), then run the whole script.
+- Fixed (2026-12-08, user: no prompt, run the whole script): a `-c` command that fails in its parsing (unknown command, bad address, a `:g` body) is reported with no "Press Enter to continue", then the whole script runs and the exit status is the script's. One whose own function fails (no match, a bad `:set`, an empty tag stack) ends the session before the script is read, as nvi's SC_EXIT_FORCE does (ex.c, main.c); nvi exits 0 there, govi keeps exit 1 ([D172](#D172), user 2026-12-07). EXINIT and .exrc are not read in batch mode, in either editor. Tests: cmd/govi TestRun_batchStartupCmdFails; engine/batchmode_test.go TestStartupCmdEndsBatch; internal/conformance TestBatchScripts (c-*; keptExit1).
 - Found by: D192 fix agent
 
 <a id="D321"></a>
@@ -5464,7 +5470,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D325"></a>
 
-### D325 -- `^D` in a script prints no blank line
+### D325 -- `^D` in a script prints no blank line [FIXED]
 - Kind: cosmetic
 - Operation(s): `^D` (scroll) in an ex script
 - Fixture: any file longer than the screen
@@ -5474,11 +5480,12 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: related to [D081](#D081).
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): in a script, a ^D with only blanks before it ends the line (ex_txt.c:247): a newline is written, ^D scrolls, and the rest of the line is read as the next command, so later script line numbers shift by one. Any other ^D is dropped, including in a/i/c text. Q mode is unchanged ([D081](#D081): nvi's tty ^D follows the same rule, then erases the ":" prompt and stays in ex). Found, not changed: [D345](#D345), [D346](#D346), [D347](#D347). Tests: cmd/govi TestRun_batchCtrlD; internal/conformance TestBatchScripts (ctrl-d-*).
 - Found by: D305 fix agent
 
 <a id="D326"></a>
 
-### D326 -- Batch mode does not clear autoprint, prompt, verbose and warn
+### D326 -- Batch mode does not clear autoprint, prompt, verbose and warn [FIXED]
 - Kind: behavioral
 - Operation(s): `-s` batch mode
 - Fixture: any file
@@ -5487,6 +5494,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: leaves them on; `:set` lists only term.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): batch mode turns off autoprint, prompt, verbose and warn (nvi main.c:260), so `:set` lists them and `:set all` shows them off; a script that sets autoprint gets it. Everything else nvi's batch mode changes (SC_EX_SILENT, G_SCRIPTED) already matched. Tests: engine/batchmode_test.go TestSetBatchMode; cmd/govi TestRun_batchOptions; internal/conformance TestBatchScripts (set-*).
 - Found by: D305 fix agent
 
 <a id="D327"></a>
@@ -5505,7 +5513,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D328"></a>
 
-### D328 -- `:unabbr` of a word that is not an abbreviation succeeds
+### D328 -- `:unabbr` of a word that is not an abbreviation succeeds [FIXED]
 - Kind: behavioral
 - Operation(s): `:unabbreviate`
 - Fixture: any file
@@ -5514,6 +5522,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: succeeds silently.
 - Reproduced: D321 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): `:unabbr` of a word that is not an abbreviation fails with "\"x\" is not an abbreviation", an M_ERR message (ex_abbrev.c): in inverse video in vi and Q, and shown by a script, which stops. No word, or more than one, is "Usage: una[bbrev] word". Tests: engine/batchmode_test.go TestUnabbreviateNotAbbreviation; internal/conformance TestBatchScripts (unabbr-*).
 - Found by: D321 fix agent
 
 <a id="D329"></a>
@@ -5625,7 +5634,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D337"></a>
 
-### D337 -- Ex-mode `:vi` with no terminal
+### D337 -- Ex-mode `:vi` with no terminal [FIXED]
 - Kind: behavioral
 - Operation(s): `:vi` in a batch script
 - Fixture: any
@@ -5634,6 +5643,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: does nothing, exit status 0.
 - Reproduced: D319 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): `:vi` and `:visual` in a script write "ex/vi: Vi's standard input and output must be a terminal" to stderr and exit 1; what the rest of that line prints goes to stderr, and an error there replaces the message, with "ex/vi: " in front (nvi's message queue, gs_end). In a `:g` it fails with no message. In `-c` it changes nothing. Ex mode's `:vi!` is a usage error (also in Q). Found, not changed: [D348](#D348). Tests: cmd/govi TestRun_batchVisual; engine/batchmode_test.go TestVisualBatch; internal/conformance TestBatchScripts (vi*, c-vi*).
 - Found by: D319 fix agent
 
 <a id="D338"></a>
@@ -5729,6 +5739,56 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D323 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D323 fix agent
+
+<a id="D345"></a>
+
+### D345 -- A script that ends without `q` exits 1 in nvi
+- Kind: behavioral
+- Operation(s): batch scripts that reach EOF
+- Fixture: any file
+- Keys: `printf '1p\n' | ex -e -s f; echo $?`
+- nvi: prints "a", exit 1: ex_txt returns 1 at EOF, so ex() fails and main.c goes to err.
+- govi: prints "a", exit 0.
+- Reproduced: D325 fix agent (batch), 2026-12-08
+- Notes: looks like an nvi bug (a script that does what it was asked fails); ask before copying.
+- Found by: D325 fix agent
+
+<a id="D346"></a>
+
+### D346 -- a/i/c input lines are counted as script lines
+- Kind: cosmetic
+- Operation(s): `:a`, `:i`, `:c` in a script, then an error
+- Fixture: any file
+- Keys: script `a`, `x`, `.`, `zzz`
+- nvi: "script, 2: The zzz command is unknown": ex_aci reads all its text in one ex_txt call, so if_lno does not advance.
+- govi: "script, 4: The zzz command is unknown".
+- Reproduced: D325 fix agent (batch), 2026-12-08
+- Notes: nvi's count is arguably wrong (line 4 of the script is the bad one); ask before copying.
+- Found by: D325 fix agent
+
+<a id="D347"></a>
+
+### D347 -- Any `:g` leaves the buffer modified in a script
+- Kind: behavioral (govi bug)
+- Operation(s): `:g`, `:v` that change nothing, then `:q`
+- Fixture: any file
+- Keys: script `g/a/p`, `q` (also `g/zzz/d`, `v/./p`)
+- nvi: exit 0.
+- govi: "script, 2: No write since last change (use ! to override)", exit 1. Reproduces at 10148af; vi mode not checked.
+- Reproduced: D325 fix agent (batch), 2026-12-08
+- Found by: D325 fix agent
+
+<a id="D348"></a>
+
+### D348 -- `noopen` does not block `:visual`
+- Kind: behavioral
+- Operation(s): `:vi` with the open option off
+- Fixture: any file
+- Keys: script `set noopen`, `vi` (also Q, `set noopen`, `vi`)
+- nvi: "script, 2: The visual command requires that the open option be set", exit 1 (ex_visual.c).
+- govi: ignores the open option.
+- Reproduced: D337 fix agent (batch), 2026-12-08
+- Found by: D337 fix agent
 
 ## Excluded / not counted
 
