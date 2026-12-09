@@ -463,31 +463,31 @@ numbered list when the list is next renumbered.
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name -- [FIXED] 2026-12-08
-- level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error
+- level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error -- decided: no prompt, run the script
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
 - level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows -- decided: follow nvi -- [FIXED] 2026-12-08
-- level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes)
-- level 5: [D325](#D325) -- `^D` in a script: nvi prints a blank line first
-- level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn
-- nvi-bug group (proposed): [D327](#D327) -- nvi prints the last line again after `1,2p l`; keep govi
-- level 5: [D328](#D328) -- `:unabbr` of a word that is not an abbreviation succeeds
-- level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source)
-- level 5: [D330](#D330) -- no TERM or an unknown one: nvi refuses to run a batch script
-- nvi-bug group (proposed): [D331](#D331) -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script; keep govi
-- level 5: [D332](#D332) -- after `:e f|cmd`, the message block is drawn over the new file's text, not the old one's
-- level 4: [D333](#D333) -- `:e f|%s/.../` leaves the screen at the top instead of putting the cursor line first
-- level 4: [D334](#D334) -- `:h` is not taken as `:help`
-- level 5: [D335](#D335) -- `:f` after editing a missing file says "unmodified", not "new file"
-- level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk)
-- level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1
-- nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi
-- level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name
-- level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug)
-- level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times
-- level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi
-- level 5: [D343](#D343) -- no bell for other keys at the startup prompt
-- level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row
+- level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes) -- decided: follow nvi
+- level 5: [D325](#D325) -- `^D` in a script: nvi prints a blank line first -- decided: follow nvi
+- level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn -- decided: follow nvi
+- nvi-bug group (proposed): [D327](#D327) -- nvi prints the last line again after `1,2p l`; keep govi -- decided: keep govi
+- level 5: [D328](#D328) -- `:unabbr` of a word that is not an abbreviation succeeds -- decided: follow nvi
+- level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source) -- decided: follow nvi
+- level 5: [D330](#D330) -- no TERM or an unknown one: nvi refuses to run a batch script -- decided: keep govi
+- nvi-bug group (proposed): [D331](#D331) -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script; keep govi -- decided: keep govi
+- level 5: [D332](#D332) -- after `:e f|cmd`, the message block is drawn over the new file's text, not the old one's -- decided: follow nvi
+- level 4: [D333](#D333) -- `:e f|%s/.../` leaves the screen at the top instead of putting the cursor line first -- decided: follow nvi
+- level 4: [D334](#D334) -- `:h` is not taken as `:help` -- decided: follow nvi
+- level 5: [D335](#D335) -- `:f` after editing a missing file says "unmodified", not "new file" -- decided: follow nvi
+- level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk) -- decided: keep govi
+- level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1 -- decided: follow nvi
+- nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi -- decided: keep govi
+- level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name -- decided: follow nvi
+- level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug) -- decided: fix
+- level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times -- decided: follow nvi
+- level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi -- decided: fix
+- level 5: [D343](#D343) -- no bell for other keys at the startup prompt -- decided: follow nvi
+- level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row -- decided: follow nvi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -5404,6 +5404,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: writes only the error.
 - Reproduced: D192 fix agent (oracle probe), 2026-12-08
 - Checked (2026-12-08): with a script on stdin, nvi's prompt reads its answer from the script: `printf '1p\n2p\n3p\n' | ex -e -s -c zzz f` prints the error, "Press Enter to continue: " and two bells, then loses `1p` and prints only b and c (exit 1). govi prints the error and runs none of the script (exit 1). Asked the user (who thinks nvi's prompt is a bug) how to proceed.
+- **Decided (user, 2026-12-08):** print the `-c` error with no prompt (nvi's prompt reads its answer from the script, a bug), then run the whole script.
 - Found by: D192 fix agent
 
 <a id="D321"></a>
@@ -5458,6 +5459,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: any text input makes the file one empty line (v_txt.c txt_resolve db_sets line 1), so `:w` writes "\n" ("1 lines, 1 characters"); `u` after `i<Esc>` rings no bell and the line stays; `^G` after `o<Esc>` (also after `o<Esc>u`) says "modified: line 1 of 1 [100%]".
 - govi: `i<Esc>` leaves 0 lines, so `:w` writes 0 bytes; `i<Esc>u` rings; `^G` after `o<Esc>` says "modified: empty file", although `:w` then writes "\n".
 - Reproduced: D316 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D316 fix agent
 
 <a id="D325"></a>
@@ -5471,6 +5473,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints scroll lines with no blank line.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: related to [D081](#D081).
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D305 fix agent
 
 <a id="D326"></a>
@@ -5483,11 +5486,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: batch mode clears autoprint, prompt, verbose and warn (main.c:260), so `:set` lists "noautoprint noprompt ... nowarn".
 - govi: leaves them on; `:set` lists only term.
 - Reproduced: D305 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D305 fix agent
 
 <a id="D327"></a>
 
-### D327 -- nvi prints the last line again after a print command with flags
+### D327 -- nvi prints the last line again after a print command with flags [KEEP]
 - Kind: behavioral
 - Operation(s): `:p`, `:#`, `:l` with flags in a script
 - Fixture: any file
@@ -5496,6 +5500,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints the range once.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: likely an nvi bug: ex.c tests E_CLRFLAG in ecp->iflags, where it is never set. Keep govi.
+- **Decided (user, 2026-12-08):** keep govi (nvi bug).
 - Found by: D305 fix agent
 
 <a id="D328"></a>
@@ -5508,6 +5513,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "script, 1: \"x\" is not an abbreviation", exit 1 (the script stops).
 - govi: succeeds silently.
 - Reproduced: D321 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D321 fix agent
 
 <a id="D329"></a>
@@ -5520,11 +5526,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the command fails silently (ex_filter.c is silent in vi) and the cursor stays where it was.
 - govi: succeeds and moves to the last line read.
 - Reproduced: not yet; from the nvi source (D301 fix agent), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D301 fix agent
 
 <a id="D330"></a>
 
-### D330 -- No TERM, or an unknown one, in batch mode
+### D330 -- No TERM, or an unknown one, in batch mode [KEEP]
 - Kind: behavioral
 - Operation(s): batch ex with TERM unset or unknown
 - Fixture: any file
@@ -5533,11 +5540,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs the script.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: nvi refusing to run a script for want of a terminal type looks unhelpful; ask before copying.
+- **Decided (user, 2026-12-08):** keep govi.
 - Found by: D305 fix agent
 
 <a id="D331"></a>
 
-### D331 -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script
+### D331 -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script [KEEP]
 - Kind: crash (nvi)
 - Operation(s): batch script
 - Fixture: any file of 3 or more lines
@@ -5546,6 +5554,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints the lines.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: nvi bug; record only, keep govi.
+- **Decided (user, 2026-12-08):** keep govi (nvi bug).
 - Found by: D305 fix agent
 
 <a id="D332"></a>
@@ -5558,6 +5567,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: draws the block "The zzz command is unknown." / "g.txt: unmodified: line 1" / "Press any key to continue:" over the old file's text, which is not redrawn yet.
 - govi: draws the same block over g.txt's text.
 - Reproduced: D319 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D319 fix agent
 
 <a id="D333"></a>
@@ -5570,6 +5580,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: line 5 (the cursor line) is at the top of the screen, as after a `+cmd`.
 - govi: the screen shows lines 1-5, with the cursor on line 5.
 - Reproduced: D319 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D319 fix agent
 
 <a id="D334"></a>
@@ -5582,6 +5593,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: runs `:help` (the only command starting with h, so ex_comm_search takes it).
 - govi: "The h command is unknown" (help needs at least `he`).
 - Reproduced: D319 fix agent, 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D319 fix agent
 
 <a id="D335"></a>
@@ -5594,11 +5606,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "nofile: new file: empty file".
 - govi: "nofile: unmodified: empty file".
 - Reproduced: D319 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D319 fix agent
 
 <a id="D336"></a>
 
-### D336 -- "pending commands discarded" after a quoted `|` in the argument
+### D336 -- "pending commands discarded" after a quoted `|` in the argument [KEEP]
 - Kind: cosmetic
 - Operation(s): a failing command whose argument holds a quoted `|` (batch, or vi with `verbose`)
 - Fixture: any
@@ -5607,6 +5620,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: only the error.
 - Reproduced: D319 fix agent (batch), 2026-12-08
 - Notes: looks like an nvi quirk; probably keep govi.
+- **Decided (user, 2026-12-08):** keep govi (nvi quirk).
 - Found by: D319 fix agent
 
 <a id="D337"></a>
@@ -5619,11 +5633,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "ex/vi: Vi's standard input and output must be a terminal", exit status 1.
 - govi: does nothing, exit status 0.
 - Reproduced: D319 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D319 fix agent
 
 <a id="D338"></a>
 
-### D338 -- `\>` at the start of a later `:s///g` match
+### D338 -- `\>` at the start of a later `:s///g` match [KEEP]
 - Kind: behavioral
 - Operation(s): `:s` with `g` and a pattern that starts with `\>` (or another context-dependent assertion)
 - Fixture: `["ab<e>)"]`
@@ -5632,6 +5647,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "abYY": `\>` matches between "e" and ">", so ">)" is replaced too.
 - Reproduced: main session (batch), 2026-12-08; found by TestRegexBREFuzz (seed 1796773375734737000), which fails on that seed at HEAD too
 - Notes: govi's answer is the one the pattern asks for; nvi's comes from Spencer regexec's REG_NOTBOL start. Probably keep govi, and teach the fuzzer to skip this case.
+- **Decided (user, 2026-12-08):** keep govi; teach TestRegexBREFuzz to skip the case.
 - Found by: main session, while merging D319
 
 <a id="D339"></a>
@@ -5644,6 +5660,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "No files named ./r.txt, readable by you, to recover.": rcv_read compares the X-vi-recover-file header (the name as edited) with strcmp. A successful `:recover r.txt` names the buffer `r.txt`.
 - govi: recovers it, because it compares absolute paths. The recovered buffer is named by its absolute path, so `^G` and `:w` show `/.../r.txt`, and in a narrow window the status overflows into "Press any key".
 - Reproduced: D315 fix agent, 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D315 fix agent
 
 <a id="D340"></a>
@@ -5657,6 +5674,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: does not find it: findRecovery resolves the name with filepath.Abs against the process directory, and govi's `:cd` never calls chdir, so it looks for `<launch dir>/f.txt`. GoVi.app sessions are affected the same way.
 - Reproduced: D315 fix agent, 2026-12-08
 - Notes: a govi bug whatever the D339 decision; resolving the name with the engine's resolvePath would fix it.
+- **Decided (user, 2026-12-08):** fix (govi bug).
 - Found by: D315 fix agent
 
 <a id="D341"></a>
@@ -5670,6 +5688,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: compares sub-second times, so the file counts as older and the jump goes by line number.
 - Reproduced: D315 fix agent (from the source), 2026-12-08
 - Notes: rarely visible.
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D315 fix agent
 
 <a id="D342"></a>
@@ -5682,6 +5701,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the wait ends and vi starts; the next command shows "Interrupted".
 - govi: the process is killed by SIGINT (no handler is installed yet); the screen stays at "Press Enter to continue: ^C".
 - Reproduced: D323 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-08):** fix (govi bug).
 - Found by: D323 fix agent
 
 <a id="D343"></a>
@@ -5694,6 +5714,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: one bell for each character other than Enter (3 here), from the wait loop in common/main.c.
 - govi: no bell.
 - Reproduced: D323 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D323 fix agent
 
 <a id="D344"></a>
@@ -5706,6 +5727,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: shortens the path to fit one row: ".../TestL7Probe.../020/f.txt: 4 lines, 19 characters".
 - govi: prints the full path, which wraps onto two rows.
 - Reproduced: D323 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-08):** follow nvi.
 - Found by: D323 fix agent
 
 ## Excluded / not counted
