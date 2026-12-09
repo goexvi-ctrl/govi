@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // cscope support: :cscope (alias :cs) drives one or more cscope subprocesses,
@@ -63,8 +64,19 @@ type cscopeConn struct {
 	resolve func(string) string
 	cmd     *exec.Cmd
 	in      io.WriteCloser // cscope's stdin (we write queries here)
-	out     *bufio.Reader  // cscope's stdout (we read results here)
+	// stdout is the read end of the pipe cscope's stdout and stderr share.
+	// terminate closes it before Wait: a child still writing otherwise
+	// blocks on the full pipe and Wait never returns.
+	stdout io.ReadCloser
+	out    *bufio.Reader // buffered read of stdout
 }
+
+// cscopeKillDelay is how long terminate waits for the child to exit after
+// its pipes are closed. Closing the pipes is what makes a cscope that is
+// still writing die (EPIPE), as nvi's terminate does by closing from_fp
+// first; a child that stays up anyway is killed so :cs kill, :cs reset
+// and quitting cannot hang.
+var cscopeKillDelay = time.Second
 
 // cscopeCmd is one "cscope" subcommand (nvi CC).
 type cscopeCmd struct {
@@ -257,6 +269,7 @@ func (c *cscopeConn) start(dbname string) error {
 	}
 	c.cmd = cmd
 	c.in = in
+	c.stdout = out
 	c.out = bufio.NewReader(out)
 	return nil
 }
@@ -302,14 +315,43 @@ func (c *cscopeConn) consumePrompt() error {
 	return err
 }
 
-// terminate detaches from the cscope subprocess, closing its pipes and reaping
-// it (nvi terminate).
+// terminate detaches from the cscope subprocess (nvi terminate, ex/ex_cscope.c).
+// nvi fclose's the read pipe (from_fp) before the write pipe (to_fp), then
+// waitpid. The read pipe has to go first: the child is often blocked in a
+// write, and closing only its stdin leaves that write filling the pipe,
+// so Wait never returns. A child that still does not exit (it ignores
+// EPIPE, or is not writing) is killed after cscopeKillDelay.
 func (c *cscopeConn) terminate() {
-	if c.in != nil {
-		c.in.Close()
+	if c.stdout != nil {
+		_ = c.stdout.Close()
+		c.stdout = nil
 	}
-	if c.cmd != nil && c.cmd.Process != nil {
-		_ = c.cmd.Wait()
+	if c.in != nil {
+		_ = c.in.Close()
+		c.in = nil
+	}
+	cmd := c.cmd
+	c.cmd = nil
+	if cmd == nil || cmd.Process == nil || cmd.ProcessState != nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(done)
+	}()
+	timer := time.NewTimer(cscopeKillDelay)
+	select {
+	case <-done:
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+	case <-timer.C:
+		_ = cmd.Process.Kill()
+		<-done
 	}
 }
 
