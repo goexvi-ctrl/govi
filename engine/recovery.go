@@ -217,6 +217,98 @@ func (e *Engine) showRecoveryMsgs() bool {
 	return true
 }
 
+// ReportRecoveryAtStartup asks that an open-time recovery failure be
+// printed before the first screen. The host sets it for ex, a batch
+// script, and vi -c: nvi's file_init then still runs on the ex screen
+// (common/main.c leaves SC_EX set when there is a -c command).
+func (e *Engine) ReportRecoveryAtStartup() { e.rcvAtStartup = true }
+
+// showOpenRecovery shows a recovery report saved at open (armRecovery) on
+// the first screen, with the file's status line. nvi's vs_resolve does
+// that when SC_SCR_VI is first set.
+func (e *Engine) showOpenRecovery() {
+	if e.showRecoveryMsgs() {
+		e.viResolve()
+	}
+}
+
+// armRecovery is nvi's rcv_tmp (common/recover.c), called when a file is
+// first edited. It does not create a backing file. nvi's vi.XXXXXX is the
+// DB store it keeps from open; govi's recovery file is the modification
+// snapshot and must not exist until the first change. A missing directory
+// is created mode 0700, as recdir creates it, rather than nvi's 01777.
+// Failure turns recovery off for this file until it is edited again.
+func (e *Engine) armRecovery(x *exf) {
+	if x == nil || x.name == "" || x.recoverChk || x.recoverOff {
+		return
+	}
+	x.recoverChk = true
+	if err := e.recoveryDirReady(); err != nil {
+		x.recoverOff = true
+		e.reportRecoveryOpen(err)
+		return
+	}
+	// Newlines delimit the mail headers nvi writes (rcv_tmp). The
+	// directory was usable, so this is the failure that is reported.
+	if strings.Contains(x.name, "\n") {
+		x.recoverOff = true
+		e.reportRecoveryOpen(fmt.Errorf("Files with newlines in the name are unrecoverable\n%s", notRecoverableMsg))
+	}
+}
+
+// recoveryDirReady reports whether the recovery directory can hold a
+// recovery file: nvi rcv_tmp's empty-option test, stat and mkdir, before
+// it creates vi.XXXXXX. The message names the option as it was given.
+func (e *Engine) recoveryDirReady() error {
+	shown := e.scr.opts.Str("recdir")
+	if shown == "" {
+		return fmt.Errorf("No recdir edit option specified\n%s", notRecoverableMsg)
+	}
+	dir := e.resolvePath(shown)
+	fi, err := os.Stat(dir)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return recoveryDirMsg(shown, err)
+		}
+		// mkdir of the final component only. A missing parent is
+		// "No such file or directory", as nvi's mkdir reports it.
+		if mkErr := os.Mkdir(dir, 0o700); mkErr != nil {
+			return recoveryDirMsg(shown, mkErr)
+		}
+		return nil
+	}
+	if !fi.IsDir() {
+		return recoveryDirMsg(shown, syscall.ENOTDIR)
+	}
+	if werr := recdirWriteErr(dir); werr != nil {
+		return recoveryDirMsg(shown, werr)
+	}
+	return nil
+}
+
+// recoveryDirMsg is rcv_tmp's M_SYSERR on the directory plus the line that
+// follows every such failure.
+func recoveryDirMsg(shown string, err error) error {
+	return fmt.Errorf("Error: %s: %s\n%s", shown, sysErrString(err), notRecoverableMsg)
+}
+
+// reportRecoveryOpen shows the two lines rcv_tmp queues. A live vi or ex
+// session uses the same route as a failed recovery write. At startup, ex,
+// a batch script and vi -c print them before the screen; vi with no -c
+// keeps them for the first screen (recoveryFailed's default).
+func (e *Engine) reportRecoveryOpen(err error) {
+	if e.rcvAtStartup && !e.inColon && e.scr.mode != ModeExText && !e.startup {
+		for _, m := range strings.Split(err.Error(), "\n") {
+			if m == "" {
+				continue
+			}
+			e.startupError(e.placeMsg(m))
+		}
+		return
+	}
+	e.recoveryFailed(err)
+}
+
 // recdirShown is the recovery directory dir as nvi names it in a message:
 // the recdir option's value, as given.
 func (e *Engine) recdirShown(dir string) string {
@@ -677,6 +769,11 @@ func (e *Engine) CheckRecovery() {
 // not look at all: the result could never be seen.
 func (e *Engine) checkRecovery() {
 	if e.batch || e.exSilent || e.scr.name == "" {
+		return
+	}
+	// The directory could not be used (armRecovery). Scanning would create
+	// it (recdir), which nvi's failed rcv_tmp does not.
+	if e.scr.exf != nil && e.scr.exf.recoverOff {
 		return
 	}
 	switch rec, intr := e.scanRecovery(e.scr.name, true); {

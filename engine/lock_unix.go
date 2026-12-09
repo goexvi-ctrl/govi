@@ -41,3 +41,12 @@ func tryFileLock(f *os.File) lockResult {
 func canWriteFile(path string) bool {
 	return unix.Access(path, unix.W_OK) == nil
 }
+
+// recdirWriteErr is the errno of writing in the recovery directory, or nil
+// when access(2) permits it. nvi learns this from mkstemp of its vi.XXXXXX
+// backing file (common/recover.c rcv_tmp); govi does not create that file
+// at open, so the check is access(2) W_OK. A full disk or a read-only
+// filesystem still shows up when the recovery file is first written.
+func recdirWriteErr(path string) error {
+	return unix.Access(path, unix.W_OK)
+}

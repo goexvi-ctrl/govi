@@ -502,6 +502,10 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 		e.initPrevContext(s)
 		return
 	}
+	// A file this screen does not share is checked once, as nvi's
+	// file_init calls rcv_tmp. The closure reads s.exf after a later
+	// attachExf has replaced the empty buffer.
+	defer func() { e.armRecovery(s.exf) }()
 	// A directory is edited as an empty buffer, with nvi's warning (see Open).
 	if fi, err := os.Stat(resolved); err == nil && fi.IsDir() {
 		s.msg = fmt.Sprintf("Warning: %s is not a regular file", name)

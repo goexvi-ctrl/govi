@@ -59,11 +59,16 @@ type exf struct {
 	lockF        *os.File  // dedicated fd holding the advisory edit lock (nvi ep->fd)
 	lockPath     string    // path lockF was taken on, so a failed :gui can retake it
 
-	// recoverOff is set when a recovery file could not be written: recovery
-	// is turned off for this file for good, as nvi clears F_RCV_ON
-	// (common/recover.c rcv_init, rcv_sync). Only a new edit of the file
-	// (a new exf) turns it on again; :w does not.
+	// recoverOff is set when a recovery file could not be written, or the
+	// recovery directory could not be used when the file was opened:
+	// recovery is turned off for this file for good, as nvi leaves
+	// F_RCV_ON clear (common/recover.c rcv_tmp, rcv_init, rcv_sync). Only
+	// a new edit of the file (a new exf) turns it on again; :w does not.
 	recoverOff bool
+	// recoverChk is set once this file has been through the open-time
+	// recovery check (armRecovery, nvi rcv_tmp). A screen that shares the
+	// file does not check again.
+	recoverChk bool
 
 	// scrq lists the screens attached to this file (nvi ep->scrq), so a line
 	// insert or delete made through one screen can fix up the others' cursor

@@ -85,7 +85,15 @@ type Engine struct {
 	// recoverMsgs holds the report of a recovery file that could not be
 	// written (recoveryFailed) until it can be shown: with the next ex
 	// command's messages, or once a vi command ends in command mode.
+	// An open-time report (armRecovery) waits here for the first screen
+	// when vi starts with no -c command.
 	recoverMsgs []queuedMsg
+	// rcvAtStartup: ex, a batch script, or vi -c. The first file is then
+	// opened while the screen is still ex's (nvi common/main.c leaves
+	// SC_EX set when there is a -c command, and ex never leaves it), so
+	// an open-time recovery report is startup output. Vi with no -c shows
+	// it on the first screen instead.
+	rcvAtStartup bool
 	// statusNewFile is the statusMsg of a file entry that said "new file"
 	// (see exf.newFile). nvi builds the status line only when it shows it,
 	// after the rest of the '|' line, so a :f there says "new file" and
@@ -517,6 +525,7 @@ func (e *Engine) openFile(path string) error {
 				e.scr.showFileCount = true
 			}
 			e.scr.msg, e.scr.msgKind = notRegular, MsgError
+			e.armRecovery(e.scr.exf)
 			return nil
 		}
 	}
@@ -535,6 +544,7 @@ func (e *Engine) openFile(path string) error {
 			// none, so its first :f does (nvi FR_NEWFILE).
 			e.scr.newFile = e.batch || e.exSilent
 			e.statusNewFile = e.statusMsg
+			e.armRecovery(e.scr.exf)
 			return nil
 		}
 		return fileSysErr(name, err)
@@ -556,6 +566,9 @@ func (e *Engine) openFile(path string) error {
 	// A file edited before returns to where it was left (D041).
 	e.restoreFilePos(e.scr)
 	e.lockFile(e.scr, resolved)
+	// Before the recovery scan: a directory that cannot be used must not
+	// be created by it (recdir does, and nvi's rcv_tmp already failed).
+	e.armRecovery(e.scr.exf)
 	e.checkRecoveryOnOpen()
 	if notRegular != "" {
 		e.scr.msg, e.scr.msgKind = notRegular, MsgError
@@ -861,6 +874,11 @@ func (e *Engine) Resize(rows, cols int) {
 		s.scrollToCursor()
 	} else {
 		e.relayout()
+	}
+	// The first screen shows a recovery report saved at open, with the
+	// file status (nvi vs_resolve when SC_SCR_VI is first set).
+	if first {
+		e.showOpenRecovery()
 	}
 	e.fe.Render(e.curView(), ChangeSet{Full: true})
 }

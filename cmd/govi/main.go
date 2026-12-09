@@ -365,6 +365,14 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		}
 	}
 
+	// nvi order (common/main.c): with no -c command the editor switches to
+	// the vi or ex screen before the first file, so file_init's recovery
+	// report is vi's. With -c, and in ex, the screen is still ex's and the
+	// report is printed before it. A batch script is ex.
+	if exMode || len(opts.Commands) > 0 {
+		eng.ReportRecoveryAtStartup()
+	}
+
 	// nvi order (common/main.c): the -t tag is looked up before any file is
 	// loaded (ex_tag_first). When it is found its file is edited first, and
 	// the file arguments follow it in the argument list; when it is not, the
