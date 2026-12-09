@@ -1126,6 +1126,14 @@ func (e *Engine) SetExSize(lines, cols int) {
 	s.defScroll = max((lines-1)/2, 1) // nvi f_lines
 }
 
+// SetStartupCols records the terminal's width at startup, for messages made
+// before the screen exists: nvi sets sp->cols from the columns option right
+// after opts_init has read the terminal size, before the startup files
+// (common/main.c), and file_write shortens a long "file: N lines, M
+// characters" to fit it (common/exf.c). A later :set columns does not
+// change it.
+func (e *Engine) SetStartupCols(cols int) { e.startCols = cols }
+
 // exCols is the width ex output is formatted for (nvi sp->cols): the
 // screen's, else the columns option (ex batch mode has no screen).
 func (e *Engine) exCols() int {

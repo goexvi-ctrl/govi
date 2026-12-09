@@ -77,7 +77,68 @@ func (e *Engine) Interrupted() bool {
 			}
 		}
 	}
-	return e.interrupted.Load()
+	if e.interrupted.Load() {
+		e.intrSeen = true
+		return true
+	}
+	return false
+}
+
+// StartupInterrupted records a ^C typed at the startup "Press Enter to
+// continue" prompt (D342). nvi's wait loop ends on it and leaves the
+// interrupt flag set (common/main.c, common/key.c v_event_get
+// G_INTERRUPTED): the first vi command runs with it set, so a search or
+// :s in it stops at once, and when the command is done vi reports
+// "Interrupted" (vi/vi.c gc_err_noflush) -- after the command's own message,
+// if it made one. A command that sees the interrupt reports it itself.
+// nvi's first screen then shows no file status line: the status message
+// govi has for it goes.
+func (e *Engine) StartupInterrupted() {
+	e.startIntr = true
+	if s := e.scr; s.msg != "" && s.msg == e.statusMsg {
+		s.msg, s.msgKind = "", MsgNone
+	}
+	e.statusMsg = ""
+}
+
+// reportStartupInterrupt reports the startup interrupt once the first vi
+// command that ev was part of is done: in command mode, with no command,
+// colon line, ex text input, :s confirmation or map in progress.
+func (e *Engine) reportStartupInterrupt(ev Event) {
+	switch ev.(type) {
+	case KeyEvent, StringEvent:
+	default:
+		return
+	}
+	if e.ExActive() {
+		// Q is a vi command too: vi reports the interrupt as it leaves,
+		// and the line is printed ahead of ex's first prompt. Ex itself
+		// clears the flag before reading a command (ex/ex.c ex).
+		e.startIntr = false
+		if !e.intrSeen && e.scr.msg == "" {
+			e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+		}
+		return
+	}
+	s := e.scr
+	if s.mode != ModeCommand || !e.vi.idle() || s.exInput != nil || s.subConfirm != nil ||
+		e.MapPending() || e.mappedKeysWaiting() {
+		return
+	}
+	e.startIntr = false
+	if e.intrSeen {
+		e.intrSeen = false
+		return
+	}
+	if s.msg == "Interrupted" {
+		return
+	}
+	if a := s.marea; a != nil && a.waiting() {
+		a.afterMsg = joinMsg(a.afterMsg, "Interrupted")
+		return
+	}
+	e.queueMsg()
+	s.msg, s.msgKind = "Interrupted", MsgError
 }
 
 // InterruptChan returns the channel a blocking operation selects on to abort
@@ -124,6 +185,7 @@ func (e *Engine) awaitCmd(c *exec.Cmd, finish func() (string, error)) (string, e
 // next command.
 func (e *Engine) clearInterrupt() {
 	e.interrupted.Store(false)
+	e.intrSeen = false
 	select {
 	case <-e.interruptCh:
 	default:

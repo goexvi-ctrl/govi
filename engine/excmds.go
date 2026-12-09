@@ -845,6 +845,11 @@ func (e *Engine) writeMsg(name string, isNew, appended bool, n, b int64) string 
 	}
 	r := []rune(msg)
 	cols := e.scr.cols
+	if cols <= 0 {
+		// No screen yet (a -c command, a startup file): the width the
+		// terminal had at startup, as nvi's sp->cols (D344).
+		cols = e.startCols
+	}
 	if cols <= 0 || len(r) < cols {
 		return msg
 	}

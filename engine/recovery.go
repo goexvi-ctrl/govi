@@ -22,7 +22,7 @@ import (
 // scanned and matched to its original file:
 //
 //	govi recovery
-//	File: /abs/path/to/original
+//	File: <the file's name as edited>
 //	Time: <unix seconds>
 //	Lines: <n>
 //	<blank line>
@@ -35,12 +35,15 @@ const recoverInterval = 30 * time.Second
 
 const recoverMagic = "govi recovery"
 
-// recdir returns (creating if needed) the recovery directory.
+// recdir returns (creating if needed) the recovery directory. A relative
+// recdir is taken from the editor's current directory, which :cd changes
+// (nvi does chdir, and opens the directory by its name).
 func (e *Engine) recdir() string {
 	dir := e.scr.opts.Str("recdir")
 	if dir == "" {
 		dir = filepath.Join(os.TempDir(), "vi.recover")
 	}
+	dir = e.resolvePath(dir)
 	os.MkdirAll(dir, 0o700)
 	return dir
 }
@@ -98,10 +101,12 @@ func (e *Engine) writeRecovery(path string) error {
 	// A large buffer keeps the per-line writes from turning into many small
 	// write(2)s when snapshotting a big buffer.
 	w := bufio.NewWriterSize(tmp, 64<<10)
-	abs := e.resolvePath(e.scr.name) // resolve against the editor's cwd, not the process cwd
+	// The File header is the name as edited, not an absolute path: nvi's
+	// X-vi-recover-file header holds sp->frp->name (common/recover.c
+	// rcv_mailfile), and rcv_read matches it with strcmp (findRecovery).
 	n := e.scr.store.Lines()
 	var lineBuf []byte
-	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, abs, time.Now().Unix(), n)
+	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, e.scr.name, time.Now().Unix(), n)
 	for i := int64(1); i <= n; i++ {
 		line, _ := e.scr.store.Get(i)
 		// Write the line's file bytes: raw-byte runes go back to the bytes
@@ -137,7 +142,7 @@ func (e *Engine) removeRecovery() {
 // recoveredFile holds a parsed recovery file.
 type recoveredFile struct {
 	path  string // recovery file path
-	orig  string // original file path
+	orig  string // the original file's name as edited (the File header)
 	mtime int64
 	lines [][]rune
 }
@@ -182,7 +187,7 @@ func parseRecovery(path string) (*recoveredFile, error) {
 
 // RecoveryEntry describes one recoverable file in the recovery directory.
 type RecoveryEntry struct {
-	Orig  string    // original file path
+	Orig  string    // the original file's name as edited
 	Mtime time.Time // recovery file modification time
 	Path  string    // recovery file path
 }
@@ -210,14 +215,20 @@ func (e *Engine) ListRecoverable() ([]RecoveryEntry, error) {
 	return out, nil
 }
 
-// findRecovery returns the newest recovery file whose original path matches an
-// absolute form of name, or whose own path is name.
+// findRecovery returns the newest recovery file for name, or the recovery
+// file name itself names.
+//
+// As in nvi's rcv_read (common/recover.c), a recovery file is for name when
+// its recorded name -- the name the file was edited by -- is the same string
+// ("strcmp(file, name)"). The names are not resolved: a file edited as r.txt
+// is not found as ./r.txt or by its absolute path, and one edited as f.txt
+// in a directory is found as f.txt from any other directory.
 func (e *Engine) findRecovery(name string) (*recoveredFile, error) {
-	// name may itself be a recovery file.
-	if rec, err := parseRecovery(name); err == nil {
+	// name may itself be a recovery file (govi only), found from the
+	// editor's current directory.
+	if rec, err := parseRecovery(e.resolvePath(name)); err == nil {
 		return rec, nil
 	}
-	abs, _ := filepath.Abs(name)
 	dir := e.recdir()
 	matches, _ := filepath.Glob(filepath.Join(dir, "recover.*"))
 	var best *recoveredFile
@@ -226,7 +237,7 @@ func (e *Engine) findRecovery(name string) (*recoveredFile, error) {
 		if err != nil {
 			continue
 		}
-		if rec.orig == abs && (best == nil || rec.mtime > best.mtime) {
+		if rec.orig == name && (best == nil || rec.mtime > best.mtime) {
 			best = rec
 		}
 	}
@@ -250,6 +261,8 @@ func (e *Engine) Recover(name string) error {
 	if err != nil {
 		return err
 	}
+	// The buffer takes the recorded name, as nvi's does (rcv_read's
+	// file_init keeps frp->name, the name that matched).
 	e.replaceBuffer(buffer.NewMemFromLines(rec.lines), rec.orig)
 	e.scr.modified = true
 	e.recoverPath = rec.path // keep editing the same recovery file

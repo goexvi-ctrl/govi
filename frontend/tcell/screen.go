@@ -141,17 +141,21 @@ const recoverFlushDelay = 2 * time.Second
 // The tcell screen -- raw mode, alternate buffer -- starts on first entry to
 // vi mode, so a pure ex session never disturbs the terminal.
 func (f *Frontend) Run() {
-	f.startupPause()
+	// The signals are caught from the start: a ^C at the startup prompt
+	// ends the wait, it does not kill the editor (D342).
+	sigCh := f.installSignals()
+	f.sigCh = sigCh
+	defer signalStop(sigCh)
+
+	if f.startupPause(sigCh) {
+		return
+	}
 	if f.eng.ExActive() {
 		// Starting in ex mode: no screen yet, so size the engine (ex output
 		// formatting, the window option) from the tty directly.
 		w, h := termSize()
 		f.eng.Resize(textRows(h), w)
 	}
-
-	sigCh := f.installSignals()
-	f.sigCh = sigCh
-	defer signalStop(sigCh)
 
 	for !f.eng.ShouldQuit() {
 		if f.eng.ExActive() {
@@ -176,22 +180,25 @@ func (f *Frontend) Run() {
 // exists, and waits for a line, as nvi's main does when ex had to write to
 // the terminal during startup (common/main.c, SC_SCR_EX): the output, from
 // the bottom row of the terminal (writeStartupLines), then "Press Enter to
-// continue: ", read in cooked mode up to a newline.
-func (f *Frontend) startupPause() {
+// continue: ", read in cooked mode up to a newline (startupWait).
+//
+// A ^C ends the wait as well. nvi's wait loop leaves the interrupt flag
+// set (common/key.c v_event_get, G_INTERRUPTED), so vi reports
+// "Interrupted" after its first command (vi/vi.c gc_err_noflush); ex clears
+// it before reading a command (ex/ex.c ex). It returns true when a fatal
+// signal has ended the editor.
+func (f *Frontend) startupPause(sigCh <-chan os.Signal) (exit bool) {
 	out := f.eng.TakeStartupLines()
 	if len(out) == 0 {
-		return
+		return false
 	}
 	writeStartupLines(os.Stdout, exScreenRows(), out)
 	fmt.Fprint(os.Stdout, "Press Enter to continue: ")
-	// Read byte by byte so nothing past the newline is consumed from stdin.
-	var b [1]byte
-	for {
-		n, err := os.Stdin.Read(b[:])
-		if err != nil || (n == 1 && (b[0] == '\n' || b[0] == '\r')) {
-			return
-		}
+	intr, exit := startupWait(os.Stdin, os.Stdout, sigCh, f.handleSignal)
+	if intr && !f.eng.ExActive() {
+		f.eng.StartupInterrupted()
 	}
+	return exit
 }
 
 // runVisual is the full-screen event loop. It returns true when the host should

@@ -278,6 +278,39 @@ func TestRun_recoverNamedFile(t *testing.T) {
 	}
 }
 
+// TestRun_recoverRecordedName checks that -r lists and finds a recovery file
+// by the name the file was edited by, as nvi's rcv_list prints and rcv_read
+// compares the X-vi-recover-file header (common/recover.c): -r lists
+// "edited.txt", -r edited.txt recovers it, and -r ./edited.txt does not
+// (D339).
+func TestRun_recoverRecordedName(t *testing.T) {
+	recdir := t.TempDir()
+	body := "govi recovery\nFile: edited.txt\nTime: 1\nLines: 1\n\nhello\n"
+	if err := os.WriteFile(filepath.Join(recdir, "recover.edited.txt.1"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EXINIT", "set recdir="+recdir)
+	t.Setenv("NEXINIT", "")
+	t.Setenv("HOME", t.TempDir())
+
+	code, stdout, _ := captureRun(t, []string{"-r"}, useStubFrontend)
+	if code != 0 || !strings.HasSuffix(stdout, ": edited.txt\n") {
+		t.Fatalf("run(-r) = %d, stdout %q", code, stdout)
+	}
+	var ran bool
+	code, _, stderr := captureRun(t, []string{"-r", "edited.txt"}, func() {
+		useStubFrontend()
+		runEditor = func(editorHost) { ran = true }
+	})
+	if code != 0 || !ran {
+		t.Fatalf("run(-r edited.txt) = %d, ran %v; stderr=%q", code, ran, stderr)
+	}
+	code, _, stderr = captureRun(t, []string{"-r", "./edited.txt"}, useStubFrontend)
+	if code != 1 || stderr != "No files named ./edited.txt, readable by you, to recover\n" {
+		t.Fatalf("run(-r ./edited.txt) = %d, stderr %q", code, stderr)
+	}
+}
+
 // TestRun_recoverMissingFile checks -r with a file that has no recovery
 // data: nvi rcv_read's message, with no program prefix, and exit 1 (D182).
 func TestRun_recoverMissingFile(t *testing.T) {
@@ -384,11 +417,46 @@ func TestRun_cWqMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("EXINIT", "set recdir="+t.TempDir())
+	t.Setenv("COLUMNS", "500")
 	code, out, stderr := captureRun(t, []string{"-c", "wq", f}, useStubFrontend)
 	if code != 0 || stderr != "" {
 		t.Fatalf("code %d stderr %q", code, stderr)
 	}
 	if want := f + ": 1 lines, 3 characters\n"; out != want {
 		t.Errorf("stdout %q, want %q", out, want)
+	}
+}
+
+// D344: the message of a -c command that writes is cut to the terminal's
+// width as nvi's file_write does (common/exf.c): from the first '/' in the
+// file name after which the rest is shorter than columns - 3, with "..."
+// in front. The width is the terminal's at startup (cl_ssize, here
+// COLUMNS); a :set columns in a startup file does not change it, as nvi
+// sets sp->cols before reading them. A message with no such '/' is kept.
+func TestRun_cWqMessageShortened(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a-long-directory-name", "dir")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(dir, "f.txt")
+	cases := []struct{ cols, exinit, want string }{
+		{"40", "", ".../dir/f.txt: 1 lines, 3 characters\n"},
+		{"40", "|set columns=200", ".../dir/f.txt: 1 lines, 3 characters\n"},
+		{"60", "", ".../a-long-directory-name/dir/f.txt: 1 lines, 3 characters\n"},
+		{"30", "", f + ": 1 lines, 3 characters\n"},
+	}
+	for _, c := range cases {
+		if err := os.WriteFile(f, []byte("ab\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("EXINIT", "set recdir="+t.TempDir()+c.exinit)
+		t.Setenv("COLUMNS", c.cols)
+		code, out, stderr := captureRun(t, []string{"-c", "wq", f}, useStubFrontend)
+		if code != 0 || stderr != "" {
+			t.Fatalf("COLUMNS=%s: code %d stderr %q", c.cols, code, stderr)
+		}
+		if out != c.want {
+			t.Errorf("COLUMNS=%s%s: stdout %q, want %q", c.cols, c.exinit, out, c.want)
+		}
 	}
 }

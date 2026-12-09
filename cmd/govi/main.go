@@ -295,6 +295,12 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		// as in nvi (cl_ssize) (D305).
 		eng.SetExSize(batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv))
 		eng.SetBatchMode()
+	} else {
+		// The screen starts later; what the startup commands write (-c
+		// wq's "file: N lines, M characters") is cut to the width nvi's
+		// cl_ssize finds now (D344).
+		_, cols := batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv)
+		eng.SetStartupCols(cols)
 	}
 	// :gui hands the live session (unwritten changes, undo history, marks,
 	// registers and all) to GoVi.app. Off macOS guiHandoff is nil and :gui says

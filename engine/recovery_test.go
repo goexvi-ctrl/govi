@@ -226,8 +226,7 @@ func TestRecoverSetsAltName(t *testing.T) {
 	if err := eB.Open("other.txt"); err != nil {
 		t.Fatal(err)
 	}
-	// The absolute name: govi's findRecovery resolves a relative name against
-	// the process directory, not the editor's.
+	// The name eA edited the file by (nvi rcv_read matches it with strcmp).
 	if err := eB.exExecute("recover " + path); err != nil {
 		t.Fatalf("recover: %v", err)
 	}
@@ -269,8 +268,8 @@ func TestPreserveUnchanged(t *testing.T) {
 				t.Fatalf("snapshot %q, want %q", rec.lines, want)
 			}
 		}
-		if abs := e.resolvePath(e.scr.name); rec.orig != abs {
-			t.Errorf("snapshot of %q, want %q", rec.orig, abs)
+		if rec.orig != e.scr.name {
+			t.Errorf("snapshot of %q, want %q", rec.orig, e.scr.name)
 		}
 		if err := e.exExecute("q"); err != nil {
 			t.Fatalf(":q: %v", err)
@@ -333,5 +332,175 @@ func TestPreserveSnapshots(t *testing.T) {
 	e.exExecute("q!")
 	if got := recoverFiles(t, recdir); len(got) != 3 {
 		t.Errorf("after :q! the three snapshots stay, the live file goes: %v", got)
+	}
+}
+
+// D339, D340: :recover and -r find a recovery file by the name the file was
+// edited by, compared as a string (nvi common/recover.c rcv_read:
+// strcmp(file, name)), and the recovered buffer takes that name. The editor's
+// current directory plays no part in the match, so a name edited in one
+// directory is found after :cd to another, and the recovered buffer's
+// relative name is then a file in the new directory.
+func TestRecoverMatchesRecordedName(t *testing.T) {
+	// preserve edits name (relative to dir) in an engine whose cwd is dir,
+	// changes it and runs :preserve.
+	preserve := func(t *testing.T, dir, recdir, name string) {
+		t.Helper()
+		e := New(&captureFrontend{}, Options{})
+		t.Cleanup(func() { e.Close() })
+		e.cwd = dir
+		e.Resize(10, 40)
+		e.exExecute("set recdir=" + recdir)
+		if err := e.Open(name); err != nil {
+			t.Fatal(err)
+		}
+		drive(e, "ochanged\x1b")
+		if err := e.exExecute("preserve"); err != nil {
+			t.Fatal(err)
+		}
+		e.exExecute("q!")
+	}
+	// recover runs cmds then :recover name in an engine whose cwd is dir,
+	// editing other.txt.
+	recover := func(t *testing.T, dir, recdir, name string, cmds ...string) (*Engine, error) {
+		t.Helper()
+		e := New(&captureFrontend{}, Options{})
+		t.Cleanup(func() { e.Close() })
+		e.cwd = dir
+		e.Resize(10, 40)
+		e.exExecute("set recdir=" + recdir)
+		if err := e.Open("other.txt"); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range cmds {
+			if err := e.exExecute(c); err != nil {
+				t.Fatalf("%s: %v", c, err)
+			}
+		}
+		return e, e.exExecute("recover " + name)
+	}
+	setup := func(t *testing.T) (dir, recdir string) {
+		dir, recdir = t.TempDir(), t.TempDir()
+		os.MkdirAll(filepath.Join(dir, "sub"), 0o755)
+		for name, body := range map[string]string{"r.txt": "r\n", "other.txt": "other\n", "sub/f.txt": "f\n"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir, recdir
+	}
+	cases := []struct {
+		name               string
+		editIn, edited     string   // the preserving session's directory and name
+		cmds               []string // run before :recover
+		recoverName        string
+		wantName, wantText string // wantName "" means not found
+	}{
+		{"same name", ".", "r.txt", nil, "r.txt", "r.txt", "r\nchanged"},
+		{"dot slash", ".", "r.txt", nil, "./r.txt", "", ""},
+		{"absolute for relative", ".", "r.txt", nil, "@D@/r.txt", "", ""},
+		{"relative for absolute", ".", "@D@/r.txt", nil, "r.txt", "", ""},
+		{"absolute", ".", "@D@/r.txt", nil, "@D@/r.txt", "@D@/r.txt", "r\nchanged"},
+		{"path, after cd", ".", "sub/f.txt", []string{"cd sub"}, "f.txt", "", ""},
+		{"path as edited, after cd", ".", "sub/f.txt", []string{"cd sub"}, "sub/f.txt", "sub/f.txt", "f\nchanged"},
+		{"edited in sub, after cd", "sub", "f.txt", []string{"cd sub"}, "f.txt", "f.txt", "f\nchanged"},
+		{"edited in sub, no cd", "sub", "f.txt", nil, "f.txt", "f.txt", "f\nchanged"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir, recdir := setup(t)
+			fix := func(s string) string { return strings.ReplaceAll(s, "@D@", dir) }
+			preserve(t, filepath.Join(dir, c.editIn), recdir, fix(c.edited))
+			e, err := recover(t, dir, recdir, fix(c.recoverName), c.cmds...)
+			if c.wantName == "" {
+				want := "No files named " + fix(c.recoverName) + ", readable by you, to recover"
+				if err == nil || err.Error() != want {
+					t.Fatalf("err %v, want %q", err, want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("recover: %v", err)
+			}
+			if e.scr.name != fix(c.wantName) {
+				t.Errorf("buffer name %q, want %q", e.scr.name, fix(c.wantName))
+			}
+			if got := bufText(e); got != c.wantText {
+				t.Errorf("recovered %q, want %q", got, c.wantText)
+			}
+		})
+	}
+
+	// After :cd sub, a recovered f.txt is written to sub/f.txt.
+	t.Run("write after cd", func(t *testing.T) {
+		dir, recdir := setup(t)
+		preserve(t, filepath.Join(dir, "sub"), recdir, "f.txt")
+		e, err := recover(t, dir, recdir, "f.txt", "cd sub")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.exExecute("w"); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := os.ReadFile(filepath.Join(dir, "sub", "f.txt")); string(b) != "f\nchanged\n" {
+			t.Errorf("sub/f.txt = %q", b)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "f.txt")); err == nil {
+			t.Error("f.txt written in the launch directory")
+		}
+	})
+}
+
+// D340: a relative recdir is in the editor's current directory, as in nvi,
+// which does chdir for :cd and opens recdir by its name; and a recovery file
+// named directly (govi only) is found from the editor's directory too.
+func TestRecoverRelativeToEditorCwd(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "sub", "rec"), 0o700)
+	if err := os.WriteFile(filepath.Join(dir, "sub", "f.txt"), []byte("f\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := New(&captureFrontend{}, Options{})
+	t.Cleanup(func() { e.Close() })
+	e.cwd = dir
+	e.Resize(10, 40)
+	if err := e.exExecute("cd sub"); err != nil {
+		t.Fatal(err)
+	}
+	e.exExecute("set recdir=rec")
+	if err := e.Open("f.txt"); err != nil {
+		t.Fatal(err)
+	}
+	drive(e, "x")
+	if err := e.exExecute("preserve"); err != nil {
+		t.Fatal(err)
+	}
+	files := recoverFiles(t, filepath.Join(dir, "sub", "rec"))
+	if len(files) != 2 {
+		t.Fatalf("sub/rec has %v, want the live file and the snapshot", files)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rec")); err == nil {
+		t.Error("rec made in the launch directory")
+	}
+	e.exExecute("q!")
+	// :q! removes the live file; the snapshot stays.
+	files = recoverFiles(t, filepath.Join(dir, "sub", "rec"))
+	if len(files) != 1 {
+		t.Fatalf("after :q! sub/rec has %v, want the snapshot", files)
+	}
+
+	e2 := New(&captureFrontend{}, Options{})
+	t.Cleanup(func() { e2.Close() })
+	e2.cwd = dir
+	e2.Resize(10, 40)
+	e2.exExecute("set recdir=" + t.TempDir())
+	if err := e2.exExecute("cd sub"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e2.exExecute("recover rec/" + filepath.Base(files[0])); err != nil {
+		t.Fatalf("recover by recovery file name: %v", err)
+	}
+	if e2.scr.name != "f.txt" || !e2.scr.modified {
+		t.Errorf("recovered as %q (modified %v), want f.txt", e2.scr.name, e2.scr.modified)
 	}
 }

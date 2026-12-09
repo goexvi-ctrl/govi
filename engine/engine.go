@@ -159,6 +159,17 @@ type Engine struct {
 	interrupted atomic.Bool
 	interruptCh chan struct{} // buffered(1)
 
+	// startIntr is a ^C typed at the startup "Press Enter to continue"
+	// prompt (StartupInterrupted), not yet reported; intrSeen records that
+	// the command being run has seen the interrupt (Interrupted) and so
+	// reports it itself.
+	startIntr bool
+	intrSeen  bool
+
+	// startCols is the terminal's width at startup (SetStartupCols), the
+	// width messages made before the screen exists are cut to.
+	startCols int
+
 	// poller is the frontend's InterruptPoller when it implements one (set at
 	// New); pollCount/lastPoll throttle how often Interrupted calls it.
 	poller    InterruptPoller
@@ -485,7 +496,7 @@ func (e *Engine) openFile(path string) error {
 		e.scr.msg = fmt.Sprintf("%s: already locked, session is read-only", e.scr.name)
 		e.scr.msgKind = MsgInfo
 	}
-	if e.hasRecovery(resolved) {
+	if e.hasRecovery(e.scr.name) {
 		e.scr.msg = fmt.Sprintf("%s: recovery file exists; use :recover %% to restore it", e.scr.name)
 		e.scr.msgKind = MsgInfo
 	}
@@ -854,6 +865,14 @@ func (e *Engine) Input(ev Event) {
 	// next command.
 	defer e.clearInterrupt()
 	e.flushMapped = false
+	if e.startIntr {
+		switch ev.(type) {
+		case KeyEvent, StringEvent:
+			// The startup ^C is still set for this command: what it
+			// polls stops at once, as in nvi (INTERRUPTED).
+			e.interrupted.Store(true)
+		}
+	}
 
 	before := e.snap()
 
@@ -899,6 +918,9 @@ func (e *Engine) Input(ev Event) {
 		}
 	default:
 		// SuspendEvent: nothing to do.
+	}
+	if e.startIntr {
+		e.reportStartupInterrupt(ev)
 	}
 
 	// A message left by a vi command that is wider than the screen is split

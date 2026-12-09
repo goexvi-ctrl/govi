@@ -420,3 +420,33 @@ func TestPtyQThenViNoBell(t *testing.T) {
 	s.send(":q\r")
 	s.waitExit()
 }
+
+// D343: at the startup "Press Enter to continue: " (here after a failing -c
+// command) every character but the newline rings the bell, as nvi's wait
+// loop does (common/main.c). D342: a ^C there ends the wait instead of
+// killing the editor; vi starts, and its first command reports
+// "Interrupted" (the flag nvi's wait leaves set).
+func TestPtyStartupPrompt(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	prompt := "Press Enter to continue: "
+	s := startPtySession(t, "govi", "-c", "zzz", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, prompt) })
+	s.send("ab\x1b\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) })
+	o := s.output()
+	o = o[strings.Index(o, prompt):strings.Index(o, smcup)]
+	if n := strings.Count(o, "\a"); n != 3 {
+		t.Errorf("%d bells at the prompt, want 3: %q", n, o)
+	}
+	s.send(":q\r")
+	s.waitExit()
+
+	s = startPtySession(t, "govi", "-c", "zzz", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, prompt) })
+	s.send("\x03")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) })
+	s.send("x")
+	s.waitOutput(func(o string) bool { return strings.Contains(o[strings.Index(o, smcup):], "Interrupted") })
+	s.send(":q!\r")
+	s.waitExit()
+}
