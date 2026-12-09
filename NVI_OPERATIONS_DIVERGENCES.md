@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 399 (D001-D399). D258-D399 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 403 (D001-D403). D258-D403 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -545,6 +545,10 @@ numbered list when the list is next renumbered.
 - level 4: [D397](#D397) -- a tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi says "Pattern not found" -- decided: follow nvi
 - level 5: [D398](#D398) -- `:set lisp` / `nolisp`: nvi says "The lisp option is not implemented.", govi is silent -- decided: follow nvi
 - level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files -- decided: follow nvi
+- [FIXED] level 4: [D400](#D400) -- `:g` was quadratic in the number of matched lines (Gemini G-33)
+- [FIXED] level 4: [D401](#D401) -- `:0s/pat/rep/ count` range from address 0 now follows nvi (Gemini G-10)
+- nvi-bug group (proposed): [D402](#D402) -- nvi skips the character after a `:s` count (`1p`, `1g`); keep govi
+- nvi-bug group (proposed): [D403](#D403) -- nvi wraps a `:s` count of 2^32 or more; keep govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -578,7 +582,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D399, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D403, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6621,6 +6625,58 @@ checked; entries checked only by reading nvi's source say so.
 - Proposed (catmerge, not yet reviewed by Fable): follow nvi. Treat a variable that is set to the empty string as set (os.LookupEnv); it is the documented way to turn the startup files off.
 - **Decided (user, 2026-12-08):** follow nvi: a NEXINIT or EXINIT that exists with an empty value counts as set (nvi ex/ex_init.c:185 tests getenv() != NULL), so it suppresses EXINIT and the home startup files.
 - Found by: catmerge (re-check of Fable's challenge 11)
+
+<a id="D400"></a>
+
+### D400 -- `:g` is quadratic in the number of matched lines [FIXED]
+- Kind: performance
+- Operation(s): `:g` / `:v` whose body inserts or deletes lines
+- Fixture: 20000 / 40000 / 80000 lines of `x`
+- Keys: batch `g/./d` then `q!`; also `g/./t.`
+- nvi: 0.06 / 0.08 / 0.12 s; it marks each matched line in its line record (ex/ex_global.c).
+- govi: 0.38 / 1.36 / 5.49 s; every line insert or delete walked the whole `:g` match list.
+- Reproduced: Gemini code review (G-33), re-run by the main session, 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): the match list shifts lazily (gLines, a Fenwick tree over the matches, engine/glines.go), so each line edit costs O(log^2 n). Results unchanged (21 `:g` bodies compared with the old code); 80000 lines take 0.12 s. Tests: TestGLinesMatchesSliceModel, TestGlobalLinearTime, BenchmarkGlobalDelete.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-33)
+
+<a id="D401"></a>
+
+### D401 -- `:0s/pat/rep/ count`: the range from address 0 [FIXED]
+- Kind: behavioral
+- Operation(s): `:s` with a count, from address 0 or with a count of 0
+- Fixture: `a1` `a2` `a3` `a4`
+- Keys: batch `0s/a/Z/ 1` ; `0s/a/Z/ 0` ; `1s/a/Z/ 0` ; `0s/a/Z/ 2`
+- nvi: addr2 = addr2+count-1, and the last line when that line does not exist (line 0 does not); the loop starts at line 1 (ex/ex_subst.c:418-431, 493). So `0s 1`, `0s 0` and `1s 0` change every line; `0s 2` changes line 1.
+- govi: `0s 1`, `0s 0` and `1s 0` said "No match found"; `0s 2` changed line 1.
+- Reproduced: Gemini code review (G-10), re-run by the main session, 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs, matched to nvi): nvi's rule as above; a count past the last line is clamped before the sum. Left: nvi's 32-bit wrap of a count of 2^32 or more ([D403](#D403)). Tests: TestExSubstCountFromZero.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-10)
+
+<a id="D402"></a>
+
+### D402 -- `:s` count followed directly by a flag
+- Kind: behavioral
+- Operation(s): `:s` with a count followed by a character
+- Fixture: `aa1` `a2`
+- Keys: batch `1s/a/Z/ 1p` ; `1s/a/Z/ 1g` ; `1s/a/Z/ 1x`
+- nvi: the flags loop's `++s` skips the character right after the digits (ex_subst.c "Loop increment correction" covers only the end of the string): `1p` prints nothing, `1g` is not global ("Za1"), `1x` is accepted silently. With a blank between (`1 p`) the flag works.
+- govi: `1p` prints "Za1", `1g` gives "ZZ1", `1x` is a usage error.
+- Reproduced: gperf fix agent, 2026-12-08
+- Notes: likely an nvi bug; govi's reading looks like the intended one.
+- Found by: gperf fix agent
+
+<a id="D403"></a>
+
+### D403 -- `:s` count of 2^32 or more
+- Kind: behavioral
+- Operation(s): `:s` with a huge count
+- Fixture: `a1` `a2` `a3` `a4`
+- Keys: batch `2s/a/Z/ 4294967296`
+- nvi: "No match found": addr2 wraps to line 1 in its 32-bit recno_t.
+- govi: changes lines 2-4.
+- Reproduced: gperf fix agent, 2026-12-08
+- Notes: an nvi overflow bug.
+- Found by: gperf fix agent
 
 ## Excluded / not counted
 
