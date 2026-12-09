@@ -103,6 +103,11 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	interrupted, err := tr.TermRun(c)
 	if interrupted {
 		e.termIntr = e.termOut // vi: termResolve goes back without the wait
+		if e.scr.mode == ModeExText && utilityFailed(err) {
+			// ex: proc_wait says how the utility ended (D458); exBang
+			// writes the closing "!" before the "Interrupted".
+			e.exEchoMsg(e.placeMsg(bangErrorMsg(cmd, err)), MsgError)
+		}
 		return errInterrupted
 	}
 	if err != nil {
@@ -189,7 +194,7 @@ func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (
 	}
 	interrupted, err := rd.TermRead(c)
 	if interrupted {
-		return buf.String(), errInterrupted
+		return buf.String(), interruptedWith(buf.String(), err)
 	}
 	return buf.String(), err
 }

@@ -355,7 +355,7 @@ func (e *Engine) runColon(line string) {
 	e.inColon = true
 	defer func() { e.inColon = wasIn }()
 	interrupted, shown := false, false
-	if err := e.exExecute(line); err == errInterrupted {
+	if err := e.exExecute(line); errors.Is(err, errInterrupted) {
 		// nvi's vi loop reports it after the command is resolved (vi.c
 		// gc_err_noflush), so it gets no period.
 		interrupted = true

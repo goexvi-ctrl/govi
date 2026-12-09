@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -111,8 +112,23 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 	}
 	out, err := e.runShellStdout("echo " + pattern)
 	if errors.Is(err, errInterrupted) {
-		// nvi's messages for the killed shell are dropped while the
-		// interrupt is set: only "Interrupted" shows (D446).
+		// vi drops nvi's messages for the killed shell while the interrupt
+		// is set: only "Interrupted" shows (D446). Ex shows argv_sexp's:
+		// the read of the shell's output fails (EINTR), proc_wait says how
+		// the shell ended -- a signal only, its exit status is not
+		// reported for an expansion -- and the expansion fails (D458).
+		e.intrUnseen = true
+		if e.intrMessages() {
+			sh := filepath.Base(e.shellProg())
+			e.exEchoMsg(e.placeMsg("I/O error: "+sh), MsgError)
+			out, werr, ok := intrResult(err)
+			if _, _, sig := killedBySignal(werr); ok && sig {
+				e.exEchoMsg(e.placeMsg(bangErrorMsg(sh, werr)), MsgError)
+			}
+			if !ok || utilityFailed(werr) || strings.TrimSpace(out) == "" {
+				e.exEchoMsg(e.placeMsg("Shell expansion failed"), MsgError)
+			}
+		}
 		return nil, err
 	}
 	if err != nil {

@@ -14,7 +14,10 @@
 // and the frontend decides how to draw them.
 package engine
 
-import "os/exec"
+import (
+	"os"
+	"os/exec"
+)
 
 // Mode is the editor's current interaction mode, as the user perceives it.
 type Mode int
@@ -256,7 +259,8 @@ type TerminalRunner interface {
 	TermWrite(s string)
 	// TermRun runs c with the terminal as its standard input, output and
 	// error and waits for it. A ^C typed meanwhile goes to the command; the
-	// editor is not stopped by it, and interrupted reports it.
+	// editor is not stopped by it, and interrupted reports it, with err how
+	// the command ended (nvi proc_wait's message in ex mode, D458).
 	TermRun(c *exec.Cmd) (interrupted bool, err error)
 	// TermKey writes prompt where the cursor is, cut to the terminal's width
 	// and clearing the rest of the line, and reads one key in raw mode (nvi
@@ -297,6 +301,25 @@ type TermReader interface {
 	// typed meanwhile goes to the command, and interrupted reports it, as
 	// TermRun's does.
 	TermRead(c *exec.Cmd) (interrupted bool, err error)
+}
+
+// TermHolder is implemented by a host whose terminal a command run through
+// pipes may still use: a filter, :w !cmd, a shell file-name expansion, which
+// nvi runs in vi with its terminal as it is (ex/ex_filter.c, ex_argv.c
+// argv_sexp). nvi is blocked reading the command's output meanwhile and does
+// not read the terminal, so the command can open /dev/tty and read what is
+// typed there (`:w !sudo tee %` asks for a password so) (D459).
+type TermHolder interface {
+	// TermHold stops reading the terminal, so that the command gets what
+	// is typed, and leaves it in vi's mode with the signal keys on, as
+	// nvi's is: a ^C is the terminal's SIGINT, to the command and the
+	// editor both (Engine.InterruptSignal). The cursor goes to the start
+	// of the bottom row. tty is the terminal, for a command that takes it
+	// as its standard input, or nil when the host has none to give;
+	// release puts the terminal back and goes on reading it, and must be
+	// called once the command has ended. Keys typed after the command
+	// ended are read then.
+	TermHold() (tty *os.File, release func())
 }
 
 // TypeaheadReporter is implemented by a host that reads keys in bursts and

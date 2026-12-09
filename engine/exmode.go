@@ -145,6 +145,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	// place msgq gives the -c command (ex_run_str's "-c option" name).
 	oldName, oldLine := e.ifName, e.ifLine
 	e.ifName, e.ifLine = "-c option", 1
+	e.intrUnseen = false
 	err := e.exExecute(cmd)
 	e.ifName, e.ifLine = oldName, oldLine
 	e.batchStartup = false
@@ -157,6 +158,15 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 
 	cur := e.scr // the command may have switched screens
 	switch {
+	case errors.Is(err, errInterrupted) && !silent:
+		// nvi's ex_run_str reports no "Interrupted": the interrupt stays
+		// set, and vi reports it after its first command, as for a ^C at
+		// the startup prompt (D342). What the command said before goes
+		// with the startup output (D458).
+		e.startupCmdIntr = startupIntrSeen
+		if e.intrUnseen {
+			e.startupCmdIntr = startupIntrUnseen
+		}
 	case err != nil:
 		for i, m := range strings.Split(err.Error(), "\n") {
 			if m == "" { // errQuiet: an M_INFO message the batch drops
@@ -199,6 +209,26 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 		e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, l, i < len(inv) && inv[i])
 	}
 	return err == nil
+}
+
+// Interrupt states of the startup command (startupCmdIntr).
+const (
+	startupIntrNone = iota
+	startupIntrSeen
+	startupIntrUnseen
+)
+
+// TakeStartupInterrupt reports, once, whether a ^C stopped the -c command
+// (RunStartupCmd) (D458). The host then has vi report "Interrupted" after its
+// first command (StartupInterrupted), as nvi does. noWait is set when the
+// command failed without looking at the interrupt (a :r !cmd, :w !cmd or a
+// shell expansion): nvi's wait for Enter after the startup output, which
+// takes an interrupt not yet seen as its answer, then ends as soon as its
+// prompt is written.
+func (e *Engine) TakeStartupInterrupt() (intr, noWait bool) {
+	st := e.startupCmdIntr
+	e.startupCmdIntr = startupIntrNone
+	return st != startupIntrNone, st == startupIntrUnseen
 }
 
 // StartupCmdEndsBatch reports whether the -c command that just failed ends

@@ -104,7 +104,10 @@ func (e *Engine) runBangNoRange(cmd string) error {
 		out, err = e.runBangPTY(e.shellProg(), cmd, e.cwd, cols, rows)
 	}
 	if errors.Is(err, errInterrupted) {
-		return err // ^C: no partial transcript, report "Interrupted"
+		// ^C: no partial transcript, report "Interrupted"; ex says first
+		// how the utility ended (D458).
+		e.reportIntr(cmd, err)
+		return err
 	}
 	e.presentBangOutput(out)
 	if err != nil {

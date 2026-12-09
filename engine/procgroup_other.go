@@ -8,7 +8,7 @@ import "os/exec"
 func ownGroup(c *exec.Cmd) {}
 
 // interruptCmd kills the started command c (there is no SIGINT to send).
-func interruptCmd(c *exec.Cmd) (kill func()) {
+func interruptCmd(c *exec.Cmd, sendSig bool) (kill func()) {
 	if c.Process != nil {
 		_ = c.Process.Kill()
 	}

@@ -29,6 +29,11 @@ import (
 // Setsid), and a ^C goes to its group too. The commands given the terminal
 // itself (:sh, a :! run on the terminal) are not run through here: the ^C
 // typed there is a signal that reaches them directly.
+//
+// Where the terminal's own ^C is a signal -- ex mode, a startup command, a
+// vi filter holding the terminal (TermHolder, D459) -- the command in the
+// editor's group has had that SIGINT, and is not sent another
+// (Engine.InterruptSignal); what is left after cmdKillDelay is still killed.
 
 // ttyShared reports whether the editor has a controlling terminal that the
 // commands it runs may use. A test may replace it.
@@ -69,8 +74,10 @@ func cmdGroup(c *exec.Cmd) (int, bool) {
 // interruptCmd sends the started command c the SIGINT nvi's terminal sends
 // its foreground process group: to c's own group, or else to c and each of
 // its descendants. It returns kill, which kills what is left of them, stopped
-// processes too.
-func interruptCmd(c *exec.Cmd) (kill func()) {
+// processes too. sendSig false means the terminal has sent its own SIGINT
+// (Engine.InterruptSignal): a command in the editor's group has had it, and
+// gets no second one; one in a group of its own still does.
+func interruptCmd(c *exec.Cmd, sendSig bool) (kill func()) {
 	if c.Process == nil {
 		return func() {}
 	}
@@ -80,9 +87,11 @@ func interruptCmd(c *exec.Cmd) (kill func()) {
 	}
 	shell := c.Process.Pid
 	pids := descendants(shell)
-	_ = c.Process.Signal(syscall.SIGINT)
-	for _, p := range pids {
-		_ = syscall.Kill(p, syscall.SIGINT)
+	if sendSig {
+		_ = c.Process.Signal(syscall.SIGINT)
+		for _, p := range pids {
+			_ = syscall.Kill(p, syscall.SIGINT)
+		}
 	}
 	return func() {
 		// What the shell started since, while it is still there; once it

@@ -58,6 +58,8 @@ func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) 
 	var buf bytes.Buffer
 	c.Stdout = &buf
 	c.Stderr = &buf
+	_, release := e.holdTerminal()
+	defer release()
 	if err := c.Start(); err != nil {
 		return "", err
 	}
@@ -93,9 +95,16 @@ func (e *Engine) runShellStdout(cmd string) (string, error) {
 	c.Env = shellEnv(e.bangCols(), e.bangRows())
 	ownGroup(c)
 	// Interruptible, as nvi's argv_sexp is: a ^C there is a SIGINT to the
-	// shell (D446). Standard error goes nowhere (c.Stderr is nil).
+	// shell (D446). Standard error goes nowhere (c.Stderr is nil); standard
+	// input is the terminal, as nvi's shell inherits it, when the host
+	// holds it for the command (D459).
 	var buf bytes.Buffer
 	c.Stdout = &buf
+	tty, release := e.holdTerminal()
+	defer release()
+	if tty != nil {
+		c.Stdin = tty
+	}
 	if err := c.Start(); err != nil {
 		return "", err
 	}
@@ -103,6 +112,43 @@ func (e *Engine) runShellStdout(cmd string) (string, error) {
 		err := c.Wait()
 		return buf.String(), err
 	})
+}
+
+// holdTerminal has the host stop reading the terminal while a command run
+// through pipes may read it, in vi (TermHolder, D459). In ex mode, at a
+// startup command and at the terminal's continue prompt the terminal is
+// not being read already; a script (exSilent) and an in-process runner have
+// none to give. It returns the terminal for a standard input, or nil, and
+// the release to call when the command has ended.
+func (e *Engine) holdTerminal() (*os.File, func()) {
+	h, ok := e.host.(TermHolder)
+	if !ok || e.cmdRunner != nil || e.exSilent || e.startup || e.scr.mode == ModeExText {
+		return nil, func() {}
+	}
+	return h.TermHold()
+}
+
+// intrMessages reports whether an interrupted utility's end is reported,
+// as nvi's proc_wait does: in ex mode and at a startup command. vi drops
+// the messages a command gives while the interrupt is set (vi/vs_msg.c),
+// leaving only "Interrupted" (D458).
+func (e *Engine) intrMessages() bool {
+	return e.scr.mode == ModeExText || e.startup
+}
+
+// reportIntr reports, with nvi proc_wait's message, how the utility cmd that
+// a ^C stopped (err, from awaitCmd or a terminal run) ended, in ex mode
+// (intrMessages): "<cmd>: received signal: Interrupt" when the signal killed
+// it, or its exit status. It returns what the utility wrote.
+func (e *Engine) reportIntr(cmd string, err error) string {
+	if !e.intrMessages() {
+		return ""
+	}
+	out, werr, ok := intrResult(err)
+	if ok && utilityFailed(werr) {
+		e.bangError(cmd, werr)
+	}
+	return out
 }
 
 func shellEnv(cols, rows int) []string {
@@ -271,7 +317,10 @@ func (e *Engine) runShellTerminal(tr TerminalRunner, shell, cmd string) error {
 	}
 	// A ^C typed to the shell is the shell's: nvi's proc_wait waits on,
 	// "ignoring interruptions".
-	_, err := tr.TermRun(c)
+	interrupted, err := tr.TermRun(c)
+	if interrupted {
+		err = nil // as before D458: no message for a shell the ^C ended
+	}
 	var msgs []string
 	if err != nil {
 		msgs = shellFailMsgs(shell, cmd, err)
@@ -568,6 +617,12 @@ func (e *Engine) exBang(c *exCmd) error {
 		c.autoprint = true
 		err = e.filterLines(c.addr1, c.addr2, cmd)
 	}
+	if errors.Is(err, errInterrupted) && e.intrMessages() {
+		// nvi's ex_bang ignores the utility's failure: ex's closing "!"
+		// comes, and then the interrupt is reported (D458).
+		e.bangEcho("!")
+		return err
+	}
 	if err != nil {
 		return err // pre-execution failure (bad address) or interrupt
 	}
@@ -605,7 +660,10 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	}
 	out, err := e.runShellCmd(cmd, in.String(), e.bangCols(), e.bangRows())
 	if errors.Is(err, errInterrupted) {
-		return err // ^C: leave the buffer unchanged, report "Interrupted"
+		// ^C: leave the buffer unchanged (D449), report "Interrupted"; ex
+		// says first how the utility ended (D458).
+		e.reportIntr(cmd, err)
+		return err
 	}
 	if err != nil {
 		// nvi still replaces the filtered lines with stdout/stderr even when
@@ -685,7 +743,21 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 	}
 	out, err := e.runShellCmd(cmd, in.String(), e.bangCols(), e.bangRows())
 	if errors.Is(err, errInterrupted) {
-		return err // ^C: nothing to show, report "Interrupted"
+		// ^C: report "Interrupted". In ex mode, as nvi's filter_ldisplay
+		// shows each line as it comes, what the utility wrote is shown,
+		// and how it ended (D458); vi shows nothing.
+		e.intrUnseen = true
+		if e.intrMessages() {
+			if out, werr, ok := intrResult(err); ok {
+				if out != "" {
+					e.presentBangOutput(out)
+				}
+				if utilityFailed(werr) {
+					e.bangError(cmd, werr)
+				}
+			}
+		}
+		return err
 	}
 	if err != nil {
 		// Like a filter, still show stdout/stderr when the utility fails;
@@ -762,12 +834,16 @@ func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error)
 		// command then fails "Interrupted" (exRead).
 		out, err = e.runReadTerminal(tr, rd, cmd)
 		if errors.Is(err, errInterrupted) {
+			e.reportIntr(cmd, err) // ex: how it ended (D458)
+			e.intrUnseen = true
 			return splitOutputLines(out), errInterrupted, nil
 		}
 	} else {
 		out, err = e.runShellCmd(cmd, "", e.bangCols(), e.bangRows())
 	}
 	if errors.Is(err, errInterrupted) {
+		e.reportIntr(cmd, err) // ex: how it ended (D458)
+		e.intrUnseen = true
 		return nil, nil, err // ^C: insert nothing, report "Interrupted"
 	}
 	if err != nil {

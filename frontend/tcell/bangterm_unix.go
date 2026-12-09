@@ -72,10 +72,10 @@ func (f *Frontend) TermWrite(s string) {
 // reaches the command and the editor both (the editor stays in the
 // terminal's process group, as nvi does). The editor's own signal handling
 // is set aside meanwhile: an interrupt is the command's, and is reported as
-// interrupted, not taken as the editor's next ^C; ^\ is dropped; the other
-// signals are handled once the command is done. ^Z (SIGTSTP) is not caught,
-// so it stops the editor along with the command, and the shell's fg resumes
-// both.
+// interrupted, with how the command ended, not taken as the editor's next
+// ^C; ^\ is dropped; the other signals are handled once the command is
+// done. ^Z (SIGTSTP) is not caught, so it stops the editor along with the
+// command, and the shell's fg resumes both.
 func (f *Frontend) TermRun(c *exec.Cmd) (bool, error) {
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return f.runOnTerminal(c)
@@ -182,7 +182,8 @@ func (f *Frontend) runOnTerminal(c *exec.Cmd) (bool, error) {
 		}
 	}
 	if interrupted {
-		return true, nil
+		// With how the command ended, for ex's message (D458).
+		return true, err
 	}
 	return false, err
 }

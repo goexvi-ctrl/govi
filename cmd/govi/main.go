@@ -488,7 +488,9 @@ func catchStartupInterrupts(eng *engine.Engine) (stop func()) {
 		for {
 			select {
 			case <-ch:
-				eng.Interrupt()
+				// The terminal's ^C, which a startup command's
+				// utility has had too (InterruptSignal).
+				eng.InterruptSignal()
 			case <-done:
 				return
 			}

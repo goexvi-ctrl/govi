@@ -197,15 +197,23 @@ func (f *Frontend) Run() {
 // "Interrupted" after its first command (vi/vi.c gc_err_noflush); ex clears
 // it before reading a command (ex/ex.c ex). It returns true when a fatal
 // signal has ended the editor.
+//
+// A ^C that stopped the -c command is reported by vi in the same way
+// (Engine.TakeStartupInterrupt, D458). When the command failed without
+// looking at it (a :r !cmd, :w !cmd, a shell expansion), nvi's wait loop
+// takes it as its answer: the prompt is written and vi starts at once.
 func (f *Frontend) startupPause(sigCh <-chan os.Signal) (exit bool) {
 	out := f.eng.TakeStartupLines()
-	if len(out) == 0 {
-		return false
+	cmdIntr, noWait := f.eng.TakeStartupInterrupt()
+	intr := false
+	if len(out) != 0 {
+		writeStartupLines(os.Stdout, exScreenRows(), out)
+		fmt.Fprint(os.Stdout, "Press Enter to continue: ")
+		if !noWait {
+			intr, exit = startupWait(os.Stdin, os.Stdout, sigCh, f.handleSignal)
+		}
 	}
-	writeStartupLines(os.Stdout, exScreenRows(), out)
-	fmt.Fprint(os.Stdout, "Press Enter to continue: ")
-	intr, exit := startupWait(os.Stdin, os.Stdout, sigCh, f.handleSignal)
-	if intr && !f.eng.ExActive() {
+	if (intr || cmdIntr) && !exit && !f.eng.ExActive() {
 		f.eng.StartupInterrupted()
 	}
 	return exit
@@ -466,7 +474,8 @@ func (f *Frontend) exFeedInterruptible(sigCh <-chan os.Signal, line string) ([]e
 	fwd := make(chan struct{})
 	take := func(sig os.Signal) {
 		if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
-			f.eng.Interrupt()
+			// The terminal's ^C: a command sharing it has had it too.
+			f.eng.InterruptSignal()
 		} else {
 			held = append(held, sig)
 		}

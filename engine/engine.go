@@ -170,6 +170,18 @@ type Engine struct {
 	// loops poll interrupted; blocking operations select on interruptCh.
 	interrupted atomic.Bool
 	interruptCh chan struct{} // buffered(1)
+	// intrUnseen is set when a command a ^C stopped fails without looking
+	// at the interrupt, as nvi's :r !, :w ! and shell expansion do: at a
+	// startup command nvi's wait for Enter then ends at once
+	// (startupCmdIntr, D458).
+	intrUnseen bool
+	// startupCmdIntr records that the -c command was interrupted, for the
+	// host (TakeStartupInterrupt): startupIntrSeen, or startupIntrUnseen
+	// when the interrupt was not looked at (intrUnseen).
+	startupCmdIntr int
+	// intrBySignal is set when the interrupt came as the terminal's SIGINT
+	// (InterruptSignal), which the commands sharing the terminal have had.
+	intrBySignal atomic.Bool
 
 	// startIntr is a ^C typed at the startup "Press Enter to continue"
 	// prompt (StartupInterrupted), not yet reported; intrSeen records that

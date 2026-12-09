@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"os/exec"
+	"syscall"
 	"time"
 )
 
@@ -45,6 +46,16 @@ func (e *Engine) Interrupt() {
 	case e.interruptCh <- struct{}{}:
 	default: // already signalled; the flag is enough
 	}
+}
+
+// InterruptSignal is Interrupt for a ^C that came as a SIGINT from the
+// terminal, which every process in its foreground group has had too: a
+// command run in the editor's group with the terminal's signal keys on (ex
+// mode, startup commands, a vi filter holding the terminal) has had it
+// already, and is not sent another (awaitCmd), as nvi's terminal sends one.
+func (e *Engine) InterruptSignal() {
+	e.intrBySignal.Store(true)
+	e.Interrupt()
 }
 
 // InterruptPoller is implemented by a Frontend whose host cannot deliver a ^C
@@ -149,42 +160,117 @@ func (e *Engine) InterruptChan() <-chan struct{} { return e.interruptCh }
 // awaitCmd waits for an already-started command c, collecting its result with
 // finish (which blocks until the output is ready and returns it), unless the
 // user presses ^C first. On interrupt it sends the command the SIGINT nvi's
-// terminal sends (interruptCmd: the shell and every utility it started) and
-// returns errInterrupted at once, without waiting for finish: govi does not
-// wait on, as nvi's proc_wait does, for a utility that is slow to die. What
-// the SIGINT has not ended within cmdKillDelay is killed, so nothing is left
-// running, and the helper goroutine, whose result lands in the buffered(1)
-// channel with no reader, ends with it. A command whose shell is done in time
-// keeps what ignored the SIGINT and holds none of its pipes: a job it started
-// with &, as in nvi.
+// terminal sends (interruptCmd: the shell and every utility it started),
+// unless the terminal has sent it already (InterruptSignal), and returns a
+// *cmdInterrupted at once, without waiting for finish: govi does not wait
+// on, as nvi's proc_wait does, for a utility that is slow to die. What the
+// SIGINT has not ended within cmdKillDelay is killed, so nothing is left
+// running, and the helper goroutine ends with it. A command whose shell is
+// done in time keeps what ignored the SIGINT and holds none of its pipes: a
+// job it started with &, as in nvi. The error is errInterrupted
+// (errors.Is); an ex mode caller asks it how the command ended
+// (intrResult), for nvi's messages (D458).
+//
+// A command that shares the terminal's process group gets the terminal's ^C
+// itself, as the editor does: it may be done before the editor's copy of the
+// signal has been taken. A command that ends on SIGINT is therefore given a
+// moment for that interrupt to arrive (intrGrace), and is then reported as
+// interrupted too.
 //
 // c must already be started (so c.Process is non-nil for the kill). finish is
 // run on the helper goroutine, so it may read output buffers the command fills.
 func (e *Engine) awaitCmd(c *exec.Cmd, finish func() (string, error)) (string, error) {
-	type result struct {
-		out string
-		err error
-	}
-	done := make(chan result, 1)
+	done := make(chan cmdResult, 1)
 	go func() {
 		out, err := finish()
-		done <- result{out, err}
+		done <- cmdResult{out, err}
 	}()
 	select {
 	case r := <-done:
+		if endedOnInterrupt(r.err) {
+			select {
+			case <-e.interruptCh:
+				e.interruptCh <- struct{}{} // still pending for the caller
+				return "", interruptedWith(r.out, r.err)
+			case <-time.After(intrGrace):
+			}
+		}
 		return r.out, r.err
 	case <-e.interruptCh:
-		kill := interruptCmd(c)
+		kill := interruptCmd(c, !e.intrBySignal.Load())
+		ci := &cmdInterrupted{end: make(chan struct{})}
 		go func() {
+			var r cmdResult
 			select {
-			case <-done:
+			case r = <-done:
 			case <-time.After(cmdKillDelay):
 				kill()
+				r = <-done
 			}
+			ci.out, ci.err = r.out, r.err
+			close(ci.end)
 		}()
-		return "", errInterrupted
+		return "", ci
 	}
 }
+
+// cmdResult is what a command run by awaitCmd left: its output and how it
+// ended.
+type cmdResult struct {
+	out string
+	err error
+}
+
+// cmdInterrupted is the error of a command a ^C stopped (awaitCmd). It is
+// errInterrupted to errors.Is; intrResult waits for the command's end.
+type cmdInterrupted struct {
+	end chan struct{} // closed once out and err are set
+	out string
+	err error
+}
+
+func (c *cmdInterrupted) Error() string        { return errInterrupted.Error() }
+func (c *cmdInterrupted) Is(target error) bool { return target == errInterrupted }
+
+// interruptedWith is the cmdInterrupted of a command that has ended, with
+// output out and wait error err.
+func interruptedWith(out string, err error) *cmdInterrupted {
+	c := &cmdInterrupted{end: make(chan struct{}), out: out, err: err}
+	close(c.end)
+	return c
+}
+
+// intrResult returns what the interrupted command of err (a cmdInterrupted)
+// wrote and how it ended -- its wait error, nil for a clean exit -- once it
+// has ended, as nvi's proc_wait waits for it. It waits at most a moment past
+// the kill (cmdKillDelay); ok is false when there is no result to report.
+func intrResult(err error) (out string, werr error, ok bool) {
+	var ci *cmdInterrupted
+	if !errors.As(err, &ci) {
+		return "", nil, false
+	}
+	select {
+	case <-ci.end:
+		return ci.out, ci.err, true
+	case <-time.After(cmdKillDelay + time.Second):
+		return "", nil, false
+	}
+}
+
+// endedOnInterrupt reports whether err is the end of a command that the
+// terminal's interrupt stopped: killed by SIGINT, or a shell's exit with
+// 128+SIGINT.
+func endedOnInterrupt(err error) bool {
+	if sig, _, ok := killedBySignal(err); ok {
+		return sig == syscall.SIGINT
+	}
+	code, ok := exitedNonzero(err)
+	return ok && code == 128+int(syscall.SIGINT)
+}
+
+// intrGrace is how long a command that ended on SIGINT waits for the
+// editor's own copy of the terminal's interrupt (awaitCmd).
+var intrGrace = 100 * time.Millisecond
 
 // cmdKillDelay is how long an interrupted command has to end on its SIGINT
 // before it is killed (awaitCmd).
@@ -204,6 +290,7 @@ func (e *Engine) ClearInterrupt() { e.clearInterrupt() }
 // next command.
 func (e *Engine) clearInterrupt() {
 	e.interrupted.Store(false)
+	e.intrBySignal.Store(false)
 	e.intrSeen = false
 	select {
 	case <-e.interruptCh:
