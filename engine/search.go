@@ -48,6 +48,11 @@ func (e *Engine) compilePatternFlags(p string, ere bool) (*regex.Regex, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p != e.scr.lastPattern || !e.scr.searchDirUnset {
+		// A new pattern (a search, :s, :g) sets the direction too; a
+		// reused one (n, :s//) leaves it as it is.
+		e.scr.searchDirUnset = false
+	}
 	e.scr.lastPattern = exp
 	e.scr.lastPatternERE = ""
 	if ere {
@@ -124,6 +129,12 @@ func expandPatternTilde(p, repl string, magic bool) string {
 		b.WriteRune(rs[i])
 	}
 	return b.String()
+}
+
+// setSearchDir records the direction of the search being made, nvi's
+// SEARCH_SET.
+func (s *screen) setSearchDir(dir searchDir) {
+	s.lastSearchDir, s.searchDirUnset = dir, false
 }
 
 // searchFrom finds the next match of re from the given position in the given
@@ -238,7 +249,7 @@ func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (Pos, error) {
 	if err != nil {
 		return Pos{}, err
 	}
-	e.scr.lastSearchDir = dir
+	e.scr.setSearchDir(dir)
 	var from Pos
 	if dir == searchFwd {
 		from = Pos{Line: cur, Col: len(e.scr.lineView(cur))} // skip the rest of cur
@@ -266,7 +277,7 @@ func (e *Engine) startSearchFlags(pattern string, dir searchDir, ere bool) error
 	if err != nil {
 		return err
 	}
-	e.scr.lastSearchDir = dir
+	e.scr.setSearchDir(dir)
 	prev := e.scr.cursor
 	pos, wrapped, ok := e.searchFrom(re, e.scr.cursor, dir)
 	if !ok {
@@ -618,7 +629,7 @@ func (e *Engine) searchLineSearch(rs []rune, i int, from Pos) (Pos, int, error) 
 	if err != nil {
 		return Pos{}, 0, err
 	}
-	s.lastSearchDir = dir
+	s.setSearchDir(dir)
 	if n := s.store.Lines(); n > 0 && (from.Line < 1 || from.Line > n) {
 		// A ';' after an address off the end of the file.
 		return Pos{}, 0, e.searchAddrExists(from.Line)
@@ -717,7 +728,9 @@ func (e *Engine) searchCurrentWord(opposite bool) error {
 // or N (opposite) search repeat from the cursor, without moving it. wrapped
 // reports that any of the repeats wrapped past the end of the file.
 func (e *Engine) repeatSearchTarget(opposite bool, count int) (pos Pos, wrapped bool, err error) {
-	if e.scr.lastPattern == "" {
+	// nvi v_search: n and N need a search direction, which a failed tag
+	// search does not set (see searchDirUnset).
+	if e.scr.lastPattern == "" || e.scr.searchDirUnset {
 		return Pos{}, false, fmt.Errorf("No previous search pattern")
 	}
 	re, err := e.compilePattern("")

@@ -273,6 +273,12 @@ type Engine struct {
 	// startupCmdRan records that the -c/+cmd command ran (nvi gp->c_option),
 	// which then owns the initial cursor: EnterEx leaves it alone.
 	startupCmdRan bool
+	// startupTagSet records that a -t tag was found (StartupTag). The tag
+	// search, which nvi runs after file_cinit's ex-mode last-line placement,
+	// owns the initial cursor, so EnterEx leaves it alone; and nvi only
+	// queues the -c command in file_cinit, to run when the editor starts, so
+	// it starts on the tag line instead of the last line (D393).
+	startupTagSet bool
 	// startupOut is what the -c/+cmd command printed, for the host to show
 	// before the first screen (see RunStartupCmd / TakeStartupOutput).
 	startupOut []string

@@ -65,9 +65,12 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 		e.applyTagAddress(m.addr, tag, switched)
 	}
 	// nvi centers the target line in the screen when the jump changes files
-	// (ex_tag_nswitch sets SC_SCR_CENTER; a same-file jump just moves the cursor).
+	// (ex_tag_nswitch clears SC_SCR_TOP and sets SC_SCR_CENTER; a same-file
+	// jump just moves the cursor). The centering is done by the next
+	// refresh: it must win over the top placement Open asks for (D393), and
+	// at startup (-t) the screen size may not be known yet.
 	if switched {
-		e.scr.smFillMiddle(e.scr.cursor.Line)
+		e.scr.topNext, e.scr.centerNext = false, true
 	}
 	return nil
 }
@@ -101,7 +104,8 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 		} else {
 			e.applyTagAddress(m.addr, tag, true)
 		}
-		e.scr.smFillMiddle(e.scr.cursor.Line)
+		// "Display tags in the center of the screen." (ex_tag_Nswitch)
+		e.scr.topNext, e.scr.centerNext = false, true
 	} else if err := e.gotoTagMatch(m, tag, force); err != nil {
 		return err
 	}
@@ -116,6 +120,12 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 
 // tagPopTo is nvi's tag_pop: return to the saved location tagStack[k] and drop
 // it and everything pushed after it, making its tag group current again.
+//
+// After :Tag, a pop in the new screen returns to the line :Tag was typed on
+// (D395, kept): nvi goes to line 1 there, because tag_pop sets FR_CURSORSET
+// on the file being left (sp->frp) instead of the one returned to
+// (tp->frp); the saved line only survives when the file was closed (its
+// file_end set the flag), not when another screen still has it open.
 // Leaving a modified buffer for another file needs force or autowrite (nvi
 // file_m1); a location in the current file needs no permission.
 func (e *Engine) tagPopTo(k int, force bool) error {
@@ -129,6 +139,9 @@ func (e *Engine) tagPopTo(k int, force bool) error {
 			return err
 		}
 		s = e.scr
+		// nvi tag_pop sets the file's saved cursor (FR_CURSORSET), and
+		// file_cinit centers a cursor it restores (SC_SCR_CENTER).
+		s.topNext, s.centerNext = false, true
 	}
 	s.cursor = Pos{Line: clampLine(s, loc.line), Col: loc.col}
 	s.clampCursor()
@@ -296,7 +309,8 @@ func (e *Engine) tagJumpWord() error {
 // looked up before any file is loaded. When it is found, its file is the
 // first file edited, the command-line files (if any) follow it in the
 // argument list, and true is returned. Otherwise the error is returned and the caller
-// edits the files as usual.
+// edits the files as usual. The tag line is centered on the first screen
+// (ex_tag_first sets SC_SCR_CENTER; D393).
 func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
 	if err := e.tagPush(tag, false, false); err != nil {
 		return false, err
@@ -304,6 +318,7 @@ func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
 	if e.scr.name == "" {
 		return false, nil
 	}
+	e.startupTagSet = true
 	// With no file arguments there is no argument list (nvi leaves
 	// sp->argv NULL: ":args" says "No file list to display").
 	e.scr.argv, e.scr.argIdx = nil, 0
@@ -322,9 +337,9 @@ func (e *Engine) ShowError(msg string) {
 
 // applyTagAddress positions the cursor per a tag's ex command, nvi's
 // ctag_search: a line number (anything starting with a digit, read like
-// atoi) or a /pattern/ (or ?pattern?) search. Either lands on the line's
-// first nonblank. A failure is reported with the tag's name and leaves the
-// cursor where it is.
+// atoi) or a search (see tagSearch). Either lands on the line's first
+// nonblank. A failure is reported with the tag's name and leaves the cursor
+// where it is.
 //
 // switched says the jump entered the tag's file, whose status line is then
 // shown after a failure (see tagAddrErr).
@@ -340,68 +355,137 @@ func (e *Engine) applyTagAddress(excmd, tag string, switched bool) {
 		}
 		n, err := strconv.ParseInt(excmd[:i], 10, 64)
 		if err != nil || n < 1 || n > e.scr.store.Lines() {
-			e.tagAddrErr(tag+": the tag's line number is past the end of the file", switched)
+			e.tagAddrErr(switched, tag+": the tag's line number is past the end of the file")
 			return
 		}
 		e.scr.cursor = Pos{Line: n, Col: e.scr.nviNonblank(n)}
 		e.scr.clampCursor()
 		return
 	}
-	if len(excmd) >= 2 && (excmd[0] == '/' || excmd[0] == '?') {
-		e.tagSearch(excmd, tag, switched)
-	}
+	e.tagSearch(excmd, tag, switched)
 }
 
-// tagAddrErr reports a tag address that failed in the tag's file. When the
-// jump switched files, nvi shows the error and then the new file's status
-// line, two messages (ex_tag_nswitch: the error is queued before vs_resolve
-// shows the status): "; "-joined on the status row after ^], a "Press any
-// key" listing after a colon command. So in vi the error is queued ahead of
-// the status line; in ex mode it replaces it.
-func (e *Engine) tagAddrErr(msg string, switched bool) {
+// tagAddrErr reports a tag address that failed in the tag's file: msgs are
+// shown in order, as nvi's message queue does ("; "-joined when they fit).
+// When the jump switched files, nvi shows the error and then the new file's
+// status line (ex_tag_nswitch: the error is queued before vs_resolve shows
+// the status): "; "-joined on the status row after ^], a "Press any key"
+// listing after a colon command. So in vi the error is queued ahead of the
+// status line; in ex mode it replaces it.
+func (e *Engine) tagAddrErr(switched bool, msgs ...string) {
 	s := e.scr
 	if switched && s.msg != "" && s.msg == e.statusMsg && s.mode != ModeExText {
-		e.msgQueue = append(e.msgQueue, queuedMsg{msg, MsgError})
+		for _, m := range msgs {
+			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		}
 		return
 	}
-	s.msg, s.msgKind = msg, MsgError
+	for _, m := range msgs[:len(msgs)-1] {
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+	}
+	s.msg, s.msgKind = msgs[len(msgs)-1], MsgError
 }
 
-// tagSearch positions the cursor on the line matching a ctags /pattern/ (or
-// ?pattern?) address, following nvi (ctag_search, re_tag_conv, SEARCH_TAG):
-// the pattern is literal text apart from a leading ^ and a trailing $, the
-// user's RE and case options do not apply, the whole file is searched from
-// line 1 regardless of wrapscan, and when the exact pattern misses, nvi's
-// cheap fallback retries with the pattern cut at the last '(' (a C function
-// whose argument list changed since ctags ran). The cursor lands on the
-// line's first nonblank, not the pattern start ("Tags move to the first
-// non-blank"), and the converted pattern becomes the saved search pattern (so
-// n repeats it), as nvi's re_compile does.
+// tagSearch positions the cursor on the line matching a tag's search
+// address, following nvi's ctag_search, which calls f_search with
+// SEARCH_PARSE | SEARCH_TAG (D396):
+//
+//   - The first character is the delimiter, whatever it is, and the pattern
+//     runs to the next unescaped delimiter (a backslash before a delimiter is
+//     dropped); anything after it (";/pat2/", ';"' fields) is ignored. Only
+//     the delimiter, or two delimiters ("$", "//"), mean the last search
+//     pattern ("No previous search pattern" when there is none), searched
+//     for as an ordinary search would.
+//   - Otherwise the pattern is literal text apart from a leading ^ and a
+//     trailing $ (re_tag_conv), the user's RE and case options do not apply,
+//     and the whole file is searched forward from line 1 whatever the
+//     delimiter and wrapscan. The converted pattern becomes the last search
+//     pattern even when it is not found, so n repeats it (D397).
+//   - When that fails, nvi's cheap fallback retries with the address cut at
+//     its last '(' (a C function whose argument list changed since ctags
+//     ran), and that pattern becomes the last search pattern.
+//
+// The cursor lands on the line's first nonblank, not the pattern start
+// ("Tags move to the first non-blank"). A found tag sets the search
+// direction to forward only when no search has set one yet; a tag search
+// that fails sets none (see searchDirUnset).
 func (e *Engine) tagSearch(excmd, tag string, switched bool) {
-	pat := tagConvPattern(excmd)
-	find := func(p string) (Pos, bool) {
-		re, err := regex.Compile(p, regex.Options{Magic: true})
-		if err != nil {
-			return Pos{}, false
-		}
+	s := e.scr
+	find := func(re *regex.Regex) (Pos, bool) {
 		// Col -1: include a match at line 1 column 0 (nvi SEARCH_FIRST).
 		pos, _, ok := e.searchFrom(re, Pos{Line: 1, Col: -1}, searchFwd)
 		return pos, ok
 	}
-	pos, ok := find(pat)
+	// findTag saves pat as the last search pattern, as nvi's re_compile
+	// does before the search, and looks for it. With no pattern saved
+	// before, no search has set a direction yet (nvi NOTSET).
+	findTag := func(pat string) (Pos, bool) {
+		if s.lastPattern == "" {
+			s.searchDirUnset = true
+		}
+		s.lastPattern, s.lastPatternERE = pat, ""
+		re, err := regex.Compile(pat, regex.Options{Magic: true})
+		if err != nil {
+			return Pos{}, false
+		}
+		return find(re)
+	}
+	var msgs []string
+	pos, ok := Pos{}, false
+	if pat, prev := tagParsePattern(excmd); prev {
+		if s.lastPattern == "" {
+			msgs = append(msgs, "No previous search pattern")
+		} else if re, err := e.compileSaved(s.lastPattern); err != nil {
+			msgs = append(msgs, err.Error())
+		} else {
+			pos, ok = find(re)
+		}
+	} else {
+		pos, ok = findTag(tagConvPattern(pat))
+	}
 	if !ok {
-		if i := strings.LastIndexByte(pat, '('); i > 0 {
-			pos, ok = find(pat[:i])
+		// The fallback cuts the address as it is in the tags file (nvi
+		// strrchr), less a ';"' extension field, whose signature:(...) would
+		// otherwise hide the pattern's '('.
+		raw := stripTagComment(excmd)
+		if i := strings.LastIndexByte(raw, '('); i > 0 {
+			pos, ok = findTag(tagConvPattern(raw[:i]))
 		}
 	}
 	if !ok {
-		e.tagAddrErr(tag+": search pattern not found", switched)
+		e.tagAddrErr(switched, append(msgs, tag+": search pattern not found")...)
 		return
 	}
-	e.scr.lastPattern = pat
-	e.scr.lastSearchDir = searchFwd
-	e.scr.cursor = Pos{Line: pos.Line, Col: e.scr.nviNonblank(pos.Line)}
-	e.scr.clampCursor()
+	// "Historically, tags set the search direction if it wasn't already
+	// set": forward, govi's default direction.
+	s.searchDirUnset = false
+	s.cursor = Pos{Line: pos.Line, Col: s.nviNonblank(pos.Line)}
+	s.clampCursor()
+}
+
+// tagParsePattern is the SEARCH_PARSE step of nvi's search_init for a tag
+// address: the first character is the delimiter; the pattern runs to the
+// next delimiter, and a backslash is dropped only before a delimiter. prev
+// reports an address that is only the delimiter or an empty pattern ("$",
+// "//"), which means the last search pattern.
+func tagParsePattern(addr string) (pat string, prev bool) {
+	if len(addr) == 1 || addr[0] == addr[1] {
+		return "", true
+	}
+	delim := addr[0]
+	var b strings.Builder
+	for i := 1; i < len(addr); i++ {
+		c := addr[i]
+		if c == delim {
+			break
+		}
+		if c == '\\' && i+1 < len(addr) && addr[i+1] == delim {
+			i++
+			c = delim
+		}
+		b.WriteByte(c)
+	}
+	return b.String(), false
 }
 
 // tagConvPattern converts a ctags search command (delimiters included) to a
@@ -486,7 +570,7 @@ func (e *Engine) lookupTagAll(name string) ([]tagMatch, error) {
 		for _, ent := range ctagSearchFile(data, name, tl) {
 			matches = append(matches, tagMatch{
 				file: e.tagFilePath(tagsPath, ent[0]),
-				addr: stripTagComment(ent[1]),
+				addr: ent[1],
 			})
 		}
 	}

@@ -60,10 +60,11 @@ func (e *Engine) ExActive() bool { return e.scr.mode == ModeExText }
 //
 // Ex starts on the last line of the file, at its first nonblank (nvi
 // common/exf.c file_cinit), so an ex script with no address acts on the last
-// line, not the first. A -c/+cmd command that already ran (RunStartupCmd)
-// owns the cursor instead.
+// line, not the first. A -c/+cmd command that already ran (RunStartupCmd),
+// or a -t tag that was found (its search follows file_cinit), owns the cursor
+// instead.
 func (e *Engine) EnterEx() {
-	if !e.startupCmdRan {
+	if !e.startupCmdRan && !e.startupTagSet {
 		if n := e.scr.store.Lines(); n > 0 {
 			e.scr.cursor = Pos{Line: n, Col: e.scr.firstNonBlank(n)}
 		}
@@ -126,7 +127,10 @@ func (e *Engine) runDeferredStartupCmd() {
 func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	e.startupCmdRan = true
 	s := e.scr
-	if n := s.store.Lines(); n > 0 {
+	// After a -t tag was found the command starts on the tag line: nvi's
+	// file_cinit only queues it there, and it runs once the tag search
+	// has moved the cursor (D393).
+	if n := s.store.Lines(); n > 0 && !e.startupTagSet {
 		s.cursor = Pos{Line: n, Col: 0}
 	}
 	wasEx := s.mode == ModeExText

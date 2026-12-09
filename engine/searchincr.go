@@ -91,7 +91,7 @@ func (e *Engine) incSearchStep(prev string) {
 		is.restart = true
 		return
 	}
-	s.lastSearchDir = dir
+	s.setSearchDir(dir)
 	pos, _, ok := e.searchFrom(re, from, dir)
 	if !ok {
 		is.restart = true

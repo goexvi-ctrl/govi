@@ -211,6 +211,11 @@ type screen struct {
 	isrch          *incSearch // a searchincr search in progress (searchincr.go)
 	isrchTarget    *Pos       // the match an entered incremental search ended on
 	lastSearchDir  searchDir
+	// searchDirUnset is nvi's searchdir NOTSET while a pattern is saved: a
+	// tag search that failed saved its pattern but set no direction, so n
+	// and N say "No previous search pattern" (v_search) until a search,
+	// :s or :g, or a tag search that succeeds, sets one (D397).
+	searchDirUnset bool
 	lastSubstRepl  string
 	lastSubstRE    string // the last substitute RE, used by & (nvi sp->subre)
 	lastSubstFlags string // the remembered c and g suffixes (nvi c_suffix, g_suffix)

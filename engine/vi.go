@@ -856,7 +856,7 @@ func (m *vimode) searchWordMotion(e *Engine) {
 		s.msg, s.msgKind = err.Error(), MsgError
 		return
 	}
-	s.lastSearchDir = searchFwd
+	s.setSearchDir(searchFwd)
 	start := s.cursor
 	target, wrapped, ok := e.searchFrom(re, start, searchFwd)
 	if !ok {
