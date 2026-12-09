@@ -89,7 +89,7 @@ func InSpans(spans []Span, i int) bool {
 // Spans means the whole line is StyleNormal.
 type DisplayLine struct {
 	Text   []rune
-	Widths []int8
+	Widths []int32
 	Spans  []Span
 	List   bool // :set list; a trailing $ is shown after Text
 	// Print is the noprint option's characters, drawn in \xNN form; nil

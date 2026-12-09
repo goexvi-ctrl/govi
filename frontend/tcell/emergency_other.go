@@ -2,6 +2,4 @@
 
 package tcell
 
-func saveEmergencyTermios() {}
-
 func installEmergencyHandlers() {}

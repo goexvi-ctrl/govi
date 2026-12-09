@@ -24,7 +24,7 @@ type fakeView struct {
 func (f *fakeView) LineCount() int64 { return int64(len(f.lines)) }
 func (f *fakeView) Line(lno int64) engine.DisplayLine {
 	runes := []rune(f.lines[lno-1])
-	w := make([]int8, len(runes))
+	w := make([]int32, len(runes))
 	for i := range w {
 		w[i] = 1
 	}

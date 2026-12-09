@@ -40,6 +40,9 @@ type Frontend struct {
 	// tty raw in the alternate screen with no way back).
 	inited bool
 	closed bool
+	// realTTY is set for the terminal New opens, not a caller's screen: only
+	// it has the emergency restore (emergency.go).
+	realTTY bool
 
 	// suspended is set while the tcell screen is Suspend()ed for the Q ex-mode
 	// line REPL. Painting is forbidden: tcell's disengage resizes the cell
@@ -86,7 +89,7 @@ func New() (*Frontend, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Frontend{scr: scr}, nil
+	return &Frontend{scr: scr, realTTY: true}, nil
 }
 
 // NewWithScreen builds a Frontend over a caller-provided tcell Screen. It is
@@ -106,11 +109,12 @@ func (f *Frontend) ensureScreen() error {
 	if f.inited {
 		return nil
 	}
-	// Save cooked termios and install fatal-signal handlers before tcell
-	// switches the tty to raw mode. Go's signal.Notify cannot catch synchronous
-	// signals (SIGSEGV, SIGBUS, ...); without this, kill(1) leaves the shell raw.
-	saveEmergencyTermios()
-	installEmergencyHandlers()
+	// Save the cooked modes and catch the fatal signals before tcell sets
+	// the terminal raw, so that govi dying leaves it usable (emergency.go).
+	if f.realTTY {
+		saveEmergencyTermios()
+		installEmergencyHandlers()
+	}
 	if err := f.scr.Init(); err != nil {
 		return err
 	}
@@ -132,6 +136,7 @@ func (f *Frontend) Close() {
 	if f.scr != nil && f.inited && !f.closed {
 		f.closed = true
 		f.scr.Fini()
+		disarmEmergency()
 	}
 }
 
@@ -212,7 +217,10 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 	events := make(chan []tc.Event)
 	quit := make(chan struct{})
 	raw := make(chan tc.Event, rawEventBuffer)
-	go f.scr.ChannelEvents(raw, quit)
+	go func() {
+		defer restoreOnPanic()
+		f.scr.ChannelEvents(raw, quit)
+	}()
 	go f.forwardInterrupts(raw, events)
 	defer func() {
 		close(quit)
@@ -330,6 +338,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		if !reading {
 			reading = true
 			go func() {
+				defer restoreOnPanic()
 				line, err := in.ReadString('\n')
 				readCh <- readResult{line, err}
 			}()
@@ -459,6 +468,7 @@ func (f *Frontend) exFeedInterruptible(sigCh <-chan os.Signal, line string) ([]e
 		}
 	}
 	go func() {
+		defer restoreOnPanic()
 		defer close(fwd)
 		for {
 			select {
@@ -517,6 +527,7 @@ const rawEventBuffer = 1024
 // than one per key. It closes out when raw closes so the main loop still
 // detects shutdown.
 func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event) {
+	defer restoreOnPanic()
 	var queue []tc.Event
 	note := func(ev tc.Event) {
 		if isWakeUp(ev) {

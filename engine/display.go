@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"math"
+
 	"golang.org/x/text/width"
 
 	"govi/engine/buffer"
@@ -118,7 +120,7 @@ func makeDisplayLineP(runes []rune, tabstop int, list bool, ps *PrintSet) Displa
 // makeDisplayLineF is makeDisplayLineP for a line folded onto screen rows as
 // f describes (see rowFold); the zero rowFold is one unbroken row.
 func makeDisplayLineF(runes []rune, tabstop int, list bool, ps *PrintSet, f rowFold) DisplayLine {
-	widths := appendFoldWidths(make([]int8, 0, len(runes)), runes, 0, tabstop, list, ps, f)
+	widths := appendFoldWidths(make([]int32, 0, len(runes)), runes, 0, tabstop, list, ps, f)
 	return DisplayLine{Text: runes, Widths: widths, List: list, Print: ps}
 }
 
@@ -148,8 +150,11 @@ func foldPos(w int, f rowFold) (col, rowW int) {
 }
 
 // appendFoldWidths appends the display widths of runes to widths, the runes
-// following start columns of the line, as folded by f.
-func appendFoldWidths(widths []int8, runes []rune, start, tabstop int, list bool, ps *PrintSet, f rowFold) []int8 {
+// following start columns of the line, as folded by f.  A folded <tab> is cut
+// at the right margin, so it is never wider than a row (up to 500 columns);
+// an unfolded one is as wide as the tabstop, which nvi does not limit, and is
+// held as up to MaxInt32 columns, far more than any screen shows.
+func appendFoldWidths(widths []int32, runes []rune, start, tabstop int, list bool, ps *PrintSet, f rowFold) []int32 {
 	col, rowW := foldPos(start, f)
 	for _, r := range runes {
 		w := runeWidthP(r, col, tabstop, list, ps)
@@ -167,7 +172,7 @@ func appendFoldWidths(widths []int8, runes []rune, start, tabstop int, list bool
 				rowW = f.rest
 			}
 		}
-		widths = append(widths, int8(w))
+		widths = append(widths, int32(min(w, math.MaxInt32)))
 	}
 	return widths
 }

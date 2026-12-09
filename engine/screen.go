@@ -528,7 +528,7 @@ func (s *screen) dlCacheLimit() int {
 // for extendEntry and is never returned as is.
 type dlEntry struct {
 	dl     DisplayLine
-	widths []int8
+	widths []int32
 	width  int // DisplayLineWidth(dl)
 	stale  bool
 }
@@ -622,7 +622,7 @@ func extendEntry(ent *dlEntry, cur []rune, tab int, list bool, ps *PrintSet, fol
 	ent.stale = false
 }
 
-func clipWidths(w []int8) []int8 { return w[:len(w):len(w)] }
+func clipWidths(w []int32) []int32 { return w[:len(w):len(w)] }
 
 // printSet returns the noprint and octal options for the display, or nil when
 // noprint is empty (the usual case).

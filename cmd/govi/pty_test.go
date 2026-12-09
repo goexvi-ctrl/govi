@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,7 +60,10 @@ func startPtySession(t *testing.T, progname string, args ...string) *ptySession 
 	}
 	// -N: the tests do not look for recovery files on open.
 	cmd := exec.Command(bin, append([]string{"-n", "-N"}, args...)...)
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
+	// The shell is /bin/sh, not the user's: :! runs $SHELL, and a shell's
+	// own line reading may set the terminal's modes (ksh's read builtin
+	// turns off icanon and echo), which would hide what govi set.
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SHELL=/bin/sh")
 	master, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 24, Cols: 80})
 	if err != nil {
 		t.Skipf("pty: %v", err)
@@ -359,7 +363,7 @@ func TestPtyBangOnTerminal(t *testing.T) {
 	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
 	s := startPtySession(t, "govi", exFixture(t))
 	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
-	s.send(":!read x; echo got $x\r")
+	s.send(":!stty -a; read x; echo got $x\r")
 	s.waitOutput(func(o string) bool {
 		i := strings.LastIndex(o, smcup)
 		return strings.Contains(o[i:], rmcup)
@@ -377,6 +381,14 @@ func TestPtyBangOnTerminal(t *testing.T) {
 		i := strings.LastIndex(o, "got hello")
 		return i >= 0 && strings.Contains(o[i:], prompt)
 	})
+	// The modes the command started with, as stty saw them.
+	o := s.output()
+	modes := strings.Fields(o[strings.LastIndex(o, rmcup):strings.LastIndex(o, "got hello")])
+	for _, m := range []string{"icanon", "echo", "isig"} {
+		if !slices.Contains(modes, m) {
+			t.Fatalf("the command does not start on a cooked terminal: no %q in %q", m, modes)
+		}
+	}
 	s.send(":!echo two\r")
 	s.waitOutput(func(o string) bool {
 		i := strings.LastIndex(o, "two\r\n")

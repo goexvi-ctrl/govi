@@ -206,7 +206,10 @@ func (e *Engine) filecList(names []string) {
 		}
 		return
 	}
-	numcols := (a.cols - 1) / colwidth
+	// nvi divides by numcols, which is 0 when colwidth == cols (names of
+	// cols-6 to cols-1 columns): a SIGFPE on x86, and on arm64, where the
+	// quotient is 0, an empty list.  Lay them out one name per row.
+	numcols := max((a.cols-1)/colwidth, 1)
 	numrows := 1
 	if len(shown) > numcols {
 		numrows = (len(shown) + numcols - 1) / numcols

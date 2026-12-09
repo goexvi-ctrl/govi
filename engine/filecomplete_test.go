@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -249,6 +250,42 @@ func TestColonFileCompleteAfterAddress(t *testing.T) {
 		}
 		if e.scr.lastPattern != "" {
 			t.Fatalf("%q<Tab> set the last search pattern to %q", tc.typed, e.scr.lastPattern)
+		}
+	}
+}
+
+// G-4: names whose column width (rounded up to 6) is exactly the screen
+// width gave 0 columns and a divide by zero.  nvi's txt_fc_col has the same
+// arithmetic (with filec set: a SIGFPE on x86, an empty list on arm64); govi
+// lists one name per row.
+func TestColonFileCompleteColwidthEqualsCols(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"aaaaaaaaaaaaaaaaaaa1", "aaaaaaaaaaaaaaaaaaa2"}
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, cols := range []int{24, 50} {
+		e, _, _ := newTestEngine(t, "x\n")
+		e.SetCwd(dir)
+		e.Resize(10, cols)
+		drive(e, ":")
+		for _, r := range "e a" {
+			e.Input(KeyEvent{Rune: r})
+		}
+		e.Input(KeyEvent{Key: KeyTab})
+		e.Input(KeyEvent{Key: KeyTab})
+		want := names
+		if cols == 50 {
+			want = []string{names[0] + strings.Repeat(" ", 4) + names[1]}
+		}
+		v := view{e.scr}
+		if got := v.PendingOutput(); !slices.Equal(got, want) {
+			t.Fatalf("cols %d: list = %q, want %q", cols, got, want)
+		}
+		if got := string(e.scr.colon); got != "e aaaaaaaaaaaaaaaaaaa" {
+			t.Fatalf("cols %d: colon = %q", cols, got)
 		}
 	}
 }
