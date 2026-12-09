@@ -267,7 +267,7 @@ Notes on the reading:
 70. [FIXED] [D071](#D071) + [D215](#D215) + [D196](#D196) + [D197](#D197) -- Ex output and long messages in vi mode: overlay, paging and prompt -- one line of `:p` / `:nu` / `:#` output waits at "Press any key" where nvi shows it on the status row, so the next key is spent on the prompt; over 22 lines pages instead of scrolling; long messages are cut to one row; prompt cursor column. One output path (presentExLines) (may be fixed: only D196's :wn two-message sub-case, with D108)
 71. [FIXED] [D080](#D080) -- Addresses and counts past the end of the file, or 0 -- `:1t9` / `:1m7` silently go to the end instead of failing, `:ya 9` and `:5s/o/0/ 2` fail instead of clamping, `:0g`, `:0r`, `:0mark` are accepted. Sub-case: nvi's "unable to retrieve line N" for `:2d 9` is an nvi bug; clamp instead
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
-73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP - ASK FIRST]); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
+73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP], user 2026-12-08: nvi crashes, D378); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
 74. [FIXED] [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
 75. [FIXED (incremental search)] [KEEP (<CR> after a partial match)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
 76. [FIXED] [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
@@ -447,7 +447,7 @@ numbered list when the list is next renumbered.
 - level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
 - level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing -- [FIXED] 2026-12-08
 - level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi -- [FIXED] 2026-12-08
-- level 5: [D302](#D302) -- `:!false` in vi mode shows the exit status in govi, blank rows in nvi (unverified) -- keep for now, research
+- [CLOSED] level 5: [D302](#D302) -- `:!false` in vi mode -- matches nvi at HEAD (2026-12-08)
 - level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty" -- [FIXED] 2026-12-08
 - level 5: [D304](#D304) -- error messages are not in reverse video -- [FIXED] 2026-12-08 (option `inverseerrors`)
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0 -- [FIXED] 2026-12-08
@@ -507,14 +507,14 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi
 - level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
 - level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
-- level 1: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" (proposed: follow nvi)
-- level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row (needs the user; related to D302)
+- level 2: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" -- decided: follow nvi
+- level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row -- decided: follow nvi
 - level 5: [D364](#D364) -- `shell` naming a missing program: Go's "fork/exec ..." text instead of nvi's "Error: execl: ..." (proposed: follow nvi)
 - level 4: [D365](#D365) -- an empty `shell` option: nvi refuses ("No shell edit option specified"), govi runs /bin/sh (proposed: follow nvi)
-- level 4: [D366](#D366) -- with `stty -ixon`, ^Q is nvi's literal-next character; govi inserts it (needs the user; D222's premise)
+- level 4: [D366](#D366) -- with `stty -ixon`, ^Q is nvi's literal-next character; govi inserts it -- decided: follow nvi (^Q literal-next)
 - level 5: [D367](#D367) -- `Q` and `sh` in ex mode: nvi writes a blank row first, govi overwrites the shell's last row (proposed: follow nvi)
 - level 5: [D368](#D368) -- Q `stop` with autowrite: the write message comes after the resume (proposed: follow nvi)
-- level 5: [D369](#D369) -- batch `sh`: nvi runs the shell, govi says "Shell not available" and stops (proposed: keep govi)
+- level 5: [D369](#D369) -- batch `sh`: nvi runs the shell, govi says "Shell not available" and stops -- decided: follow nvi
 - level 5: [D370](#D370) -- `matchtime=0`: nvi holds the showmatch flash until the next key (proposed: follow nvi)
 - level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent (proposed: follow nvi)
 - level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime (proposed: follow nvi)
@@ -540,11 +540,11 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D392](#D392) -- nvi crashes (SIGSEGV) on `cd` in EXINIT / a startup script; keep govi
 - level 4: [D393](#D393) -- `-t tag` (and `:tag` into another file): nvi centers the tag line, govi puts it on the first row (proposed: follow nvi)
 - level 5: [D394](#D394) -- a message exactly as wide as the screen fits in nvi, wraps into the overlay in govi (proposed: follow nvi; keep govi for the dropped character at cols+1)
-- level 4: [D395](#D395) -- `:Ta tag` then `:tagpop`: nvi returns to line 1, govi to the line it was on (needs the user)
+- level 4: [D395](#D395) -- `:Ta tag` then `:tagpop`: nvi returns to line 1, govi to the line it was on -- decided: trace nvi first; keep govi unless nvi intends line 1
 - level 4: [D396](#D396) -- tag addresses `/pat/;/pat2/` and `$`: govi fails a tag nvi finds (proposed: follow nvi)
 - level 4: [D397](#D397) -- a tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi says "Pattern not found" (proposed: follow nvi)
-- level 5: [D398](#D398) -- `:set lisp` / `nolisp`: nvi says "The lisp option is not implemented.", govi is silent (needs the user; D139 / D247)
-- level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files (proposed: follow nvi)
+- level 5: [D398](#D398) -- `:set lisp` / `nolisp`: nvi says "The lisp option is not implemented.", govi is silent -- decided: follow nvi
+- level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files -- decided: follow nvi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -647,10 +647,10 @@ Tags:
 
 Sixteen decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
 2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
-with erased text (D043), ^S / ^Q in insert mode (D222) and the `:s///c` cursor (D233);
+with erased text (D043), ^S in insert mode (D222) and the `:s///c` cursor (D233);
 on 2026-12-08, the `unicode` option for ^X (D051), the cedit window's label (D155) and <CR>
 after a partial incremental match (D144); and the Level 5 keeps: D193, D194, D205 (echo), D208,
-D291 (cursor), D299 and D302. The
+D291 (cursor), D299, and D058 (column-0 forms). The
 others were made by earlier sessions with no recorded user sign-off; they stand until
 the user says otherwise.
 
@@ -660,18 +660,17 @@ the user says otherwise.
 | [D110](#D110) | KEEP | a forced write replaces a read-only file; keep the atomic save | user (2026-12-07) |
 | [D243](#D243) | KEEP | only bytes the user edits may change | user (2026-12-07) |
 | [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
-| [D222](#D222) | KEEP | ^S / ^Q are inserted (tty flow control in nvi) | user (2026-12-07) |
+| [D222](#D222) | KEEP | ^S is inserted (tty flow control in nvi); ^Q is literal-next as in nvi since 2026-12-08 ([D366](#D366)) | user (2026-12-07, 2026-12-08) |
 | [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
 | [D051](#D051) | KEEP | ^X takes up to 6 digits by default (`unicode`); nvi's 2-digit byte entry with `nounicode` | user (2026-12-08) |
 | [D155](#D155) | KEEP | the cedit window's status line names the window, not nvi's temporary file | user (2026-12-08) |
 | [D144](#D144) | KEEP | <CR> after a partial incremental match runs the whole search ("Pattern not found") | user (2026-12-08) |
-| [D193](#D193) | KEEP | file-entry message "a.txt: 5 lines, 55 characters" | user (2026-12-08) |
+| [D193](#D193) | KEEP | file-entry message "a.txt: 5 lines, 55 characters", also after `vi -r name` ([D351](#D351)) | user (2026-12-08) |
 | [D194](#D194) | KEEP | "No write since last change" wording | user (2026-12-08) |
 | [D205](#D205) | KEEP | echo of the expanded ! command | user (2026-12-08) |
 | [D208](#D208) | KEEP | repaint while a command is pending | user (2026-12-08) |
 | [D291](#D291) | KEEP | cursor stays after ^C on the : / line | user (2026-12-08) |
 | [D299](#D299) | KEEP | `:s` count 0 substitutes nothing | user (2026-12-08) |
-| [D302](#D302) | KEEP (for now; research) | `:!false` exit-status message | user (2026-12-08) |
 | [D308](#D308) | KEEP | `:e` of an unreadable file is refused | user (2026-12-08) |
 | [D309](#D309) | KEEP (research) | safe write; whether to write in place into the file | user (2026-12-08) |
 | [D310](#D310) | KEEP | starting on an unreadable file exits | user (2026-12-08) |
@@ -686,7 +685,7 @@ the user says otherwise.
 | [D141](#D141) | KEEP | filec default | earlier session |
 | [D017](#D017) | KEEP | counted p | earlier session |
 | [D084](#D084) | KEEP | :*a | earlier session |
-| [D058](#D058) | KEEP - ASK FIRST | column-0 underflow | earlier session |
+| [D058](#D058) | KEEP | column-0 underflow (nvi crashes, D378) | user (2026-12-08) |
 | [D035](#D035) | (superseded) | z^ count: the user decided on 2026-12-08 to follow nvi | earlier session |
 | [D201](#D201) | KEEP | typeahead | earlier session |
 | [D244](#D244) | KEEP | whole entry | earlier session |
@@ -1620,7 +1619,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D058"></a>
 
-### D058 -- ( and ) as operator targets [KEEP - ASK FIRST (column-0 underflow)] [FIXED]
+### D058 -- ( and ) as operator targets [KEEP (column-0 underflow)] [FIXED]
 - Kind: behavioral
 - Operation(s): `d(` `c(` `y(` `d)` `d3)` `d4)` `d99)`
 - Fixture: `["One. Two.","Four. Five."]` ; `["One. Two.  Three.","Four. Five."]` ; `["One. Two.  Three.","","Four. Five."]` ; `["One. Two.  Three.","   ","Four. Five."]`
@@ -1637,6 +1636,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Backward `d(`/`y(` from column 0 (`jd(`, `jy(P`, `2Gd(`, `3Gd(`, `3Gy(P`): do not copy nvi's underflow. Today's nvi-bug review suggests matching nvi's mid-file buffer result (with a correct cut buffer) -- the two disagree, so ask first. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #36 ("nvi's own arcane m_start.cno" quirk, not matched).
 - Fixed (2026-12-07): ) as an operator target follows nvi's v_sentencef range rule: from column 0, a ) that ends on a line boundary or in column 0 is linewise, and an end in column 0 moves to the line before; from another column the range is exclusive and keeps the line break. So `$d)` joins across the empty line, `d3)` over the blank line deletes line 1 only, and `d)` on `["abc. def","x"]` deletes line 1 (the end of file falls in column 0 there, and vi.ref says to stop at the line before). Not copied (nvi bugs): an end of file in mid-line moving back a line (`d3)` to EOF; `d)` on `["abc. def","xy"]` keeps "xy" in nvi, govi deletes both lines), the last line lost by `ld)` at EOF, and the whole end line in the cut buffer. Backward d( / y( unchanged ([KEEP - ASK FIRST]). Test: engine/viops_test.go TestOpSentenceForward.
 - Re-checked (research agent r3motion, 2026-12-08): all three nvi defects reproduce; `(` from column > 0 matches in every case tried (0 of 1000+). It also applies to `y(` / `c(` and in an EMPTY file (nvi: `c(X` inserts, `!(` filters; govi bells; 10 cases, not re-run at HEAD). Part (b) is worse than data loss: nvi CRASHES with SIGBUS on `d(` `y(` `c(` from column 0 of an indented line ([D378](#D378); re-run at HEAD, 3/3). Fable's view: the "ask first" can be dropped for the backward column-0 forms and the entry made a plain KEEP.
+- **Decided (user, 2026-12-08):** plain KEEP for the backward column-0 forms (`d(` `y(` `c(` from column 0): nvi crashes there ([D378](#D378)); the "ask first" is dropped.
 - Found by: motion "( and ) as operator targets / beginning-of-file quirk"; normedit Coverage (sentence-motion operator cases)
 
 <a id="D059"></a>
@@ -2672,6 +2672,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `:stop` and `:suspend` match.
 - Fixed (2026-12-07): :su is suspend and :st is stop (nvi looks names up in table order, and its substitute entry is "s"). Left: nvi does not know :sub / :substitute (decision needed), and in batch govi's :su fails with "Suspend not supported" where nvi does nothing. Test: TestExSuspendAbbreviation. Not changed, for the user: nvi does not know `:sub`, `:subs`, `:substitute` ("The sub command is unknown"); govi takes them as substitute.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928, 6 commands): the "Left" note is only half right. In batch, govi's `:stop`, `:suspend`, `:su`, `:st`, `:stop!` and `:suspend!` give "script, N: Suspend not supported" and exit 1, aborting the script. nvi "does nothing" only when there is no job control (outside a tty it prints the output of the rest of the script and exits 0: `stop`, `1p`, `q` prints "line one"). Run from an interactive job-control shell, nvi's batch `stop` really stops the job (cl_suspend, SC_EX branch: kill(0, SIGTSTP)) and `fg` goes on with the script. Fable's view: follow nvi at least by not failing (no message, go on); a real stop in batch is optional and cheap. See the question in section 7.
+- **Decided (user, 2026-12-08):** the batch `:stop` / `:suspend` part follows nvi: the script goes on ([D369](#D369)). `:sub` / `:vg` are still undecided.
 - Found by: exfile "su -- abbreviation of suspend parsed as substitute"
 
 <a id="D131"></a>
@@ -3588,6 +3589,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided (user, 2026-12-08):** keep govi's "a.txt: 5 lines, 55 characters" on file entry.
 - Seen again on every `-t`, `-c` and startup case of the research agents (masked in their probes), as expected. Open question: whether the KEEP covers the recovery status line of `vi -r name` ([D351](#D351)); see section 7.
+- **Decided (user, 2026-12-08):** the KEEP also covers the status line after `vi -r name` ([D351](#D351)).
 - Found by: exfile "Systematic cosmetic differences"; modesearch "initial file message"; normmisc Cosmetic (`^G` multi-file; file-entry status line); options Cosmetic (startup message)
 
 <a id="D194"></a>
@@ -4044,7 +4046,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D222"></a>
 
-### D222 -- Insert-mode ^C ends the insert in nvi; ^S and ^Q are taken by the tty [FIXED] [KEEP (^S/^Q)]
+### D222 -- Insert-mode ^C ends the insert in nvi; ^S and ^Q are taken by the tty [FIXED] [KEEP (^S)]
 - Kind: behavioral
 - Operation(s): `^C` `^S` `^Q` in insert and replace mode
 - Fixture: default text (line 1 `"alpha beta gamma"`)
@@ -4058,6 +4060,7 @@ additions and 11 corrections (listed at the end of this section).
 - **Decided -- keep govi's behavior (^S / ^Q):** govi inserts them. In nvi they are tty flow control (IXON); under `stty -ixon` nvi inserts them literally, as govi does, and dropping them would make them impossible to type in GoVi.app and on the iPad. Decided by: user (2026-12-07).
 - Left (tty timing, not copied): `ifoo^Cx` sent in one write loses the queued `x` in nvi because the tty discards input on SIGINT.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): the KEEP premise is only half right. Under `stty -ixon`, nvi inserts ^S literally but treats ^Q as literal-next ([D366](#D366)); it never inserts a ^Q. Under ixon (the default) the ^S / ^Q behavior is confirmed: nvi never sees them (the tty takes them; with ixany any key restarts output; no wedge was seen). Also confirmed: in vi mode nvi keeps the user's IXON, ISIG and OPOST (susp, quit, dsusp, lnext, discard, status disabled), while govi's raw mode turns IXON, ISIG and OPOST off; both restore the modes on exit. The ^Q part goes back to the user (section 7).
+- **Decided (user, 2026-12-08):** the ^Q half is changed by [D366](#D366): ^Q becomes literal-next as in nvi. ^S stays inserted.
 - Found by: parity: parity-gaps-report #4 ("Insert-mode ^C"); gd1: GOTERM_DIVERGENCES.md #31
 
 <a id="D223"></a>
@@ -5218,7 +5221,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D302"></a>
 
-### D302 -- `:!false` in vi mode: the exit-status message [KEEP (for now; research)]
+### D302 -- `:!false` in vi mode: the exit-status message [CLOSED (matches)]
 - Kind: cosmetic
 - Operation(s): `:!false` in vi mode
 - Fixture: any
@@ -5230,6 +5233,7 @@ checked; entries checked only by reading nvi's source say so.
 - **Decided (user, 2026-12-08):** keep govi's exit-status message.
 - **Revised (user, 2026-12-08, later):** not sure; mark for future research and do not change govi for now.
 - Re-checked (catmerge, 2026-12-08, HEAD 27ed928, 2 runs, both screens captured): `:!false` in vi mode now matches. Both editors leave the alternate screen, print "false: exited with status 1" on the normal screen with "Press any key to continue [: to enter more ex commands]:", and return to vi after a key; the normal screens before and after are identical. nvi's "blank rows" in the first reading were most likely the screen read before the message was drawn (this answers Fable's challenge 8). The same-family `:sh` difference is [D363](#D363). The entry can be closed as "no divergence" if the user agrees (section 7).
+- **Decided (user, 2026-12-08):** closed: `:!false` in vi mode matches nvi at HEAD (2 runs, both screens). Nothing to change.
 - Found by: D198 fix agent
 
 <a id="D303"></a>
@@ -5916,6 +5920,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: 'Recovered "r.txt" (3 lines); write to save'.
 - Reproduced: D339 fix agent and r2timing research, 2026-12-08
 - Re-checked (research agent r2timing, 2026-12-08; catmerge, HEAD 27ed928): the startup path `vi -r a.txt` after `x`, `:pre` and SIGTERM (two recovery files) still differs: nvi shows a message block "There are older versions of this file for you to recover." ending in "Press any key to continue:" and then "a.txt: modified: line 1"; govi shows 'Recovered "a.txt" (3 lines); write to save' and no notice. With one recovery file nvi shows only the status. nvi common/recover.c rcv_read, message 069/070 (line ~724). The "older versions" notice needs a count of recovery files for the name. Fable: follow nvi; decide how it meets [D193](#D193) (section 7). This is research item NEW-r2timing-6; no new entry. The `:recover` messages were matched under D135; this is the startup path.
+- **Decided (user, 2026-12-08):** the D193 KEEP covers the status line after `vi -r name` too: keep govi's wording for it. The "older versions" notice is a separate question.
 - Found by: D339-D344 fix agent
 
 <a id="D352"></a>
@@ -6059,6 +6064,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r1term (goterm job-control probe), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (2/2 for ^Z, :stop, :!, :n)
 - Notes: nvi common/exf.c:1370-1380 file_aw: "if (O_ISSET(sp, O_READONLY)) { msgq(... 266|File readonly, modifications not auto-written); return (1); }". The comment says nvi deliberately follows System V. In govi, engine/exfile.go checkModified skips the write for readonly, but engine/suspend.go doSuspend and engine/bang.go runBangNoRange call e.Save("") without checking readonly.
 - Proposed (Fable, 2026-12-08): follow nvi. This is the only item in the four addenda where govi changes a file on disk that nvi leaves alone; use one shared autowrite helper that checks readonly, and nvi's wording for `:n` (D194's wording is for the non-autowrite case). GoVi.app: ^Z and :stop do not apply, but the `:!` path and any other autowrite site must use the same helper.
+- **Decided (user, 2026-12-08):** follow nvi, ranked level 2: autowrite refuses a readonly file with "File readonly, modifications not auto-written." and the command does not run.
 - Found by: research agent r1term
 
 <a id="D363"></a>
@@ -6073,6 +6079,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r1term (goterm job-control probe), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (2/2)
 - Notes: nvi ex/ex_shell.c builds the command "<shell> -i" and calls ex_exec_proc; proc_wait names that command in the message; SC_EX_WAIT_NO skips the wait. At HEAD `:!false` matches nvi (see [D302](#D302)), so only `:sh` is left. Not an nvi bug.
 - Proposed (Fable, 2026-12-08): needs the user: does the hold on [D302](#D302) also cover `:sh`, or may `:sh` follow nvi now (message "/bin/sh -i: exited with status N" on the normal screen, nothing on the vi status row)? nvi's behavior is deliberate; recommendation: follow nvi in the terminal. GoVi.app has no normal screen: if `:sh` exists there, the status row is the only place for the message.
+- **Decided (user, 2026-12-08):** follow nvi: "/bin/sh -i: exited with status N" on the normal screen, nothing on the status row (GoVi.app keeps the status row).
 - Found by: research agent r1term
 
 <a id="D364"></a>
@@ -6115,6 +6122,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r1term (goterm job-control probe), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (2/2)
 - Notes: nvi common/key.c:82 `{K_VLNEXT, '\021'}` (^Q, "if not used in flow control") and vi/v_txt.c. This contradicts the premise of the [D222](#D222) KEEP ("under stty -ixon nvi inserts them literally, as govi does"): true for ^S only. govi always turns IXON off (its raw mode), so it is always in nvi's -ixon situation. With ixon (the default) nvi never sees ^S or ^Q (the tty takes them; with ixany any key restarts output), which matches [D222](#D222). Not an nvi bug: historic vi practice.
 - Proposed (Fable, 2026-12-08): needs the user: D222 was decided believing nvi inserts both ^S and ^Q under -ixon; should ^Q become literal-next (a synonym for ^V) in govi? Recommendation: yes; ^S stays inserted and ^V^Q still types a ^Q, so the user's concern (the keys must stay typeable in GoVi.app and on the iPad) is met. GoVi.app has no tty; the -ixon behavior is the natural model there too.
+- **Decided (user, 2026-12-08):** follow nvi: with flow control off, ^Q is literal-next like ^V (never inserted), in the terminal and GoVi.app. ^S stays inserted ([D222](#D222)).
 - Found by: research agent r1term
 
 <a id="D367"></a>
@@ -6157,6 +6165,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r1term (goterm job-control probe), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (pty 2/2; pipe, file and long script 1/1 each)
 - Notes: nvi ex_shell.c has no batch check. The govi message comes from engine/shell.go:172. The same batch family: `:stop` / `:suspend` ([D130](#D130)).
 - Proposed (Fable, 2026-12-08): keep govi (other reason): nvi's result depends on how much of the script its stdio has already read (confirmed by the long-script run), so it cannot be copied faithfully. One part could still follow nvi: go on with the script instead of stopping with exit 1 (engine/shell.go:172). Low value.
+- **Decided (user, 2026-12-08):** follow nvi: batch `sh`, and batch `:stop` / `:suspend` ([D130](#D130)), let the script go on as nvi does.
 - Found by: research agent r1term
 
 <a id="D370"></a>
@@ -6283,6 +6292,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r3motion (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (signal 10 for `jd(`, `jy(`, `jc(X<Esc>`, 2/2 at 3 s; no crash on the unindented fixture at 1.8 s)
 - Notes: D058(b) taken further: v_sentenceb (vi/v_sentence.c:352) `--vp->m_start.cno` wraps below 0 as a size_t; with leading blanks the wrapped column reaches the cut-buffer code, which reads outside the line. The crash takes up to a second to show: a probe that reads the screen at once sees a live editor.
 - Proposed (Fable, 2026-12-08): keep govi (nvi bug). A crash with the terminal left raw. It settles [D058](#D058) part (b): the KEEP - ASK FIRST there can become a plain KEEP.
+- **Decided (user, 2026-12-08):** keep govi, as part of the [D058](#D058) decision (plain KEEP for the column-0 forms).
 - Found by: research agent r3motion
 
 <a id="D379"></a>
@@ -6521,6 +6531,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r4excfg (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (1 run). A second fixture where the tag target is in the SAME file (`foo` and `bar` both in f.txt) matches in both editors, and so does `:ta bar` (no new screen) then `:tagp`.
 - Notes: [D125](#D125) fixed the pop itself; the origin line differs. nvi ex/ex_tag.c tagq_push saves the old screen's lno/cno in rtqp, but when the new screen has copied the tag stack (ex_tag_copy) rtqp is the existing head queue, so the saved origin may land on the previous tag's entry; not traced to a conclusion (Fable's challenge 6: the same-file fixture is the second fixture asked for, and it matches). The `:ta foo` jump itself also differs in placement ([D393](#D393)).
 - Proposed (Fable, 2026-12-08): needs the user: after `:Ta` in a new screen, should `:tagpop` return to line 1 as nvi does, or to the line the user was on? Recommendation: decide after the source is traced; if no intent is found, keep govi. nvi's result looks like a side effect of how the new screen is set up, but there is no crash, no loss and no source comment, so it does not meet the "clearly a bug" test; it does lose the user's place.
+- **Decided (user, 2026-12-08):** trace nvi's source first; if nvi's code shows no intent to return to line 1, keep govi (return to the line where `:Ta` was typed).
 - Found by: research agent r4excfg
 
 <a id="D396"></a>
@@ -6563,6 +6574,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: research agent r4excfg (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (`:set lisp` sequence, EXINIT x2, `-c`, `-l`; `-e -l` not re-run)
 - Notes: no lisp behavior differs (autoindent, `( )`, showmatch, `]]`: addendum). [D139](#D139) / [D247](#D247) are [OUT OF SCOPE (lisp)] and record that copying the messages was "never decided: ask".
 - Proposed (Fable, 2026-12-08): needs the user: should govi print nvi's "The lisp option is not implemented."? Recommendation: yes; the statement is equally true of govi, the option's behavior already matches, and the user follows nvi on messages. Note the effect: `set lisp` in EXINIT then gives a Press Enter prompt at every start, as in nvi.
+- **Decided (user, 2026-12-08):** follow nvi: print "The lisp option is not implemented." when lisp is set, as nvi does.
 - Found by: research agent r4excfg
 
 <a id="D399"></a>
@@ -6577,6 +6589,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: catmerge (goterm), 2026-12-08, at HEAD 27ed928 (3 cases, 1 run each; an unset variable matches)
 - Notes: found while answering Fable's challenge 11 (r1term's "NEXINIT, 1: " prefix side note, which did not reproduce in Q mode). nvi ex/ex_init.c:185-209: `if ((p = getenv("NEXINIT")) != NULL) ... else if ((p = getenv("EXINIT")) != NULL) ... else if HOME`: a set but empty variable still counts. govi treats an empty value as unset. Not an nvi bug.
 - Proposed (catmerge, not yet reviewed by Fable): follow nvi. Treat a variable that is set to the empty string as set (os.LookupEnv); it is the documented way to turn the startup files off.
+- **Decided (user, 2026-12-08):** follow nvi: a NEXINIT or EXINIT that exists with an empty value counts as set (nvi ex/ex_init.c:185 tests getenv() != NULL), so it suppresses EXINIT and the home startup files.
 - Found by: catmerge (re-check of Fable's challenge 11)
 
 ## Excluded / not counted
