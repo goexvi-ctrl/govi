@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 473 (D001-D473). D258-D473 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 474 (D001-D474). D258-D474 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -607,9 +607,9 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
 - level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug) -- decided (user 2026-12-09): keep govi
 - [FIXED] level 4: [D461](#D461) -- U+0085 and U+00A0 split file-name arguments (strings.Fields); nvi splits on blanks only
-- level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
+- [FIXED] level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
 - [FIXED] level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
-- level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
+- [FIXED] level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
 - [FIXED] level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
 - [FIXED] level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
 - level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
@@ -619,6 +619,7 @@ numbered list when the list is next renumbered.
 - level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
 - level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
+- level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -652,7 +653,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D473, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D474, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1301,6 +1302,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb1): **possibly nvi bug (the overflow check; the "drop the count" result is nvi's normal error flow)**, confidence medium (source), low practical impact. nvi's overflow test assumes wraparound gives a smaller number (vi.c:1158, flagged XXX), so some oversized counts wrap silently (`27670116110564327420x` deletes to EOL), while ULONG_MAX+1 errors and then runs the command uncounted. Decide on one policy; do not copy the wrap. Recommendation: needs a decision. Either keep govi's saturation or copy "error, then run the command uncounted". Do not try to copy the missed-wrap cases. (Seen in passing: govi deletes only 1 char for `"18446744073709551615x"` = ULONG_MAX, where nvi deletes to the end of the line. That may be a govi limit worth a look.)
 - Facts for the decision (vimisc fix agent, 2026-12-07): nvi (vi/vi.c v_count) detects overflow only when the new value is smaller than the old, then reports "Number larger than 18446744073709551615" and the command runs uncounted in practice (`...9x` deletes 1); it misses wraps to a larger value (`27670116110564327420x` deletes to the end of the line). govi wraps silently in a 64-bit int: `99999999999999999999x` deletes to the end of the line, `99999999999999999999~` toggles every line, `d99999999999999999999w` deletes the whole file, `2d<huge>j` deletes 2 lines. Suggested single policy: check for overflow while reading the count (and in the operator-count product) and refuse the command with nvi's message. The separate crash on a huge counted insert (`9223372036854775807ix<Esc>` panicked, "makeslice: len out of range") is fixed: an insert whose repeats would exceed 100,000,000 keys goes in once with "Count too large; the text was inserted once" (engine/viinsert.go maxInsertRepeat; test engine/inscount_test.go TestHugeInsertCount). nvi spends hours in its loop there.
 - Noted (2026-12-08, Level 5 feedback agent): `9223372036854775808#+` gives "Resulting number too large" in nvi; govi increments. `99999999999999999999#+`: nvi multiplies by 6 silently.
+- **Decided (user, 2026-12-09):** overflow is an error.
 - Found by: normmisc "huge counts -- overflow"
 
 <a id="D031"></a>
@@ -1443,6 +1445,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "No alternate file".
 - Reproduced: 3/3
 - nvi-bug review (nb1): **likely nvi bug**, confidence medium. nvi bug (also in 1.81.6). `:E` sets the original screen's alternate name to the new file before the new screen copies it (ex_edit.c:81, screen.c:70), so in the new screen ^^ re-edits the current file. Do not copy. Decide between "No alternate file" and alternate = the original file. Recommendation: needs a decision. govi's "No alternate file" is defensible. Making the alternate the file the split came from (a.txt) is arguably what the doc means. Copying nvi (re-edit self) has no merit.
+- **Decided (user, 2026-12-09):** left for future discussion (`^^` in a new `:E` screen).
 - Found by: normmisc "^^ in a split screen"
 
 <a id="D041"></a>
@@ -1664,7 +1667,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D056"></a>
 
-### D056 -- Erased characters stay drawn until overwritten (nvi) vs redrawn at once (govi) [KEEP - ASK FIRST]
+### D056 -- Erased characters stay drawn until overwritten (nvi) vs redrawn at once (govi) [KEEP - ASK FIRST] [KEEP]
 - Kind: cosmetic
 - Operation(s): `<BS>` `^W` `^U` in insert mode (display only)
 - Fixture: `F`
@@ -1674,6 +1677,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the ex-line counterpart is [D105](#D105).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** General principle: nvi's display artifacts (erased text left on screen until overwritten) are deliberately not reproduced. No per-entry decision. Decided by: earlier session. Source: NOTES.md ("actual defects (manual-refresh artifacts ...) are deliberately not reproduced").
+- **Decided (user, 2026-12-09):** keep govi: leaving erased characters drawn is an nvi bug (they cannot be got back).
 - Found by: insmap "erased text stays visible (display)"; options "ttywerase+altwerase both set" (Notes)
 
 ## 4. Motions
@@ -1741,6 +1745,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `[[ ]]` with `{` in col 0 and blank-line paragraphs match. The default option values display identically. The query display difference is in [D136](#D136). A form-feed section boundary was hit once (motion: `"1G3]]"` nvi (15,1) vs govi (16,9)) but not isolated.
 - **Decided -- deferred -- do not fix without discussion:** Custom `paragraphs=`/`sections=` values (and the nroff-macro handling they drive) were deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #2.
 - Re-checked (research agent r3motion, 2026-12-08; not re-run at HEAD): every section macro confirmed in both directions, and for `sections` = QQ, SH, empty and `H `. nvi's default `sections` is "NHSHH HUnhsh" (common/options.c:376), so `.bp` is not a section macro (it is a paragraph macro); `.sh` and `.nh` are; `.H 1`, `.H`, `.SHx` (any text after the two letters) and `.HU` count; `. SH` and `.S` do not. A one-character name like `H ` matches `.H` alone and `.H<space>text`. The note "a form-feed section boundary was hit once" can be removed: `[[ ]] { }` agree for ^L lines ([D262](#D262)); the earlier `1G3]]` difference was the end-of-file rule ([D377](#D377)).
+- **Decided (user, 2026-12-09):** left for future discussion.
 - Found by: motion "{ } [[ ]] -- nroff macros (paragraphs/sections options) ignored by govi"; options "paragraphs/sections -- nroff macros ... are not boundaries"
 
 <a id="D061"></a>
@@ -1814,6 +1819,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: `"99j"` to exactly the last line and `"23H"` match. `L`/`M` with big counts match (normmisc). `dd`/`yy`/`>>`/`cc` counts past the end are not errors in nvi and match. The govi-only message is [D200](#D200).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Counts on `H`/`L` past the screen clamp in govi where nvi errors; the departure is recorded in a code comment without a reason. Only H/L; `j`/`k`/`+`/`-`/`d150j` etc. were not decided (and are in Most serious). Decided by: earlier session. Source: engine/vimotion.go:187.
 - Fixed (2026-12-07): `j k + - ^J ^M ^N ^P $ _` (bare and as operator targets) fail past either end like nvi's v_down/v_up: no change, operator cancelled, bell (verbose: nvi's v_eof/v_sof text). `d150j`/`d100j`/`5Gd100k` leave all lines. `^J ^N ^P` now go through j/k, which also fixed `d^N`, `Gd^P`, `y^J`. **H and L are unchanged (still clamp)** per the decision below. Leftovers: `d99j` lacks nvi's "100 lines deleted" ([D191](#D191)). Tests: engine/vicount_test.go.
+- **Decided (user, 2026-12-09):** follow nvi for `H` / `L` too.
 - Found by: normmisc "j / k / H count past the end -- govi clamps, nvi fails"; motion "count too large on j k + - ^N ^P _ $ H L, and counted ^J/^M"; normedit "d/y/c/>/< with j k and counts past the buffer -- nvi fails, govi clamps"
 
 <a id="D066"></a>
@@ -1932,6 +1938,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "The z command is unknown"; the cursor is unchanged. Also unknown inside `:g`.
 - Reproduced: all runs (vi + batch)
 - **Decided -- deferred -- do not fix without discussion:** `:z` was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #7.
+- **Decided (user, 2026-12-09):** implement nvi's `:z` (low importance).
 - Found by: exedit "z -- command not implemented at all"; options Coverage (window)
 
 <a id="D074"></a>
@@ -2179,6 +2186,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: every other combination of `\u \l \U \L \e \E`, `\&`, `\0..\9`, `&`, `~`, `\<`, `\>`, empty pattern, and `^V^M` tried matched.
 - nvi-bug review (nb2): **possibly nvi bug**, confidence medium (the \L\u case); low (\u\L). nvi keeps one case-conversion state (ex_subst.c), so \u and \L override each other; this contradicts vi.ref's wording for \L ("until \e or \E") but is probably inherited from historic vi. Recommendation: needs a decision; low priority (rare input). Weak: vim gives govi's results.
 - Facts for the decision (vimisc fix agent, 2026-12-07): nvi (ex/ex_subst.c re_sub) keeps one case state: each of `\u \l \U \L` overwrites it, and a one-shot also drops a running `\L` / `\U`; conversion is ASCII only. govi keeps a one-shot and a mode separately, as vim does. Batch: `:%s/foo/\u\Lbar/` nvi `bar`, govi `Bar`; `:%s/Hello/\u\L&/` (the capitalize idiom) nvi `hello`, govi `Hello`; `:%s/foo/\Ubar\ubaz/` nvi `BARBaz`, govi `BARBAZ`; `:%s/foo/\U\lBAR/` both `bAR`. vim and vi.ref's wording for `\L` ("until \E") favor govi.
+- **Decided (user, 2026-12-09):** left for future discussion; proposal: a mode after a one-shot keeps both (govi), a one-shot after a mode ends the mode (nvi).
 - Found by: exedit "s case modifiers -- \\u followed by \\L ; \\L followed by \\u"
 
 <a id="D091"></a>
@@ -2380,7 +2388,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D105"></a>
 
-### D105 -- : command line: ^W leaves the erased text drawn in nvi [KEEP - ASK FIRST]
+### D105 -- : command line: ^W leaves the erased text drawn in nvi [KEEP - ASK FIRST] [KEEP]
 - Kind: cosmetic
 - Operation(s): `^W` on the `:` line
 - Fixture: any
@@ -2389,6 +2397,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: erased: `":set ic"`.
 - Reproduced: 3/3
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Same principle as D056 for the colon line. Decided by: earlier session. Source: NOTES.md.
+- **Decided (user, 2026-12-09):** keep govi: leaving erased characters drawn is an nvi bug (they cannot be got back).
 - Found by: normmisc ": command line -- ^W leaves stale text in nvi"
 
 <a id="D106"></a>
@@ -2738,7 +2747,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D130"></a>
 
-### D130 -- :su is parsed as substitute instead of suspend [FIXED]
+### D130 -- :su is parsed as substitute instead of suspend [FIXED] [KEEP (:sub, :vg)]
 - Kind: behavioral
 - Operation(s): `:su[spend]`
 - Fixture: `M`
@@ -2751,6 +2760,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928, 6 commands): the "Left" note is only half right. In batch, govi's `:stop`, `:suspend`, `:su`, `:st`, `:stop!` and `:suspend!` give "script, N: Suspend not supported" and exit 1, aborting the script. nvi "does nothing" only when there is no job control (outside a tty it prints the output of the rest of the script and exits 0: `stop`, `1p`, `q` prints "line one"). Run from an interactive job-control shell, nvi's batch `stop` really stops the job (cl_suspend, SC_EX branch: kill(0, SIGTSTP)) and `fg` goes on with the script. Fable's view: follow nvi at least by not failing (no message, go on); a real stop in batch is optional and cheap. See the question in section 7.
 - **Decided (user, 2026-12-08):** the batch `:stop` / `:suspend` part follows nvi: the script goes on ([D369](#D369)). `:sub` / `:vg` are still undecided.
 - Fixed (2026-12-08, user: the batch part follows nvi): batch :stop, :suspend, :su, :st and their ! forms stop the job with SIGTSTP, as nvi's cl_suspend does; the script goes on after fg, or at once where nothing can stop it. Autowrite and the readonly refusal apply. :sub / :vg are still undecided. Tests: TestRun_exBatchStopGoesOn, TestBatchStopStopsTheJob.
+- **Decided (user, 2026-12-09):** keep govi's `:sub`...`:substitute` and `:vg`...`:vglobal` ("there is no harm").
 - Found by: exfile "su -- abbreviation of suspend parsed as substitute"
 
 <a id="D131"></a>
@@ -2944,6 +2954,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: same as `noleftright` (wrapped, cursor (1,39) after `$`); sidescroll has no visible effect.
 - Reproduced: 3/3
 - **Decided -- deferred -- do not fix without discussion:** `leftright` was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #3.
+- **Decided (user, 2026-12-09):** implement leftright and sidescroll as nvi (low importance).
 - Found by: options "leftright -- not implemented (long lines still wrap)"
 
 <a id="D144"></a>
@@ -3612,7 +3623,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D190"></a>
 
-### D190 -- After an invalid regex, n repeats the earlier valid pattern
+### D190 -- After an invalid regex, n repeats the earlier valid pattern [KEEP]
 - Kind: behavioral
 - Operation(s): `/`, then `n`
 - Fixture: `s.txt`
@@ -3623,6 +3634,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: the RE error wording also differs ([D198](#D198)).
 - nvi-bug review (nb3): **possibly nvi bug**, confidence low. Possibly an nvi artifact: re_compile saves the new pattern before regcomp validates it, so an invalid RE displaces the last good one. Nothing documents this. Recommendation: needs a decision (low impact). govi's behavior is the more useful one.
 - nvi source: re_compile (ex/ex_subst.c:918-988) stores the new pattern in sp->re before regcomp, so a failed compile leaves the bad pattern as the last RE; search_init then recompiles it for `n` and fails again. `?\(` then `n` keeps the old direction (SEARCH_SET applies only after a good compile). Also: for `/\(` govi says "empty (sub)expression" where nvi says "parentheses not balanced"; the cause is the order of checks in engine/regex/parse.go parseEscape (a one-line fix, [D198](#D198) text).
+- **Decided (user, 2026-12-09):** keep govi: the invalid pattern is reported, then `n` repeats the last valid one.
 - Found by: modesearch "search after an invalid regex"
 
 ## 11. Cross-cutting message and report differences
@@ -3756,7 +3768,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D200"></a>
 
-### D200 -- govi adds "Movement past the end-of-file" [KEEP - ASK FIRST]
+### D200 -- govi adds "Movement past the end-of-file" [KEEP - ASK FIRST] [KEEP]
 - Kind: cosmetic
 - Operation(s): `[count]G`, `[count]dd`, `[count]>>` on a short buffer
 - Fixture: `f1` ; a short buffer ; `numbered 100`
@@ -3765,6 +3777,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the same result, plus "Movement past the end-of-file".
 - Reproduced: 3/3
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** govi displays messages ("Movement past the end-of-file" etc.) where nvi only bells unless `verbose` is set. Recorded as accepted, systemic govi policy, but flagged as a candidate for a future audit. Decided by: earlier session. Source: qa/CEDIT.md P6.
+- **Decided (user, 2026-12-09):** keep govi.
 - Found by: motion "G with count beyond EOF (and operators)"; normedit "d/y/c/>/< with j k ..." (status-only); normmisc "huge counts -- overflow" (Notes)
 
 <a id="D201"></a>
@@ -4348,7 +4361,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D236"></a>
 
-### D236 -- ^C during a filter: nvi leaves the range deleted, govi keeps it [KEEP - ASK FIRST]
+### D236 -- ^C during a filter: nvi leaves the range deleted, govi keeps it [KEEP - ASK FIRST] [KEEP]
 - Kind: behavioral
 - Operation(s): `^C` while `:%!`, `!!`, or `!G` runs
 - Fixture: 5 lines (pnew: `"one two three"`, `"  four five"`, `""`, `"six seven eight nine ten"`, `"last"`) ; parity default 5 lines
@@ -4359,6 +4372,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: parity-new ^C row / Corrections 3: "^C aborts `:%!` and kills the child" (true for the child). parity-gaps-report #4: nvi "stops between lines".
 - Notes: arguably govi's result is the safer one. `^C` during `:!sleep`, `:r !sleep`, and `:w !sleep` matches.
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** ^C aborts a blocking command at once in govi ("this is how govi improves on nvi"); whether that extends to restoring the filtered range was not stated. Decided by: earlier session. Source: engine/interrupt.go:93.
+- **Decided (user, 2026-12-09):** keep govi.
 - Found by: pnew: parity-new.md Corrections 3 (^C row); parity: parity-gaps-report #4
 
 <a id="D237"></a>
@@ -5088,6 +5102,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: drops the name ("The buffer is empty" or the default buffer is used); `!` is taken as a force flag.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D287"></a>
@@ -5130,6 +5145,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: goes to column 0.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D290"></a>
@@ -5144,6 +5160,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: vimisc fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): `"a^Z` is one more case: nvi says "Usage: ^Z" and does not suspend; govi ignores the buffer and suspends (2/2). `"^Z` (^Z taken as the buffer name) matches in both.
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D026/D067/D262/D157/D275/D142 fix agent
 
 <a id="D291"></a>
@@ -5172,6 +5189,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the cursor goes back to where the command was typed: (0,4) ; (1,5) ; (0,8) ; (0,0).
 - Reproduced: leftovers fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D283/D189/D037 fix agent
 
 <a id="D293"></a>
@@ -5917,7 +5935,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D345"></a>
 
-### D345 -- A script that ends without `q` exits 1 in nvi
+### D345 -- A script that ends without `q` exits 1 in nvi [KEEP]
 - Kind: behavioral
 - Operation(s): batch scripts that reach EOF
 - Fixture: any file
@@ -5926,11 +5944,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints "a", exit 0.
 - Reproduced: D325 fix agent (batch), 2026-12-08
 - Notes: looks like an nvi bug (a script that does what it was asked fails); ask before copying.
+- **Decided (user, 2026-12-09):** keep govi: a script that did everything it was asked exits 0.
 - Found by: D325 fix agent
 
 <a id="D346"></a>
 
-### D346 -- a/i/c input lines are counted as script lines
+### D346 -- a/i/c input lines are counted as script lines [KEEP]
 - Kind: cosmetic
 - Operation(s): `:a`, `:i`, `:c` in a script, then an error
 - Fixture: any file
@@ -5939,6 +5958,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "script, 4: The zzz command is unknown".
 - Reproduced: D325 fix agent (batch), 2026-12-08
 - Notes: nvi's count is arguably wrong (line 4 of the script is the bad one); ask before copying.
+- **Decided (user, 2026-12-09):** keep govi: the line number names the line at fault.
 - Found by: D325 fix agent
 
 <a id="D347"></a>
@@ -5965,6 +5985,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "script, 2: The visual command requires that the open option be set", exit 1 (ex_visual.c).
 - govi: ignores the open option.
 - Reproduced: D337 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D337 fix agent
 
 <a id="D349"></a>
@@ -5977,6 +5998,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "script, 1: bg: command not available in ex mode" (E_VIONLY, or a new-screen command in ex; ex/ex.c ex_cmd), likewise for fg, resize and vsplit; `E f.x` says "edit: command not available in ex mode".
 - govi: "You may not background your only displayed screen", "There are no background screens", "The screen cannot grow"; `vsplit` and `E f.x` succeed silently.
 - Reproduced: D334 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi (with [D426](#D426)).
 - Found by: D334 fix agent
 
 <a id="D350"></a>
@@ -5989,6 +6011,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: an `:e` of the file already being edited makes it the alternate name, so `e #` works ("a.txt: unmodified: line 1 of 1 [100%]"). The temporary file is never an alternate name, so after `:e nofile`, `e #` says "No filename to substitute for #".
 - govi: `e #` fails ("No filename to substitute for #") after re-editing the same name, and edits the temp file (vi.NNN) in the no-file case.
 - Reproduced: D335 fix agent (batch), 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D335 fix agent
 
 <a id="D351"></a>
@@ -6003,6 +6026,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D339 fix agent and r2timing research, 2026-12-08
 - Re-checked (research agent r2timing, 2026-12-08; catmerge, HEAD 27ed928): the startup path `vi -r a.txt` after `x`, `:pre` and SIGTERM (two recovery files) still differs: nvi shows a message block "There are older versions of this file for you to recover." ending in "Press any key to continue:" and then "a.txt: modified: line 1"; govi shows 'Recovered "a.txt" (3 lines); write to save' and no notice. With one recovery file nvi shows only the status. nvi common/recover.c rcv_read, message 069/070 (line ~724). The "older versions" notice needs a count of recovery files for the name. Fable: follow nvi; decide how it meets [D193](#D193) (section 7). This is research item NEW-r2timing-6; no new entry. The `:recover` messages were matched under D135; this is the startup path.
 - **Decided (user, 2026-12-08):** the D193 KEEP covers the status line after `vi -r name` too: keep govi's wording for it. The "older versions" notice is a separate question.
+- **Decided (user, 2026-12-09):** follow nvi: add the "older versions" notice (the status line stays as [D193](#D193)).
 - Found by: D339-D344 fix agent
 
 <a id="D352"></a>
@@ -6021,7 +6045,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D353"></a>
 
-### D353 -- `:recover` accepts the path of a recovery file
+### D353 -- `:recover` accepts the path of a recovery file [KEEP]
 - Kind: behavioral
 - Operation(s): `:recover /recdir/recover.r.txt.123`
 - Fixture: a preserved file
@@ -6030,11 +6054,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: recovers it (an undocumented govi extension).
 - Reproduced: D339 fix agent, 2026-12-08
 - Notes: decide whether to keep the extension.
+- **Decided (user, 2026-12-09):** keep govi's extension and document it.
 - Found by: D339-D344 fix agent
 
 <a id="D354"></a>
 
-### D354 -- `-r` listing order
+### D354 -- `-r` listing order [KEEP]
 - Kind: cosmetic
 - Operation(s): `vi -r` with no name
 - Fixture: several preserved files
@@ -6043,6 +6068,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: sorts by recovery-file name.
 - Reproduced: D339 fix agent, 2026-12-08
 - Notes: minor; nvi's order is not defined.
+- **Decided (user, 2026-12-09):** keep govi's sorted order.
 - Found by: D339-D344 fix agent
 
 <a id="D355"></a>
@@ -6055,6 +6081,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: v_exmode writes "\n" after leaving vi, so the prompt text moves up a row and ex output starts below it.
 - govi: writes over the bottom row, e.g. ":1pss Enter to continue: ^C".
 - Reproduced: D342 fix agent (goterm), 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D339-D344 fix agent
 
 <a id="D356"></a>
@@ -6068,6 +6095,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "columns=80 lines=24" (the size is set only when the screen starts).
 - Reproduced: D344 fix agent (goterm), 2026-12-08
 - Notes: related to [D142](#D142).
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D339-D344 fix agent
 
 <a id="D357"></a>
@@ -6081,11 +6109,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows "/long/.../g.txt: 1 lines, 2 characters" at a "Press Enter to continue" prompt.
 - Reproduced: D344 fix agent (goterm), 2026-12-08
 - Related (research agent r4excfg, 2026-12-08): `-c 'e g.txt'` is the one `e` form that runs in nvi and in govi; the startup-script `e`, `n`, `tag` forms are [D388](#D388).
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: D339-D344 fix agent
 
 <a id="D358"></a>
 
-### D358 -- A failing command whose argument holds a `|` reports "pending commands discarded"
+### D358 -- A failing command whose argument holds a `|` reports "pending commands discarded" [KEEP]
 - Kind: cosmetic
 - Operation(s): `:s`, `:r !`, `:w !` that fail with a `|` in the argument
 - Fixture: a line with no match
@@ -6094,11 +6123,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no bell, and no message with verbose.
 - Reproduced: D329 fix agent (goterm), 2026-12-08
 - Notes: the same nvi err: scan as [D336](#D336) (kept); decide together.
+- **Decided (user, 2026-12-09):** keep govi, as for [D336](#D336).
 - Found by: D329/D338 fix agent
 
 <a id="D359"></a>
 
-### D359 -- `\<` or `\>` inside a bracket expression
+### D359 -- `\<` or `\>` inside a bracket expression [KEEP]
 - Kind: behavioral
 - Operation(s): RE with `[\<]`
 - Fixture: `["a<b-c x"]`
@@ -6107,6 +6137,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: takes `\` and `<` as members of the bracket: "aXb-c x".
 - Reproduced: D338 fix agent (TestRegexBREFuzz), 2026-12-08
 - Notes: likely an nvi bug (re_conv does not track brackets); makes TestRegexBREFuzz fail on some random seeds.
+- **Decided (user, 2026-12-09):** keep govi (nvi bug: re_conv rewrites `\<` inside a bracket). The regex fuzzers skip it.
 - Found by: D329/D338 fix agent
 
 <a id="D360"></a>
@@ -6119,6 +6150,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: prints "!" above "-c option, 1: echo a; false: exited with status 1".
 - govi: prints only the error line.
 - Reproduced: D329 fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi (recheck after [D458](#D458)).
 - Found by: D329/D338 fix agent
 
 <a id="D361"></a>
@@ -6769,7 +6801,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D402"></a>
 
-### D402 -- `:s` count followed directly by a flag
+### D402 -- `:s` count followed directly by a flag [KEEP]
 - Kind: behavioral
 - Operation(s): `:s` with a count followed by a character
 - Fixture: `aa1` `a2`
@@ -6778,11 +6810,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `1p` prints "Za1", `1g` gives "ZZ1", `1x` is a usage error.
 - Reproduced: gperf fix agent, 2026-12-08
 - Notes: likely an nvi bug; govi's reading looks like the intended one.
+- **Decided (user, 2026-12-09):** keep govi (nvi bug: the flag after a count is skipped).
 - Found by: gperf fix agent
 
 <a id="D403"></a>
 
-### D403 -- `:s` count of 2^32 or more
+### D403 -- `:s` count of 2^32 or more [KEEP]
 - Kind: behavioral
 - Operation(s): `:s` with a huge count
 - Fixture: `a1` `a2` `a3` `a4`
@@ -6791,6 +6824,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: changes lines 2-4.
 - Reproduced: gperf fix agent, 2026-12-08
 - Notes: an nvi overflow bug.
+- **Decided (user, 2026-12-09):** keep govi (nvi bug: 32-bit wrap).
 - Found by: gperf fix agent
 
 <a id="D404"></a>
@@ -6869,6 +6903,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: no message; the next key is quoted and runs as a command (vi/vi.c:1204).
 - govi: "^V isn't a vi command" (or "^Q ..."); the next key also runs.
 - Reproduced: keysdisp fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: keysdisp fix agent
 
 <a id="D410"></a>
@@ -6882,11 +6917,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the message stays.
 - Reproduced: keysdisp fix agent, 2026-12-08
 - Notes: the insMsg field added for [D371](#D371) handles this for showmatch; setting it in eraseBell would fix it.
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: keysdisp fix agent
 
 <a id="D411"></a>
 
-### D411 -- `-t tag` with `-c cmd`: where the command's output goes
+### D411 -- `-t tag` with `-c cmd`: where the command's output goes [KEEP (ex mode)]
 - Kind: cosmetic
 - Operation(s): `-c` together with `-t`
 - Fixture: a tags file and a 30-line file
@@ -6894,11 +6930,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: in vi mode -c runs as a vi colon command after the jump: output ("line 15") and errors ("-c option, 1: The zzz command is unknown.") go on the status row, with no "Press Enter" and no file status line. In ex mode the -c command is dropped (likely an nvi bug).
 - govi: runs -c on the tag line on the startup ex screen: the output or error, then "Press Enter to continue:"; the vi status row keeps the file line. Ex mode runs the command.
 - Reproduced: tags fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi in vi mode (the -c command runs after the jump as a colon command, output on the status row); keep govi in ex mode (nvi drops the command).
 - Found by: tags fix agent
 
 <a id="D412"></a>
 
-### D412 -- A relative `shell` name
+### D412 -- A relative `shell` name [KEEP]
 - Kind: behavioral
 - Operation(s): `:set shell=sh`, then `:!cmd`
 - Fixture: any file
@@ -6906,11 +6943,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "Error: script, 2: execl: sh: No such file or directory", then "script, 2: echo hi: exited with status 127": execl does not search PATH.
 - govi: prints "hi": Go's exec.Command finds /bin/sh through PATH.
 - Reproduced: shellsusp fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** keep govi (PATH search); no nvi user depends on the failure.
 - Found by: shellsusp fix agent
 
 <a id="D413"></a>
 
-### D413 -- A filter with a missing shell
+### D413 -- A filter with a missing shell [KEEP (buffer)]
 - Kind: behavioral
 - Operation(s): `!` filter with `shell` naming a missing program
 - Fixture: `line one`, `line two`
@@ -6918,6 +6956,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: line 1 is replaced by the empty output (deleted); `%p` prints "line two". The status-127 line comes before the execl line.
 - govi: the buffer is unchanged; `%p` prints both lines; the two messages come in nvi's `:!` order.
 - Reproduced: shellsusp fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** keep govi's buffer (nvi loses the lines); follow nvi's message order.
 - Found by: shellsusp fix agent
 
 <a id="D414"></a>
@@ -6935,7 +6974,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D415"></a>
 
-### D415 -- `:@` runs a multi-line buffer's lines in reverse order in nvi
+### D415 -- `:@` runs a multi-line buffer's lines in reverse order in nvi [KEEP]
 - Kind: behavioral
 - Operation(s): `:@x` with a buffer of several ex lines
 - Fixture: `foo foo`
@@ -6944,6 +6983,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs the lines in buffer order.
 - Reproduced: subconf fix agent, 2026-12-08
 - Notes: likely an nvi bug.
+- **Decided (user, 2026-12-09):** keep govi (nvi bug: lines run bottom first).
 - Found by: subconf fix agent
 
 <a id="D416"></a>
@@ -6956,6 +6996,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the message (e.g. "Already in the first column") and no bell: with verbose M_BERR becomes M_ERR.
 - govi: the same message and one bell (applyMotionOrOp and the dd path always ring).
 - Reproduced: motion fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi (recheck after [D465](#D465)).
 - Found by: motion fix agent
 
 <a id="D417"></a>
@@ -6968,11 +7009,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `["d e"]` ; `["a","d e"]` (v_section.c: ISMOTION && p[0]=='}' -> adjust2: the `}` line ends the range and is included).
 - govi: `[""]` ; `["a"]` (cuts to the end of the file).
 - Reproduced: motion fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: motion fix agent
 
 <a id="D418"></a>
 
-### D418 -- nvi crashes on `d)` `y)` `c)` from the middle of a blank-only last line
+### D418 -- nvi crashes on `d)` `y)` `c)` from the middle of a blank-only last line [KEEP]
 - Kind: behavioral
 - Operation(s): `)` as an operator target
 - Fixture: `["x y","   "]`
@@ -6981,6 +7023,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no crash; `G$d)` deletes the whole last line, leaving `["x y"]`.
 - Reproduced: motion fix agent, 2026-12-08
 - Notes: a sibling of [D378](#D378).
+- **Decided (user, 2026-12-09):** keep govi (nvi crashes).
 - Found by: motion fix agent
 
 <a id="D419"></a>
@@ -6993,6 +7036,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "1,8" ; "1,8" (the screen column of the cursor, at the tab's end).
 - govi: "1,1" ; "1,2". The cursor is drawn in the same cell in both.
 - Reproduced: motion fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: motion fix agent
 
 <a id="D420"></a>
@@ -7071,6 +7115,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `filec="<Tab>"` (the tab is stored).
 - govi: `filec=""`.
 - Reproduced: gcrash fix agent, 2026-12-08 (seen once, not investigated)
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: gcrash fix agent
 
 <a id="D426"></a>
@@ -7084,6 +7129,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "No more files to edit", "You may not background your only displayed screen", "There are no background screens", `res +1` accepted silently, "Screen must be larger than 40 columns to split", "The sc command is unknown".
 - Reproduced: startup fix agent, 2026-12-08
 - Notes: related to [D349](#D349).
+- **Decided (user, 2026-12-09):** follow nvi (with [D349](#D349)).
 - Found by: startup fix agent
 
 <a id="D427"></a>
@@ -7097,6 +7143,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows nothing; vi starts directly.
 - Reproduced: startup fix agent, 2026-12-08
 - Notes: related to [D323](#D323), [D343](#D343), [D360](#D360).
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: startup fix agent
 
 <a id="D428"></a>
@@ -7109,6 +7156,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: suspends the editor at startup.
 - govi: "EXINIT, 1: no suitable screen available" and Press Enter.
 - Reproduced: startup fix agent, 2026-12-08
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: startup fix agent
 
 <a id="D429"></a>
@@ -7134,6 +7182,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "nosuch: tag not found; f.txt: unmodified: line 1".
 - govi: "nosuch: tag not found".
 - Reproduced: startup fix agent, 2026-12-08 (seen with -l)
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: startup fix agent
 
 <a id="D431"></a>
@@ -7564,7 +7613,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D462"></a>
 
-### D462 -- Completion fails again after completing an NFD name
+### D462 -- Completion fails again after completing an NFD name [FIXED]
 - Kind: behavioral
 - Operation(s): filec completion of decomposed (NFD) names, twice
 - Fixture: files `cafe\u0301x1`, `cafe\u0301x2`; `:set filec=@`
@@ -7572,6 +7621,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the second `@` lists both names.
 - govi: the first `@` leaves NFC `caf\u00e9x` (replaceColonWord normalizes the colon line); the second rings the bell, because globFileNames compares the NFC word with the NFD names by HasPrefix.
 - Reproduced: fixuni agent (goterm), 2026-12-09
+- Fixed (2026-12-09, user: lean on Grok): file-name completion compares the typed word and the directory names as bytes or in NFC and puts the directory entry on the colon line as stored, so `:e caf@@` with `cafe\u0301x1` and `cafe\u0301x2` extends to the NFD prefix and the second `@` lists both; an NFC word completes to the stored NFD name. Tests: engine/filecomplete_test.go TestColonFileCompleteNFD, TestColonFileCompleteNFDSingle.
 - Found by: fixuni agent
 
 <a id="D463"></a>
@@ -7590,7 +7640,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D464"></a>
 
-### D464 -- Combining marks take a column of their own
+### D464 -- Combining marks take a column of their own [FIXED]
 - Kind: cosmetic
 - Operation(s): display of combining characters
 - Fixture: a line `e\u0301`; files `cafe\u0301x` (NFD)
@@ -7599,6 +7649,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the mark gets its own blank cell (`cafe x`): runeWidth gives U+0301 width 1, and tcell draws a space for it, so the accent is lost.
 - Reproduced: fixuni agent and the G-11 verification (goterm), 2026-12-09
 - Notes: Gemini review G-11 part 2.
+- Fixed (2026-12-09, user: keep govi): a combining mark (Mn, Me) has width 0 and is drawn on the preceding character, in buffer rows, the colon line, the ex prompt, messages and both frontends; `|`, `$`, `l` and `h` do not stop on it and `x` deletes it with its letter. On purpose govi does not follow nvi's KEY_COL / vs_line.c, which give a zero-width character a column and draw it after a space (the local nvi shows bytes, `e x81x`). Left: [D474](#D474); spacing marks (Mc) stay width 1; a mark whose base is on the previous wrapped row is not drawn. Tests: engine/combining_test.go TestCombiningMarkWidth, TestCombiningMarkMotions; engine/colonfold_test.go TestWalkDisplayStringCombiningMark; frontend/grid/widestatus_test.go TestGridCombiningMark; frontend/tcell/widestatus_test.go TestFrontendCombiningMark.
 - Found by: Gemini code review (G-11), fixuni agent
 
 <a id="D465"></a>
@@ -7637,6 +7688,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: scrolls so the cursor stays on the last row, just past the text; the screen shows the tail of the line (last row 11 `b`s, cursor (5,11)).
 - govi: the terminal and the GoVi.app grid draw from the start of the line and fill every row; the cursor is parked at (5,11) in the middle of a full row and the tail is off screen (frontend/tcell/screen.go wrapColonLine).
 - Reproduced: fixgrid agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: fixgrid agent
 
 <a id="D468"></a>
@@ -7649,6 +7701,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `<dir>: "partial"`, then `Error: <dir>: Input/output error.`; parse's io_err calls terminate, which drops the connection.
 - govi: `Error: <dir>: EOF.` and the connection stays (`connections=1`); a later `:cs kill` reaps it at once.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: fixd452 agent
 
 <a id="D469"></a>
@@ -7661,11 +7714,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: reads with a 2048-byte fgets; each line that is not the count line is shown as `<dir>: "..."`, and the screen fills to `Press any key to continue [q to quit]`.
 - govi: those lines are discarded. Endless `noise` never returns and the screen stays on `:`; for the 300KB of `x` the count shares its newline, so govi says `No matches for query`.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: fixd452 agent
 
 <a id="D470"></a>
 
-### D470 -- A colon line with a tabstop larger than the screen
+### D470 -- A colon line with a tabstop larger than the screen [KEEP]
 - Kind: cosmetic
 - Operation(s): a literal tab on the colon line with a huge tabstop
 - Fixture: any file; 40x8
@@ -7673,6 +7727,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the bottom row is `:`, the cursor is at column 1, the text stays put and `X` is not drawn: vs_columns counts the whole tab and vs_refresh refills instead of scrolling that far (HALFTEXT).
 - govi: the tab is cut at the margin, the screen scrolls one row and `X` is at column 0 of the next row (as nvi does for `ts=100`).
 - Reproduced: fixd463 agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09):** keep govi (nvi's result is a refresh bailout).
 - Found by: fixd463 agent
 
 <a id="D471"></a>
@@ -7685,11 +7740,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the overlay is "Error: <recdir>: Permission denied.", a padded "b.txt ... ." line, "b.txt: unmodified: line 1", then "Press any key to continue: ".
 - govi: the overlay is the two recovery lines and "Press any key to continue: "; the new file's text is already drawn and its status is not in the overlay.
 - Reproduced: fixd455 agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: fixd455 agent
 
 <a id="D472"></a>
 
-### D472 -- `:k` with a non-ASCII mark name
+### D472 -- `:k` with a non-ASCII mark name [KEEP]
 - Kind: behavioral
 - Operation(s): `:k` (`:mark`) with a multibyte character
 - Fixture: any file
@@ -7698,6 +7754,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: sets the mark.
 - Reproduced: fixd461 agent (goterm), 2026-12-09
 - Notes: an artifact of nvi's byte-only build; a wide-character nvi takes it. Probably keep govi.
+- **Decided (user, 2026-12-09):** keep govi (an artifact of nvi's byte-only build).
 - Found by: fixd461 agent
 
 <a id="D473"></a>
@@ -7710,7 +7767,22 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: stdin is a tty, so this is not a script (G_SCRIPTED is `!isatty(stdin)`, cl/cl_main.c): the two global messages have no `script, 1:` prefix and the exit status is 0.
 - govi: treats `-s` as a script: `script, 1:` on both lines, exit 1. The file is the same (`jello`, `world`).
 - Reproduced: fixd465 agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09):** follow nvi.
 - Found by: fixd465 agent
+
+<a id="D474"></a>
+
+### D474 -- `w` does not move off a letter with a combining mark
+- Kind: behavioral
+- Operation(s): `w` (and `f` of a mark) on decomposed text
+- Fixture: a line `e\u0301x`
+- Keys: cursor on `e`, `w`
+- nvi: fword (vi/v_word.c) stops on the mark (inword is false for it); on this build the cursor goes to the mark's column.
+- govi: the motion targets the mark, then command mode snaps back onto `e`, so `w` does not move. `dw` leaves the same buffer as nvi (the mark and `x`).
+- Reproduced: fixd462 agent (goterm), 2026-12-09
+- Notes: a side effect of [D464](#D464) (marks have no column of their own in govi); `w` should go on to `x`.
+- **Decided (user, 2026-12-09):** fix: `w` moves on.
+- Found by: fixd462 agent
 
 ## Excluded / not counted
 
