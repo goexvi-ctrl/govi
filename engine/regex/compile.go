@@ -2,11 +2,15 @@ package regex
 
 import "unicode"
 
-// maxNFAInsts bounds the number of instructions we will expand into the
-// state-set NFA. Ordinary patterns and single bounds up to dupMax (255) stay
-// well below this limit; nested bounds like ((a{100}){100}) fall back to the
-// iterative backtracking VM rather than expanding exponentially at compile time.
-const maxNFAInsts = 4096
+// maxNFAInsts bounds the number of compacted instructions we expand into the
+// flat state-set NFA. Patterns that exceed this cap (such as deeply nested
+// counted repeats) are compiled to the counter-based NFA (countnfa.go) instead
+// of falling back to the backtracker.
+const maxNFAInsts = 8192
+
+// rawNFALimit caps pre-compaction instruction emission before jump-threading
+// removes temporary skip and landing jumps.
+const rawNFALimit = 3 * maxNFAInsts
 
 type opCode uint8
 
@@ -188,7 +192,7 @@ type nfaCompiler struct {
 func (c *nfaCompiler) here() int32 { return int32(len(c.insts)) }
 
 func (c *nfaCompiler) emit(op opCode, arg, out1, out2 int32) int32 {
-	if len(c.insts) >= maxNFAInsts {
+	if len(c.insts) >= rawNFALimit {
 		c.overflow = true
 		return 0
 	}
@@ -513,6 +517,26 @@ func (c *nfaCompiler) emitZeroChain(n node, posNextPC, zeroNextPC int32) {
 	}
 }
 
+// shareableNonEmpty reports whether emitNormal(n) starts with an opSplit whose
+// out1 enters a non-empty >=1-iteration body that shares the same posTrack exit.
+// When wrapped in one or more capturing groups, groupIdxs lists them outermost
+// first.
+func shareableNonEmpty(n node) (ok bool, groupIdxs []int32) {
+	for {
+		switch x := n.(type) {
+		case *groupNode:
+			groupIdxs = append(groupIdxs, int32(x.idx))
+			n = x.sub
+		case *starNode:
+			return !nullable(x.sub), groupIdxs
+		case *intervalNode:
+			return x.lo == 0 && x.hi != 0 && !nullable(x.sub), groupIdxs
+		default:
+			return false, nil
+		}
+	}
+}
+
 func (c *nfaCompiler) emitZeroChainConcat(nodes []node, posNextPC, zeroNextPC int32) {
 	k := len(nodes)
 	if k == 0 {
@@ -529,11 +553,27 @@ func (c *nfaCompiler) emitZeroChainConcat(nodes []node, posNextPC, zeroNextPC in
 		return
 	}
 	posPC := make([]int32, k+1)
+	// For each nodes[i] (i >= 1) that is a 0-or-more or 0..hi repeat of a
+	// non-nullable body (optionally wrapped in groups), nonEmptyPC[i] records
+	// the body entry inside posTrack so zeroTrack can jump directly into it
+	// without duplicating the repeat.
+	nonEmptyPC := make([]int32, k)
+	nonEmptyGroups := make([][]int32, k)
 	for i := 1; i < k; i++ {
 		posPC[i] = c.here()
+		shareOK, gIdxs := shareableNonEmpty(nodes[i])
 		c.emitNormal(nodes[i])
 		if c.overflow {
 			return
+		}
+		if shareOK {
+			// emitNormal emitted len(gIdxs) opGroupStart instructions followed
+			// by the leading opSplit whose out1 is the non-empty body entry.
+			spPC := posPC[i] + int32(len(gIdxs))
+			if int(spPC) < len(c.insts) && c.insts[spPC].op == opSplit {
+				nonEmptyPC[i] = c.insts[spPC].out1
+				nonEmptyGroups[i] = gIdxs
+			}
 		}
 	}
 	c.emit(opJmp, 0, posNextPC, 0)
@@ -546,29 +586,233 @@ func (c *nfaCompiler) emitZeroChainConcat(nodes []node, posNextPC, zeroNextPC in
 	// Emit zeroTrack for nodes[0..k-1]: each i transitions to posPC[i+1] on
 	// consuming >= 1 rune, or to zeroPC[i+1] on consuming 0 runes.
 	for i := 0; i < k; i++ {
+		var zTarget int32
+		var landZ int32 = -1
 		if i < k-1 {
-			// Reserve a landing jump for zeroPC[i+1] right after a skip, or emit
-			// a forward jump slot? Reserve 1 landing jmp at the start of i+1:
 			skipZ := c.emit(opJmp, 0, 0, 0)
-			landZ := c.emit(opJmp, 0, 0, 0)
+			landZ = c.emit(opJmp, 0, 0, 0)
 			if c.overflow {
 				return
 			}
 			c.insts[skipZ].out1 = c.here()
-			c.emitZeroChain(nodes[i], posPC[i+1], landZ)
-			if c.overflow {
-				return
-			}
-			c.insts[landZ].out1 = c.here()
+			zTarget = landZ
 		} else {
-			c.emitZeroChain(nodes[i], posNextPC, zeroNextPC)
+			zTarget = zeroNextPC
+		}
+
+		if i >= 1 && nonEmptyPC[i] != 0 {
+			gIdxs := nonEmptyGroups[i]
+			for _, g := range gIdxs {
+				c.emit(opGroupStart, g, c.here()+1, 0)
+			}
+			if zTarget == c.failPC {
+				c.emit(opJmp, 0, nonEmptyPC[i], 0)
+			} else if len(gIdxs) == 0 {
+				c.emit(opSplit, 0, nonEmptyPC[i], zTarget)
+			} else {
+				sp := c.emit(opSplit, 0, nonEmptyPC[i], 0)
+				if c.overflow {
+					return
+				}
+				c.insts[sp].out2 = c.here()
+				for j := len(gIdxs) - 1; j >= 0; j-- {
+					c.emit(opGroupEnd, gIdxs[j], c.here()+1, 0)
+				}
+				c.emit(opJmp, 0, zTarget, 0)
+			}
+		} else {
+			c.emitZeroChain(nodes[i], posPC[i+1], zTarget)
+		}
+		if c.overflow {
+			return
+		}
+		if landZ >= 0 {
+			c.insts[landZ].out1 = c.here()
 		}
 	}
+}
+
+// compactInsts threads all opJmp chains, simplifies splits with an opFail
+// branch, and packs only reachable instructions into a dense slice.
+func compactInsts(insts []nfaInst, startPC, matchPC, failPC int32) ([]nfaInst, int32, int32) {
+	n := len(insts)
+	resolved := make([]int32, n)
+	path := make([]int32, 0, 32)
+
+	resolveAll := func() {
+		for i := range resolved {
+			resolved[i] = -1
+		}
+		for i := 0; i < n; i++ {
+			if resolved[i] != -1 {
+				continue
+			}
+			if insts[i].op != opJmp {
+				resolved[i] = int32(i)
+				continue
+			}
+			path = path[:0]
+			cur := int32(i)
+			var target int32
+			for {
+				if resolved[cur] >= 0 {
+					target = resolved[cur]
+					break
+				}
+				if resolved[cur] == -2 {
+					target = failPC
+					break
+				}
+				if insts[cur].op != opJmp {
+					target = cur
+					resolved[cur] = cur
+					break
+				}
+				resolved[cur] = -2
+				path = append(path, cur)
+				cur = insts[cur].out1
+			}
+			for _, p := range path {
+				resolved[p] = target
+			}
+		}
+	}
+
+	// Iteratively thread jumps and fold splits that have a failing arm.
+	for {
+		resolveAll()
+		changed := false
+		for i := range insts {
+			if insts[i].op != opSplit {
+				continue
+			}
+			o1 := resolved[insts[i].out1]
+			o2 := resolved[insts[i].out2]
+			f1 := insts[o1].op == opFail
+			f2 := insts[o2].op == opFail
+			if f1 && f2 {
+				insts[i] = nfaInst{op: opFail}
+				changed = true
+			} else if f1 {
+				insts[i] = nfaInst{op: opJmp, out1: o2}
+				changed = true
+			} else if f2 {
+				insts[i] = nfaInst{op: opJmp, out1: o1}
+				changed = true
+			} else if o1 == o2 {
+				insts[i] = nfaInst{op: opJmp, out1: o1}
+				changed = true
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+
+	// Collect reachable instructions from resolved[startPC] in DFS order.
+	oldToNew := make([]int32, n)
+	for i := range oldToNew {
+		oldToNew[i] = -1
+	}
+	order := make([]int32, 0, n)
+	stack := make([]int32, 0, 64)
+	root := resolved[startPC]
+	stack = append(stack, root)
+	for len(stack) > 0 {
+		pc := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if oldToNew[pc] >= 0 {
+			continue
+		}
+		oldToNew[pc] = int32(len(order))
+		order = append(order, pc)
+		inst := insts[pc]
+		switch inst.op {
+		case opFail, opMatch:
+		case opSplit:
+			stack = append(stack, resolved[inst.out2], resolved[inst.out1])
+		default:
+			stack = append(stack, resolved[inst.out1])
+		}
+	}
+
+	out := make([]nfaInst, len(order))
+	for newPC, oldPC := range order {
+		inst := insts[oldPC]
+		switch inst.op {
+		case opFail, opMatch:
+		case opSplit:
+			inst.out1 = oldToNew[resolved[inst.out1]]
+			inst.out2 = oldToNew[resolved[inst.out2]]
+		default:
+			inst.out1 = oldToNew[resolved[inst.out1]]
+		}
+		out[newPC] = inst
+	}
+
+	newMatch := oldToNew[matchPC]
+	if newMatch < 0 {
+		newMatch = int32(len(out))
+		out = append(out, nfaInst{op: opMatch})
+	}
+	return out, oldToNew[root], newMatch
+}
+
+// minNFAConsume returns a guaranteed lower bound on the number of consuming
+// instructions in the compacted flat NFA for n, capped at limit. If it exceeds
+// maxNFAInsts, compileNFA can reject without allocating any expansion buffer.
+func minNFAConsume(n node, limit int) int {
+	switch n := n.(type) {
+	case *litNode, anyNode, *classNode:
+		return 1
+	case *groupNode:
+		return minNFAConsume(n.sub, limit)
+	case *concatNode:
+		total := 0
+		for _, c := range n.nodes {
+			total += minNFAConsume(c, limit-total)
+			if total >= limit {
+				return limit
+			}
+		}
+		return total
+	case *altNode:
+		total := 0
+		for _, a := range n.alts {
+			total += minNFAConsume(a, limit-total)
+			if total >= limit {
+				return limit
+			}
+		}
+		return total
+	case *starNode:
+		return minNFAConsume(n.sub, limit)
+	case *intervalNode:
+		sub := minNFAConsume(n.sub, limit)
+		if sub == 0 {
+			return 0
+		}
+		copies := n.hi
+		if copies < 0 {
+			copies = n.lo + 1
+		}
+		if copies == 0 {
+			return 0
+		}
+		if copies >= limit || sub > limit/copies {
+			return limit
+		}
+		return copies * sub
+	}
+	return 0
 }
 
 // compileNFA compiles a backreference-free AST into an nfaProg.
 // Returns (nil, false) if expansion exceeds maxNFAInsts.
 func compileNFA(root node, ic bool) (*nfaProg, bool) {
+	if minNFAConsume(root, maxNFAInsts+1) > maxNFAInsts {
+		return nil, false
+	}
 	c := &nfaCompiler{ic: ic}
 	// Reserve PC 0 as the shared opFail instruction.
 	c.failPC = c.emit(opFail, 0, 0, 0)
@@ -581,8 +825,12 @@ func compileNFA(root node, ic bool) (*nfaProg, bool) {
 	if c.overflow {
 		return nil, false
 	}
+	insts, startPC, matchPC := compactInsts(c.insts, startPC, matchPC, c.failPC)
+	if len(insts) > maxNFAInsts {
+		return nil, false
+	}
 	p := &nfaProg{
-		insts:   c.insts,
+		insts:   insts,
 		classes: c.classes,
 		startPC: startPC,
 		matchPC: matchPC,

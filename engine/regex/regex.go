@@ -14,14 +14,17 @@
 //     (( ) | + ? {m,n} unescaped) vs BRE (\( \) \{m,n\}, no alternation).
 //     Both share the same AST and compiled bytecode.
 //   - Linear-time NFA simulation for all patterns without backreferences:
-//     a fast state-set pass (uint64 bitset for <= 64 states, []uint64 for
-//     larger programs) finds match bounds in O(N * M) time with no recursion
-//     and no per-character heap allocations, followed by an iterative PikeVM
-//     pass on the matched span [Start, End] when capturing groups are present.
-//   - Backreferences (and oversized nested interval expansions) use an
-//     iterative explicit-stack backtracking VM, optionally prescreened by an
-//     over-approximating NFA, so Go stack depth is O(1) even on multi-megabyte
-//     lines. The Interrupt hook lets ^C abort any long match.
+//     patterns up to maxNFAInsts compile to a flat NFA run with a state-set
+//     simulation (uint64 bitmask up to 64 states, []uint64 bitset above), and
+//     larger patterns (such as deeply nested counted repeats) compile in
+//     O(|pattern|) time to a counter-based NFA. Both find leftmost-longest
+//     match bounds in linear time in the line length with no recursion,
+//     followed by an iterative PikeVM pass on [Start, End] when capturing
+//     groups are present.
+//   - Only patterns containing backreferences use the iterative explicit-stack
+//     backtracking VM, optionally prescreened by an over-approximating NFA, so
+//     Go stack depth is O(1) even on multi-megabyte lines. The Interrupt hook
+//     lets ^C abort any long match.
 //   - Vi-layer constructs folded in: \< \> word boundaries (nvi re_conv
 //     rewrites these to [[:<:]] / [[:>:]] before regcomp; we accept both
 //     spellings) and magic/nomagic (nvi re_conv flips .*[ textually before
@@ -68,8 +71,9 @@ type Regex struct {
 	ic        bool
 	intr      func() bool
 	pf        prefilter // prefilter and literal fast path (prefilter.go)
-	nfa       *nfaProg  // non-nil when matched by the linear-time NFA engine
-	bt        *btProg   // non-nil when matched by the iterative backtracking VM
+	nfa       *nfaProg  // non-nil when matched by the flat linear-time NFA engine
+	cnfa      *cntProg  // non-nil when matched by the counter-based linear-time NFA engine
+	bt        *btProg   // non-nil only for patterns containing backreferences
 	prescreen *nfaProg  // optional over-approximating NFA for backref prescreening
 
 	// spare is a machine (reusable match buffers) kept for reuse, so a run of
@@ -126,8 +130,7 @@ func Compile(pattern string, opts Options) (*Regex, error) {
 		} else if prog, ok := compileNFA(root, opts.IgnoreCase); ok {
 			re.nfa = prog
 		} else {
-			// Oversized interval expansion: use iterative backtracking VM.
-			re.bt = compileBT(root, opts.IgnoreCase)
+			re.cnfa = compileCountNFA(root, opts.IgnoreCase)
 		}
 	}
 	return re, nil
@@ -149,6 +152,9 @@ func (re *Regex) MatchAt(in []rune, start int) (mm Match, ok bool) {
 	if re.pf.anchored && start > 0 {
 		return Match{}, false
 	}
+	if re.pf.minLen > len(in)-start {
+		return Match{}, false
+	}
 	if len(re.pf.must) > len(re.pf.prefix) && !re.hasMust(in, start) {
 		return Match{}, false
 	}
@@ -168,6 +174,9 @@ func (re *Regex) MatchAt(in []rune, start int) (mm Match, ok bool) {
 
 	if re.nfa != nil {
 		return re.matchAtNFA(m, start)
+	}
+	if re.cnfa != nil {
+		return re.matchAtCountNFA(m, start)
 	}
 	return re.matchAtBT(m, start)
 }
@@ -212,6 +221,43 @@ func (re *Regex) finishNFAMatch(m *machine, start, end int) Match {
 		return Match{Start: start, End: end, Groups: [][2]int{{start, end}}}
 	}
 	groups := re.nfa.pikeVM(m, start, end, re.ngroups)
+	return Match{Start: start, End: end, Groups: groups}
+}
+
+func (re *Regex) matchAtCountNFA(m *machine, start int) (Match, bool) {
+	prog := re.cnfa
+	var ms, me int
+	if re.pf.anchored {
+		if len(re.pf.prefix) > 0 && !re.prefixAt(m.in, 0) {
+			return Match{}, false
+		}
+		end := prog.findEndAnchored(m, 0)
+		if end < 0 {
+			return Match{}, false
+		}
+		ms, me = 0, end
+	} else {
+		coldp, _ := prog.fast(re, m, start)
+		if coldp < 0 {
+			return Match{}, false
+		}
+		if end := prog.findEndAnchored(m, coldp); end >= 0 {
+			ms, me = coldp, end
+		} else {
+			ms, me = prog.findBoundsMinStart(m, coldp+1)
+			if me < 0 {
+				return Match{}, false
+			}
+		}
+	}
+	return re.finishCountNFAMatch(m, ms, me), true
+}
+
+func (re *Regex) finishCountNFAMatch(m *machine, start, end int) Match {
+	if re.ngroups == 0 {
+		return Match{Start: start, End: end, Groups: [][2]int{{start, end}}}
+	}
+	groups := re.cnfa.pikeVM(m, start, end, re.ngroups)
 	return Match{Start: start, End: end, Groups: groups}
 }
 
@@ -271,6 +317,26 @@ func (re *Regex) putMachine(m *machine) {
 	if cap(m.btCnt) > keepStack {
 		m.btCnt = nil
 	}
+	if cap(m.capPool) > 1<<18 {
+		m.capPool = nil
+	}
+	if cap(m.cntCapsA) > 1<<16 {
+		m.cntCapsA = nil
+		m.cntCapsB = nil
+	}
+	if cap(m.cntConsume) > 1<<14 || cap(m.cntBoundsC) > 1<<14 || len(m.cntVisited) > 1<<14 {
+		m.cntConsume = nil
+		m.cntSeeds = nil
+		m.cntBoundsA = nil
+		m.cntBoundsB = nil
+		m.cntBoundsC = nil
+		m.cntWork = nil
+		m.cntPikeStack = nil
+		m.cntVisited = nil
+		m.cntConsSeen = nil
+		m.cntNextSeen = nil
+		m.cntNextIdx = nil
+	}
 	re.spare.Store(m)
 }
 
@@ -286,6 +352,12 @@ func (re *Regex) MatchLast(in []rune, start int) (mm Match, ok bool) {
 	}
 	if re.pf.literal {
 		return re.matchLiteralLast(in, start)
+	}
+	if re.pf.minLen > len(in) {
+		return Match{}, false
+	}
+	if maxStart := len(in) - re.pf.minLen; start > maxStart {
+		start = maxStart
 	}
 	if len(re.pf.must) > len(re.pf.prefix) && !re.hasMust(in, 0) {
 		return Match{}, false
@@ -306,6 +378,9 @@ func (re *Regex) MatchLast(in []rune, start int) (mm Match, ok bool) {
 
 	if re.nfa != nil {
 		return re.matchLastNFA(m, start)
+	}
+	if re.cnfa != nil {
+		return re.matchLastCountNFA(m, start)
 	}
 	return re.matchLastBT(m, start)
 }
@@ -341,6 +416,39 @@ func (re *Regex) matchLastNFA(m *machine, start int) (Match, bool) {
 		return Match{}, false
 	}
 	return re.finishNFAMatch(m, ms, me), true
+}
+
+func (re *Regex) matchLastCountNFA(m *machine, start int) (Match, bool) {
+	prog := re.cnfa
+	if re.pf.anchored {
+		if len(re.pf.prefix) > 0 && !re.prefixAt(m.in, 0) {
+			return Match{}, false
+		}
+		end := prog.findEndAnchored(m, 0)
+		if end < 0 {
+			return Match{}, false
+		}
+		return re.finishCountNFAMatch(m, 0, end), true
+	}
+	limit := start
+	if len(re.pf.prefix) > 0 {
+		last := re.findLastPrefix(m.in, start)
+		if last < 0 {
+			return Match{}, false
+		}
+		if end := prog.findEndAnchored(m, last); end >= 0 {
+			return re.finishCountNFAMatch(m, last, end), true
+		}
+		limit = last - 1
+		if limit < 0 {
+			return Match{}, false
+		}
+	}
+	ms, me := prog.findBoundsMaxStart(m, limit)
+	if me < 0 {
+		return Match{}, false
+	}
+	return re.finishCountNFAMatch(m, ms, me), true
 }
 
 func (re *Regex) matchLastBT(m *machine, start int) (Match, bool) {

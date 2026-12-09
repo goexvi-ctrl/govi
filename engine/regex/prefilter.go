@@ -1,6 +1,9 @@
 package regex
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 // Start-position prefilter, mandatory-substring screen, and pure-literal fast
 // path.
@@ -29,6 +32,8 @@ type prefilter struct {
 	// every match must contain somewhere within it (like Spencer's findmust).
 	// Under ignorecase it is stored lower-cased.
 	must []rune
+	// minLen is a sound lower bound on the number of runes every match consumes.
+	minLen int
 	// literal: the pattern is precisely [^]prefix[$] with no groups, so a
 	// match exists at s iff the prefix occurs at s and the anchors hold, and
 	// it is [s, s+len(prefix)).
@@ -167,6 +172,52 @@ func anchoredAtStart(n node) bool {
 	return false
 }
 
+// minMatchLen returns a sound lower bound on the number of runes any match of
+// n must consume, saturating at maxMinLen to avoid overflow on nested bounds.
+func minMatchLen(n node) int {
+	const maxMinLen = math.MaxInt / 2
+	switch n := n.(type) {
+	case *litNode, anyNode, *classNode:
+		return 1
+	case *groupNode:
+		return minMatchLen(n.sub)
+	case *concatNode:
+		total := 0
+		for _, c := range n.nodes {
+			v := minMatchLen(c)
+			if v >= maxMinLen-total {
+				return maxMinLen
+			}
+			total += v
+		}
+		return total
+	case *altNode:
+		if len(n.alts) == 0 {
+			return 0
+		}
+		best := minMatchLen(n.alts[0])
+		for _, a := range n.alts[1:] {
+			if v := minMatchLen(a); v < best {
+				best = v
+			}
+		}
+		return best
+	case *intervalNode:
+		if n.lo == 0 {
+			return 0
+		}
+		sub := minMatchLen(n.sub)
+		if sub == 0 {
+			return 0
+		}
+		if n.lo > maxMinLen/sub {
+			return maxMinLen
+		}
+		return n.lo * sub
+	}
+	return 0
+}
+
 // analyse builds the prefilter for a compiled pattern.
 func analyse(root node, ngroups int, ic bool) prefilter {
 	must, _, _ := findMust(root)
@@ -174,6 +225,7 @@ func analyse(root node, ngroups int, ic bool) prefilter {
 		anchored: anchoredAtStart(root),
 		prefix:   describe(root).pre,
 		must:     must,
+		minLen:   minMatchLen(root),
 	}
 	if ic {
 		for i, r := range pf.prefix {

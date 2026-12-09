@@ -33,8 +33,23 @@ type machine struct {
 	pikeStack   []pikeFrame
 	capPool     []int
 
-	// Iterative backtracking VM buffers (used only for backreferences or
-	// oversized interval expansions).
+	// Counter-based NFA buffers (used for backreference-free patterns whose
+	// flat NFA exceeds maxNFAInsts).
+	cntWork      []cntEpsKey
+	cntVisited   map[cntEpsKey]struct{}
+	cntConsSeen  map[cntStateKey]struct{}
+	cntNextSeen  map[cntStateKey]struct{}
+	cntNextIdx   map[cntStateKey]int
+	cntConsume   []cntStateKey
+	cntSeeds     []cntStateKey
+	cntBoundsA   []cntStartSeed
+	cntBoundsB   []cntStartSeed
+	cntBoundsC   []cntStartSeed
+	cntPikeStack []cntPikeFrame
+	cntCapsA     []int
+	cntCapsB     []int
+
+	// Iterative backtracking VM buffers (used only for backreferences).
 	caps     []int // 2*(ngroups+1) slots; -1 when unset
 	bestCaps []int
 	btFrames []btFrame
@@ -93,6 +108,15 @@ func (m *machine) ensurePike(nInst, slots int) {
 	}
 	if cap(m.pikeStack) < nInst*2 {
 		m.pikeStack = make([]pikeFrame, 0, nInst*2)
+	}
+}
+
+func (m *machine) ensureCount() {
+	if m.cntVisited == nil {
+		m.cntVisited = make(map[cntEpsKey]struct{}, 64)
+		m.cntConsSeen = make(map[cntStateKey]struct{}, 32)
+		m.cntNextSeen = make(map[cntStateKey]struct{}, 32)
+		m.cntNextIdx = make(map[cntStateKey]int, 32)
 	}
 }
 

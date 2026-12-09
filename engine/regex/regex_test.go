@@ -604,10 +604,132 @@ func TestLinearTimeAndStackSafety(t *testing.T) {
 		t.Fatalf("backref on 200K line: got %+v %v", m, ok)
 	}
 
-	// 8. Oversized interval expansion falls back cleanly to iterative VM.
+	// 8. Large nested interval compiles cleanly without using the backtracker.
 	reHugeBound := mustCompileOpts(t, `((a{100}){50})`, Options{Magic: true, Extended: true})
+	if reHugeBound.bt != nil {
+		t.Fatal("((a{100}){50}) must not use backtracker")
+	}
 	m, ok = reHugeBound.MatchAt(in100K, 0)
 	if !ok || m.Start != 0 || m.End != 5000 || m.Groups[1] != [2]int{0, 5000} {
 		t.Fatalf("((a{100}){50}): got %+v %v", m, ok)
+	}
+}
+
+// TestD457LargeAndNestedCountedRepeats verifies D457: no backreference-free
+// pattern ever falls back to the exponential backtracker, large counted
+// repeats of nullable bodies run in linear time, and deeply nested repeats
+// compile in O(|pattern|) time and memory via the counter-based NFA.
+func TestD457LargeAndNestedCountedRepeats(t *testing.T) {
+	// 1. D457 reproducer 1: \(a*b*\)\{0,255\}
+	reAB := mustCompile(t, `\(a*b*\)\{0,255\}`, false)
+	if reAB.bt != nil {
+		t.Fatal(`\(a*b*\)\{0,255\} must not use backtracker`)
+	}
+	for _, reps := range []int{20, 40, 200, 1000} {
+		in := []rune(strings.Repeat("ab", reps) + "z")
+		wantEnd := min(reps, 255) * 2
+		begin := time.Now()
+		m, ok := reAB.MatchAt(in, 0)
+		if el := time.Since(begin); el > 2*time.Second {
+			t.Fatalf(`\(a*b*\)\{0,255\} on %d reps took %v`, reps, el)
+		}
+		if !ok || m.Start != 0 || m.End != wantEnd {
+			t.Fatalf(`\(a*b*\)\{0,255\} on %d reps: got %+v %v, want [0,%d)`, reps, m, ok, wantEnd)
+		}
+	}
+
+	// 2. D457 reproducer 2: \(x\{0,3\}y\{0,3\}\)\{1,200\}
+	reXY := mustCompile(t, `\(x\{0,3\}y\{0,3\}\)\{1,200\}`, false)
+	if reXY.bt != nil {
+		t.Fatal(`\(x\{0,3\}y\{0,3\}\)\{1,200\} must not use backtracker`)
+	}
+	for _, reps := range []int{20, 40, 200, 1000} {
+		in := []rune(strings.Repeat("xy", reps) + "z")
+		wantEnd := min(reps, 200) * 2
+		begin := time.Now()
+		m, ok := reXY.MatchAt(in, 0)
+		if el := time.Since(begin); el > 2*time.Second {
+			t.Fatalf(`\(x\{0,3\}y\{0,3\}\)\{1,200\} on %d reps took %v`, reps, el)
+		}
+		if !ok || m.Start != 0 || m.End != wantEnd || m.Groups[1] != [2]int{wantEnd - 2, wantEnd} {
+			t.Fatalf(`\(x\{0,3\}y\{0,3\}\)\{1,200\} on %d reps: got %+v %v, want [0,%d) g1=[%d,%d)`,
+				reps, m, ok, wantEnd, wantEnd-2, wantEnd)
+		}
+		ml, ok := reXY.MatchLast(in, len(in))
+		if !ok || ml.Start != len(in) || ml.End != len(in) {
+			t.Fatalf(`MatchLast \(x\{0,3\}y\{0,3\}\)\{1,200\} on %d reps: got %+v %v`, reps, ml, ok)
+		}
+	}
+
+	// 3. Nested nullable counted repeats exceeding maxNFAInsts run on countNFA.
+	ere := Options{Magic: true, Extended: true}
+	reNestedXY := mustCompileOpts(t, `((x{0,3}y{0,3}){1,200}){1,200}`, ere)
+	if reNestedXY.cnfa == nil || reNestedXY.bt != nil {
+		t.Fatalf("expected countNFA for nested xy repeat, got nfa=%v cnfa=%v bt=%v",
+			reNestedXY.nfa != nil, reNestedXY.cnfa != nil, reNestedXY.bt != nil)
+	}
+	inXY40 := []rune(strings.Repeat("xy", 40) + "z")
+	begin := time.Now()
+	m, ok := reNestedXY.MatchAt(inXY40, 0)
+	if el := time.Since(begin); el > 2*time.Second {
+		t.Fatalf("nested xy repeat on 40 reps took %v", el)
+	}
+	if !ok || m.Start != 0 || m.End != 80 {
+		t.Fatalf("nested xy repeat on 40 reps: got %+v %v, want [0,80)", m, ok)
+	}
+
+	reNestedA := mustCompileOpts(t, `(a{0,255}){0,255}`, ere)
+	if reNestedA.cnfa == nil || reNestedA.bt != nil {
+		t.Fatalf("expected countNFA for (a{0,255}){0,255}")
+	}
+	inA100 := []rune(strings.Repeat("a", 100))
+	m, ok = reNestedA.MatchAt(inA100, 0)
+	if !ok || m.Start != 0 || m.End != 100 || m.Groups[1] != [2]int{0, 100} {
+		t.Fatalf("(a{0,255}){0,255} on 100 a's: got %+v %v", m, ok)
+	}
+
+	// 4. Deeply nested 255-bounds compile in O(|pattern|) time and memory.
+	for _, pat := range []string{
+		`((a{255}){255})`,
+		`((a{255}){255}){255}`,
+		`((((a{0,255}){0,255}){0,255}){0,255})`,
+	} {
+		cStart := time.Now()
+		re := mustCompileOpts(t, pat, ere)
+		if el := time.Since(cStart); el > 500*time.Millisecond {
+			t.Fatalf("compile %q took %v (want O(|pattern|))", pat, el)
+		}
+		if re.cnfa == nil || re.bt != nil {
+			t.Fatalf("%q: want countNFA without backtracker", pat)
+		}
+		// Short non-matching line finishes immediately.
+		if _, ok := re.MatchAt([]rune("xyz"), 0); ok != strings.Contains(pat, "{0,") {
+			t.Fatalf("%q on xyz: unexpected match=%v", pat, ok)
+		}
+	}
+
+	// 5. Interrupt hook aborts long countNFA execution promptly.
+	calls := 0
+	reIntr := mustCompileOpts(t, `((a|aa){0,255}){0,255}[bc]`, Options{
+		Magic:    true,
+		Extended: true,
+		Interrupt: func() bool {
+			calls++
+			return true
+		},
+	})
+	if reIntr.cnfa == nil || reIntr.bt != nil {
+		t.Fatal("expected countNFA for interrupt test")
+	}
+	inIntr := []rune(strings.Repeat("a", 500))
+	begin = time.Now()
+	if _, ok := reIntr.MatchAt(inIntr, 0); ok {
+		t.Fatal("interrupted countNFA must not match")
+	}
+	if el := time.Since(begin); el > 2*time.Second {
+		t.Fatalf("countNFA interrupt took %v", el)
+	}
+	if calls == 0 {
+		t.Fatal("countNFA never polled interrupt hook")
 	}
 }
