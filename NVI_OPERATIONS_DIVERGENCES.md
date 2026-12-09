@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 419 (D001-D419). D258-D419 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 425 (D001-D425). D258-D425 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -551,7 +551,7 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D403](#D403) -- nvi wraps a `:s` count of 2^32 or more; keep govi
 - [FIXED] level 1: [D404](#D404) -- a failed write was ignored and replaced the file with a truncated one; now reported, old file kept (Gemini G-1, G-34)
 - [FIXED] level 4: [D405](#D405) -- a batch script line over 64 KiB ended the script silently (Gemini G-13)
-- level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
+- [FIXED] level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
 - [FIXED] level 1: [D407](#D407) -- split screens shared one recovery file and lock; a :w in one deleted the other's recovery file (Gemini G-3)
 - [FIXED] level 1: [D408](#D408) -- `:recover <path>` deleted the file it named (Gemini G-21)
 - level 5: [D409](#D409) -- ^V or ^Q alone in command mode: govi says "^V isn't a vi command", nvi says nothing
@@ -565,6 +565,12 @@ numbered list when the list is next renumbered.
 - level 4: [D417](#D417) -- `]]` as an operator target stops at (and includes) a `}` line in nvi
 - nvi-bug group (proposed): [D418](#D418) -- nvi crashes on `d)` `y)` `c)` from the middle of a blank last line; keep govi
 - level 5: [D419](#D419) -- the ruler column for a cursor on a tab: nvi shows the screen column, govi the character position
+- [FIXED] level 1: [D420](#D420) -- file-name completion crashed when the longest name rounded up to the screen width (Gemini G-4)
+- [FIXED] level 4: [D421](#D421) -- a tab wider than 127 columns was drawn as width 0 (Gemini G-5)
+- [FIXED] level 1: [D422](#D422) -- the crash handler replaced the Go runtime's fault handling; no build without cgo (Gemini G-15; not an nvi divergence)
+- [FIXED] level 5: [D423](#D423) -- TestPtyBangOnTerminal failed with SHELL=ksh (Gemini G-29; test only)
+- level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
+- level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -598,7 +604,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D419, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D425, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6755,7 +6761,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D406"></a>
 
-### D406 -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error
+### D406 -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error [FIXED]
 - Kind: behavioral
 - Operation(s): a write past the file-size limit in vi mode in the terminal
 - Fixture: a 2000-byte file
@@ -6764,6 +6770,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the screen is cleared, "Filesize limit exceeded", exit 153 with no preserve: the C emergency handler in frontend/tcell/emergency_unix.go replaces the inherited SIG_IGN.
 - Reproduced: gwrite fix agent, 2026-12-08
 - Notes: part of Gemini G-15 (the emergency handler); if SIGXFSZ is not caught there, the checked write path of [D404](#D404) reports EFBIG.
+- Fixed (2026-12-08, with [D422](#D422)): the emergency handler no longer catches SIGXFSZ; the Go runtime ignores it, so the write fails with EFBIG and govi says "Error: g2: File too large." and keeps running, with the old file kept. Without the trap nvi is killed (exit 153); govi reports the error in both cases (keep govi: losing the session is an nvi defect). Checked in goterm under `ulimit -f 1`.
 - Found by: gwrite fix agent
 
 <a id="D407"></a>
@@ -6927,6 +6934,83 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "1,1" ; "1,2". The cursor is drawn in the same cell in both.
 - Reproduced: motion fix agent, 2026-12-08
 - Found by: motion fix agent
+
+<a id="D420"></a>
+
+### D420 -- File-name completion crashes when the longest name rounds up to the screen width [FIXED]
+- Kind: behavioral (crash)
+- Operation(s): `filec` completion listing on the colon line
+- Fixture: files `aaaaaaaaaaaaaaaaaaa1`, `aaaaaaaaaaaaaaaaaaa2`; a 24-column screen
+- Keys: `:e a<Tab><Tab>`
+- nvi: the same arithmetic in vi/v_txt.c txt_fc_col divides by zero (SIGFPE on x86; on arm64 a divider and an empty list); nvi's filec is off by default.
+- govi: panic, integer divide by zero (filec is on by default).
+- Reproduced: Gemini code review (G-4), re-run by the main session (goterm), 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): the list goes one name per row there. nvi's divide by zero is not copied. Test: engine/filecomplete_test.go TestColonFileCompleteColwidthEqualsCols.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-4)
+
+<a id="D421"></a>
+
+### D421 -- A tab wider than 127 columns is drawn as width 0 [FIXED]
+- Kind: behavioral
+- Operation(s): `tabstop` of 128 or more
+- Fixture: `\thello`; a 220-column screen
+- Keys: `:set ts=200\r`
+- nvi: `hello` at column 200 (tabstop has no upper limit, common/options.c).
+- govi: `hello` at column 0: the width overflowed an int8.
+- Reproduced: Gemini code review (G-5), re-run by the main session (goterm), 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): display widths are int32; a tab is cut at the right margin on the screen and is the whole tabstop elsewhere, as in nvi. Test: engine/displaywidth_test.go TestWideTabWidth.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-5)
+
+<a id="D422"></a>
+
+### D422 -- The crash handler replaced the Go runtime's fault handling; no build without cgo [FIXED]
+- Kind: robustness (not an nvi divergence)
+- Operation(s): any panic in vi mode; building with CGO_ENABLED=0 or for Linux
+- Fixture: n/a
+- Keys: n/a
+- nvi: n/a
+- govi: a C sigaction handler for SIGSEGV, SIGBUS, SIGFPE, SIGILL, ... turned every Go fault (nil pointer) into an immediate exit 139 with no stack trace and no deferred cleanup; it used BSD-only TCSASOFT, and CGO_ENABLED=0 builds failed on every OS. It also caught SIGXFSZ ([D406](#D406)).
+- Reproduced: Gemini code review (G-15), confirmed by the main session (build), 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): pure Go. A panic restores the terminal through run's deferred Close or restoreOnPanic in the frontend's goroutines; fatal signals sent from outside are caught with os/signal, restore the terminal and exit 128+signal; SIGXFSZ is left to the runtime (ignored). Builds without cgo on darwin and linux. Not covered: on macOS kill -SEGV/-BUS/-ILL (the runtime takes them for faults), and Go runtime fatal errors. Tests: frontend/tcell/emergency_test.go TestEmergencyFatalSignalRestoresTTY, TestEmergencyPanicRestoresTTY, TestEmergencyKeepsRuntimePanics, TestRestoreOnPanic.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-15)
+
+<a id="D423"></a>
+
+### D423 -- TestPtyBangOnTerminal fails when SHELL is ksh [FIXED]
+- Kind: test (not an nvi divergence)
+- Operation(s): `go test ./cmd/govi` with SHELL=/bin/ksh
+- Fixture: n/a
+- Keys: `SHELL=/bin/ksh go test -run TestPtyBangOnTerminal ./cmd/govi`
+- nvi: n/a
+- govi: the test failed: ksh's `read` builtin sets the tty modes itself, so the test measured ksh, not govi.
+- Reproduced: Gemini code review (G-29), re-run by the main session, 2026-12-08
+- Fixed (2026-12-08, user: fix the confirmed review bugs): the pty tests run `:!` with SHELL=/bin/sh and also check the modes the command starts with through `stty -a`; passes under ksh, sh, zsh, bash and csh. Test: cmd/govi/pty_test.go TestPtyBangOnTerminal.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-29)
+
+<a id="D424"></a>
+
+### D424 -- A tab on the colon line that crosses the right margin
+- Kind: cosmetic
+- Operation(s): tabs typed on the colon line
+- Fixture: any file; 80 columns
+- Keys: `:set ts=50\r:<Tab><Tab>ab` (also `:set ts=100`, three tabs, on 220 columns)
+- nvi: the tab is cut at the margin (TAB_RESET), so `ab` starts at column 0 of the second row.
+- govi: the tab runs on past the margin, so `ab` is at column 20 (column 80 in the 220-column case).
+- Reproduced: gcrash fix agent, 2026-12-08
+- Notes: with a huge tabstop (`:set ts=1000000000`, then `:<Tab>`) govi's FormatColonLine builds the tab's spaces one by one and may hang; not run.
+- Found by: gcrash fix agent
+
+<a id="D425"></a>
+
+### D425 -- A ^V-quoted tab in a `:set` value is not stored
+- Kind: behavioral
+- Operation(s): `:set` with a quoted control character in a string value
+- Fixture: any file
+- Keys: `:set filec=\^V<Tab>\r:set filec?\r`
+- nvi: `filec="<Tab>"` (the tab is stored).
+- govi: `filec=""`.
+- Reproduced: gcrash fix agent, 2026-12-08 (seen once, not investigated)
+- Found by: gcrash fix agent
 
 ## Excluded / not counted
 
