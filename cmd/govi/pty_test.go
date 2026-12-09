@@ -355,3 +355,68 @@ func TestPtyBangOnTerminal(t *testing.T) {
 	}
 	s.assertCooked()
 }
+
+// D318: :r !cmd in vi gives the command the terminal as its standard input,
+// as nvi's FILTER_READ does, without leaving the alternate screen: the
+// terminal is cooked meanwhile, at the start of the bottom row, and the
+// command's output is read into the file.
+func TestPtyReadFilterOnTerminal(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	path := exFixture(t)
+	s := startPtySession(t, "govi", path)
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+	s.send(":r !read x; echo got $x\r")
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, "\x1b[24;1H") })
+	tio, err := unix.IoctlGetTermios(int(s.master.Fd()), ioctlReadTermios)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tio.Lflag&unix.ICANON == 0 || tio.Lflag&unix.ECHO == 0 || tio.Lflag&unix.ISIG == 0 {
+		t.Fatalf("the command does not read a cooked terminal: lflag %#x", tio.Lflag)
+	}
+	s.send("hello\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "got hello") })
+	if o := s.output(); strings.Contains(o, rmcup) || strings.Count(o, smcup) != 1 {
+		t.Fatalf("the read left the alternate screen: %q", o)
+	}
+	s.send(":w\r")
+	want := "alpha\ngot hello\nbeta\n"
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b, _ := os.ReadFile(path)
+		if string(b) == want {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("file = %q, want %q", b, want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	s.send(":q\r")
+	s.waitExit()
+	s.assertCooked()
+}
+
+// D306: Q, then vi, rings no bell: the event that woke the screen loop's
+// event goroutine when Q left it is not taken for a typed ^C when the screen
+// comes back. A real ^C still rings.
+func TestPtyQThenViNoBell(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+	s.send("Q")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, rmcup) && strings.HasSuffix(o, ":") })
+	s.send("vi\r")
+	s.waitOutput(func(o string) bool {
+		return strings.Count(o, smcup) == 2 && strings.Contains(o[strings.LastIndex(o, smcup):], "alpha")
+	})
+	s.send(":set ts?\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "tabstop=8") })
+	if o := s.output(); strings.Contains(o, "\a") {
+		t.Fatalf("bell after Q and vi: %q", o[strings.LastIndex(o, smcup):])
+	}
+	s.send("\x03")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "\a") })
+	s.send(":q\r")
+	s.waitExit()
+}

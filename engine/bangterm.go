@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"errors"
 	"strings"
 )
@@ -15,8 +16,10 @@ import (
 // alternate screen and repaint it.
 //
 // The filters (!!, :range!, :r !cmd) and :w !cmd read or show the command's
-// output through pipes and never give it the terminal's output, so they are
-// not affected.
+// output through pipes and never give it the terminal's output. Of them only
+// the read filter, :r !cmd, gives the command the terminal as its input
+// (nvi ex_filter.c FILTER_READ, D318): runReadTerminal. The others feed it
+// the lines through a pipe.
 
 // bangCaptureForced reports that the host has no terminal to give a :!
 // command (GoVi.app): bangcapture is then always on and refused off. Ex
@@ -107,6 +110,55 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 		}
 	}
 	return nil
+}
+
+// readTerminal returns the host's TermReader when this :r !cmd is to read
+// the terminal: in the same cases as a :! is run on it (bangTerminal), so
+// bangcapture, startup and batch commands, and a host with no terminal to
+// give (GoVi.app) keep the empty standard input.
+func (e *Engine) readTerminal() (TerminalRunner, TermReader, bool) {
+	tr, ok := e.bangTerminal()
+	if !ok {
+		return nil, nil, false
+	}
+	rd, ok := tr.(TermReader)
+	return tr, rd, ok
+}
+
+// runReadTerminal runs the read filter cmd with the terminal as its standard
+// input and returns its standard output and error, as nvi's ex_filter does
+// for FILTER_READ. nvi does not write a newline first, "so that we don't touch
+// the screen on a normal read" (ex_read.c). In ex line mode the lines the
+// command has queued so far (its "!") are written first, as nvi flushes them
+// before the utility runs. On a ^C the output read so far is returned with
+// errInterrupted: nvi reads in what the utility wrote before it was killed,
+// and the command then fails.
+func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (string, error) {
+	if e.scr.mode == ModeExText {
+		for i, l := range e.exOut {
+			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
+		}
+		e.exOut, e.exOutInv = nil, nil
+	} else if e.termOut && e.termNL {
+		// Typed at the terminal prompt: nvi writes no newline after the
+		// ':' line, and what is typed goes over it. The line still counts
+		// as not ended (termNL): what follows goes as after a command
+		// that wrote nothing.
+		tr.TermWrite("\r")
+	}
+	e.ensureCwd()
+	c := ShellCommand(e.shellProg(), cmd)
+	if e.cwd != "" {
+		c.Dir = e.cwd
+	}
+	c.Env = shellEnv(e.bangCols(), e.bangRows())
+	var buf bytes.Buffer
+	c.Stdout, c.Stderr = &buf, &buf
+	interrupted, err := rd.TermRead(c)
+	if interrupted {
+		return buf.String(), errInterrupted
+	}
+	return buf.String(), err
 }
 
 // termWriteMsg writes a message line on the terminal: an error message in

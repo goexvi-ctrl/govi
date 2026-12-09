@@ -266,6 +266,26 @@ type TerminalRunner interface {
 	TermReturn()
 }
 
+// TermReader is implemented by a TerminalRunner that can give the terminal to
+// a read filter, :r !cmd, as its standard input, as nvi's ex_filter does for
+// FILTER_READ (ex/ex_filter.c: "the utility reads from the terminal (e.g. :r!
+// cat works)"); the command's output still goes into the buffer, through a
+// pipe.
+type TermReader interface {
+	// TermRead runs c with the terminal as its standard input and waits
+	// for it; the caller has set c's standard output and error. In vi the
+	// full-screen display is not left for the normal screen (nvi ex_read.c
+	// does not switch out of the alternate screen for a filter read): the
+	// cursor goes to the start of the bottom row and the terminal is put in
+	// cooked mode, so what is typed is echoed there, and afterwards the
+	// display is painted whole again (nvi scr_screen(SC_EX), then
+	// vs_ex_resolve). In ex line mode, or at the continue prompt of a :!
+	// run on the terminal, the terminal is already the editor's. A ^C
+	// typed meanwhile goes to the command, and interrupted reports it, as
+	// TermRun's does.
+	TermRead(c *exec.Cmd) (interrupted bool, err error)
+}
+
 // TermStandout is implemented by a TerminalRunner that can write in inverse
 // video, as nvi writes an error message on the terminal (vi/vs_msg.c vs_msg
 // with SA_INVERSE, cl/cl_funcs.c cl_attr: the terminal's standout mode).

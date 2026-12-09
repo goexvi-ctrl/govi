@@ -21,6 +21,8 @@ type termStub struct {
 	leaves    int
 	returns   int
 	ran       []string
+	reads     []string // the read filters run with TermRead
+	readOut   string   // what an interrupted TermRead's command wrote first
 }
 
 type termStubLine struct {
@@ -39,6 +41,20 @@ func (f *termStub) TermRun(c *exec.Cmd) (bool, error) {
 	}
 	c.Stdin = strings.NewReader(f.stdin)
 	c.Stdout, c.Stderr = &f.tr, &f.tr
+	return false, c.Run()
+}
+
+// TermRead runs a read filter with stdin as the terminal's input; its output
+// goes where the engine sent it. The transcript gets <read> and </read>.
+func (f *termStub) TermRead(c *exec.Cmd) (bool, error) {
+	f.reads = append(f.reads, c.Args[len(c.Args)-1])
+	f.tr.WriteString("<read>")
+	defer f.tr.WriteString("</read>")
+	if f.interrupt {
+		c.Stdout.Write([]byte(f.readOut))
+		return true, nil
+	}
+	c.Stdin = strings.NewReader(f.stdin)
 	return false, c.Run()
 }
 

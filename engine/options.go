@@ -84,7 +84,8 @@ var optDefs = []optDef{
 	{name: "backup", typ: optStr},
 	// bangcapture (govi only, default off): :!cmd output is captured and
 	// shown in the editor's own output area, as govi did before, instead of
-	// the command being given the terminal as nvi does. Always on, and
+	// the command being given the terminal as nvi does; and :r !cmd gets
+	// an empty standard input instead of the terminal. Always on, and
 	// refused off, in a host with no terminal to give (GoVi.app; see
 	// TerminalRunner and bangCaptureForced).
 	{name: "bangcapture", typ: optBool, govi: true},

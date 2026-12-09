@@ -185,3 +185,88 @@ func TestForwardInterruptsFlushesTypeahead(t *testing.T) {
 	}
 	close(raw)
 }
+
+// beepScreen counts the bells rung on a screen.
+type beepScreen struct {
+	tc.Screen
+	beeps int
+}
+
+func (b *beepScreen) Beep() error { b.beeps++; return nil }
+
+// D306: the interrupt event runVisual posts to wake its event goroutine is
+// not the user's interrupt. Left in tcell's queue when Q leaves the screen
+// loop, it is read when vi comes back, and must ring no bell there; a typed
+// ^C and tcell's own interrupt event still do.
+func TestWakeUpIsNotInterrupt(t *testing.T) {
+	wake := tc.NewEventInterrupt(wakeUp{})
+	if isInterruptEvent(wake) || !isWakeUp(wake) {
+		t.Fatal("the wake-up event is taken for an interrupt")
+	}
+	if isWakeUp(tc.NewEventInterrupt(nil)) || isWakeUp(tc.NewEventKey(tc.KeyCtrlC, 0, tc.ModCtrl)) {
+		t.Fatal("an interrupt taken for the wake-up")
+	}
+
+	scr := &beepScreen{Screen: tc.NewSimulationScreen("")}
+	fe, err := NewWithScreen(scr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scr.SetSize(40, 10)
+	eng := newTestEngine(t, fe)
+	fe.Attach(eng)
+	fe.handleEvent(wake)
+	if scr.beeps != 0 {
+		t.Fatalf("the wake-up rang %d bells", scr.beeps)
+	}
+	fe.handleEvent(tc.NewEventInterrupt(nil))
+	if scr.beeps != 1 {
+		t.Fatalf("an interrupt rang %d bells, want 1", scr.beeps)
+	}
+	fe.handleEvent(tc.NewEventKey(tc.KeyCtrlC, 0, tc.ModCtrl))
+	if scr.beeps != 2 {
+		t.Fatalf("a typed ^C rang %d bells in all, want 2", scr.beeps)
+	}
+}
+
+// The event forwarder drops the wake-up: it neither sets the interrupt flag
+// nor flushes the keys typed ahead of it, and is not passed on.
+func TestForwardInterruptsDropsWakeUp(t *testing.T) {
+	sim := tc.NewSimulationScreen("")
+	fe, err := NewWithScreen(sim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng := newTestEngine(t, fe)
+	fe.Attach(eng)
+
+	raw := make(chan tc.Event, 4)
+	out := make(chan []tc.Event)
+	raw <- tc.NewEventKey(tc.KeyRune, 'a', 0)
+	raw <- tc.NewEventInterrupt(wakeUp{})
+	raw <- tc.NewEventKey(tc.KeyRune, 'b', 0)
+	go fe.forwardInterrupts(raw, out)
+	defer close(raw)
+	var got []rune
+	deadline := time.After(2 * time.Second)
+	for len(got) < 2 {
+		select {
+		case batch := <-out:
+			for _, ev := range batch {
+				k, ok := ev.(*tc.EventKey)
+				if !ok {
+					t.Fatalf("passed on %T", ev)
+				}
+				got = append(got, k.Rune())
+			}
+		case <-deadline:
+			t.Fatalf("passed on only %q", string(got))
+		}
+	}
+	if string(got) != "ab" {
+		t.Fatalf("passed on %q, want \"ab\"", string(got))
+	}
+	if eng.Interrupted() {
+		t.Fatal("the wake-up set the interrupt flag")
+	}
+}

@@ -505,7 +505,10 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 // its output as lines to insert into the buffer (nvi ex/ex_read.c). failed is
 // set, with err nil, when the utility ran and failed: its output is still
 // read in (ex_filter.c reads the pipe before proc_wait), but the command
-// fails in ex (see exRead).
+// fails in ex (see exRead). It is also set, to errInterrupted, when a
+// utility reading the terminal was interrupted. In the terminal the utility
+// reads the terminal (runReadTerminal); elsewhere its standard input is
+// empty.
 func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error) {
 	if e.scr.opts.Bool("secure") {
 		return nil, nil, errors.New(secureReadMsg)
@@ -528,7 +531,18 @@ func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error)
 	} else if modified {
 		e.bangEcho("!" + cmd)
 	}
-	out, err := e.runShellCmd(cmd, "", e.bangCols(), e.bangRows())
+	var out string
+	if tr, rd, ok := e.readTerminal(); ok {
+		// The terminal is the utility's input (D318). A ^C there may
+		// leave output read before it: nvi reads that in, and the
+		// command then fails "Interrupted" (exRead).
+		out, err = e.runReadTerminal(tr, rd, cmd)
+		if errors.Is(err, errInterrupted) {
+			return splitOutputLines(out), errInterrupted, nil
+		}
+	} else {
+		out, err = e.runShellCmd(cmd, "", e.bangCols(), e.bangRows())
+	}
 	if errors.Is(err, errInterrupted) {
 		return nil, nil, err // ^C: insert nothing, report "Interrupted"
 	}

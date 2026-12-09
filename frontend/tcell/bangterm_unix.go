@@ -4,12 +4,14 @@ package tcell
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
 	"syscall"
 	"time"
 
+	tc "github.com/gdamore/tcell/v2"
 	"golang.org/x/term"
 
 	"govi/engine"
@@ -68,6 +70,70 @@ func (f *Frontend) TermWrite(s string) {
 // both.
 func (f *Frontend) TermRun(c *exec.Cmd) (bool, error) {
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return f.runOnTerminal(c)
+}
+
+// TermRead runs a read filter (:r !cmd) with the terminal as its standard
+// input, its output going where the caller has sent it (nvi ex/ex_filter.c
+// FILTER_READ). In vi the full-screen display is set aside without leaving
+// the alternate screen, as nvi's ex_read.c does for a filter read: the
+// terminal goes back to the cooked mode the editor started in, with the
+// cursor at the start of the bottom row (nvi cl_screen: "Move to the last
+// line in the current screen"), so what is typed is echoed there; then the
+// display is taken back and painted whole (nvi vs_ex_resolve, with
+// SC_EX_WAIT_NO: no continue prompt). In ex line mode, at the continue
+// prompt of a :! run on the terminal, or in a session that never entered
+// vi, the terminal is the editor's already.
+func (f *Frontend) TermRead(c *exec.Cmd) (bool, error) {
+	c.Stdin = os.Stdin
+	if !f.inited || f.closed || f.suspended {
+		return f.runOnTerminal(c)
+	}
+	w, h := f.scr.Size()
+	var err error
+	keepAltScreen(func() { err = f.scr.Suspend() })
+	if err != nil {
+		return false, err
+	}
+	f.suspended = true
+	fmt.Fprintf(os.Stdout, "\x1b[%d;1H", h)
+	interrupted, runErr := f.runOnTerminal(c)
+	keepAltScreen(func() { err = f.scr.Resume() })
+	if err != nil {
+		return interrupted, runErr
+	}
+	f.suspended = false
+	f.forceSync = true // tcell cleared the screen: paint every cell
+	if nw, nh := f.scr.Size(); nw != w || nh != h {
+		// Resized meanwhile: tell the engine as a resize event, after
+		// this command.
+		f.scr.PostEvent(tc.NewEventResize(nw, nh))
+	}
+	return interrupted, runErr
+}
+
+// keepAltScreen runs fn, a tcell Suspend or Resume, so that it does not
+// leave or enter the alternate screen, or clear it on the way out (tcell's
+// TCELL_ALTSCREEN, which disengage and engage read each time). The variable
+// is put back before fn's caller runs a command, so the command's
+// environment does not have it.
+func keepAltScreen(fn func()) {
+	old, had := os.LookupEnv("TCELL_ALTSCREEN")
+	os.Setenv("TCELL_ALTSCREEN", "disable")
+	defer func() {
+		if had {
+			os.Setenv("TCELL_ALTSCREEN", old)
+		} else {
+			os.Unsetenv("TCELL_ALTSCREEN")
+		}
+	}()
+	fn()
+}
+
+// runOnTerminal runs c, whose streams are set, while the terminal is in
+// cooked mode with its signal keys on, so a ^C or ^\ reaches the command and
+// the editor both (TermRun).
+func (f *Frontend) runOnTerminal(c *exec.Cmd) (bool, error) {
 	sigs := make(chan os.Signal, 16)
 	signal.Notify(sigs, engine.CatchableSignals...)
 	if f.sigCh != nil {

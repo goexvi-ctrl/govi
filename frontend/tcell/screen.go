@@ -205,8 +205,11 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 	defer func() {
 		close(quit)
 		// Unblock a PollEvent that may be waiting for a key so the goroutine sees
-		// the closed quit channel and exits before we suspend the screen.
-		f.scr.PostEvent(tc.NewEventInterrupt(nil))
+		// the closed quit channel and exits before we suspend the screen. The
+		// goroutine may return without taking it: the event then stays in
+		// tcell's queue for the next runVisual (Q, then vi), so it carries
+		// wakeUp and is never taken for the user's ^C (D306).
+		f.scr.PostEvent(tc.NewEventInterrupt(wakeUp{}))
 	}()
 
 	for !f.eng.ShouldQuit() && !f.eng.ExActive() {
@@ -418,6 +421,9 @@ const rawEventBuffer = 1024
 func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event) {
 	var queue []tc.Event
 	note := func(ev tc.Event) {
+		if isWakeUp(ev) {
+			return // runVisual's wake-up, left over from an earlier loop
+		}
 		if isInterruptEvent(ev) {
 			f.eng.Interrupt()
 			// A typed ^C flushes the input the editor has not read yet,
@@ -466,15 +472,31 @@ func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event)
 }
 
 // isInterruptEvent reports whether ev is the user's interrupt: a typed ^C (raw
-// mode delivers it as KeyCtrlC, not a signal) or tcell's own interrupt event.
+// mode delivers it as KeyCtrlC, not a signal) or tcell's own interrupt event,
+// but not runVisual's wake-up.
 func isInterruptEvent(ev tc.Event) bool {
 	switch ev := ev.(type) {
 	case *tc.EventKey:
 		return ev.Key() == tc.KeyCtrlC
 	case *tc.EventInterrupt:
-		return true
+		return !isWakeUp(ev)
 	}
 	return false
+}
+
+// wakeUp is the data of the interrupt event runVisual posts to wake its
+// event goroutine when it leaves the screen loop. nvi has no such event: it
+// is not input, and is dropped wherever it is read.
+type wakeUp struct{}
+
+// isWakeUp reports whether ev is runVisual's wake-up event.
+func isWakeUp(ev tc.Event) bool {
+	ie, ok := ev.(*tc.EventInterrupt)
+	if !ok {
+		return false
+	}
+	_, ok = ie.Data().(wakeUp)
+	return ok
 }
 
 func (f *Frontend) handleEvent(ev tc.Event) {
@@ -486,7 +508,9 @@ func (f *Frontend) handleEvent(ev tc.Event) {
 	case *tc.EventKey:
 		f.inputKey(translateKey(ev))
 	case *tc.EventInterrupt:
-		f.eng.Input(engine.InterruptEvent{})
+		if !isWakeUp(ev) {
+			f.eng.Input(engine.InterruptEvent{})
+		}
 	}
 }
 
