@@ -114,14 +114,13 @@ func (e *Engine) ceditExec() {
 	s := e.scr
 	if s.store.Lines() == 0 {
 		// nvi v_emsg VIM_EMPTY (M_BERR).
-		s.msg, s.msgKind = "The file is empty", MsgError
-		e.fe.Bell()
+		e.viBerr("The file is empty")
 		return
 	}
 	line := string(s.lineRunes(s.cursor.Line))
 	if len(line) == 0 {
-		s.msg, s.msgKind = "No ex command to execute", MsgError
-		e.fe.Bell()
+		// nvi v_ecl_exec: M_BERR.
+		e.viBerr("No ex command to execute")
 		return
 	}
 	e.ceditClose()

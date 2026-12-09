@@ -861,7 +861,7 @@ func (e *Engine) synthOperator(m *vimode, op, motionKey rune) {
 	// drops the motion's VM_RCM flags for the operator's VM_RCM_SET).
 	m.setEOL = false
 	if !ok {
-		e.fe.Bell()
+		e.failMotionBell()
 		return
 	}
 	reg := m.consumeReg()
@@ -879,7 +879,7 @@ func (e *Engine) synthLineOperator(m *vimode, op rune) {
 	if l2 > e.scr.lineCount() || op == 'y' && e.scr.store.Lines() == 0 {
 		m.consumeReg()
 		e.downErr(e.scr.cursor.Line)
-		e.fe.Bell()
+		e.failMotionBell()
 		return
 	}
 	reg := m.consumeReg()

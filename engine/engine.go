@@ -292,11 +292,21 @@ type Engine struct {
 	// exStartMsgs are messages given before any screen exists (-l),
 	// printed by ex before its first prompt (TakeExStartMessages).
 	exStartMsgs []string
-	inGlobal    bool   // a :g/:v body is running (nvi SC_EX_GLOBAL)
-	colonLine   string // the vi colon line being run, for the ex input screen
-	sourcing    int    // nesting depth of running :source commands
-	launchCtx   LaunchContext
-	cwd         string // per-instance working directory (:cd, relative :read/:write)
+	inGlobal    bool // a :g/:v body is running (nvi SC_EX_GLOBAL)
+	// atRangeDepth counts addressed :@ runs (nvi AGV_AT). A file or screen
+	// change while it is non-zero fails the command, as it does inside :g/:v.
+	atRangeDepth int
+	// fileScreenChanged is nvi's SC_EXIT, SC_EXIT_FORCE, SC_FSWITCH or
+	// SC_SSWITCH after the ex command that just ran. exExecuteOne clears it
+	// at the start of each command.
+	fileScreenChanged bool
+	// motionBerrSet means a vi motion already put its M_BERR text up
+	// (verbose). The caller then must not also ring (common/msg.c msgq).
+	motionBerrSet bool
+	colonLine     string // the vi colon line being run, for the ex input screen
+	sourcing      int    // nesting depth of running :source commands
+	launchCtx     LaunchContext
+	cwd           string // per-instance working directory (:cd, relative :read/:write)
 
 	// gMsg is the line of output a :g body last put on the vi message line
 	// (gMsgSet says it is valid); a second line moves both to the overlay.

@@ -71,6 +71,7 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 	// at startup (-t) the screen size may not be known yet.
 	if switched {
 		e.scr.topNext, e.scr.centerNext = false, true
+		e.noteFileScreen() // nvi ex_tag_nswitch sets SC_FSWITCH only when the file changes
 	}
 	return nil
 }
@@ -106,6 +107,7 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 		}
 		// "Display tags in the center of the screen." (ex_tag_Nswitch)
 		e.scr.topNext, e.scr.centerNext = false, true
+		e.noteFileScreen() // nvi ex_tag_Nswitch sets SC_SSWITCH
 	} else if err := e.gotoTagMatch(m, tag, force); err != nil {
 		return err
 	}
@@ -138,6 +140,7 @@ func (e *Engine) tagPopTo(k int, force bool) error {
 		if err := e.Open(loc.file); err != nil {
 			return err
 		}
+		e.noteFileScreen() // nvi tag_pop sets SC_FSWITCH when the file changes
 		s = e.scr
 		// nvi tag_pop sets the file's saved cursor (FR_CURSORSET), and
 		// file_cinit centers a cursor it restores (SC_SCR_CENTER).

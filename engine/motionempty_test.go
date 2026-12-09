@@ -55,7 +55,7 @@ func TestOperatorEmptyRangeFails(t *testing.T) {
 		{"abc\n", "$d0", "c", Pos{1, 0}, 0, ""},
 		{"  ind\n", "0d^", "ind", Pos{1, 0}, 0, ""},
 		{"abc\ndef\n", "lld0j.", "c\ndef", Pos{2, 0}, 1, ""},
-		{"abc\n", ":set verbose\rd0", "abc", Pos{1, 0}, 1, "Already in the first column"},
+		{"abc\n", ":set verbose\rd0", "abc", Pos{1, 0}, 0, "Already in the first column"},
 	})
 }
 
@@ -77,8 +77,8 @@ func TestOperatorEmptyFile(t *testing.T) {
 		{"", "d)", "", Pos{1, 0}, 1, ""},
 		{"", "dGu", "", Pos{1, 0}, 2, ""},
 		{"", ":set tildeop\r~G", "", Pos{1, 0}, 1, ""},
-		{"", ":set verbose\rdG", "", Pos{1, 0}, 1, "The file is empty"},
-		{"", ":set verbose\rdd", "", Pos{1, 0}, 1, "The file is empty"},
+		{"", ":set verbose\rdG", "", Pos{1, 0}, 0, "The file is empty"},
+		{"", ":set verbose\rdd", "", Pos{1, 0}, 0, "The file is empty"},
 		{"", "cGX\x1b", "X", Pos{1, 0}, 0, ""},
 		{"", "c}X\x1b", "X", Pos{1, 0}, 0, ""},
 	})

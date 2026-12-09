@@ -237,25 +237,55 @@ func TestCeditEditThenExecPersists(t *testing.T) {
 }
 
 func TestCeditEmptyBufferAndEmptyLineMessages(t *testing.T) {
-	e, _, _ := newTestEngine(t, "one\n")
+	// Both failures are M_BERR (nvi v_emsg VIM_EMPTY, v_ecl_exec). Without
+	// verbose only the bell rings and the window stays open; verbose shows
+	// the text and does not ring.
+	e, fe, _ := newTestEngine(t, "one\n")
 	setCedit(e, "\x1b")
 	openCedit(e) // no history yet
+	b := fe.bells
 	e.Input(KeyEvent{Key: KeyEnter})
 	if len(e.screens) != 2 {
 		t.Fatal("window must stay open on the empty-buffer error")
 	}
-	if msg, k := e.scr.msg, e.scr.msgKind; k != MsgError || msg != "The file is empty" {
-		t.Fatalf("msg = %q/%v, want The file is empty", msg, k)
+	if e.scr.msg != "" || fe.bells != b+1 {
+		t.Fatalf("no verbose: msg %q bells %d, want a bell and no message", e.scr.msg, fe.bells-b)
 	}
 	// Add an empty line and try to execute it.
 	drive(e, "o")
 	e.Input(KeyEvent{Key: KeyEscape})
+	b = fe.bells
 	e.Input(KeyEvent{Key: KeyEnter})
 	if len(e.screens) != 2 {
 		t.Fatal("window must stay open on the empty-line error")
 	}
-	if msg, k := e.scr.msg, e.scr.msgKind; k != MsgError || msg != "No ex command to execute" {
-		t.Fatalf("msg = %q/%v, want No ex command to execute", msg, k)
+	if e.scr.msg != "" || fe.bells != b+1 {
+		t.Fatalf("empty line, no verbose: msg %q bells %d", e.scr.msg, fe.bells-b)
+	}
+
+	e, fe, _ = newTestEngine(t, "one\n")
+	if err := e.exExecute("set verbose"); err != nil {
+		t.Fatal(err)
+	}
+	setCedit(e, "\x1b")
+	openCedit(e)
+	b = fe.bells
+	e.Input(KeyEvent{Key: KeyEnter})
+	if len(e.screens) != 2 {
+		t.Fatal("window must stay open on the empty-buffer error")
+	}
+	if msg, k := e.scr.msg, e.scr.msgKind; k != MsgError || msg != "The file is empty" || fe.bells != b {
+		t.Fatalf("verbose empty buffer: msg %q/%v bells %d", msg, k, fe.bells-b)
+	}
+	drive(e, "o")
+	e.Input(KeyEvent{Key: KeyEscape})
+	b = fe.bells
+	e.Input(KeyEvent{Key: KeyEnter})
+	if len(e.screens) != 2 {
+		t.Fatal("window must stay open on the empty-line error")
+	}
+	if msg, k := e.scr.msg, e.scr.msgKind; k != MsgError || msg != "No ex command to execute" || fe.bells != b {
+		t.Fatalf("verbose empty line: msg %q/%v bells %d", msg, k, fe.bells-b)
 	}
 }
 

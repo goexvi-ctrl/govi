@@ -193,7 +193,7 @@ func (e *Engine) exEdit(c *exCmd) error {
 		if err := e.editNewScreen(path); err != nil {
 			return err
 		}
-		return e.runPlusCmd(e.plusLine(c), plusNewScreen)
+		return e.afterFileScreen(e.plusLine(c), plusNewScreen)
 	}
 	if path == "" {
 		path = e.scr.name
@@ -222,7 +222,7 @@ func (e *Engine) exEdit(c *exCmd) error {
 	if sameFile || e.scr.centerNext {
 		place = plusCenter
 	}
-	return e.runPlusCmd(e.plusLine(c), place)
+	return e.afterFileScreen(e.plusLine(c), place)
 }
 
 // plusPlace says where runPlusCmd puts the +cmd's landing line on the screen.
@@ -312,7 +312,7 @@ func (e *Engine) exNext(c *exCmd) error {
 		if err != nil {
 			return err
 		}
-		return e.runPlusCmd(e.plusLine(c), plusNewScreen)
+		return e.afterFileScreen(e.plusLine(c), plusNewScreen)
 	}
 	if err := e.checkModified(c.force, "No write since last change (use :n! to override)"); err != nil {
 		return err
@@ -330,7 +330,7 @@ func (e *Engine) exNext(c *exCmd) error {
 	if e.scr.centerNext {
 		place = plusCenter
 	}
-	return e.runPlusCmd(e.plusLine(c), place)
+	return e.afterFileScreen(e.plusLine(c), place)
 }
 
 // exPrev implements :prev[!] -- edit the previous file in the list. :Prev
@@ -340,13 +340,21 @@ func (e *Engine) exPrev(c *exCmd) error {
 		return fmt.Errorf("No previous files to edit")
 	}
 	if c.newScreen {
-		return e.editArgNewScreen(e.scr.argIdx - 1)
+		if err := e.editArgNewScreen(e.scr.argIdx - 1); err != nil {
+			return err
+		}
+		e.noteFileScreen()
+		return nil
 	}
 	if err := e.checkModified(c.force, "No write since last change (use :prev! to override)"); err != nil {
 		return err
 	}
 	e.scr.argIdx--
-	return e.Open(e.scr.argv[e.scr.argIdx])
+	if err := e.Open(e.scr.argv[e.scr.argIdx]); err != nil {
+		return err
+	}
+	e.noteFileScreen()
+	return nil
 }
 
 // editArgNewScreen opens the parent's argv[idx] file in a new horizontal split
@@ -371,7 +379,11 @@ func (e *Engine) exRewind(c *exCmd) error {
 		return err
 	}
 	e.scr.argIdx = 0
-	return e.Open(e.scr.argv[0])
+	if err := e.Open(e.scr.argv[0]); err != nil {
+		return err
+	}
+	e.noteFileScreen()
+	return nil
 }
 
 // exArgs implements :args -- show the argument list with the current file in

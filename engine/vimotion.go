@@ -147,9 +147,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		// The word motions fail in an empty file (nvi vi/getc.c cs_init:
 		// "Empty file", M_BERR), so cw / dw there do nothing (D264).
 		if s.store.Lines() == 0 {
-			if s.opts.Bool("verbose") {
-				s.msg, s.msgKind = "Empty file", MsgError
-			}
+			e.markBerr("Empty file")
 			return motion{}, false
 		}
 	}
@@ -220,12 +218,10 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			col = s.colAtDisplay(cur.Line, count-1)
 		}
 		if e.vi.op != 0 && col == cur.Col {
-			if s.opts.Bool("verbose") {
-				if count > 1 {
-					s.msg, s.msgKind = "No cursor movement made", MsgError
-				} else {
-					s.msg, s.msgKind = "Already in the first column", MsgError
-				}
+			if count > 1 {
+				e.markBerr("No cursor movement made")
+			} else {
+				e.markBerr("Already in the first column")
 			}
 			return motion{}, false
 		}
@@ -243,9 +239,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		// c (so C works on an empty line); with a count it fails when the
 		// last line is empty.
 		if op != 0 && op != 'c' && s.lineLen(line) == 0 {
-			if s.opts.Bool("verbose") {
-				s.msg, s.msgKind = "Already at end-of-line", MsgError
-			}
+			e.markBerr("Already at end-of-line")
 			return motion{}, false
 		}
 		col := s.lineLen(line) - 1
@@ -428,9 +422,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		// (v_nomove, M_BERR): an operator with ` to the cursor's own
 		// position fails (D270).
 		if e.vi.op != 0 && mk.Line == cur.Line && mk.Col == cur.Col {
-			if s.opts.Bool("verbose") {
-				s.msg, s.msgKind = "No cursor movement made", MsgError
-			}
+			e.markBerr("No cursor movement made")
 			return motion{}, false
 		}
 		// nvi vi/v_mark.c bmark: the column-0 back-up and the linewise
@@ -450,23 +442,37 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 // vi mode only ring the bell unless verbose is set; the caller rings the bell
 // for a failed motion, so they only set the verbose message.
 func (e *Engine) downErr(from int64) {
-	if !e.scr.opts.Bool("verbose") {
-		return
-	}
 	msg := "Movement past the end-of-file"
 	if from >= e.scr.lineCount() {
 		msg = "Already at end-of-file"
 	}
-	e.scr.msg, e.scr.msgKind = msg, MsgError
+	e.markBerr(msg)
+}
+
+// markBerr records an M_BERR motion failure. With verbose the text is shown
+// and motionBerrSet tells the caller not to ring; otherwise only the caller
+// rings (common/msg.c msgq).
+func (e *Engine) markBerr(msg string) {
+	if e.scr.opts.Bool("verbose") {
+		e.scr.msg, e.scr.msgKind = msg, MsgError
+		e.motionBerrSet = true
+	}
+}
+
+// failMotionBell rings for a failed motion unless markBerr already showed
+// the message.
+func (e *Engine) failMotionBell() {
+	if !e.motionBerrSet {
+		e.fe.Bell()
+	}
+	e.motionBerrSet = false
 }
 
 // motionBerr reports a failed movement as nvi's M_BERR messages do: the bell,
 // which the caller rings by failing the motion, and the message only with
 // the verbose option (common/msg.c msgq).
 func (e *Engine) motionBerr(msg string) {
-	if e.scr.opts.Bool("verbose") {
-		e.scr.msg, e.scr.msgKind = msg, MsgError
-	}
+	e.markBerr(msg)
 }
 
 // viBerr fails a vi command with an nvi M_BERR message: the bell, or with
@@ -480,14 +486,11 @@ func (e *Engine) viBerr(msg string) {
 }
 
 func (e *Engine) upErr(from int64) {
-	if !e.scr.opts.Bool("verbose") {
-		return
-	}
 	msg := "Movement past the beginning of the file"
 	if from <= 1 {
 		msg = "Already at the beginning of the file"
 	}
-	e.scr.msg, e.scr.msgKind = msg, MsgError
+	e.markBerr(msg)
 }
 
 func clampLine(s *screen, line int64) int64 {

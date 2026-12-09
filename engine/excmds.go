@@ -966,6 +966,7 @@ func (e *Engine) exWriteQuit(c *exCmd) error {
 		return e.withWriteMsg(err)
 	}
 	e.finishQuit()
+	e.noteFileScreen() // nvi ex_wq sets SC_EXIT after the write
 	return nil
 }
 
@@ -993,14 +994,18 @@ func (e *Engine) exWriteNext(c *exCmd) error {
 	// The write's message and the next file's status line are both shown
 	// (nvi: the write message, then vs_resolve's status line).
 	e.queueMsg()
-	return e.Open(e.scr.argv[e.scr.argIdx])
+	if err := e.Open(e.scr.argv[e.scr.argIdx]); err != nil {
+		return err
+	}
+	e.noteFileScreen()
+	return nil
 }
 
 // exUndo implements :u[ndo] -- undo the last change. Like nvi's ex_undo, this
 // shares the undo/redo direction toggle with the vi-mode 'u' command (ep->lundo),
 // so alternating :undo commands alternate undo and redo.
 func (e *Engine) exUndo(c *exCmd) error {
-	ok, redo := e.vi.undoStep(e, false)
+	ok, redo := e.vi.undoStep(e, false, false)
 	if ok {
 		return nil
 	}
@@ -1011,11 +1016,7 @@ func (e *Engine) exUndo(c *exCmd) error {
 	if redo {
 		msg = "No changes to re-do"
 	}
-	if e.scr.mode != ModeExText && !e.scr.opts.Bool("verbose") {
-		e.fe.Bell()
-		return errSilent
-	}
-	return errors.New(msg)
+	return e.berr(msg)
 }
 
 // exAt implements :@ buffer / :* buffer -- execute the named buffer's contents
@@ -1056,6 +1057,12 @@ func (e *Engine) exAt(c *exCmd) error {
 // line lno of the range on. A line that waits for :s///c answers stops the
 // run, which goes on when the session is over.
 func (e *Engine) atRun(addressed bool, lines [][]rune, lno, l2 int64, j int) error {
+	// An addressed :@ is on nvi's command queue as AGV_AT. A file or screen
+	// change while it runs fails the same way a :g/:v does.
+	if addressed {
+		e.atRangeDepth++
+		defer func() { e.atRangeDepth-- }()
+	}
 	for ; lno <= l2 && !e.quit; lno, j = lno+1, 0 {
 		if addressed && j == 0 {
 			if lno > e.scr.store.Lines() {
@@ -1127,6 +1134,7 @@ func (e *Engine) exXit(c *exCmd) error {
 		return e.withWriteMsg(err)
 	}
 	e.finishQuit()
+	e.noteFileScreen() // nvi ex_xit sets SC_EXIT after the write
 	return nil
 }
 
@@ -1156,7 +1164,8 @@ func (e *Engine) exQuit(c *exCmd) error {
 	if err := e.moreFilesCheck(c.force); err != nil {
 		return err
 	}
-	e.finishQuit() // close just this screen if others remain, else exit
+	e.finishQuit()     // close just this screen if others remain, else exit
+	e.noteFileScreen() // nvi ex_quit sets SC_EXIT / SC_EXIT_FORCE
 	return nil
 }
 

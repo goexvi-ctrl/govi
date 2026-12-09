@@ -74,6 +74,7 @@ func (e *Engine) exBg(c *exCmd) error {
 		return fmt.Errorf("You may not background your only displayed screen")
 	}
 	e.discardCurrentScreen(true)
+	e.noteFileScreen() // nvi vs_bg sets SC_SSWITCH
 	return nil
 }
 
@@ -84,7 +85,11 @@ func (e *Engine) exBg(c *exCmd) error {
 func (e *Engine) exFg(c *exCmd) error {
 	name := trimExBlanks(c.arg)
 	if c.newScreen {
-		return e.fgNewScreen(name)
+		if err := e.fgNewScreen(name); err != nil {
+			return err
+		}
+		e.noteFileScreen() // nvi :Fg sets SC_SSWITCH
+		return nil
 	}
 	nsp := e.takeBg(name)
 	if nsp == nil {
@@ -93,6 +98,7 @@ func (e *Engine) exFg(c *exCmd) error {
 	s := e.scr
 	e.replaceScreen(s, nsp)
 	e.bg = append(e.bg, s) // the displaced screen goes to the background
+	e.noteFileScreen()     // nvi vs_swap sets SC_SSWITCH
 	return nil
 }
 

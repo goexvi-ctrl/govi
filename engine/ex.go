@@ -414,6 +414,15 @@ func (e *Engine) runColon(line string) {
 		}
 	}
 	if e.scr.mode == ModeExText || e.ShouldQuit() {
+		// Quitting skips vs_ex_resolve. The message is still shown, with
+		// its period, before the screen goes (nvi vs_msg / vs_ex_resolve
+		// on the way out).
+		if e.ShouldQuit() && e.scr.mode != ModeExText {
+			e.finishQuitColonMsg()
+			// Quitting skips exResolve, which is what remembers that this
+			// message already has its period (viResolve would drop it).
+			e.colonMsg = e.scr.msg
+		}
 		if e.termOut && !wasOut {
 			e.termOut, e.termEcho, e.termIntr = false, "", false
 			if !e.ShouldQuit() {
@@ -523,6 +532,10 @@ func (e *Engine) keepBarMsg() {
 // exExecuteOne runs the first command of line and returns it parsed (nil
 // when the line is empty or does not parse); the caller runs c.pipeRest.
 func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
+	// nvi clears SC_FSWITCH before the next command. A "+cmd" is that
+	// next command, so a switch notes the flag after the +cmd returns
+	// (afterFileScreen), not before it.
+	e.fileScreenChanged = false
 	// In ex mode every ex command counts as a command (nvi ex/ex.c:1345-1346;
 	// see moreFilesCheck). From vi the ':' key was already counted.
 	if e.scr.mode == ModeExText {
@@ -609,11 +622,92 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 			if err != nil {
 				return err
 			}
-			return e.exCmdDone(c)
+			if err := e.exCmdDone(c); err != nil {
+				return err
+			}
+			return e.fileScreenBusy()
 		})
 		return c, nil
 	}
-	return c, e.exCmdDone(c)
+	if err := e.exCmdDone(c); err != nil {
+		return c, err
+	}
+	return c, e.fileScreenBusy()
+}
+
+// fileScreenPending reports a :g/:v body or an addressed :@ still queued.
+// nvi then refuses a command that changed the file or the screen, after
+// the command has run (ex/ex.c, SC_EXIT | SC_EXIT_FORCE | SC_FSWITCH |
+// SC_SSWITCH).
+func (e *Engine) fileScreenPending() bool {
+	return e.inGlobal || e.atRangeDepth > 0
+}
+
+// noteFileScreen records that the command which is running switched files,
+// opened or closed a screen, or is exiting.
+func (e *Engine) noteFileScreen() {
+	e.fileScreenChanged = true
+}
+
+// globalScreenMsg and atScreenMsg are nvi's M_ERR texts when a :g/:v or an
+// addressed :@ is still queued and the command changed the file or screen.
+const (
+	globalScreenMsg = "Global/v command running when the file/screen changed"
+	atScreenMsg     = "@ with range running when the file/screen changed"
+)
+
+// fileScreenBusy is the check nvi makes after a successful ex command.
+// The command's effect stands; the error stops the rest of the :g/:v or :@.
+func (e *Engine) fileScreenBusy() error {
+	if !e.fileScreenChanged || !e.fileScreenPending() {
+		return nil
+	}
+	var parts []string
+	if e.atRangeDepth > 0 {
+		parts = append(parts, atScreenMsg)
+	}
+	if e.inGlobal {
+		parts = append(parts, globalScreenMsg)
+	}
+	return errors.New(strings.Join(parts, "\n"))
+}
+
+// finishQuitColonMsg is the message line a colon command leaves when the
+// editor is already exiting, so exResolve will not run. Several messages
+// join with "; " and the last one gets the period (nvi vs_ex_resolve).
+func (e *Engine) finishQuitColonMsg() {
+	s := e.scr
+	var msgs []queuedMsg
+	msgs = append(msgs, e.msgQueue...)
+	if s.msg != "" && s.msg != e.statusMsg && s.msgKind != MsgNone {
+		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+	}
+	if len(msgs) == 0 {
+		return
+	}
+	if len(msgs) == 1 {
+		s.msg, s.msgKind = colonMsgText(msgs[0].text), msgs[0].kind
+		return
+	}
+	var b strings.Builder
+	for i, m := range msgs {
+		if i > 0 {
+			b.WriteString("; ")
+		}
+		b.WriteString(msgDropPeriod(m.text))
+	}
+	s.msg, s.msgKind = b.String()+".", MsgError
+}
+
+// afterFileScreen notes a file or screen change and runs plus, the "+cmd"
+// of an :edit/:next/:vsplit. Inside a :g/:v or an addressed :@ the +cmd is
+// discarded with the rest of the queue (nvi prepends it, then ex_discard).
+func (e *Engine) afterFileScreen(plus string, place plusPlace) error {
+	e.noteFileScreen()
+	if e.fileScreenPending() {
+		return nil
+	}
+	return e.runPlusCmd(plus, place)
 }
 
 // exCmdDone is the end of a command that succeeded: its report, flag offset

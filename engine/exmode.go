@@ -646,7 +646,11 @@ func (e *Engine) exVisual(c *exCmd) error {
 		return nil
 	}
 	if c.newScreen {
-		return e.editNewScreen("")
+		if err := e.editNewScreen(""); err != nil {
+			return err
+		}
+		e.noteFileScreen() // :Vi is a new screen (SC_SSWITCH)
+		return nil
 	}
 	if e.scr.mode == ModeExText {
 		e.exitExMode()
@@ -692,7 +696,7 @@ func (e *Engine) exVsplit(c *exCmd) error {
 	if err := e.vsplitNewScreen(path); err != nil {
 		return err
 	}
-	return e.runPlusCmd(e.plusLine(c), plusNewScreen)
+	return e.afterFileScreen(e.plusLine(c), plusNewScreen)
 }
 
 // exEcho emits a line of ex output: to the line-host buffer when one is driving

@@ -934,5 +934,9 @@ func (e *Engine) exRecover(c *exCmd) error {
 	if e.scr.modified && !c.force {
 		return fmt.Errorf("No write since last change (use :recover! to override)")
 	}
-	return e.Recover(name)
+	if err := e.Recover(name); err != nil {
+		return err
+	}
+	e.noteFileScreen() // nvi ex_recover sets SC_FSWITCH after file_init
+	return nil
 }

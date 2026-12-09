@@ -399,6 +399,9 @@ func (m *vimode) finishCommand(e *Engine) {
 func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	s := e.scr
 	s.msg, s.msgKind = "", MsgNone
+	// A motion's M_BERR flag belongs to the command that failed. The next
+	// key starts clean, so a stale flag cannot swallow its bell.
+	e.motionBerrSet = false
 
 	if ev.Key == KeyEscape {
 		m.cancelCommand(e)
@@ -526,19 +529,18 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		m.count, m.haveCount = 0, false
 		// A line-mode count that runs past the last line is an error in nvi (the
 		// buffer is untouched), not a clamp to EOF: "100dd" in a 5-line file
-		// beeps and does nothing rather than deleting to the end.
+		// does nothing. db_get of the stop line fails, so the message is
+		// VIM_EMPTY, "The file is empty" (M_BERR), not an end-of-file motion.
 		last := s.cursor.Line + int64(total) - 1
 		if last > s.lineCount() {
-			s.msg, s.msgKind = "Movement past the end-of-file", MsgError
-			e.fe.Bell()
+			e.viBerr("The file is empty")
 			return
 		}
-		// In an empty file dd, yy, >> and << fail with the bell (nvi
-		// vi/vi.c v_motion: no line 1 for the doubled form, VIM_EMPTY,
-		// M_BERR); cc and !! still work.
+		// In an empty file dd, yy, >> and << fail (nvi vi/vi.c v_motion:
+		// no line 1 for the doubled form, VIM_EMPTY, M_BERR); cc and !!
+		// still work.
 		if s.store.Lines() == 0 && op != 'c' && op != '!' {
-			e.motionBerr("The file is empty")
-			e.fe.Bell()
+			e.viBerr("The file is empty")
 			return
 		}
 		mot := lineMotion(s.cursor.Line, last)
@@ -617,10 +619,21 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		// replacement character when the line is empty or the count runs
 		// past its end, so the next key is a command of its own.
 		if m.op == 0 {
+			// nvi v_replace: an empty line is "No characters to replace"
+			// (M_BERR) before the replacement is read. A count that runs
+			// past the line is v_eol: "Already at end-of-line" on the last
+			// character, otherwise "Movement past the end-of-line".
 			if n := e.scr.lineLen(e.scr.cursor.Line); n == 0 || e.scr.cursor.Col+effCount(m.count) > n {
 				m.count, m.haveCount = 0, false
 				m.reg = 0
-				e.fe.Bell()
+				msg := "No characters to replace"
+				if n != 0 {
+					msg = "Movement past the end-of-line"
+					if e.scr.cursor.Col == n-1 {
+						msg = "Already at end-of-line"
+					}
+				}
+				e.viBerr(msg)
 				return
 			}
 		}
@@ -753,15 +766,21 @@ func (m *vimode) rejectCount(e *Engine, usage string) {
 // It abandons a partially entered command so the next key starts fresh: any
 // pending operator, register selection, and count are discarded. nvi silently
 // cancels a "partial" command (one where a non-numeric component -- an operator
-// or register -- was entered) but rings the bell for a count-only or idle <ESC>
-// (POSIX requires the alert, and nvi refuses to silently swallow a bare count).
+// or register -- was entered, ISPARTIAL). A count alone is NOTPARTIAL: a raw
+// bell, even with verbose. An idle <ESC> is COMMANDMODE, the M_BERR
+// "Already in command mode".
 func (m *vimode) cancelCommand(e *Engine) {
 	partial := m.op != 0 || m.reg != 0
+	counted := m.haveCount
 	m.op, m.opCount, m.opReg = 0, 0, 0
 	m.reg = 0
 	m.count, m.haveCount = 0, false
-	if !partial {
+	switch {
+	case partial:
+	case counted:
 		e.fe.Bell()
+	default:
+		e.viBerr("Already in command mode")
 	}
 }
 
@@ -908,14 +927,26 @@ func (m *vimode) searchWordMotion(e *Engine) {
 // in the current direction without toggling. So 'uuu' alternates undo/redo while
 // 'u..' continues in one direction until the next 'u' flips it.
 func (m *vimode) doUndoCommand(e *Engine, fromDot bool) {
-	if ok, _ := m.undoStep(e, fromDot); !ok {
-		e.fe.Bell()
+	// A failed vi 'u' has already toggled (v_undo sets lundo first). '.' has not.
+	ok, redo := m.undoStep(e, fromDot, !fromDot)
+	if ok {
+		return
 	}
+	// nvi log_backward / log_forward: M_BERR. Verbose shows the text and
+	// does not ring; otherwise only the bell.
+	msg := "No changes to undo"
+	if redo {
+		msg = "No changes to re-do"
+	}
+	e.viBerr(msg)
 }
 
-// undoStep takes the step of doUndoCommand. ok is false, and nothing changes,
+// undoStep takes one undo or redo step. ok is false, and nothing changes,
 // when there is nothing to undo (redo false) or to redo (redo true).
-func (m *vimode) undoStep(e *Engine, fromDot bool) (ok, redo bool) {
+// fromDot is '.' (nvi VC_ISDOT): it does not toggle. viFailFlips is a vi
+// 'u', which has already chosen its direction when the log call fails
+// (v_undo). ex_undo leaves the direction unchanged when the log call fails.
+func (m *vimode) undoStep(e *Engine, fromDot, viFailFlips bool) (ok, redo bool) {
 	s := e.scr
 	redo = m.lastStepRedo
 	if !fromDot {
@@ -932,7 +963,10 @@ func (m *vimode) undoStep(e *Engine, fromDot bool) (ok, redo bool) {
 	}
 	unhook()
 	if !ok {
-		return false, redo // leave the direction unchanged at a history boundary
+		if viFailFlips {
+			m.lastStepRedo = redo
+		}
+		return false, redo
 	}
 	s.cursor = Pos{Line: cur.Line, Col: cur.Col}
 	s.clampCursor()
@@ -972,7 +1006,7 @@ func (m *vimode) scrollMap(e *Engine, count int, cmd scrollCmd) bool {
 		default:
 			e.downErr(s.lineCount())
 		}
-		e.fe.Bell()
+		e.failMotionBell()
 		return false
 	}
 	if !keep {
@@ -1041,7 +1075,9 @@ func (m *vimode) applyMotionOrOp(e *Engine, mot motion, ok bool) {
 	}
 	if !ok {
 		if !mot.quiet {
-			e.fe.Bell()
+			e.failMotionBell()
+		} else {
+			e.motionBerrSet = false
 		}
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		return
