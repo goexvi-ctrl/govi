@@ -917,24 +917,56 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 }
 
 // renderExMode draws the ex-mode scrolling transcript with the current prompt
-// on the bottom line.
+// on the bottom line. A prompt wider than the screen occupies the last rows
+// it needs, and the transcript window shrinks by that many. A one-row prompt
+// stays on the last row, as before.
 func (f *Frontend) renderExMode(v engine.View, w, h int) {
 	prompt, _ := v.Message() // ":" + current input
 	transcript := v.ExTranscript()
-
-	// Show the tail of the transcript above the prompt line.
-	avail := h - 1
+	if h < 1 {
+		return
+	}
+	_, py := engine.WalkDisplayString(prompt, w, nil)
+	promptRows := py + 1
+	if promptRows < 1 {
+		promptRows = 1
+	}
+	show := promptRows
+	if show > h {
+		show = h
+	}
+	avail := h - show
 	start := 0
 	if len(transcript) > avail {
 		start = len(transcript) - avail
 	}
 	row := 0
 	for _, line := range transcript[start:] {
+		if row >= avail {
+			break
+		}
 		f.drawText(line, row, w)
 		row++
 	}
-	f.drawText(prompt, h-1, w)
-	f.scr.ShowCursor(engine.DisplayStringColumns(prompt, 8), h-1)
+	top := h - show
+	skip := promptRows - show
+	cx, cy := engine.WalkDisplayString(prompt, w, func(x, y int, r rune, cw int) {
+		if y < skip {
+			return
+		}
+		f.setCell(x, top+y-skip, r, tc.StyleDefault)
+		if cw == 2 {
+			f.setContinuation(x+1, top+y-skip)
+		}
+	})
+	cy = top + cy - skip
+	if cy > h-1 {
+		cy = h - 1
+	}
+	if cy < 0 {
+		cy = 0
+	}
+	f.scr.ShowCursor(cx, cy)
 }
 
 // divideStr is nvi's ex-output divider (vs_divider DIVIDESTR), truncated to the

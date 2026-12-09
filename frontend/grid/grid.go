@@ -442,24 +442,54 @@ func (g *Grid) drawTextAt(s string, x0, y, w int, st engine.Style) {
 // (nvi vs_msg in ex mode writes it in standout).
 func (g *Grid) composeExMode(v engine.View) {
 	prompt, _ := v.Message()
-	lines := append(append([]string{}, v.ExTranscript()...), prompt)
+	transcript := v.ExTranscript()
 	inv := v.ExTranscriptInverse()
-
+	// A prompt that fills its row continues on the next, the same wrap as
+	// the vi colon line. A short prompt is still one row, so the layout of
+	// a one-line prompt is unchanged. The block stays top-anchored.
+	_, py := engine.WalkDisplayString(prompt, g.Cols, nil)
+	promptRows := py + 1
+	if promptRows < 1 {
+		promptRows = 1
+	}
+	total := len(transcript) + promptRows
 	start := 0
-	if len(lines) > g.Rows {
-		start = len(lines) - g.Rows // overflow: show the tail (scroll up)
+	if total > g.Rows {
+		start = total - g.Rows // overflow: show the tail (scroll up)
 	}
 	y := 0
-	for i := start; i < len(lines); i++ {
-		if i < len(inv) && inv[i] {
-			g.drawTextAt(lines[i], 0, y, g.Cols, engine.StyleReverse)
-		} else {
-			g.drawText(lines[i], y)
+	if start < len(transcript) {
+		for i := start; i < len(transcript); i++ {
+			if i < len(inv) && inv[i] {
+				g.drawTextAt(transcript[i], 0, y, g.Cols, engine.StyleReverse)
+			} else {
+				g.drawText(transcript[i], y)
+			}
+			y++
 		}
-		y++
 	}
-	g.CursorX = engine.DisplayStringColumns(prompt, 8)
-	g.CursorY = y - 1 // the input line is the last one drawn
+	promptSkip := 0
+	if start > len(transcript) {
+		promptSkip = start - len(transcript)
+	}
+	cx, cy := engine.WalkDisplayString(prompt, g.Cols, func(x, row int, r rune, cw int) {
+		if row < promptSkip {
+			return
+		}
+		g.set(x, y+row-promptSkip, r, engine.StyleNormal)
+		if cw == 2 {
+			g.set(x+1, y+row-promptSkip, 0, engine.StyleNormal)
+		}
+	})
+	cy = y + cy - promptSkip
+	if cy >= g.Rows {
+		cy = g.Rows - 1
+	}
+	if cy < 0 {
+		cy = 0
+	}
+	g.CursorX = cx
+	g.CursorY = cy
 	g.CursorVisible = true
 }
 

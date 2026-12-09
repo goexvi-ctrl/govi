@@ -309,7 +309,7 @@ func (v view) colonDisplayMessage() string {
 		// A pending ^X and its digits are shown (nvi keeps them in the line).
 		line = append(append(append([]rune(nil), line...), 0x18), v.s.cmdHexBuf...)
 	}
-	text := FormatColonLine(line, v.s.opts.Int("tabstop"), v.s.opts.Bool("list"))
+	text := FormatColonLine(line, v.s.opts.Int("tabstop"), v.s.opts.Bool("list"), v.s.statusCols())
 	if v.s.cmdLiteralNext {
 		text += "^"
 	}

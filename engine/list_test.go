@@ -45,7 +45,7 @@ func TestListModeEmptyLine(t *testing.T) {
 }
 
 func TestFormatColonLineTabExpanded(t *testing.T) {
-	got := FormatColonLine([]rune("a\tb"), 8, false)
+	got := FormatColonLine([]rune("a\tb"), 8, false, 0)
 	want := "a       b"
 	if got != want {
 		t.Fatalf("FormatColonLine = %q, want %q", got, want)
@@ -53,7 +53,7 @@ func TestFormatColonLineTabExpanded(t *testing.T) {
 }
 
 func TestFormatColonLineTabList(t *testing.T) {
-	got := FormatColonLine([]rune("a\tb"), 8, true)
+	got := FormatColonLine([]rune("a\tb"), 8, true, 0)
 	want := "a^Ib"
 	if got != want {
 		t.Fatalf("FormatColonLine(list) = %q, want %q", got, want)

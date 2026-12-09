@@ -932,7 +932,7 @@ func (e *Engine) exInputLine(st *exInputState, line string) {
 	s := e.scr
 	r := []rune(line)
 	if st.screen != nil {
-		st.screen = append(st.screen, FormatColonLine(r, s.opts.Int("tabstop"), false))
+		st.screen = append(st.screen, FormatColonLine(r, s.opts.Int("tabstop"), false, s.statusCols()))
 	} else if s.mode == ModeExText && !e.exLineMode {
 		e.exEcho(line)
 	}

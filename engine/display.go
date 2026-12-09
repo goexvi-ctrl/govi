@@ -84,22 +84,9 @@ func GlyphWidth(r rune) int {
 // starts the next row. put, when not nil, is called for each character with
 // its row (from 0), column and width. The return is the cell just past the
 // text: the start of the next row when the text fills its last row, which is
-// where the cursor sits.
+// where the cursor sits. It is WalkDisplayString, named for this use.
 func ColonLayout(msg string, w int, put func(x, y int, r rune, cw int)) (x, y int) {
-	for _, r := range msg {
-		cw := GlyphWidth(r)
-		if x+cw > w && x > 0 {
-			x, y = 0, y+1
-		}
-		if put != nil {
-			put(x, y, r, cw)
-		}
-		x += cw
-	}
-	if x >= w {
-		x, y = 0, y+1
-	}
-	return x, y
+	return WalkDisplayString(msg, w, put)
 }
 
 // isC1 reports whether r is a C1 control character, U+0080-U+009F. nvi
@@ -160,6 +147,34 @@ func DisplayStringColumns(s string, tabstop int) int {
 	return col
 }
 
+// WalkDisplayString lays s out on rows of width columns. s is text already
+// in display form (a colon line, a message): tabs and controls are gone, and
+// a wide rune takes GlyphWidth columns. put, when not nil, is called for each
+// rune with its row (from 0), column, and column width. A rune that does not
+// fit on the rest of a row goes to column 0 of the next row; a rune wider
+// than the row is drawn at column 0 anyway. The return is the cell just past
+// the text, which is column 0 of the next row when the text fills its last
+// row. width < 1 is treated as 1.
+func WalkDisplayString(s string, width int, put func(x, y int, r rune, cw int)) (x, y int) {
+	if width < 1 {
+		width = 1
+	}
+	for _, r := range s {
+		cw := GlyphWidth(r)
+		if x+cw > width && x > 0 {
+			x, y = 0, y+1
+		}
+		if put != nil {
+			put(x, y, r, cw)
+		}
+		x += cw
+	}
+	if x >= width {
+		x, y = 0, y+1
+	}
+	return x, y
+}
+
 // makeDisplayLine builds a DisplayLine from logical buffer runes, computing the
 // per-rune display width using the given tabstop and list option. Text aliases
 // the caller's slice and must be treated as read-only by the frontend.
@@ -188,7 +203,8 @@ func makeDisplayLineF(runes []rune, tabstop int, list bool, ps *PrintSet, f rowF
 // from the start of the row, and a <tab> that reaches the right margin is cut
 // there: the next character starts at column 0 of the next row. Any other
 // character that does not fit goes on with its remaining columns on the next
-// row. The zero rowFold is one unbroken row (the colon line, ex output).
+// row. The zero rowFold is one unbroken row (an unfolded width, ex output).
+// The colon line folds the same way in FormatColonLine.
 type rowFold struct{ first, rest int }
 
 func (f rowFold) on() bool { return f.first > 0 && f.rest > 0 }
@@ -471,34 +487,64 @@ func FormatVisibleControls(runes []rune) string {
 
 // FormatColonLine renders the in-progress colon/ex command line. Control
 // characters appear in ^X form; tabs expand to tab stops unless list is set.
-func FormatColonLine(runes []rune, tabstop int, list bool) string {
+//
+// width is the screen width the line folds onto, the same rule as a buffer
+// line (nvi vi/vs_line.c, TAB_OFF / TAB_RESET): the column starts again at 0
+// on every row, so tab stops are measured from the start of the row, and a
+// tab that reaches the right margin is cut there. Only the spaces that fit
+// on the row are emitted, so a tabstop larger than the screen does not
+// allocate a tabstop's worth of spaces. width <= 0 keeps one unbroken row,
+// for a caller that does not know the screen.
+func FormatColonLine(runes []rune, tabstop int, list bool, width int) string {
 	out := make([]rune, 0, len(runes)*2)
 	col := 0
+	// emit appends one display glyph and keeps col as the column the next
+	// glyph will start on, wrapping the same way WalkDisplayString does.
+	// The flat string has no row markers; the wrap is implied by the widths.
+	emit := func(r rune) {
+		cw := GlyphWidth(r)
+		if width > 0 && col > 0 && col+cw > width {
+			col = 0
+		}
+		out = append(out, r)
+		col += cw
+		if width > 0 && col >= width {
+			col = 0
+		}
+	}
 	for _, r := range runes {
 		switch {
 		case r == '\t' && !list:
-			n := tabstop - col%tabstop
-			for i := 0; i < n; i++ {
-				out = append(out, ' ')
+			if width > 0 && col >= width {
+				col = 0
 			}
-			col += n
+			// tabstop - col%tabstop is in 1..tabstop. Compare against the
+			// room left on the row without adding, so a tabstop near
+			// MaxInt cannot overflow.
+			n := tabstop - col%tabstop
+			if width > 0 && n > width-col {
+				n = width - col
+			}
+			for i := 0; i < n; i++ {
+				emit(' ')
+			}
 		case r == '\t':
-			out = append(out, '^', 'I')
-			col += 2
+			emit('^')
+			emit('I')
 		case r < 0x20:
-			out = append(out, '^', r+0x40)
-			col += 2
+			emit('^')
+			emit(r + 0x40)
 		case r == 0x7f:
-			out = append(out, '^', '?')
-			col += 2
+			emit('^')
+			emit('?')
 		default:
 			if nm, ok := hexName(r); ok {
-				out = append(out, nm[:]...)
-				col += 4
+				for _, c := range nm {
+					emit(c)
+				}
 				continue
 			}
-			out = append(out, r)
-			col += runeWidth(r, col, tabstop, list)
+			emit(r)
 		}
 	}
 	return string(out)
