@@ -56,6 +56,12 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 }
 
 func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
+	if m.insMsg != "" {
+		if e.scr.msg == m.insMsg {
+			e.scr.msg, e.scr.msgKind = "", MsgNone
+		}
+		m.insMsg = ""
+	}
 	defer m.aiTrack(e, e.scr.cursor.Line)
 	if e.scr.ghost.text != nil {
 		defer m.trackChangeGhost(e, ev)
@@ -153,7 +159,7 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 			m.abState = abResolve(m.abState)
 			m.insertNewline(e)
 			m.insertText = append(m.insertText, '\n')
-		case 'v': // literal next: nvi shows a '^' under the cursor meanwhile
+		case 'v', 'q': // literal next (^V or ^Q, D366): nvi shows a '^' under the cursor meanwhile
 			m.literalNext = true
 			m.phShow(e, []rune{'^'}, true)
 		case 'c': // ^C, the interrupt character: end the insert
@@ -471,11 +477,43 @@ func (m *vimode) insertRune(e *Engine, r rune) {
 	// -- does not flash (v_txt.c resolve: "goto replay" comes before
 	// txt_showmatch), or the cursor would be left on the match.
 	if (r == ')' || r == '}') && s.opts.Bool("showmatch") && !m.insReplay && !m.replaying {
-		if mp, ok := e.findOpenMatch(Pos{Line: s.cursor.Line, Col: col}); ok {
-			s.matchActive = true
-			s.matchPos = mp
-		}
+		e.showMatch(Pos{Line: s.cursor.Line, Col: col}, r)
 	}
+}
+
+// showMatch is nvi's txt_showmatch (vi/v_txt.c) for the close bracket r
+// just typed at p. It does nothing while more keys are waiting (v_txt.c
+// "if there aren't keys waiting"). A bracket with no match before it is an
+// M_BERR "Unmatched )": the bell, or the message with verbose (D371). A
+// match before the first character on the screen is not shown (D372).
+// Otherwise the cursor is shown on the match until matchtime passes or the
+// next key comes (the host's timer; matchtime 0 has none, D370).
+func (e *Engine) showMatch(p Pos, r rune) {
+	if e.keysWaiting() {
+		return
+	}
+	if ta, ok := e.host.(TypeaheadReporter); ok && ta.KeysTypedAhead() {
+		return
+	}
+	s := e.scr
+	mp, ok := e.findOpenMatch(p)
+	if !ok {
+		if s.opts.Bool("verbose") {
+			s.msg, s.msgKind = "Unmatched "+string(r), MsgError
+			e.vi.insMsg = s.msg
+		} else {
+			e.fe.Bell()
+		}
+		return
+	}
+	// nvi refreshes the screen first and compares with its top (vs_sm_position
+	// P_TOP): the first character on the screen.
+	s.scrollToCursor()
+	if mp.Line < s.top || mp.Line == s.top && mp.Col < s.rowStartCol(rowAddr{s.top, s.topSub}) {
+		return
+	}
+	s.matchActive = true
+	s.matchPos = mp
 }
 
 // insertRunes inserts text at the cursor exactly as calling insertRune for

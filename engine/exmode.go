@@ -903,8 +903,9 @@ func (e *Engine) exInputKey(ev KeyEvent) {
 	s := e.scr
 	st := s.exInput
 	if !s.cmdLiteralNext && !s.cmdHexMode {
-		// ex_txt reads the line from the terminal: <Esc> and ^X are
-		// ordinary characters there, and ^D is the autoindent key.
+		// ex_txt reads the line from the terminal: <Esc>, ^X and ^Q are
+		// ordinary characters there (the tty's literal-next is ^V alone,
+		// D366), and ^D is the autoindent key.
 		r, ok := ctrlRune(ev)
 		if !ok {
 			r = ev.Rune
@@ -913,7 +914,7 @@ func (e *Engine) exInputKey(ev KeyEvent) {
 			}
 		}
 		switch r {
-		case 0x1b, 0x18:
+		case 0x1b, 0x18, 0x11:
 			s.colon = append(s.colon, r)
 			return
 		case 0x04:

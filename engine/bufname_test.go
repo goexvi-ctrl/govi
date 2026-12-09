@@ -7,15 +7,16 @@ import (
 
 // bufNameChars are the characters nvi takes as a buffer name after '"' and
 // @ in vi mode (vi/vi.c KEY: any key v_key returns): every character but
-// <escape>, which cancels the command, ^C, which interrupts it, and ^V,
-// which quotes the next key. Each was checked against the nvi oracle
+// <escape>, which cancels the command, ^C, which interrupts it, and ^V and
+// ^Q, which quote the next key (^Q with the tty's flow control off, as
+// govi's always is: D366). Each was checked against the nvi oracle
 // (yank, delete, put and @); the two non-ASCII ones against a wide-character
 // nvi's rules (the oracle is a byte build).
 func bufNameChars() []rune {
 	var rs []rune
 	for r := rune(0); r < 0x80; r++ {
 		switch r {
-		case 0x1b, 0x03, 0x16:
+		case 0x1b, 0x03, 0x16, 0x11:
 			continue
 		}
 		rs = append(rs, r)

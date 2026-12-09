@@ -25,6 +25,21 @@ func isNewlineEvent(ev KeyEvent) bool {
 	return isLinefeedEvent(ev)
 }
 
+// isLiteralNextKey reports nvi's literal-next key (K_VLNEXT): ^V, or ^Q
+// (common/key.c keylist: ^Q is "if not used in flow control"). govi's raw
+// mode always turns the tty's IXON off, so it is always in nvi's -ixon case,
+// and the GUI hosts have no flow control at all. D366.
+func isLiteralNextKey(ev KeyEvent) bool {
+	r, ok := ctrlRune(ev)
+	if !ok {
+		if ev.Key != KeyNone || ev.Mods != 0 {
+			return false
+		}
+		r = ev.Rune
+	}
+	return r == 0x16 || r == 0x11
+}
+
 // ctrlRune maps a control-modified key event to its ASCII control code
 // (^A -> SOH, ^@ -> NUL). The bool is false when the event is not a Ctrl key.
 func ctrlRune(ev KeyEvent) (rune, bool) {

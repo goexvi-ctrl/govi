@@ -65,8 +65,11 @@ type vimode struct {
 	insertCmd   rune   // command that entered insert (i/a/o/O/c/R...)
 	insertCount int    // repeat count for the insertion
 	literalNext bool   // ^V was typed; insert the next key literally
-	hexMode     bool   // ^X was typed; collecting hex digits
-	hexBuf      []rune // accumulated hex digits
+	// insMsg is a message text input showed (showmatch's "Unmatched )"):
+	// the next key erases it, as nvi's refresh does (D371).
+	insMsg  string
+	hexMode bool   // ^X was typed; collecting hex digits
+	hexBuf  []rune // accumulated hex digits
 	// savedKeys are the keys of the last text input, which ^@ typed first
 	// in an insert replays (nvi vip->rep, kept by TXT_RECORD).
 	savedKeys []KeyEvent
@@ -277,7 +280,7 @@ func (m *vimode) bufferName(e *Engine, ev KeyEvent) {
 func (m *vimode) bufferNameKey(e *Engine, ev KeyEvent) (name rune, more bool) {
 	quoted := m.regQuote
 	m.regQuote = false
-	if ev.Key == KeyNone && ev.Mods&ModCtrl != 0 && (ev.Rune == 'v' || ev.Rune == 'V') {
+	if isLiteralNextKey(ev) {
 		m.regQuote = true
 		return 0, true
 	}
@@ -1040,7 +1043,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 	// quotes again and <escape> still cancels.
 	quoted := m.charQuote
 	m.charQuote = false
-	if r, ok := literalRune(ev); ok && r == 0x16 && ev.Key == KeyNone {
+	if isLiteralNextKey(ev) {
 		m.charQuote = true
 		m.pending = key
 		return
@@ -1180,7 +1183,7 @@ func (m *vimode) replaceArg(e *Engine, ev KeyEvent) {
 	s := e.scr
 	quoted := m.rQuote
 	m.rQuote = false
-	if !quoted && ev.Key == KeyNone && ev.Mods&ModCtrl != 0 && ev.Rune == 'v' {
+	if !quoted && isLiteralNextKey(ev) {
 		m.rQuote = true
 		m.pending = 'r'
 		return

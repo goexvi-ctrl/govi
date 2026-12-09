@@ -299,6 +299,14 @@ type TermReader interface {
 	TermRead(c *exec.Cmd) (interrupted bool, err error)
 }
 
+// TypeaheadReporter is implemented by a host that reads keys in bursts and
+// can tell whether keys the user typed are already read and waiting behind
+// the one being handled. nvi's KEYS_WAITING counts them (they are in its
+// input queue), and text input then skips the showmatch flash.
+type TypeaheadReporter interface {
+	KeysTypedAhead() bool
+}
+
 // TermStandout is implemented by a TerminalRunner that can write in inverse
 // video, as nvi writes an error message on the terminal (vi/vs_msg.c vs_msg
 // with SA_INVERSE, cl/cl_funcs.c cl_attr: the terminal's standout mode).

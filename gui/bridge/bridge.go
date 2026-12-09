@@ -555,7 +555,8 @@ func GoviMatchPending(h C.longlong) C.int {
 	return boolToC(in != nil && in.eng.MatchPending())
 }
 
-// GoviMatchTimeMS returns the showmatch flash duration in milliseconds.
+// GoviMatchTimeMS returns the showmatch flash duration in milliseconds. 0
+// means the flash lasts until the next key: arm no timer (D370).
 //
 //export GoviMatchTimeMS
 func GoviMatchTimeMS(h C.longlong) C.int {

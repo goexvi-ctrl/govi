@@ -207,14 +207,10 @@ func (e *Engine) funcKeyMap(ev KeyEvent) (string, bool) {
 func (e *Engine) handleKeyEvent(ev KeyEvent) {
 	if _, ok := mapKeyRune(ev); !ok {
 		e.flushMapPending()
-		if rhs, ok := e.funcKeyMap(ev); ok {
-			e.replay(decodeKeys(rhs), true)
-			return
-		}
-		e.dispatchKey(ev)
+		e.dispatchSpecial(ev)
 		return
 	}
-	if len(e.mapPending) == 0 && len(e.activeMapTable()) == 0 {
+	if len(e.mapPending) == 0 && len(e.activeMapTable()) == 0 && !e.termKeyStart(ev) {
 		e.dispatchTyped(ev)
 		return
 	}
@@ -298,7 +294,8 @@ func (e *Engine) mapSuppressed() bool {
 func (e *Engine) resolveMap(forced bool) {
 	for len(e.mapPending) > 0 {
 		table := e.activeMapTable()
-		if len(table) == 0 {
+		tk := e.termKeyTable()
+		if len(table) == 0 && len(tk) == 0 {
 			e.flushMapPending()
 			return
 		}
@@ -311,7 +308,15 @@ func (e *Engine) resolveMap(forced bool) {
 				forced = false
 				continue
 			}
-			if isStrictPrefixOfSome(table, s) && !forced {
+			// A terminal key sequence whose bytes came apart is the
+			// key it stands for (D373).
+			if seq := prefixTermKey(tk, s); seq != "" {
+				e.mapPending = append([]KeyEvent(nil), e.mapPending[len([]rune(seq)):]...)
+				e.dispatchSpecial(tk[seq])
+				forced = false
+				continue
+			}
+			if (isStrictPrefixOfSome(table, s) || isStrictPrefixOfTermKey(tk, s)) && !forced {
 				return // a partial match: wait for more input or a timeout
 			}
 		}
@@ -320,6 +325,61 @@ func (e *Engine) resolveMap(forced bool) {
 		e.dispatchTyped(first)
 		forced = false
 	}
+}
+
+// termKeyTable is the terminal key table where keys are read mapped: command
+// mode and text input (see activeMapTable), nil elsewhere.
+func (e *Engine) termKeyTable() map[string]KeyEvent {
+	if len(e.termKeys) == 0 {
+		return nil
+	}
+	switch e.scr.mode {
+	case ModeCommand, ModeInsert, ModeReplace, ModeExColon:
+		return e.termKeys
+	}
+	return nil
+}
+
+// termKeyStart reports whether ev may begin a terminal key sequence: an
+// <escape> read where the terminal keys are matched.
+func (e *Engine) termKeyStart(ev KeyEvent) bool {
+	if r, ok := mapKeyRune(ev); !ok || r != 0x1b {
+		return false
+	}
+	return len(e.termKeyTable()) > 0 && !e.mapSuppressed()
+}
+
+// prefixTermKey returns the terminal key sequence that is a prefix of s, or
+// "".
+func prefixTermKey(tk map[string]KeyEvent, s string) string {
+	for seq := range tk {
+		if strings.HasPrefix(s, seq) {
+			return seq
+		}
+	}
+	return ""
+}
+
+// isStrictPrefixOfTermKey reports whether s begins some longer terminal key
+// sequence.
+func isStrictPrefixOfTermKey(tk map[string]KeyEvent, s string) bool {
+	for seq := range tk {
+		if len(seq) > len(s) && strings.HasPrefix(seq, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// dispatchSpecial dispatches a key that is no character -- a cursor or
+// function key -- as handleKeyEvent does: a #N map of a function key, else
+// the key itself.
+func (e *Engine) dispatchSpecial(ev KeyEvent) {
+	if rhs, ok := e.funcKeyMap(ev); ok {
+		e.replay(decodeKeys(rhs), true)
+		return
+	}
+	e.dispatchKey(ev)
 }
 
 // maxLHSLen is the length in runes of the longest lhs in table.

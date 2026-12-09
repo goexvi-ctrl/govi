@@ -39,6 +39,12 @@ func TestInputKeySplitsMergedControl(t *testing.T) {
 	// window: a split appears, putting the parent's status line mid-screen.
 	feed(engine.KeyEvent{Rune: ':'})
 	feed(engine.KeyEvent{Key: engine.KeyEscape})
+	// A lone <esc> may begin a terminal key sequence: it waits escapetime,
+	// and the run loop's timer then sends the timeout (D373).
+	if !eng.MapPending() {
+		t.Fatal("a lone <esc> should wait for a possible key sequence")
+	}
+	eng.Input(engine.TimeoutEvent{})
 	rows := rowsOf(t, sim)
 	joined := strings.Join(rows[:len(rows)-1], "\n")
 	if !strings.Contains(joined, "unmodified: line 1") {

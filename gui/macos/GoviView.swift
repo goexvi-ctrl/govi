@@ -637,6 +637,9 @@ final class GoviView: NSView, NSTextInputClient {
         var interval: TimeInterval = 0
         var fire: (() -> Void)?
         if GoviMatchPending(h) != 0 {
+            // matchtime 0 holds the showmatch flash until the next key
+            // (nvi: a 0 timeout is none, D370).
+            guard GoviMatchTimeMS(h) > 0 else { return }
             interval = Double(GoviMatchTimeMS(h)) / 1000.0
             fire = { GoviFireTimeout(h) }
         } else if GoviMapPending(h) != 0 && GoviMapTimeoutMS(h) > 0 {

@@ -97,6 +97,11 @@ type Engine struct {
 	// colonMsg is the message the last colon command left on the status
 	// row, its period already written (D192): viResolve leaves it as it is.
 	colonMsg string
+	// exResolved is the status-row text exResolve left: nvi's
+	// vs_ex_resolve has written it already (ex output up to the full
+	// screen width, vs_output), so viResolve must not split it again at
+	// the vi message width (D394).
+	exResolved string
 	// exWrote is nvi's SC_SCR_EXWROTE for a colon command: :! ran on the
 	// terminal, so the command's messages are written as they are, with no
 	// period (vs_msg's ex path; D192).
@@ -112,7 +117,11 @@ type Engine struct {
 	// looked at the changes the input command made before it.
 	statusIns bool
 
-	mapPending []KeyEvent   // typed keys accumulating toward a possible map LHS
+	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
+	// termKeys are the terminal's key sequences (SetTermKeys), matched
+	// like maps against typed keys (nvi cl/cl_term.c installs them as
+	// maps): an <escape> that may begin one waits escapetime (D373).
+	termKeys   map[string]KeyEvent
 	queuedKeys int          // replay runes (map RHS, @ buffer, paste) not yet dispatched
 	replaySrcs []*replaySrc // the runs of replay runes being dispatched, innermost last
 	mappedNext bool         // the next queued key comes from a map's RHS (see replay)
@@ -690,6 +699,30 @@ func (e *Engine) WithView(fn func(View)) { fn(e.curView()) }
 // possible map. A host can use this to arm a key-timeout (sending a
 // TimeoutEvent) so an ambiguous map prefix does not hang.
 func (e *Engine) MapPending() bool { return len(e.mapPending) > 0 }
+
+// MapPendingEscape reports whether the key held for a possible map is a
+// lone <escape>: MapTimeout is then escapetime, and a terminal host whose
+// decoder already held that <escape> for a while can take the time off.
+func (e *Engine) MapPendingEscape() bool {
+	if len(e.mapPending) != 1 {
+		return false
+	}
+	r, _ := mapKeyRune(e.mapPending[0])
+	return r == 0x1b
+}
+
+// SetTermKeys gives the engine the key sequences of the host's terminal
+// (cursor keys, function keys) and the key each one stands for. A terminal
+// host decodes a sequence whose bytes arrive together itself; this table
+// covers one whose bytes are split, as on a slow link: nvi installs the
+// terminal's key strings as maps (cl/cl_term.c), so an <escape> that may
+// begin one waits escapetime tenths of a second for the rest, or for good
+// with notimeout or escapetime=0 (common/key.c v_event_get). The keys are
+// matched where maps are (command mode and text input, not while a key is
+// quoted or read unmapped). Every sequence must begin with <escape>. A GUI
+// host, whose keys come as events, sets none, so its <escape> is taken at
+// once. D373.
+func (e *Engine) SetTermKeys(keys map[string]KeyEvent) { e.termKeys = keys }
 
 // MapTimeout is how long the host waits for another key while MapPending
 // before it sends a TimeoutEvent, as nvi's v_event_get sets it (common/

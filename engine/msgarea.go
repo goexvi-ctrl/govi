@@ -501,6 +501,12 @@ func (e *Engine) msgFits(msg string) bool {
 // commands), else swEx.
 func (e *Engine) exResolve(start *screen, wtype swType) {
 	s := e.scr
+	e.exResolved = ""
+	defer func() {
+		if e.scr.marea == nil {
+			e.exResolved = e.scr.msg
+		}
+	}()
 	out := start.pendingOutput
 	if s != start {
 		out = append(append([]string(nil), out...), s.pendingOutput...)
@@ -617,6 +623,15 @@ func (e *Engine) viResolve() {
 		e.statusMsg = ""
 		s.msg = e.truncStatus(s.msg)
 		return
+	}
+	// What a colon command left on the status row is final: a line of ex
+	// output as wide as the screen stays there (nvi vs_output wraps at
+	// sp->cols, only vi messages at cols-1), D394.
+	if resolved := e.exResolved; resolved != "" {
+		e.exResolved = ""
+		if s.msg == resolved {
+			return
+		}
 	}
 	// A vi command's message is written without a final period (vs_msg);
 	// the one a colon command left already has the period vs_ex_resolve

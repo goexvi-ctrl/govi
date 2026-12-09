@@ -268,7 +268,7 @@ auditing reads of each name outside `engine/options.go`.
 | `directory` | yes | ⚙️ | ⚙️ | temp-file dir not wired; default follows `$TMPDIR` like nvi |
 | `edcompatible` | yes | ⚙️ | ⚙️ | |
 | `errorbells` | yes | ⚙️ | ⚙️ | govi always signals errors |
-| `escapetime` | yes | ⚙️ | ⚙️ | key-timing not wired |
+| `escapetime` | yes | ✅ | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there |
 | `exrc` | yes | ✅ | ✅ | |
 | `extended` | yes | ⚙️ | ⚙️ | extended-regex toggle not wired |
 | `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal, but govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty |

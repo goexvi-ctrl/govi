@@ -203,7 +203,7 @@ func colonControlKey(ev KeyEvent, s *screen) bool {
 			// ^J <newline> executes the line like <Enter> (nvi K_NL): leave
 			// it for the caller's newline case, not the literal default.
 			return false
-		case 'v':
+		case 'v', 'q': // literal next: ^V or ^Q (D366)
 			s.cmdLiteralNext = true
 			return true
 		case 'u':
@@ -230,7 +230,7 @@ func colonControlKey(ev KeyEvent, s *screen) bool {
 	case 0x15: // ^U VKILL
 		s.colonKill()
 		return true
-	case 0x16: // ^V VLNEXT
+	case 0x16, 0x11: // ^V ^Q VLNEXT (D366)
 		s.cmdLiteralNext = true
 		return true
 	case 0x17: // ^W VWERASE

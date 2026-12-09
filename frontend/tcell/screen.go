@@ -121,7 +121,10 @@ func (f *Frontend) ensureScreen() error {
 }
 
 // Attach binds the engine the frontend drives.
-func (f *Frontend) Attach(e *engine.Engine) { f.eng = e }
+func (f *Frontend) Attach(e *engine.Engine) {
+	f.eng = e
+	e.SetTermKeys(termKeys())
+}
 
 // Close restores the terminal. It is a no-op if the screen was never
 // initialized (a pure ex-mode session) or is already closed.
@@ -226,11 +229,12 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 		recoverFlush := false
 		switch {
 		case f.eng.MatchPending():
-			// showmatch flash: matchtime is in tenths of a second.
-			timer = time.After(time.Duration(f.eng.MatchTime()) * 100 * time.Millisecond)
+			if d := matchWait(f.eng); d > 0 {
+				timer = time.After(d)
+			}
 		case f.eng.MapPending():
 			// keytime / escapetime; with notimeout, wait for the next key.
-			if d := f.eng.MapTimeout(); d > 0 {
+			if d := mapWait(f.eng); d > 0 {
 				timer = time.After(d)
 			}
 		case f.eng.NeedsRecoverySync():

@@ -220,6 +220,38 @@ func TestPtyDelIsNotCtrlH(t *testing.T) {
 	}
 }
 
+// TestPtySplitCursorKey covers D373: an <Esc> and the rest of a cursor key
+// sequence that arrive apart, after tcell's decoder has given up on them, are
+// still the cursor key while they come within escapetime (nvi times its
+// terminal key maps with it), and with escapetime=0 however late they come.
+// A key that continues no sequence lets the <Esc> go.
+func TestPtySplitCursorKey(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	for _, c := range []struct {
+		set  string
+		wait time.Duration
+	}{
+		{"escapetime=5", 150 * time.Millisecond},
+		{"escapetime=0", 400 * time.Millisecond},
+	} {
+		path := exFixture(t)
+		s := startPtySession(t, "govi", path)
+		s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+		s.send(":set " + c.set + "\r")
+		s.send("jA\x1b")
+		time.Sleep(c.wait)
+		s.send("[AX\x1b:wq\r")
+		s.waitExit()
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "alphXa\nbeta\n"; string(got) != want {
+			t.Errorf("%s, <Esc> %v [A: file = %q, want %q", c.set, c.wait, got, want)
+		}
+	}
+}
+
 // numberedFixture writes n lines "line 1".."line n" for the pty sessions.
 func numberedFixture(t *testing.T, n int) string {
 	t.Helper()
