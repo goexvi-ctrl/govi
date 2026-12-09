@@ -603,8 +603,8 @@ numbered list when the list is next renumbered.
 - level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
 - [FIXED] level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
 - [FIXED] level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
-- level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
-- level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
+- [FIXED] level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
+- [FIXED] level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
 - level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug) -- decided (user 2026-12-09): keep govi
 - level 4: [D461](#D461) -- U+0085 and U+00A0 split file-name arguments (strings.Fields); nvi splits on blanks only
 - level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
@@ -7495,7 +7495,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D458"></a>
 
-### D458 -- An interrupted shell command in ex mode or a startup command shows only "Interrupted"
+### D458 -- An interrupted shell command in ex mode or a startup command shows only "Interrupted" [FIXED]
 - Kind: cosmetic
 - Operation(s): ^C during a filter or a backtick expansion in ex mode, or from `-c`
 - Fixture: `f.txt`
@@ -7503,11 +7503,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: proc_wait's messages (only vi mode drops them, vi/vs_msg.c): "sleep 9; echo done: received signal: Interrupt", "!", "Interrupted"; for the expansion "I/O error: zsh", "zsh: received signal: Interrupt", "Shell expansion failed", "Interrupted"; for `-c` "-c option, 1: sleep 9; echo done: received signal: Interrupt", then "!".
 - govi: "Interrupted" only (`-c option, 1: Interrupted`).
 - Reproduced: fixd445 agent (goterm), 2026-12-09
+- Fixed (2026-12-09, user: lean on Grok): in ex mode and from `-c` an interrupted filter, `:w !`, `:r !` or expansion reports nvi's proc_wait messages ("cmd: received signal: Interrupt", and for an expansion the shell's I/O error and "Shell expansion failed") before "Interrupted"; vi mode still drops them. `:r !true` then `q` no longer reports the file modified (checked at the merge; fixed by D456). Tests: engine/intrmsg_test.go TestInterruptExFilterMessages, TestInterruptExWriteFilterMessages, TestInterruptExReadFilterMessages, TestInterruptExExpansionMessages, TestInterruptViNoMessages, TestStartupCmdInterrupted; cmd/govi/ptyhold_test.go TestPtyExFilterInterruptMessages, TestPtyStartupCmdInterrupted.
 - Found by: fixd445 agent
 
 <a id="D459"></a>
 
-### D459 -- A filter that reads /dev/tty does not get the keys typed
+### D459 -- A filter that reads /dev/tty does not get the keys typed [FIXED]
 - Kind: behavioral
 - Operation(s): a filter that reads the terminal
 - Fixture: any file
@@ -7516,6 +7517,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: govi's own input reader takes the keys, and the filter waits until ^C.
 - Reproduced: fixd445 agent (goterm), 2026-12-09; same at HEAD before the fix
 - Notes: matters for `:w !sudo tee %`.
+- Fixed (2026-12-09, user: lean on Grok): while a filter, `:w !cmd`, `:r !cmd` or a shell expansion runs, the terminal frontend hands over the terminal (engine TermHolder; frontend/tcell termhold_*.go): cooked mode is restored and govi stops reading keys, so a command reading /dev/tty gets the keys typed. The terminal's ^C interrupts the engine at once; other signals wait for the main loop. Left: `:!` through bangcapture, and stdin for ex-mode expansions. Tests: cmd/govi/ptyhold_test.go TestPtyFilterReadsTerminal, TestPtyWriteFilterReadsTerminal, TestPtyFilterInterruptOnTerminal; engine/intrmsg_test.go TestHoldTerminal, TestHoldTerminalReleasedOnStartFailure, TestTerminalInterruptRace, TestInterruptSignalSendsNoSecond; frontend/tcell/termhold_unix_test.go TestViHoldTermios, TestTermHoldNoTerminal, TestTakeHeldSignals.
 - Found by: fixd445 agent
 
 <a id="D460"></a>
