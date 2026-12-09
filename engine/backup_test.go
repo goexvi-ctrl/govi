@@ -206,3 +206,87 @@ func mustDo(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// D454: nvi's file_write backs up every write (common/exf.c file_backup),
+// not only a whole-file :w: an appended write and a write of part of the
+// file make the backup too, of whatever file they write ('%' in the option
+// is still the current file's name). A new file has nothing to back up.
+func TestBackupAppendAndRangeD454(t *testing.T) {
+	cases := []struct {
+		cmd, bak       string // bak "" for no backup
+		file, fileText string
+	}{
+		{"w >> %", "hello\nworld\n", "f.txt", "hello\nworld\nello\nworld\n"},
+		{"w! >> %", "hello\nworld\n", "f.txt", "hello\nworld\nello\nworld\n"},
+		{"1w!", "hello\nworld\n", "f.txt", "ello\n"},
+		{"w >> o.txt", "other\n", "o.txt", "other\nello\nworld\n"},
+		{"1w! o.txt", "other\n", "o.txt", "ello\n"},
+		{"w >> n.txt", "", "n.txt", "ello\nworld\n"},
+		{"1w n.txt", "", "n.txt", "ello\n"},
+	}
+	for _, c := range cases {
+		// No % in the test name: it would be in the temporary directory's
+		// name, where :cd expands it.
+		t.Run(strings.ReplaceAll(c.cmd, "%", "cur"), func(t *testing.T) {
+			e, _, p := newTestEngine(t, "hello\nworld\n")
+			dir := filepath.Dir(p)
+			os.WriteFile(filepath.Join(dir, "o.txt"), []byte("other\n"), 0o644)
+			for _, cmd := range []string{"cd " + dir, "set backup=%.bak"} {
+				if err := e.exExecute(cmd); err != nil {
+					t.Fatal(err)
+				}
+			}
+			drive(e, "x")
+			if err := e.exExecute(c.cmd); err != nil {
+				t.Fatalf(":%s: %v", c.cmd, err)
+			}
+			got := readOr(t, p+".bak")
+			if c.bak == "" && !strings.HasPrefix(got, "<") || c.bak != "" && got != c.bak {
+				t.Fatalf(":%s: backup %q, want %q", c.cmd, got, c.bak)
+			}
+			if got := readOr(t, filepath.Join(dir, c.file)); got != c.fileText {
+				t.Fatalf(":%s: %s = %q, want %q", c.cmd, c.file, got, c.fileText)
+			}
+		})
+	}
+}
+
+// D454: a failed backup stops an appended or partial write, as it stops
+// :w (D433); forced, the write reports it and goes on.
+func TestBackupAppendFailsD454(t *testing.T) {
+	for _, c := range []struct{ cmd, fileText string }{
+		{"w >> %", ""},
+		{"w! >> %", "hello\nworld\nello\nworld\n"},
+		{"1w!", "ello\n"},
+	} {
+		// No % in the test name: it would be in the temporary directory's
+		// name, where :cd expands it.
+		t.Run(strings.ReplaceAll(c.cmd, "%", "cur"), func(t *testing.T) {
+			e, _, p := newTestEngine(t, "hello\nworld\n")
+			if err := e.exExecute("set backup=%.bak"); err != nil {
+				t.Fatal(err)
+			}
+			missing := filepath.Join(filepath.Dir(p), "missing")
+			if err := os.Symlink(missing, p+".bak"); err != nil {
+				t.Fatal(err)
+			}
+			drive(e, "x")
+			e.Resize(10, 200)
+			typeColon(e, c.cmd)
+			const want = "Error: %.bak: File exists"
+			if got := shownMsgs(e) + strings.Join(e.scr.pendingOutput, "\n"); !strings.Contains(got, want) {
+				t.Fatalf(":%s: message %q, want %q", c.cmd, got, want)
+			}
+			if _, err := os.Lstat(missing); err == nil {
+				t.Fatalf(":%s created the link's target", c.cmd)
+			}
+			text := c.fileText
+			if text == "" {
+				text = "hello\nworld\n"
+			}
+			if got := readOr(t, p); got != text {
+				t.Fatalf(":%s: file %q, want %q", c.cmd, got, text)
+			}
+		})
+	}
+}

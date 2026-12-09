@@ -686,6 +686,15 @@ func (e *Engine) exWrite(c *exCmd) error {
 		}
 		_, statErr := os.Stat(e.resolvePath(target))
 		wasNew := os.IsNotExist(statErr)
+		// nvi's file_write backs up every write it makes, appended or
+		// partial, to any name (common/exf.c file_backup), as save does
+		// for the whole file: a failed backup stops an unforced write.
+		if err := e.makeBackup(e.resolvePath(target), target); err != nil {
+			if !c.force {
+				return err
+			}
+			e.msgErrQueued(err.Error())
+		}
 		n, b, err := e.writeRange(e.resolvePath(target), l1, l2, appendMode)
 		if noname {
 			e.scr.disk = stampPath(e.resolvePath(target))

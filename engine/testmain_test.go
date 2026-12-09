@@ -35,6 +35,9 @@ func TestMain(m *testing.M) {
 			break
 		}
 	}
+	// The default follows the variable when an engine is made
+	// (defaultOptions), so it must name the same directory.
+	os.Setenv("GOTERM_ORACLE_PRESERVE", dir)
 	code := m.Run()
 	if left, _ := filepath.Glob(filepath.Join(dir, "recover.*")); len(left) > 0 {
 		fmt.Fprintf(os.Stderr, "engine tests left %d recovery files in %s:\n", len(left), dir)

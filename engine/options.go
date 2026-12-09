@@ -268,7 +268,14 @@ func defaultOptions() options {
 	} else {
 		o.s["cdpath"] = ":"
 	}
-	for _, name := range []string{"directory", "shell", "term", "cdpath"} {
+	// recdir follows GOTERM_ORACLE_PRESERVE as it is when the editor
+	// starts, as nvi's opts_init reads it, not as it was when the program
+	// was loaded: a test binary sets it in its TestMain, after the option
+	// table was built.
+	if d := os.Getenv("GOTERM_ORACLE_PRESERVE"); d != "" {
+		o.s["recdir"] = d
+	}
+	for _, name := range []string{"directory", "shell", "term", "cdpath", "recdir"} {
 		o.ds[name] = o.s[name]
 	}
 	return o

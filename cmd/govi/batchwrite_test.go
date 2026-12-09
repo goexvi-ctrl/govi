@@ -81,9 +81,18 @@ func TestRun_exBatchWriteFail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("helper: %v\n%s", err, out)
 	}
-	want := fmt.Sprintf("code=1 stdout=%q", "Error: script, 2: "+file+": File too large\n")
-	if !strings.Contains(string(out), want) {
-		t.Errorf("helper output:\n%s\nwant %s", out, want)
+	// The first change's recovery file is over the limit too: it is
+	// reported, and recovery is turned off (nvi rcv_init, D435). The
+	// temporary file the report names is random.
+	got := string(out)
+	for _, want := range []string{
+		`code=1 stdout="Error: script, 1: Preservation failed: `,
+		`: File too large\nscript, 1: Modifications not recoverable if the session fails\n`,
+		fmt.Sprintf("%q", "Error: script, 2: "+file+": File too large\n")[1:],
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("helper output:\n%s\nwant %s", out, want)
+		}
 	}
 	if got, _ := os.ReadFile(file); string(got) != big {
 		t.Errorf("file is %d bytes after the failed write, want the original %d", len(got), len(big))

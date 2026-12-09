@@ -52,6 +52,12 @@ type exf struct {
 	recoverDirty bool      // changes exist that the recovery file lacks
 	lockF        *os.File  // dedicated fd holding the advisory edit lock (nvi ep->fd)
 
+	// recoverOff is set when a recovery file could not be written: recovery
+	// is turned off for this file for good, as nvi clears F_RCV_ON
+	// (common/recover.c rcv_init, rcv_sync). Only a new edit of the file
+	// (a new exf) turns it on again; :w does not.
+	recoverOff bool
+
 	// scrq lists the screens attached to this file (nvi ep->scrq), so a line
 	// insert or delete made through one screen can fix up the others' cursor
 	// and top line (nvi scr_update -> vs_change).

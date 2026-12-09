@@ -338,6 +338,9 @@ func (e *Engine) runColon(line string) {
 	startFile := start.exf
 	start.pendingOutput = nil
 	e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs, e.exWrote = nil, "", false, nil, false
+	// A recovery file that could not be written is reported with the
+	// command's messages (recoveryFailed).
+	e.msgQueue, e.recoverMsgs = e.recoverMsgs, nil
 	e.statusNewFile = ""
 	start.stale = nil
 	// With output still on the screen (after ':' at the continue prompt, or

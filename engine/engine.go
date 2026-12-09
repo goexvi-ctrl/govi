@@ -82,6 +82,10 @@ type Engine struct {
 	msgQueue  []queuedMsg
 	statusMsg string
 	exWaitYes bool
+	// recoverMsgs holds the report of a recovery file that could not be
+	// written (recoveryFailed) until it can be shown: with the next ex
+	// command's messages, or once a vi command ends in command mode.
+	recoverMsgs []queuedMsg
 	// statusNewFile is the statusMsg of a file entry that said "new file"
 	// (see exf.newFile). nvi builds the status line only when it shows it,
 	// after the rest of the '|' line, so a :f there says "new file" and
@@ -1043,7 +1047,11 @@ func (e *Engine) Input(ev Event) {
 		e.dismissArea(e.scr)
 	}
 	e.reportReadErr()
-	if e.scr.msg != before.msg || e.statusMsg != "" {
+	// A recovery file that could not be written is reported ahead of the
+	// command's own message, when the command leaves the screen in command
+	// mode with nothing waiting for a key (noteRecovery, SyncRecovery).
+	e.showRecoveryMsgs()
+	if e.scr.msg != before.msg || e.statusMsg != "" || len(e.msgQueue) > 0 {
 		e.viResolve()
 	}
 	e.refreshOtherStatus()

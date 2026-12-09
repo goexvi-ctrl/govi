@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"govi/engine/buffer"
@@ -60,11 +62,13 @@ func (e *Engine) recdir() string {
 // file, and writing or leaving one file does not touch another's.
 func (e *Engine) noteRecovery() {
 	x := e.scr.exf
-	if x == nil || x.name == "" {
+	if x == nil || x.name == "" || x.recoverOff {
 		return
 	}
 	x.recoverDirty = true
-	e.syncRecovery(x, x.recoverPath == "")
+	if err := e.syncRecovery(x, x.recoverPath == ""); err != nil {
+		e.recoveryFailed(err)
+	}
 }
 
 // NeedsRecoverySync reports that some file has changes not yet in its recovery
@@ -72,7 +76,7 @@ func (e *Engine) noteRecovery() {
 func (e *Engine) NeedsRecoverySync() bool {
 	need := false
 	e.eachExf(func(x *exf) {
-		if x.recoverDirty && x.modified {
+		if x.recoverDirty && x.modified && !x.recoverOff {
 			need = true
 		}
 	})
@@ -80,65 +84,244 @@ func (e *Engine) NeedsRecoverySync() bool {
 }
 
 // SyncRecovery forces the recovery file of every modified file up to date.
-// Hosts may call it on a timer; a fatal signal calls it too.
+// Hosts may call it on a timer; a fatal signal calls it too. A file whose
+// recovery file cannot be written is reported, and recovery is turned off
+// for it (syncRecovery). As a host calls it between keys, it shows the
+// report itself.
 func (e *Engine) SyncRecovery() {
-	e.eachExf(func(x *exf) { e.syncRecovery(x, true) })
+	var errs []error
+	e.eachExf(func(x *exf) {
+		if err := e.syncRecovery(x, true); err != nil {
+			errs = append(errs, err)
+		}
+	})
+	if len(errs) == 0 {
+		return
+	}
+	for _, err := range errs {
+		e.recoveryFailed(err)
+	}
+	if e.showRecoveryMsgs() {
+		// The report replaces whatever the status row showed.
+		s := e.scr
+		s.msg, s.msgKind = "", MsgNone
+		e.statusMsg = ""
+		e.viResolve()
+		e.fe.Render(e.curView(), ChangeSet{Full: true})
+	}
 }
 
-func (e *Engine) syncRecovery(x *exf, force bool) {
-	if !x.modified || x.name == "" || !x.recoverDirty {
-		return
+// notRecoverableMsg follows the report of a recovery file that could not
+// be made (nvi common/recover.c rcv_init, rcv_tmp).
+const notRecoverableMsg = "Modifications not recoverable if the session fails"
+
+// syncRecovery brings x's recovery file up to date when it is behind (at
+// once with force, else at most every recoverInterval).
+//
+// When the file cannot be written, recovery is turned off for x for good,
+// as nvi clears F_RCV_ON (common/recover.c), and the messages for it are
+// returned. The first write is nvi's rcv_init, made when the file is first
+// modified: "Error: <recdir>: <reason>" when no file can be made in the
+// recovery directory, "Error: Preservation failed: <name>: <reason>" when
+// it cannot be written, each followed by notRecoverableMsg. A later write is
+// rcv_sync: "Error: File backup failed: <recovery file>: <reason>". The
+// recovery file last written, if any, is kept: it holds the text as it was
+// then, and goes when the file is written or left, as it would have.
+//
+// A recovery file is never left empty or part written: the text is written
+// to a temporary file in the same directory and fsynced before it is
+// renamed over the recovery file (as nvi fsyncs its backing file), and a
+// file that cannot be written is removed.
+func (e *Engine) syncRecovery(x *exf, force bool) error {
+	if x.recoverOff || !x.modified || x.name == "" || !x.recoverDirty {
+		return nil
 	}
 	if !force && time.Since(x.recoverSync) < recoverInterval {
-		return
+		return nil
 	}
-	if x.recoverPath == "" {
-		f, err := os.CreateTemp(e.recdir(), recoveryFilePrefix(x.name))
-		if err != nil {
-			return
-		}
-		x.recoverPath = f.Name()
-		f.Close()
-	} else if !strings.HasPrefix(filepath.Base(x.recoverPath), recoveryFilePrefix(x.name)) {
-		x.renameRecovery()
-	}
-	x.writeRecovery(x.recoverPath)
 	x.recoverSync = time.Now()
 	x.recoverDirty = false
-}
-
-// renameRecovery gives this session's recovery file a name that matches the
-// buffer's name, which has changed since the file was made (:f name, or a
-// temporary buffer written to a named file). It is called just before the
-// file is written with the new name in its File header, so the file's name
-// and header always agree, and a scan that reads only the files named for a
-// file (scanRecovery) finds every file a scan of them all would. The file
-// stays in its directory. If it cannot be renamed it is replaced by a new one.
-func (x *exf) renameRecovery() {
+	prefix := recoveryFilePrefix(x.name)
+	if x.recoverPath == "" {
+		dir := e.recdir()
+		path, err := x.newRecovery(dir, prefix)
+		if err != nil {
+			x.recoverOff = true
+			var pf *preserveFailed
+			if errors.As(err, &pf) {
+				return fmt.Errorf("Error: Preservation failed: %s: %s\n%s", pf.path, sysErrString(pf.err), notRecoverableMsg)
+			}
+			return fmt.Errorf("Error: %s: %s\n%s", e.recdirShown(dir), sysErrString(err), notRecoverableMsg)
+		}
+		x.recoverPath = path
+		return nil
+	}
 	dir := filepath.Dir(x.recoverPath)
-	f, err := os.CreateTemp(dir, recoveryFilePrefix(x.name))
+	var err error
+	if strings.HasPrefix(filepath.Base(x.recoverPath), prefix) {
+		err = x.writeRecovery(x.recoverPath)
+	} else {
+		// The buffer's name changed since the file was made (:f name, or
+		// a temporary buffer written to a named file): the text goes to a
+		// new file named for it, so a scan that reads only the files
+		// named for a file (scanRecovery) finds every file a scan of
+		// them all would, and the old one goes once the new one is in
+		// place.
+		var path string
+		if path, err = x.newRecovery(dir, prefix); err == nil {
+			os.Remove(x.recoverPath)
+			x.recoverPath = path
+		}
+	}
 	if err != nil {
-		return // keep the old name; the next sync tries again
+		x.recoverOff = true
+		return fmt.Errorf("Error: File backup failed: %s: %s", x.recoverPath, sysErrString(err))
 	}
-	newPath := f.Name()
-	f.Close()
-	if err := os.Rename(x.recoverPath, newPath); err != nil {
-		os.Remove(x.recoverPath)
-	}
-	x.recoverPath = newPath
+	return nil
 }
 
-// writeRecovery writes x's text, with its header, to the recovery file path.
+// recoveryFailed reports the messages of a recovery file that could not be
+// written (syncRecovery). In ex they are written out at once. In vi they
+// are kept in recoverMsgs until they can be shown (showRecoveryMsgs): ahead
+// of the command's own message, or of an ex command's (runColon), as nvi's
+// message queue shows them.
+func (e *Engine) recoveryFailed(err error) {
+	for _, m := range strings.Split(err.Error(), "\n") {
+		// A change made by a script's command carries its place
+		// ("script, N: "), as nvi's msgq gives it.
+		m = e.placeMsg(m)
+		switch {
+		case e.startup:
+			e.startupError(m)
+		case e.scr.mode == ModeExText:
+			e.exEchoMsg(m, MsgError)
+		case e.inColon:
+			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		default:
+			e.recoverMsgs = append(e.recoverMsgs, queuedMsg{m, MsgError})
+		}
+	}
+}
+
+// showRecoveryMsgs puts the kept report of a recovery file that could not
+// be written (recoveryFailed) at the head of the message queue, when the
+// screen is in command mode with nothing waiting for a key, and reports
+// whether it did.
+func (e *Engine) showRecoveryMsgs() bool {
+	s := e.scr
+	if len(e.recoverMsgs) == 0 || s.mode != ModeCommand || s.marea != nil {
+		return false
+	}
+	e.msgQueue = append(e.recoverMsgs, e.msgQueue...)
+	e.recoverMsgs = nil
+	return true
+}
+
+// recdirShown is the recovery directory dir as nvi names it in a message:
+// the recdir option's value, as given.
+func (e *Engine) recdirShown(dir string) string {
+	if v := e.scr.opts.Str("recdir"); v != "" {
+		return v
+	}
+	return dir
+}
+
+// preserveFailed is a recovery file that was made but could not be
+// written: path names it, err is why.
+type preserveFailed struct {
+	path string
+	err  error
+}
+
+func (p *preserveFailed) Error() string { return p.path + ": " + p.err.Error() }
+func (p *preserveFailed) Unwrap() error { return p.err }
+
+// newRecovery writes x's text to a new recovery file in dir whose name
+// begins with prefix, and returns its name. The text is written and synced
+// first; the name is made only then, and the text renamed onto it at once.
+// An error making a file in dir is returned as it is; one writing it is a
+// *preserveFailed. Nothing is left behind on failure.
+func (x *exf) newRecovery(dir, prefix string) (string, error) {
+	tmp, err := x.writeRecoveryTemp(dir)
+	if err != nil {
+		if tmp == "" {
+			return "", err
+		}
+		return "", &preserveFailed{tmp, err}
+	}
+	f, err := os.CreateTemp(dir, prefix)
+	if err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	path := f.Name()
+	f.Close()
+	if err := installRecovery(tmp, path); err != nil {
+		os.Remove(path)
+		return "", &preserveFailed{path, err}
+	}
+	return path, nil
+}
+
+// writeRecovery writes x's text, with its header, to the recovery file path,
+// replacing it only once the new text is safely on disk.
 func (x *exf) writeRecovery(path string) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".rec-*")
+	tmp, err := x.writeRecoveryTemp(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
+	return installRecovery(tmp, path)
+}
+
+// installRecovery renames the written temporary file tmp onto path and
+// syncs the directory, so the new name survives a crash. tmp is removed if
+// it cannot be renamed.
+func installRecovery(tmp, path string) error {
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	fsyncDir(filepath.Dir(path))
+	return nil
+}
+
+// writeRecoveryTemp writes x's text, with its header, to a new temporary
+// file in dir and fsyncs it, returning its name. On failure the file is
+// removed; the name is "" when it could not be made at all.
+func (x *exf) writeRecoveryTemp(dir string) (string, error) {
+	tmp, err := os.CreateTemp(dir, ".rec-*")
+	if err != nil {
+		return "", err
+	}
 	tmpName := tmp.Name()
-	tmp.Chmod(0o600)
+	err = x.writeRecoveryTo(tmp)
+	if err == nil {
+		err = fsyncRegular(tmp)
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil && testRecoveryFault != nil {
+		err = testRecoveryFault(tmpName)
+	}
+	if err != nil {
+		os.Remove(tmpName)
+		return tmpName, err
+	}
+	return tmpName, nil
+}
+
+// testRecoveryFault, when set by a test, is called with each temporary
+// recovery file once it is written; an error it returns fails the write
+// (a full disk, which a test cannot easily make).
+var testRecoveryFault func(tmp string) error
+
+// writeRecoveryTo writes x's text, with its header, to f.
+func (x *exf) writeRecoveryTo(f *os.File) error {
+	f.Chmod(0o600)
 	// A large buffer keeps the per-line writes from turning into many small
 	// write(2)s when snapshotting a big buffer.
-	w := bufio.NewWriterSize(tmp, 64<<10)
+	w := bufio.NewWriterSize(f, 64<<10)
 	// The File header is the name as edited, not an absolute path: nvi's
 	// X-vi-recover-file header holds sp->frp->name (common/recover.c
 	// rcv_mailfile), and rcv_read matches it with strcmp (findRecovery).
@@ -153,17 +336,41 @@ func (x *exf) writeRecovery(path string) error {
 		w.Write(lineBuf)
 		w.WriteByte('\n')
 	}
-	err = w.Flush()
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmpName, path)
-	}
+	return w.Flush()
+}
+
+// fsyncDir syncs the directory dir, so a file just renamed in it keeps its
+// new name after a crash. A failure is ignored: not every file system can
+// sync a directory, and the rename itself is done.
+func fsyncDir(dir string) {
+	d, err := os.Open(dir)
 	if err != nil {
-		os.Remove(tmpName)
+		return
 	}
-	return err
+	defer d.Close()
+	if rc, err := d.SyscallConn(); err == nil {
+		rc.Control(func(fd uintptr) {
+			for syscall.Fsync(int(fd)) == syscall.EINTR {
+			}
+		})
+	}
+}
+
+// sysErrString is the strerror text of the system error in err, for a
+// message that names its own file.
+func sysErrString(err error) string {
+	var pe *fs.PathError
+	var le *os.LinkError
+	var se *os.SyscallError
+	switch {
+	case errors.As(err, &pe):
+		err = pe.Err
+	case errors.As(err, &le):
+		err = le.Err
+	case errors.As(err, &se):
+		err = se.Err
+	}
+	return sysErrText(err)
 }
 
 // removeRecovery deletes x's recovery file (after a clean save, or when the
@@ -523,7 +730,9 @@ func (e *Engine) Recover(name string) error {
 		x.recoverSync = time.Now()
 	} else {
 		x.recoverDirty = true
-		e.syncRecovery(x, true)
+		if err := e.syncRecovery(x, true); err != nil {
+			e.recoveryFailed(err)
+		}
 	}
 	e.scr.msg = fmt.Sprintf("Recovered %q (%d lines); write to save", filepath.Base(rec.orig), len(rec.lines))
 	e.scr.msgKind = MsgInfo
@@ -576,12 +785,21 @@ func (e *Engine) exPreserve(c *exCmd) error {
 	if e.scr.name == "" {
 		return fmt.Errorf("No current filename to preserve")
 	}
-	e.syncRecovery(e.scr.exf, true)
+	// A file whose recovery file could not be written cannot be preserved
+	// either (nvi ex_preserve tests F_RCV_ON), and a failure to bring the
+	// recovery file up to date now fails the command (rcv_init, rcv_sync).
+	if e.scr.exf.recoverOff {
+		return errors.New("Preservation of this file not possible")
+	}
+	if err := e.syncRecovery(e.scr.exf, true); err != nil {
+		return err
+	}
 	dir := e.recdir()
 	f, err := os.CreateTemp(dir, recoveryFilePrefix(e.scr.name))
 	if err != nil {
-		// nvi rcv_mktemp: M_SYSERR on the directory name.
-		return fileSysErr(dir, err)
+		// nvi rcv_mktemp: M_SYSERR on the directory name, as the option
+		// gives it.
+		return fileSysErr(e.recdirShown(dir), err)
 	}
 	snap := f.Name()
 	f.Close()
