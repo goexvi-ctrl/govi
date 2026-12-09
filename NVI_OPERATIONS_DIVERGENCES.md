@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 341 (D001-D341). D258-D341 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 344 (D001-D344). D258-D344 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -454,9 +454,9 @@ numbered list when the list is next renumbered.
 - level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses -- decided: keep govi
 - level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file) -- decided: keep govi, research writing in place
 - level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits -- decided: keep govi
-- level 5: [D311](#D311) -- `!!<CR>` then `.`: message text -- decided: follow nvi
+- level 5: [D311](#D311) -- `!!<CR>` then `.`: message text -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified) -- decided: follow nvi -- [FIXED] 2026-12-08 (with D319)
-- level 5: [D313](#D313) -- `:pre` on an unchanged buffer -- decided: follow nvi
+- level 5: [D313](#D313) -- `:pre` on an unchanged buffer -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi) -- decided: keep govi
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing -- decided: follow nvi (parts 1, 2); part 3 to look at -- [FIXED] parts 1, 2 (2026-12-08)
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases -- [FIXED] 2026-12-08
@@ -466,7 +466,7 @@ numbered list when the list is next renumbered.
 - level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
-- level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows -- decided: follow nvi
+- level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes)
 - level 5: [D325](#D325) -- `^D` in a script: nvi prints a blank line first
 - level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn
@@ -485,6 +485,9 @@ numbered list when the list is next renumbered.
 - level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name
 - level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug)
 - level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times
+- level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi
+- level 5: [D343](#D343) -- no bell for other keys at the startup prompt
+- level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -518,7 +521,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D341, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D344, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -3768,6 +3771,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Added from the re-check of earlier documents (section 12): `:visual` and `j:vi` behave like `:vi`: nvi "<file>: unmodified: line N", govi silent (pnew, 3/3).
 - Fixed (2026-12-08): `:r` gives "name: N lines, M characters"; write messages use the expanded name (`:w ~/tt.txt`), with nvi's ".../dir/file" trimming, and "new file:" for `:w>>` to a missing file; in vi mode `:vi` / `:visual` edit the current file again as `:e` does (the status text is govi's, [D193](#D193) KEEP). Left: `-S -c wq` prints its message on row 0 of the terminal after exit; nvi prints it at the bottom. Tests: engine/l5feedback_test.go TestReadFileMessage, TestWriteMessages, TestVisualReedits.
 - Period (2026-12-08): write and read messages now end in "." in vi, as in nvi ([D192](#D192)). The `-S -c wq` message position is part of [D323](#D323).
+- Fixed (2026-12-08): the `-S -c wq` message is printed at the bottom, as nvi does ([D323](#D323)).
 - Found by: exfile "misc" and "read"; modesearch "minor cosmetic"
 
 <a id="section-12"></a>
@@ -5259,7 +5263,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D311"></a>
 
-### D311 -- `!!<CR>` then `.`
+### D311 -- `!!<CR>` then `.` [FIXED]
 - Kind: cosmetic
 - Operation(s): `.` after an empty `!!`
 - Fixture: any
@@ -5269,6 +5273,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): an empty `!` prompt (`<CR>`, `<Esc>`, or backspacing over the `!`) sets dot with no undo step, as nvi's v_filter does ("user changed their mind"); `.` then runs the last bang command over the lines, or says `No previous command to replace "!"` (ex_argv.c argv_fexp). Tests: engine/emptyfilter_test.go TestEmptyFilterSetsDot, TestEmptyFilterDotRunsLastBang, TestEmptyFilterKeepsUndoDirection.
 - Found by: Level 5 wording fix agent
 
 <a id="D312"></a>
@@ -5288,7 +5293,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D313"></a>
 
-### D313 -- `:preserve` on an unchanged buffer
+### D313 -- `:preserve` on an unchanged buffer [FIXED]
 - Kind: cosmetic
 - Operation(s): `:pre` with no changes
 - Fixture: any
@@ -5298,6 +5303,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): every `:preserve` writes its own snapshot, modified or not (also read-only, new and unnamed buffers), and says "File preserved" (nvi rcv_sync RCV_SNAPSHOT); the snapshots outlive a normal exit. After `:pre` and more edits, the snapshot keeps the text at `:pre` time, as in nvi. Tests: engine/recovery_test.go TestPreserveUnchanged, TestPreserveSnapshots.
 - Found by: Level 5 wording fix agent
 
 <a id="D314"></a>
@@ -5427,7 +5433,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D323"></a>
 
-### D323 -- Startup messages are printed at the top of the terminal
+### D323 -- Startup messages are printed at the top of the terminal [FIXED]
 - Kind: cosmetic
 - Operation(s): errors from `-c`, EXINIT, .nexrc/.exrc and `-w` at startup, with "Press Enter to continue"
 - Fixture: any file
@@ -5437,6 +5443,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D192 fix agent (oracle probes, 12 cases), 2026-12-08
 - Notes: broader than the `-S -c wq` message position left in [D211](#D211).
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): startup output (`-c`, EXINIT, .nexrc/.exrc and `-w` errors, and the `-c wq` message) starts on the terminal's last row and scrolls up from there, as nvi's ex screen does (cl/cl_screen.c moves to the last line; vs_msg writes there), only when stdin and stdout are terminals; errors stay inverse ([D304](#D304)). Checked: `-c zzz`, a wrapped EXINIT error, a 3-row .exrc error, `-w abc`, `-c 'zzz|yyy'`, an 8-row overflow and `-S -c wq` match nvi's screen and cursor. Left: with `EXINIT='set lines=6|...'` nvi starts on row 5, govi on the terminal's last row ([D142](#D142)'s leftover). Found, not changed: [D342](#D342), [D343](#D343), [D344](#D344). Tests: frontend/tcell/startup_test.go TestWriteStartupLinesFromLastRow, TestExScreenStart, TestWriteStartupLinesExported; cmd/govi/main_test.go TestRun_cWqMessage.
 - Found by: D192 fix agent
 
 <a id="D324"></a>
@@ -5662,6 +5669,42 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D315 fix agent (from the source), 2026-12-08
 - Notes: rarely visible.
 - Found by: D315 fix agent
+
+<a id="D342"></a>
+
+### D342 -- ^C at the startup "Press Enter to continue" kills govi
+- Kind: behavioral
+- Operation(s): the startup prompt after a `-c`, EXINIT or exrc error
+- Fixture: any file
+- Keys: `vi -c zzz f`, then `^C`, then `ix<Esc>`
+- nvi: the wait ends and vi starts; the next command shows "Interrupted".
+- govi: the process is killed by SIGINT (no handler is installed yet); the screen stays at "Press Enter to continue: ^C".
+- Reproduced: D323 fix agent (goterm), 2026-12-08
+- Found by: D323 fix agent
+
+<a id="D343"></a>
+
+### D343 -- No bell for other keys at the startup prompt
+- Kind: cosmetic
+- Operation(s): the startup prompt
+- Fixture: any file
+- Keys: `vi -c zzz f`, then `abc\r`
+- nvi: one bell for each character other than Enter (3 here), from the wait loop in common/main.c.
+- govi: no bell.
+- Reproduced: D323 fix agent (goterm), 2026-12-08
+- Found by: D323 fix agent
+
+<a id="D344"></a>
+
+### D344 -- The `-c wq` exit message is not shortened to fit
+- Kind: cosmetic
+- Operation(s): `-c wq` on a long path
+- Fixture: a file with a long absolute path
+- Keys: `vi -S -c wq /long/abs/path/f.txt` on 60 columns
+- nvi: shortens the path to fit one row: ".../TestL7Probe.../020/f.txt: 4 lines, 19 characters".
+- govi: prints the full path, which wraps onto two rows.
+- Reproduced: D323 fix agent (goterm), 2026-12-08
+- Found by: D323 fix agent
 
 ## Excluded / not counted
 
