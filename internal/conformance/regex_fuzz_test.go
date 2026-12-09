@@ -67,6 +67,13 @@ func runRegexFuzz(t *testing.T, extended bool) {
 			t.Logf("trial %d: D338 (kept) cmds %v input %q", i, trial.cmds, trial.input)
 			continue
 		}
+		if (diff == contentDiffers || strings.HasPrefix(diff, "exit ")) && d359Explains(trial) {
+			// D359, kept by decision: \< or \> inside a bracket, which
+			// nvi's re_conv rewrites into an invalid class.
+			kept++
+			t.Logf("trial %d: D359 (kept) cmds %v input %q", i, trial.cmds, trial.input)
+			continue
+		}
 		if (diff == contentDiffers || strings.HasPrefix(diff, "exit ")) && d460Explains(trial) {
 			// D460, kept by decision: a word assertion next to another
 			// assertion, which Spencer's one-step assertions fail (nvi then
