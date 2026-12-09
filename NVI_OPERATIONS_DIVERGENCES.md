@@ -449,7 +449,7 @@ numbered list when the list is next renumbered.
 - level 3: [D303](#D303) -- a yank or delete into a punctuation buffer (`"%yy`) is lost: "Buffer % is empty" -- [FIXED] 2026-12-08
 - level 5: [D304](#D304) -- error messages are not in reverse video -- [FIXED] 2026-12-08 (option `inverseerrors`)
 - level 4: [D305](#D305) -- batch mode ignores COLUMNS; scroll is 0 -- [FIXED] 2026-12-08
-- level 5: [D306](#D306) -- Q then `vi` rings a bell -- decided: follow nvi
+- level 5: [D306](#D306) -- Q then `vi` rings a bell -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs -- fixed 2026-12-08
 - level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses -- decided: keep govi
 - level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file) -- decided: keep govi, research writing in place
@@ -461,7 +461,7 @@ numbered list when the list is next renumbered.
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing -- decided: follow nvi (parts 1, 2); part 3 to look at -- [FIXED] parts 1, 2 (2026-12-08)
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases -- [FIXED] 2026-12-08
 - level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
-- level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi
+- level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name -- [FIXED] 2026-12-08
 - level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences -- [FIXED] 2026-12-08
@@ -5193,7 +5193,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D306"></a>
 
-### D306 -- Q then `vi` rings a bell
+### D306 -- Q then `vi` rings a bell [FIXED]
 - Kind: cosmetic
 - Operation(s): `Q`, then `vi` at the ex prompt
 - Fixture: any
@@ -5202,6 +5202,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: one bell (predates the 2026-12-08 ex-mode change; perhaps from tcell's resume sequence).
 - Reproduced: ex-output fix agent, 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi (no bell). Cause: the tcell wake-up event posted when Q leaves the screen loop stays queued and is read as a typed ^C when the screen comes back.
+- Fixed (2026-12-08, user: follow nvi): the wake-up event runVisual posts when it leaves the screen loop (Q) carries its own marker and is dropped when read, so it is no longer taken for a typed ^C when vi comes back; a real ^C still rings. `:sh`, `:!` on the terminal and ^Z/fg never leave the loop and had no bell; `:gui` quits. Tests: frontend/tcell TestWakeUpIsNotInterrupt, TestForwardInterruptsDropsWakeUp; cmd/govi TestPtyQThenViNoBell.
 - Found by: Level 5 ex-output fix agent
 
 <a id="D307"></a>
@@ -5367,7 +5368,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D318"></a>
 
-### D318 -- `:r !cmd` does not give the utility the terminal as stdin
+### D318 -- `:r !cmd` does not give the utility the terminal as stdin [FIXED]
 - Kind: behavioral
 - Operation(s): `:r !cmd` in vi mode
 - Fixture: any file
@@ -5376,6 +5377,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: gives it an empty stdin, so it inserts "got" at once, and `hello<CR>` runs as vi commands.
 - Reproduced: D307 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): in the terminal, `:r !cmd` gives the utility the terminal as its standard input, as nvi's FILTER_READ does (ex/ex_filter.c); its output and errors still go into the file through a pipe. As in nvi (ex_read.c) the full-screen display stays: the terminal is cooked with the cursor at the start of the bottom row, so typed input echoes over the colon line, and the screen is repainted with no continue prompt. In ex mode the "!" comes first and autoprint shows the last line; at the `:!` continue prompt the input goes over the `:` line. A ^C keeps the lines read so far, says "Interrupted" and leaves the cursor. Unchanged: with `bangcapture` set, in GoVi.app, and in batch and startup commands the utility gets an empty input. The other filters (`:range!`, `!{motion}`, `:w !`) already matched nvi: their input is a pipe. tcell stays on the alternate screen through TCELL_ALTSCREEN=disable around Suspend and Resume. Left: when the command line arrives in one burst (a paste), govi shows only ":" on the bottom row during the read. Tests: engine/readterm_test.go TestReadTerminal, TestReadTerminalInterrupt, TestReadTerminalNotGiven, TestReadTerminalExMode, TestReadTerminalAtPrompt; frontend/tcell TestKeepAltScreen, TestTermReadSuspended; cmd/govi TestPtyReadFilterOnTerminal.
 - Found by: D307 fix agent
 
 <a id="D319"></a>
