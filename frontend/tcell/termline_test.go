@@ -28,6 +28,8 @@ func TestReadTermLine(t *testing.T) {
 		{"abc\x15d\r", "d", "abc\b \b\b \b\b \bd", engine.TermLineEnter, ""},
 		{"a\x16\x01\x7f\u00e9\r", "a\u00e9", "a^A\b \b\b \b\u00e9", engine.TermLineEnter, ""},
 		{"\u65e5\x7fx\r", "x", "\u65e5\b \b\b \bx", engine.TermLineEnter, ""},
+		// D451: a C1 control character echoes as \xNN, four columns.
+		{"a\u0085\x7fb\r", "ab", "a\\x85\b \b\b \b\b \b\b \bb", engine.TermLineEnter, ""},
 	}
 	for _, c := range cases {
 		r := strings.NewReader(c.in)

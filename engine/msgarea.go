@@ -118,11 +118,12 @@ func (a *msgArea) deleteln(r int) {
 }
 
 // msgDisplayText is what vs_output puts on the screen for s: a <tab> is one
-// space, and other control characters are shown as ^X (KEY_NAME).
+// space, other control characters are shown as ^X, and C1 control characters
+// and raw file bytes as \xNN (KEY_NAME).
 func msgDisplayText(s string) string {
 	clean := true
 	for _, r := range s {
-		if (r < 0x20 && r != '\n') || r == 0x7f {
+		if (r < 0x20 && r != '\n') || r == 0x7f || isC1(r) || r >= rawByteRuneMin {
 			clean = false
 			break
 		}
@@ -143,10 +144,39 @@ func msgDisplayText(s string) string {
 		case r == 0x7f:
 			b.WriteString("^?")
 		default:
+			if nm, ok := hexName(r); ok {
+				b.WriteString(string(nm[:]))
+				continue
+			}
 			b.WriteRune(r)
 		}
 	}
 	return b.String()
+}
+
+// msgColumns returns the screen columns each leading run of rs takes when
+// shown as a message (msgDisplayText): col[i] for rs[:i], len(rs)+1 entries.
+// A <tab> is one column, as msgDisplayText makes it a space.
+func msgColumns(rs []rune) []int {
+	col := make([]int, len(rs)+1)
+	for i, r := range rs {
+		w := 1
+		if r != '\t' {
+			w = runeWidth(r, col[i], 8, false)
+		}
+		col[i+1] = col[i] + w
+	}
+	return col
+}
+
+// msgTail returns the index of the first rune of the shortest tail of rs
+// that takes at most w columns (col from msgColumns(rs)).
+func msgTail(rs []rune, col []int, w int) int {
+	i := len(rs)
+	for i > 0 && col[len(rs)]-col[i-1] <= w {
+		i--
+	}
+	return i
 }
 
 // msgWidth is the number of screen columns s takes.
@@ -262,8 +292,21 @@ func (a *msgArea) message(mtype MessageKind, line string) {
 	}
 	maxcols := a.cols - 1
 	rs := []rune(msgDisplayText(line))
+	// col[i] is the number of screen columns rs[:i] takes. nvi measures
+	// the message in bytes; govi measures it in columns, so a line of wide
+	// characters is split where the screen ends.
+	col := msgColumns(rs)
+	// fit returns the end of the longest run from s that takes at most w
+	// columns, but at least one character.
+	fit := func(s, w int) int {
+		e := s + 1
+		for e < len(rs) && col[e+1]-col[s] <= w {
+			e++
+		}
+		return e
+	}
 	if a.lcontinue != 0 {
-		if len(rs)+a.lcontinue+padding > maxcols {
+		if col[len(rs)]+a.lcontinue+padding > maxcols {
 			a.output(a.mtype, ".\n")
 		} else {
 			a.output(a.mtype, ";")
@@ -285,13 +328,13 @@ func (a *msgArea) message(mtype MessageKind, line string) {
 			a.output(MsgNone, "\n")
 		}
 		var e, t int
-		if n+a.lcontinue > maxcols {
-			e = s + (maxcols - a.lcontinue)
-			for e > s && !isBlank(rs[e]) {
+		if col[s+n]-col[s]+a.lcontinue > maxcols {
+			e = fit(s, maxcols-a.lcontinue)
+			for e > s && e < len(rs) && !isBlank(rs[e]) {
 				e--
 			}
 			if e == s {
-				e = s + (maxcols - a.lcontinue)
+				e = fit(s, maxcols-a.lcontinue)
 				t = e
 			} else {
 				t = e
@@ -736,8 +779,10 @@ func (e *Engine) truncStatus(msg string) string {
 		cols = e.scr.cols
 	}
 	rs := []rune(msg)
-	// nvi counts the trailing <newline> in the length.
-	if cols < 8 || len(rs)+1 <= cols {
+	// nvi counts the trailing <newline> in the length. It counts bytes;
+	// govi counts screen columns, so wide characters fit the screen.
+	col := msgColumns(rs)
+	if cols < 8 || col[len(rs)]+1 <= cols {
 		return msg
 	}
 	np := strings.Index(msg, ": ")
@@ -745,13 +790,13 @@ func (e *Engine) truncStatus(msg string) string {
 		np = len(msg)
 	}
 	np = len([]rune(msg[:np]))
-	end := len(rs) + 1
+	end := col[len(rs)] + 1
 	for i := 0; i < np; i++ {
-		if rs[i] == '/' && end-i <= cols-3 {
+		if rs[i] == '/' && end-col[i] <= cols-3 {
 			return "..." + string(rs[i:])
 		}
 	}
-	return "... " + string(rs[len(rs)-(cols-6):])
+	return "... " + string(rs[msgTail(rs, col, cols-6):])
 }
 
 // queuedMsg is a message kept while a later one is set (nvi queues every

@@ -289,3 +289,61 @@ func TestColonFileCompleteColwidthEqualsCols(t *testing.T) {
 		}
 	}
 }
+
+// D450: the prefix several matches share is cut between whole characters
+// (nvi txt_fc compares characters, not bytes), and never between a letter
+// and a combining mark that follows it.
+func TestCommonNamePrefix(t *testing.T) {
+	cases := []struct {
+		names []string
+		want  string
+	}{
+		{[]string{"aaa", "aab", "aac"}, "aa"},
+		{[]string{"café", "cafè"}, "caf"},          // share the byte 0xc3
+		{[]string{"あ.txt", "い.txt"}, ""},           // share 0xe3 0x81
+		{[]string{"caféx", "cafèx"}, "caf"},      // NFD: share 0xcc too
+		{[]string{"caféx1", "caféx2"}, "caféx"}, // a shared mark stays
+		{[]string{"cafe", "café"}, "caf"},         // "e" is not "e"+mark
+		{[]string{"d/日本1", "d/日本2"}, "d/日本"},       // whole wide characters
+		{[]string{"a\xe9x", "a\xe8x"}, "a"},        // bytes that are not UTF-8
+	}
+	for _, c := range cases {
+		if got := commonNamePrefix(c.names); got != c.want {
+			t.Errorf("commonNamePrefix(%q) = %q, want %q", c.names, got, c.want)
+		}
+	}
+}
+
+// D450: completing names that differ in a multibyte character leaves the
+// word as it was, with no U+FFFD on the colon line.
+func TestColonFileCompleteMultibyte(t *testing.T) {
+	cases := []struct {
+		names []string
+		typed string
+		want  string
+	}{
+		{[]string{"café", "cafè"}, "e caf", "e caf"},
+		{[]string{"あ.txt", "い.txt"}, "e ", "e "},
+		{[]string{"caféx", "cafèx"}, "e caf", "e caf"},
+		{[]string{"日本1", "日本2"}, "e 日", "e 日本"},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		for _, n := range c.names {
+			if err := os.WriteFile(filepath.Join(dir, n), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e, _, _ := newTestEngine(t, "x\n")
+		e.SetCwd(dir)
+		e.Resize(10, 40)
+		drive(e, ":")
+		for _, r := range c.typed {
+			e.Input(KeyEvent{Rune: r})
+		}
+		e.Input(KeyEvent{Key: KeyTab})
+		if got := string(e.scr.colon); got != c.want {
+			t.Errorf("%q + Tab with %q: colon = %q, want %q", c.typed, c.names, got, c.want)
+		}
+	}
+}

@@ -50,14 +50,31 @@ func (g *Grid) set(x, y int, r rune, st engine.Style) {
 
 // drawText paints a plain string left-aligned on row y in the default style.
 func (g *Grid) drawText(s string, y int) {
-	x := 0
+	g.drawTextAt(s, 0, y, g.Cols, engine.StyleNormal)
+}
+
+// drawRow paints s, text in display form (the colon line, a message, ex
+// output), on row y from column x0 in at most w columns, rune i in style
+// style(i), and returns the column after the last rune drawn. A wide
+// character takes two columns; the second is a continuation cell (Rune 0),
+// blank, as in the text rows. One that would cross the right edge is not
+// drawn.
+func (g *Grid) drawRow(s string, x0, y, w int, style func(i int) engine.Style) int {
+	x, i := 0, 0
 	for _, r := range s {
-		if x >= g.Cols {
+		cw := engine.GlyphWidth(r)
+		if x+cw > w {
 			break
 		}
-		g.set(x, y, r, engine.StyleNormal)
-		x++
+		st := style(i)
+		g.set(x0+x, y, r, st)
+		if cw == 2 {
+			g.set(x0+x+1, y, 0, st)
+		}
+		x += cw
+		i++
 	}
+	return x
 }
 
 // textRows is the number of buffer rows, reserving the bottom row for the
@@ -232,15 +249,9 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 // untouched.
 func (g *Grid) drawStatus(sv engine.ScreenView, coff, row, cols int) {
 	msg, _ := sv.Message()
-	rs := []rune(msg)
-	for x := 0; x < cols; x++ {
-		st := engine.StyleNormal
-		r := ' '
-		if x < len(rs) {
-			r = rs[x]
-			st = engine.StyleReverse
-		}
-		g.set(coff+x, row, r, st)
+	end := g.drawRow(msg, coff, row, cols, func(int) engine.Style { return engine.StyleReverse })
+	for x := end; x < cols; x++ {
+		g.set(coff+x, row, ' ', engine.StyleNormal)
 	}
 }
 
@@ -359,30 +370,17 @@ func (g *Grid) composeOverlay(v engine.View, lines []string) {
 // drawSpansAt draws s on row y from column x0, at most w columns, the runes
 // in spans in reverse video (an error message, nvi vs_output SA_INVERSE).
 func (g *Grid) drawSpansAt(s string, x0, y, w int, spans []engine.Span) {
-	x := 0
-	for _, r := range s {
-		if x >= w {
-			break
+	g.drawRow(s, x0, y, w, func(i int) engine.Style {
+		if engine.InSpans(spans, i) {
+			return engine.StyleReverse
 		}
-		st := engine.StyleNormal
-		if engine.InSpans(spans, x) {
-			st = engine.StyleReverse
-		}
-		g.set(x0+x, y, r, st)
-		x++
-	}
+		return engine.StyleNormal
+	})
 }
 
 // drawTextAt draws s on row y from column x0, at most w columns, in style st.
 func (g *Grid) drawTextAt(s string, x0, y, w int, st engine.Style) {
-	x := 0
-	for _, r := range s {
-		if x >= w {
-			break
-		}
-		g.set(x0+x, y, r, st)
-		x++
-	}
+	g.drawRow(s, x0, y, w, func(int) engine.Style { return st })
 }
 
 // composeExMode renders ex (Q) mode the way a GUI equivalent of nvi's line

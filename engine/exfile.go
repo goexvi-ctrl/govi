@@ -14,10 +14,11 @@ import (
 // window resizes.
 func fitStatus(line string, cols int) string {
 	r := []rune(line)
-	if cols < 4 || len(r) <= cols {
+	col := msgColumns(r)
+	if cols < 4 || col[len(r)] <= cols {
 		return line
 	}
-	return "..." + string(r[len(r)-(cols-3):])
+	return "..." + string(r[msgTail(r, col, cols-3):])
 }
 
 // statusName is the name the status line gives a screen: its file name,

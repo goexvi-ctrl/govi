@@ -765,8 +765,11 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 		return
 	}
 	msg, _ := v.Message()
-	width := engine.DisplayStringColumns(msg, 8)
-	if need := width/w + 1; need > f.colonRows {
+	// Lay the line out first: a wide character that does not fit in the
+	// last column goes on the next row, so the rows it needs and where the
+	// cursor ends are not simply its width over w.
+	_, endY := colonLayout(msg, w, nil)
+	if need := endY + 1; need > f.colonRows {
 		f.colonRows = need
 	}
 	k := f.colonRows - 1
@@ -782,25 +785,41 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	for i := top * w; i < h*w; i++ {
 		f.frame[i] = blankFrameCell
 	}
-	x, y := 0, top
-	for _, r := range msg {
-		cw := engine.DisplayStringColumns(string(r), 8)
-		if x+cw > w {
-			x, y = 0, y+1
-		}
-		f.setCell(x, y, r, tc.StyleDefault)
+	cx, cy := colonLayout(msg, w, func(x, y int, r rune, cw int) {
+		f.setCell(x, top+y, r, tc.StyleDefault)
 		if cw == 2 {
-			f.setContinuation(x+1, y)
+			f.setContinuation(x+1, top+y)
 		}
-		x += cw
-	}
-	cy := top + width/w
+	})
+	cy += top
 	if cy > h-1 {
 		cy = h - 1
 	}
 	if !v.SearchIncrCursor() {
-		f.scr.ShowCursor(width%w, cy)
+		f.scr.ShowCursor(cx, cy)
 	}
+}
+
+// colonLayout lays msg out on rows w columns wide, each character at the
+// next column, a wide one taking two, and one that does not fit going to the
+// start of the next row. It calls put (when not nil) for each character with
+// its row (from 0) and column and returns the position just past the text:
+// the start of the next row when the text fills its last row.
+func colonLayout(msg string, w int, put func(x, y int, r rune, cw int)) (x, y int) {
+	for _, r := range msg {
+		cw := engine.GlyphWidth(r)
+		if x+cw > w && x > 0 {
+			x, y = 0, y+1
+		}
+		if put != nil {
+			put(x, y, r, cw)
+		}
+		x += cw
+	}
+	if x >= w {
+		x, y = 0, y+1
+	}
+	return x, y
 }
 
 // present copies the composed frame into tcell's back buffer and flushes it to
@@ -928,7 +947,7 @@ func (f *Frontend) renderExMode(v engine.View, w, h int) {
 		row++
 	}
 	f.drawText(prompt, h-1, w)
-	f.scr.ShowCursor(len([]rune(prompt)), h-1)
+	f.scr.ShowCursor(engine.DisplayStringColumns(prompt, 8), h-1)
 }
 
 // divideStr is nvi's ex-output divider (vs_divider DIVIDESTR), truncated to the
@@ -1008,41 +1027,43 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 // drawSpansAt draws s on row from column x0, at most w columns, the runes in
 // spans in inverse video (an error message, nvi vs_output SA_INVERSE).
 func (f *Frontend) drawSpansAt(s string, x0, row, w int, spans []engine.Span) {
-	x := 0
-	for _, r := range s {
-		if x >= w {
-			break
+	f.drawRow(s, x0, row, w, func(i int) tc.Style {
+		if engine.InSpans(spans, i) {
+			return tc.StyleDefault.Reverse(true)
 		}
-		st := tc.StyleDefault
-		if engine.InSpans(spans, x) {
-			st = st.Reverse(true)
-		}
-		f.setCell(x0+x, row, r, st)
-		x++
-	}
+		return tc.StyleDefault
+	})
 }
 
 // drawTextAt draws s on row from column x0, at most w columns, in style st.
 func (f *Frontend) drawTextAt(s string, x0, row, w int, st tc.Style) {
-	x := 0
-	for _, r := range s {
-		if x >= w {
-			break
-		}
-		f.setCell(x0+x, row, r, st)
-		x++
-	}
+	f.drawRow(s, x0, row, w, func(int) tc.Style { return st })
 }
 
 func (f *Frontend) drawText(s string, row, w int) {
-	x := 0
+	f.drawTextAt(s, 0, row, w, tc.StyleDefault)
+}
+
+// drawRow draws s, text in display form (the colon line, a message, ex
+// output), on row from column x0 in at most w columns, rune i in style
+// style(i), and returns the column after the last rune drawn. A wide
+// character takes two columns, the second marked as its continuation, as
+// in the text rows; one that would cross the right edge is not drawn.
+func (f *Frontend) drawRow(s string, x0, row, w int, style func(i int) tc.Style) int {
+	x, i := 0, 0
 	for _, r := range s {
-		if x >= w {
+		cw := engine.GlyphWidth(r)
+		if x+cw > w {
 			break
 		}
-		f.setCell(x, row, r, tc.StyleDefault)
-		x++
+		f.setCell(x0+x, row, r, style(i))
+		if cw == 2 {
+			f.setContinuation(x0+x+1, row)
+		}
+		x += cw
+		i++
 	}
+	return x
 }
 
 // gutterWidth returns the width of the line-number gutter (0 when :set number
@@ -1075,17 +1096,14 @@ func (f *Frontend) drawGutter(lno int64, coff, row, gutter int) {
 func (f *Frontend) drawStatus(sv engine.ScreenView, coff, row, cols int, split bool) {
 	msg, _ := sv.Message()
 	inv := sv.MessageInverse()
-	rs := []rune(msg)
-	for x := 0; x < cols; x++ {
-		st := tc.StyleDefault
-		r := ' '
-		if x < len(rs) {
-			r = rs[x]
-			if split || engine.InSpans(inv, x) {
-				st = st.Reverse(true)
-			}
+	end := f.drawRow(msg, coff, row, cols, func(i int) tc.Style {
+		if split || engine.InSpans(inv, i) {
+			return tc.StyleDefault.Reverse(true)
 		}
-		f.setCell(coff+x, row, r, st)
+		return tc.StyleDefault
+	})
+	for x := end; x < cols; x++ {
+		f.setCell(coff+x, row, ' ', tc.StyleDefault)
 	}
 }
 

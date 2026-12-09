@@ -10,7 +10,7 @@ require (
 	golang.org/x/text v0.38.0
 )
 
-require github.com/rivo/uniseg v0.4.7 // indirect
+require github.com/rivo/uniseg v0.4.7
 
 require (
 	github.com/gdamore/encoding v1.0.1 // indirect

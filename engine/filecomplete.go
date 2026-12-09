@@ -5,7 +5,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/rivo/uniseg"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -156,14 +158,7 @@ func (e *Engine) colonDoFileComplete() {
 			// the word to the longest prefix they share (nvi txt_fc,
 			// txt_fc_col). The list goes at the next key.
 			e.filecList(matches)
-			prefix := matches[0]
-			for _, m := range matches[1:] {
-				n := 0
-				for n < len(prefix) && n < len(m) && prefix[n] == m[n] {
-					n++
-				}
-				prefix = prefix[:n]
-			}
+			prefix := commonNamePrefix(matches)
 			if len(prefix) > len(word) {
 				e.replaceColonWord(start, prefix)
 			}
@@ -227,6 +222,58 @@ func (e *Engine) filecList(names []string) {
 		a.output(MsgNone, b.String()+"\n")
 	}
 	a.output(MsgNone, "\n")
+}
+
+// commonNamePrefix returns the longest prefix all of names share that ends
+// between two characters in each of them. nvi's txt_fc compares whole
+// characters, so a multibyte character the names do not all have is left
+// out entirely, never cut to its leading bytes; govi also stops before a
+// combining mark or any other part of a character (grapheme cluster) the
+// names do not share, so "cafe" is not taken from the decomposed names
+// "cafe\u0301x" and "cafe\u0300x".
+func commonNamePrefix(names []string) string {
+	prefix := names[0]
+	for _, m := range names[1:] {
+		n := 0
+		for n < len(prefix) && n < len(m) {
+			_, size := utf8.DecodeRuneInString(prefix[n:])
+			if n+size > len(m) || prefix[n:n+size] != m[n:n+size] {
+				break
+			}
+			n += size
+		}
+		prefix = prefix[:n]
+	}
+	// Back up to a boundary between grapheme clusters in every name; a cut
+	// in one name may fall inside a cluster of another, so go round until
+	// none moves it.
+	for changed := true; changed; {
+		changed = false
+		for _, m := range names {
+			if n := graphemeFloor(m, len(prefix)); n < len(prefix) {
+				prefix, changed = prefix[:n], true
+			}
+		}
+	}
+	return prefix
+}
+
+// graphemeFloor returns the largest offset at most n in s that falls between
+// two grapheme clusters.
+func graphemeFloor(s string, n int) int {
+	if n >= len(s) {
+		return len(s)
+	}
+	end, state, rest := 0, -1, s
+	for rest != "" {
+		var cluster string
+		cluster, rest, _, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		if end+len(cluster) > n {
+			break
+		}
+		end += len(cluster)
+	}
+	return end
 }
 
 func (e *Engine) replaceColonWord(start int, repl string) {

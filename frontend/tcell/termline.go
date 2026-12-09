@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 
 	tc "github.com/gdamore/tcell/v2"
-	"golang.org/x/text/width"
 
 	"govi/engine"
 )
@@ -74,10 +73,14 @@ func readTermLine(r io.Reader, w io.Writer) (string, engine.TermLineEnd, error) 
 		}
 		cw := 1
 		if c, _ := utf8.DecodeRune(ch); c != utf8.RuneError {
-			switch width.LookupRune(c).Kind() {
-			case width.EastAsianWide, width.EastAsianFullwidth:
-				cw = 2
+			if name := engine.KeyName(c); name != string(c) {
+				// A C1 control character echoes as \xNN, as on the
+				// colon line.
+				widths = append(widths, len(name))
+				io.WriteString(w, name)
+				return
 			}
+			cw = engine.GlyphWidth(c)
 		}
 		widths = append(widths, cw)
 		w.Write(ch)

@@ -1302,7 +1302,7 @@ func exCharName(r rune) string {
 	case r == 0x7f:
 		return "^?"
 	}
-	if nm, ok := rawByteName(r); ok {
+	if nm, ok := hexName(r); ok {
 		return string(nm[:])
 	}
 	return string(r)

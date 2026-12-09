@@ -5,6 +5,8 @@ import (
 	"os"
 
 	tc "github.com/gdamore/tcell/v2"
+
+	"govi/engine"
 )
 
 // busyOut and busyTTY are where ShowBusy writes when there is no screen to
@@ -38,11 +40,12 @@ func (f *Frontend) ShowBusy(msg string) {
 		row := h - 1
 		x := 0
 		for _, r := range msg {
-			if x >= w {
+			cw := engine.GlyphWidth(r)
+			if x+cw > w {
 				break
 			}
 			f.scr.SetContent(x, row, r, nil, tc.StyleDefault)
-			x++
+			x += cw
 		}
 		for c := x; c < w; c++ {
 			f.scr.SetContent(c, row, ' ', nil, tc.StyleDefault)

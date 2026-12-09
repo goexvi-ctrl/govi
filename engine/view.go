@@ -48,7 +48,7 @@ func (v view) Message() (string, MessageKind) {
 		return fitStatus(confirmPrompt, v.s.statusCols()), MsgNone
 	}
 	if v.s.msg != "" {
-		return fitStatus(v.s.msg, v.s.statusCols()), v.s.msgKind
+		return fitStatus(msgDisplayText(v.s.msg), v.s.statusCols()), v.s.msgKind
 	}
 	if v.s.lingerShown() {
 		return v.s.linger, v.s.lingerKind
@@ -125,7 +125,7 @@ func (v view) MessageInverse() []Span {
 	if s.msgKind != MsgError {
 		return nil
 	}
-	return []Span{{Start: 0, End: len([]rune(s.msg)), Style: StyleReverse}}
+	return []Span{{Start: 0, End: len([]rune(msgDisplayText(s.msg))), Style: StyleReverse}}
 }
 
 func (v view) PendingOutputFirst() bool {
@@ -195,9 +195,9 @@ func (sv screenView) Message() (string, MessageKind) {
 		return sv.colonDisplayMessage(), MsgNone
 	}
 	if sv.s.msg != "" {
-		return fitStatus(sv.s.msg, sv.s.statusCols()), sv.s.msgKind
+		return fitStatus(msgDisplayText(sv.s.msg), sv.s.statusCols()), sv.s.msgKind
 	}
-	return fitStatus(sv.modeline(), sv.s.statusCols()), MsgNone
+	return fitStatus(msgDisplayText(sv.modeline()), sv.s.statusCols()), MsgNone
 }
 
 // modeline builds nvi's persistent per-screen status divider (vi/vs_refresh.c
@@ -239,7 +239,7 @@ func splitModelineName(name string, maxCols int) string {
 	if maxCols < 1 {
 		maxCols = 1
 	}
-	r := []rune(name)
+	r := []rune(msgDisplayText(name))
 	start := 0
 	for i := len(r) - 1; i >= 0; i-- {
 		if r[i] == '/' {
@@ -248,49 +248,60 @@ func splitModelineName(name string, maxCols int) string {
 		}
 	}
 	base := r[start:]
-	if len(base) <= maxCols {
+	col := msgColumns(base)
+	if col[len(base)] <= maxCols {
 		return string(base)
 	}
-	keep := maxCols - 4 // room for "... "
-	if keep < 0 {
-		keep = 0
-	}
-	return "... " + string(base[len(base)-keep:])
+	// Room for "... "; nvi counts each character's screen columns
+	// (vs_modeline KEY_LEN).
+	return "... " + string(base[msgTail(base, col, max(maxCols-4, 0)):])
 }
 
 // layoutModeline places left (file name) at the start, ruler near the middle,
 // and suffix (showmode) at the end of a max-wide modeline (vs_modeline layout).
+// Positions are screen columns, so a name of wide characters takes two per
+// character.
 func layoutModeline(max int, left, ruler, suffix string) string {
 	if max < 1 {
 		return ""
 	}
-	buf := make([]rune, max)
-	for i := range buf {
-		buf[i] = ' '
+	lr := []rune(left)
+	lcol := msgColumns(lr)
+	n := len(lr)
+	for n > 0 && lcol[n] > max {
+		n--
 	}
-	leftLen := copy(buf, []rune(left))
+	var b strings.Builder
+	b.WriteString(string(lr[:n]))
+	leftLen := lcol[n]
+	padTo := func(c int) {
+		for ; leftLen < c; leftLen++ {
+			b.WriteByte(' ')
+		}
+	}
 	if ruler != "" {
-		rr := []rune(ruler)
-		midpoint := (max - (len(rr)+1)/2) / 2
+		rr := msgWidth(ruler)
+		midpoint := (max - (rr+1)/2) / 2
 		pos := -1
-		if leftLen < midpoint && midpoint+len(rr) <= max {
+		if leftLen < midpoint && midpoint+rr <= max {
 			pos = midpoint
-		} else if leftLen+2+len(rr) <= max {
+		} else if leftLen+2+rr <= max {
 			pos = leftLen + 2
 		}
 		if pos >= 0 {
-			copy(buf[pos:], rr)
-			leftLen = pos + len(rr)
+			padTo(pos)
+			b.WriteString(ruler)
+			leftLen += rr
 		}
 	}
 	if suffix != "" {
-		sr := []rune(suffix)
-		endpoint := max - len(sr)
+		endpoint := max - msgWidth(suffix)
 		if endpoint >= leftLen+2 {
-			copy(buf[endpoint:], sr)
+			padTo(endpoint)
+			b.WriteString(suffix)
 		}
 	}
-	return strings.TrimRight(string(buf), " ")
+	return strings.TrimRight(b.String(), " ")
 }
 
 // SearchIncrCursor reports that an incremental search (searchincr) has moved

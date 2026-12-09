@@ -37,7 +37,8 @@ func GutterWidth(lineCount int64, number bool) int {
 // fullwidth runes (e.g. 日) occupy two columns; other runes occupy one. This is
 // the editor's wcwidth equivalent and is independent of the rune's UTF-8 byte
 // length (the buffer already holds decoded runes). A raw file byte that is not
-// valid UTF-8 (buffer.RawByte) occupies four columns, \xNN, as in nvi.
+// valid UTF-8 (buffer.RawByte) and a C1 control character (U+0080-U+009F)
+// occupy four columns, \xNN, as in nvi.
 func runeWidth(r rune, col, tabstop int, list bool) int {
 	switch {
 	case r == '\t':
@@ -51,10 +52,24 @@ func runeWidth(r rune, col, tabstop int, list bool) int {
 		return 2 // ^?
 	case r < 0x80:
 		return 1 // printable ASCII: skip the East Asian width trie (hot path)
+	case r < 0xa0:
+		return 4 // a C1 control character, shown as \xNN
 	case r >= rawByteRuneMin:
 		if _, ok := buffer.RawByte(r); ok {
 			return 4 // an undecodable file byte, shown as \xNN
 		}
+	}
+	return GlyphWidth(r)
+}
+
+// GlyphWidth returns the number of columns a printable rune takes on the
+// screen: 2 for an East Asian wide or fullwidth character (e.g. 日), else 1.
+// Frontends use it to lay out text the engine has already put in display
+// form (the colon line, messages, ex output), where control characters and
+// tabs no longer appear.
+func GlyphWidth(r rune) int {
+	if r < 0x1100 {
+		return 1 // no wide characters below the Hangul Jamo block
 	}
 	switch width.LookupRune(r).Kind() {
 	case width.EastAsianWide, width.EastAsianFullwidth:
@@ -63,28 +78,45 @@ func runeWidth(r rune, col, tabstop int, list bool) int {
 	return 1
 }
 
+// isC1 reports whether r is a C1 control character, U+0080-U+009F. nvi
+// shows one as \xNN, four columns (common/key.c v_key_name: iswprint is
+// false and it is not below 0x20 or <del>).
+func isC1(r rune) bool { return r >= 0x80 && r < 0xa0 }
+
 // rawByteRuneMin is the first rune buffer.RawByte can accept; runeWidth tests
 // it before the call so ordinary text takes no extra branch.
 const rawByteRuneMin = buffer.RawByteBase + 0x80
 
-// rawByteName returns the \xNN form nvi shows for a byte that is not a
+// hexName returns the \xNN form nvi shows for a byte that is not a
 // printable character (common/key.c v_key_name: "\\x" and two lowercase hex
-// digits), or false when r does not stand for a raw file byte.
-func rawByteName(r rune) ([4]rune, bool) {
-	c, ok := buffer.RawByte(r)
-	if !ok {
+// digits): a raw file byte or a C1 control character. It returns false for
+// any other r.
+func hexName(r rune) ([4]rune, bool) {
+	var c byte
+	if isC1(r) {
+		c = byte(r)
+	} else if b, ok := buffer.RawByte(r); ok {
+		c = b
+	} else {
 		return [4]rune{}, false
 	}
 	const hex = "0123456789abcdef"
 	return [4]rune{'\\', 'x', rune(hex[c>>4]), rune(hex[c&0xf])}, true
 }
 
-// FormatRawBytes returns runes as a string with each raw-byte rune written as
-// \xNN and everything else unchanged (ex :print output).
+// KeyName returns how nvi shows the character r (common/key.c v_key_name,
+// without the noprint, print and octal options): ^X for a control
+// character, ^? for <del>, \xNN for a C1 control character or a raw file
+// byte, else r itself.
+func KeyName(r rune) string { return exCharName(r) }
+
+// FormatRawBytes returns runes as a string with each raw-byte rune and C1
+// control character written as \xNN and everything else unchanged (ex :print
+// output).
 func FormatRawBytes(runes []rune) string {
 	out := make([]rune, 0, len(runes))
 	for _, r := range runes {
-		if nm, ok := rawByteName(r); ok {
+		if nm, ok := hexName(r); ok {
 			out = append(out, nm[:]...)
 			continue
 		}
@@ -181,31 +213,41 @@ func appendFoldWidths(widths []int32, runes []rune, start, tabstop int, list boo
 // common/key.c v_key_name): a character listed in noprint is shown as a
 // control character is (^X) if it is one, else as \xNN, or as \ooo with
 // octal set. A <tab> is a control character: it still expands to the tabstop (nvi
-// vs_line.c handles it before the character name). A nil *PrintSet is an
-// empty noprint.
+// vs_line.c handles it before the character name). With octal set, a C1
+// control character, which is always shown by its name, is shown as \ooo too.
+// A nil *PrintSet is an empty noprint with nooctal.
 type PrintSet struct {
 	NoPrint []rune
 	Octal   bool
 }
 
-// name returns the cells a noprint character is shown as, or false when r is
-// not in ps (or is a control character, which already shows as ^X).
+// name returns the cells a noprint character, or with octal set a C1 control
+// character, is shown as, or false when r is neither (or is a control
+// character, which already shows as ^X).
 func (ps *PrintSet) name(r rune) ([]rune, bool) {
 	if ps == nil || r < 0x20 || r == 0x7f {
 		return nil, false
 	}
 	for _, c := range ps.NoPrint {
-		if c != r {
-			continue
+		if c == r {
+			return ps.byteName(r), true
 		}
-		b := r & 0xff // nvi names the low byte of the character
-		if ps.Octal {
-			return []rune{'\\', rune('0' + b>>6&3), rune('0' + b>>3&7), rune('0' + b&7)}, true
-		}
-		const hex = "0123456789abcdef"
-		return []rune{'\\', 'x', rune(hex[b>>4]), rune(hex[b&0xf])}, true
+	}
+	if ps.Octal && isC1(r) {
+		return ps.byteName(r), true
 	}
 	return nil, false
+}
+
+// byteName returns nvi's name for the low byte of r (v_key_name): \xNN, or
+// \ooo with octal set.
+func (ps *PrintSet) byteName(r rune) []rune {
+	b := r & 0xff // nvi names the low byte of the character
+	if ps.Octal {
+		return []rune{'\\', rune('0' + b>>6&3), rune('0' + b>>3&7), rune('0' + b&7)}
+	}
+	const hex = "0123456789abcdef"
+	return []rune{'\\', 'x', rune(hex[b>>4]), rune(hex[b&0xf])}
 }
 
 // expand returns runes with each noprint character replaced by its name, for
@@ -352,7 +394,7 @@ func DisplayCells(dl DisplayLine) []Cell {
 			cells = append(cells, Cell{Rune: '?', Style: st})
 			col += 2
 		default:
-			if nm, ok := rawByteName(r); ok {
+			if nm, ok := hexName(r); ok {
 				// An undecodable file byte: four cells, \xNN.
 				for _, c := range nm {
 					cells = append(cells, Cell{Rune: c, Style: st})
@@ -393,7 +435,7 @@ func FormatVisibleControls(runes []rune) string {
 		case r == 0x7f:
 			out = append(out, '^', '?')
 		default:
-			if nm, ok := rawByteName(r); ok {
+			if nm, ok := hexName(r); ok {
 				out = append(out, nm[:]...)
 				continue
 			}
@@ -426,7 +468,7 @@ func FormatColonLine(runes []rune, tabstop int, list bool) string {
 			out = append(out, '^', '?')
 			col += 2
 		default:
-			if nm, ok := rawByteName(r); ok {
+			if nm, ok := hexName(r); ok {
 				out = append(out, nm[:]...)
 				col += 4
 				continue

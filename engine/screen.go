@@ -625,13 +625,13 @@ func extendEntry(ent *dlEntry, cur []rune, tab int, list bool, ps *PrintSet, fol
 func clipWidths(w []int32) []int32 { return w[:len(w):len(w)] }
 
 // printSet returns the noprint and octal options for the display, or nil when
-// noprint is empty (the usual case).
+// noprint is empty and octal is off (the usual case).
 func (s *screen) printSet() *PrintSet {
-	np := s.opts.Str("noprint")
-	if np == "" {
+	np, octal := s.opts.Str("noprint"), s.opts.Bool("octal")
+	if np == "" && !octal {
 		return nil
 	}
-	return &PrintSet{NoPrint: []rune(np), Octal: s.opts.Bool("octal")}
+	return &PrintSet{NoPrint: []rune(np), Octal: octal}
 }
 
 // dlSync makes dlCache describe the current buffer, log, and options, and
