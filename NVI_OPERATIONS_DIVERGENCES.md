@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 430 (D001-D430). D258-D430 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 453 (D001-D453). D258-D453 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -576,6 +576,29 @@ numbered list when the list is next renumbered.
 - level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
 - level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
 - level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
+- level 1: [D431](#D431) -- the buffer reads the open file lazily: another program rewriting it in place (or govi's own in-place `:w` on iOS) blanks or shifts lines, and `:w` saves the damage
+- level 2: [D432](#D432) -- `:w` does not refuse when the file changed on disk since it was read ("file modified more recently than this copy")
+- level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
+- level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
+- level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
+- level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
+- level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
+- level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
+- level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
+- level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
+- level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
+- level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
+- level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
+- level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
+- level 3: [D445](#D445) -- ^C during a filter kills only the shell; `sleep` and other children keep running
+- level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
+- level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
+- level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
+- level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi
+- level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
+- level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
+- level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
+- level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -609,7 +632,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D430, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D453, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -3563,6 +3586,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Correction from the re-check of earlier documents (section 12): Notes say plain-word `^A` "after d" matches. `d^A`, `y^A`, and `c^A` diverge ([D228](#D228)).
 - Fixed (2026-12-07): for ^A: the keyword is nvi's v_curword (skip blanks and move to the keyword; any first character plus word characters), the pattern is v_searchw's ERE, it is reused as an ERE by `n` and empty patterns, and an empty or blank line is M_BERR (bell; the message only with verbose). `d^A` ([D228](#D228)) uses the same keyword and ERE. Test: engine/searchaddr_test.go TestCtrlAKeyword. Under nomagic nvi's ^A never matches; govi's does (nvi-bug table).
 - Fixed (2026-12-07) for ^]: tagJumpWord takes the same v_curword keyword as ^A (screen.curWord): `-foo` looks up "-foo", the b of "foobar" looks up "bar", and the cursor moves to the keyword. An empty or blank line only rings the bell (the message only with verbose). Test: engine/tagstack_test.go TestCtrlBracketKeyword.
+- Re-confirmed 2026-12-08 by the Gemini verification (vtext, goterm): nvi "Pattern not found", govi "Search wrapped". The same agent found ^A on a punctuation keyword under nomagic jumps to the wrong place in both editors (Gemini G-14, nvi same).
 - Found by: modesearch "^A word search on non-word / blank cursor"; normmisc Cosmetic ("^] on blank line")
 
 <a id="D190"></a>
@@ -7086,6 +7110,298 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "nosuch: tag not found".
 - Reproduced: startup fix agent, 2026-12-08 (seen with -l)
 - Found by: startup fix agent
+
+<a id="D431"></a>
+
+### D431 -- The buffer reads the open file lazily: an in-place rewrite of the file blanks or shifts buffer lines
+- Kind: behavioral (data loss)
+- Operation(s): any edit session while the file is rewritten in place (O_TRUNC) by another program; on iOS, govi's own in-place `:w`
+- Fixture: a file of 3000 lines (or 500k lines)
+- Keys: open the file; in another process `printf short > f.txt`; then `x`, `:w`. iOS (in-place fallback on): `:1,5w!` on a 3000-line file in a read-only directory; or `1d` then `:w` on 500k lines
+- nvi: reads the whole file into its database at open (common/vi_db1.c, R_SNAPSHOT), so the buffer is unaffected; the later :w is refused ([D432](#D432)).
+- govi: buffer.Paged reads lines from the file on demand: lines past the new end read as empty, or the text shifts; the next :w writes the damage with no warning. A read error also comes back as an empty line (original.go blockAt).
+- Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Not reachable through govi's own writes on darwin/linux (the in-place fallback is set only in gui/bridge/cmdrunner_ios.go). Fix idea: after an in-place write swap the original for a snapshot; detect a changed backing file (size/mtime/inode) and fail loudly.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-2); verified 2026-12-08
+
+<a id="D432"></a>
+
+### D432 -- `:w` does not check whether the file changed on disk since it was read
+- Kind: behavioral
+- Operation(s): `:w` after the file was changed by another program
+- Fixture: `f.txt`
+- Keys: open f.txt; in another process `echo new > f.txt`; then `x`, `:w`
+- nvi: "f.txt: file modified more recently than this copy; use ! to override" (common/exf.c file_write, st_mtime / dev / inode test); `:w!` writes.
+- govi: writes, replacing the other program's change.
+- Reproduced: verification agent vfile (throwaway Go test plus nvi source), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-2 (found while verifying)); verified 2026-12-08
+
+<a id="D433"></a>
+
+### D433 -- A dangling backup symlink makes `:w` create the file it points to
+- Kind: behavioral (security)
+- Operation(s): `:w` with the backup option set
+- Fixture: `f.txt`; `f.txt.bak` a symlink to a file that does not exist
+- Keys: `:set backup=%.bak`, `x`, `:w`
+- nvi: opens the backup with O_CREAT|O_EXCL (common/exf.c file_backup): "%.bak: File exists"; nothing is created. It also refuses a backup owned by someone else.
+- govi: os.WriteFile follows the link and creates the target with the file's text (engine/backup.go); no owner check.
+- Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Following a link to an existing file of the user's own is the same in nvi.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-23); verified 2026-12-08
+
+<a id="D434"></a>
+
+### D434 -- `:source` reads the whole file before any size check
+- Kind: behavioral
+- Operation(s): `:source` of a huge file or a device
+- Fixture: none
+- Keys: `:so /dev/zero`
+- nvi: fstat, then a file over 1 MB fails with "Cannot allocate memory" (ENOMEM, ex/ex_source.c); reads only st_size bytes, so /dev/zero is an empty script.
+- govi: reads until memory runs out (10.9 GB heap after 2 s, engine/startup.go). Startup files are bounded by their ownership checks only.
+- Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-23); verified 2026-12-08
+
+<a id="D435"></a>
+
+### D435 -- A failed recovery write is silent, and the recovery file is not fsynced
+- Kind: behavioral
+- Operation(s): recovery file updates
+- Fixture: any modified buffer
+- Keys: make the recovery directory unwritable after the first change (`chmod 0555`), then change the buffer and wait for the sync
+- nvi: "File backup failed: ..." and recovery is turned off for the file (common/recover.c rcv_sync); the database sync calls fsync.
+- govi: no message; the dirty flag is cleared, so the stale recovery file is not retried until the next change (engine/recovery.go syncRecovery); a failed first write leaves an empty placeholder; no Sync before the rename, so a power loss can leave an empty recovery file.
+- Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-9); verified 2026-12-08
+
+<a id="D436"></a>
+
+### D436 -- The line cache is bounded by runes, not by entry count
+- Kind: performance (memory)
+- Operation(s): any whole-file pass (`:%s`, `:g`, `:w`, recovery write) on a large file
+- Fixture: a file of 5M empty lines (4 MB)
+- Keys: `:%s/x/y/`
+- nvi: its page cache is bounded by pages.
+- govi: origCache holds one entry per line with runes=0: 373 MB live heap (449 MB for 5M one-rune lines) (engine/buffer/original_cache.go).
+- Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Fix idea: charge each entry a fixed cost, or cap the entry count.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-35); verified 2026-12-08
+
+<a id="D437"></a>
+
+### D437 -- GoVi.app: a colon line wider than the window is cut off, cursor off the grid
+- Kind: behavioral (GUI)
+- Operation(s): typing a long `:` command in GoVi.app
+- Fixture: a 20-column window
+- Keys: `:` followed by 30 characters
+- nvi: wraps the colon line and scrolls (as govi's terminal frontend does).
+- govi: GoVi.app truncates the line at the right edge and puts the cursor at column 31 of 20 (frontend/grid/grid.go drawSpansAt, placeCursor have no wrap).
+- Reproduced: verification agent varch (grid compose test), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-28); verified 2026-12-08
+
+<a id="D438"></a>
+
+### D438 -- GoVi.app ignores `:set columns` / `:set lines` on a single screen
+- Kind: behavioral (GUI)
+- Operation(s): `:set co=N`, `:set li=N` in GoVi.app
+- Fixture: 10 lines of 50 characters; a 60x8 window
+- Keys: `:set co=40` then `G`; `:set li=6` then `^G`
+- nvi: lays the screen out at the new size ([D142](#D142)).
+- govi: the engine wraps and scrolls for N, but the grid draws at the window size: `~` rows under real text, output and prompts at the window bottom, mouse clicks mapped through the wrong width (frontend/grid/grid.go composeEditor uses g.Cols/g.Rows).
+- Reproduced: verification agent varch (grid compose test), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-28); verified 2026-12-08
+
+<a id="D439"></a>
+
+### D439 -- Wide characters on the status and colon lines are drawn one column each
+- Kind: behavioral
+- Operation(s): messages and colon commands containing CJK or other wide characters
+- Fixture: none
+- Keys: `:f \u65e5\u672c.txt`; `:e \u65e5\u672c\u8a9e.txt`
+- nvi: not comparable: the local nvi build shows the raw bytes.
+- govi: the terminal drops characters (`:f \u65e5\u672c.txt` reports `\u65e5.txt: name changed`, `:e \u65e5\u672c\u8a9e.txt` shows `:e \u65e5\u8a9etxt`); GoVi.app overlaps the glyphs; in both the cursor sits past the text. Buffer rows are correct. (frontend/tcell/screen.go drawStatus, drawSpansAt, drawText; frontend/grid the same.)
+- Reproduced: verification agent varch (goterm and grid tests), 2026-12-08, at 04a0b6e
+- Notes: names written as \u escapes (U+65E5 U+672C U+8A9E, each two columns wide).
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-28); verified 2026-12-08
+
+<a id="D440"></a>
+
+### D440 -- GoVi.app crashes when a selection starting past the right margin is copied
+- Kind: behavioral (crash)
+- Operation(s): mouse selection and Cmd-C in GoVi.app
+- Fixture: a 24x80 window
+- Keys: start a drag on the status line or a `~` row, drag up and out past the right edge, Cmd-C
+- nvi: n/a (no GUI).
+- govi: ScreenLinearRangeText panics with "makeslice: len out of range"; the app exits with every window (recovery files remain). cellAt (GoviView.swift, GoviPadView.swift) clamps x only below 0; gui/bridge has no recover().
+- Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-6); verified 2026-12-08
+
+<a id="D441"></a>
+
+### D441 -- GoVi.app: engine calls during a long command (tooltip race on macOS, tab close on iOS)
+- Kind: behavioral (GUI)
+- Operation(s): a long `:g` / `:s` in GoVi.app
+- Fixture: 400k lines
+- Keys: macOS: `:set tooltipfile=...`, hover, then start `:g/xx/s//yy/`. iOS: start `:g/xx/s//yy/`, then tap the tab's close button or "Save and Close"
+- nvi: n/a (no GUI).
+- govi: macOS: the tooltip timer fires while engineInput pumps the run loop and calls GoviTooltipAt -> WithView with no lock: the race detector reports a data race. iOS: the poll callback pumps the run loop; close does not check engineBusy, so the engine is closed mid-command (391,808 of 400k lines read back empty) and Save can write a half-applied buffer.
+- Reproduced: verification agent vgui (throwaway Go test with -race), 2026-12-08, at 04a0b6e
+- Notes: Gemini's own claim (GoviClose racing a command on macOS) is refuted: engineInput defers everything but ^C.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-16); verified 2026-12-08
+
+<a id="D442"></a>
+
+### D442 -- `govi -g` / `:gui`: payload left behind on failure, newline in a name injects payload lines
+- Kind: behavioral (GUI)
+- Operation(s): handing files to GoVi.app
+- Fixture: a file named `a<newline>file=..<newline>silent=1`; or GoVi.app not installed
+- Keys: `govi -g *`; `:gui` when `open` fails
+- nvi: n/a (no GUI).
+- govi: a name with a newline adds payload lines (extra files opened, silent=1); when a step fails the ctx- payload, the govwait FIFO and a vi.* temp stay behind, and the next cold launch of GoVi.app replays the old payload (cmd/govi launch_darwin.go, main.swift pendingPayloadTokens).
+- Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Gemini's FIFO TOCTOU claim is refuted.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-24); verified 2026-12-08
+
+<a id="D443"></a>
+
+### D443 -- `:gui` releases the file lock after launching GoVi.app
+- Kind: behavioral (GUI)
+- Operation(s): `:gui`
+- Fixture: a modified buffer
+- Keys: `:gui`
+- nvi: n/a.
+- govi: exgui.go runs guiHandoff (which runs open) before releaseLocks; if the app opens the file first it gets "already locked, session is read-only". The window is about a millisecond.
+- Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Fix idea: release before the handoff, retake on failure.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-20); verified 2026-12-08
+
+<a id="D444"></a>
+
+### D444 -- A failed GoviStart leaves the startup temp file
+- Kind: behavioral (GUI)
+- Operation(s): opening a GoVi.app window whose startup file quits
+- Fixture: `$HOME/.nexrc` = `e` / `q`
+- Keys: open a window
+- nvi: n/a.
+- govi: GoviStart returns 0 without Close, leaving $TMPDIR/vi.XXXXXX each time.
+- Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Gemini's NULL-argument claim is refuted (C.GoString(NULL) is "").
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-26); verified 2026-12-08
+
+<a id="D445"></a>
+
+### D445 -- ^C during a filter kills only the shell; its children keep running
+- Kind: behavioral
+- Operation(s): interrupting `:!`-family filters
+- Fixture: `f.txt`
+- Keys: `:%!sleep 48; echo done`, then ^C; `pgrep -f "sleep 48"`
+- nvi: the whole process group gets SIGINT (raw mode keeps ISIG); no survivor.
+- govi: `sleep 48` keeps running; the waiting goroutine and pipes live until it exits (engine/interrupt.go Process.Kill, no process group).
+- Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
+- Notes: The bangcapture PTY path does not leak (the shell is a session leader). Fix idea: Setpgid and kill -pid.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-18); verified 2026-12-08
+
+<a id="D446"></a>
+
+### D446 -- ^C cannot stop a backtick file-name expansion
+- Kind: behavioral
+- Operation(s): `:e` with a backtick or shell-glob argument
+- Fixture: any file
+- Keys: ``:e `sleep 38; echo zz` `` then ^C
+- nvi: "Interrupted" within milliseconds.
+- govi: waits the full 38 seconds (engine/shell.go shellExpand uses c.Output()).
+- Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
+- Notes: Names from % and # reach the shell unquoted in both editors (nvi ex/ex_argv.c).
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-25); verified 2026-12-08
+
+<a id="D447"></a>
+
+### D447 -- `:sh` from a startup file starts in the launch directory, not after `:cd`
+- Kind: behavioral
+- Operation(s): `:sh` in EXINIT / .exrc after `:cd`
+- Fixture: none
+- Keys: `EXINIT='cd /usr|sh' vi`, then `pwd`
+- nvi: not comparable: nvi shows a blank screen whenever EXINIT holds `cd`.
+- govi: `pwd` prints the launch directory (frontend/tcell/shell.go RunShell has no cmd.Dir); `-c 'cd /usr|sh'` is right.
+- Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-19); verified 2026-12-08
+
+<a id="D448"></a>
+
+### D448 -- Linux: a successful captured `:!` may report an I/O error
+- Kind: behavioral (unverified)
+- Operation(s): `:!cmd` through the PTY capture (`bangcapture`, or a `:!` not typed on the colon line)
+- Fixture: none
+- Keys: on Linux: `:set bangcapture`, `:!true`
+- nvi: n/a.
+- govi: bangpty_unix.go keeps the copy error when the command succeeded, and a Linux pty master returns EIO after the child exits. Not run: no Linux host here.
+- Reproduced: verification agent vproc (code reading), 2026-12-08, at 04a0b6e
+- Notes: Plausible only. Fix idea: treat EIO from the copy as end of output.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-18); verified 2026-12-08
+
+<a id="D449"></a>
+
+### D449 -- An interrupted `:%!` keeps the lines; nvi deletes them
+- Kind: behavioral
+- Operation(s): interrupting a whole-file filter
+- Fixture: `f.txt`, 30 lines
+- Keys: `:%!sleep 10`, then ^C
+- nvi: "Interrupted; 30 lines deleted": the range is replaced by the (empty) output.
+- govi: keeps the 30 lines.
+- Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
+- Notes: govi's result is arguably better; proposed keep govi (user to decide).
+- Found by: verification agent, found while verifying G-18
+
+<a id="D450"></a>
+
+### D450 -- File-name completion splits a multibyte character
+- Kind: behavioral
+- Operation(s): `filec` completion on the colon line
+- Fixture: files `caf\u00e9`, `caf\u00e8` (or `\u3042.txt`, `\u3044.txt`)
+- Keys: `:e caf<Tab>`
+- nvi: compares whole characters (vi/v_txt.c txt_fc), so the prefix stays `caf`.
+- govi: compares bytes and inserts U+FFFD: `:e caf\ufffd`; Enter then opens a name that does not exist (engine/filecomplete.go).
+- Reproduced: verification agent vtext (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: NFD names can also be split between a letter and its accent.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-11); verified 2026-12-08
+
+<a id="D451"></a>
+
+### D451 -- C1 control characters are drawn as a blank column
+- Kind: cosmetic
+- Operation(s): displaying U+0080-U+009F
+- Fixture: a line holding U+0080
+- Keys: open it
+- nvi: shows `\x80` (4 columns, common/key.c v_key_name).
+- govi: one blank column; the character cannot be seen (engine/display.go runeWidth).
+- Reproduced: verification agent vtext (throwaway Go test and raw terminal output), 2026-12-08, at 04a0b6e
+- Notes: Gemini's claim that C1 bytes reach the terminal is refuted.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-11); verified 2026-12-08
+
+<a id="D452"></a>
+
+### D452 -- `:cs kill` hangs when cscope is still writing
+- Kind: behavioral
+- Operation(s): `:cscope kill` / `reset` / quitting with a connection
+- Fixture: a cscope that writes 300 KB after its stdin closes
+- Keys: `:cs add`, then `:cs kill 1`
+- nvi: closes the read pipe first (ex/ex_cscope.c terminate), so the child gets EPIPE; nvi carries on.
+- govi: closes only stdin, then waits: hangs for good (engine/cscope.go terminate).
+- Reproduced: verification agent vtext (throwaway Go test and goterm, mock cscope), 2026-12-08, at 04a0b6e
+- Notes: A real cscope rarely does this.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-12); verified 2026-12-08
+
+<a id="D453"></a>
+
+### D453 -- Regex: `*` recurses per repetition (stack overflow on long lines) and `.*X` is quadratic
+- Kind: behavioral (crash)
+- Operation(s): searches and substitutes with `*` / `.*` / `[^,]*` on long lines
+- Fixture: one line of 5M characters; one of 40K
+- Keys: `:s/.*/x/` on the 5M line; `/.*foo` on the 40K line (no match)
+- nvi: 0.1 s and 0.025 s.
+- govi: "fatal error: stack overflow" (about 256 bytes of stack per character; unsaved work since the last recovery sync is lost); the search takes 47 s and allocates tens of GB (engine/regex match.go, regex.go).
+- Reproduced: verification agent vtext (throwaway Go test), 2026-12-08, at 04a0b6e
+- Notes: Fix idea: loop for single-character or class operands of `*`; prune start positions (or a linear matcher without back-references). The per-column MatchLast cost is not a problem.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-36); verified 2026-12-08
 
 ## Excluded / not counted
 
