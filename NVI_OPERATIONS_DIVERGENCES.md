@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 454 (D001-D454). D258-D454 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 456 (D001-D456). D258-D456 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -580,7 +580,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D432](#D432) -- `:w` does not refuse when the file changed on disk since it was read ("file modified more recently than this copy")
 - [FIXED] level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
 - [FIXED] level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
-- level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
+- [FIXED] level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
 - level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
 - level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
 - level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
@@ -599,7 +599,9 @@ numbered list when the list is next renumbered.
 - level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
 - level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
 - level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
-- level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
+- [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
+- level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
+- level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -633,7 +635,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D454, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D456, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5931,6 +5933,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: exit 0.
 - govi: "script, 2: No write since last change (use ! to override)", exit 1. Reproduces at 10148af; vi mode not checked.
 - Reproduced: D325 fix agent (batch), 2026-12-08
+- Also in vi mode (fixd435 agent, 2026-12-09, at 9c41710): see [D456](#D456).
 - Found by: D325 fix agent
 
 <a id="D348"></a>
@@ -7169,7 +7172,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D435"></a>
 
-### D435 -- A failed recovery write is silent, and the recovery file is not fsynced
+### D435 -- A failed recovery write is silent, and the recovery file is not fsynced [FIXED]
 - Kind: behavioral
 - Operation(s): recovery file updates
 - Fixture: any modified buffer
@@ -7177,6 +7180,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "File backup failed: ..." and recovery is turned off for the file (common/recover.c rcv_sync); the database sync calls fsync.
 - govi: no message; the dirty flag is cleared, so the stale recovery file is not retried until the next change (engine/recovery.go syncRecovery); a failed first write leaves an empty placeholder; no Sync before the rename, so a power loss can leave an empty recovery file.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-09, user: fix one at a time): a recovery file that cannot be written is reported as nvi does and recovery is turned off for that file (shared by its split screens), as nvi clears F_RCV_ON. First change: "Error: <recdir>: <reason>" or "Error: Preservation failed: <file>: <reason>", then "Modifications not recoverable if the session fails". Later write: "Error: File backup failed: <recovery file>: <reason>", once; the last good recovery file is kept. :preserve then says "Preservation of this file not possible"; only a new edit of the file (:e!) turns recovery on again, not :w (as nvi). Each write goes to a temporary file that is fsynced, then renamed (directory fsynced), so no empty or partial recovery file is left. A report raised while a prompt or the colon line is up is shown with the next command. Left: nvi reports an unwritable recdir when the file is opened ([D455](#D455)); a recdir made unwritable after the first change stops govi (atomic rename) where nvi goes on writing its backing file in place. Tests: engine/recoveryfail_test.go TestRecoveryFirstWriteFailsD435, TestRecoveryLaterWriteFailsD435, TestRecoveryWriteFaultD435, TestPreserveSyncFailsD435, TestRecoveryOffPerFileD435, TestRecoveryFailExModeD435, TestRecoveryFailShownLaterD435; cmd/govi TestRun_exBatchWriteFail.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-9); verified 2026-12-08
 
 <a id="D436"></a>
@@ -7412,7 +7416,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D454"></a>
 
-### D454 -- An appended or partial-range write makes no backup
+### D454 -- An appended or partial-range write makes no backup [FIXED]
 - Kind: behavioral
 - Operation(s): `:w >>`, `:N,Mw` with the backup option set
 - Fixture: `f.txt`, 2 lines
@@ -7420,7 +7424,33 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: file_write calls file_backup for every write, so `f.txt.bak` is created holding the old text.
 - govi: only the whole-file save path makes a backup; the append and range path (engine/excmds.go exWrite, writeRange) makes none.
 - Reproduced: fixd433 agent (goterm), 2026-12-09
+- Fixed (2026-12-09, user: fix one at a time): appended and partial-range writes make the backup as nvi's file_write does for every write: :w >> %, :1w!, :w >> other, :1w! other (the other file's text goes to the expansion of the option, % being the current file); a new file has none; :w !cmd none. A failed backup stops the write unless forced. Tests: engine/backup_test.go TestBackupAppendAndRangeD454, TestBackupAppendFailsD454; goterm probe matches nvi in 12 cases.
 - Found by: fixd433 agent
+
+<a id="D455"></a>
+
+### D455 -- An unwritable recovery directory is reported only at the first change
+- Kind: behavioral
+- Operation(s): opening a file when the recovery directory cannot be written
+- Fixture: `f.txt`; recdir mode 0500
+- Keys: `vi f.txt`; then `:pre`
+- nvi: on open, "Error: <recdir>: Permission denied", "Modifications not recoverable if the session fails", Press any key (common/exf.c file_init -> recover.c rcv_tmp); `:pre` says "Preservation of this file not possible".
+- govi: opens silently; the same two messages come at the first change.
+- Reproduced: fixd435 agent (goterm), 2026-12-09
+- Found by: fixd435 agent
+
+<a id="D456"></a>
+
+### D456 -- A `:s` or `:g` that changes nothing marks the buffer modified (vi mode too)
+- Kind: behavioral
+- Operation(s): `:s`, `:%s`, `:g` with no change, then `:q`
+- Fixture: `hello`, `world`
+- Keys: `j:s/h/j/` then `:q`; also `:%s/zzz/y/`, `:g/zzz/d`
+- nvi: `:q` exits; `:f` says "unmodified"; no recovery file.
+- govi: "No write since last change (use ! to override)"; `:f` says "modified"; a recovery file is made.
+- Reproduced: fixd435 agent (goterm), 2026-12-09, at 9c41710
+- Notes: the script form is [D347](#D347).
+- Found by: fixd435 agent
 
 ## Excluded / not counted
 
