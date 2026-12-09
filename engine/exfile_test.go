@@ -141,6 +141,7 @@ func TestExBackup(t *testing.T) {
 	dir := t.TempDir()
 	p := writeTemp(t, dir, "f.txt", "original\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{p}); err != nil {
 		t.Fatal(err)
 	}
@@ -189,6 +190,7 @@ func TestExAlternateName(t *testing.T) {
 
 	// Successful :e sets alt to the file being left (rule 2).
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	if err := e.exExecute("edit " + b); err != nil {
@@ -208,6 +210,7 @@ func TestExAlternateName(t *testing.T) {
 
 	// :w file sets alt to the target.
 	e2 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e2)
 	e2.OpenArgs([]string{a})
 	e2.Resize(10, 40)
 	if err := e2.exExecute("w " + c); err != nil {
@@ -232,6 +235,7 @@ func TestMultiFileNavigation(t *testing.T) {
 	c := writeTemp(t, dir, "c.txt", "file c\n")
 
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{a, b, c}); err != nil {
 		t.Fatal(err)
 	}
@@ -269,6 +273,7 @@ func TestEditPreservesOptions(t *testing.T) {
 	b := writeTemp(t, dir, "b.txt", "BBB\n")
 
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	e.exExecute("set ai sw=3")
@@ -342,6 +347,7 @@ func TestEditModifiedGuard(t *testing.T) {
 	a := writeTemp(t, dir, "a.txt", "AAA\n")
 	b := writeTemp(t, dir, "b.txt", "BBB\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	drive(e, "x") // modify
@@ -364,6 +370,7 @@ func TestEditAlternateFileExpansion(t *testing.T) {
 	a := writeTemp(t, dir, "a.txt", "AAA\n")
 	b := writeTemp(t, dir, "b.txt", "BBB\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a, b})
 	e.Resize(10, 40)
 
@@ -392,6 +399,7 @@ func TestWriteCurrentFileExpansion(t *testing.T) {
 	dir := t.TempDir()
 	a := writeTemp(t, dir, "a.txt", "hello\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	drive(e, "x") // "ello", modified
@@ -458,6 +466,7 @@ func TestWriteGlobTooMany(t *testing.T) {
 	a := writeTemp(t, dir, "a.txt", "A\n")
 	writeTemp(t, dir, "b.txt", "B\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	if err := e.exExecute("set shell=/bin/sh"); err != nil { // deterministic glob
@@ -474,6 +483,7 @@ func TestZZWritesAndQuits(t *testing.T) {
 	dir := t.TempDir()
 	a := writeTemp(t, dir, "a.txt", "hello\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	drive(e, "x")  // delete 'h' -> "ello", modified
@@ -493,6 +503,7 @@ func TestZQIsNotACommand(t *testing.T) {
 	dir := t.TempDir()
 	a := writeTemp(t, dir, "a.txt", "hello\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	drive(e, "ZQ")

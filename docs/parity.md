@@ -390,6 +390,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | `-F` (no snapshot) | error msg | ✅ | prints the same "no longer supported" warning and continues |
 | `-` (= `-s`) historic | yes | ✅ | translated like `+cmd` (nvi v_obsolete) |
 | `-n` skip startup files/EXINIT | no | ✅ | govi extension (nvi has no such flag; its `-s` also skips startup as part of batch mode, as does govi's) |
+| `-N` skip the open-time recovery check | no | ✅ | govi extension: govi looks for a recovery file when it opens a file (nvi only for `-r`/`:recover`) and says "recovery file exists"; `-N` turns that off. The look reads only headers of `recover.<name>.*`, says "Looking for recovery files; ^C to stop" after a second, and ^C stops it. Terminal only (GoVi.app always looks); never in ex batch mode |
 | `-g` / `-G` GUI launch | no | ✅ | govi extensions (GoVi.app); `-G` = launch and wait |
 
 ---
@@ -425,8 +426,9 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
   options of its own for the GUI/renderer.
 - **Command line:** full nvi parity (section 4): every nvi flag including ex
   batch `-s`, the `ex`/`view` program names (plus `goex`/`goview` spellings),
-  and the historic `+cmd`/`-` forms. govi adds `-n` (skip startup files) and
-  the `-g`/`-G` GUI launchers.
+  and the historic `+cmd`/`-` forms. govi adds `-n` (skip startup files),
+  `-N` (skip the govi-only look for recovery files on open) and the `-g`/`-G`
+  GUI launchers.
 - **Evidence:** every row of this matrix was verified against nvi 1.81.6 through
   the goterm harness (or by source reading where the PTY model cannot drive a
   feature) in the 2026-07 review; see the historical

@@ -181,6 +181,7 @@ func TestExReadForms(t *testing.T) {
 	// An unnamed buffer: nvi reads its empty temporary file, so no error and
 	// no change.
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.Resize(10, 40)
 	if err := e.exExecute("r"); err != nil {
 		t.Errorf("unnamed :r: %v", err)

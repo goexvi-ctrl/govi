@@ -178,6 +178,13 @@ func (e *Engine) awaitCmd(c *exec.Cmd, finish func() (string, error)) (string, e
 	}
 }
 
+// ClearInterrupt drops an interrupt that nothing is left to see. A host calls
+// it after running engine work outside Input, which clears the interrupt
+// itself when a command ends: the files a terminal session opens at startup,
+// and an ex mode command line (ExFeed). Without it a ^C typed then would stop
+// the first search or :g that follows.
+func (e *Engine) ClearInterrupt() { e.clearInterrupt() }
+
 // clearInterrupt resets both interrupt representations. It is deferred at the
 // top of Engine.Input so the reset happens when the command finishes: this
 // command's interruptible loops observe a ^C set (possibly out of band, ahead of

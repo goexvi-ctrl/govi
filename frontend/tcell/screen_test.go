@@ -342,6 +342,8 @@ func newTestEngine(t *testing.T, fe engine.Frontend) *engine.Engine {
 	if err := eng.RunEx("set recdir=" + t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
+	// As govi -N: the tests do not look for recovery files on open.
+	eng.SetRecoveryCheck(false)
 	return eng
 }
 

@@ -20,10 +20,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pborman/getopt/v2"
@@ -38,23 +40,25 @@ import (
 // getopt(3) behavior: short flags combine (-Gs), -- ends option parsing, and
 // parsing stops at the first non-option argument. The set matches nvi's
 // (common/main.c) except -s, which nvi spells as ex batch mode and govi as
-// skip-startup, plus the -g/-G GUI extensions.
+// skip-startup, plus -N (no look for recovery files on open) and the -g/-G
+// GUI extensions.
 type cliOptions struct {
-	Help      bool     `getopt:"--help -h display this help and exit"`
-	Commands  []string `getopt:"-c=command run the ex command once the file is loaded (+command also works)"`
-	Ex        bool     `getopt:"-e start in ex mode (as if invoked as ex)"`
-	NoSnap    bool     `getopt:"-F historic no-snapshot option; not supported"`
-	GUI       bool     `getopt:"-g open the files in the GoVi.app GUI instead of the terminal"`
-	GUIWait   bool     `getopt:"-G like -g, and block until the tabs/windows for these files are closed"`
-	Lisp      bool     `getopt:"-l set the showmatch option (and lisp, which is inert here as in nvi)"`
-	Readonly  bool     `getopt:"-R set the readonly option (also: invoked as view/nview/goview)"`
-	Recover   bool     `getopt:"-r recover the named file from a recovery file"`
-	NoStartup bool     `getopt:"-n do not read startup files or EXINIT/NEXINIT"`
-	Secure    bool     `getopt:"-S set the secure option: shell access disabled"`
-	Silent    bool     `getopt:"-s ex batch mode: run the ex commands on standard input (ex only; implied when stdin is not a terminal)"`
-	Tag       string   `getopt:"-t=tag start editing at the tag"`
-	Vi        bool     `getopt:"-v start in vi mode (overrides an ex program name; the last of -e and -v wins)"`
-	Window    string   `getopt:"-w=size set the window option to size lines"`
+	Help       bool     `getopt:"--help -h display this help and exit"`
+	Commands   []string `getopt:"-c=command run the ex command once the file is loaded (+command also works)"`
+	Ex         bool     `getopt:"-e start in ex mode (as if invoked as ex)"`
+	NoSnap     bool     `getopt:"-F historic no-snapshot option; not supported"`
+	GUI        bool     `getopt:"-g open the files in the GoVi.app GUI instead of the terminal"`
+	GUIWait    bool     `getopt:"-G like -g, and block until the tabs/windows for these files are closed"`
+	Lisp       bool     `getopt:"-l set the showmatch option (and lisp, which is inert here as in nvi)"`
+	NoRecCheck bool     `getopt:"-N do not look for recovery files when opening files (-r and :recover still work; not with -g/-G)"`
+	Readonly   bool     `getopt:"-R set the readonly option (also: invoked as view/nview/goview)"`
+	Recover    bool     `getopt:"-r recover the named file from a recovery file"`
+	NoStartup  bool     `getopt:"-n do not read startup files or EXINIT/NEXINIT"`
+	Secure     bool     `getopt:"-S set the secure option: shell access disabled"`
+	Silent     bool     `getopt:"-s ex batch mode: run the ex commands on standard input (ex only; implied when stdin is not a terminal)"`
+	Tag        string   `getopt:"-t=tag start editing at the tag"`
+	Vi         bool     `getopt:"-v start in vi mode (overrides an ex program name; the last of -e and -v wins)"`
+	Window     string   `getopt:"-w=size set the window option to size lines"`
 }
 
 // editorHost is the terminal frontend run() drives. Tests substitute a
@@ -149,9 +153,9 @@ func obsArgs(args []string) []string {
 }
 
 // usageText is nvi's short usage (cl/cl_funcs.c cl_usage), printed after a
-// command-line error, with govi's own flags (-n, -g, -G, -h) added.
-const usageText = `usage: ex [-eFnRrSsv] [-c command] [-t tag] [-w size] [file ...]
-usage: vi [-eFGghlnRrSv] [-c command] [-t tag] [-w size] [file ...]
+// command-line error, with govi's own flags (-N, -n, -g, -G, -h) added.
+const usageText = `usage: ex [-eFNnRrSsv] [-c command] [-t tag] [-w size] [file ...]
+usage: vi [-eFGghlNnRrSv] [-c command] [-t tag] [-w size] [file ...]
 `
 
 // scanFlags walks the option arguments the way getopt(3) does and reports
@@ -289,6 +293,19 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	eng := engine.New(fe, engine.Options{})
 	fe.Attach(eng)
+	if opts.NoRecCheck {
+		eng.SetRecoveryCheck(false)
+	}
+	// Until the editor's own signal handling starts (Run), a ^C stops what
+	// the engine is doing instead of killing the editor: the look for
+	// recovery files when the files named here are opened, which says so
+	// when it is slow ("Looking for recovery files; ^C to stop"). A batch
+	// script is ended by a ^C as before; it does not look.
+	stopIntr := func() {}
+	if !batch {
+		stopIntr = catchStartupInterrupts(eng)
+	}
+	defer func() { stopIntr() }()
 	if batch {
 		// With no screen, the size comes from standard error's terminal,
 		// $TERM's terminfo entry or 24x80, overridden by LINES and COLUMNS,
@@ -440,8 +457,41 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return runBatch(eng, stdin, stdout, stderr)
 	}
 
+	stopIntr()
 	runEditor(fe)
 	return 0
+}
+
+// catchStartupInterrupts passes a SIGINT -- the terminal is still in cooked
+// mode, so ^C is a signal -- to the engine (Engine.Interrupt) until stop is
+// called, instead of letting it kill the editor. stop ends that and drops an
+// interrupt nothing used, so it cannot stop the first command typed. It may
+// be called more than once.
+func catchStartupInterrupts(eng *engine.Engine) (stop func()) {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt)
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		for {
+			select {
+			case <-ch:
+				eng.Interrupt()
+			case <-done:
+				return
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			signal.Stop(ch)
+			close(done)
+			<-finished
+			eng.ClearInterrupt()
+		})
+	}
 }
 
 // nullHost is the editor host for ex batch mode: there is no terminal, and

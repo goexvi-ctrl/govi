@@ -48,6 +48,7 @@ func cscopeEngine(t *testing.T) (*Engine, string) {
 	t.Helper()
 	dir := buildCscopeDB(t)
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	t.Cleanup(func() { e.Close() })
 	if err := e.Open(filepath.Join(dir, "foo.c")); err != nil {
 		t.Fatal(err)
@@ -133,6 +134,7 @@ func TestCscopeFindMultipleAndNav(t *testing.T) {
 
 func TestCscopeFindNoConnections(t *testing.T) {
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	t.Cleanup(func() { e.Close() })
 	e.Resize(23, 80)
 	err := e.RunEx("cscope find g add")
@@ -182,6 +184,7 @@ func TestCscopeDisplayAndKill(t *testing.T) {
 
 func TestCscopeHelp(t *testing.T) {
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	t.Cleanup(func() { e.Close() })
 	e.Resize(23, 80)
 	if err := e.RunEx("cscope help"); err != nil {
@@ -246,6 +249,7 @@ func TestCscopeResultNames(t *testing.T) {
 	}
 	for _, c := range cases {
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		e.cwd = root
 		if err := e.Open("other.txt"); err != nil {
 			t.Fatal(err)
@@ -312,6 +316,7 @@ func TestCscopeOlderWholeSeconds(t *testing.T) {
 				t.Fatal(err)
 			}
 			e := New(&captureFrontend{}, Options{})
+			cleanupEngine(t, e)
 			defer e.Close()
 			if err := e.Open(src); err != nil {
 				t.Fatal(err)

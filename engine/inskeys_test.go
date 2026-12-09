@@ -404,6 +404,7 @@ func TestUnicodeOption(t *testing.T) {
 		t.Errorf("off.rc lacks set nounicode:\n%s", data)
 	}
 	f := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, f)
 	f.runStartupScript("off.rc", string(data))
 	if out := f.TakeStartupOutput(); len(out) != 0 || f.scr.opts.Bool("unicode") {
 		t.Errorf("sourcing off.rc: output %q, unicode %v", out, f.scr.opts.Bool("unicode"))

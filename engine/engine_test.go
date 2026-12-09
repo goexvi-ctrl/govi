@@ -34,11 +34,23 @@ func newTestEngine(t *testing.T, content string) (*Engine, *captureFrontend, str
 	}
 	fe := &captureFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(path); err != nil {
 		t.Fatal(err)
 	}
 	e.Resize(10, 40)
 	return e, fe, path
+}
+
+// cleanupEngine ends e when the test does: it closes the engine and removes
+// the recovery file its edits left, so the tests do not fill the recovery
+// directory (TestMain fails the run if any are left). A real session that
+// ends without a quit keeps its recovery file; only the tests throw it away.
+func cleanupEngine(t testing.TB, e *Engine) {
+	t.Cleanup(func() {
+		e.removeRecovery()
+		e.Close()
+	})
 }
 
 func (e *Engine) cursor() Pos { return e.scr.cursor }

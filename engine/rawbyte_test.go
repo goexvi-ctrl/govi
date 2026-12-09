@@ -230,6 +230,7 @@ func TestRawBytesRecovery(t *testing.T) {
 		t.Fatalf("recovered lines %q", rec.lines)
 	}
 	e2 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e2)
 	e2.exExecute("set recdir=" + filepath.Dir(e.recoverPath))
 	if err := e2.Recover(path); err != nil {
 		t.Fatal(err)

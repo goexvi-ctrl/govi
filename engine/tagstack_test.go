@@ -19,6 +19,7 @@ func tagFixture(t *testing.T) *Engine {
 	writeTemp(t, dir, "c.txt", "see1\nsee2\nsee3\n")
 	writeTemp(t, dir, "tags", "bar\tb.txt\t2\nbaz\tc.txt\t/^see2$/\nfoo\tmain.txt\t/^two$/\npp\tmain.txt\t99\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{"main.txt"}); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +67,7 @@ func TestTagForceOverridesModified(t *testing.T) {
 	writeTemp(t, dir, "c.c", "int x;\nint main() {\n  foo();\n}\nvoid foo() {\n}\n")
 	writeTemp(t, dir, "tags", "foo\tc.c\t/^void foo/\nmain\tc.c\t/^int main/\n")
 	e = New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{"c.c"}); err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +205,7 @@ func TestTagAddresses(t *testing.T) {
 	writeTemp(t, dir, "m.txt", "one\n   two\n  three\n")
 	writeTemp(t, dir, "tags", "ind\tm.txt\t/^   two$/\nnope\tm.txt\t/^zzz$/\nnum\tm.txt\t3\n")
 	e = New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{"m.txt"}); err != nil {
 		t.Fatal(err)
 	}
@@ -232,6 +235,7 @@ func TestTagFileLookup(t *testing.T) {
 	writeTemp(t, dir, "sub/tags", "foo\t../main.txt\t2\nzap\tb.txt\t3\n")
 	writeTemp(t, dir, "unsorted", "foo\tmain.txt\t1\nbar\tb.txt\t2\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{"b.txt"}); err != nil {
 		t.Fatal(err)
 	}
@@ -329,6 +333,7 @@ func TestCtrlBracketKeyword(t *testing.T) {
 		writeTemp(t, dir, "tags", "-foo\tt1.txt\t1\nbar\tt1.txt\t2\nfoo\tt1.txt\t3\nfoobar\tt1.txt\t4\n")
 		fe := &captureFrontend{}
 		e := New(fe, Options{})
+		cleanupEngine(t, e)
 		if err := e.OpenArgs([]string{"main.txt"}); err != nil {
 			t.Fatal(err)
 		}

@@ -89,6 +89,7 @@ func newTermStubEngine(t *testing.T, content string) (*Engine, *termStub, string
 	}
 	fe := &termStub{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(path); err != nil {
 		t.Fatal(err)
 	}
@@ -330,6 +331,7 @@ func TestBangCaptureForcedWithoutTerminal(t *testing.T) {
 	}
 
 	b := New(&bangStubFrontend{}, Options{})
+	cleanupEngine(t, b)
 	if b.scr.opts.Bool("bangcapture") || b.bangCaptureForced() {
 		t.Fatal("a BangRunner host has bangcapture forced on")
 	}

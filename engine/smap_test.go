@@ -228,6 +228,7 @@ func TestWindowOptionScreens(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.SetStartupWindow(8)
 	if err := e.Open(path); err != nil {
 		t.Fatal(err)

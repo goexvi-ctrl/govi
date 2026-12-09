@@ -227,6 +227,18 @@ const (
 	TermLineInterrupt                    // ^C: back to the editor, "Interrupted"
 )
 
+// BusyIndicator is implemented by a frontend that can show a message while a
+// long operation runs inside the engine, before the operation returns and
+// the next Render: the slow open-time look for recovery files
+// (recoveryScanMsg). ShowBusy is called on the engine's input goroutine, in
+// the middle of a command and possibly before the screen is up (a file named
+// on the command line); it must show msg at once, and take it down when msg
+// is "". nvi has busy messages of its own (vi/vs_msg.c vs_busy), on the last
+// line of the screen. A frontend without it shows nothing.
+type BusyIndicator interface {
+	ShowBusy(msg string)
+}
+
 // TerminalRunner is implemented by frontends that can give the terminal to a
 // :!cmd, as nvi's ex_exec_proc does (ex/ex_shell.c): the full-screen display
 // is left for the terminal's normal screen, the command runs with the

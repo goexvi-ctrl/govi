@@ -23,6 +23,7 @@ func argFixture(t *testing.T, args ...string) *Engine {
 	writeTemp(t, dir, "a.txt", "a one\na two\n")
 	t.Chdir(dir)
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.Resize(24, 80)
 	if err := e.OpenArgs(args); err != nil {
 		t.Fatal(err)
@@ -184,6 +185,7 @@ func TestNewScreenNextFileArgs(t *testing.T) {
 
 func TestArgsAndRewindWithoutList(t *testing.T) {
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.Resize(24, 80)
 	e.exExecute("args")
 	if e.scr.msg != "No file list to display" || e.scr.msgKind != MsgError {
@@ -293,6 +295,7 @@ func TestDirectoryAsFile(t *testing.T) {
 // discarded" when commands were left.
 func TestStartupScriptStopsAtError(t *testing.T) {
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.runStartupScript("/h/.exrc", "set ts=4\nbogus\nset ai\n")
 	if e.scr.opts.Int("tabstop") != 4 || e.scr.opts.Bool("autoindent") {
 		t.Fatalf("ts=%d ai=%v: the line after the error must not run",
@@ -324,6 +327,7 @@ func TestStartupScriptNoFileYet(t *testing.T) {
 	}
 	for _, c := range cases {
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		e.runStartupScript("EXINIT", c.script)
 		if got := e.TakeStartupOutput(); len(got) != 1 || got[0] != c.want {
 			t.Errorf("EXINIT=%q: output %q, want %q", c.script, got, c.want)
@@ -331,6 +335,7 @@ func TestStartupScriptNoFileYet(t *testing.T) {
 	}
 	// Setting options and maps needs no file, and after startup the check is off.
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.runStartupScript("EXINIT", "set ai\nmap X dd\nab teh the")
 	if got := e.TakeStartupOutput(); len(got) != 0 {
 		t.Fatalf("unexpected startup output %q", got)
@@ -388,6 +393,7 @@ func TestMkexrc(t *testing.T) {
 		t.Errorf("x.rc has \"set nosecure\", which :set refuses")
 	}
 	f := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, f)
 	f.runStartupScript("x.rc", got)
 	if out := f.TakeStartupOutput(); len(out) != 0 {
 		t.Fatalf("sourcing the written file failed: %q", out)

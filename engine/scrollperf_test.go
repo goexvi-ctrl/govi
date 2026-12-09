@@ -30,6 +30,7 @@ func TestGOnLargeFileIsFast(t *testing.T) {
 	f.Close()
 
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	fh, _ := os.Open(path)
 	defer fh.Close()
 	if err := e.Open(path); err != nil {

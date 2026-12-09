@@ -57,7 +57,8 @@ func startPtySession(t *testing.T, progname string, args ...string) *ptySession 
 		}
 		bin = link
 	}
-	cmd := exec.Command(bin, append([]string{"-n"}, args...)...)
+	// -N: the tests do not look for recovery files on open.
+	cmd := exec.Command(bin, append([]string{"-n", "-N"}, args...)...)
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
 	master, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 24, Cols: 80})
 	if err != nil {

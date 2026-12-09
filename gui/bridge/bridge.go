@@ -27,6 +27,7 @@ import "C"
 
 import (
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"govi/engine"
@@ -41,11 +42,71 @@ type host struct {
 	bellPending  bool
 	shellPending bool // :shell requested an interactive shell (iOS host reads it back)
 	title        string
+
+	// busy is the engine's busy message (engine.BusyIndicator), nil when
+	// there is none. It is set on the engine's thread while a command runs
+	// and read by the host's main thread (GoviBusyMessage), so it is atomic.
+	busy atomic.Pointer[string]
 }
 
 func (h *host) Render(_ engine.View, _ engine.ChangeSet) {}
 func (h *host) Bell()                                    { h.bellPending = true }
 func (h *host) SetTitle(s string)                        { h.title = s }
+
+// ShowBusy makes host an engine.BusyIndicator: it latches the message for the
+// host to show while the command runs (GoviBusyMessage).
+func (h *host) ShowBusy(msg string) {
+	if msg == "" {
+		h.busy.Store(nil)
+		return
+	}
+	h.busy.Store(&msg)
+}
+
+// GoviBusyMessage returns the busy message the engine is showing while a long
+// command runs (the slow look for recovery files when a file is opened:
+// "Looking for recovery files; ^C to stop"), malloc'd for the caller to free,
+// or NULL when there is none. Like GoviInterrupt it is safe to call while a
+// command runs on another thread: the host polls it while it waits for one.
+//
+//export GoviBusyMessage
+func GoviBusyMessage(h C.longlong) *C.char {
+	in := get(h)
+	if in == nil {
+		return nil
+	}
+	p := in.fe.busy.Load()
+	if p == nil {
+		return nil
+	}
+	return C.CString(*p)
+}
+
+// deferRecoveryCheck makes GoviStart open its file without looking for
+// recovery files (GoviSetDeferRecoveryCheck).
+var deferRecoveryCheck bool
+
+// GoviSetDeferRecoveryCheck (non-zero) makes GoviStart skip the look for
+// recovery files when it opens its file. GoviStart runs before the window
+// exists, where a slow look could neither show its busy message nor be
+// stopped with ^C; the host runs it afterwards with GoviCheckRecovery, as an
+// input on the engine's queue. Later opens (:e, :n) look as usual.
+//
+//export GoviSetDeferRecoveryCheck
+func GoviSetDeferRecoveryCheck(on C.int) { deferRecoveryCheck = on != 0 }
+
+// GoviCheckRecovery looks for recovery files for the file being edited, as
+// opening it does, and puts "recovery file exists" on the message line when
+// there is one. It is a command like any input: the host runs it on the
+// engine's queue, polling GoviBusyMessage and forwarding ^C to GoviInterrupt
+// while it runs, then recomposes.
+//
+//export GoviCheckRecovery
+func GoviCheckRecovery(h C.longlong) {
+	if in := get(h); in != nil {
+		in.eng.CheckRecovery()
+	}
+}
 
 // instance is one editor: an engine, its frontend, the last composed grid, and
 // the host-side selection state. Instances are keyed by an integer handle so no
@@ -221,7 +282,12 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	}
 	in.eng.InitCwd()
 	if p != "" {
-		if err := in.eng.Open(p); err != nil {
+		if deferRecoveryCheck {
+			in.eng.SetRecoveryCheck(false)
+		}
+		err := in.eng.Open(p)
+		in.eng.SetRecoveryCheck(true)
+		if err != nil {
 			return 0
 		}
 	}

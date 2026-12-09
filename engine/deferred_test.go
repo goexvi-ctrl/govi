@@ -90,6 +90,7 @@ func TestAlternateFile(t *testing.T) {
 	a := writeTemp(t, dir, "a.txt", "AAA\n")
 	b := writeTemp(t, dir, "b.txt", "BBB\n")
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{a})
 	e.Resize(10, 40)
 	e.exExecute("edit " + b)
@@ -137,6 +138,7 @@ func TestTags(t *testing.T) {
 	}
 
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{src})
 	e.Resize(10, 40)
 	e.exExecute("set tags=" + tagsPath)
@@ -181,6 +183,7 @@ func TestTagsCtagsPatterns(t *testing.T) {
 	}
 
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs([]string{src})
 	e.Resize(10, 60)
 	e.exExecute("set tags=" + filepath.Join(dir, "tags"))

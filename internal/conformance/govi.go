@@ -30,6 +30,7 @@ func RunGoviVi(s ViSession) (string, error) {
 	}
 
 	eng := engine.New(nopFrontend{}, engine.Options{})
+	eng.SetRecoveryCheck(false) // as govi -N: nvi does not look on open
 	if err := eng.Open(file); err != nil {
 		return "", err
 	}
@@ -65,6 +66,7 @@ func RunGoviEx(s ExSession) (string, error) {
 	}
 
 	eng := engine.New(nopFrontend{}, engine.Options{})
+	eng.SetRecoveryCheck(false) // as govi -N: nvi does not look on open
 	if err := eng.Open(file); err != nil {
 		return "", err
 	}

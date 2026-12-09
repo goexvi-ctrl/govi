@@ -18,6 +18,7 @@ func newRecEngine(t *testing.T, content string) (*Engine, string, string) {
 		t.Fatal(err)
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(path); err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +58,7 @@ func TestRecoverRestoresChanges(t *testing.T) {
 
 	// Session B recovers using the same recdir.
 	eB := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, eB)
 	eB.Resize(10, 40)
 	eB.exExecute("set recdir=" + recdir)
 	if err := eB.Recover(path); err != nil {
@@ -127,6 +129,7 @@ func TestListRecoverable(t *testing.T) {
 	e.SyncRecovery()
 
 	e2 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e2)
 	e2.exExecute("set recdir=" + recdir)
 	entries, err := e2.ListRecoverable()
 	if err != nil {
@@ -144,6 +147,7 @@ func TestListRecoverable(t *testing.T) {
 
 	// Empty recdir reports no entries.
 	e3 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e3)
 	e3.exExecute("set recdir=" + t.TempDir())
 	entries, err = e3.ListRecoverable()
 	if err != nil {
@@ -160,6 +164,8 @@ func TestOpenWarnsAboutRecovery(t *testing.T) {
 
 	// Re-open the same file with the same recdir; it should warn.
 	e2 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e2)
+	e2.SetRecoveryCheck(true) // the test binary turns it off (TestMain)
 	e2.exExecute("set recdir=" + recdir)
 	if err := e2.Open(path); err != nil {
 		t.Fatal(err)
@@ -167,6 +173,18 @@ func TestOpenWarnsAboutRecovery(t *testing.T) {
 	msg, _ := (view{e2.scr}).Message()
 	if !strings.Contains(msg, "recover") {
 		t.Fatalf("open message = %q, want a recovery warning", msg)
+	}
+
+	// Turned off (govi -N), the open says nothing about it.
+	e3 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e3)
+	e3.SetRecoveryCheck(false)
+	e3.exExecute("set recdir=" + recdir)
+	if err := e3.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	if msg, _ := (view{e3.scr}).Message(); strings.Contains(msg, "recover") {
+		t.Fatalf("open message with the check off = %q, want no recovery warning", msg)
 	}
 }
 
@@ -193,6 +211,7 @@ func TestRecoverSetsAltName(t *testing.T) {
 			t.Fatal(err)
 		}
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		e.cwd = dir
 		if err := e.Open("f.txt"); err != nil {
 			t.Fatal(err)
@@ -219,6 +238,7 @@ func TestRecoverSetsAltName(t *testing.T) {
 		t.Fatal(err)
 	}
 	eB := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, eB)
 	t.Cleanup(func() { eB.Close() })
 	eB.cwd = dir
 	eB.Resize(10, 40)
@@ -290,6 +310,7 @@ func TestPreserveUnchanged(t *testing.T) {
 	t.Run("newfile", func(t *testing.T) {
 		recdir := t.TempDir()
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		if err := e.Open(filepath.Join(t.TempDir(), "new.txt")); err != nil {
 			t.Fatal(err)
 		}
@@ -300,6 +321,7 @@ func TestPreserveUnchanged(t *testing.T) {
 	t.Run("unnamed", func(t *testing.T) {
 		recdir := t.TempDir()
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		e.exExecute("set directory=" + t.TempDir())
 		name, err := e.MakeTempFile()
 		if err != nil {
@@ -347,6 +369,7 @@ func TestRecoverMatchesRecordedName(t *testing.T) {
 	preserve := func(t *testing.T, dir, recdir, name string) {
 		t.Helper()
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		t.Cleanup(func() { e.Close() })
 		e.cwd = dir
 		e.Resize(10, 40)
@@ -365,6 +388,7 @@ func TestRecoverMatchesRecordedName(t *testing.T) {
 	recover := func(t *testing.T, dir, recdir, name string, cmds ...string) (*Engine, error) {
 		t.Helper()
 		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
 		t.Cleanup(func() { e.Close() })
 		e.cwd = dir
 		e.Resize(10, 40)
@@ -461,6 +485,7 @@ func TestRecoverRelativeToEditorCwd(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	t.Cleanup(func() { e.Close() })
 	e.cwd = dir
 	e.Resize(10, 40)
@@ -490,6 +515,7 @@ func TestRecoverRelativeToEditorCwd(t *testing.T) {
 	}
 
 	e2 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e2)
 	t.Cleanup(func() { e2.Close() })
 	e2.cwd = dir
 	e2.Resize(10, 40)

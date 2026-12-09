@@ -216,6 +216,7 @@ func TestSharedOnlySameFile(t *testing.T) {
 		t.Fatal("screens on different files must not share")
 	}
 	e2 := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e2)
 	e2.Resize(23, 80)
 	drive(e2, "ihello\x1b")
 	typeColon(e2, "Edit")

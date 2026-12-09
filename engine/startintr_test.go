@@ -105,6 +105,7 @@ func TestStartupInterrupted(t *testing.T) {
 // size, that is used.
 func TestWriteMsgStartupCols(t *testing.T) {
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	name := "/a-long-directory-name/dir/f.txt"
 	full := name + ": 4 lines, 19 characters"
 	if got := e.writeMsg(name, false, false, 4, 19); got != full {

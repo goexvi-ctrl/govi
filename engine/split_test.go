@@ -23,6 +23,7 @@ func twoFileSplit(t *testing.T) (*Engine, string, string) {
 	}
 	fe := &captureFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(a); err != nil {
 		t.Fatal(err)
 	}
@@ -66,6 +67,7 @@ func TestSplitTooSmall(t *testing.T) {
 	a := filepath.Join(dir, "a.txt")
 	os.WriteFile(a, []byte("x\n"), 0o644)
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(a); err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +155,7 @@ func twoFileVsplit(t *testing.T) (*Engine, string, string) {
 	os.WriteFile(a, []byte("a1\na2\na3\n"), 0o644)
 	os.WriteFile(b, []byte("b1\nb2\n"), 0o644)
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(a); err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +195,7 @@ func TestVsplitTooNarrow(t *testing.T) {
 	a := filepath.Join(dir, "a.txt")
 	os.WriteFile(a, []byte("x\n"), 0o644)
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(a); err != nil {
 		t.Fatal(err)
 	}

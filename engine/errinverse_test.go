@@ -226,6 +226,7 @@ func TestErrorInverseTerminal(t *testing.T) {
 	}
 	fe := &termStubSO{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open(path); err != nil {
 		t.Fatal(err)
 	}

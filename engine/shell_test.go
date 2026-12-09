@@ -24,6 +24,7 @@ func (f *shellStubFrontend) RunShell(shell string, inExMode bool) error {
 func TestExShell(t *testing.T) {
 	fe := &shellStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 	e.exExecute("set shell=/bin/ksh")
@@ -42,6 +43,7 @@ func TestExShell(t *testing.T) {
 func TestExShellAbbrev(t *testing.T) {
 	fe := &shellStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 
@@ -56,6 +58,7 @@ func TestExShellAbbrev(t *testing.T) {
 func TestExShellSecure(t *testing.T) {
 	fe := &shellStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 	e.exExecute("set secure")
@@ -90,6 +93,7 @@ func (f *bangStubFrontend) RunBang(shell, cmd, cwd string, cols, rows int) (stri
 func TestExBangShowsAllLines(t *testing.T) {
 	fe := &bangStubFrontend{out: "one\ntwo\nthree\n"}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 

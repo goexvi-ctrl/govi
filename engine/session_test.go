@@ -17,6 +17,7 @@ func newSessionEngine(t *testing.T, content string) (*Engine, string) {
 		t.Fatal(err)
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.Resize(10, 40)
 	e.exExecute("set recdir=" + t.TempDir())
 	if err := e.Open(path); err != nil {
@@ -30,6 +31,7 @@ func newSessionEngine(t *testing.T, content string) (*Engine, string) {
 func receive(t *testing.T, s *Session, i int, path string) *Engine {
 	t.Helper()
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.Resize(10, 40)
 	e.exExecute("set recdir=" + t.TempDir())
 	if path != "" {
@@ -135,6 +137,7 @@ func TestSessionCarriesSearchAndFileList(t *testing.T) {
 		files = append(files, p)
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	e.Resize(10, 40)
 	e.exExecute("set recdir=" + t.TempDir())
 	if err := e.OpenArgs(files); err != nil {

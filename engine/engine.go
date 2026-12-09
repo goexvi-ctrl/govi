@@ -187,6 +187,14 @@ type Engine struct {
 	recoverSync  time.Time // last time the recovery file was written
 	recoverDirty bool      // changes exist that the recovery file lacks
 
+	// noRecoveryCheck turns off the open-time look for recovery files
+	// (SetRecoveryCheck, govi -N). recScanWarn is how long that look runs
+	// before it says so (recoveryScanWarnAfter), and now is the clock it
+	// reads; tests replace both.
+	noRecoveryCheck bool
+	recScanWarn     time.Duration
+	now             func() time.Time
+
 	// Line-oriented ex (Q) output: while exLineMode is set, command output is
 	// collected into exOut for a line-at-a-time host instead of the transcript.
 	exLineMode bool
@@ -296,6 +304,10 @@ func New(fe Frontend, _ Options) *Engine {
 		host:         fe,
 		wordBoundary: DefaultWordBoundary,
 		interruptCh:  make(chan struct{}, 1),
+
+		noRecoveryCheck: !defaultRecoveryCheck,
+		recScanWarn:     recoveryScanWarnAfter,
+		now:             time.Now,
 	}
 	e.fe = bellCounter{Frontend: fe, e: e}
 	e.poller, _ = fe.(InterruptPoller)
@@ -500,10 +512,7 @@ func (e *Engine) openFile(path string) error {
 		e.scr.msg = fmt.Sprintf("%s: already locked, session is read-only", e.scr.name)
 		e.scr.msgKind = MsgInfo
 	}
-	if e.hasRecovery(e.scr.name) {
-		e.scr.msg = fmt.Sprintf("%s: recovery file exists; use :recover %% to restore it", e.scr.name)
-		e.scr.msgKind = MsgInfo
-	}
+	e.checkRecoveryOnOpen()
 	if notRegular != "" {
 		e.scr.msg, e.scr.msgKind = notRegular, MsgError
 	}

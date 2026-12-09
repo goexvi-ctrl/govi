@@ -9,6 +9,7 @@ import (
 
 func TestRunBangPTY(t *testing.T) {
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	out, err := e.runBangPTY("/bin/sh", "printf 'line1\\nline2\\n'", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatal(err)
@@ -21,6 +22,7 @@ func TestRunBangPTY(t *testing.T) {
 func TestPresentBangOutputMultiline(t *testing.T) {
 	fe := &captureFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.Resize(10, 40)
 	e.presentBangOutput("one\ntwo\nthree")
 	if len(e.scr.pendingOutput) != 3 {

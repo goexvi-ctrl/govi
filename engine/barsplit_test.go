@@ -123,6 +123,7 @@ func barFixture(t *testing.T) *Engine {
 	}
 	t.Chdir(dir)
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.Open("buf.txt"); err != nil {
 		t.Fatal(err)
 	}

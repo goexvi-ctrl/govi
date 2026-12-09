@@ -386,14 +386,66 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			continue
 		}
 
-		for _, o := range f.eng.ExFeed(line) {
+		lines, held := f.exFeedInterruptible(sigCh, line)
+		for _, o := range lines {
 			printMsgLine(out, o.Text, o.Inverse)
 		}
 		if f.eng.ShouldQuit() {
 			f.shutdown(f.eng.ExitMessage())
 			return
 		}
+		for _, sig := range held {
+			if f.handleSignal(sig) {
+				return
+			}
+		}
 	}
+}
+
+// exFeedInterruptible runs one ex command line with the interrupt key
+// working: a SIGINT that arrives while it runs is passed to the engine
+// (Engine.Interrupt), as nvi's handler sets G_INTERRUPTED for the command to
+// see, so a slow look for recovery files (:e file) or a long :g stops. The
+// loop that would read sigCh is blocked in the command, so a goroutine reads
+// it meanwhile; other signals are held and returned, for the caller to handle
+// in order once the command is done. ExFeed is not Input, which drops a ^C
+// left when a command ends, so it is dropped here.
+func (f *Frontend) exFeedInterruptible(sigCh <-chan os.Signal, line string) ([]engine.ExLine, []os.Signal) {
+	done := make(chan struct{})
+	var held []os.Signal
+	fwd := make(chan struct{})
+	take := func(sig os.Signal) {
+		if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
+			f.eng.Interrupt()
+		} else {
+			held = append(held, sig)
+		}
+	}
+	go func() {
+		defer close(fwd)
+		for {
+			select {
+			case <-done:
+				// Whatever came while the command ran is taken too: an
+				// interrupt is for the command, which has ended.
+				for {
+					select {
+					case sig := <-sigCh:
+						take(sig)
+					default:
+						return
+					}
+				}
+			case sig := <-sigCh:
+				take(sig)
+			}
+		}
+	}()
+	lines := f.eng.ExFeed(line)
+	close(done)
+	<-fwd
+	f.eng.ClearInterrupt()
+	return lines, held
 }
 
 // exScroll runs the ex ^D command typed at the start of the ":" line. The

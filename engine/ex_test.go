@@ -85,6 +85,7 @@ func TestMessageWordingParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{p}); err != nil {
 		t.Fatal(err)
 	}

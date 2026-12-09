@@ -22,6 +22,7 @@ func benchEngine(b *testing.B, lines int) *Engine {
 	}
 	fe := &captureFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(b, e)
 	if err := e.Open(path); err != nil {
 		b.Fatal(err)
 	}

@@ -15,6 +15,7 @@ func (f *suspendStubFrontend) Suspend() error {
 func TestCtrlZSuspend(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 
@@ -30,6 +31,7 @@ func TestCtrlZSuspend(t *testing.T) {
 func TestCtrlZInInsertIsLiteral(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 
@@ -50,6 +52,7 @@ func TestCtrlZInInsertIsLiteral(t *testing.T) {
 func TestExSuspend(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 
@@ -64,6 +67,7 @@ func TestExSuspend(t *testing.T) {
 func TestExStop(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 
@@ -78,6 +82,7 @@ func TestExStop(t *testing.T) {
 func TestSuspendSecure(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})
+	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 	e.exExecute("set secure")

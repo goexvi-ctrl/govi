@@ -297,7 +297,20 @@ final class GoviView: NSView, NSTextInputClient {
         super.viewDidMoveToWindow()
         window?.makeFirstResponder(self)
         updateGeometry()
+        if recoveryCheckPending, window != nil {
+            recoveryCheckPending = false
+            // After the window is presented (this runs once make's caller has
+            // shown it), so the busy message can be seen and a ^C stops it.
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.engineInput { GoviCheckRecovery(self.handle) }
+            }
+        }
     }
+
+    // recoveryCheckPending asks for the look for recovery files that GoviStart
+    // skipped (GoviSetDeferRecoveryCheck) to run once the view has a window.
+    var recoveryCheckPending = false
 
     // shiftDown reports whether Shift is held for a mouse event. AppKit
     // occasionally drops .shift from a mouseDown's own modifierFlags (notably the
@@ -499,6 +512,17 @@ final class GoviView: NSView, NSTextInputClient {
         }
     }
 
+    // updateTitleBarSubtitle puts the window's usual subtitle back: the
+    // dimensions, or nothing.
+    private func updateTitleBarSubtitle() {
+        guard let w = window else { return }
+        if Settings.showDimensionsInTitle && (w.isKeyWindow || w.tabGroup == nil) {
+            w.subtitle = "\(textRows)x\(cols)"
+        } else {
+            w.subtitle = ""
+        }
+    }
+
     func updateTitle() {
         var base = documentTitle
         if let c = GoviTitle(handle) {
@@ -512,11 +536,7 @@ final class GoviView: NSView, NSTextInputClient {
         // Tab labels use the document name only; dimensions go in the window
         // subtitle (title bar), shared across all tabs in the group.
         w.title = base
-        if Settings.showDimensionsInTitle && (w.isKeyWindow || w.tabGroup == nil) {
-            w.subtitle = "\(textRows)x\(cols)"
-        } else {
-            w.subtitle = ""
-        }
+        updateTitleBarSubtitle()
         updateModeIndicator()
         reconcileTabBar()
     }
@@ -659,8 +679,25 @@ final class GoviView: NSView, NSTextInputClient {
         var deferred: [NSEvent] = []
         // Fast path: most commands finish at once, so don't pump for them.
         if done.wait(timeout: .now() + .milliseconds(20)) == .timedOut {
-            // Long command: keep the UI alive for ^C until it finishes.
+            // Long command: keep the UI alive for ^C until it finishes, and
+            // show the engine's busy message ("Looking for recovery files;
+            // ^C to stop") in the title bar while there is one. The grid is
+            // not redrawn: the engine is still running.
+            var busy = ""
             while done.wait(timeout: .now()) == .timedOut {
+                var now = ""
+                if let c = GoviBusyMessage(handle) {
+                    now = String(cString: c)
+                    GoviFree(c)
+                }
+                if now != busy {
+                    busy = now
+                    if busy.isEmpty {
+                        updateTitleBarSubtitle()
+                    } else {
+                        window?.subtitle = busy
+                    }
+                }
                 guard let ev = NSApp.nextEvent(
                     matching: .keyDown, until: Date(timeIntervalSinceNow: 0.02),
                     inMode: .default, dequeue: true) else { continue }

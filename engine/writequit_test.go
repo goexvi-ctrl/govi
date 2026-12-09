@@ -21,6 +21,7 @@ func openArgsEngine(t *testing.T, files ...[2]string) (*Engine, []string) {
 		paths = append(paths, writeTemp(t, dir, f[0], f[1]))
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs(paths); err != nil {
 		t.Fatal(err)
 	}
@@ -274,6 +275,7 @@ func TestReadonlyAtOpenForUnwritableFile(t *testing.T) {
 		}
 	}
 	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
 	if err := e.OpenArgs([]string{ro}); err != nil {
 		t.Fatal(err)
 	}

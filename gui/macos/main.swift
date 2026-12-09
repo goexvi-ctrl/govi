@@ -86,6 +86,12 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             }
         }
         let w = EditorWindow(handle: handle, path: path)
+        // GoviStart skipped the look for recovery files (see
+        // GoviSetDeferRecoveryCheck); run it once the window is up. A :gui
+        // handoff brings its own buffer, so it is not looked for.
+        if session == nil {
+            w.view.recoveryCheckPending = true
+        }
         windows.insert(w)
         return w
     }
@@ -921,6 +927,9 @@ let delegate = AppDelegate()
 app.delegate = delegate
 app.mainMenu = makeMenu(target: delegate)
 applyModeDefault()
+// Look for recovery files after a window is up, not inside GoviStart, so a
+// slow look shows its message and ^C stops it (GoviView.recoveryCheckPending).
+GoviSetDeferRecoveryCheck(1)
 NotificationCenter.default.addObserver(
     forName: Settings.changed, object: nil, queue: .main) { _ in applyModeDefault() }
 app.run()

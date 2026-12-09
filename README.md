@@ -137,7 +137,7 @@ make install      # installs ~/bin/govi and ~/bin/GoVi.app
 ## Command-line options (`govi`)
 
 ```
-govi [-eFGglnRSsv] [-c command] [-t tag] [-w size] [file ...]
+govi [-eFGglNnRSsv] [-c command] [-t tag] [-w size] [file ...]
 ```
 
 The flag set matches nvi's (plus the GUI extensions), including the historic
@@ -152,6 +152,7 @@ forms: `+command` is `-c command`, and a bare `-` is `-s`.
 | **`-g`** | Open the files in **GoVi.app** (macOS) instead of the terminal |
 | **`-G`** | Like **`-g`**, and block until the tabs/windows for *these* files are closed (useful as an `EDITOR`); requires at least one file |
 | **`-l`** | Set the `showmatch` option (and `lisp`, which neither govi nor nvi implements) |
+| **`-N`** | Do not look for recovery files when opening files (govi extension; nvi never looks on open). **`-r`**, **`:recover`** and the writing of recovery files are unchanged. Terminal only: GoVi.app (**`-g`**/**`-G`**) always looks |
 | **`-n`** | Do not read startup files or `EXINIT`/`NEXINIT` (govi extension; nvi has no such flag) |
 | **`-R`** | Set the `readonly` option (also selected by invoking the binary as `goview`, `view`, or `nview`) |
 | **`-r`** | List recoverable files (`govi -r`) or recover a named file (`govi -r file`) |
@@ -588,6 +589,18 @@ named by the **`recdir`** option (default **`/var/tmp/vi.recover`**).
 
 Recovery files use govi's own format (not binary nvi recovery). The GUI flushes
 recovery data automatically after a short idle period.
+
+When govi opens a file it also looks in `recdir` for a recovery file for it
+and, if there is one, says "*file*: recovery file exists; use :recover % to
+restore it" (a govi extension; nvi looks only for `-r` and `:recover`). The
+look reads only the header of the files named for that file
+(`recover.<name>.*`), so it is quick; if it still runs for more than a
+second the message line says "Looking for recovery files; ^C to stop", and
+**^C** stops it: the file opens, and the message says the search was
+interrupted. This works at startup too (before the screen is up the message is
+written on the terminal's line), in ex mode, and in GoVi.app (the message goes
+in the window's subtitle). An ex batch script (`-s`) does not look, since it
+shows no informative messages. **`govi -N`** turns the look off.
 
 ---
 
