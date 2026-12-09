@@ -25,10 +25,12 @@ func (e *Engine) expandFileArgs(arg string) ([]string, error) {
 	}
 
 	// Find the first shellmeta character (nvi's metacharacter scan).
+	// With no shell (or no shellmeta) nothing is expanded: the argument
+	// is only split on blanks (nvi argv_exp2 opts_empty, D365).
 	meta := e.scr.opts.Str("shellmeta")
 	rs := []rune(expanded)
 	metaIdx := -1
-	if meta != "" {
+	if meta != "" && !e.noShell() {
 		for i, r := range rs {
 			if strings.ContainsRune(meta, r) {
 				metaIdx = i

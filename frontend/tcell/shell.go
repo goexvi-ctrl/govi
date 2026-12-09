@@ -1,18 +1,16 @@
 package tcell
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 
 	"govi/engine"
 )
 
 // RunShell suspends the full-screen display and runs an interactive shell, then
-// resumes editing when it exits (nvi :shell / ex_shell.c). Typed at the
-// continue prompt of a :! run on the terminal, it runs on the terminal
-// already left.
+// resumes editing when it exits (nvi :shell / ex_shell.c). The engine runs
+// :sh through TerminalRunner where the frontend has one (unix); this is the
+// path for startup commands and the other platforms.
 func (f *Frontend) RunShell(shell string, inExMode bool) error {
 	if !inExMode && !f.suspended {
 		if err := f.scr.Suspend(); err != nil {
@@ -27,12 +25,7 @@ func (f *Frontend) RunShell(shell string, inExMode bool) error {
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return fmt.Errorf("%s: exited with status %d", shell, exitErr.ExitCode())
-		}
-		return err
-	}
-	return nil
+	// A failure is returned as it is: the engine reports it in nvi's words
+	// ("/bin/sh -i: exited with status N").
+	return cmd.Run()
 }

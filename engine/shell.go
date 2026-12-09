@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -161,21 +162,158 @@ func (e *Engine) expandShellNames(cmd string) (string, error) {
 	return b.String(), nil
 }
 
-// exShell implements :sh[ell]: run an interactive shell (ex/ex_shell.c).
+// noShellMsg is nvi's refusal of a command that needs the shell option when
+// it is empty (common/options.c opts_empty, "305|No %s edit option
+// specified"): :sh, :!, the filters, :r !, :w ! (D365).
+const noShellMsg = "No shell edit option specified"
+
+// noShell reports whether the shell option is empty, which nvi takes as
+// "there is no shell": the commands that run one refuse (noShellMsg), and
+// file names are not expanded through it (argv_exp2).
+func (e *Engine) noShell() bool {
+	return e.scr.opts.Str("shell") == ""
+}
+
+// exShell implements :sh[ell]: run an interactive shell, "<shell> -i" (nvi
+// ex/ex_shell.c). nvi runs it as it runs a :! command (ex_exec_proc), so in
+// the terminal it goes on the terminal's normal screen, after a newline, and
+// a shell that fails is reported there with proc_wait's message, "/bin/sh
+// -i: exited with status N" (runShellTerminal); the editor then goes back
+// with no continue prompt (SC_EX_WAIT_NO). A host that runs the shell its own
+// way (ShellRunner: ex batch mode, GoVi.app) reports the failure as the
+// command's error.
 func (e *Engine) exShell(*exCmd) error {
 	if e.scr.opts.Bool("secure") {
 		return fmt.Errorf("The shell command is not supported when the secure edit option is set")
 	}
-	shell := e.shellProg()
+	if e.noShell() {
+		return errors.New(noShellMsg)
+	}
+	shell := e.scr.opts.Str("shell")
+	cmd := shell + " -i" // nvi: "XXX Assumes all shells use -i."
+	e.exWaitNo = true
+	if tr, ok := e.shellTerminal(); ok {
+		return e.runShellTerminal(tr, shell, cmd)
+	}
 	runner, ok := e.host.(ShellRunner)
 	if !ok {
 		return fmt.Errorf("Shell not available")
 	}
-	e.exWaitNo = true
 	if tr, ok := e.host.(TerminalRunner); ok && e.termOut {
 		e.termNewline(tr) // typed at the terminal prompt: below its ':' line
 	}
-	return runner.RunShell(shell, e.ExActive())
+	if err := runner.RunShell(shell, e.ExActive()); err != nil {
+		if !launchFailed(err) && !utilityFailed(err) {
+			return err // the host's own refusal
+		}
+		return errors.New(strings.Join(shellFailMsgs(shell, cmd, err), "\n"))
+	}
+	return nil
+}
+
+// shellTerminal returns the host's TerminalRunner when :sh is to run on the
+// terminal, as nvi's ex_exec_proc runs it: in vi and in ex line mode, but not
+// during startup or in a batch script, which have no terminal of their own.
+func (e *Engine) shellTerminal() (TerminalRunner, bool) {
+	tr, ok := e.host.(TerminalRunner)
+	if !ok || e.startup || e.exSilent || e.cmdRunner != nil {
+		return nil, false
+	}
+	if e.scr.mode == ModeExText && !e.exLineMode {
+		return nil, false
+	}
+	return tr, true
+}
+
+// runShellTerminal runs cmd, the interactive shell, with the terminal as its
+// standard input, output and error (nvi ex_exec_proc). nvi writes a newline
+// first unless the terminal has been written on already (need_newline is
+// !SC_SCR_EXWROTE): from the vi screen and in ex mode it has not -- ex mode
+// never sets the flag, so ":sh" there is followed by a blank row (D367) --
+// at the continue prompt of a :! run on the terminal it has. A shell that
+// fails is reported on the terminal, in standout, by proc_wait: in vi that
+// is the normal screen, and the command fails with no message on the status
+// row (D363). In ex mode the message is the command's error, which the line
+// host writes the same way.
+func (e *Engine) runShellTerminal(tr TerminalRunner, shell, cmd string) error {
+	left := false
+	switch {
+	case e.scr.mode == ModeExText:
+		for i, l := range e.exOut {
+			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
+		}
+		e.exOut, e.exOutInv = nil, nil
+		tr.TermWrite("\n")
+	case !e.termOut:
+		if err := tr.TermLeave(); err != nil {
+			return err
+		}
+		left = true
+		tr.TermWrite("\n")
+	default:
+		e.termNewline(tr) // typed at the terminal prompt: below its ':' line
+	}
+	e.ensureCwd()
+	c := ShellCommand(shell, cmd)
+	if e.cwd != "" {
+		c.Dir = e.cwd
+	}
+	// A ^C typed to the shell is the shell's: nvi's proc_wait waits on,
+	// "ignoring interruptions".
+	_, err := tr.TermRun(c)
+	var msgs []string
+	if err != nil {
+		msgs = shellFailMsgs(shell, cmd, err)
+	}
+	if e.scr.mode == ModeExText {
+		if msgs != nil {
+			return errors.New(strings.Join(msgs, "\n"))
+		}
+		return nil
+	}
+	for _, m := range msgs {
+		e.termWriteMsg(tr, e.placeMsg(m), true)
+	}
+	if left {
+		tr.TermReturn()
+	}
+	if msgs != nil {
+		return errQuiet // reported on the terminal; the command failed
+	}
+	return nil
+}
+
+// launchFailed reports whether err means the shell could not be started:
+// nvi's child then reports execl's failure and exits 127 (ex_exec_proc).
+func launchFailed(err error) bool {
+	var pe *fs.PathError
+	return errors.As(err, &pe) && pe.Op == "fork/exec"
+}
+
+// shellFailMsgs are nvi's messages for a utility run through the shell that
+// failed: proc_wait's "<cmd>: exited with status N" or "received signal";
+// a shell that could not be run at all is reported first by the child,
+// "Error: execl: <shell>: <strerror>", and then exits 127 (ex_exec_proc,
+// D364). A message written directly, not returned as the command's error,
+// takes the script's place (placeMsg).
+func shellFailMsgs(shell, cmd string, err error) []string {
+	if launchFailed(err) {
+		return []string{
+			fileSysErr("execl: "+shell, err).Error(),
+			bangErrorMsg(cmd, &exitStatusError{127}),
+		}
+	}
+	return []string{bangErrorMsg(cmd, err)}
+}
+
+// placeMsg puts the script's place (msgWhere, "script, N: ") in front of an
+// error message the engine writes itself, as nvi's msgq does: after the
+// "Error: " of a system error (M_SYSERR).
+func (e *Engine) placeMsg(m string) string {
+	if rest, ok := strings.CutPrefix(m, "Error: "); ok {
+		return "Error: " + e.msgWhere() + rest
+	}
+	return e.msgWhere() + m
 }
 
 // expandBang performs the bang-argument expansion nvi's argv_fexp does with
@@ -253,16 +391,51 @@ func (e *Engine) bangEcho(s string) {
 
 // bangError reports a utility failure the way nvi's proc_wait does: as a
 // message, not a command error -- the ! commands never fail once the utility
-// has run, so ex's closing "!" and autoprint still happen (nvi ex_bang).
+// has run, so ex's closing "!" and autoprint still happen (nvi ex_bang). A
+// shell that could not be run is two messages (shellFailMsgs).
 func (e *Engine) bangError(cmd string, err error) {
-	msg := e.msgWhere() + bangErrorMsg(cmd, err)
+	msgs := shellFailMsgs(e.shellProg(), cmd, err)
+	for i, m := range msgs {
+		msgs[i] = e.placeMsg(m)
+	}
 	if e.scr.mode == ModeExText {
 		if !e.startup {
-			e.exEchoMsg(msg, MsgError)
+			for _, m := range msgs {
+				e.exEchoMsg(m, MsgError)
+			}
 		}
 		return
 	}
-	e.scr.msg, e.scr.msgKind = msg, MsgError
+	if len(msgs) > 1 {
+		e.queueMsg()
+		for _, m := range msgs[:len(msgs)-1] {
+			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		}
+	}
+	e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], MsgError
+}
+
+// bangReport shows err, a failure nvi's ex_bang reports but does not return
+// ("The ! commands never return an error"): an autowrite that did not
+// happen, or an empty shell option. An M_ERR message gets the script's place
+// in front; an M_INFO one is dropped by a silent script (infoFail gives
+// errQuiet there).
+func (e *Engine) bangReport(err error) {
+	if err == nil || err == errQuiet {
+		return
+	}
+	kind := msgKindOf(err)
+	msg := err.Error()
+	if kind == MsgError {
+		msg = e.placeMsg(msg)
+	}
+	if e.scr.mode == ModeExText {
+		if !e.startup {
+			e.exEchoMsg(msg, kind)
+		}
+		return
+	}
+	e.scr.msg, e.scr.msgKind = msg, kind
 }
 
 // bangErrorMsg formats a utility failure with nvi proc_wait's wording,
@@ -358,6 +531,14 @@ func (e *Engine) exBang(c *exCmd) error {
 		return err
 	}
 	if c.addrCount == 0 {
+		// nvi ex_bang: a modified file is written back first when
+		// autowrite is set. When it is not written (a readonly file,
+		// D362, or a failed write) the command is not run, and ex_bang
+		// returns at once: no closing "!", and no error either.
+		if err := e.autoWrite(); err != nil {
+			e.bangReport(err)
+			return nil
+		}
 		err = e.runBangNoRange(cmd)
 	} else {
 		// Autoprint is set historically, even if the command fails (nvi).
@@ -382,6 +563,12 @@ func (e *Engine) exBang(c *exCmd) error {
 func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	if e.scr.opts.Bool("secure") {
 		return fmt.Errorf("The ! command is not supported when the secure edit option is set")
+	}
+	if e.noShell() {
+		// nvi ex_filter fails before touching the buffer, and ex_bang
+		// ignores the failure (D365).
+		e.bangReport(errors.New(noShellMsg))
+		return nil
 	}
 	s := e.scr
 	if l1 < 1 || l2 > s.lineCount() || l1 > l2 {
@@ -458,6 +645,15 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 	if err != nil {
 		return err
 	}
+	if e.noShell() {
+		// ex_filter refuses (D365). nvi's write filter has already
+		// asked for the wait (ex_write.c SC_EX_WAIT_YES), so in vi the
+		// message comes with the continue prompt.
+		if e.scr.mode != ModeExText {
+			e.exWaitYes = true
+		}
+		return errors.New(noShellMsg)
+	}
 	var in strings.Builder
 	for i := l1; i <= l2; i++ {
 		in.Write(buffer.EncodeRunes(s.lineRunes(i))) // raw-byte runes as their bytes
@@ -531,6 +727,9 @@ func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error)
 		e.exEcho(echo)
 	} else if modified {
 		e.bangEcho("!" + cmd)
+	}
+	if e.noShell() {
+		return nil, nil, errors.New(noShellMsg) // ex_filter (D365)
 	}
 	var out string
 	if tr, rd, ok := e.readTerminal(); ok {

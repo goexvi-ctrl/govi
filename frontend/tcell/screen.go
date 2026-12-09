@@ -295,6 +295,13 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	out := os.Stdout
 	tty := exScreenTTY()
 	io.WriteString(out, exScreenStart(exScreenRows()))
+	if f.inited {
+		// Q (or ^\) from vi: nvi's v_exmode writes a newline "to move
+		// out of the vi screen", so the last row of what the normal
+		// screen showed scrolls up, and a blank row comes before the
+		// first ":" (D367).
+		io.WriteString(out, "\n") // cooked mode: the tty adds the CR
+	}
 
 	// A message queued before the REPL starts (the file-load line at an
 	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does.

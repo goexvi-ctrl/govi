@@ -280,7 +280,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	var fe editorHost
 	if batch {
-		fe = nullHost{stdin: stdin, stderr: stderr}
+		fe = nullHost{stdin: stdin, stdout: stdout, stderr: stderr}
 	} else {
 		var err error
 		fe, err = newEditorFrontend()
@@ -495,10 +495,12 @@ func catchStartupInterrupts(eng *engine.Engine) (stop func()) {
 }
 
 // nullHost is the editor host for ex batch mode: there is no terminal, and
-// all output flows through ExFeedLine's return values. stdin and stderr are
-// the editor's own streams, handed to a :! utility (see RunBang).
+// all output flows through ExFeedLine's return values. stdin, stdout and
+// stderr are the editor's own streams, handed to a :! utility (see RunBang)
+// and to :sh (RunShell).
 type nullHost struct {
 	stdin  io.Reader
+	stdout io.Writer
 	stderr io.Writer
 }
 
@@ -522,6 +524,36 @@ func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error
 	c.Stderr = h.stderr
 	out, err := c.Output()
 	return string(out), err
+}
+
+// RunShell runs :sh in a batch script as nvi does: there is no batch check
+// in ex_shell.c, so "<shell> -i" runs with the editor's own standard input,
+// output and error (ex_exec_proc), after nvi's newline (need_newline; ex
+// never sets SC_SCR_EXWROTE). The shell reads what is left of the script:
+// the script is read through a buffer, as nvi's stdio reads it, so for a
+// short script that is nothing, the shell exits at once and the script goes
+// on; the rest of a long one is read by the shell as its commands (D369). A
+// shell that exits nonzero fails the command, which stops the script (the
+// engine reports it as nvi's proc_wait does).
+func (h nullHost) RunShell(shell string, _ bool) error {
+	if h.stdout != nil {
+		fmt.Fprintln(h.stdout)
+	}
+	c := engine.ShellCommand(shell, shell+" -i")
+	c.Stdin, c.Stdout, c.Stderr = h.stdin, h.stdout, h.stderr
+	return c.Run()
+}
+
+// Suspend runs :stop and :suspend in a batch script as nvi's cl_suspend does
+// for ex (cl/cl_funcs.c, the SC_EX branch): the process group is sent a
+// SIGTSTP, and the script goes on when it is continued. Started from a
+// job-control shell the editor stops until fg; where nothing can stop it (an
+// orphaned process group, no job control) the signal is dropped and the
+// script goes on at once (D130, D369). Batch mode leaves the terminal modes
+// as it found them, so there are none to put back around the stop.
+func (nullHost) Suspend() error {
+	batchStop()
+	return nil
 }
 
 // runBatch drives ex mode from a script: each stdin line is an ex command (or

@@ -780,7 +780,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		}
 	case '^': // switch to the alternate file
 		if err := e.editAlternate(); err != nil {
-			s.msg, s.msgKind = err.Error(), MsgError
+			s.msg, s.msgKind = err.Error(), msgKindOf(err)
 		}
 	case ']': // jump to the tag for the word under the cursor
 		if err := e.tagJumpWord(); err != nil {
@@ -790,7 +790,11 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 			for _, m := range msgs[:len(msgs)-1] {
 				e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
 			}
-			s.msg, s.msgKind = msgs[len(msgs)-1], MsgError
+			k := MsgError
+			if len(msgs) == 1 {
+				k = msgKindOf(err) // the autowrite refusal (D362) is M_INFO
+			}
+			s.msg, s.msgKind = msgs[len(msgs)-1], k
 		}
 	case 't': // pop the tag stack
 		if err := e.tagPop(); err != nil {
@@ -821,7 +825,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		e.handleCtrlBackslash()
 	case 'z': // suspend editor (^Z)
 		if err := e.doSuspend(false, "^Z"); err != nil {
-			s.msg, s.msgKind = err.Error(), MsgError
+			s.msg, s.msgKind = err.Error(), msgKindOf(err)
 		}
 	default:
 		// ^@ ^I ^K ^O ^Q ^S ^V ^X ^_ are not vi commands (nvi vikeys[]);

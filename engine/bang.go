@@ -57,18 +57,20 @@ func (e *Engine) runBangNoRange(cmd string) error {
 	if e.scr.opts.Bool("secure") {
 		return fmt.Errorf("The ! command is not supported when the secure edit option is set")
 	}
+	if e.noShell() {
+		// nvi ex_exec_proc refuses before it leaves the vi screen or
+		// writes anything; ex_bang ignores the failure (D365).
+		e.bangReport(errors.New(noShellMsg))
+		return nil
+	}
 	tr, onTerm := e.bangTerminal()
-	// nvi ex_bang: a modified file is written back first when autowrite is
-	// set; otherwise the warn option announces it before the command runs.
+	// The autowrite has been done (exBang); without autowrite the warn
+	// option announces a modified file before the command runs (nvi
+	// ex_bang).
 	warn := ""
-	if e.scr.dirty() {
-		if e.scr.opts.Bool("autowrite") {
-			if err := e.Save(""); err != nil {
-				return err
-			}
-		} else if e.scr.opts.Bool("warn") && !e.startup && !e.exSilent {
-			warn = "File modified since last write."
-		}
+	if e.scr.dirty() && !e.scr.opts.Bool("autowrite") &&
+		e.scr.opts.Bool("warn") && !e.startup && !e.exSilent {
+		warn = "File modified since last write."
 	}
 	if onTerm {
 		if e.scr.mode != ModeExText && e.scr.msg == "!"+cmd {

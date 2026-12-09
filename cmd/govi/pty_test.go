@@ -272,6 +272,8 @@ const exBottom = "\x1b[24;1H"
 
 // D176: ex mode -- Q from vi, or a session started with -e -- starts on the
 // bottom row of the terminal, so its prompt and output scroll up from there.
+// Q writes nvi's newline there first (v_exmode, D367), so the last row the
+// normal screen showed scrolls up and a blank row comes before the ':'.
 func TestPtyExModeStartsAtBottom(t *testing.T) {
 	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
 	s := startPtySession(t, "govi", exFixture(t))
@@ -279,7 +281,7 @@ func TestPtyExModeStartsAtBottom(t *testing.T) {
 	s.send("Q")
 	s.waitOutput(func(o string) bool {
 		i := strings.LastIndex(o, rmcup)
-		return i >= 0 && strings.Contains(o[i:], exBottom+":")
+		return i >= 0 && strings.Contains(o[i:], exBottom+"\r\n:")
 	})
 	s.send("q\n")
 	s.waitExit()
@@ -289,6 +291,27 @@ func TestPtyExModeStartsAtBottom(t *testing.T) {
 		i := strings.Index(o, exBottom)
 		return i >= 0 && strings.Contains(o[i:], "f.txt") && strings.HasSuffix(o, ":")
 	})
+	s.send("q\n")
+	s.waitExit()
+}
+
+// D363, D367: :sh in ex mode writes nvi's newline before the shell runs (a
+// blank row after the ":sh" line), and a shell that fails is reported with
+// the command nvi ran, "<shell> -i".
+func TestPtyExShellNewline(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", "-e", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, ":") })
+	s.send("set shell=/usr/bin/false\n")
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, "false\r\n:") })
+	s.send("sh\n")
+	const msg = "/usr/bin/false -i: exited with status 1"
+	s.waitOutput(func(o string) bool { return strings.Contains(o, msg) })
+	o := s.output()
+	i := strings.LastIndex(o, "sh\r\n")
+	if i < 0 || !strings.HasPrefix(o[i:], "sh\r\n\r\n") {
+		t.Errorf("no blank row after the :sh line: %q", o)
+	}
 	s.send("q\n")
 	s.waitExit()
 }

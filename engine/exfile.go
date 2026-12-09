@@ -263,14 +263,15 @@ func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 // checkModified is nvi's file_m1 guard (common/exf.c), used by the
 // file-switching commands (:next/:prev/:rewind, the tag jumps, ^^): when
 // autowrite is set, an unforced switch away from a modified buffer writes it
-// instead of failing. The write is skipped for a readonly session (System V
-// behavior, which nvi follows), falling through to the error.
+// instead of failing. A readonly session is not written (System V behavior,
+// which nvi follows): the switch fails with nvi's "File readonly,
+// modifications not auto-written" (autoWrite, D362).
 func (e *Engine) checkModified(force bool, msg string) error {
 	if !e.scr.dirty() || force {
 		return nil
 	}
-	if e.scr.opts.Bool("autowrite") && !e.scr.opts.Bool("readonly") {
-		return e.Save("")
+	if e.scr.opts.Bool("autowrite") {
+		return e.autoWrite()
 	}
 	if e.exfShared(e.scr) {
 		return nil // nvi file_m1: ep->refcnt > 1, the changes stay reachable

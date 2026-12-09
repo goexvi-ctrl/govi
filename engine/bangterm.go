@@ -102,11 +102,13 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 		// nvi proc_wait writes the failure on the terminal (it is in ex
 		// mode), ahead of the continue prompt. govi's message (D302) goes
 		// there too.
-		msg := e.msgWhere() + bangErrorMsg(cmd, err)
-		if e.scr.mode == ModeExText {
-			e.exEchoMsg(msg, MsgError)
-		} else {
-			e.termWriteMsg(tr, msg, true)
+		for _, msg := range shellFailMsgs(e.shellProg(), cmd, err) {
+			msg = e.placeMsg(msg)
+			if e.scr.mode == ModeExText {
+				e.exEchoMsg(msg, MsgError)
+			} else {
+				e.termWriteMsg(tr, msg, true)
+			}
 		}
 	}
 	return nil
