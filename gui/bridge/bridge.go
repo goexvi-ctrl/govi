@@ -6,9 +6,11 @@
 //
 // The library is multi-instance: GoviStart returns an opaque handle for one
 // editor (one window), and every other call takes that handle as its first
-// argument, so the host can open many independent windows. The host calls all
-// functions from a single thread (its UI thread): each engine is single-
-// threaded by design. The flow each frame is:
+// argument, so the host can open many independent windows. Each engine is
+// single-threaded by design: the host feeds input from one thread at a time,
+// and a call that reaches an engine while it runs a command -- from a timer
+// on another thread, or from inside the command's interrupt poll -- is held
+// off by the engine's command gate (gate.go). The flow each frame is:
 //
 //  1. GoviStart(path) -> handle, once per window.
 //  2. GoviResize(h, rows, cols) whenever the window/cell geometry changes.
@@ -47,6 +49,10 @@ type host struct {
 	// there is none. It is set on the engine's thread while a command runs
 	// and read by the host's main thread (GoviBusyMessage), so it is atomic.
 	busy atomic.Pointer[string]
+
+	// polls counts the PollInterrupt calls in progress: a call made from
+	// inside one is re-entrant (gate.go).
+	polls atomic.Int32
 }
 
 func (h *host) Render(_ engine.View, _ engine.ChangeSet) {}
@@ -104,7 +110,7 @@ func GoviSetDeferRecoveryCheck(on C.int) { deferRecoveryCheck = on != 0 }
 //export GoviCheckRecovery
 func GoviCheckRecovery(h C.longlong) {
 	if in := get(h); in != nil {
-		in.eng.CheckRecovery()
+		in.command(in.eng.CheckRecovery)
 	}
 }
 
@@ -112,8 +118,16 @@ func GoviCheckRecovery(h C.longlong) {
 // the host-side selection state. Instances are keyed by an integer handle so no
 // Go pointer crosses the C boundary.
 type instance struct {
-	eng    *engine.Engine
-	fe     *host
+	eng  *engine.Engine
+	fe   *host
+	gate gate // holds off calls made while a command runs (gate.go)
+
+	// mu guards the bridge's own state below: the composed grid, the
+	// selection the host sets, and the answers queries remember. It is
+	// separate from the gate so the host can repaint the last grid while a
+	// command runs.
+	mu     sync.Mutex
+	last   map[string]any // remembered answers (gate.go remembered)
 	gr     grid.Grid
 	gridOK bool
 	rows   int
@@ -135,7 +149,7 @@ type instance struct {
 // on its own serial queue (so a long command does not freeze the UI and a ^C can
 // reach Engine.Interrupt), so get may be called from a window's queue thread
 // concurrently with GoviStart/GoviClose on the main thread. Each engine is still
-// single-threaded; only the handle table is shared.
+// single-threaded (its gate sees to that); only the handle table is shared.
 var (
 	instMu     sync.RWMutex
 	insts      = map[int64]*instance{}
@@ -208,16 +222,25 @@ func GoviMode(h C.longlong) C.int {
 	if in == nil {
 		return 2
 	}
-	return modeCode(in.eng.StrOption("mode"))
+	return remembered(in, "mode", C.int(2), func() C.int {
+		return modeCode(in.eng.StrOption("mode"))
+	})
 }
 
 // GoviSetMode sets this editor's selection mode (0/1/2), e.g. when the Settings
-// dialog changes while the window is open.
+// dialog changes while the window is open. During a command the newest mode
+// is set when the command ends.
 //
 //export GoviSetMode
 func GoviSetMode(h C.longlong, mode C.int) {
-	if in := get(h); in != nil {
-		_ = in.eng.SetStrOption("mode", modeName(mode))
+	in := get(h)
+	if in == nil {
+		return
+	}
+	name := modeName(mode)
+	if in.beginCommand(func(g *gate) { g.mode = name }) {
+		defer in.end()
+		_ = in.eng.SetStrOption("mode", name)
 	}
 }
 
@@ -230,11 +253,13 @@ func GoviInsertActive(h C.longlong) C.int {
 	if in == nil {
 		return 0
 	}
-	var active bool
-	in.eng.WithView(func(v engine.View) {
-		active = v.Mode() == engine.ModeInsert || v.Mode() == engine.ModeReplace
+	return remembered(in, "insert", C.int(0), func() C.int {
+		var active bool
+		in.eng.WithView(func(v engine.View) {
+			active = v.Mode() == engine.ModeInsert || v.Mode() == engine.ModeReplace
+		})
+		return boolToC(active)
 	})
-	return boolToC(active)
 }
 
 func get(h C.longlong) *instance {
@@ -313,7 +338,8 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 //export GoviSetCwd
 func GoviSetCwd(h C.longlong, cwd *C.char) {
 	if in := get(h); in != nil {
-		in.eng.SetCwd(C.GoString(cwd))
+		dir := C.GoString(cwd)
+		in.command(func() { in.eng.SetCwd(dir) })
 	}
 }
 
@@ -324,7 +350,7 @@ func GoviSetCwd(h C.longlong, cwd *C.char) {
 //export GoviSetTemporary
 func GoviSetTemporary(h C.longlong) {
 	if in := get(h); in != nil {
-		in.eng.SetTemporary()
+		in.command(in.eng.SetTemporary)
 	}
 }
 
@@ -334,7 +360,12 @@ func GoviSetTemporary(h C.longlong) {
 //export GoviIsTemporary
 func GoviIsTemporary(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.IsTemporary())
+	if in == nil {
+		return 0
+	}
+	return remembered(in, "temporary", C.int(0), func() C.int {
+		return boolToC(in.eng.IsTemporary())
+	})
 }
 
 // GoviTempPending reports whether closing would discard a temporary buffer that
@@ -344,7 +375,12 @@ func GoviIsTemporary(h C.longlong) C.int {
 //export GoviTempPending
 func GoviTempPending(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.TempDiscardPending())
+	if in == nil {
+		return 0
+	}
+	return remembered(in, "temppending", C.int(0), func() C.int {
+		return boolToC(in.eng.TempDiscardPending())
+	})
 }
 
 // GoviCwd returns this editor's working directory (malloc'd; caller frees).
@@ -352,8 +388,10 @@ func GoviTempPending(h C.longlong) C.int {
 //export GoviCwd
 func GoviCwd(h C.longlong) *C.char {
 	if in := get(h); in != nil {
-		in.eng.InitCwd()
-		return C.CString(in.eng.Cwd())
+		return C.CString(remembered(in, "cwd", "", func() string {
+			in.eng.InitCwd()
+			return in.eng.Cwd()
+		}))
 	}
 	return C.CString("")
 }
@@ -364,7 +402,9 @@ func GoviCwd(h C.longlong) *C.char {
 //export GoviForegroundSpec
 func GoviForegroundSpec(h C.longlong) *C.char {
 	if in := get(h); in != nil {
-		return C.CString(in.eng.StrOption("foreground"))
+		return C.CString(remembered(in, "foreground", "", func() string {
+			return in.eng.StrOption("foreground")
+		}))
 	}
 	return C.CString("")
 }
@@ -375,12 +415,16 @@ func GoviForegroundSpec(h C.longlong) *C.char {
 //export GoviBackgroundSpec
 func GoviBackgroundSpec(h C.longlong) *C.char {
 	if in := get(h); in != nil {
-		return C.CString(in.eng.StrOption("background"))
+		return C.CString(remembered(in, "background", "", func() string {
+			return in.eng.StrOption("background")
+		}))
 	}
 	return C.CString("")
 }
 
-// GoviClose disposes of an editor and releases its file handle.
+// GoviClose disposes of an editor and releases its file handle. The handle
+// is invalid at once; called while the editor runs a command (from inside
+// its interrupt poll), the engine is closed when the command ends.
 //
 //export GoviClose
 func GoviClose(h C.longlong) {
@@ -389,12 +433,13 @@ func GoviClose(h C.longlong) {
 	delete(insts, int64(h))
 	instMu.Unlock()
 	if in != nil {
-		in.eng.Close()
+		in.close()
 	}
 }
 
 // GoviResize sets the viewport geometry. rows is the full window height in
-// cells including the status row; cols is the width in cells.
+// cells including the status row; cols is the width in cells. During a
+// command the newest size is set when the command ends.
 //
 //export GoviResize
 func GoviResize(h C.longlong, rows, cols C.int) {
@@ -406,7 +451,10 @@ func GoviResize(h C.longlong, rows, cols C.int) {
 	if tr < 1 {
 		tr = 1
 	}
-	in.eng.Resize(tr, int(cols))
+	if in.beginCommand(func(g *gate) { g.resize = &[2]int{tr, int(cols)} }) {
+		defer in.end()
+		in.eng.Resize(tr, int(cols))
+	}
 }
 
 // GoviKeyRune feeds a typed character with optional modifiers (bit flags
@@ -415,7 +463,7 @@ func GoviResize(h C.longlong, rows, cols C.int) {
 //export GoviKeyRune
 func GoviKeyRune(h C.longlong, r C.int, mods C.int) {
 	if in := get(h); in != nil {
-		in.eng.Input(engine.KeyEvent{Rune: rune(r), Mods: engine.Mod(mods)})
+		in.command(func() { in.eng.Input(engine.KeyEvent{Rune: rune(r), Mods: engine.Mod(mods)}) })
 	}
 }
 
@@ -426,7 +474,7 @@ func GoviKeyRune(h C.longlong, r C.int, mods C.int) {
 //export GoviKeySpecial
 func GoviKeySpecial(h C.longlong, key C.int, mods C.int) {
 	if in := get(h); in != nil {
-		in.eng.Input(engine.KeyEvent{Key: engine.SpecialKey(key), Mods: engine.Mod(mods)})
+		in.command(func() { in.eng.Input(engine.KeyEvent{Key: engine.SpecialKey(key), Mods: engine.Mod(mods)}) })
 	}
 }
 
@@ -435,7 +483,8 @@ func GoviKeySpecial(h C.longlong, key C.int, mods C.int) {
 //export GoviText
 func GoviText(h C.longlong, s *C.char) {
 	if in := get(h); in != nil {
-		in.eng.Input(engine.StringEvent{Text: C.GoString(s)})
+		text := C.GoString(s)
+		in.command(func() { in.eng.Input(engine.StringEvent{Text: text}) })
 	}
 }
 
@@ -464,7 +513,7 @@ func GoviInterrupt(h C.longlong) {
 //export GoviFireTimeout
 func GoviFireTimeout(h C.longlong) {
 	if in := get(h); in != nil {
-		in.eng.Input(engine.TimeoutEvent{})
+		in.command(func() { in.eng.Input(engine.TimeoutEvent{}) })
 	}
 }
 
@@ -474,7 +523,10 @@ func GoviFireTimeout(h C.longlong) {
 //export GoviShouldQuit
 func GoviShouldQuit(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.ShouldQuit())
+	if in == nil {
+		return 0
+	}
+	return query(in, C.int(0), func() C.int { return boolToC(in.eng.ShouldQuit()) })
 }
 
 // GoviClearQuit resets the quit flag after the host aborts closing a window.
@@ -482,11 +534,12 @@ func GoviShouldQuit(h C.longlong) C.int {
 //export GoviClearQuit
 func GoviClearQuit(h C.longlong) {
 	if in := get(h); in != nil {
-		in.eng.ClearQuit()
+		in.command(in.eng.ClearQuit)
 	}
 }
 
-// GoviModified reports whether the buffer has unsaved changes.
+// GoviModified reports whether the buffer has unsaved changes. While a
+// command runs it says it has: the command may be changing it.
 //
 //export GoviModified
 func GoviModified(h C.longlong) C.int {
@@ -494,13 +547,16 @@ func GoviModified(h C.longlong) C.int {
 	if in == nil {
 		return 0
 	}
-	mod := false
-	in.eng.WithView(func(v engine.View) { mod = v.Modified() })
-	return boolToC(mod)
+	return query(in, C.int(1), func() C.int {
+		mod := false
+		in.eng.WithView(func(v engine.View) { mod = v.Modified() })
+		return boolToC(mod)
+	})
 }
 
 // GoviSave writes the buffer to path (NULL or "" uses the current file).
-// Returns 0 on success, 1 on error.
+// Returns 0 on success, 1 on error, which includes being called while a
+// command runs (a half-done buffer is not written).
 //
 //export GoviSave
 func GoviSave(h C.longlong, path *C.char) C.int {
@@ -512,14 +568,15 @@ func GoviSave(h C.longlong, path *C.char) C.int {
 	if path != nil {
 		p = C.GoString(path)
 	}
-	if err := in.eng.Save(p); err != nil {
+	var err error
+	if !in.command(func() { err = in.eng.Save(p) }) || err != nil {
 		return 1
 	}
 	return 0
 }
 
 // GoviSaveAs renames the buffer to path and writes it there (:f path then :w).
-// Returns 0 on success, 1 on error.
+// Returns 0 on success, 1 on error (as GoviSave).
 //
 //export GoviSaveAs
 func GoviSaveAs(h C.longlong, path *C.char) C.int {
@@ -527,7 +584,9 @@ func GoviSaveAs(h C.longlong, path *C.char) C.int {
 	if in == nil || path == nil {
 		return 1
 	}
-	if err := in.eng.SaveAs(C.GoString(path)); err != nil {
+	p := C.GoString(path)
+	var err error
+	if !in.command(func() { err = in.eng.SaveAs(p) }) || err != nil {
 		return 1
 	}
 	return 0
@@ -541,7 +600,7 @@ func GoviSaveAs(h C.longlong, path *C.char) C.int {
 //export GoviMapTimeoutMS
 func GoviMapTimeoutMS(h C.longlong) C.int {
 	if in := get(h); in != nil {
-		return C.int(in.eng.MapTimeout().Milliseconds())
+		return query(in, C.int(0), func() C.int { return C.int(in.eng.MapTimeout().Milliseconds()) })
 	}
 	return 0
 }
@@ -551,7 +610,10 @@ func GoviMapTimeoutMS(h C.longlong) C.int {
 //export GoviMapPending
 func GoviMapPending(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.MapPending())
+	if in == nil {
+		return 0
+	}
+	return query(in, C.int(0), func() C.int { return boolToC(in.eng.MapPending()) })
 }
 
 // GoviMatchPending reports whether a showmatch bracket flash is active.
@@ -559,7 +621,10 @@ func GoviMapPending(h C.longlong) C.int {
 //export GoviMatchPending
 func GoviMatchPending(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.MatchPending())
+	if in == nil {
+		return 0
+	}
+	return query(in, C.int(0), func() C.int { return boolToC(in.eng.MatchPending()) })
 }
 
 // GoviMatchTimeMS returns the showmatch flash duration in milliseconds. 0
@@ -568,7 +633,7 @@ func GoviMatchPending(h C.longlong) C.int {
 //export GoviMatchTimeMS
 func GoviMatchTimeMS(h C.longlong) C.int {
 	if in := get(h); in != nil {
-		return C.int(in.eng.MatchTime() * 100)
+		return query(in, C.int(0), func() C.int { return C.int(in.eng.MatchTime() * 100) })
 	}
 	return 0
 }
@@ -578,7 +643,10 @@ func GoviMatchTimeMS(h C.longlong) C.int {
 //export GoviNeedsRecoverySync
 func GoviNeedsRecoverySync(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.NeedsRecoverySync())
+	if in == nil {
+		return 0
+	}
+	return query(in, C.int(0), func() C.int { return boolToC(in.eng.NeedsRecoverySync()) })
 }
 
 // GoviSyncRecovery flushes pending changes to the recovery file.
@@ -586,7 +654,7 @@ func GoviNeedsRecoverySync(h C.longlong) C.int {
 //export GoviSyncRecovery
 func GoviSyncRecovery(h C.longlong) {
 	if in := get(h); in != nil {
-		in.eng.SyncRecovery()
+		in.command(in.eng.SyncRecovery)
 	}
 }
 
@@ -596,11 +664,16 @@ func GoviSyncRecovery(h C.longlong) {
 //export GoviTakeBell
 func GoviTakeBell(h C.longlong) C.int {
 	in := get(h)
-	if in == nil || !in.fe.bellPending {
+	if in == nil {
 		return 0
 	}
-	in.fe.bellPending = false
-	return 1
+	return query(in, C.int(0), func() C.int {
+		if !in.fe.bellPending {
+			return 0
+		}
+		in.fe.bellPending = false
+		return 1
+	})
 }
 
 // GoviTakeShell returns 1 and clears the flag if :shell was requested since the
@@ -611,11 +684,16 @@ func GoviTakeBell(h C.longlong) C.int {
 //export GoviTakeShell
 func GoviTakeShell(h C.longlong) C.int {
 	in := get(h)
-	if in == nil || !in.fe.shellPending {
+	if in == nil {
 		return 0
 	}
-	in.fe.shellPending = false
-	return 1
+	return query(in, C.int(0), func() C.int {
+		if !in.fe.shellPending {
+			return 0
+		}
+		in.fe.shellPending = false
+		return 1
+	})
 }
 
 // GoviTitle returns the desired window title (malloc'd; caller frees).
@@ -623,13 +701,13 @@ func GoviTakeShell(h C.longlong) C.int {
 //export GoviTitle
 func GoviTitle(h C.longlong) *C.char {
 	if in := get(h); in != nil {
-		return C.CString(in.fe.title)
+		return C.CString(remembered(in, "title", "", func() string { return in.fe.title }))
 	}
 	return C.CString("")
 }
 
 // GoviCompose lays out the current view into a rows x cols grid cached for the
-// row/cursor accessors.
+// row/cursor accessors. While a command runs it keeps the last grid.
 //
 //export GoviCompose
 func GoviCompose(h C.longlong, rows, cols C.int) {
@@ -639,12 +717,23 @@ func GoviCompose(h C.longlong, rows, cols C.int) {
 	}
 	// Composing only reads the engine; a failed layout leaves no grid (the
 	// host draws nothing) rather than a half-styled one.
-	defer recoverQuery("GoviCompose", func() { in.gridOK = false })
+	defer recoverQuery("GoviCompose", func() {
+		in.mu.Lock()
+		in.gridOK = false
+		in.mu.Unlock()
+	})
+	if !in.beginQuery() {
+		return
+	}
+	defer in.end()
+	in.mu.Lock()
+	defer in.mu.Unlock()
 	in.rows, in.cols = int(rows), int(cols)
 	var sel *grid.Selection
 	if in.bufSelActive {
 		sel = &grid.Selection{A: in.bufSelA, B: in.bufSelB}
 	}
+	in.gridOK = false
 	in.eng.WithView(func(v engine.View) {
 		in.gr = grid.ComposeSel(v, int(rows), int(cols), sel)
 		if in.screenSelActive {
@@ -665,16 +754,24 @@ func GoviCompose(h C.longlong, rows, cols C.int) {
 //
 //export GoviRows
 func GoviRows(h C.longlong) C.int {
-	if in := get(h); in != nil && in.gridOK {
-		return C.int(in.gr.Rows)
+	if in := get(h); in != nil {
+		in.mu.Lock()
+		defer in.mu.Unlock()
+		if in.gridOK {
+			return C.int(in.gr.Rows)
+		}
 	}
 	return 0
 }
 
 //export GoviCols
 func GoviCols(h C.longlong) C.int {
-	if in := get(h); in != nil && in.gridOK {
-		return C.int(in.gr.Cols)
+	if in := get(h); in != nil {
+		in.mu.Lock()
+		defer in.mu.Unlock()
+		if in.gridOK {
+			return C.int(in.gr.Cols)
+		}
 	}
 	return 0
 }
@@ -686,7 +783,12 @@ func GoviCols(h C.longlong) C.int {
 func GoviRowText(h C.longlong, y C.int) (out *C.char) {
 	defer recoverQuery("GoviRowText", func() { out = C.CString("") })
 	in := get(h)
-	if in == nil || !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
+	if in == nil {
+		return C.CString("")
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
 		return C.CString("")
 	}
 	runes := make([]rune, in.gr.Cols)
@@ -711,7 +813,12 @@ func GoviRowText(h C.longlong, y C.int) (out *C.char) {
 func GoviRowStyle(h C.longlong, y C.int) (out *C.char) {
 	defer recoverQuery("GoviRowStyle", func() { out = C.CString("") })
 	in := get(h)
-	if in == nil || !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
+	if in == nil {
+		return C.CString("")
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
 		return C.CString("")
 	}
 	flags := make([]byte, in.gr.Cols)
@@ -736,9 +843,10 @@ func GoviRowStyle(h C.longlong, y C.int) (out *C.char) {
 func GoviCellToPos(h C.longlong, x, y C.int, line *C.longlong, col *C.int) {
 	defer recoverQuery("GoviCellToPos", nil)
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return
 	}
+	defer in.end()
 	in.eng.WithView(func(v engine.View) {
 		p := grid.LocateActive(v, int(x), int(y))
 		*line, *col = C.longlong(p.Line), C.int(p.Col)
@@ -752,9 +860,10 @@ func GoviCellToPos(h C.longlong, x, y C.int, line *C.longlong, col *C.int) {
 func GoviWordRange(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) {
 	defer recoverQuery("GoviWordRange", nil)
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return
 	}
+	defer in.end()
 	in.eng.WithView(func(v engine.View) {
 		p := grid.LocateActive(v, int(x), int(y))
 		a, b := in.eng.WordRange(p.Line, p.Col)
@@ -770,9 +879,10 @@ func GoviWordRange(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.lo
 func GoviLineRange(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) {
 	defer recoverQuery("GoviLineRange", nil)
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return
 	}
+	defer in.end()
 	in.eng.WithView(func(v engine.View) {
 		p := grid.LocateActive(v, int(x), int(y))
 		a, b := in.eng.LineSelectRange(p.Line)
@@ -790,6 +900,8 @@ func GoviSetSelection(h C.longlong, active C.int, l1 C.longlong, c1 C.int, l2 C.
 	if in == nil {
 		return
 	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
 	in.bufSelActive = active != 0
 	in.bufSelA = engine.Pos{Line: int64(l1), Col: int(c1)}
 	in.bufSelB = engine.Pos{Line: int64(l2), Col: int(c2)}
@@ -808,6 +920,8 @@ func GoviSetScreenSelection(h C.longlong, active, linear C.int, ax, ay, bx, by C
 	if in == nil {
 		return
 	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
 	in.screenSelActive = active != 0
 	in.screenSelLinear = linear != 0
 	in.screenSelA = grid.Cell{X: int(ax), Y: int(ay)}
@@ -824,7 +938,12 @@ func GoviSetScreenSelection(h C.longlong, active, linear C.int, ax, ay, bx, by C
 func GoviScreenRangeText(h C.longlong, ax, ay, bx, by C.int) (out *C.char) {
 	defer recoverQuery("GoviScreenRangeText", func() { out = C.CString("") })
 	in := get(h)
-	if in == nil || !in.gridOK {
+	if in == nil {
+		return C.CString("")
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if !in.gridOK {
 		return C.CString("")
 	}
 	sel := grid.ScreenSelection{
@@ -841,7 +960,12 @@ func GoviScreenRangeText(h C.longlong, ax, ay, bx, by C.int) (out *C.char) {
 func GoviScreenLinearRangeText(h C.longlong, ax, ay, bx, by C.int) (out *C.char) {
 	defer recoverQuery("GoviScreenLinearRangeText", func() { out = C.CString("") })
 	in := get(h)
-	if in == nil || !in.gridOK {
+	if in == nil {
+		return C.CString("")
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if !in.gridOK {
 		return C.CString("")
 	}
 	sel := grid.ScreenSelection{
@@ -858,9 +982,10 @@ func GoviScreenLinearRangeText(h C.longlong, ax, ay, bx, by C.int) (out *C.char)
 func GoviScreenToBuffer(h C.longlong, x, y C.int, line *C.longlong, col *C.int) (out C.int) {
 	defer recoverQuery("GoviScreenToBuffer", func() { out = 0 })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return 0
 	}
+	defer in.end()
 	var p engine.Pos
 	var ok bool
 	in.eng.WithView(func(v engine.View) {
@@ -883,12 +1008,18 @@ func GoviScreenToBuffer(h C.longlong, x, y C.int, line *C.longlong, col *C.int) 
 func GoviSelectionEditRange(h C.longlong, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) (out C.int) {
 	defer recoverQuery("GoviSelectionEditRange", func() { out = 0 })
 	in := get(h)
-	if in == nil || !in.screenSelActive || !in.screenSelLinear {
+	if in == nil {
 		return 0
 	}
+	in.mu.Lock()
+	ok := in.screenSelActive && in.screenSelLinear
 	sel := grid.ScreenSelection{A: in.screenSelA, B: in.screenSelB}
+	in.mu.Unlock()
+	if !ok || !in.beginQuery() {
+		return 0
+	}
+	defer in.end()
 	var a, b engine.Pos
-	var ok bool
 	in.eng.WithView(func(v engine.View) {
 		a, b, ok = grid.SelectionEditRangeActive(v, sel)
 	})
@@ -906,7 +1037,7 @@ func GoviSelectionEditRange(h C.longlong, l1 *C.longlong, c1 *C.int, l2 *C.longl
 //export GoviScroll
 func GoviScroll(h C.longlong, delta C.int) {
 	if in := get(h); in != nil {
-		in.eng.ScrollLines(int(delta))
+		in.command(func() { in.eng.ScrollLines(int(delta)) })
 	}
 }
 
@@ -923,7 +1054,7 @@ func GoviPaneCount(h C.longlong) C.int {
 	if in == nil {
 		return 0
 	}
-	return C.int(in.eng.PaneCount())
+	return remembered(in, "panes", C.int(0), func() C.int { return C.int(in.eng.PaneCount()) })
 }
 
 // GoviPaneGeom writes pane i's placement in grid cells: text-area origin
@@ -935,9 +1066,10 @@ func GoviPaneCount(h C.longlong) C.int {
 func GoviPaneGeom(h C.longlong, i C.int, roff, coff, rows, cols, active *C.int) (out C.int) {
 	defer recoverQuery("GoviPaneGeom", func() { out = 0 })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return 0
 	}
+	defer in.end()
 	ok := false
 	in.eng.WithView(func(v engine.View) {
 		svs := v.Screens()
@@ -962,9 +1094,10 @@ func GoviPaneGeom(h C.longlong, i C.int, roff, coff, rows, cols, active *C.int) 
 func GoviPaneScrollInfo(h C.longlong, i C.int, top, lines *C.longlong, viewRows, scrollable *C.int) (out C.int) {
 	defer recoverQuery("GoviPaneScrollInfo", func() { out = 0 })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return 0
 	}
+	defer in.end()
 	ok := false
 	in.eng.WithView(func(v engine.View) {
 		svs := v.Screens()
@@ -987,7 +1120,7 @@ func GoviPaneScrollInfo(h C.longlong, i C.int, top, lines *C.longlong, viewRows,
 //export GoviPaneScrollBy
 func GoviPaneScrollBy(h C.longlong, i, delta C.int) {
 	if in := get(h); in != nil {
-		in.eng.ScrollLinesPane(int(i), int(delta))
+		in.command(func() { in.eng.ScrollLinesPane(int(i), int(delta)) })
 	}
 }
 
@@ -997,7 +1130,7 @@ func GoviPaneScrollBy(h C.longlong, i, delta C.int) {
 //export GoviPaneSetTop
 func GoviPaneSetTop(h C.longlong, i C.int, top C.longlong) {
 	if in := get(h); in != nil {
-		in.eng.SetPaneTop(int(i), int64(top))
+		in.command(func() { in.eng.SetPaneTop(int(i), int64(top)) })
 	}
 }
 
@@ -1014,13 +1147,17 @@ func GoviPaneAt(h C.longlong, x, y C.int, region *C.int) (out C.int) {
 		}
 	})
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		*region = C.int(grid.PaneNone)
 		return 0
 	}
+	defer in.end()
+	in.mu.Lock()
+	cols := in.cols
+	in.mu.Unlock()
 	idx := 0
 	in.eng.WithView(func(v engine.View) {
-		i, r := grid.PaneAt(v, in.cols, int(x), int(y))
+		i, r := grid.PaneAt(v, cols, int(x), int(y))
 		idx = i
 		*region = C.int(r)
 	})
@@ -1035,9 +1172,10 @@ func GoviPaneAt(h C.longlong, x, y C.int, region *C.int) (out C.int) {
 func GoviPaneBelow(h C.longlong, i C.int) (out C.int) {
 	defer recoverQuery("GoviPaneBelow", func() { out = -1 })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return -1
 	}
+	defer in.end()
 	idx := -1
 	in.eng.WithView(func(v engine.View) { idx = grid.PaneBelow(v, int(i)) })
 	return C.int(idx)
@@ -1050,9 +1188,10 @@ func GoviPaneBelow(h C.longlong, i C.int) (out C.int) {
 func GoviPaneRight(h C.longlong, i C.int) (out C.int) {
 	defer recoverQuery("GoviPaneRight", func() { out = -1 })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return -1
 	}
+	defer in.end()
 	idx := -1
 	in.eng.WithView(func(v engine.View) { idx = grid.PaneRight(v, int(i)) })
 	return C.int(idx)
@@ -1063,7 +1202,7 @@ func GoviPaneRight(h C.longlong, i C.int) (out C.int) {
 //export GoviPaneFocus
 func GoviPaneFocus(h C.longlong, i C.int) {
 	if in := get(h); in != nil {
-		in.eng.FocusPane(int(i))
+		in.command(func() { in.eng.FocusPane(int(i)) })
 	}
 }
 
@@ -1073,7 +1212,7 @@ func GoviPaneFocus(h C.longlong, i C.int) {
 //export GoviDragDividerRows
 func GoviDragDividerRows(h C.longlong, i, delta C.int) {
 	if in := get(h); in != nil {
-		in.eng.DragDividerRows(int(i), int(delta))
+		in.command(func() { in.eng.DragDividerRows(int(i), int(delta)) })
 	}
 }
 
@@ -1084,7 +1223,7 @@ func GoviDragDividerRows(h C.longlong, i, delta C.int) {
 //export GoviDragDividerCols
 func GoviDragDividerCols(h C.longlong, i, delta C.int) {
 	if in := get(h); in != nil {
-		in.eng.DragDividerCols(int(i), int(delta))
+		in.command(func() { in.eng.DragDividerCols(int(i), int(delta)) })
 	}
 }
 
@@ -1093,7 +1232,7 @@ func GoviDragDividerCols(h C.longlong, i, delta C.int) {
 //export GoviMoveCursor
 func GoviMoveCursor(h C.longlong, line C.longlong, col C.int) {
 	if in := get(h); in != nil {
-		in.eng.MoveCursorTo(int64(line), int(col))
+		in.command(func() { in.eng.MoveCursorTo(int64(line), int(col)) })
 	}
 }
 
@@ -1104,7 +1243,7 @@ func GoviMoveCursor(h C.longlong, line C.longlong, col C.int) {
 func GoviRangeText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.int) (out *C.char) {
 	defer recoverQuery("GoviRangeText", func() { out = C.CString("") })
 	if in := get(h); in != nil {
-		return C.CString(in.eng.RangeText(pos(l1, c1), pos(l2, c2)))
+		return C.CString(query(in, "", func() string { return in.eng.RangeText(pos(l1, c1), pos(l2, c2)) }))
 	}
 	return C.CString("")
 }
@@ -1115,7 +1254,7 @@ func GoviRangeText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.in
 //export GoviDeleteRange
 func GoviDeleteRange(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.int) {
 	if in := get(h); in != nil {
-		in.eng.DeleteRange(pos(l1, c1), pos(l2, c2))
+		in.command(func() { in.eng.DeleteRange(pos(l1, c1), pos(l2, c2)) })
 	}
 }
 
@@ -1125,7 +1264,8 @@ func GoviDeleteRange(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.
 //export GoviReplaceType
 func GoviReplaceType(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.int, text *C.char) {
 	if in := get(h); in != nil {
-		in.eng.ReplaceSelectionType(pos(l1, c1), pos(l2, c2), C.GoString(text))
+		t := C.GoString(text)
+		in.command(func() { in.eng.ReplaceSelectionType(pos(l1, c1), pos(l2, c2), t) })
 	}
 }
 
@@ -1135,7 +1275,8 @@ func GoviReplaceType(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.
 //export GoviReplaceText
 func GoviReplaceText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.int, text *C.char) {
 	if in := get(h); in != nil {
-		in.eng.ReplaceSelectionText(pos(l1, c1), pos(l2, c2), C.GoString(text))
+		t := C.GoString(text)
+		in.command(func() { in.eng.ReplaceSelectionText(pos(l1, c1), pos(l2, c2), t) })
 	}
 }
 
@@ -1146,9 +1287,10 @@ func GoviReplaceText(h C.longlong, l1 C.longlong, c1 C.int, l2 C.longlong, c2 C.
 func GoviEndPos(h C.longlong, line *C.longlong, col *C.int) {
 	defer recoverQuery("GoviEndPos", nil)
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return
 	}
+	defer in.end()
 	in.eng.WithView(func(v engine.View) {
 		last := v.LineCount()
 		*line, *col = C.longlong(last), C.int(len(v.Line(last).Text))
@@ -1162,7 +1304,7 @@ func GoviEndPos(h C.longlong, line *C.longlong, col *C.int) {
 //export GoviModeLabel
 func GoviModeLabel(h C.longlong) *C.char {
 	if in := get(h); in != nil {
-		return C.CString(in.eng.ModeLabel())
+		return C.CString(remembered(in, "modelabel", "", in.eng.ModeLabel))
 	}
 	return C.CString("")
 }
@@ -1173,7 +1315,10 @@ func GoviModeLabel(h C.longlong) *C.char {
 //export GoviExActive
 func GoviExActive(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.eng.ExActive())
+	if in == nil {
+		return 0
+	}
+	return remembered(in, "ex", C.int(0), func() C.int { return boolToC(in.eng.ExActive()) })
 }
 
 // GoviOverlayActive reports whether command output (:!, :viusage, etc.) is shown
@@ -1185,13 +1330,15 @@ func GoviOverlayActive(h C.longlong) C.int {
 	if in == nil {
 		return 0
 	}
-	var active bool
-	in.eng.WithView(func(v engine.View) {
-		// Only while it waits at a continue prompt: output left under the
-		// colon line does not take over the window.
-		active = v.PendingOutput() != nil && v.PendingOutputPrompt() != ""
+	return remembered(in, "overlay", C.int(0), func() C.int {
+		var active bool
+		in.eng.WithView(func(v engine.View) {
+			// Only while it waits at a continue prompt: output left under
+			// the colon line does not take over the window.
+			active = v.PendingOutput() != nil && v.PendingOutputPrompt() != ""
+		})
+		return boolToC(active)
 	})
-	return boolToC(active)
 }
 
 // GoviTopLine returns the first visible buffer line (the viewport top).
@@ -1202,9 +1349,11 @@ func GoviTopLine(h C.longlong) C.longlong {
 	if in == nil {
 		return 1
 	}
-	var top int64 = 1
-	in.eng.WithView(func(v engine.View) { top = v.Viewport().Top })
-	return C.longlong(top)
+	return remembered(in, "top", C.longlong(1), func() C.longlong {
+		var top int64 = 1
+		in.eng.WithView(func(v engine.View) { top = v.Viewport().Top })
+		return C.longlong(top)
+	})
 }
 
 // GoviLineCount returns the number of buffer lines.
@@ -1215,9 +1364,11 @@ func GoviLineCount(h C.longlong) C.longlong {
 	if in == nil {
 		return 0
 	}
-	var n int64
-	in.eng.WithView(func(v engine.View) { n = v.LineCount() })
-	return C.longlong(n)
+	return remembered(in, "lines", C.longlong(0), func() C.longlong {
+		var n int64
+		in.eng.WithView(func(v engine.View) { n = v.LineCount() })
+		return C.longlong(n)
+	})
 }
 
 // GoviLineText returns the text of buffer line `line` (malloc'd; caller frees).
@@ -1227,9 +1378,10 @@ func GoviLineCount(h C.longlong) C.longlong {
 func GoviLineText(h C.longlong, line C.longlong) (out *C.char) {
 	defer recoverQuery("GoviLineText", func() { out = C.CString("") })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return C.CString("")
 	}
+	defer in.end()
 	text := ""
 	in.eng.WithView(func(v engine.View) {
 		if line >= 1 && int64(line) <= v.LineCount() {
@@ -1247,9 +1399,10 @@ func GoviLineText(h C.longlong, line C.longlong) (out *C.char) {
 func GoviPosToCell(h C.longlong, line C.longlong, col C.int, x *C.int, y *C.int, visible *C.int) {
 	defer recoverQuery("GoviPosToCell", nil)
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return
 	}
+	defer in.end()
 	in.eng.WithView(func(v engine.View) {
 		cx, cy, ok := grid.CellOfActive(v, engine.Pos{Line: int64(line), Col: int(col)})
 		*x, *y = C.int(cx), C.int(cy)
@@ -1261,16 +1414,24 @@ func GoviPosToCell(h C.longlong, line C.longlong, col C.int, x *C.int, y *C.int,
 //
 //export GoviCursorX
 func GoviCursorX(h C.longlong) C.int {
-	if in := get(h); in != nil && in.gridOK {
-		return C.int(in.gr.CursorX)
+	if in := get(h); in != nil {
+		in.mu.Lock()
+		defer in.mu.Unlock()
+		if in.gridOK {
+			return C.int(in.gr.CursorX)
+		}
 	}
 	return 0
 }
 
 //export GoviCursorY
 func GoviCursorY(h C.longlong) C.int {
-	if in := get(h); in != nil && in.gridOK {
-		return C.int(in.gr.CursorY)
+	if in := get(h); in != nil {
+		in.mu.Lock()
+		defer in.mu.Unlock()
+		if in.gridOK {
+			return C.int(in.gr.CursorY)
+		}
 	}
 	return 0
 }
@@ -1278,7 +1439,12 @@ func GoviCursorY(h C.longlong) C.int {
 //export GoviCursorVisible
 func GoviCursorVisible(h C.longlong) C.int {
 	in := get(h)
-	return boolToC(in != nil && in.gridOK && in.gr.CursorVisible)
+	if in == nil {
+		return 0
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return boolToC(in.gridOK && in.gr.CursorVisible)
 }
 
 // GoviFree frees a string returned by this library.

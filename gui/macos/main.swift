@@ -287,7 +287,14 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        confirmClose()
+        // Mid-command (an Apple event or a timer in the command's pump):
+        // ask again once the command is done, with its result to judge by
+        // (D441).
+        if view.engineBusy {
+            view.afterCommand { [weak self] in self?.window.performClose(nil) }
+            return false
+        }
+        return confirmClose()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -304,6 +311,12 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // (Cmd-Q), returning false if the user cancels any prompt. Mirrors :q's
     // unsaved-changes check, which Cmd-Q would otherwise bypass.
     static func confirmQuit() -> Bool {
+        // A window still running a command cannot be asked about or saved
+        // yet: quit again once it is done (D441).
+        if let busy = windows.first(where: { $0.view.engineBusy }) {
+            busy.view.afterCommand { NSApp.terminate(nil) }
+            return false
+        }
         for w in windows where GoviModified(w.view.handle) != 0 || GoviTempPending(w.view.handle) != 0 {
             w.window.makeKeyAndOrderFront(nil) // show which document is prompting
             if !w.confirmClose() { return false }
@@ -356,6 +369,11 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // save writes the buffer with :w (current file). Returns false on error.
     @discardableResult
     func save() -> Bool {
+        if view.engineBusy {
+            // Not a half-done buffer: save once the command is done (D441).
+            view.afterCommand { [weak self] in self?.save() }
+            return false
+        }
         if GoviSave(view.handle, nil) != 0 {
             let alert = NSAlert()
             alert.messageText = "The document could not be saved."
@@ -376,6 +394,10 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // Cancel is a no-op. Returns false on error or cancel.
     @discardableResult
     func saveAs() -> Bool {
+        if view.engineBusy {
+            view.afterCommand { [weak self] in self?.saveAs() }
+            return false
+        }
         let panel = savePanel()
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         return writeBuffer(path: url.path)

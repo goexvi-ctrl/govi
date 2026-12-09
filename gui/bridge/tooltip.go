@@ -24,14 +24,16 @@ func GoviTooltipMode(h C.longlong) C.int {
 	if in == nil {
 		return 0
 	}
-	switch in.eng.StrOption("tooltip") {
-	case "hover":
-		return 1
-	case "manual":
-		return 2
-	default:
-		return 0
-	}
+	return remembered(in, "tooltip", C.int(0), func() C.int {
+		switch in.eng.StrOption("tooltip") {
+		case "hover":
+			return 1
+		case "manual":
+			return 2
+		default:
+			return 0
+		}
+	})
 }
 
 // GoviTooltipDelayMS returns the hover delay in milliseconds (tooltipdelay,
@@ -43,11 +45,13 @@ func GoviTooltipDelayMS(h C.longlong) C.int {
 	if in == nil {
 		return 0
 	}
-	d := in.eng.IntOption("tooltipdelay")
-	if d < 0 {
-		d = 0
-	}
-	return C.int(d)
+	return remembered(in, "tooltipdelay", C.int(0), func() C.int {
+		d := in.eng.IntOption("tooltipdelay")
+		if d < 0 {
+			d = 0
+		}
+		return C.int(d)
+	})
 }
 
 // GoviTooltipAt returns the tooltip text for the word under screen cell
@@ -56,14 +60,17 @@ func GoviTooltipDelayMS(h C.longlong) C.int {
 // word's caret span [l1:c1, l2:c2) is written so the host can anchor the
 // tooltip at the word start and keep it up while the pointer stays inside the
 // word. The tooltipfile is (re)loaded here when its path or content changed.
+// While a command runs there is no tooltip (D441: the macOS hover timer fires
+// during a long command).
 //
 //export GoviTooltipAt
 func GoviTooltipAt(h C.longlong, x, y C.int, l1 *C.longlong, c1 *C.int, l2 *C.longlong, c2 *C.int) (out *C.char) {
 	defer recoverQuery("GoviTooltipAt", func() { out = C.CString("") })
 	in := get(h)
-	if in == nil {
+	if in == nil || !in.beginQuery() {
 		return C.CString("")
 	}
+	defer in.end()
 	tbl := in.tips.Get(in.eng.StrOption("tooltipfile"))
 	if len(tbl) == 0 {
 		return C.CString("")

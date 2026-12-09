@@ -73,6 +73,15 @@ class DocumentBrowser: UIDocumentBrowserViewController, UIDocumentBrowserViewCon
     }
 
     func presentEditor(url: URL, securityScoped: Bool, keys: String? = nil) {
+        // A document handed over while a tab runs a command opens after it
+        // (D441: opening selects the new tab, taking the keyboard -- and ^C
+        // -- from the running one).
+        if let tabs = editorTabs, tabs.isBusy {
+            tabs.whenIdle { [weak self] in
+                self?.presentEditor(url: url, securityScoped: securityScoped, keys: keys)
+            }
+            return
+        }
         let tabs = ensureEditor()
         guard tabs.open(url: url, securityScoped: securityScoped, keys: keys) else {
             let alert = UIAlertController(title: "Could not open file",

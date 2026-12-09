@@ -100,6 +100,25 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
 
     var isEmpty: Bool { tabs.isEmpty }
 
+    // isBusy reports whether a tab's engine is running a command. Its
+    // interrupt poll pumps the run loop, so the controls here can be used
+    // mid-command; what they do waits for the command (whenIdle), so a tab
+    // is never closed, saved or switched away from under it (D441). ^C stops
+    // the command.
+    var isBusy: Bool { tabs.contains { $0.view.isEngineBusy } }
+
+    // whenIdle runs action now, or once no tab is running a command.
+    func whenIdle(_ action: @escaping () -> Void) {
+        if let busy = tabs.first(where: { $0.view.isEngineBusy }) {
+            busy.view.afterCommand { [weak self] in
+                guard let self = self else { return }
+                self.whenIdle(action)
+            }
+        } else {
+            action()
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
@@ -209,14 +228,18 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
             self.presentShell(cwd: tab.view.workingDirectory)
         }
         tab.button.onSelect = { [weak self, weak tab] in
-            guard let self = self, let tab = tab,
-                  let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
-            self.select(i)
+            self?.whenIdle {
+                guard let self = self, let tab = tab,
+                      let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
+                self.select(i)
+            }
         }
         tab.button.onClose = { [weak self, weak tab] in
-            guard let self = self, let tab = tab,
-                  let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
-            self.attemptClose(at: i)
+            self?.whenIdle {
+                guard let self = self, let tab = tab,
+                      let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
+                self.attemptClose(at: i)
+            }
         }
         tabs.append(tab)
         tabStack.addArrangedSubview(tab.button)
@@ -287,16 +310,20 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         let alert = UIAlertController(title: "\u{201C}\(name)\u{201D} has unsaved changes",
                                       message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Save and Close", style: .default) { [weak self] _ in
-            guard let self = self, let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
-            if tab.view.save() {
-                self.closeTab(at: i)
-            } else {
-                self.saveFailed(name: name)
+            self?.whenIdle {
+                guard let self = self, let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
+                if tab.view.save() {
+                    self.closeTab(at: i)
+                } else {
+                    self.saveFailed(name: name)
+                }
             }
         })
         alert.addAction(UIAlertAction(title: "Discard Changes", style: .destructive) { [weak self] _ in
-            guard let self = self, let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
-            self.closeTab(at: i)
+            self?.whenIdle {
+                guard let self = self, let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
+                self.closeTab(at: i)
+            }
         })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         present(alert, animated: true)
@@ -334,7 +361,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     // filesPressed returns to the document browser; the tabs stay alive and
     // the next picked document lands back here.
     @objc private func filesPressed() {
-        dismiss(animated: true)
+        whenIdle { [weak self] in self?.dismiss(animated: true) }
     }
 
     // presentShell shows the interactive :shell view over the editor, seeded
@@ -356,6 +383,10 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     // addPressed opens the system document picker into a new tab, without
     // leaving the editor.
     @objc private func addPressed() {
+        whenIdle { [weak self] in self?.presentPicker() }
+    }
+
+    private func presentPicker() {
         let picker = UIDocumentPickerViewController(
             forOpeningContentTypes: [.text, .plainText, .sourceCode, .data])
         picker.delegate = self
@@ -366,6 +397,10 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController,
                         didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first else { return }
+        if isBusy {
+            whenIdle { [weak self] in self?.documentPicker(controller, didPickDocumentsAt: urls) }
+            return
+        }
         if !open(url: url, securityScoped: true) {
             let alert = UIAlertController(title: "Could not open file",
                                           message: url.lastPathComponent,

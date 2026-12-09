@@ -110,6 +110,8 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     // shutdown releases the engine; the view must not be used afterwards.
+    // The tab controller calls it only between commands (whenIdle); called
+    // mid-command anyway, the bridge closes the engine when the command ends.
     func shutdown() {
         timer?.invalidate()
         timer = nil
@@ -117,17 +119,33 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         handle = 0
     }
 
-    var modified: Bool { GoviModified(handle) != 0 }
+    // modified reports unsaved changes; mid-command (the tab strip refreshed
+    // from the interrupt poll's pump) it is what the engine last said.
+    var modified: Bool {
+        if !engineBusy {
+            lastModified = GoviModified(handle) != 0
+        }
+        return lastModified
+    }
+    private var lastModified = false
 
-    // save writes the buffer to its file (":w"); returns success.
+    // save writes the buffer to its file (":w"); returns success. It fails
+    // mid-command rather than write a half-done buffer (callers wait for the
+    // command with afterCommand).
     func save() -> Bool {
+        guard !engineBusy else { return false }
         let ok = GoviSave(handle, nil) == 0
         step()
         return ok
     }
 
+    // syncRecovery flushes the recovery file, once any running command is
+    // done (the app can be backgrounded from inside one, D441).
     func syncRecovery() {
-        GoviSyncRecovery(handle)
+        afterCommand { [weak self] in
+            guard let self = self, self.handle != 0 else { return }
+            GoviSyncRecovery(self.handle)
+        }
     }
 
     // MARK: - Geometry
@@ -167,8 +185,25 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // handlers can fire re-entrantly: everything but ^C is queued in
     // pendingInput (type-ahead, replayed in order afterwards), and the direct
     // engine-touching paths (gestures, edit menu, resize) bail out while busy.
+    // Actions from outside the view (the tab strip's close and select, Save,
+    // backgrounding) wait in afterCommandQueue (D441: closing a tab inside a
+    // running :g emptied the buffer). The bridge's command gate refuses
+    // whatever slips through.
     private var engineBusy = false
     private var pendingInput: [() -> Void] = []
+    private var afterCommandQueue: [() -> Void] = []
+
+    var isEngineBusy: Bool { engineBusy }
+
+    // afterCommand runs action now, or -- while a command runs -- once it and
+    // the input typed during it are done.
+    func afterCommand(_ action: @escaping () -> Void) {
+        if engineBusy {
+            afterCommandQueue.append(action)
+        } else {
+            action()
+        }
+    }
 
     // engineInput runs one unit of engine input, then refreshes everything.
     // Unlike the macOS app there is no separate engine queue: input runs on
@@ -180,16 +215,24 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             pendingInput.append(body)
             return
         }
+        runInput(body)
+        while !pendingInput.isEmpty && handle != 0 {
+            runInput(pendingInput.removeFirst())
+        }
+        pendingInput.removeAll() // closed by a :q in the type-ahead
+        // Each action may close this tab (handle 0) or start more input.
+        while !engineBusy && !afterCommandQueue.isEmpty {
+            afterCommandQueue.removeFirst()()
+        }
+    }
+
+    private func runInput(_ body: () -> Void) {
         engineBusy = true
         timer?.invalidate()
         timer = nil
         body()
         engineBusy = false
         step()
-        while !pendingInput.isEmpty && handle != 0 {
-            let next = pendingInput.removeFirst()
-            engineInput(next)
-        }
     }
 
     // step handles quit/bell/title, recomposes the grid, repaints, and arms
@@ -1245,7 +1288,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // spellingSuggestions builds replace actions for the misspelled word
     // under the edit menu's cell, capped at five guesses.
     private func spellingSuggestions() -> [UIAction] {
-        guard cellMapsToBuffer(editMenuCell) else { return [] }
+        guard !engineBusy, cellMapsToBuffer(editMenuCell) else { return [] }
         let p = cellToPos(editMenuCell)
         guard let m = misspelling(at: p.line, col: p.col) else { return [] }
         let text = lineText(m.line)

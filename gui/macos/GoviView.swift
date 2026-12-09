@@ -63,6 +63,25 @@ final class GoviView: NSView, NSTextInputClient {
     // independently; the engine itself stays single-threaded per window.
     private let engineQueue = DispatchQueue(label: "org.govi.engine")
 
+    // engineBusy is set while engineInput waits for a command. Its pump runs
+    // timers, notifications and main-queue blocks, and none of them may call
+    // into the engine meanwhile (D441: the tooltip timer did, racing a :g).
+    // Such work is skipped -- step() redoes it once the command is done -- or
+    // held in afterCommandQueue and run then; the bridge's command gate
+    // refuses whatever slips through.
+    private(set) var engineBusy = false
+    private var afterCommandQueue: [() -> Void] = []
+
+    // afterCommand runs action now, or -- while a command runs -- once it is
+    // done (after its step).
+    func afterCommand(_ action: @escaping () -> Void) {
+        if engineBusy {
+            afterCommandQueue.append(action)
+        } else {
+            action()
+        }
+    }
+
     // One selection model, in screen cells. screenDragAnchor is the fixed origin
     // of a character drag; granLo/granHi are the originating word/line edges for
     // word/line drags; screenSelStart/End hold the stored highlighted span.
@@ -185,7 +204,7 @@ final class GoviView: NSView, NSTextInputClient {
     }
 
     @objc private func someWindowClosed(_ note: Notification) {
-        DispatchQueue.main.async { [weak self] in self?.updateTitle() }
+        DispatchQueue.main.async { [weak self] in self?.afterCommand { self?.updateTitle() } }
     }
 
     private func applyColors() {
@@ -217,6 +236,10 @@ final class GoviView: NSView, NSTextInputClient {
     }
 
     @objc private func settingsChanged() {
+        if engineBusy {
+            afterCommand { [weak self] in self?.settingsChanged() }
+            return
+        }
         padding = Settings.padding
         spellEnabled = Settings.spellChecking
         GoviSetMode(handle, Settings.selectionMode.code) // live-update this tab's mode
@@ -337,6 +360,10 @@ final class GoviView: NSView, NSTextInputClient {
         let w = max(1, Int((bounds.width - 2 * padding) / cellW + 1e-6))
         let h = max(1, Int((bounds.height - 2 * padding) / cellH + 1e-6))
         if w == cols && h == rows { return }
+        if engineBusy {
+            afterCommand { [weak self] in self?.updateGeometry() }
+            return
+        }
         hideTooltip() // a resize reflows the text under the tip
         cols = w
         rows = h
@@ -504,7 +531,7 @@ final class GoviView: NSView, NSTextInputClient {
     // syncWorkingDirectory sets the process cwd to this tab's directory so
     // :r/:w relative paths and shell commands match the focused editor.
     func syncWorkingDirectory() {
-        guard let c = GoviCwd(handle) else { return }
+        guard !engineBusy, let c = GoviCwd(handle) else { return }
         let dir = String(cString: c)
         GoviFree(c)
         if !dir.isEmpty {
@@ -524,6 +551,7 @@ final class GoviView: NSView, NSTextInputClient {
     }
 
     func updateTitle() {
+        guard !engineBusy else { return } // step() updates it after the command
         var base = documentTitle
         if let c = GoviTitle(handle) {
             let t = String(cString: c)
@@ -671,10 +699,17 @@ final class GoviView: NSView, NSTextInputClient {
     // aborts. Any other key typed meanwhile is deferred and re-posted so type-ahead
     // is preserved.
     private func engineInput(_ body: @escaping () -> Void) {
+        // Input that arrives from inside the pump below (a main-queue block,
+        // a timer) runs after the command, in order.
+        if engineBusy {
+            afterCommandQueue.append { [weak self] in self?.engineInput(body) }
+            return
+        }
         // A pending map/showmatch/recovery timer must not fire and touch the engine
         // on the main thread while the command runs on the queue.
         timer?.invalidate()
         timer = nil
+        engineBusy = true
 
         let done = DispatchSemaphore(value: 0)
         engineQueue.async { body(); done.signal() }
@@ -714,8 +749,16 @@ final class GoviView: NSView, NSTextInputClient {
                 }
             }
         }
+        engineBusy = false
         step()
+        // Re-post the type-ahead first, so it stays ahead of any typed during
+        // a command started below.
         for ev in deferred { NSApp.postEvent(ev, atStart: false) }
+        // Work held back during the command, in the order it came. Each item
+        // may start another command (which holds back what comes after it).
+        while !engineBusy && !afterCommandQueue.isEmpty {
+            afterCommandQueue.removeFirst()()
+        }
     }
 
     // isInterruptEvent reports whether a key event is the user's ^C: ETX in the
@@ -1863,7 +1906,9 @@ final class GoviView: NSView, NSTextInputClient {
         tooltipTimer?.invalidate()
         let delay = max(0.01, Double(GoviTooltipDelayMS(handle)) / 1000.0)
         tooltipTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self = self else { return }
+            // The timer can fire in engineInput's pump (D441); no tip then,
+            // the next mouse move re-arms it.
+            guard let self = self, !self.engineBusy else { return }
             self.tooltipTimer = nil
             // The pointer has been resting on c since the last mouseMoved.
             if let q = self.tooltipQuery(at: c) { self.presentTooltip(q) }

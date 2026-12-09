@@ -56,7 +56,7 @@ func GoviLoadSession(h C.longlong, path *C.char, index C.int) C.int {
 	if err != nil {
 		return 0
 	}
-	if err := in.eng.ApplySession(s, int(index)); err != nil {
+	if !in.command(func() { err = in.eng.ApplySession(s, int(index)) }) || err != nil {
 		return 0
 	}
 	return 1
