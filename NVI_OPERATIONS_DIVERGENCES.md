@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 453 (D001-D453). D258-D453 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 454 (D001-D454). D258-D454 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -574,12 +574,12 @@ numbered list when the list is next renumbered.
 - level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
 - level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
 - level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
-- level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
+- [FIXED] level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
 - level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
 - [FIXED] level 1: [D431](#D431) -- the buffer reads the open file lazily: another program rewriting it in place (or govi's own in-place `:w` on iOS) blanks or shifts lines, and `:w` saves the damage
 - [FIXED] level 2: [D432](#D432) -- `:w` does not refuse when the file changed on disk since it was read ("file modified more recently than this copy")
-- level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
-- level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
+- [FIXED] level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
+- [FIXED] level 3: [D434](#D434) -- `:so /dev/zero` reads until memory runs out; nvi refuses files over 1 MB
 - level 2: [D435](#D435) -- a failed recovery write is silent and clears the dirty flag; no fsync before the rename ("File backup failed" in nvi)
 - level 4: [D436](#D436) -- the line cache is bounded by runes only: 5M empty lines take 373 MB
 - level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
@@ -599,6 +599,7 @@ numbered list when the list is next renumbered.
 - level 5: [D451](#D451) -- C1 control characters are drawn as a blank column; nvi shows `\x80`
 - level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
 - level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
+- level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -632,7 +633,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D453, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D454, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7089,7 +7090,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D429"></a>
 
-### D429 -- `:so` of a directory: the error text
+### D429 -- `:so` of a directory: the error text [FIXED]
 - Kind: cosmetic
 - Operation(s): `:source` of a directory
 - Fixture: any file
@@ -7097,6 +7098,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "Error: EXINIT, 1: /: Input/output error".
 - govi: "Error: EXINIT, 1: /: Is a directory".
 - Reproduced: startup fix agent, 2026-12-08
+- Fixed (2026-12-09, with [D434](#D434)): the read of a directory fails and is EIO, as in nvi: "Error: EXINIT, 1: /: Input/output error". Tests: TestStartupSourceBoundedD434/exinit-directory, TestSourceReadsStSizeD434/directory.
 - Found by: startup fix agent
 
 <a id="D430"></a>
@@ -7140,7 +7142,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D433"></a>
 
-### D433 -- A dangling backup symlink makes `:w` create the file it points to
+### D433 -- A dangling backup symlink makes `:w` create the file it points to [FIXED]
 - Kind: behavioral (security)
 - Operation(s): `:w` with the backup option set
 - Fixture: `f.txt`; `f.txt.bak` a symlink to a file that does not exist
@@ -7149,11 +7151,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: os.WriteFile follows the link and creates the target with the file's text (engine/backup.go); no owner check.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Following a link to an existing file of the user's own is the same in nvi.
+- Fixed (2026-12-09, user: fix one at a time): the backup is opened as nvi's file_backup opens it. A name that is not there is created with O_CREAT|O_EXCL, so a dangling link is "Error: %.bak: File exists" and nothing is created at its target. An existing backup (a link is followed) must be a regular file owned by the user with no group or other read/write bits ("not a regular file", "not owned by you", "accessible by a user other than the owner"; execute bits no longer count); the tests are made again on the opened file before it is truncated. Messages name the option's value. A failed backup stops :w; :w! reports it and writes (GoVi.app Save As writes forced, so there it is a message). Left: [D454](#D454). Tests: engine/backup_test.go TestBackupDanglingLinkD433, TestBackupExistingD433, TestBackupNotOwnedD433, TestBackupSysErrorsD433, TestBackupVersionScanD433.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-23); verified 2026-12-08
 
 <a id="D434"></a>
 
-### D434 -- `:source` reads the whole file before any size check
+### D434 -- `:source` reads the whole file before any size check [FIXED]
 - Kind: behavioral
 - Operation(s): `:source` of a huge file or a device
 - Fixture: none
@@ -7161,6 +7164,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: fstat, then a file over 1 MB fails with "Cannot allocate memory" (ENOMEM, ex/ex_source.c); reads only st_size bytes, so /dev/zero is an empty script.
 - govi: reads until memory runs out (10.9 GB heap after 2 s, engine/startup.go). Startup files are bounded by their ownership checks only.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-09, user: fix one at a time): :source and the startup files (.nexrc, .exrc, EXINIT/NEXINIT :so) read through one routine, as nvi's ex_source: open, fstat, over 1 MB is "Error: name: Cannot allocate memory", then st_size bytes are read; a short or failed read is "Input/output error". :so /dev/zero is an empty script; a FIFO waits for a writer and reads nothing (as nvi). Tests: engine/sourceread_test.go TestSourceReadsStSizeD434, TestStartupSourceBoundedD434.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-23); verified 2026-12-08
 
 <a id="D435"></a>
@@ -7405,6 +7409,18 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: verification agent vtext (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Fix idea: loop for single-character or class operands of `*`; prune start positions (or a linear matcher without back-references). The per-column MatchLast cost is not a problem.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-36); verified 2026-12-08
+
+<a id="D454"></a>
+
+### D454 -- An appended or partial-range write makes no backup
+- Kind: behavioral
+- Operation(s): `:w >>`, `:N,Mw` with the backup option set
+- Fixture: `f.txt`, 2 lines
+- Keys: `:set backup=%.bak`, `:w >> %`; or `x`, `:1w!`
+- nvi: file_write calls file_backup for every write, so `f.txt.bak` is created holding the old text.
+- govi: only the whole-file save path makes a backup; the append and range path (engine/excmds.go exWrite, writeRange) makes none.
+- Reproduced: fixd433 agent (goterm), 2026-12-09
+- Found by: fixd433 agent
 
 ## Excluded / not counted
 
