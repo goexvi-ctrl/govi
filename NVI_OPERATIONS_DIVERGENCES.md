@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 425 (D001-D425). D258-D425 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 430 (D001-D430). D258-D430 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -506,7 +506,7 @@ numbered list when the list is next renumbered.
 - level 5: [D358](#D358) -- no "pending commands discarded" for a `|` inside a failing argument (same nvi scan as D336)
 - nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi
 - level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
-- level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
+- [FIXED] level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
 - [FIXED] level 2: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" -- decided: follow nvi
 - [FIXED] level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row -- decided: follow nvi
 - [FIXED] level 5: [D364](#D364) -- `shell` naming a missing program: Go's "fork/exec ..." text instead of nvi's "Error: execl: ..." -- decided: follow nvi
@@ -532,19 +532,19 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D384](#D384) -- `:g/pat/s//rep/c`: govi ignores the c flag inside `:g` and substitutes everything -- decided: follow nvi
 - [FIXED] level 5: [D385](#D385) -- the first `:s///c` prompt ends with a period -- decided: follow nvi
 - [FIXED] level 5: [D386](#D386) -- `:s///c` with one candidate: the prompt stays on the status row -- decided: follow nvi
-- level 4: [D387](#D387) -- cwd is HOME: govi sources the home .exrc / .nexrc twice -- decided: follow nvi
-- level 4: [D388](#D388) -- `e` `n` `tag` `so`+`e` `r file` in EXINIT / .exrc: nvi runs them, govi ignores them silently -- decided: follow nvi
-- level 5: [D389](#D389) -- `!cmd` in EXINIT / .exrc: nvi shows "!" and "Press Enter to continue" -- decided: follow nvi
-- level 5: [D390](#D390) -- startup error text: `Error:` prefix placement and the "no file read in yet" wording -- decided: follow nvi
-- level 5: [D391](#D391) -- an unreadable .exrc: Go's open error with the path twice -- decided: follow nvi
+- [FIXED] level 4: [D387](#D387) -- cwd is HOME: govi sources the home .exrc / .nexrc twice -- decided: follow nvi
+- [FIXED] level 4: [D388](#D388) -- `e` `n` `tag` `so`+`e` `r file` in EXINIT / .exrc: nvi runs them, govi ignores them silently -- decided: follow nvi
+- [FIXED] level 5: [D389](#D389) -- `!cmd` in EXINIT / .exrc: nvi shows "!" and "Press Enter to continue" -- decided: follow nvi
+- [FIXED] level 5: [D390](#D390) -- startup error text: `Error:` prefix placement and the "no file read in yet" wording -- decided: follow nvi
+- [FIXED] level 5: [D391](#D391) -- an unreadable .exrc: Go's open error with the path twice -- decided: follow nvi
 - nvi-bug group (proposed): [D392](#D392) -- nvi crashes (SIGSEGV) on `cd` in EXINIT / a startup script; keep govi -- decided: keep govi
 - [FIXED] level 4: [D393](#D393) -- `-t tag` (and `:tag` into another file): nvi centers the tag line, govi puts it on the first row -- decided: follow nvi
 - [FIXED] level 5: [D394](#D394) -- a message exactly as wide as the screen fits in nvi, wraps into the overlay in govi -- decided: follow nvi; keep govi for the dropped character at cols+1
 - level 4: [D395](#D395) -- `:Ta tag` then `:tagpop`: nvi returns to line 1, govi to the line it was on -- decided: trace nvi first; keep govi unless nvi intends line 1 -- kept after the trace (nvi bug)
 - [FIXED] level 4: [D396](#D396) -- tag addresses `/pat/;/pat2/` and `$`: govi fails a tag nvi finds -- decided: follow nvi
 - [FIXED] level 4: [D397](#D397) -- a tag jump sets the last search pattern: nvi `n` / `N` repeat it, govi says "Pattern not found" -- decided: follow nvi
-- level 5: [D398](#D398) -- `:set lisp` / `nolisp`: nvi says "The lisp option is not implemented.", govi is silent -- decided: follow nvi
-- level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files -- decided: follow nvi
+- [FIXED] level 5: [D398](#D398) -- `:set lisp` / `nolisp`: nvi says "The lisp option is not implemented.", govi is silent -- decided: follow nvi
+- [FIXED] level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files -- decided: follow nvi
 - [FIXED] level 4: [D400](#D400) -- `:g` was quadratic in the number of matched lines (Gemini G-33)
 - [FIXED] level 4: [D401](#D401) -- `:0s/pat/rep/ count` range from address 0 now follows nvi (Gemini G-10)
 - nvi-bug group (proposed): [D402](#D402) -- nvi skips the character after a `:s` count (`1p`, `1g`); keep govi
@@ -571,6 +571,11 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D423](#D423) -- TestPtyBangOnTerminal failed with SHELL=ksh (Gemini G-29; test only)
 - level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
 - level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
+- level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
+- level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
+- level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
+- level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
+- level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -604,7 +609,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D425, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D430, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6071,7 +6076,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D361"></a>
 
-### D361 -- `:r !` in EXINIT
+### D361 -- `:r !` in EXINIT [FIXED]
 - Kind: behavioral
 - Operation(s): a read filter in EXINIT or .exrc
 - Fixture: any file
@@ -6080,6 +6085,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs the read; a failing one now fails silently.
 - Reproduced: D329 fix agent, 2026-12-08
 - Related (research agent r4excfg, 2026-12-08): `r file` (not only `r !cmd`) in EXINIT is accepted silently by govi; nvi says "Command failed, no file read in yet." ([D388](#D388)). `!cmd` in EXINIT is [D389](#D389); fix the startup-output family together (D323, D343, D360, D361, D389).
+- Fixed (2026-12-08, with [D388](#D388)): EXINIT 'r !cmd' fails with "EXINIT, 1: Command failed, no file read in yet." Test: engine TestStartupNoFileMessagesD390.
 - Found by: D329/D338 fix agent
 
 <a id="D362"></a>
@@ -6483,7 +6489,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D387"></a>
 
-### D387 -- cwd is HOME: govi sources the home .exrc / .nexrc twice
+### D387 -- cwd is HOME: govi sources the home .exrc / .nexrc twice [FIXED]
 - Kind: behavioral
 - Operation(s): startup files, `exrc` option, running vi in the home directory (or where the local .exrc is the same file as the home one)
 - Fixture: HOME = D with D/.exrc containing `!echo exrc >> D/log` and `set exrc`, cwd D; variants: D/.nexrc only; a hard link `./.exrc` to `~/.exrc`
@@ -6494,11 +6500,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex/ex_init.c:218-236. Matters for non-idempotent .exrc content (`map` and `ab` are idempotent; `!cmd`, `so`, `e` are not).
 - Proposed (Fable, 2026-12-08): follow nvi. The test is deliberate; running vi in the home directory with `set exrc` is common. govi startup-file code: os.SameFile on the home and local files.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): the local .nexrc/.exrc is not read when it is the home startup file (same device and inode, as nvi's ex_init.c), so starting in $HOME reads it once; a copy is still read twice, as in nvi. Also Gemini G-8. Test: engine TestStartupHomeExrcReadOnceD387.
 - Found by: research agent r4excfg
 
 <a id="D388"></a>
 
-### D388 -- File-switching commands in EXINIT, .exrc and the other startup scripts: nvi runs them, govi ignores them
+### D388 -- File-switching commands in EXINIT, .exrc and the other startup scripts: nvi runs them, govi ignores them [FIXED]
 - Kind: behavioral
 - Operation(s): `e`, `e!`, `edit`, `n`, `next`, `tag`, `so` of a file that holds `e`, and `r file` as startup-script commands (EXINIT, ~/.exrc, ./.exrc)
 - Fixture: `f.txt` = `one / two`, `g.txt` = `gg1 / gg2`, tags file `foo g.txt /^gg2$/`; `vi f.txt`
@@ -6509,11 +6516,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi's startup runs the ex commands before the first file is opened; `e`/`n`/`tag` change the file list that main() then uses. Related to [D183](#D183) (govi's no-file errors cover only commands that need a buffer) and [D361](#D361) (`r !cmd`). `-c 'e g.txt'` is [D357](#D357). The commands that work before a file is read are those whose handler needs no file (ex/ex_util.c:194 ex_epcheck gives "no file read in yet" for the rest); the set tested is above, the full table of ex/ex_cmd.c was not walked (Fable's challenge 7: partly answered).
 - Proposed (Fable, 2026-12-08): follow nvi. govi drops these with no message, the worst outcome: the user's startup file is ignored silently. Effort medium (arglist changes before the first file is read; the no-file check for `r`). Re-run against the full command list before fixing.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): a startup :e, :e!, :edit, :ex, :n, :tag (also through :so) edits the first file; the command-line files follow it in the argument list, the file starts on its last line (centered on vi entry), and the commands after it (and later sources) run on it. :e with no name edits a temporary file. Before a file is read in, :r, :vi file, any address, and :a/:i/:pu/:=/:co/:m/:t fail with "Command failed, no file read in yet." Left: ex-only and screen commands in startup scripts, startup output, stop in EXINIT ([D426](#D426), [D427](#D427), [D428](#D428)). Tests: engine TestStartupEditsFirstFileD388, TestStartupEditsNoFileArgsD388, TestStartupEditNoNameD388, TestStartupLaterSourceHasFileD388, TestStartupNoFileMessagesD390; cmd/govi TestRun_startupEditsFirstFile.
 - Found by: research agent r4excfg
 
 <a id="D389"></a>
 
-### D389 -- `!cmd` in EXINIT / .exrc: nvi stops with `!` and "Press Enter to continue:", govi does not
+### D389 -- `!cmd` in EXINIT / .exrc: nvi stops with `!` and "Press Enter to continue:", govi does not [FIXED]
 - Kind: behavioral
 - Operation(s): `!` commands in startup scripts (EXINIT, ~/.exrc, ./.exrc)
 - Fixture: any file
@@ -6524,11 +6532,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: traced by Fable: nvi ex/ex_bang.c:179 writes "!\n" after every bang command, and any ex output during startup leads to the prompt. Same family as [D323](#D323), [D343](#D343), [D360](#D360), [D361](#D361).
 - Proposed (Fable, 2026-12-08): follow nvi in the terminal. A .exrc with a `!` line asks for Enter at every start, exactly as nvi does. Effort small: engine bang at startup plus the existing tcell startupPause. GoVi.app differs ([D183](#D183) records that the GUI does not show startup messages).
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): a startup :! runs on the terminal and leaves ex's "!" (after any "exited with status" message, with its place) before "Press Enter to continue:". GoVi.app unchanged ([D183](#D183)). Test: engine TestStartupBangD389.
 - Found by: research agent r4excfg
 
 <a id="D390"></a>
 
-### D390 -- Startup error text: the `Error:` prefix is in a different place; the "no file read in yet" wording differs
+### D390 -- Startup error text: the `Error:` prefix is in a different place; the "no file read in yet" wording differs [FIXED]
 - Kind: cosmetic
 - Operation(s): errors from system calls and from commands that need a file in EXINIT / .exrc
 - Fixture: any file
@@ -6539,11 +6548,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: the "Error: " prefix is msgq's M_SYSERR prefix, which nvi writes first. [D183](#D183) "Fixed" says the no-file errors fail "as in nvi": the failure matches, the wording does not.
 - Proposed (Fable, 2026-12-08): follow nvi. Wording only; the user follows nvi on wording. Engine message formatting for startup sources.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): "Error: " comes before the place ("Error: EXINIT, 1: ..."), also in :so files and -c; an address before a file is read in gives "Command failed, no file read in yet."; an M_INFO message from a startup source has no place. Tests: engine TestStartupSysErrPrefixD390, TestStartupNoFileMessagesD390, TestStartupScriptNoFileYet.
 - Found by: research agent r4excfg
 
 <a id="D391"></a>
 
-### D391 -- An unreadable .exrc: different message text
+### D391 -- An unreadable .exrc: different message text [FIXED]
 - Kind: cosmetic
 - Operation(s): startup file that exists but cannot be opened (mode 0), `exrc` on
 - Fixture: `./.exrc` (or `./.nexrc`) with mode 000, `EXINIT='set exrc'`, `vi f.txt`; 12x120
@@ -6554,6 +6564,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_source fails with the name as given (`.exrc`) and the strerror text. A bare mode-0 .exrc is rare, but the text also shows what any open error looks like.
 - Proposed (Fable, 2026-12-08): follow nvi. Both exit 1, so only the text changes; cmd/govi or engine startup-file open error.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): "Error: .exrc: Permission denied" (the home file by its path) on the ex screen, no program name, exit 1; a startup file stat cannot reach counts as absent, as in nvi's exrc_isok. Tests: engine TestStartupUnreadableExrcD391; cmd/govi TestRun_startupFailure.
 - Found by: research agent r4excfg
 
 <a id="D392"></a>
@@ -6653,7 +6664,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D398"></a>
 
-### D398 -- lisp: nvi's "The lisp option is not implemented." message is not given by govi
+### D398 -- lisp: nvi's "The lisp option is not implemented." message is not given by govi [FIXED]
 - Kind: cosmetic (message; the option is accepted and stored by both)
 - Operation(s): `:set lisp`, `:set nolisp`, `lisp` in EXINIT / a startup file / `-c`, `ex -l`
 - Fixture: any file
@@ -6664,11 +6675,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: no lisp behavior differs (autoindent, `( )`, showmatch, `]]`: addendum). [D139](#D139) / [D247](#D247) are [OUT OF SCOPE (lisp)] and record that copying the messages was "never decided: ask".
 - Proposed (Fable, 2026-12-08): needs the user: should govi print nvi's "The lisp option is not implemented."? Recommendation: yes; the statement is equally true of govi, the option's behavior already matches, and the user follows nvi on messages. Note the effect: `set lisp` in EXINIT then gives a Press Enter prompt at every start, as in nvi.
 - **Decided (user, 2026-12-08):** follow nvi: print "The lisp option is not implemented." when lisp is set, as nvi does.
+- Fixed (2026-12-08): any change of lisp says "The lisp option is not implemented" without failing the :set: on the status row, in ex, as "EXINIT, 1: ..." / "<file>, N: ..." / "-c option, 1: ..." with the Press Enter prompt at startup; ex -l prints it before the file status, vi -l does not. Tests: engine TestLispMessageD398, TestLispArgD398; cmd/govi TestRun_lispFlagMessage.
 - Found by: research agent r4excfg
 
 <a id="D399"></a>
 
-### D399 -- An empty NEXINIT or EXINIT counts as set in nvi: it suppresses the other variable and the home startup files
+### D399 -- An empty NEXINIT or EXINIT counts as set in nvi: it suppresses the other variable and the home startup files [FIXED]
 - Kind: behavioral
 - Operation(s): startup with `NEXINIT=""` or `EXINIT=""` in the environment
 - Fixture: `f.txt`; `~/.nexrc` = `set sw=2`
@@ -6679,6 +6691,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: found while answering Fable's challenge 11 (r1term's "NEXINIT, 1: " prefix side note, which did not reproduce in Q mode). nvi ex/ex_init.c:185-209: `if ((p = getenv("NEXINIT")) != NULL) ... else if ((p = getenv("EXINIT")) != NULL) ... else if HOME`: a set but empty variable still counts. govi treats an empty value as unset. Not an nvi bug.
 - Proposed (catmerge, not yet reviewed by Fable): follow nvi. Treat a variable that is set to the empty string as set (os.LookupEnv); it is the documented way to turn the startup files off.
 - **Decided (user, 2026-12-08):** follow nvi: a NEXINIT or EXINIT that exists with an empty value counts as set (nvi ex/ex_init.c:185 tests getenv() != NULL), so it suppresses EXINIT and the home startup files.
+- Fixed (2026-12-08): a NEXINIT or EXINIT set to "" counts as set (os.LookupEnv). Test: engine TestStartupEmptyInitVarD399.
 - Found by: catmerge (re-check of Fable's challenge 11)
 
 <a id="D400"></a>
@@ -7011,6 +7024,68 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `filec=""`.
 - Reproduced: gcrash fix agent, 2026-12-08 (seen once, not investigated)
 - Found by: gcrash fix agent
+
+<a id="D426"></a>
+
+### D426 -- Ex-only and screen commands in startup scripts
+- Kind: cosmetic
+- Operation(s): `N`, `Next`, `bg`, `fg`, `resize`, `vsplit`, `script` in EXINIT / .exrc
+- Fixture: `f.txt`
+- Keys: `EXINIT='N'` ; `'Next'` ; `'bg'` ; `'fg'` ; `'res +1'` ; `'vs g.txt'` ; `'sc'`; `vi f.txt`
+- nvi: "EXINIT, 1: next: command not available in ex mode" (likewise bg, fg, resize, vsplit, each by its own name); "The script command is only available in vi mode".
+- govi: "No more files to edit", "You may not background your only displayed screen", "There are no background screens", `res +1` accepted silently, "Screen must be larger than 40 columns to split", "The sc command is unknown".
+- Reproduced: startup fix agent, 2026-12-08
+- Notes: related to [D349](#D349).
+- Found by: startup fix agent
+
+<a id="D427"></a>
+
+### D427 -- Output and informational messages from startup commands are not shown
+- Kind: cosmetic
+- Operation(s): output-producing commands in EXINIT / .exrc
+- Fixture: `f.txt`
+- Keys: `EXINIT='args'` ; `'display b'` ; `'exu'` ; `'help'` ; `'mk! x.exrc'` ; `'ve'` ; `'viu'` ; `'tagpr'` ; `'e g.txt\nd'`
+- nvi: shows the output ("No file list to display", "New exrc file: x.exrc", the usage text, the autoprinted line) and then "Press Enter to continue:".
+- govi: shows nothing; vi starts directly.
+- Reproduced: startup fix agent, 2026-12-08
+- Notes: related to [D323](#D323), [D343](#D343), [D360](#D360).
+- Found by: startup fix agent
+
+<a id="D428"></a>
+
+### D428 -- `stop` / `suspend` in EXINIT
+- Kind: behavioral
+- Operation(s): `stop` in a startup script
+- Fixture: `f.txt`
+- Keys: `EXINIT='stop' vi f.txt`
+- nvi: suspends the editor at startup.
+- govi: "EXINIT, 1: no suitable screen available" and Press Enter.
+- Reproduced: startup fix agent, 2026-12-08
+- Found by: startup fix agent
+
+<a id="D429"></a>
+
+### D429 -- `:so` of a directory: the error text
+- Kind: cosmetic
+- Operation(s): `:source` of a directory
+- Fixture: any file
+- Keys: `EXINIT='so /'`
+- nvi: "Error: EXINIT, 1: /: Input/output error".
+- govi: "Error: EXINIT, 1: /: Is a directory".
+- Reproduced: startup fix agent, 2026-12-08
+- Found by: startup fix agent
+
+<a id="D430"></a>
+
+### D430 -- `-t` with a missing tag: no file status after the error
+- Kind: cosmetic
+- Operation(s): `-t` naming a tag that does not exist, with a file
+- Fixture: `f.txt`, a tags file
+- Keys: `vi -t nosuch f.txt`
+- nvi: "nosuch: tag not found; f.txt: unmodified: line 1".
+- govi: "nosuch: tag not found".
+- Reproduced: startup fix agent, 2026-12-08 (seen with -l)
+- Found by: startup fix agent
 
 ## Excluded / not counted
 
