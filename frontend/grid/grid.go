@@ -142,7 +142,54 @@ func ComposeSel(v engine.View, rows, cols int, sel *Selection) Grid {
 	if out := v.PendingOutput(); out != nil {
 		g.composeOverlay(v, out)
 	}
+	// A colon line wider than the window wraps and scrolls, as the terminal
+	// frontend's wrapColonLine does. It runs after the overlay because the
+	// terminal paints the overlay first and then scrolls both.
+	g.wrapColonLine(v)
 	return g
+}
+
+// layoutSize is the size the terminal frontend paints into (paintNow): each
+// screen's own Cols and Rows, clamped to the grid. After :set columns or
+// :set lines the engine has laid out at that size and the rest of the window
+// stays blank. A view that reports no geometry uses the whole grid. A split
+// display is the union of its panes.
+func (g *Grid) layoutSize(v engine.View) (w, h int) {
+	if !v.Split() {
+		h, w = fitView(v, g.Rows, g.Cols)
+		return w, h
+	}
+	w, h = g.Cols, g.Rows
+	lw, lh := 1, 1
+	for _, sv := range v.Screens() {
+		lw = max(lw, sv.Coff()+sv.Cols())
+		lh = max(lh, sv.Roff()+sv.Rows()+1)
+	}
+	return min(w, lw), min(h, lh)
+}
+
+// fitView clamps a window size to the screen the engine laid out, when the
+// view reports one (Viewport Cols and Rows). A zero means the caller already
+// gave the size to use, which is what the fake views in tests do. A split
+// view is left alone: its panes are mapped in pane-local coordinates.
+func fitView(v engine.View, rows, cols int) (int, int) {
+	if rows < 1 {
+		rows = 1
+	}
+	if cols < 1 {
+		cols = 1
+	}
+	if v.Split() {
+		return rows, cols
+	}
+	vp := v.Viewport()
+	if vp.Cols > 0 && vp.Cols < cols {
+		cols = vp.Cols
+	}
+	if vp.Rows > 0 && vp.Rows+1 < rows {
+		rows = vp.Rows + 1
+	}
+	return rows, cols
 }
 
 // composeScreen draws one split pane (engine.ScreenView) into its band of the
@@ -310,7 +357,10 @@ const divideStr = "+=+=+=+=+=+=+=+"
 func (g *Grid) composeOverlay(v engine.View, lines []string) {
 	prompt, first, input := v.PendingOutputPrompt(), v.PendingOutputFirst(), v.PendingOutputInput()
 	inv := v.PendingOutputInverse()
-	x0, top0, bw, last, split := engine.OutputBox(v, g.Cols, g.Rows)
+	// The overlay sits in the laid-out screen, not the whole window: after
+	// :set lines the continue prompt is on that screen's bottom row.
+	lw, lh := g.layoutSize(v)
+	x0, top0, bw, last, split := engine.OutputBox(v, lw, lh)
 	// The block ends above the bottom row, which holds the continue prompt,
 	// or the colon line when prompt == "".
 	bottom := last - 1
@@ -415,8 +465,18 @@ func (g *Grid) composeExMode(v engine.View) {
 
 // composeEditor draws the wrapped buffer text, gutter, tilde filler, status
 // line, and positions the cursor. sel, if non-nil, is drawn highlighted.
+// The text is drawn at the screen's own size (layoutSize), so :set columns
+// and :set lines shrink the drawing the way the terminal does; cells outside
+// that rectangle stay blank.
 func (g *Grid) composeEditor(v engine.View, sel *Selection) {
+	cols, layoutH := g.layoutSize(v)
 	rows := textRows(g.Rows)
+	if layoutH < g.Rows {
+		rows = layoutH - 1
+		if rows < 1 {
+			rows = 1
+		}
+	}
 	vp := v.Viewport()
 	top := vp.Top
 	mapRows := vp.MapRows
@@ -424,7 +484,7 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 		mapRows = rows
 	}
 	gutter := engine.GutterWidth(v.LineCount(), v.Number())
-	textW := g.Cols - gutter
+	textW := cols - gutter
 	if textW < 1 {
 		textW = 1
 	}
@@ -442,7 +502,7 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 		for (i < len(cells) || first) && row < mapRows {
 			w, x := textW, gutter
 			if !first {
-				w, x = g.Cols, 0
+				w, x = cols, 0
 			}
 			if skip > 0 {
 				skip--
@@ -480,15 +540,58 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 	}
 	// Blank filler below a reduced z[count] map.
 	for ; row < rows; row++ {
-		for x := 0; x < g.Cols; x++ {
+		for x := 0; x < cols; x++ {
 			g.set(x, row, ' ', engine.StyleNormal)
 		}
 	}
 
 	msg, _ := v.Message()
-	g.drawSpansAt(msg, 0, rows, g.Cols, v.MessageInverse())
+	g.drawSpansAt(msg, 0, rows, cols, v.MessageInverse())
 
-	g.placeCursor(v, mapRows, rows, gutter, g.Cols)
+	g.placeCursor(v, mapRows, rows, gutter, cols)
+}
+
+// wrapColonLine draws a colon line too long for the window over several rows,
+// scrolling the grid up to make room, as the terminal frontend does. The
+// command line is a text line on the bottom row (nvi vs_line, SC_TINPUT_INFO);
+// when the cursor goes past the last column the screen scrolls and the line
+// goes on below. The width is the window's, matching wrapColonLine, not the
+// :set columns width.
+func (g *Grid) wrapColonLine(v engine.View) {
+	w, h := g.Cols, g.Rows
+	if v.Mode() != engine.ModeExColon || v.Split() || w < 1 || h < 2 {
+		return
+	}
+	msg, _ := v.Message()
+	_, endY := engine.ColonLayout(msg, w, nil)
+	k := endY
+	if k <= 0 {
+		return
+	}
+	if k > h-1 {
+		k = h - 1
+	}
+	copy(g.Cells, g.Cells[k*w:])
+	top := h - 1 - k
+	for i := top * w; i < len(g.Cells); i++ {
+		g.Cells[i] = Glyph{}
+	}
+	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
+		g.set(x, top+y, r, engine.StyleNormal)
+		if cw == 2 {
+			g.set(x+1, top+y, 0, engine.StyleNormal)
+		}
+	})
+	if v.SearchIncrCursor() {
+		return
+	}
+	cy += top
+	if cy > h-1 {
+		cy = h - 1
+	}
+	g.CursorX = cx
+	g.CursorY = cy
+	g.CursorVisible = true
 }
 
 func (g *Grid) drawGutter(lno int64, coff, row, gutter int) {
@@ -579,6 +682,7 @@ func selSpan(dl engine.DisplayLine, lno int64, sel *Selection) (int, int) {
 // to composeEditor used by a GUI to turn a mouse click into a caret. A click
 // past the last line returns the end of the last line.
 func Locate(v engine.View, rows, cols, x, y int) engine.Pos {
+	rows, cols = fitView(v, rows, cols)
 	tr := textRows(rows)
 	if y < 0 {
 		y = 0
@@ -631,6 +735,7 @@ func Locate(v engine.View, rows, cols, x, y int) engine.Pos {
 // area; when false x and y are meaningless. A GUI uses this to place overlays
 // (e.g. spelling squiggles) anchored to buffer positions.
 func CellOf(v engine.View, rows, cols int, p engine.Pos) (x, y int, visible bool) {
+	rows, cols = fitView(v, rows, cols)
 	tr := textRows(rows)
 	gutter := engine.GutterWidth(v.LineCount(), v.Number())
 	vp := v.Viewport()

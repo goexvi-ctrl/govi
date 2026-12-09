@@ -777,7 +777,7 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	// Lay the line out first: a wide character that does not fit in the
 	// last column goes on the next row, so the rows it needs and where the
 	// cursor ends are not simply its width over w.
-	_, endY := colonLayout(msg, w, nil)
+	_, endY := engine.ColonLayout(msg, w, nil)
 	if need := endY + 1; need > f.colonRows {
 		f.colonRows = need
 	}
@@ -794,7 +794,7 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	for i := top * w; i < h*w; i++ {
 		f.frame[i] = blankFrameCell
 	}
-	cx, cy := colonLayout(msg, w, func(x, y int, r rune, cw int) {
+	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
 		f.setCell(x, top+y, r, tc.StyleDefault)
 		if cw == 2 {
 			f.setContinuation(x+1, top+y)
@@ -807,28 +807,6 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	if !v.SearchIncrCursor() {
 		f.scr.ShowCursor(cx, cy)
 	}
-}
-
-// colonLayout lays msg out on rows w columns wide, each character at the
-// next column, a wide one taking two, and one that does not fit going to the
-// start of the next row. It calls put (when not nil) for each character with
-// its row (from 0) and column and returns the position just past the text:
-// the start of the next row when the text fills its last row.
-func colonLayout(msg string, w int, put func(x, y int, r rune, cw int)) (x, y int) {
-	for _, r := range msg {
-		cw := engine.GlyphWidth(r)
-		if x+cw > w && x > 0 {
-			x, y = 0, y+1
-		}
-		if put != nil {
-			put(x, y, r, cw)
-		}
-		x += cw
-	}
-	if x >= w {
-		x, y = 0, y+1
-	}
-	return x, y
 }
 
 // present copies the composed frame into tcell's back buffer and flushes it to

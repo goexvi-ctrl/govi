@@ -200,6 +200,7 @@ func ScreenToBuffer(v engine.View, rows, cols, x, y int) (engine.Pos, bool) {
 	if v.PendingOutput() != nil || v.Mode() == engine.ModeExText {
 		return engine.Pos{}, false
 	}
+	rows, cols = fitView(v, rows, cols)
 	tr := textRows(rows)
 	if y < 0 || y >= tr {
 		return engine.Pos{}, false
@@ -261,6 +262,7 @@ func editorRowKindAt(v engine.View, rows, cols, y int) editorRowKind {
 	if y < 0 {
 		return rowBlank // above the screen: nothing is drawn there
 	}
+	rows, cols = fitView(v, rows, cols)
 	tr := textRows(rows)
 	if y >= tr {
 		return rowStatus

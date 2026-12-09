@@ -100,7 +100,7 @@ func TestFrontendC1ColonLine(t *testing.T) {
 	}
 }
 
-// colonLayout places characters as wrapColonLine draws them.
+// ColonLayout places characters as wrapColonLine draws them.
 func TestColonLayout(t *testing.T) {
 	cases := []struct {
 		s      string
@@ -115,8 +115,8 @@ func TestColonLayout(t *testing.T) {
 		{"日", 1, 0, 1},    // too wide for any row: drawn anyway
 	}
 	for _, c := range cases {
-		if x, y := colonLayout(c.s, c.w, nil); x != c.ex || y != c.ey {
-			t.Errorf("colonLayout(%q, %d) = (%d,%d), want (%d,%d)", c.s, c.w, x, y, c.ex, c.ey)
+		if x, y := engine.ColonLayout(c.s, c.w, nil); x != c.ex || y != c.ey {
+			t.Errorf("ColonLayout(%q, %d) = (%d,%d), want (%d,%d)", c.s, c.w, x, y, c.ex, c.ey)
 		}
 	}
 }

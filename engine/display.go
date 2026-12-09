@@ -78,6 +78,30 @@ func GlyphWidth(r rune) int {
 	return 1
 }
 
+// ColonLayout lays msg out on rows w columns wide, the way a colon command
+// wraps. nvi draws that line with vs_line (vi/vs_line.c): one screen of
+// columns per row, and a wide character that does not fit is not split, it
+// starts the next row. put, when not nil, is called for each character with
+// its row (from 0), column and width. The return is the cell just past the
+// text: the start of the next row when the text fills its last row, which is
+// where the cursor sits.
+func ColonLayout(msg string, w int, put func(x, y int, r rune, cw int)) (x, y int) {
+	for _, r := range msg {
+		cw := GlyphWidth(r)
+		if x+cw > w && x > 0 {
+			x, y = 0, y+1
+		}
+		if put != nil {
+			put(x, y, r, cw)
+		}
+		x += cw
+	}
+	if x >= w {
+		x, y = 0, y+1
+	}
+	return x, y
+}
+
 // isC1 reports whether r is a C1 control character, U+0080-U+009F. nvi
 // shows one as \xNN, four columns (common/key.c v_key_name: iswprint is
 // false and it is not below 0x20 or <del>).
