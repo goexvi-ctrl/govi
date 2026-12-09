@@ -512,8 +512,14 @@ func (e *Engine) openFile(path string) error {
 		e.startupFile = true // an :e in a startup file reads one in (D388)
 	}
 	e.noFileYet = false
-	// Remember the file we are leaving as the alternate file.
-	if e.scr != nil && e.scr.name != "" && e.scr.name != name {
+	// The file we are leaving becomes the alternate file, even when it is
+	// the one edited again (nvi file_init FS_SETALT: set_alt_name to the
+	// old frp's name), so :e of the current file makes it the alternate.
+	// A temporary file is never an alternate name: leaving it clears the
+	// alternate. :e and :e! with no name keep it (exEdit).
+	if e.scr != nil && e.scr.tempFile {
+		e.scr.altFile = ""
+	} else if e.scr != nil && e.scr.name != "" {
 		e.scr.altFile = e.scr.name
 	}
 	// A file already open in another screen is shared, not read again

@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -263,7 +264,8 @@ func TestRecoveryOpenSplitD455(t *testing.T) {
 
 	drive(e, ":E "+b+"\r")
 	got, prompt := d455Page(t, e)
-	if !strings.Contains(got, "Permission denied") || !strings.Contains(got, notRecoverableMsg) {
+	// The second line is covered by the new screen's modeline (D471).
+	if !strings.Contains(got, "Permission denied") {
 		t.Fatalf(":E of another file did not report\n%s", got)
 	}
 	if prompt != "Press any key to continue: " {
@@ -383,5 +385,96 @@ func TestRecoveryOpenNewlineD455(t *testing.T) {
 	}
 	if n := recdirNames(t, rec); len(n) != 0 {
 		t.Fatalf("open created %v", n)
+	}
+}
+
+// D471: :E of another file with an unusable recovery directory. nvi writes
+// the report in the new screen as the file is opened, before the screen
+// is painted (its rows still show the old text). The refresh then draws
+// the screen's modeline over the last message line, which keeps the
+// period after it, and shows the file's status line; then the prompt.
+// Neither the report nor the period is in inverse video there.
+func TestRecoveryOpenSplitOverlayD471(t *testing.T) {
+	dir := d455Dir(t)
+	rec := filepath.Join(dir, "r")
+	if err := os.Mkdir(rec, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var text strings.Builder
+	for i := 1; i <= 20; i++ {
+		text.WriteString("line" + strconv.Itoa(i) + "\n")
+	}
+	a := d455File(t, dir, "a.txt", text.String())
+	b := d455File(t, dir, "b.txt", "beta\n")
+	unwritableDir(t, rec)
+	// Resize takes the text rows: a 12-row terminal.
+
+	// The new screen below: its rows showed a.txt's lines 7 on.
+	e := d455Engine(t, a, rec)
+	e.Resize(11, 80)
+	drive(e, " ")
+	drive(e, ":E "+b+"\r")
+	lines, inv, _, prompt := e.scr.areaPageInv()
+	pad := strings.Repeat(" ", len(notRecoverableMsg)-len("b.txt"))
+	want := []string{
+		"Error: " + rec + ": Permission denied.",
+		"b.txt" + pad + ".",
+		b + ": unmodified: line 1",
+	}
+	if strings.Join(lines, "\n") != strings.Join(want, "\n") {
+		t.Fatalf(":E overlay:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+	for i, sp := range inv {
+		if len(sp) != 0 {
+			t.Errorf("line %d in inverse video: %v", i, sp)
+		}
+	}
+	if prompt != "Press any key to continue: " {
+		t.Errorf("prompt = %q", prompt)
+	}
+	v := view{e.scr}
+	if vp := v.Viewport(); vp.Top != 7 || string(v.Line(7).Text) != "line7" {
+		t.Errorf("rows above the overlay show line %d %q, want a.txt's line 7", vp.Top, string(v.Line(vp.Top).Text))
+	}
+	parent := e.screens[0]
+	if !strings.Contains(parent.msg, "unmodified: line 1") {
+		t.Errorf("parent status = %q", parent.msg)
+	}
+	drive(e, " ")
+	if e.scr.marea != nil || e.scr.msg != "" || e.scr.stale != nil {
+		t.Fatalf("after the key: area %v msg %q stale %v", e.scr.marea != nil, e.scr.msg, e.scr.stale != nil)
+	}
+	if v := (view{e.scr}); v.Viewport().Top != 1 || string(v.Line(1).Text) != "beta" {
+		t.Fatal("the new screen does not show b.txt after the key")
+	}
+
+	// The new screen above (the cursor in the bottom half): the parent's
+	// status line waits behind the overlay, which nvi resolves first. A
+	// new engine, after the first one let go of its file locks.
+	e.Close()
+	e = d455Engine(t, a, rec)
+	e.Resize(11, 80)
+	drive(e, " ")
+	drive(e, "15G")
+	drive(e, ":E "+b+"\r")
+	lines, _, _, prompt = e.scr.areaPageInv()
+	if strings.Join(lines, "\n") != strings.Join(want, "\n") || prompt != "Press any key to continue: " {
+		t.Fatalf(":E overlay above:\n%s\n%q", strings.Join(lines, "\n"), prompt)
+	}
+	var below *screen
+	for _, s := range e.screens {
+		if s != e.scr {
+			below = s
+		}
+	}
+	if below == nil || below.roff <= e.scr.roff {
+		t.Fatal("the new screen is not above")
+	}
+	if below.msg != "" {
+		t.Errorf("parent status while the overlay is up = %q, want its modeline", below.msg)
+	}
+	drive(e, " ")
+	if !strings.Contains(below.msg, "unmodified: line 15") {
+		t.Errorf("parent status after the key = %q", below.msg)
 	}
 }

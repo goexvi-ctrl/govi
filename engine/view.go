@@ -335,6 +335,28 @@ func (s *screen) snapshotText() *staleText {
 	return t
 }
 
+// snapshotRowsAt copies the text rows a screen shows from row a on, rows
+// rows of them, with the screen's own width and number option. Rows past
+// the end of the file are shown as empty ones ('~'). It is the text a new
+// split screen covers before it is painted (D471).
+func (s *screen) snapshotRowsAt(a rowAddr, skipped bool, rows int) *staleText {
+	t := &staleText{
+		vp:     Viewport{Top: a.lno, TopSub: a.sub, Rows: rows, MapRows: rows, Cols: s.cols},
+		count:  s.lineCount(),
+		number: s.opts.Bool("number"),
+		top:    a.lno,
+	}
+	if skipped {
+		// Every row is past the end of the file.
+		t.vp.Top, t.vp.TopSub, t.top = t.count+1, 0, t.count+1
+		return t
+	}
+	for lno := a.lno; lno <= t.count && lno < a.lno+int64(max(rows, 1)); lno++ {
+		t.lines = append(t.lines, s.displayLine(lno))
+	}
+	return t
+}
+
 // staleShown is the old text to show in place of the screen's own: while a
 // message area is up after a colon command switched files.
 func (s *screen) staleShown() *staleText {

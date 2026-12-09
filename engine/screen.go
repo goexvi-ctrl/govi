@@ -205,6 +205,14 @@ type screen struct {
 	// screen while it waits at a continue prompt or under the colon line.
 	pendingOutput []string
 	marea         *msgArea
+	// openMsgs are the messages the opening of this new split screen's
+	// file queued (an unusable recovery directory, D471). nvi writes them
+	// in the new screen before it is painted; exResolve shows them first,
+	// then the screen's modeline over the last of them, then its status.
+	openMsgs []queuedMsg
+	// heldStatus are the screens whose status line waits until this
+	// screen's open-time messages are dismissed (newScreenEditArgs).
+	heldStatus []*screen
 	// stale is the text the screen showed before a colon command switched
 	// it to another file. nvi repaints only once the command's messages
 	// are dismissed, so the message area is drawn over the old file's

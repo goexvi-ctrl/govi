@@ -258,8 +258,14 @@ func (a *msgArea) output(mtype MessageKind, text string) {
 		}
 		row := &a.scr[a.lastLine()]
 		head := msgCut(row.text, a.lcontinue)
+		// The text is written over the row: what was on it past the
+		// new text stays (a modeline drawn over a message, D471).
+		tail := []rune(row.text)[len([]rune(head)):]
+		for w := msgWidth(seg); w > 0 && len(tail) > 0; tail = tail[1:] {
+			w -= msgWidth(string(tail[0]))
+		}
 		row.inv = clipSpans(row.inv, len([]rune(head)))
-		row.text = head + seg
+		row.text = head + seg + string(tail)
 		row.kind = mrText
 		if mtype == MsgError && seg != "" {
 			row.inv = addSpan(row.inv, len([]rune(head)), len([]rune(row.text)))
@@ -359,6 +365,22 @@ func (a *msgArea) message(mtype MessageKind, line string) {
 		}
 		s = t
 	}
+}
+
+// modeline is nvi's vs_modeline written on the bottom row while a message
+// is on it: the refresh of a new split screen whose file's opening wrote
+// messages (D471). The line is cleared after the modeline text, and the
+// message line it covers keeps its place, so the next message's separator
+// lands where the covered text ended.
+func (a *msgArea) modeline(text string) {
+	if a.totalcount == 0 {
+		return
+	}
+	text = msgDisplayText(text)
+	if w := msgWidth(text); w < a.lcontinue {
+		text += strings.Repeat(" ", a.lcontinue-w)
+	}
+	a.scr[a.lastLine()] = msgRow{text: text, kind: mrText}
 }
 
 // show writes a queued message, or a line of output (MsgNone), which nvi
@@ -551,9 +573,11 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 		}
 	}()
 	out := start.pendingOutput
+	var open []queuedMsg
 	if s != start {
 		out = append(append([]string(nil), out...), s.pendingOutput...)
 		start.pendingOutput = nil
+		open, s.openMsgs = s.openMsgs, nil
 	}
 	msgs := e.msgQueue
 	e.msgQueue = nil
@@ -588,6 +612,11 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	e.outAfterMsgs = nil
 	if len(after) > 0 && len(msgs) == 0 {
 		out, after = append(out, after...), nil
+	}
+
+	if len(open) > 0 {
+		e.resolveOpenMsgs(s, open, out, msgs, after, status)
+		return
 	}
 
 	// The common cases need no area: nothing, a single message that fits,
@@ -647,6 +676,59 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	// A new file's status line is shown once the output is dismissed.
 	a.afterMsg = status
 	e.showArea(s, first)
+}
+
+// resolveOpenMsgs is exResolve for a new split screen whose file's opening
+// wrote messages (screen.openMsgs). nvi writes them in the new screen as
+// the file is opened, before the screen is painted (its rows still show
+// the old text, screen.stale). The refresh after the command then draws
+// the screen's modeline over the last message line and shows the file's
+// status line, and waits for a key when the messages took more than one
+// line (vs_refresh, vs_resolve).
+func (e *Engine) resolveOpenMsgs(s *screen, open []queuedMsg, out []string, msgs []queuedMsg, after []string, status string) {
+	ml := screenView{view: view{s: s}, split: true}.modeline()
+	a := e.msgAreaFor(s)
+	first := len(a.pages)
+	for _, m := range open {
+		// An error shows without inverse video here in nvi, and so does
+		// the period after it (seen on its screen; the new screen's
+		// curses subwindow, cl_split, loses the standout attribute).
+		if m.kind == MsgError {
+			m.kind = MsgInfo
+		}
+		a.show(m)
+	}
+	for _, l := range out {
+		a.output(MsgNone, l+"\n")
+	}
+	for _, m := range msgs {
+		a.show(m)
+	}
+	for _, l := range after {
+		a.output(MsgNone, l+"\n")
+	}
+	a.modeline(ml)
+	if status != "" {
+		a.message(MsgInfo, e.truncStatus(status))
+	}
+	a.lcontinue = 0
+	if a.totalcount < 2 {
+		e.areaToStatusRow(s)
+		e.releaseHeldStatus(s)
+		s.stale = nil
+		return
+	}
+	a.scroll(swPlain)
+	e.showArea(s, first)
+}
+
+// releaseHeldStatus shows the status lines held behind s's open-time
+// messages (screen.heldStatus).
+func (e *Engine) releaseHeldStatus(s *screen) {
+	for _, p := range s.heldStatus {
+		e.setStatusMsg(p)
+	}
+	s.heldStatus = nil
 }
 
 // viResolve is nvi's vs_resolve for a message a vi command left: one longer
@@ -766,6 +848,7 @@ func (e *Engine) dismissArea(s *screen) {
 	if after != "" {
 		s.msg, s.msgKind = e.truncStatus(after), MsgInfo
 	}
+	e.releaseHeldStatus(s)
 	e.redrawRequested = true
 }
 

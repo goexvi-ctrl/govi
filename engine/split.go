@@ -453,6 +453,13 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 	name = trimExBlanks(name)
 	parent := e.scr
 	ns := e.newSiblingScreen()
+	// What the parent shows before the split, and the messages opening the
+	// file queues (see screen.openMsgs).
+	before := struct {
+		hmap             rowAddr
+		roff, coff, cols int
+	}{parent.hmap(), parent.roff, parent.coff, parent.cols}
+	nq := len(e.msgQueue)
 	if name == "" && parent.name != "" && !parent.tempFile && !parent.comedit {
 		// No name: the new screen shares the current file, cursor and all
 		// (nvi ex_edit attach -> ex_N_edit copies sp->ep, lno and cno).
@@ -469,16 +476,40 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		argv = []string{ns.name}
 	}
 	ns.argv, ns.argIdx = argv, 0
+	var open []queuedMsg
+	if e.inColon && len(e.msgQueue) > nq {
+		open = append(open, e.msgQueue[nq:]...)
+		e.msgQueue = e.msgQueue[:nq]
+	}
 	if err := split(e, ns); err != nil {
 		// Splitting failed (screen too small): drop the new screen and report.
+		e.msgQueue = append(e.msgQueue, open...)
 		e.releaseExf(ns)
 		return err
+	}
+	if len(open) > 0 {
+		ns.openMsgs = open
+		// nvi shows the messages before it paints the new screen: its rows
+		// still show what the parent showed there (a horizontal split).
+		if ns.coff == before.coff && ns.cols == before.cols {
+			off := ns.roff - before.roff
+			a, moved := parent.advanceRows(before.hmap, off)
+			ns.stale = parent.snapshotRowsAt(a, moved < off, ns.rows)
+		}
 	}
 	// Both screens show the transient status line after the split (nvi sets
 	// SC_STATUS); it reverts to the modeline on the next command.
 	e.setStatusMsg(parent)
 	if ns.msg == "" { // keep a load error if loadScreenFile reported one
 		e.setStatusMsg(ns)
+	}
+	// A new screen above the parent waits for a key over its open-time
+	// messages before nvi's refresh reaches the parent's status line
+	// (vs_refresh resolves the screens top to bottom): the parent shows
+	// its modeline until the messages are dismissed.
+	if len(open) > 0 && ns.roff < parent.roff {
+		parent.msg, parent.msgKind = "", MsgNone
+		ns.heldStatus = append(ns.heldStatus, parent)
 	}
 	return nil
 }

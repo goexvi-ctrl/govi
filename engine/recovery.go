@@ -810,6 +810,7 @@ func (e *Engine) Recover(name string) error {
 	if err != nil {
 		return err
 	}
+	e.recoveryNotices(name, rec)
 	own := e.ownRecovery(rec.path)
 	if own && e.scr.exf != nil && sameFile(e.scr.exf.recoverPath, rec.path) {
 		// The current file's own recovery file: hand it to the recovered
@@ -831,9 +832,86 @@ func (e *Engine) Recover(name string) error {
 			e.recoveryFailed(err)
 		}
 	}
+	// The file status line nvi shows after the recovery (its wording is
+	// govi's, D193): a status line, so it follows the notices, and waits
+	// behind them when they fill the screen, as nvi's vs_resolve shows
+	// SC_STATUS.
 	e.scr.msg = fmt.Sprintf("Recovered %q (%d lines); write to save", filepath.Base(rec.orig), len(rec.lines))
 	e.scr.msgKind = MsgInfo
+	e.statusMsg = e.scr.msg
 	return nil
+}
+
+// Notices of nvi's rcv_read (common/recover.c) about the recovery files it
+// passed over.
+const (
+	olderRecoveryMsg = "There are older versions of this file for you to recover" // 069
+	otherRecoveryMsg = "There are other files for you to recover"                 // 070
+)
+
+// recoveryNotices queues rcv_read's notices for a recovery of name that
+// found rec: "older versions" when more than one recovery file is for
+// name, "other files" when the directory holds recovery files for other
+// names too. A recovery file named by its path (D353) is the only one
+// looked at, so it has neither.
+func (e *Engine) recoveryNotices(name string, rec *recoveredFile) {
+	if _, err := readRecoveryHeader(e.resolvePath(name)); err == nil {
+		return
+	}
+	found, requested := e.countRecovery(name)
+	if requested > 1 {
+		e.recoveryNotice(olderRecoveryMsg)
+	}
+	if found > requested {
+		e.recoveryNotice(otherRecoveryMsg)
+	}
+}
+
+// countRecovery counts the recovery files in the recovery directory: found
+// is every one that reads as a recovery file, requested the ones for name
+// (rcv_read's found and requested).
+func (e *Engine) countRecovery(name string) (found, requested int) {
+	dir := e.recdir()
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, 0
+	}
+	for _, ent := range ents {
+		if !strings.HasPrefix(ent.Name(), "recover.") {
+			continue
+		}
+		if t := ent.Type(); !t.IsRegular() && t&fs.ModeSymlink == 0 {
+			continue
+		}
+		rec, err := readRecoveryHeader(filepath.Join(dir, ent.Name()))
+		if err != nil {
+			continue
+		}
+		found++
+		if rec.orig == name {
+			requested++
+		}
+	}
+	return found, requested
+}
+
+// recoveryNotice shows one of rcv_read's informational messages ahead of
+// the file status line. A batch script shows no informational messages
+// (nvi SC_EX_SILENT). At startup in ex, a batch script or vi -c they are
+// printed before the screen; vi with no -c shows them on the first screen,
+// and a :recover in its message area.
+func (e *Engine) recoveryNotice(m string) {
+	switch {
+	case e.batch || e.exSilent:
+	case e.scr.mode == ModeExText:
+		e.exEchoMsg(m, MsgInfo)
+	case e.inColon:
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgInfo})
+	case e.rcvAtStartup || e.startup:
+		e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, m, false)
+	default:
+		e.recoverMsgs = append(e.recoverMsgs, queuedMsg{m, MsgInfo})
+	}
 }
 
 // ownRecovery reports whether the recovery file path, about to be recovered,

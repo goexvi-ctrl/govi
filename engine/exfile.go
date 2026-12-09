@@ -104,10 +104,10 @@ func (e *Engine) fileStatus() string {
 
 // noteAltName records name as the alternate file (# / ^^) when the buffer has a
 // current file distinct from it -- nvi's set_alt_name rule 1 (common/exf.c): an
-// ex command that takes a file-name argument (:w file, :r file, and even a :e
-// that then fails) sets the alternate name to that argument. A successful :e
-// instead sets it to the previous file (rule 2), which Open handles and which
-// overrides this because Open runs afterward.
+// ex command that takes a file-name argument (:w file, :r file) sets the
+// alternate name to that argument. (:e file sets it whatever the current
+// file is, see exEdit; a successful :e then sets it to the previous file,
+// rule 2, in Open.)
 func (e *Engine) noteAltName(name string) {
 	if name != "" && e.scr.name != "" && !e.samePath(name, e.scr.name) {
 		e.scr.altFile = name
@@ -184,8 +184,10 @@ func (e *Engine) exEdit(c *exCmd) error {
 		// the edit then fails the modification check; a successful edit overrides
 		// this in Open (rule 2: alt = the file being left). :E file sets it in
 		// the screen the command ran in, too (ex/ex_edit.c ex_edit), so ^^ there
-		// edits the file the new screen was opened on.
-		e.noteAltName(path)
+		// edits the file the new screen was opened on. ex_edit sets it whatever
+		// the current file is: the current file's own name, or a name while
+		// a temporary file is edited.
+		e.scr.altFile = path
 	}
 	// :E[dit] (capitalized) opens the file -- or the current file when no name is
 	// given -- in a new split screen, leaving the current screen untouched.
@@ -212,7 +214,14 @@ func (e *Engine) exEdit(c *exCmd) error {
 	// any file edited before (common/exf.c file_cinit FR_CURSORSET); that
 	// includes re-editing the current file (":e!" to discard changes).
 	sameFile := e.samePath(path, e.scr.name)
-	if err := e.Open(path); err != nil {
+	// :e and :e! with no name set neither the current nor the alternate
+	// name (nvi ex_edit: no FS_SETALT).
+	alt := e.scr.altFile
+	err := e.Open(path)
+	if trimExBlanks(c.arg) == "" {
+		e.scr.altFile = alt
+	}
+	if err != nil {
 		return err
 	}
 	// A "+cmd" argument runs once the file is loaded (:e +N file, :e +/pat file).
