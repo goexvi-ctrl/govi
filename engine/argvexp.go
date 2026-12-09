@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -109,6 +110,11 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 		return nil, fmt.Errorf("Shell expansions not supported when the secure edit option is set")
 	}
 	out, err := e.runShellStdout("echo " + pattern)
+	if errors.Is(err, errInterrupted) {
+		// nvi's messages for the killed shell are dropped while the
+		// interrupt is set: only "Interrupted" shows (D446).
+		return nil, err
+	}
 	if err != nil {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}

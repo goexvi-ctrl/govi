@@ -4,7 +4,9 @@ package engine
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"syscall"
 
 	"github.com/creack/pty"
 )
@@ -36,11 +38,11 @@ func (e *Engine) runBangPTY(shell, cmd, cwd string, cols, rows int) (string, err
 	var buf bytes.Buffer
 	copyDone := make(chan error, 1)
 	go func() {
-		_, err := io.Copy(&buf, ptmx)
-		copyDone <- err
+		copyDone <- copyPTY(&buf, ptmx)
 	}()
 
-	// c is already started (pty.Start), so awaitCmd can kill it on ^C. finish
+	// c is already started (pty.Start), a session leader, so awaitCmd's ^C
+	// reaches every process of its session's group (D445). finish
 	// runs on the helper goroutine and reads buf only after the copy completes.
 	return e.awaitCmd(c, func() (string, error) {
 		waitErr := c.Wait()
@@ -49,4 +51,17 @@ func (e *Engine) runBangPTY(shell, cmd, cwd string, cols, rows int) (string, err
 		}
 		return buf.String(), waitErr
 	})
+}
+
+// copyPTY copies what the command writes on the pty from its master, until
+// the end of its output. On Linux a read from the master fails with EIO once
+// the last process holding the slave has closed it -- the command is done --
+// where the BSDs return end of file: EIO is the end of the output, not an
+// error (D448).
+func copyPTY(dst io.Writer, ptmx io.Reader) error {
+	_, err := io.Copy(dst, ptmx)
+	if errors.Is(err, syscall.EIO) {
+		return nil
+	}
+	return err
 }

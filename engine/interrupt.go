@@ -148,12 +148,15 @@ func (e *Engine) InterruptChan() <-chan struct{} { return e.interruptCh }
 
 // awaitCmd waits for an already-started command c, collecting its result with
 // finish (which blocks until the output is ready and returns it), unless the
-// user presses ^C first. On interrupt it kills the process and returns
-// errInterrupted at once, without waiting for finish: the abandoned goroutine's
-// result lands in the buffered(1) channel with no reader and is discarded, and
-// killing the process unblocks it so nothing lingers. This is how govi improves
-// on nvi for blocking work -- the ^C wakes the select immediately rather than
-// waiting for a between-operations poll.
+// user presses ^C first. On interrupt it sends the command the SIGINT nvi's
+// terminal sends (interruptCmd: the shell and every utility it started) and
+// returns errInterrupted at once, without waiting for finish: govi does not
+// wait on, as nvi's proc_wait does, for a utility that is slow to die. What
+// the SIGINT has not ended within cmdKillDelay is killed, so nothing is left
+// running, and the helper goroutine, whose result lands in the buffered(1)
+// channel with no reader, ends with it. A command whose shell is done in time
+// keeps what ignored the SIGINT and holds none of its pipes: a job it started
+// with &, as in nvi.
 //
 // c must already be started (so c.Process is non-nil for the kill). finish is
 // run on the helper goroutine, so it may read output buffers the command fills.
@@ -171,12 +174,21 @@ func (e *Engine) awaitCmd(c *exec.Cmd, finish func() (string, error)) (string, e
 	case r := <-done:
 		return r.out, r.err
 	case <-e.interruptCh:
-		if c.Process != nil {
-			_ = c.Process.Kill()
-		}
+		kill := interruptCmd(c)
+		go func() {
+			select {
+			case <-done:
+			case <-time.After(cmdKillDelay):
+				kill()
+			}
+		}()
 		return "", errInterrupted
 	}
 }
+
+// cmdKillDelay is how long an interrupted command has to end on its SIGINT
+// before it is killed (awaitCmd).
+var cmdKillDelay = time.Second
 
 // ClearInterrupt drops an interrupt that nothing is left to see. A host calls
 // it after running engine work outside Input, which clears the interrupt

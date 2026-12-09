@@ -52,6 +52,7 @@ func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) 
 	if input != "" {
 		c.Stdin = strings.NewReader(input)
 	}
+	ownGroup(c) // so that a ^C stops the utilities it starts too (D445)
 	// Split CombinedOutput into Start + Wait so the process exists (c.Process set)
 	// before we begin selecting on the interrupt: a ^C then reliably kills it.
 	var buf bytes.Buffer
@@ -90,8 +91,18 @@ func (e *Engine) runShellStdout(cmd string) (string, error) {
 		c.Dir = e.cwd
 	}
 	c.Env = shellEnv(e.bangCols(), e.bangRows())
-	out, err := c.Output()
-	return string(out), err
+	ownGroup(c)
+	// Interruptible, as nvi's argv_sexp is: a ^C there is a SIGINT to the
+	// shell (D446). Standard error goes nowhere (c.Stderr is nil).
+	var buf bytes.Buffer
+	c.Stdout = &buf
+	if err := c.Start(); err != nil {
+		return "", err
+	}
+	return e.awaitCmd(c, func() (string, error) {
+		err := c.Wait()
+		return buf.String(), err
+	})
 }
 
 func shellEnv(cols, rows int) []string {
