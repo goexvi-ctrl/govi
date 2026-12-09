@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 474 (D001-D474). D258-D474 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 476 (D001-D476). D258-D476 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -434,10 +434,10 @@ numbered list when the list is next renumbered.
 - level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
 - level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty' -- [FIXED] 2026-12-08
 - level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls -- fixed 2026-12-08
-- level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
+- [FIXED] level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
 - level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it -- fixed 2026-12-08
-- level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
+- [FIXED] level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
 - level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
 - level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display" -- [FIXED] 2026-12-08
 - level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
@@ -562,7 +562,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D414](#D414) -- `:s///c|cmd` ran the rest of the line before the answers
 - nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi -- decided: keep govi
 - level 5: [D416](#D416) -- with verbose a failed motion rings the bell as well as showing the message (nvi: message only)
-- level 4: [D417](#D417) -- `]]` as an operator target stops at (and includes) a `}` line in nvi
+- [FIXED] level 4: [D417](#D417) -- `]]` as an operator target stops at (and includes) a `}` line in nvi
 - nvi-bug group (proposed): [D418](#D418) -- nvi crashes on `d)` `y)` `c)` from the middle of a blank last line; keep govi -- decided: keep govi
 - level 5: [D419](#D419) -- the ruler column for a cursor on a tab: nvi shows the screen column, govi the character position
 - [FIXED] level 1: [D420](#D420) -- file-name completion crashed when the longest name rounded up to the screen width (Gemini G-4)
@@ -620,6 +620,8 @@ numbered list when the list is next renumbered.
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
 - level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
 - level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
+- nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
+- level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -653,7 +655,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D474, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D476, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1290,7 +1292,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D030"></a>
 
-### D030 -- Huge counts: overflow
+### D030 -- Huge counts: overflow [FIXED]
 - Kind: behavioral
 - Operation(s): any count prefix
 - Fixture: `numbered 100`; `["alpha beta gamma delta", ...]`
@@ -1303,6 +1305,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Facts for the decision (vimisc fix agent, 2026-12-07): nvi (vi/vi.c v_count) detects overflow only when the new value is smaller than the old, then reports "Number larger than 18446744073709551615" and the command runs uncounted in practice (`...9x` deletes 1); it misses wraps to a larger value (`27670116110564327420x` deletes to the end of the line). govi wraps silently in a 64-bit int: `99999999999999999999x` deletes to the end of the line, `99999999999999999999~` toggles every line, `d99999999999999999999w` deletes the whole file, `2d<huge>j` deletes 2 lines. Suggested single policy: check for overflow while reading the count (and in the operator-count product) and refuse the command with nvi's message. The separate crash on a huge counted insert (`9223372036854775807ix<Esc>` panicked, "makeslice: len out of range") is fixed: an insert whose repeats would exceed 100,000,000 keys goes in once with "Count too large; the text was inserted once" (engine/viinsert.go maxInsertRepeat; test engine/inscount_test.go TestHugeInsertCount). nvi spends hours in its loop there.
 - Noted (2026-12-08, Level 5 feedback agent): `9223372036854775808#+` gives "Resulting number too large" in nvi; govi increments. `99999999999999999999#+`: nvi multiplies by 6 silently.
 - **Decided (user, 2026-12-09):** overflow is an error.
+- Fixed (2026-12-09, user: overflow is an error): a vi count too large for an int, or an operator count times a motion count too large, refuses the command with "Number larger than 9223372036854775807" (nvi's message with govi's limit); the key that ended the digits goes with it. An ex address, offset, offset sum or command count too large for an int64 is "Address value overflow", as in nvi, also in `:resize` and vi search offsets. Counts that fit but run past the end still clamp ([D080](#D080)) and no longer wrap. Left: nvi accepts counts up to 2^64-1 and runs the key after an overflow as a new command; nvi caps addresses at its 32-bit record limit; `:s` keeps [D403](#D403). Tests: engine/countoverflow_test.go TestViCountOverflow, TestExNumberOverflow.
 - Found by: normmisc "huge counts -- overflow"
 
 <a id="D031"></a>
@@ -1807,7 +1810,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D065"></a>
 
-### D065 -- Line motions with a count past the buffer: nvi fails, govi clamps (bare and with operators) [FIXED except H/L] [DECIDED 2026-12-09: follow nvi (H/L)]
+### D065 -- Line motions with a count past the buffer: nvi fails, govi clamps (bare and with operators) [FIXED except H/L] [DECIDED 2026-12-09: follow nvi (H/L)] [FIXED (H/L)]
 - Kind: behavioral
 - Operation(s): `j` `k` `+` `-` `_` `$` `H` `L` `^N` `^P` `^J` `^M` with counts; `d` `y` `c` `>` `<` with these targets
 - Fixture: `["ab","cd","ef"]` ; `f1` ; `["a b","c d","e f"]` ; `numbered 100` ; a 6-line file ; a 10-row screen
@@ -1820,6 +1823,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Counts on `H`/`L` past the screen clamp in govi where nvi errors; the departure is recorded in a code comment without a reason. Only H/L; `j`/`k`/`+`/`-`/`d150j` etc. were not decided (and are in Most serious). Decided by: earlier session. Source: engine/vimotion.go:187.
 - Fixed (2026-12-07): `j k + - ^J ^M ^N ^P $ _` (bare and as operator targets) fail past either end like nvi's v_down/v_up: no change, operator cancelled, bell (verbose: nvi's v_eof/v_sof text). `d150j`/`d100j`/`5Gd100k` leave all lines. `^J ^N ^P` now go through j/k, which also fixed `d^N`, `Gd^P`, `y^J`. **H and L are unchanged (still clamp)** per the decision below. Leftovers: `d99j` lacks nvi's "100 lines deleted" ([D191](#D191)). Tests: engine/vicount_test.go.
 - **Decided (user, 2026-12-09):** follow nvi for `H` / `L` too.
+- Fixed (2026-12-09, user: follow nvi for H / L too): `H` and `L` with a count past the screen, or past the end of the file on it, fail with the bell and no movement, bare or with an operator (already so before this change; the stale code comment is corrected). Left: [D475](#D475). Tests: engine/hlcount_test.go TestHLCountFailsLikeNvi, engine/bells_test.go TestHLCountPastScreen.
 - Found by: normmisc "j / k / H count past the end -- govi clamps, nvi fails"; motion "count too large on j k + - ^N ^P _ $ H L, and counted ^J/^M"; normedit "d/y/c/>/< with j k and counts past the buffer -- nvi fails, govi clamps"
 
 <a id="D066"></a>
@@ -5136,7 +5140,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D289"></a>
 
-### D289 -- Cursor column after :a / :i / :c
+### D289 -- Cursor column after :a / :i / :c [FIXED]
 - Kind: behavioral
 - Operation(s): `:a`, `:i`, `:c` from vi
 - Fixture: `["alpha beta","gamma"]`
@@ -5146,6 +5150,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): after `:a`, `:i` or `:c` from vi the cursor keeps its column, pulled back onto the new line (v_ex_done). Test: engine/exinputcol_test.go TestExInputKeepsColumn.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D290"></a>
@@ -5180,7 +5185,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D292"></a>
 
-### D292 -- Cursor after u of an o, O, c or I insert
+### D292 -- Cursor after u of an o, O, c or I insert [FIXED]
 - Kind: behavioral
 - Operation(s): `u` after `o`, `O`, `cb`, `I`
 - Fixture: `["alpha beta gamma","one two three"]` ; an all-blank line for I
@@ -5190,6 +5195,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: leftovers fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `u` after `o`, `O`, `c` or `I` puts the cursor at nvi's LOG_CORRECT position (column 0 of the o/O line, the start of the c range, I's nonblank()); `I` on an all-blank line now inserts before the last blank. Left: [D476](#D476). Test: engine/logcorrect_test.go TestUndoCursorLogCorrect.
 - Found by: D283/D189/D037 fix agent
 
 <a id="D293"></a>
@@ -7001,7 +7007,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D417"></a>
 
-### D417 -- `]]` as an operator target stops at a `}` line in nvi
+### D417 -- `]]` as an operator target stops at a `}` line in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): `d]]` with a line starting with `}` below
 - Fixture: `["a","bc","}","d e"]` ; `["ab","bc","}","d e"]`
@@ -7010,6 +7016,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `[""]` ; `["a"]` (cuts to the end of the file).
 - Reproduced: motion fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): as an operator target `]]` also stops at a line starting with `}`, and the range runs through it: whole lines from at or before the first nonblank, else characterwise through the `}`; a `{` on the last line ends the range before it. Bare `]]` is unchanged. Test: engine/sectionbrace_test.go TestSectionBraceStopsOperator.
 - Found by: motion fix agent
 
 <a id="D418"></a>
@@ -7783,6 +7790,31 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: a side effect of [D464](#D464) (marks have no column of their own in govi); `w` should go on to `x`.
 - **Decided (user, 2026-12-09):** fix: `w` moves on.
 - Found by: fixd462 agent
+
+<a id="D475"></a>
+
+### D475 -- `L` with a count on a screen the file does not fill
+- Kind: behavioral
+- Operation(s): `[count]L` when the file ends above the bottom row
+- Fixture: `["a b","c d","e f","g h","i j","k l"]`, 10-row screen
+- Keys: `"4L"` ; `"5L"` ; `"6L"` ; `"7L"` ; `"8L"`
+- nvi: lines 6, 5, 4, 3, 2: vs_sm_position P_BOTTOM takes row TMAP-cnt directly when it holds a real line, so `3L` goes to line 4 but `4L` goes back to line 6.
+- govi: counts back from the last real row: lines 3, 2, 1, then `7L` and `8L` fail.
+- Reproduced: fixmotion agent (goterm), 2026-12-09
+- Notes: looks like an nvi bug (the count jumps back); proposed keep govi.
+- Found by: fixmotion agent
+
+<a id="D476"></a>
+
+### D476 -- The undo report after a counted `o`
+- Kind: cosmetic
+- Operation(s): `u` after `[count]o`
+- Fixture: `["alpha beta gamma","one two three"]`
+- Keys: `"w3ox\x1bu"` ; `"w3ox\ry\x1bu"`
+- nvi: no message ; "1 line changed; 6 lines deleted".
+- govi: "3 lines changed; 3 lines deleted" ; "6 lines changed; 6 lines deleted" (the same before the D292 fix).
+- Reproduced: fixmotion agent (goterm), 2026-12-09
+- Found by: fixmotion agent
 
 ## Excluded / not counted
 
