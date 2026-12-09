@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 472 (D001-D472). D258-D472 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 473 (D001-D473). D258-D473 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -610,14 +610,15 @@ numbered list when the list is next renumbered.
 - level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
 - [FIXED] level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
 - level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
-- level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
-- level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
+- [FIXED] level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
+- [FIXED] level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
 - level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
 - level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
 - level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
 - level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
 - level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
+- level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -651,7 +652,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D472, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D473, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7601,7 +7602,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D465"></a>
 
-### D465 -- `u` with nothing to undo is silent under `verbose`
+### D465 -- `u` with nothing to undo is silent under `verbose` [FIXED]
 - Kind: cosmetic
 - Operation(s): `u` in vi mode with verbose set
 - Fixture: `hello`, `world`
@@ -7609,11 +7610,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "No changes to undo" on the bottom row (common/log.c log_backward uses M_BERR, which msg.c prints when verbose is set).
 - govi: rings the bell only (engine/vi.go doUndoCommand); `:u` already checks verbose.
 - Reproduced: fixd456 agent (goterm), 2026-12-09
+- Fixed (2026-12-09, user: lean on Grok): nvi's M_BERR rule: in vi mode without verbose it only rings; with verbose, or in ex mode, it shows the message and adds no bell. vi `u` with nothing to undo or redo shows "No changes to undo" / "No changes to re-do" under verbose; a vi `u` flips the direction before the attempt (v_undo.c), `:u` and `.` only after success. Bare Escape is "Already in command mode"; a count then Escape only rings and cancels the count (`5<Esc>x` deletes one character); `d<Esc>` cancels silently. `100dd` past the end ("The file is empty"), the early `r` failures, the empty colon-edit window and verbose motion errors follow the same rule (this also covers [D416](#D416)'s bell for motions). Tests: engine/berr_d465_test.go TestViUndoBoundaryVerbose, TestViEscapeVerbose, TestDoubledOpPastEndVerbose, TestReplaceCountVerbose; engine/cedit_test.go TestCeditEmptyBufferAndEmptyLineMessages; engine/motionempty_test.go.
 - Found by: fixd456 agent
 
 <a id="D466"></a>
 
-### D466 -- `:q` inside `:g` quits instead of failing
+### D466 -- `:q` inside `:g` quits instead of failing [FIXED]
 - Kind: behavioral
 - Operation(s): a file- or screen-changing command in the body of `:g`
 - Fixture: `hello`, `world`
@@ -7621,6 +7623,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: exit 1, "script, 1: Global/v command running when the file/screen changed", then "Ex command failed: pending commands discarded" (ex/ex.c).
 - govi: the buffer is clean after `|w`, so `:q` quits (before [D456](#D456) it refused with "No write since last change" because the buffer was wrongly still modified).
 - Reproduced: fixd456 agent (batch), 2026-12-09
+- Fixed (2026-12-09, user: lean on Grok): a `:g` or `:v` body command that quits, switches files or switches screens runs, then fails with "Global/v command running when the file/screen changed" and "Ex command failed: pending commands discarded"; the rest of the global and the script stop, as ex.c's SC_EXIT / SC_FSWITCH / SC_SSWITCH check does. `g/h/s/h/j/|w|q` exits 1 and leaves `jello` / `world`. A command that fails first (`:q` on a modified buffer, `:n` with no next file) does not get the global line. An addressed `@` reports "@ with range running when the file/screen changed". Left: `:q` on a modified buffer keeps govi's wording ([D194](#D194), kept); a vi-mode file switch shows the global message without its period (shared status row); [D473](#D473). Tests: engine/globalfs_d466_test.go TestGlobalFileScreenQuit, TestGlobalFileScreenSwitch, TestGlobalFileScreenViAndEx, TestGlobalScreenCommands, TestAddressedAtFileScreen; cmd/govi/batchglobal_test.go TestRun_exBatchGlobalFileScreen.
 - Found by: fixd456 agent
 
 <a id="D467"></a>
@@ -7695,6 +7698,18 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixd461 agent (goterm), 2026-12-09
 - Notes: an artifact of nvi's byte-only build; a wide-character nvi takes it. Probably keep govi.
 - Found by: fixd461 agent
+
+<a id="D473"></a>
+
+### D473 -- `vi -e -s` on a terminal runs as a script
+- Kind: behavioral
+- Operation(s): `-e -s` with stdin a terminal
+- Fixture: `hello`, `world`
+- Keys: on a tty, `vi -e -s f`, then type `g/h/s/h/j/|w|q`
+- nvi: stdin is a tty, so this is not a script (G_SCRIPTED is `!isatty(stdin)`, cl/cl_main.c): the two global messages have no `script, 1:` prefix and the exit status is 0.
+- govi: treats `-s` as a script: `script, 1:` on both lines, exit 1. The file is the same (`jello`, `world`).
+- Reproduced: fixd465 agent (goterm), 2026-12-09
+- Found by: fixd465 agent
 
 ## Excluded / not counted
 
