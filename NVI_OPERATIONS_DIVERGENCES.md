@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 477 (D001-D477). D258-D477 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 482 (D001-D482). D258-D482 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -500,12 +500,12 @@ numbered list when the list is next renumbered.
 - level 5: [D352](#D352) -- govi-only "recovery file exists" warning when opening a file -- kept; now cheap, interruptible, and off with -N
 - level 5: [D353](#D353) -- `:recover` accepts a recovery file's path (govi extension)
 - level 5: [D354](#D354) -- `-r` listing order
-- level 5: [D355](#D355) -- Q after the startup prompt writes over the prompt row
+- [FIXED] level 5: [D355](#D355) -- Q after the startup prompt writes over the prompt row
 - level 4: [D356](#D356) -- `lines`/`columns` during startup are 24x80, not the terminal's
-- level 5: [D357](#D357) -- `-c 'e file'` shows the file status at a Press Enter prompt
+- [FIXED] level 5: [D357](#D357) -- `-c 'e file'` shows the file status at a Press Enter prompt
 - level 5: [D358](#D358) -- no "pending commands discarded" for a `|` inside a failing argument (same nvi scan as D336)
 - nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi -- decided: keep govi
-- level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
+- [FIXED] level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
 - [FIXED] level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
 - [FIXED] level 2: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" -- decided: follow nvi
 - [FIXED] level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row -- decided: follow nvi
@@ -572,10 +572,10 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
 - level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
 - level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
-- level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
+- [FIXED] level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
 - level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
 - [FIXED] level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
-- level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
+- [FIXED] level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
 - [FIXED] level 1: [D431](#D431) -- the buffer reads the open file lazily: another program rewriting it in place (or govi's own in-place `:w` on iOS) blanks or shifts lines, and `:w` saves the damage
 - [FIXED] level 2: [D432](#D432) -- `:w` does not refuse when the file changed on disk since it was read ("file modified more recently than this copy")
 - [FIXED] level 2: [D433](#D433) -- a dangling backup symlink makes `:w` create the file it points to; nvi uses O_EXCL
@@ -623,6 +623,11 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
 - level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
 - level 4: [D477](#D477) -- a new split screen starts with no alternate file name; nvi copies it (screen_init)
+- level 5: [D478](#D478) -- `-c` with a `-t` tag that is not found: the tag error is missing from the startup output
+- level 5: [D479](#D479) -- `vi -e -t nosuch`: no Press Enter prompt after the tag error
+- level 5: [D480](#D480) -- Q mode `e file|p`: govi prints the status line before the command's output
+- level 5: [D481](#D481) -- `:version` outside vi mode lacks nvi's final period
+- level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -656,7 +661,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D477, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D482, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1688,7 +1693,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D057"></a>
 
-### D057 -- b / B as an operator target reaching a previous line
+### D057 -- b / B as an operator target reaching a previous line [KEEP]
 - Kind: behavioral
 - Operation(s): `db` `dB` `cb` `yb` `d2b` `d99b` `d99B`
 - Fixture: `["abc def","ghi jkl"]` ; `["abc def","ghi","jkl"]` ; `["abc def","  ghi","jkl"]`
@@ -1698,6 +1703,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: nvi applies the historic "exclusive motion at column 0" adjustment and linewise promotion to `b`. Bare `b` `B` match.
 - nvi-bug review (nb2): **likely nvi bug**, confidence high. nvi bug: bword() (vi/v_word.c:524) decrements m_start.cno from 0, wrapping a size_t. At the last line this deletes the whole last line; elsewhere the cut buffer gets the entire next line (jdbP duplicates it). The same region via `` d`a `` or d?re gives govi's result. Recommendation: govi keeps its current behavior (it equals nvi's own `` d` `` / `d?` result for the same region); do not copy the underflow.
+- Tagged [KEEP] 2026-12-09: in the nvi-bug group as "keep govi" (the review found an nvi bug); heading was untagged.
 - Found by: motion "db / dB / cb / yb / d2b -- backward word motion to a previous line"
 
 <a id="D058"></a>
@@ -1783,7 +1789,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D063"></a>
 
-### D063 -- After a failed t/T, ; and , repeat with the wrong direction or type
+### D063 -- After a failed t/T, ; and , repeat with the wrong direction or type [KEEP]
 - Kind: behavioral
 - Operation(s): `t` `T` followed by `;` `,`
 - Fixture: `f1`
@@ -1793,11 +1799,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: nvi's `v_chf` sets `csearchdir=fSEARCH` before searching, so a failed `t`/`T` leaves `f`/`F` as the repeat type.
 - nvi-bug review (nb2): **likely nvi bug**, confidence medium-high. nvi bug: v_cht/v_chT delegate to v_chf/v_chF, which set csearchdir to f/F before searching; on failure t/T return before restoring t/T, so ; and , then repeat an f/F search. vi.ref defines ; as repeating the last f/F/t/T. Recommendation: govi keeps its current behavior.
+- Tagged [KEEP] 2026-12-09: in the nvi-bug group as "keep govi" (the review found an nvi bug); heading was untagged.
 - Found by: motion "t/T failure then ; and , -- direction state"
 
 <a id="D064"></a>
 
-### D064 -- T when the target character is right next to the cursor
+### D064 -- T when the target character is right next to the cursor [KEEP]
 - Kind: behavioral
 - Operation(s): `T` as a target (`dT` `cT` `yT`) and `;` after `T`
 - Fixture: `["hello world"]` ; `["hello"]`
@@ -1807,6 +1814,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: resolved conflict (recheck 3/3, burst and steps): only operator + `T` with the target immediately left of the cursor diverges (`dTl`, `cTl`, `yTl`, and `;` after them). Bare `Tl`, `dTo` (not adjacent), `d2Tl`, and `dtl` match. motion's sweep (1579 cases) never placed the cursor right after the target.
 - nvi-bug review (nb2): **likely nvi bug**, confidence high. nvi bug: for an adjacent target v_chT ends with m_stop == cursor and m_start == cursor-1, so dT/cT/yT act on [target, cursor] and delete the T target itself; bare $Tl shows the motion is empty. Not a "skip". Recommendation: govi keeps its current behavior (no change, or an error).
+- Tagged [KEEP] 2026-12-09: in the nvi-bug group as "keep govi" (the review found an nvi bug); heading was untagged.
 - Found by: normedit "dT / cT / yT / ;-after-T -- T when cursor is already adjacent to the target char"
 
 <a id="D065"></a>
@@ -3398,7 +3406,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D175"></a>
 
-### D175 -- A batch script line that is only an address stops nvi's script
+### D175 -- A batch script line that is only an address stops nvi's script [KEEP]
 - Kind: batch-only
 - Operation(s): batch `-e -s` script processing
 - Fixture: `f5`
@@ -3407,6 +3415,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: continues with the rest of the script.
 - Reproduced: 3/3
 - nvi-bug review (nb3): **likely nvi bug (it is a crash)**, confidence high. nvi bug: after a `p`, a bare-address script line makes nvi abort (exit 134). ex.c:555 ORs the E_C_PRINT flag into ecp->flags, where it aliases E_NAMEDISCARD, so ex_load frees the literal "script". govi continuing is correct. Recommendation: govi keeps its current behavior. A crash is not compatibility. Ideally govi applies the last p/l/# format to a bare address, which is what nvi intended.
+- Tagged [KEEP] 2026-12-09: in the nvi-bug group as "keep govi" (the review found an nvi bug); heading was untagged.
 - Found by: exedit "batch channel -- initial current line and bare-address scripts"
 
 <a id="D176"></a>
@@ -6040,7 +6049,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D352"></a>
 
-### D352 -- A govi-only warning when a file has a recovery file
+### D352 -- A govi-only warning when a file has a recovery file [KEEP]
 - Kind: cosmetic
 - Operation(s): opening a file with a recovery file
 - Fixture: r.txt preserved
@@ -6050,6 +6059,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D339 fix agent, 2026-12-08
 - Notes: a govi-only warning; decide whether to keep it.
 - Changed (2026-12-08, user: a flag to skip the look, tests use it and leave no files, a busy message with ^C to stop): the look reads only the headers of `recover.<name>.*` (a recovery file is renamed when its buffer is), says "Looking for recovery files; ^C to stop" after a second, and ^C stops it ("f.txt: search for recovery files interrupted") at terminal startup, in vi and ex mode, and in GoVi.app on macOS (not yet drawn on iPad). Batch mode does not look. `govi -N` turns the look off (govi-only flag; README.md, docs/parity.md). The warning itself is kept. Side effect: ^C now interrupts a long ex-mode command line, as in nvi. Tests: engine/recscan_test.go, frontend/tcell/busy_test.go, cmd/govi/recscan_test.go, gui/bridge/busy_test.go.
+- Tagged [KEEP] 2026-12-09: the warning was kept by the user's 2026-12-08 decision (with -N and the interruptible look).
 - Found by: D339-D344 fix agent
 
 <a id="D353"></a>
@@ -6082,7 +6092,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D355"></a>
 
-### D355 -- Q after the startup prompt writes over the prompt row
+### D355 -- Q after the startup prompt writes over the prompt row [FIXED]
 - Kind: cosmetic
 - Operation(s): Q right after the startup prompt
 - Fixture: any file
@@ -6091,6 +6101,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: writes over the bottom row, e.g. ":1pss Enter to continue: ^C".
 - Reproduced: D342 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): already matched at 9616eed (the [D367](#D367) fix, Q writing nvi's newline after leaving vi, covers it); regression test added. Left: [D482](#D482). Test: cmd/govi/ptystartup_test.go TestPtyStartupPromptThenQD355.
 - Found by: D339-D344 fix agent
 
 <a id="D356"></a>
@@ -6109,7 +6120,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D357"></a>
 
-### D357 -- `-c 'e file'` shows the file status at a prompt
+### D357 -- `-c 'e file'` shows the file status at a prompt [FIXED]
 - Kind: cosmetic
 - Operation(s): `-c e file`
 - Fixture: a long path
@@ -6119,6 +6130,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D344 fix agent (goterm), 2026-12-08
 - Related (research agent r4excfg, 2026-12-08): `-c 'e g.txt'` is the one `e` form that runs in nvi and in govi; the startup-script `e`, `n`, `tag` forms are [D388](#D388).
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): a `-c` command that edits a file no longer prints its status line; vi starts with it on the status line, shortened, with no prompt (in govi's [D193](#D193) wording; the cut point differs because the text is longer). Also `-c 'e g.txt|p'`. Test: engine/startupout_test.go TestStartupCmdFileStatusD357.
 - Found by: D339-D344 fix agent
 
 <a id="D358"></a>
@@ -6151,7 +6163,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D360"></a>
 
-### D360 -- `-c 'r !cmd'` that fails prints no "!"
+### D360 -- `-c 'r !cmd'` that fails prints no "!" [FIXED]
 - Kind: cosmetic
 - Operation(s): `-c` with a read filter
 - Fixture: any file
@@ -6160,6 +6172,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints only the error line.
 - Reproduced: D329 fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi (recheck after [D458](#D458)).
+- Fixed (2026-12-09, user: follow nvi): rechecked after [D458](#D458) and still different: the "!" went to the terminal before the ex screen existed and scrolled away. A `-c` read filter's "!" now stays with the startup output, above the failure or the autoprinted line. Test: engine/startupout_test.go TestStartupReadFilterBangD360.
 - Found by: D329/D338 fix agent
 
 <a id="D361"></a>
@@ -6434,7 +6447,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D378"></a>
 
-### D378 -- nvi crashes (SIGBUS) on `d(` `y(` `c(` from column 0 of an indented line
+### D378 -- nvi crashes (SIGBUS) on `d(` `y(` `c(` from column 0 of an indented line [KEEP]
 - Kind: behavioral (nvi bug; govi is fine)
 - Operation(s): `d(` `y(` `c(`
 - Fixture: `["a. b.","  c. d"]` (also a tab indent and a blank-only line before)
@@ -6445,6 +6458,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: D058(b) taken further: v_sentenceb (vi/v_sentence.c:352) `--vp->m_start.cno` wraps below 0 as a size_t; with leading blanks the wrapped column reaches the cut-buffer code, which reads outside the line. The crash takes up to a second to show: a probe that reads the screen at once sees a live editor.
 - Proposed (Fable, 2026-12-08): keep govi (nvi bug). A crash with the terminal left raw. It settles [D058](#D058) part (b): the KEEP - ASK FIRST there can become a plain KEEP.
 - **Decided (user, 2026-12-08):** keep govi, as part of the [D058](#D058) decision (plain KEEP for the column-0 forms).
+- Tagged [KEEP] 2026-12-09 (decided 2026-12-08, heading was untagged).
 - Found by: research agent r3motion
 
 <a id="D379"></a>
@@ -6657,7 +6671,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D392"></a>
 
-### D392 -- nvi crashes (SIGSEGV) on `cd` in a startup script
+### D392 -- nvi crashes (SIGSEGV) on `cd` in a startup script [KEEP]
 - Kind: behavioral (nvi bug; govi is fine)
 - Operation(s): `cd` / `chdir` run from EXINIT, NEXINIT or an exrc file before the first file is read
 - Fixture: `f.txt`, a directory `sub`
@@ -6668,6 +6682,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: traced by Fable: nvi ex/ex_cd.c begins with `F_ISSET(sp->ep, F_MODIFIED)`; before the first file is read there is no file structure, so it reads through a null pointer.
 - Proposed (Fable, 2026-12-08): keep govi (nvi bug). A crash, 6 of 6 variants in the addendum.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Tagged [KEEP] 2026-12-09 (decided 2026-12-08, heading was untagged).
 - Found by: research agent r4excfg
 
 <a id="D393"></a>
@@ -6931,7 +6946,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D411"></a>
 
-### D411 -- `-t tag` with `-c cmd`: where the command's output goes [KEEP (ex mode)]
+### D411 -- `-t tag` with `-c cmd`: where the command's output goes [FIXED (vi mode)] [KEEP (ex mode)]
 - Kind: cosmetic
 - Operation(s): `-c` together with `-t`
 - Fixture: a tags file and a 30-line file
@@ -6940,6 +6955,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs -c on the tag line on the startup ex screen: the output or error, then "Press Enter to continue:"; the vi status row keeps the file line. Ex mode runs the command.
 - Reproduced: tags fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi in vi mode (the -c command runs after the jump as a colon command, output on the status row); keep govi in ex mode (nvi drops the command).
+- Fixed (2026-12-09, user: follow nvi in vi mode, keep govi in ex mode): in vi the `-c` command runs after the `-t` jump as a colon command (nvi's file_cinit queues it); output and errors ("-c option, 1: ... .") go on the status row with no prompt and no file status line, and `''` goes to the last line as in nvi. Ex mode still runs the command on the tag line. Left: [D478](#D478). Tests: engine/startupout_test.go TestStartupColonAfterTagD411; cmd/govi/startupout_test.go TestRun_commandAfterTagD411.
 - Found by: tags fix agent
 
 <a id="D412"></a>
@@ -7144,7 +7160,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D427"></a>
 
-### D427 -- Output and informational messages from startup commands are not shown
+### D427 -- Output and informational messages from startup commands are not shown [FIXED]
 - Kind: cosmetic
 - Operation(s): output-producing commands in EXINIT / .exrc
 - Fixture: `f.txt`
@@ -7154,6 +7170,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: startup fix agent, 2026-12-08
 - Notes: related to [D323](#D323), [D343](#D343), [D360](#D360).
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): what a startup command writes (output, messages, autoprint, the change report) is shown before the first screen with "Press Enter to continue", as nvi's vs_msg and main do; error messages get the source's place ("EXINIT, 1: "); a file's status line is held for vi and a bare address prints nothing. Left: `map` with no arguments still lists nothing ([D169](#D169)); `EXINIT='cd a'` (nvi shows a blank screen) not looked at; [D481](#D481). Tests: engine/startupout_test.go TestStartupOutputD427; cmd/govi/startupout_test.go TestRun_startupSourceOutputD427; TestStartupLaterSourceHasFileD388 (startup `1d` autoprints).
 - Found by: startup fix agent
 
 <a id="D428"></a>
@@ -7184,7 +7201,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D430"></a>
 
-### D430 -- `-t` with a missing tag: no file status after the error
+### D430 -- `-t` with a missing tag: no file status after the error [FIXED]
 - Kind: cosmetic
 - Operation(s): `-t` naming a tag that does not exist, with a file
 - Fixture: `f.txt`, a tags file
@@ -7193,6 +7210,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "nosuch: tag not found".
 - Reproduced: startup fix agent, 2026-12-08 (seen with -l)
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `vi -t nosuch f.txt` shows "nosuch: tag not found; f.txt: 3 lines, 14 characters" (the status in govi's [D193](#D193) wording). Left: [D479](#D479). Tests: engine/startupout_test.go TestStartupTagNotFoundD430; cmd/govi/startupout_test.go TestRun_tagNotFoundStatusD430, TestRun_tagFlagWithFiles.
 - Found by: startup fix agent
 
 <a id="D431"></a>
@@ -7832,6 +7850,67 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixfiles agent (goterm), 2026-12-09
 - Notes: related to [D040](#D040) (`^^` in a new `:E` screen), left for discussion.
 - Found by: fixfiles agent
+
+<a id="D478"></a>
+
+### D478 -- `-c` with a `-t` tag that is not found loses the tag error
+- Kind: cosmetic
+- Operation(s): `-c` with a missing `-t` tag
+- Fixture: f.txt (`one`, `two`, `three`), a tags file
+- Keys: `vi -c p -t nosuch f.txt`
+- nvi: "nosuch: tag not found", then "three", then "Press Enter to continue:".
+- govi: "three" and the prompt only; the tag error is not in the startup output.
+- Reproduced: fixstartout agent (goterm), 2026-12-09
+- Found by: fixstartout agent
+
+<a id="D479"></a>
+
+### D479 -- Ex mode with a `-t` tag that is not found: no prompt
+- Kind: cosmetic
+- Operation(s): `vi -e -t` with a missing tag
+- Fixture: f.txt, a tags file
+- Keys: `vi -e -t nosuch f.txt`
+- nvi: "nosuch: tag not found", then "Press Enter to continue:" before the first ":".
+- govi: the error, then ":" straight away.
+- Reproduced: fixstartout agent (goterm), 2026-12-09
+- Found by: fixstartout agent
+
+<a id="D480"></a>
+
+### D480 -- Q mode: the status line of `:e` comes before the rest of the line's output
+- Kind: cosmetic
+- Operation(s): `:e file|cmd` in ex mode
+- Fixture: f.txt, g.txt (`g1`, `g2`)
+- Keys: `Q`, `e g.txt|p`
+- nvi: "g2", then "g.txt: unmodified: line 2", then ":".
+- govi: the status line first, then "g2".
+- Reproduced: fixstartout agent (goterm), 2026-12-09
+- Found by: fixstartout agent
+
+<a id="D481"></a>
+
+### D481 -- `:version` in ex mode and startup files has no final period
+- Kind: cosmetic
+- Operation(s): `:version` outside vi mode
+- Fixture: any file
+- Keys: `Q`, `ve` ; `EXINIT=ve vi f.txt`
+- nvi: "... University of California, Berkeley." (ex/ex_version.c has the period; vi mode drops and re-adds it).
+- govi: "... Berkeley" with no period (engine/version.go); govi's version text is its own.
+- Reproduced: fixstartout agent (goterm), 2026-12-09
+- Found by: fixstartout agent
+
+<a id="D482"></a>
+
+### D482 -- Keys typed ahead at the startup prompt are lost after `Q`
+- Kind: behavioral
+- Operation(s): typeahead across the startup Press Enter prompt and `Q`
+- Fixture: f.txt (`one`, ...)
+- Keys: `vi -c zzz f.txt`, then `"\rQ1p\r"` in one burst
+- nvi: runs `Q` and then `1p` (":one"); its prompt sits one row higher than govi's.
+- govi: reaches ex mode, but `1p\r` is lost and nothing is printed.
+- Reproduced: fixstartout agent (goterm), 2026-12-09
+- Notes: compare [D178](#D178) (keys in the same burst as `Q`).
+- Found by: fixstartout agent
 
 ## Excluded / not counted
 
