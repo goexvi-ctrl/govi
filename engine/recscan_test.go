@@ -272,7 +272,7 @@ func TestRecoveryFileFollowsRename(t *testing.T) {
 		t.Fatal(err)
 	}
 	drive(e, "x")
-	old := e.recoverPath
+	old := e.scr.recoverPath
 	if !strings.HasPrefix(filepath.Base(old), "recover.f.txt.") {
 		t.Fatalf("recovery file %q", old)
 	}
@@ -282,8 +282,8 @@ func TestRecoveryFileFollowsRename(t *testing.T) {
 	checkRecNames(t, recdir)
 	drive(e, "x")
 	e.SyncRecovery()
-	if !strings.HasPrefix(filepath.Base(e.recoverPath), "recover.g.txt.") {
-		t.Fatalf("after :f g.txt and an edit, recovery file %q", e.recoverPath)
+	if !strings.HasPrefix(filepath.Base(e.scr.recoverPath), "recover.g.txt.") {
+		t.Fatalf("after :f g.txt and an edit, recovery file %q", e.scr.recoverPath)
 	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Fatalf("old recovery file %s still there", old)
@@ -296,8 +296,8 @@ func TestRecoveryFileFollowsRename(t *testing.T) {
 			t.Errorf("scan for %s found %v, full scan %v", name, got, full)
 		}
 	}
-	if rec, _ := e.scanRecovery("g.txt", false); rec == nil || rec.path != e.recoverPath {
-		t.Fatalf("scan for g.txt = %+v, want %s", rec, e.recoverPath)
+	if rec, _ := e.scanRecovery("g.txt", false); rec == nil || rec.path != e.scr.recoverPath {
+		t.Fatalf("scan for g.txt = %+v, want %s", rec, e.scr.recoverPath)
 	}
 	// :preserve after a rename makes its snapshot under the new name; the
 	// session's file, not written since, keeps the old name and header.

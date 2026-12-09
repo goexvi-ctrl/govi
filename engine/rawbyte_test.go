@@ -222,7 +222,7 @@ func TestRawBytesRecovery(t *testing.T) {
 	e, path, _ := newRecEngine(t, "caf\xe9\nx\n")
 	drive(e, "jx")
 	e.SyncRecovery()
-	rec, err := parseRecovery(e.recoverPath)
+	rec, err := parseRecovery(e.scr.recoverPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestRawBytesRecovery(t *testing.T) {
 	}
 	e2 := New(&captureFrontend{}, Options{})
 	cleanupEngine(t, e2)
-	e2.exExecute("set recdir=" + filepath.Dir(e.recoverPath))
+	e2.exExecute("set recdir=" + filepath.Dir(e.scr.recoverPath))
 	if err := e2.Recover(path); err != nil {
 		t.Fatal(err)
 	}

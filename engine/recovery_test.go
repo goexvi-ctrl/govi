@@ -30,10 +30,10 @@ func newRecEngine(t *testing.T, content string) (*Engine, string, string) {
 func TestRecoveryWrittenOnEdit(t *testing.T) {
 	e, _, recdir := newRecEngine(t, "hello\nworld\n")
 	drive(e, "x") // modify -> recovery written immediately
-	if e.recoverPath == "" {
+	if e.scr.recoverPath == "" {
 		t.Fatal("no recovery file created on first edit")
 	}
-	rec, err := parseRecovery(e.recoverPath)
+	rec, err := parseRecovery(e.scr.recoverPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestRecoverRestoresChanges(t *testing.T) {
 	eA, path, recdir := newRecEngine(t, "alpha\nbeta\ngamma\n")
 	drive(eA, "ddO inserted\x1b") // delete line 1, open a new first line
 	eA.SyncRecovery()             // flush (as the idle timer / :preserve would)
-	if eA.recoverPath == "" {
+	if eA.scr.recoverPath == "" {
 		t.Fatal("expected recovery file")
 	}
 	wantText := bufText(eA)
@@ -81,7 +81,7 @@ func TestPreserveCommand(t *testing.T) {
 
 	// A further change is throttled, so the recovery file is briefly stale.
 	drive(e, "jx") // line 2 -> "wo"
-	if rec, _ := parseRecovery(e.recoverPath); string(rec.lines[1]) != "two" {
+	if rec, _ := parseRecovery(e.scr.recoverPath); string(rec.lines[1]) != "two" {
 		t.Fatalf("expected recovery still stale; line2 = %q", string(rec.lines[1]))
 	}
 
@@ -89,7 +89,7 @@ func TestPreserveCommand(t *testing.T) {
 	if err := e.exExecute("preserve"); err != nil {
 		t.Fatal(err)
 	}
-	rec, _ := parseRecovery(e.recoverPath)
+	rec, _ := parseRecovery(e.scr.recoverPath)
 	if string(rec.lines[0]) != "ne" || string(rec.lines[1]) != "wo" {
 		t.Fatalf("after :preserve recovery = %q", rec.lines)
 	}
@@ -98,11 +98,11 @@ func TestPreserveCommand(t *testing.T) {
 func TestCleanWriteRemovesRecovery(t *testing.T) {
 	e, _, recdir := newRecEngine(t, "hello\n")
 	drive(e, "x")
-	if e.recoverPath == "" {
+	if e.scr.recoverPath == "" {
 		t.Fatal("expected recovery file")
 	}
 	e.exExecute("w")
-	if e.recoverPath != "" {
+	if e.scr.recoverPath != "" {
 		t.Fatal("recovery path not cleared after write")
 	}
 	if matches, _ := filepath.Glob(filepath.Join(recdir, "recover.*")); len(matches) != 0 {
@@ -113,7 +113,7 @@ func TestCleanWriteRemovesRecovery(t *testing.T) {
 func TestQuitRemovesRecovery(t *testing.T) {
 	e, _, recdir := newRecEngine(t, "hello\n")
 	drive(e, "x")
-	recPath := e.recoverPath
+	recPath := e.scr.recoverPath
 	e.exExecute("q!")
 	if _, err := os.Stat(recPath); !os.IsNotExist(err) {
 		t.Fatal("recovery file should be removed on quit")

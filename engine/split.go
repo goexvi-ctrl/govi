@@ -483,9 +483,10 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 	return nil
 }
 
-// loadScreenFile loads name into screen s, paging from disk when possible. It
-// does not touch engine-global lock/recovery/argv state (a later stage moves
-// those per-screen); a missing file starts an empty "new file" buffer.
+// loadScreenFile loads name into screen s, paging from disk when possible; a
+// missing file starts an empty "new file" buffer. A file read in gets its own
+// advisory lock, as in Open (nvi file_init); its recovery file is made at its
+// first change, like any file's.
 func (e *Engine) loadScreenFile(s *screen, name string) {
 	name = strings.TrimSpace(name)
 	s.name = name
@@ -521,6 +522,10 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	attachExf(s, newExf(store, name))
 	s.file = fh
 	setOpenReadonly(s, resolved, true)
+	e.lockFile(s, resolved)
+	// The cursor starts at line 1's first nonblank, as in Open (nvi
+	// file_cinit), unless the file was edited before (restoreFilePos).
+	s.homeCursor()
 	e.restoreFilePos(s)
 	e.initPrevContext(s)
 }

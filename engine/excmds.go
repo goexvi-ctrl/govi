@@ -817,10 +817,10 @@ func (e *Engine) Save(path string) error {
 	e.scr.modified = false
 	if e.samePath(given, e.scr.name) {
 		e.scr.nameChanged = false
-		e.removeRecovery() // saved: no recovery needed
+		e.scr.exf.removeRecovery() // saved: no recovery needed
 		// writeFile renamed a temp over the file, replacing the inode the lock
 		// was held on; re-take it so the session keeps the lock across saves.
-		e.relockAfterWrite(target)
+		e.scr.exf.relockAfterWrite(target)
 	}
 	// nvi write message (common/exf.c): "<name>: [new file: ]N lines, M
 	// characters" -- no quotes, and the count is bytes but labeled "characters"

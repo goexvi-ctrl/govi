@@ -50,49 +50,61 @@ func (e *Engine) recdir() string {
 	return dir
 }
 
-// noteRecovery is called after each change to keep the recovery file current.
-// The first change writes it immediately; later changes are throttled and
-// otherwise flushed when the editor goes idle (see the frontend).
+// noteRecovery is called after each change to keep the current file's
+// recovery file current. The first change writes it immediately; later
+// changes are throttled and otherwise flushed when the editor goes idle (see
+// the frontend).
+//
+// Each file has its own recovery file (exf.recoverPath, nvi ep->rcv_path):
+// with several files open in split screens, each one's changes go to its own
+// file, and writing or leaving one file does not touch another's.
 func (e *Engine) noteRecovery() {
-	if e.scr.name == "" {
+	x := e.scr.exf
+	if x == nil || x.name == "" {
 		return
 	}
-	e.recoverDirty = true
-	if e.recoverPath == "" {
-		e.syncRecovery(true)
-		return
-	}
-	e.syncRecovery(false)
+	x.recoverDirty = true
+	e.syncRecovery(x, x.recoverPath == "")
 }
 
-// NeedsRecoverySync reports that there are changes not yet in the recovery file,
-// so a host can flush them with SyncRecovery after a brief idle.
-func (e *Engine) NeedsRecoverySync() bool { return e.recoverDirty && e.scr.modified }
+// NeedsRecoverySync reports that some file has changes not yet in its recovery
+// file, so a host can flush them with SyncRecovery after a brief idle.
+func (e *Engine) NeedsRecoverySync() bool {
+	need := false
+	e.eachExf(func(x *exf) {
+		if x.recoverDirty && x.modified {
+			need = true
+		}
+	})
+	return need
+}
 
-// SyncRecovery forces the recovery file up to date if the buffer is modified.
-// Hosts may call it on a timer; :preserve calls it too.
-func (e *Engine) SyncRecovery() { e.syncRecovery(true) }
+// SyncRecovery forces the recovery file of every modified file up to date.
+// Hosts may call it on a timer; a fatal signal calls it too.
+func (e *Engine) SyncRecovery() {
+	e.eachExf(func(x *exf) { e.syncRecovery(x, true) })
+}
 
-func (e *Engine) syncRecovery(force bool) {
-	if !e.scr.modified || e.scr.name == "" || !e.recoverDirty {
+func (e *Engine) syncRecovery(x *exf, force bool) {
+	if !x.modified || x.name == "" || !x.recoverDirty {
 		return
 	}
-	if !force && time.Since(e.recoverSync) < recoverInterval {
+	if !force && time.Since(x.recoverSync) < recoverInterval {
 		return
 	}
-	if e.recoverPath == "" {
-		f, err := os.CreateTemp(e.recdir(), recoveryFilePrefix(e.scr.name))
+	if x.recoverPath == "" {
+		f, err := os.CreateTemp(e.recdir(), recoveryFilePrefix(x.name))
 		if err != nil {
 			return
 		}
-		e.recoverPath = f.Name()
+		x.recoverPath = f.Name()
 		f.Close()
-	} else if !strings.HasPrefix(filepath.Base(e.recoverPath), recoveryFilePrefix(e.scr.name)) {
-		e.renameRecovery()
+	} else if !strings.HasPrefix(filepath.Base(x.recoverPath), recoveryFilePrefix(x.name)) {
+		x.renameRecovery()
 	}
-	e.writeRecovery(e.recoverPath)
-	e.recoverSync = time.Now()
-	e.recoverDirty = false
+	x.writeRecovery(x.recoverPath)
+	x.recoverSync = time.Now()
+	x.recoverDirty = false
 }
 
 // renameRecovery gives this session's recovery file a name that matches the
@@ -102,21 +114,22 @@ func (e *Engine) syncRecovery(force bool) {
 // and header always agree, and a scan that reads only the files named for a
 // file (scanRecovery) finds every file a scan of them all would. The file
 // stays in its directory. If it cannot be renamed it is replaced by a new one.
-func (e *Engine) renameRecovery() {
-	dir := filepath.Dir(e.recoverPath)
-	f, err := os.CreateTemp(dir, recoveryFilePrefix(e.scr.name))
+func (x *exf) renameRecovery() {
+	dir := filepath.Dir(x.recoverPath)
+	f, err := os.CreateTemp(dir, recoveryFilePrefix(x.name))
 	if err != nil {
 		return // keep the old name; the next sync tries again
 	}
 	newPath := f.Name()
 	f.Close()
-	if err := os.Rename(e.recoverPath, newPath); err != nil {
-		os.Remove(e.recoverPath)
+	if err := os.Rename(x.recoverPath, newPath); err != nil {
+		os.Remove(x.recoverPath)
 	}
-	e.recoverPath = newPath
+	x.recoverPath = newPath
 }
 
-func (e *Engine) writeRecovery(path string) error {
+// writeRecovery writes x's text, with its header, to the recovery file path.
+func (x *exf) writeRecovery(path string) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".rec-*")
 	if err != nil {
 		return err
@@ -129,11 +142,11 @@ func (e *Engine) writeRecovery(path string) error {
 	// The File header is the name as edited, not an absolute path: nvi's
 	// X-vi-recover-file header holds sp->frp->name (common/recover.c
 	// rcv_mailfile), and rcv_read matches it with strcmp (findRecovery).
-	n := e.scr.store.Lines()
+	n := x.store.Lines()
 	var lineBuf []byte
-	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, e.scr.name, time.Now().Unix(), n)
+	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, x.name, time.Now().Unix(), n)
 	for i := int64(1); i <= n; i++ {
-		line, _ := e.scr.store.Get(i)
+		line, _ := x.store.Get(i)
 		// Write the line's file bytes: raw-byte runes go back to the bytes
 		// they came from (rawbyte.go), so a recovered file keeps them.
 		lineBuf = buffer.AppendEncoded(lineBuf[:0], line)
@@ -153,15 +166,22 @@ func (e *Engine) writeRecovery(path string) error {
 	return err
 }
 
-// removeRecovery deletes this session's recovery file (after a clean save or
-// exit). The snapshots :preserve makes are separate files and are not touched:
-// they survive for a later vi -r, as in nvi.
-func (e *Engine) removeRecovery() {
-	if e.recoverPath != "" {
-		os.Remove(e.recoverPath)
+// removeRecovery deletes x's recovery file (after a clean save, or when the
+// last screen leaves the file: nvi file_end). The snapshots :preserve makes
+// are separate files and are not touched: they survive for a later vi -r, as
+// in nvi.
+func (x *exf) removeRecovery() {
+	if x.recoverPath != "" {
+		os.Remove(x.recoverPath)
 	}
-	e.recoverPath = ""
-	e.recoverDirty = false
+	x.recoverPath = ""
+	x.recoverDirty = false
+}
+
+// removeRecovery deletes the recovery files of every open file, for a clean
+// exit of the whole editor.
+func (e *Engine) removeRecovery() {
+	e.eachExf((*exf).removeRecovery)
 }
 
 // recoveredFile holds a parsed recovery file.
@@ -472,20 +492,76 @@ func (e *Engine) showBusy(msg string) {
 
 // Recover loads the recovered contents for name into the buffer, leaving it
 // modified so the user can write it back to the original file.
+//
+// nvi goes on keeping the recovered file's changes in the recovery file it
+// recovered (rcv_read: file_init with the recovery file as ep->rcv_path), so
+// a clean exit or :w then removes it. govi does the same for a file in the
+// recovery directory (ownRecovery). Any other file -- one named by its path
+// outside recdir (a govi extension, D353), a :preserve snapshot of this
+// session, or another open file's recovery file -- is only read: the
+// recovered text gets a new recovery file of its own, and the file named is
+// never removed.
 func (e *Engine) Recover(name string) error {
 	rec, err := e.findRecovery(name)
 	if err != nil {
 		return err
 	}
+	own := e.ownRecovery(rec.path)
+	if own && e.scr.exf != nil && sameFile(e.scr.exf.recoverPath, rec.path) {
+		// The current file's own recovery file: hand it to the recovered
+		// buffer rather than have replaceBuffer delete it with the file it
+		// is leaving.
+		e.scr.exf.recoverPath = ""
+	}
 	// The buffer takes the recorded name, as nvi's does (rcv_read's
 	// file_init keeps frp->name, the name that matched).
 	e.replaceBuffer(buffer.NewMemFromLines(rec.lines), rec.orig)
-	e.scr.modified = true
-	e.recoverPath = rec.path // keep editing the same recovery file
-	e.recoverSync = time.Now()
+	x := e.scr.exf
+	x.modified = true
+	if own {
+		x.recoverPath = rec.path // keep editing the same recovery file
+		x.recoverSync = time.Now()
+	} else {
+		x.recoverDirty = true
+		e.syncRecovery(x, true)
+	}
 	e.scr.msg = fmt.Sprintf("Recovered %q (%d lines); write to save", filepath.Base(rec.orig), len(rec.lines))
 	e.scr.msgKind = MsgInfo
 	return nil
+}
+
+// ownRecovery reports whether the recovery file path, about to be recovered,
+// may become the recovered buffer's own recovery file -- and so be removed by
+// a later :w or clean exit, as nvi removes the file it recovered. It must be
+// in the recovery directory, not a :preserve snapshot made by this session,
+// and not the recovery file of a file open in another screen (or of the
+// current file, when another screen shares it).
+func (e *Engine) ownRecovery(path string) bool {
+	if !sameFile(filepath.Dir(path), e.recdir()) {
+		return false
+	}
+	for _, p := range e.preserved {
+		if sameFile(p, path) {
+			return false
+		}
+	}
+	own := true
+	e.eachExf(func(x *exf) {
+		if sameFile(x.recoverPath, path) && (x != e.scr.exf || e.exfShared(e.scr)) {
+			own = false
+		}
+	})
+	return own
+}
+
+// sameFile reports whether the paths a and b name the same existing file.
+func sameFile(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	ai, err1 := os.Stat(a)
+	bi, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(ai, bi)
 }
 
 // exPreserve implements :preserve.
@@ -500,7 +576,7 @@ func (e *Engine) exPreserve(c *exCmd) error {
 	if e.scr.name == "" {
 		return fmt.Errorf("No current filename to preserve")
 	}
-	e.syncRecovery(true)
+	e.syncRecovery(e.scr.exf, true)
 	dir := e.recdir()
 	f, err := os.CreateTemp(dir, recoveryFilePrefix(e.scr.name))
 	if err != nil {
@@ -509,10 +585,11 @@ func (e *Engine) exPreserve(c *exCmd) error {
 	}
 	snap := f.Name()
 	f.Close()
-	if err := e.writeRecovery(snap); err != nil {
+	if err := e.scr.exf.writeRecovery(snap); err != nil {
 		os.Remove(snap)
 		return fileSysErr(snap, err)
 	}
+	e.preserved = append(e.preserved, snap)
 	e.scr.msg, e.scr.msgKind = "File preserved", MsgInfo
 	return nil
 }

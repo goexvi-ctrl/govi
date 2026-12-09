@@ -1,0 +1,78 @@
+//go:build unix
+
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// heldByOther reports whether some open file description holds the advisory
+// lock on path: a flock from a new descriptor fails even in the same process.
+func heldByOther(t *testing.T, path string) bool {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	return tryFileLock(f) == lockUnavail
+}
+
+// Each file open in a split screen holds its own advisory lock (nvi ep->fd),
+// taken when the screen reads it in, kept across a :w in another screen, and
+// dropped when the last screen leaves the file (G-3).
+func TestSplitLocksPerFile(t *testing.T) {
+	e, sa, sb, a, b, _ := newSplitRecEngine(t)
+	if !heldByOther(t, a) || !heldByOther(t, b) {
+		t.Fatalf("after :E: a locked %v, b locked %v; want both", heldByOther(t, a), heldByOther(t, b))
+	}
+	drive(e, "x")
+	typeColon(e, "w")
+	if !heldByOther(t, a) || !heldByOther(t, b) {
+		t.Fatalf("after :w in b: a locked %v, b locked %v; want both", heldByOther(t, a), heldByOther(t, b))
+	}
+	if sa.lockF == nil || sb.lockF == nil || sa.lockF == sb.lockF {
+		t.Fatal("each file should hold its own lock fd")
+	}
+	c := filepath.Join(filepath.Dir(a), "c.txt")
+	os.WriteFile(c, []byte("ccc\n"), 0o644)
+	typeColon(e, "e "+c) // b's screen leaves b for c
+	if heldByOther(t, b) {
+		t.Fatal("b is still locked after its only screen left it")
+	}
+	if !heldByOther(t, a) || !heldByOther(t, c) {
+		t.Fatalf("after :e c: a locked %v, c locked %v; want both", heldByOther(t, a), heldByOther(t, c))
+	}
+	typeColon(e, "q")
+	if heldByOther(t, c) || !heldByOther(t, a) {
+		t.Fatal(":q of c's screen should drop c's lock only")
+	}
+}
+
+// A file locked by another process opens read-only in a new screen, with
+// nvi's warning, as it does with :e.
+func TestSplitLockedFileReadonly(t *testing.T) {
+	e, _, path := newTestEngine(t, "aaa\n")
+	b := filepath.Join(filepath.Dir(path), "b.txt")
+	os.WriteFile(b, []byte("bbb\n"), 0o644)
+	f, err := os.Open(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if tryFileLock(f) != lockSuccess {
+		t.Fatal("could not lock b.txt")
+	}
+	typeColon(e, "E "+b)
+	if e.scr.name != b {
+		t.Fatalf(":E b.txt failed: %q", e.scr.msg)
+	}
+	if !e.scr.opts.Bool("readonly") {
+		t.Fatal("a file locked elsewhere should open read-only in a new screen")
+	}
+	if want := b + ": already locked, session is read-only"; e.scr.msg != want {
+		t.Fatalf("message = %q, want %q", e.scr.msg, want)
+	}
+}

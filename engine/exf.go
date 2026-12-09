@@ -2,6 +2,7 @@ package engine
 
 import (
 	"os"
+	"time"
 
 	"govi/engine/buffer"
 	"govi/engine/mark"
@@ -34,6 +35,16 @@ type exf struct {
 	// file is the paged-file handle backing the buffer, if any. nil for an
 	// in-memory buffer.
 	file *os.File
+
+	// Recovery and lock state belong to the file, as in nvi's EXF
+	// (ep->rcv_path, F_RCV_ON, ep->fd): each file open in some screen has
+	// its own recovery file and its own advisory lock, kept while any
+	// screen shows the file and given up when the last one leaves it
+	// (releaseExf, nvi file_end).
+	recoverPath  string    // this file's recovery file, "" if none yet
+	recoverSync  time.Time // last time the recovery file was written
+	recoverDirty bool      // changes exist that the recovery file lacks
+	lockF        *os.File  // dedicated fd holding the advisory edit lock (nvi ep->fd)
 
 	// scrq lists the screens attached to this file (nvi ep->scrq), so a line
 	// insert or delete made through one screen can fix up the others' cursor
@@ -127,14 +138,31 @@ func (e *Engine) releaseExf(s *screen) {
 	}
 	if !e.exfShared(s) {
 		// nvi file_end saves the cursor only when the last screen leaves
-		// the file (it returns early while ep->refcnt > 1).
+		// the file (it returns early while ep->refcnt > 1), and only then
+		// deletes the file's recovery files and closes its lock fd.
 		e.noteFilePos(s)
 		if s.file != nil {
 			s.file.Close()
 			s.file = nil
 		}
+		s.exf.removeRecovery()
+		s.exf.releaseLock()
 	}
 	detachExf(s)
+}
+
+// eachExf calls f once for every file shown by some screen, displayed or in
+// the background.
+func (e *Engine) eachExf(f func(x *exf)) {
+	seen := map[*exf]bool{}
+	for _, list := range [][]*screen{e.screens, e.bg} {
+		for _, t := range list {
+			if x := t.exf; x != nil && !seen[x] {
+				seen[x] = true
+				f(x)
+			}
+		}
+	}
 }
 
 // noteFilePos records s's cursor as its file's last position (nvi file_end:

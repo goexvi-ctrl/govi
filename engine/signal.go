@@ -118,9 +118,7 @@ func (e *Engine) OnSignal(sig os.Signal) SignalInfo {
 func (e *Engine) ExitMessage() string { return e.exitMsg }
 
 func (e *Engine) preserveAndQuit(msg string) {
-	if e.scr != nil && e.scr.modified {
-		e.SyncRecovery()
-	}
+	e.SyncRecovery() // every modified file, not only the current one
 	e.exitMsg = msg
 	e.quit = true
 }

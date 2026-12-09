@@ -280,6 +280,12 @@ func TestDotPerScreen(t *testing.T) {
 		t.Fatalf("first screen after ^W and .: %q", got)
 	}
 
+	// A file of its own: the first engine's second screen still holds
+	// b.txt's lock, which would open it read-only here.
+	other = filepath.Join(t.TempDir(), "c.txt")
+	if err := os.WriteFile(other, []byte("AAA BBB CCC\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	e, _, _ = newTestEngine(t, "AAA BBB CCC\n")
 	drive(e, "dw:e! "+other+"\r.")
 	if got := bufText(e); got != "BBB CCC" {

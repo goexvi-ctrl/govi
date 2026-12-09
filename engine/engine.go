@@ -140,7 +140,6 @@ type Engine struct {
 	cscopes    []*cscopeConn
 	cscopeInit bool
 
-	lockF   *os.File // dedicated fd holding the advisory edit lock (nvi ep->fd)
 	quit    bool
 	exitMsg string // set when a signal caused the exit; printed by the host
 
@@ -183,9 +182,9 @@ type Engine struct {
 	// hosts that have no GUI to hand off to. See exgui.go.
 	guiHandoff GUIHandoffFunc
 
-	recoverPath  string    // this session's recovery file, "" if none yet
-	recoverSync  time.Time // last time the recovery file was written
-	recoverDirty bool      // changes exist that the recovery file lacks
+	// preserved holds the snapshots :preserve made in this session. They
+	// are never removed by it, not even when one is recovered (Recover).
+	preserved []string
 
 	// noRecoveryCheck turns off the open-time look for recovery files
 	// (SetRecoveryCheck, govi -N). recScanWarn is how long that look runs
@@ -343,14 +342,14 @@ func (e *Engine) replaceBuffer(store buffer.LineStore, name string) {
 // switchExf makes the active screen show file x: a freshly read one, or one
 // already open in another screen (nvi file_init sharing an EXF).
 func (e *Engine) switchExf(x *exf) {
-	e.removeRecovery() // discard the previous file's recovery state
 	s := e.scr
 	if e.inColon && s.stale == nil && s.exf != x {
 		s.stale = s.snapshotText()
 	}
 	if s.exf != x {
-		// The screen leaves its file; the old file (and its handle) lives on
-		// if another screen still shows it (nvi file_end with refcnt > 1).
+		// The screen leaves its file; the old file (its handle, recovery
+		// file and lock) lives on if another screen still shows it (nvi
+		// file_end with refcnt > 1).
 		e.releaseExf(s)
 		attachExf(s, x) // drops the display memo
 	}
@@ -456,7 +455,6 @@ func (e *Engine) openFile(path string) error {
 	if fi, err := os.Stat(resolved); err == nil && !fi.Mode().IsRegular() {
 		notRegular = fmt.Sprintf("Warning: %s is not a regular file", name)
 		if fi.IsDir() {
-			e.releaseLock()
 			e.replaceBuffer(buffer.NewMem(), name)
 			setOpenReadonly(e.scr, resolved, false)
 			if len(e.scr.argv) > 1 {
@@ -485,8 +483,9 @@ func (e *Engine) openFile(path string) error {
 		}
 		return fileSysErr(name, err)
 	}
-	e.releaseLock()              // drop any lock held on the previous file
-	e.replaceBuffer(store, name) // closes the previous per-screen file handle
+	// replaceBuffer releases the previous file: its handle, lock and
+	// recovery file go unless another screen still shows it.
+	e.replaceBuffer(store, name)
 	e.scr.file = fh
 	e.scr.homeCursor()
 	setOpenReadonly(e.scr, resolved, true)
@@ -502,16 +501,7 @@ func (e *Engine) openFile(path string) error {
 	e.statusMsg = e.scr.msg
 	// A file edited before returns to where it was left (D041).
 	e.restoreFilePos(e.scr)
-	// Advisory file lock (nvi `lock` option / common/exf.c file_lock): take a
-	// non-blocking exclusive lock for the edit session on a dedicated fd. If
-	// another process holds it, open read-only and warn so the readonly
-	// write-guard protects the first session's edits. The lock is keyed on the
-	// file, so it interoperates with nvi.
-	if e.scr.opts.Bool("lock") && e.acquireLock(resolved) == lockUnavail {
-		e.scr.opts.b["readonly"] = true
-		e.scr.msg = fmt.Sprintf("%s: already locked, session is read-only", e.scr.name)
-		e.scr.msgKind = MsgInfo
-	}
+	e.lockFile(e.scr, resolved)
 	e.checkRecoveryOnOpen()
 	if notRegular != "" {
 		e.scr.msg, e.scr.msgKind = notRegular, MsgError
@@ -593,7 +583,7 @@ func (e *Engine) OpenArgs(args []string) error {
 
 // Close releases any file handles held by the engine's screens.
 func (e *Engine) Close() error {
-	e.releaseLock()
+	e.releaseLocks()
 	e.cscopeReset() // terminate any running cscope subprocesses
 	var firstErr error
 	for _, s := range e.screens {
@@ -607,18 +597,33 @@ func (e *Engine) Close() error {
 	return firstErr
 }
 
-// acquireLock takes the advisory edit lock on resolved using a dedicated fd
-// (nvi keeps a separate lock fd, ep->fd). On success the fd is held in e.lockF
-// until released; on LOCK_UNAVAIL/LOCK_FAILED the fd is closed and the result is
-// returned so the caller can fall back to read-only.
-func (e *Engine) acquireLock(resolved string) lockResult {
-	e.releaseLock()
+// lockFile takes the advisory edit lock on the file s has just read in, when
+// the lock option is set (nvi common/exf.c file_init, file_lock): a
+// non-blocking exclusive lock held on a dedicated fd for as long as some
+// screen shows the file. If another process holds it, s's file is edited
+// read-only with a warning, so the readonly write-guard protects the first
+// session's edits. The lock is keyed on the file, so it interoperates with
+// nvi.
+func (e *Engine) lockFile(s *screen, resolved string) {
+	if s.opts.Bool("lock") && s.exf.acquireLock(resolved) == lockUnavail {
+		s.opts.b["readonly"] = true
+		s.msg = fmt.Sprintf("%s: already locked, session is read-only", s.name)
+		s.msgKind = MsgInfo
+	}
+}
+
+// acquireLock takes the advisory edit lock on resolved for x using a dedicated
+// fd (nvi keeps a separate lock fd, ep->fd). On success the fd is held in
+// x.lockF until released; on LOCK_UNAVAIL/LOCK_FAILED the fd is closed and the
+// result is returned so the caller can fall back to read-only.
+func (x *exf) acquireLock(resolved string) lockResult {
+	x.releaseLock()
 	f, err := os.Open(resolved)
 	if err != nil {
 		return lockFailed
 	}
 	if r := tryFileLock(f); r == lockSuccess {
-		e.lockF = f
+		x.lockF = f
 		return r
 	} else {
 		f.Close()
@@ -626,25 +631,31 @@ func (e *Engine) acquireLock(resolved string) lockResult {
 	}
 }
 
-// releaseLock drops the advisory edit lock (closing its fd releases the flock).
-func (e *Engine) releaseLock() {
-	if e.lockF != nil {
-		e.lockF.Close()
-		e.lockF = nil
+// releaseLock drops x's advisory edit lock (closing its fd releases the
+// flock).
+func (x *exf) releaseLock() {
+	if x.lockF != nil {
+		x.lockF.Close()
+		x.lockF = nil
 	}
 }
 
-// relockAfterWrite re-takes the advisory lock after a temp-file+rename write.
+// releaseLocks drops the advisory edit locks of every open file.
+func (e *Engine) releaseLocks() {
+	e.eachExf((*exf).releaseLock)
+}
+
+// relockAfterWrite re-takes x's advisory lock after a temp-file+rename write.
 // The rename replaces the inode the lock was held on with a new one, so without
 // this the lock would silently evaporate on the first :w (nvi writes in place
-// and keeps its lock). Best-effort: only when we already hold the lock and are
-// writing the buffer's own file; a failure leaves the session unlocked rather
-// than erroring a successful write.
-func (e *Engine) relockAfterWrite(resolved string) {
-	if e.lockF == nil {
+// and keeps its lock). Best-effort: only when x already holds the lock and the
+// write was to x's own file; a failure leaves it unlocked rather than erroring
+// a successful write.
+func (x *exf) relockAfterWrite(resolved string) {
+	if x.lockF == nil {
 		return
 	}
-	e.acquireLock(resolved)
+	x.acquireLock(resolved)
 }
 
 // ShouldQuit reports whether a quit command has been issued; the host event

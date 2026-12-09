@@ -22,7 +22,7 @@ func TestGuiHandsOffSessionAndQuits(t *testing.T) {
 	e, path := newSessionEngine(t, "alpha\nbeta\n")
 	drive(e, "x") // unwritten change; also starts a recovery file
 	e.SyncRecovery()
-	recPath := e.recoverPath
+	recPath := e.scr.recoverPath
 	if recPath == "" {
 		t.Fatal("expected a recovery file for the modified buffer")
 	}

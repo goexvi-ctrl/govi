@@ -46,8 +46,8 @@ func TestWriteFailHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The recovery file is written before the limit is lowered.
-	e.syncRecovery(true)
-	rec := e.recoverPath
+	e.syncRecovery(e.scr.exf, true)
+	rec := e.scr.recoverPath
 	if rec == "" {
 		t.Fatal("no recovery file after a change")
 	}
@@ -104,8 +104,8 @@ func TestWriteFailHelper(t *testing.T) {
 	if !e.scr.modified {
 		t.Error(":w: a failed write cleared modified")
 	}
-	if e.recoverPath != rec {
-		t.Errorf(":w: recovery path %q, want %q kept", e.recoverPath, rec)
+	if e.scr.recoverPath != rec {
+		t.Errorf(":w: recovery path %q, want %q kept", e.scr.recoverPath, rec)
 	}
 	if _, err := os.Stat(rec); err != nil {
 		t.Errorf(":w: recovery file gone: %v", err)

@@ -53,7 +53,7 @@ func (e *Engine) exGui(c *exCmd) error {
 	// opening the same file, and a lock still held here would make it open the
 	// file read-only. A failed handoff above keeps the lock, because that
 	// session goes on editing.
-	e.releaseLock()
+	e.releaseLocks()
 	// The session belongs to the GUI now. Exit without the "No write since last
 	// change" guard (the changes are not being discarded, they are moving) and
 	// without leaving a recovery file behind for changes another editor now
