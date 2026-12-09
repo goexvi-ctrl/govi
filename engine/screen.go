@@ -327,9 +327,11 @@ func (s *screen) firstNonBlank(lno int64) int {
 	return 0
 }
 
-// dirty reports unsaved buffer changes, including edits still inside an open
-// beginChange/endChange bracket (e.g. text typed in insert mode before ESC).
-func (s *screen) dirty() bool { return s.modified || s.log.Pending() }
+// dirty reports unsaved buffer changes. Every line-edit primitive sets
+// modified immediately (matching nvi's db_set/db_append/db_insert/db_delete),
+// including edits still inside an open beginChange/endChange bracket (e.g.
+// text typed in insert mode before ESC), and a full-file :w clears it.
+func (s *screen) dirty() bool { return s.modified }
 
 // showDirty is the modified flag the showmode "*" reports: during text input
 // the file's state when the input began (insDirty), else dirty().
@@ -338,6 +340,15 @@ func (s *screen) showDirty() bool {
 		return s.insDirty
 	}
 	return s.dirty()
+}
+
+// noteLineChange marks the file modified and advances its mutation counter
+// whenever a line-edit primitive writes to the buffer, matching nvi's
+// db_set/db_append/db_insert/db_delete (common/vi_db.c) and log_line
+// (common/log.c).
+func (s *screen) noteLineChange() {
+	s.modified = true
+	s.mutSeq++
 }
 
 // Line-edit primitives. All buffer mutations go through these so they are
@@ -349,10 +360,11 @@ func (s *screen) setLine(lno int64, runes []rune) {
 		return
 	}
 	if s.store.Lines() == 0 {
-		s.log.SetFirst(runes)
+		s.setFirstLine(runes)
 		return
 	}
 	s.log.Set(lno, runes)
+	s.noteLineChange()
 }
 
 // extendLine appends suffix to line lno: setLine(lno, line+suffix) without
@@ -363,10 +375,11 @@ func (s *screen) extendLine(lno int64, suffix []rune) {
 		return
 	}
 	if s.store.Lines() == 0 {
-		s.log.SetFirst(suffix)
+		s.setFirstLine(suffix)
 		return
 	}
 	s.log.Extend(lno, suffix)
+	s.noteLineChange()
 }
 
 // setLineKnown is setLine for callers that already hold the current content of
@@ -377,14 +390,26 @@ func (s *screen) setLineKnown(lno int64, before, runes []rune) {
 		return
 	}
 	if s.store.Lines() == 0 {
-		s.log.SetFirst(runes)
+		s.setFirstLine(runes)
 		return
 	}
 	s.log.SetKnown(lno, before, runes)
+	s.noteLineChange()
+}
+
+func (s *screen) setFirstLine(runes []rune) {
+	s.log.SetFirst(runes)
+	s.noteLineChange()
+}
+
+func (s *screen) touchLine(lno int64) {
+	s.log.Touch(lno)
+	s.noteLineChange()
 }
 
 func (s *screen) insertLine(lno int64, runes []rune) {
 	s.log.Insert(lno, runes)
+	s.noteLineChange()
 	s.marks.LinesInserted(lno, 1)
 	s.gMarksInserted(lno)
 	s.linesChanged(lno, 1)
@@ -392,6 +417,7 @@ func (s *screen) insertLine(lno int64, runes []rune) {
 
 func (s *screen) appendLine(lno int64, runes []rune) {
 	s.log.Append(lno, runes)
+	s.noteLineChange()
 	s.marks.LinesInserted(lno+1, 1)
 	s.gMarksInserted(lno + 1)
 	s.linesChanged(lno+1, 1)
@@ -404,6 +430,7 @@ func (s *screen) deleteLine(lno int64) {
 		s.log.Mark(name, mk.Line, mk.Col)
 	})
 	s.log.Delete(lno)
+	s.noteLineChange()
 	s.marks.LinesDeleted(lno, 1)
 	s.gMarksDeleted(lno)
 	s.linesChanged(lno, -1)

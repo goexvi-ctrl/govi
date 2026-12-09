@@ -28,9 +28,11 @@ func (e *Engine) exJoinPairwise(c *exCmd) error {
 	s := e.scr
 	e.beginChange()
 	joinCol := 0
-	if l1 == l2 { // a one-line range: nvi ex_join rewrites the line
+	if l1 == l2 { // a one-line range: nvi ex_join rewrites non-empty lines only
 		joinCol = max(s.lineLen(l1)-1, 0)
-		s.setLine(l1, cloneR(s.lineRunes(l1)))
+		if ln := s.lineRunes(l1); len(ln) > 0 {
+			s.setLine(l1, cloneR(ln))
+		}
 	}
 	for first := true; l1 < l2; first = false {
 		a := cloneR(s.lineRunes(l1))

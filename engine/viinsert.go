@@ -1284,9 +1284,9 @@ func (m *vimode) finishInsert(e *Engine) {
 	// for u and U (D316). In an empty file that write makes line 1, empty
 	// (D324).
 	if s.store.Lines() == 0 {
-		s.log.SetFirst(nil)
+		s.setFirstLine(nil)
 	} else if !s.log.Pending() {
-		s.log.Touch(s.cursor.Line)
+		s.touchLine(s.cursor.Line)
 	}
 	e.endChange()
 	s.clampCursor()

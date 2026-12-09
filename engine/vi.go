@@ -379,12 +379,10 @@ func (m *vimode) finishCommand(e *Engine) {
 				e.scr.dotPutReg = 0
 			}
 		}
-		// A change means the next 'u' should undo (so reset direction to
-		// redo, which the 'u' toggle flips to undo); a yank leaves the
-		// direction alone.
-		if m.changed {
-			m.lastStepRedo = true
-		}
+		// Undo direction (lastStepRedo) is reset in endChange only when a line
+		// was actually mutated (nvi common/log.c log_line clears F_UNDO), so a
+		// dot-recording command that changed no line (e.g. << on an unindented
+		// line, >> on an empty line, ~ on digits) leaves the direction alone.
 	}
 	m.changed = false
 	m.yanked = false
@@ -939,6 +937,7 @@ func (m *vimode) undoStep(e *Engine, fromDot bool) (ok, redo bool) {
 	s.cursor = Pos{Line: cur.Line, Col: cur.Col}
 	s.clampCursor()
 	s.modified = true
+	e.noteRecovery()
 	m.lastStepRedo = redo
 	return true, redo
 }
@@ -1564,6 +1563,7 @@ func (m *vimode) restoreLine(e *Engine) {
 		unhook()
 		if n > 0 {
 			s.modified = true
+			e.noteRecovery()
 			m.lastStepRedo = false // a following 'u' redoes the oldest step
 		}
 	case found && !slices.Equal(img, s.lineRunes(line)):
@@ -1799,13 +1799,25 @@ func (e *Engine) logCorrect(pos Pos) {
 }
 
 func (e *Engine) endChange() {
+	// nvi sets F_MODIFIED, starts the recovery file and clears F_UNDO in
+	// the line functions (common/vi_db.c db_set, db_append, db_insert,
+	// db_delete; common/log.c log_line), not in the commands. A bracket in
+	// which no line was set, inserted or deleted (a :s or :g that matched
+	// nothing, a :s whose every c question was answered n, a failed command)
+	// leaves the file's modified state, its recovery file and the direction
+	// of the next u as they were (D456, D347). Checking mutSeq (instead of
+	// log.Pending) also preserves a :w inside :g (e.g. :g/h/s/h/j/|w) when
+	// the outer :g bracket closes.
 	e.scr.log.End(undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
-	e.scr.modified = true
-	e.noteRecovery()
+	if e.scr.mutSeq == e.scr.ackedMutSeq {
+		return
+	}
+	e.scr.ackedMutSeq = e.scr.mutSeq
+	if e.scr.modified {
+		e.noteRecovery()
+	}
 	// A committed buffer change starts a fresh undo group: the next 'u' should
-	// undo it. vi commands also reset this in finishCommand, but changes made
-	// through the ex/cmdline/filter path (e.g. !!cmd, :d) never reach
-	// finishCommand, so resetting here keeps the undo direction correct for them.
+	// undo it (nvi common/log.c log_line clears F_UNDO).
 	if e.vi != nil {
 		e.vi.lastStepRedo = true
 		e.scr.uCcnt = 0

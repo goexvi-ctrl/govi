@@ -76,6 +76,18 @@ var batchScriptCases = []struct {
 	{"ctrl-d-mid-command", twenty, nil, []string{"LINES=10"}, []string{"1p\x04", ".="}},
 	{"ctrl-d-in-subst", "abc\n", nil, nil, []string{"1s/a/x\x04y/", "1p"}},
 	{"ctrl-d-input-text", "abc\n", nil, nil, []string{"1a", "x\x04y", "\x04", ".", "%p"}},
+
+	// D347: commands that change no line leave the buffer unmodified so q exits 0.
+	{"noop-g-print-q", "hello\nworld\n", nil, nil, []string{"g/l/p", "q"}},
+	{"noop-g-nomatch-d-q", "hello\nworld\n", nil, nil, []string{"g/zzz/d", "q"}},
+	{"noop-v-print-q", "hello\nworld\n", nil, nil, []string{"v/./p", "q"}},
+	{"noop-g-s-nomatch-q", "hello\nworld\n", nil, nil, []string{"g/o/s/zzz/y/", "q"}},
+	{"noop-g-s-w-q", "hello\nworld\n", nil, nil, []string{"g/h/s/h/j/|w", "q"}},
+	{"noop-11j-empty-q", "\nhello\n", nil, nil, []string{"1,1j", "q"}},
+	{"noop-shift-l-unind-q", "hello\nworld\n", nil, nil, []string{"1<", "q"}},
+	{"noop-shift-r-empty-q", "\nhello\n", nil, nil, []string{"1>", "q"}},
+	{"noop-a-empty-q", "hello\nworld\n", nil, nil, []string{"a", ".", "q"}},
+	{"noop-i-empty-q", "hello\nworld\n", nil, nil, []string{"i", ".", "q"}},
 }
 
 // keptExit1 names the cases where govi exits 1 and nvi 0: a -c command

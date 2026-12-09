@@ -244,10 +244,17 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 		for ln := l1; ln <= l2; ln++ {
 			line := s.lineRunes(ln)
 			nl := cloneR(line)
+			changed := false
 			for i := range nl {
-				nl[i] = toggleCaseRune(nl[i])
+				if t := toggleCaseRune(nl[i]); t != nl[i] {
+					nl[i] = t
+					changed = true
+				}
 			}
-			s.setLine(ln, nl)
+			// nvi vi/v_ulcase.c: only call db_set when a character changed case.
+			if changed {
+				s.setLine(ln, nl)
+			}
 		}
 		e.endChange()
 		s.cursor = Pos{Line: l1, Col: s.firstNonBlank(l1)}
@@ -307,10 +314,16 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 		e.beginChange()
 		if p1.Line == p2.Line {
 			line := cloneR(s.lineRunes(p1.Line))
+			changed := false
 			for i := p1.Col; i < p2.Col && i < len(line); i++ {
-				line[i] = toggleCaseRune(line[i])
+				if t := toggleCaseRune(line[i]); t != line[i] {
+					line[i] = t
+					changed = true
+				}
 			}
-			s.setLine(p1.Line, line)
+			if changed {
+				s.setLine(p1.Line, line)
+			}
 		} else {
 			for ln := p1.Line; ln <= p2.Line; ln++ {
 				line := cloneR(s.lineRunes(ln))
@@ -321,10 +334,16 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 				if ln == p2.Line {
 					hi = p2.Col
 				}
+				changed := false
 				for i := lo; i < hi && i < len(line); i++ {
-					line[i] = toggleCaseRune(line[i])
+					if t := toggleCaseRune(line[i]); t != line[i] {
+						line[i] = t
+						changed = true
+					}
 				}
-				s.setLine(ln, line)
+				if changed {
+					s.setLine(ln, line)
+				}
 			}
 		}
 		e.endChange()
@@ -404,7 +423,7 @@ func (e *Engine) insertEmptyLineAt(lno int64) {
 	if s.store.Lines() == 0 {
 		// The input makes line 1 of an empty file (nvi txt_resolve's
 		// db_set), which undo leaves in place.
-		s.log.SetFirst([]rune{})
+		s.setFirstLine([]rune{})
 		return
 	}
 	if lno <= 1 {
@@ -687,7 +706,12 @@ func (s *screen) joinRange(first, n int64, noSep bool) (lastA, lastSep int) {
 		}
 		acc = append(acc, b...)
 	}
-	s.setLine(first, acc)
+	// nvi ex/ex_join.c: db_set is skipped when every line in the range was
+	// empty (first stayed 1), so a one-line :1,1j on an empty line leaves the
+	// buffer unmodified.
+	if len(acc) > 0 {
+		s.setLine(first, acc)
+	}
 	for k := int64(0); k < n; k++ {
 		s.deleteLine(first + 1)
 	}
@@ -736,10 +760,16 @@ func (e *Engine) toggleCase(m *vimode) {
 			cnt = 0
 			final = last + 1
 		}
+		changed := false
 		for i := cno; i <= last; i++ {
-			nl[i] = toggleCaseRune(nl[i])
+			if t := toggleCaseRune(nl[i]); t != nl[i] {
+				nl[i] = t
+				changed = true
+			}
 		}
-		s.setLine(ln, nl)
+		if changed {
+			s.setLine(ln, nl)
+		}
 		if cnt > 0 {
 			ln++
 		}
@@ -777,7 +807,7 @@ func (e *Engine) openLine(m *vimode, below bool) {
 	empty, dirty := s.store.Lines() == 0, s.dirty()
 	e.beginChange()
 	if empty {
-		s.log.SetFirst(cloneR(indent))
+		s.setFirstLine(cloneR(indent))
 		s.cursor = Pos{Line: 1, Col: len(indent)}
 	} else if below {
 		s.appendLine(s.cursor.Line, cloneR(indent))

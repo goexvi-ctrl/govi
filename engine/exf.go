@@ -23,8 +23,14 @@ type exf struct {
 	log   *undo.Log
 	marks *mark.Set
 
-	name        string // file path, or "" for an unnamed buffer
-	modified    bool
+	name     string // file path, or "" for an unnamed buffer
+	modified bool
+	// mutSeq advances on every line mutation (set, insert, append, delete,
+	// touch) on this file; ackedMutSeq records the value last handled by
+	// endChange, so endChange knows whether a line actually changed even
+	// across nested brackets or a :w inside a :g.
+	mutSeq      uint64
+	ackedMutSeq uint64
 	nameChanged bool // :f renamed the buffer; cleared on write (nvi FR_NAMECHANGE)
 	// newFile: the file did not exist when it was read in (nvi FR_NEWFILE,
 	// common/exf.c file_init). The next status line shown says "new file"
