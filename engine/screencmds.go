@@ -156,6 +156,11 @@ func (e *Engine) exResize(c *exCmd) error {
 	}
 	signed := arg[0] == '+' || arg[0] == '-'
 	n, err := strconv.Atoi(strings.TrimPrefix(strings.TrimPrefix(arg, "+"), "-"))
+	if errors.Is(err, strconv.ErrRange) {
+		// nvi reads the count with nget_slong (ex/ex.c, the "c+"
+		// syntax): "Address value overflow" (D030).
+		return errAddrOverflow
+	}
 	if err != nil || n < 0 {
 		return c.usageError()
 	}

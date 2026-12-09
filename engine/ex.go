@@ -1478,13 +1478,26 @@ func (p *exParser) parseAddr(cur int64) (int64, bool) {
 			continue
 		}
 		n, _ := p.parseNumber()
+		if p.err != nil {
+			return 0, false
+		}
 		if r == '-' || r == '^' {
 			n = -n
 		}
-		total += n
+		// The offsets' sum, and the address with it, must fit too (nvi
+		// NADD_SLONG and NPFITS, "Address value overflow").
+		var ok bool
+		if total, ok = addInt64(total, n); !ok {
+			p.err = errAddrOverflow
+			return 0, false
+		}
 	}
 	if total < 0 && -total > base {
 		p.err = fmt.Errorf("Reference to a line number less than 0")
+		return 0, false
+	}
+	if _, ok := addInt64(base, total); !ok {
+		p.err = errAddrOverflow
 		return 0, false
 	}
 	return base + total, true
@@ -1500,6 +1513,9 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 	switch r := p.peek(); {
 	case r >= '0' && r <= '9':
 		n, _ := p.parseNumber()
+		if p.err != nil {
+			return 0, false
+		}
 		p.absAddr = true
 		return n, true
 	case r == '.':
@@ -1589,11 +1605,18 @@ func (p *exParser) readDelimited(delim rune) string {
 	return b.String()
 }
 
+// parseNumber reads a decimal number. One too large for an int64 sets p.err
+// to nvi's "Address value overflow" (ex/ex.c ex_line, nget_slong; D030).
 func (p *exParser) parseNumber() (int64, bool) {
 	start := p.pos
 	var n int64
+	over := false
 	for !p.eof() && p.peek() >= '0' && p.peek() <= '9' {
-		n = n*10 + int64(p.next()-'0')
+		v, ok := appendDigit(n, int64(p.next()-'0'))
+		n, over = v, over || !ok
+	}
+	if over && p.err == nil {
+		p.err = errAddrOverflow
 	}
 	return n, p.pos > start
 }

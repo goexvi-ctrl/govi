@@ -5,12 +5,12 @@ import "testing"
 // TestHugeInsertCount covers a counted insert whose count is too large to
 // carry out: govi used to panic allocating the repeated text ("makeslice:
 // len out of range"). The text goes in once and an error is shown; a large
-// but reasonable count still repeats.
+// but reasonable count still repeats. A count too large to hold at all is
+// refused before the insert starts (D030, TestViCountOverflow).
 func TestHugeInsertCount(t *testing.T) {
 	for _, keys := range []string{
 		"9223372036854775807ix\x1b",
-		"99999999999999999999ix\x1b",
-		"99999999999999999999ax\x1b",
+		"9223372036854775807ax\x1b",
 		"9223372036854775807oab\x1b",
 	} {
 		e, _, _ := newTestEngine(t, "abc")

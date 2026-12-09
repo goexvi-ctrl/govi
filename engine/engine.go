@@ -303,6 +303,11 @@ type Engine struct {
 	// motionBerrSet means a vi motion already put its M_BERR text up
 	// (verbose). The caller then must not also ring (common/msg.c msgq).
 	motionBerrSet bool
+	// logCorrectAt, when logCorrectSet, is where nvi's LOG_CORRECT put
+	// the undo cursor of the typed command now running: its change set
+	// begins there (beginChange), not where the command was typed (D292).
+	logCorrectAt  Pos
+	logCorrectSet bool
 	colonLine     string // the vi colon line being run, for the ex input screen
 	sourcing      int    // nesting depth of running :source commands
 	launchCtx     LaunchContext

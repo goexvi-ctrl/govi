@@ -22,6 +22,9 @@ type vimode struct {
 	// command-building state
 	count     int
 	haveCount bool
+	// countOver is set when the count being typed no longer fits: the
+	// digits are read to the end and the command is then refused (D030).
+	countOver bool
 	reg       rune // selected register (0 = none)
 	awaitReg  bool // saw '"', next key is the register name
 	regQuote  bool // a ^V after the '"': the next key is the name, quoted
@@ -42,9 +45,10 @@ type vimode struct {
 	searchStart   Pos
 
 	// z command: [line]z[window][type] (nvi v_z.c).
-	zLine      int64 // count1 line (0 = current line)
-	zCount2    int   // digits after z
-	zCount2Set bool  // saw at least one digit after z
+	zLine       int64 // count1 line (0 = current line)
+	zCount2     int   // digits after z
+	zCount2Set  bool  // saw at least one digit after z
+	zCount2Over bool  // the digits after z do not fit (D030)
 
 	// f/t repeat state for ; and ,
 	findCmd  rune
@@ -223,6 +227,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 			m.cmdBells = e.bells
 			m.cmdErr = false
 			m.atErr = false
+			e.logCorrectSet = false
 		}
 		m.rec = append(m.rec, ev)
 		// Keys read by text input do not count (nvi's v_txt does not set
@@ -388,6 +393,8 @@ func (m *vimode) finishCommand(e *Engine) {
 	m.yanked = false
 	m.count = 0
 	m.haveCount = false
+	m.countOver = false
+	e.logCorrectSet = false
 	m.reg = 0
 	m.op = 0
 	m.opCount = 0
@@ -399,6 +406,13 @@ func (m *vimode) finishCommand(e *Engine) {
 func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	s := e.scr
 	s.msg, s.msgKind = "", MsgNone
+	// A count that does not fit: nvi reads the rest of its digits, then
+	// reports "Number larger than ..." (vi/vi.c v_count). The key that ends
+	// the digits goes with the refused command (D030).
+	if m.countOver && !(ev.Mods&ModCtrl == 0 && ev.Rune >= '0' && ev.Rune <= '9') {
+		m.countOverflow(e)
+		return
+	}
 	// A motion's M_BERR flag belongs to the command that failed. The next
 	// key starts clean, so a stale flag cannot swallow its bell.
 	e.motionBerrSet = false
@@ -475,7 +489,11 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 
 	// Count digits. A leading '0' is the column-0 motion, not a count.
 	if r >= '1' && r <= '9' || (r == '0' && m.haveCount && !late) {
-		m.count = m.count*10 + int(r-'0')
+		if n, ok := appendCountDigit(m.count, int(r-'0')); ok && !m.countOver {
+			m.count = n
+		} else {
+			m.countOver = true
+		}
 		m.haveCount = true
 		return
 	}
@@ -523,7 +541,11 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	// must be checked before the operator-start case so the second key doesn't
 	// just restart the operator.
 	if m.op != 0 && r == m.op {
-		total := effCount(m.opCount) * effCount(m.count)
+		total, ok := mulCount(effCount(m.opCount), effCount(m.count))
+		if !ok {
+			m.countOverflow(e)
+			return
+		}
 		op, reg := m.op, m.opReg
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		m.count, m.haveCount = 0, false
@@ -611,7 +633,7 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			m.zLine = 0
 		}
 		m.count, m.haveCount = 0, false
-		m.zCount2, m.zCount2Set = 0, false
+		m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 		m.pending = 'z'
 		return
 	case 'r':
@@ -694,7 +716,18 @@ func (m *vimode) rejectMotion(e *Engine, name string, isCmd bool) {
 	m.reg = 0
 	m.count, m.haveCount = 0, false
 	m.zLine = 0
-	m.zCount2, m.zCount2Set = 0, false
+	m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
+}
+
+// countOverflow refuses the command whose count does not fit, with nvi's
+// message (vi/vi.c v_count); the whole partial command is discarded (D030).
+func (m *vimode) countOverflow(e *Engine) {
+	e.scr.msg, e.scr.msgKind = viCountOverflowMsg, MsgError
+	m.op, m.opCount, m.opReg = 0, 0, 0
+	m.reg = 0
+	m.count, m.haveCount, m.countOver = 0, false, false
+	m.zLine = 0
+	m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 }
 
 // noCountUsage and noCountCtrlUsage list the vi commands that take no count:
@@ -1033,7 +1066,11 @@ func (m *vimode) doMotion(e *Engine, key rune, charArg rune) {
 	explicit := m.haveCount
 	total := effCount(m.count)
 	if m.op != 0 {
-		total = effCount(m.opCount) * effCount(m.count)
+		var ok bool
+		if total, ok = mulCount(effCount(m.opCount), effCount(m.count)); !ok {
+			m.countOverflow(e)
+			return
+		}
 		if m.haveCount || m.opCount > 0 {
 			explicit = true
 		}
@@ -1133,7 +1170,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		// Interrupted").
 		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
 		m.zLine = 0
-		m.zCount2, m.zCount2Set = 0, false
+		m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 		m.count, m.haveCount = 0, false
 		m.reg = 0
 		m.op, m.opCount, m.opReg = 0, 0, 0
@@ -1149,7 +1186,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		// vi/v_replace.c, where r<escape> just returns), so the count does
 		// not carry over to the next command.
 		m.zLine = 0
-		m.zCount2, m.zCount2Set = 0, false
+		m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 		m.count, m.haveCount = 0, false
 		m.reg = 0
 		m.op, m.opCount, m.opReg = 0, 0, 0
@@ -1204,9 +1241,18 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		}
 	case 'z':
 		if c >= '0' && c <= '9' {
-			m.zCount2 = m.zCount2*10 + int(c-'0')
+			if n, ok := appendCountDigit(m.zCount2, int(c-'0')); ok && !m.zCount2Over {
+				m.zCount2 = n
+			} else {
+				m.zCount2Over = true
+			}
 			m.zCount2Set = true
 			m.pending = 'z'
+			return
+		}
+		if m.zCount2Over {
+			// nvi reads z's second count with v_count too (vi/vi.c).
+			m.countOverflow(e)
 			return
 		}
 		if m.op != 0 {
@@ -1226,7 +1272,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		// z is V_ABS_L: set the previous context if the line changed.
 		e.setPrevContext(prev, e.scr.cursor, absLine)
 		m.zLine = 0
-		m.zCount2, m.zCount2Set = 0, false
+		m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 	case '#':
 		count := effCount(m.count)
 		m.count, m.haveCount = 0, false
@@ -1508,7 +1554,9 @@ func (m *vimode) editKey(e *Engine, r rune) {
 	case 'i':
 		e.enterInsert(m, s.cursor, false, 'i')
 	case 'I':
-		s.cursor.Col = s.firstNonBlank(s.cursor.Line)
+		// nvi v_iI: nonblank(), which on an all-blank line is its last
+		// blank, so I inserts before that blank.
+		s.cursor.Col = s.nviNonblank(s.cursor.Line)
 		e.logCorrect(s.cursor)
 		e.enterInsert(m, s.cursor, false, 'I')
 	case 'a':
@@ -1809,6 +1857,10 @@ func itoaRunes(n int) []rune {
 // vi command run from a map joins the map's undo event (undo.Log.BeginJoin).
 func (e *Engine) beginChange() {
 	pos := undo.Pos{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col}
+	if e.logCorrectSet {
+		e.logCorrectSet = false
+		pos = undo.Pos{Line: e.logCorrectAt.Line, Col: e.logCorrectAt.Col}
+	}
 	if e.vi != nil && e.vi.cmdMapped {
 		e.scr.log.BeginJoin(pos)
 		return
@@ -1826,12 +1878,18 @@ func (e *Engine) settleUndo() {
 // more keys of a map are waiting, they log the cursor again at pos before
 // changing anything. For a command run from a map (beginChange) that
 // log_cursor ends the map's undo event, and the change starts a new one at
-// pos (D283); a typed command's change set already begins where it put the
-// cursor.
+// pos (D283). A typed command's change set begins at pos, so u puts the
+// cursor there: column 0 of the line o or O was typed on, the start of a c
+// range, I's first nonblank (D292).
 func (e *Engine) logCorrect(pos Pos) {
-	if e.vi != nil && e.vi.cmdMapped && !e.mappedKeysWaiting() {
-		e.scr.log.Settle(undo.Pos{Line: pos.Line, Col: pos.Col})
+	if e.mappedKeysWaiting() {
+		return
 	}
+	if e.vi != nil && e.vi.cmdMapped {
+		e.scr.log.Settle(undo.Pos{Line: pos.Line, Col: pos.Col})
+		return
+	}
+	e.logCorrectAt, e.logCorrectSet = pos, true
 }
 
 func (e *Engine) endChange() {

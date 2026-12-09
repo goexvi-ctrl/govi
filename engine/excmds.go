@@ -34,12 +34,16 @@ func (e *Engine) rangeOf(c *exCmd) (int64, int64, error) {
 		l1 = e.scr.cursor.Line
 		l2 = l1
 	}
-	if cnt, rest, ok := leadingCount(c.arg); ok {
+	cnt, rest, ok, err := leadingCount(c.arg)
+	if err != nil {
+		return 0, 0, err
+	}
+	if ok {
 		if cnt == 0 {
 			return 0, 0, fmt.Errorf("Count may not be zero")
 		}
 		l1 = l2
-		l2 = min(l1+cnt-1, max(l1, e.scr.store.Lines()))
+		l2 = countEnd(l1, cnt, max(l1, e.scr.store.Lines()))
 		c.arg = trimExBlanks(rest)
 	}
 	if l1 < 1 || l2 > e.scr.lineCount() || l1 > l2 {
@@ -71,17 +75,35 @@ func (e *Engine) rangeNoCount(c *exCmd) (int64, int64, error) {
 	return l1, l2, nil
 }
 
-func leadingCount(s string) (int64, string, bool) {
+// leadingCount takes a count off the front of s. A count too large for an
+// int64 is nvi's "Address value overflow" (ex/ex.c, the "c" syntax:
+// nget_slong, ex_badaddr; D030).
+func leadingCount(s string) (int64, string, bool, error) {
 	s = trimExBlanks(s)
 	i := 0
+	var n int64
+	over := false
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		v, ok := appendDigit(n, int64(s[i]-'0'))
+		n, over = v, over || !ok
 		i++
 	}
 	if i == 0 {
-		return 0, s, false
+		return 0, s, false, nil
 	}
-	n, _ := strconv.ParseInt(s[:i], 10, 64)
-	return n, s[i:], true
+	if over {
+		return 0, s, false, errAddrOverflow
+	}
+	return n, s[i:], true, nil
+}
+
+// countEnd is the last line of cnt lines from l1, at most limit. The count
+// fits, but l1+cnt-1 may not: then too it is past limit.
+func countEnd(l1, cnt, limit int64) int64 {
+	if cnt-1 > limit-l1 {
+		return limit
+	}
+	return l1 + cnt - 1
 }
 
 // takeExBuffer takes an optional buffer name off the front of c.arg into
@@ -104,7 +126,10 @@ func takeExBuffer(c *exCmd, withFlags bool) {
 // is nvi's usage error. The count is left in c.arg for rangeOf.
 func exBufferArg(c *exCmd, withFlags bool, usage string) error {
 	takeExBuffer(c, withFlags)
-	n, rest, ok := leadingCount(c.arg)
+	n, rest, ok, err := leadingCount(c.arg)
+	if err != nil {
+		return err
+	}
 	if ok && n == 0 {
 		return fmt.Errorf("Count may not be zero")
 	}
@@ -304,12 +329,15 @@ func (e *Engine) joinRangeOf(c *exCmd) (int64, int64, error) {
 	if c.addrCount == 0 {
 		l1, l2 = s.cursor.Line, s.cursor.Line
 	}
-	cnt, rest, hasCount := leadingCount(c.arg)
+	cnt, rest, hasCount, err := leadingCount(c.arg)
+	if err != nil {
+		return 0, 0, err
+	}
 	if hasCount {
 		if cnt == 0 {
 			return 0, 0, fmt.Errorf("Count may not be zero")
 		}
-		l1, l2 = l2, l2+cnt-1
+		l1, l2 = l2, countEnd(l2, cnt, s.store.Lines())
 	}
 	if !c.takeFlags(rest) {
 		return 0, 0, fmt.Errorf("Usage: [line [,line]] j[oin][!] [count] [flags]")

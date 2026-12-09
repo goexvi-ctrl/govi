@@ -332,7 +332,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	// H, M, and L target SCREEN rows (nvi vs_sm_position): a wrapped line
 	// counts one row per sub-row, so they can land on a continuation row of a
 	// long line, at the next nonblank from that row's first character. They
-	// never scroll; counts are clamped to the screen (nvi errors instead).
+	// never scroll; a count past the screen fails, as in nvi (D065).
 	case 'H':
 		// "Historically, an invalid count to the H command failed": a
 		// count past the screen, or past the end of the file on it (nvi

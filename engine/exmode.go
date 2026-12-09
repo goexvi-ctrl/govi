@@ -1061,7 +1061,10 @@ func (e *Engine) exInputFinish() {
 	if last < 1 {
 		last = 1
 	}
-	s.cursor = Pos{Line: clampLine(s, last), Col: 0}
+	// Only the line moves: ex_aci sets sp->lno and leaves the column, which
+	// vi then pulls back onto the line (nvi ex/ex_append.c, vi/v_ex.c
+	// v_ex_done; D289).
+	s.cursor = Pos{Line: clampLine(s, last), Col: s.cursor.Col}
 	s.clampCursor()
 	if st.screen != nil {
 		// Back to vi through nvi's "Press any key to continue" prompt,

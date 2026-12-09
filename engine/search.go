@@ -505,13 +505,16 @@ func (e *Engine) searchLine(line string, dir searchDir) (pos Pos, delta bool, re
 func (e *Engine) searchLineAddr(rs []rune, i int, cur Pos) (pos Pos, delta bool, next int, isAddr bool, err error) {
 	s := e.scr
 	isDigit := func(j int) bool { return j < len(rs) && rs[j] >= '0' && rs[j] <= '9' }
+	// A number, an offset sum or an address too large for an int64 is
+	// "Address value overflow" (nvi ex_line: nget_slong, NADD_SLONG,
+	// NPFITS; D030).
 	number := func() (int64, error) {
 		var n int64
 		for isDigit(i) {
-			if n > (1<<62)/10 {
-				return 0, fmt.Errorf("Address value overflow")
+			var ok bool
+			if n, ok = appendDigit(n, int64(rs[i]-'0')); !ok {
+				return 0, errAddrOverflow
 			}
-			n = n*10 + int64(rs[i]-'0')
 			i++
 		}
 		return n, nil
@@ -604,10 +607,16 @@ func (e *Engine) searchLineAddr(rs []rune, i int, cur Pos) (pos Pos, delta bool,
 			if neg {
 				n = -n
 			}
-			total += n
+			var ok bool
+			if total, ok = addInt64(total, n); !ok {
+				return Pos{}, false, 0, false, errAddrOverflow
+			}
 		}
 		if total < 0 && -total > pos.Line {
 			return Pos{}, false, 0, false, fmt.Errorf("Reference to a line number less than 0")
+		}
+		if _, ok := addInt64(pos.Line, total); !ok {
+			return Pos{}, false, 0, false, errAddrOverflow
 		}
 		pos.Line += total
 	}

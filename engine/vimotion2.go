@@ -679,17 +679,30 @@ func (e *Engine) sectionFwd(count int) (motion, bool) {
 		e.motionBerr("Already at end-of-file")
 		return motion{}, false
 	}
-	for n := 0; n < count; n++ {
+	// As an operator target a line starting with } also ends a section,
+	// and the range runs through that line's first character (nvi
+	// v_sectionf: ISMOTION && p[0] == '}', adjust2).
+	isOp := e.vi.op != 0
+	found, brace := false, false
+	for cnt := count; !found && lno < s.lineCount(); {
 		lno++
-		for lno < s.lineCount() && !s.isSectionStart(lno) {
-			lno++
-		}
-		if lno >= s.lineCount() {
-			lno = s.lineCount()
-			break
+		ln := s.lineView(lno)
+		if s.isSectionStart(lno) || isOp && len(ln) > 0 && ln[0] == '}' {
+			if cnt--; cnt == 0 {
+				found, brace = true, ln[0] == '}'
+			}
 		}
 	}
-	if lno >= s.lineCount() {
+	if brace {
+		// From at or before the first nonblank the } line and the lines
+		// before it are cut whole (VM_LMODE).
+		cur := s.cursor
+		if cur.Col == 0 || cur.Col <= s.nviNonblank(cur.Line) {
+			return motion{to: Pos{Line: lno}, linewise: true}, true
+		}
+		return motion{to: Pos{Line: lno}, inclusive: true}, true
+	}
+	if !found {
 		last := s.lineCount()
 		// No section after the cursor: nvi's range ends on the last
 		// character of the last line (v_sectionf ret1), and an operator

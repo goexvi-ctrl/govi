@@ -94,10 +94,10 @@ func (e *Engine) exArgErr(c *exCmd) error {
 			}
 			var n int64
 			for ; j < len(a) && isDigit(a[j]); j++ {
-				if n > (1<<63-1-9)/10 {
-					return fmt.Errorf("Address value overflow")
+				var ok bool
+				if n, ok = appendDigit(n, int64(a[j]-'0')); !ok {
+					return errAddrOverflow
 				}
-				n = n*10 + int64(a[j]-'0')
 			}
 			if n == 0 && np[i] != '0' {
 				return fmt.Errorf("Count may not be zero")
