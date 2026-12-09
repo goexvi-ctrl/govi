@@ -126,3 +126,129 @@ func TestGuiSessionFileIsPrivate(t *testing.T) {
 		t.Errorf("session file mode = %o, want 600", mode)
 	}
 }
+
+func advisoryLocksWork(t *testing.T) bool {
+	t.Helper()
+	f, err := os.CreateTemp(t.TempDir(), "lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	defer os.Remove(f.Name())
+	return tryFileLock(f) == lockSuccess
+}
+
+func openGuiPeer(t *testing.T, path string) *Engine {
+	t.Helper()
+	e := New(&captureFrontend{}, Options{})
+	cleanupEngine(t, e)
+	e.Resize(10, 40)
+	e.exExecute("set recdir=" + t.TempDir())
+	if err := e.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func TestGuiReleasesLockBeforeHandoff(t *testing.T) {
+	if !advisoryLocksWork(t) {
+		t.Skip("advisory locks are not available")
+	}
+	e, path := newSessionEngine(t, "alpha\n")
+	drive(e, "x") // "lpha", unwritten
+	e.SyncRecovery()
+	recPath := e.scr.recoverPath
+	if recPath == "" || !e.scr.modified {
+		t.Fatal("expected a modified buffer with a recovery file")
+	}
+	if e.scr.lockF == nil {
+		t.Fatal("expected the session to hold the advisory lock")
+	}
+
+	var sessionPath string
+	e.SetGUIHandoff(func(p string) error {
+		sessionPath = p
+		if _, err := os.Stat(recPath); err != nil {
+			t.Errorf("recovery file gone during the handoff: %v", err)
+		}
+		peer := openGuiPeer(t, path)
+		if peer.scr.opts.Bool("readonly") {
+			t.Fatalf("file opened read-only during :gui: %s", peer.scr.msg)
+		}
+		peer.Close()
+		return nil
+	})
+	if err := e.exExecute("gui"); err != nil {
+		t.Fatal(err)
+	}
+	if !e.quit {
+		t.Error(":gui did not end the session")
+	}
+	if e.scr.lockF != nil {
+		t.Error("successful :gui kept the advisory lock")
+	}
+	if !e.scr.modified {
+		t.Error(":gui cleared the modified flag")
+	}
+	if _, err := os.Stat(recPath); !os.IsNotExist(err) {
+		t.Errorf("recovery file %s survived the handoff (err %v)", recPath, err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "alpha\n" {
+		t.Errorf("file on disk = %q (err %v), want it untouched", data, err)
+	}
+	s, err := ReadSession(sessionPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Buffers) != 1 || !s.Buffers[0].Modified || s.Buffers[0].Lines[0] != "lpha" {
+		t.Errorf("session buffers = %+v", s.Buffers)
+	}
+	os.Remove(sessionPath)
+}
+
+func TestGuiHandoffFailureRestoresLock(t *testing.T) {
+	if !advisoryLocksWork(t) {
+		t.Skip("advisory locks are not available")
+	}
+	e, path := newSessionEngine(t, "alpha\n")
+	drive(e, "x")
+	e.SyncRecovery()
+	recPath := e.scr.recoverPath
+
+	e.SetGUIHandoff(func(string) error {
+		peer := openGuiPeer(t, path)
+		if peer.scr.opts.Bool("readonly") {
+			t.Fatalf("file opened read-only during :gui: %s", peer.scr.msg)
+		}
+		// Drop the peer's lock before the handoff returns, so the session
+		// that stays can take its own lock back.
+		peer.Close()
+		return fmt.Errorf("open failed")
+	})
+	err := e.exExecute("gui")
+	if err == nil || !strings.Contains(err.Error(), "open failed") {
+		t.Fatalf("err = %v, want the handoff failure", err)
+	}
+	if e.quit {
+		t.Error("a failed handoff quit the session")
+	}
+	if !e.scr.modified {
+		t.Error("a failed handoff cleared the modified flag")
+	}
+	if e.scr.lockF == nil {
+		t.Fatal("a failed handoff did not take the advisory lock back")
+	}
+	if got := recText(t, recPath); got != "lpha" {
+		t.Fatalf("recovery text = %q, want %q", got, "lpha")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "alpha\n" {
+		t.Errorf("file on disk = %q (err %v), want it untouched", data, err)
+	}
+	again := openGuiPeer(t, path)
+	if !again.scr.opts.Bool("readonly") {
+		t.Fatal("the lock was not taken back: a second editor opened the file writable")
+	}
+	if want := path + ": already locked, session is read-only"; again.scr.msg != want {
+		t.Fatalf("message = %q, want %q", again.scr.msg, want)
+	}
+}

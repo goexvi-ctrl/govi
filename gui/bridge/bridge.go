@@ -299,9 +299,13 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	// silent (-s) skips startup files / EXINIT, matching the terminal frontend.
 	if silent == 0 {
 		if err := in.eng.LoadStartup(); err != nil {
+			abandonStart(in)
 			return 0
 		}
 		if in.eng.ShouldQuit() {
+			// A startup file that quits (":e" then ":q") has already created
+			// the vi.XXXXXX temp an unnamed edit uses. Close drops it (D444).
+			abandonStart(in)
 			return 0
 		}
 	}
@@ -320,6 +324,7 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 		err := in.eng.Open(p)
 		in.eng.SetRecoveryCheck(true)
 		if err != nil {
+			abandonStart(in)
 			return 0
 		}
 	}
@@ -329,6 +334,29 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	insts[h] = in
 	instMu.Unlock()
 	return C.longlong(h)
+}
+
+// abandonStart closes an engine GoviStart will not hand back. Every failure
+// path has to, or the temporary file a startup :edit created is left in
+// $TMPDIR (D444). The instance was never registered, so this is not GoviClose.
+func abandonStart(in *instance) {
+	if in != nil {
+		in.close()
+	}
+}
+
+// startForTest calls GoviStart with Go strings. A _test.go file cannot import
+// "C" in this package: it uses //export.
+func startForTest(path, foreground, background, cwd string, silent int) int64 {
+	cpath := C.CString(path)
+	cfore := C.CString(foreground)
+	cback := C.CString(background)
+	ccwd := C.CString(cwd)
+	defer C.free(unsafe.Pointer(cpath))
+	defer C.free(unsafe.Pointer(cfore))
+	defer C.free(unsafe.Pointer(cback))
+	defer C.free(unsafe.Pointer(ccwd))
+	return int64(GoviStart(cpath, cfore, cback, ccwd, C.int(silent)))
 }
 
 // GoviSetCwd sets the editor's working directory (per tab), used for relative

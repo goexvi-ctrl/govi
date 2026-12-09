@@ -31,11 +31,13 @@ func saveGUIHooks(t *testing.T) {
 	oldRun := runCommand
 	oldFifo := makeWaitFifoFn
 	oldWait := waitOnFifo
+	oldCreate := osCreateTemp
 	t.Cleanup(func() {
 		osStat = oldStat
 		runCommand = oldRun
 		makeWaitFifoFn = oldFifo
 		waitOnFifo = oldWait
+		osCreateTemp = oldCreate
 	})
 }
 
@@ -366,7 +368,20 @@ func TestHandoffToGUI_openFailureReportsAndCleansUp(t *testing.T) {
 	saveGUIHooks(t)
 	home := guiHome(t)
 	stubConsoleOwner(t, uint32(os.Getuid()))
-	runCommand = func(string, ...string) error { return errors.New("boom") }
+	var temps []string
+	runCommand = func(_ string, args ...string) error {
+		if len(args) == 1 {
+			token := strings.TrimPrefix(args[0], "govi://open?ctx=")
+			if body, err := os.ReadFile(filepath.Join(launchDir(home), token)); err == nil {
+				for _, line := range strings.Split(string(body), "\n") {
+					if rest, ok := strings.CutPrefix(line, "file="); ok && rest != "" {
+						temps = append(temps, rest)
+					}
+				}
+			}
+		}
+		return errors.New("boom")
+	}
 
 	session, _ := writeTestSession(t)
 	if err := handoffToGUI(session); err == nil {
@@ -375,6 +390,14 @@ func TestHandoffToGUI_openFailureReportsAndCleansUp(t *testing.T) {
 	left, _ := filepath.Glob(filepath.Join(launchDir(home), "*"))
 	if len(left) != 0 {
 		t.Errorf("launch dir left holding %v after a failed handoff", left)
+	}
+	if len(temps) == 0 {
+		t.Error("handoff wrote no file= line to clean up")
+	}
+	for _, p := range temps {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("temp %s left behind after a failed handoff (%v)", p, err)
+		}
 	}
 }
 
@@ -392,5 +415,317 @@ func TestHandoffToGUI_rejectsJunkSessionFile(t *testing.T) {
 	}
 	if err := handoffToGUI(junk); err == nil {
 		t.Error("handoffToGUI accepted a file that is not a session")
+	}
+}
+
+func launchLeftovers(t *testing.T, home string) []string {
+	t.Helper()
+	matches, err := filepath.Glob(filepath.Join(launchDir(home), "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return matches
+}
+
+// payloadFromOpen reads the ctx- file named by an open URL, while it still
+// exists (the failure path deletes it as soon as open returns).
+func payloadFromOpen(t *testing.T, home, url string) string {
+	t.Helper()
+	token, ok := strings.CutPrefix(url, "govi://open?ctx=")
+	if !ok || token == "" || strings.Contains(token, "/") {
+		t.Fatalf("open url %q", url)
+	}
+	body, err := os.ReadFile(filepath.Join(launchDir(home), token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
+func TestWritePayload_rejectsLineBreaks(t *testing.T) {
+	saveGUIHooks(t)
+	dir := t.TempDir()
+	osCreateTemp = func(dir, pattern string) (*os.File, error) {
+		t.Errorf("CreateTemp(%q, %q) called for a rejected payload", dir, pattern)
+		return nil, errors.New("should not be called")
+	}
+	breaks := []rune{'\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029'}
+	for _, r := range breaks {
+		name := "a" + string(r) + "b"
+		if _, err := writePayload(dir, false, []string{name}, "", "", -1); err == nil {
+			t.Errorf("file name %q accepted", name)
+		}
+	}
+	if _, err := writePayload(dir, false, []string{"ok"}, "x\ny", "", -1); err == nil {
+		t.Error("fifo line break accepted")
+	}
+	if _, err := writePayload(dir, false, []string{"ok"}, "", "st\nate", -1); err == nil {
+		t.Error("session name line break accepted")
+	}
+	left, err := filepath.Glob(filepath.Join(dir, "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 0 {
+		t.Errorf("payload files left: %v", left)
+	}
+}
+
+func TestWritePayload_keepsOrdinaryNames(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, "a=b")
+	token, err := writePayload(dir, true, []string{name}, "", "", -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "file="+name+"\n") {
+		t.Fatalf("payload = %q, want file=%s", body, name)
+	}
+	if strings.Contains(string(body), "enc=") {
+		t.Fatalf("payload = %q, ordinary names must stay unencoded", body)
+	}
+}
+
+func TestRunGUI_rejectsLineBreakInName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		r    rune
+	}{
+		{"LF", '\n'},
+		{"LS", '\u2028'},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saveGUIHooks(t)
+			home := guiHome(t)
+			stubConsoleOwner(t, uint32(os.Getuid()))
+			osCreateTemp = func(dir, pattern string) (*os.File, error) {
+				t.Errorf("CreateTemp(%q, %q) while rejecting a line break", dir, pattern)
+				return nil, errors.New("should not be called")
+			}
+			runCommand = func(string, ...string) error {
+				t.Fatal("launched the GUI for a name with a line break")
+				return nil
+			}
+			name := filepath.Join(t.TempDir(), "a"+string(tc.r)+"silent=1")
+			code := runGUI(false, false, []string{name})
+			if code != 1 {
+				t.Fatalf("runGUI() = %d, want 1", code)
+			}
+			if _, err := os.Stat(name); !os.IsNotExist(err) {
+				t.Errorf("created %q (err %v)", name, err)
+			}
+			if left := launchLeftovers(t, home); len(left) != 0 {
+				t.Errorf("launch dir left holding %v", left)
+			}
+		})
+	}
+}
+
+func TestRunGUI_newlineCwdCreatesNothing(t *testing.T) {
+	saveGUIHooks(t)
+	home := guiHome(t)
+	stubConsoleOwner(t, uint32(os.Getuid()))
+	dir := filepath.Join(t.TempDir(), "dir\nname")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	osCreateTemp = func(d, pattern string) (*os.File, error) {
+		t.Errorf("CreateTemp(%q, %q) while the working directory has a line break", d, pattern)
+		return nil, errors.New("should not be called")
+	}
+	runCommand = func(string, ...string) error {
+		t.Fatal("launched the GUI")
+		return nil
+	}
+	code := runGUI(false, false, nil)
+	if code != 1 {
+		t.Fatalf("runGUI() = %d, want 1", code)
+	}
+	if left := launchLeftovers(t, home); len(left) != 0 {
+		t.Errorf("launch dir left holding %v", left)
+	}
+}
+
+func TestRunGUI_openFailureCleansUp(t *testing.T) {
+	t.Run("file", func(t *testing.T) {
+		saveGUIHooks(t)
+		home := guiHome(t)
+		stubConsoleOwner(t, uint32(os.Getuid()))
+		runCommand = func(string, ...string) error { return errors.New("open failed") }
+		file := filepath.Join(t.TempDir(), "file.txt")
+		if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if code := runGUI(false, false, []string{file}); code != 1 {
+			t.Fatalf("runGUI() = %d, want 1", code)
+		}
+		if left := launchLeftovers(t, home); len(left) != 0 {
+			t.Errorf("payload left behind: %v", left)
+		}
+		if _, err := os.Stat(file); err != nil {
+			t.Errorf("user file removed: %v", err)
+		}
+	})
+	t.Run("wait", func(t *testing.T) {
+		saveGUIHooks(t)
+		home := guiHome(t)
+		stubConsoleOwner(t, uint32(os.Getuid()))
+		var fifo string
+		runCommand = func(_ string, args ...string) error {
+			body := payloadFromOpen(t, home, args[0])
+			for _, line := range strings.Split(body, "\n") {
+				if rest, ok := strings.CutPrefix(line, "fifo="); ok {
+					fifo = rest
+				}
+			}
+			return errors.New("open failed")
+		}
+		file := filepath.Join(t.TempDir(), "file.txt")
+		if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if code := runGUI(false, true, []string{file}); code != 1 {
+			t.Fatalf("runGUI(-G) = %d, want 1", code)
+		}
+		if fifo == "" {
+			t.Fatal("payload had no fifo= line")
+		}
+		if _, err := os.Stat(fifo); !os.IsNotExist(err) {
+			t.Errorf("fifo %s left behind (%v)", fifo, err)
+		}
+		if left := launchLeftovers(t, home); len(left) != 0 {
+			t.Errorf("payload left behind: %v", left)
+		}
+	})
+	t.Run("nofile", func(t *testing.T) {
+		saveGUIHooks(t)
+		home := guiHome(t)
+		stubConsoleOwner(t, uint32(os.Getuid()))
+		var temp string
+		runCommand = func(_ string, args ...string) error {
+			body := payloadFromOpen(t, home, args[0])
+			for _, line := range strings.Split(body, "\n") {
+				if rest, ok := strings.CutPrefix(line, "file="); ok {
+					temp = rest
+				}
+			}
+			return errors.New("open failed")
+		}
+		if code := runGUI(false, false, nil); code != 1 {
+			t.Fatalf("runGUI() = %d, want 1", code)
+		}
+		if temp == "" {
+			t.Fatal("payload had no file= line for the temp buffer")
+		}
+		if _, err := os.Stat(temp); !os.IsNotExist(err) {
+			t.Errorf("temp %s left behind (%v)", temp, err)
+		}
+		if left := launchLeftovers(t, home); len(left) != 0 {
+			t.Errorf("payload left behind: %v", left)
+		}
+	})
+}
+
+func TestRunGUI_fifoFailureLeavesNoPayload(t *testing.T) {
+	saveGUIHooks(t)
+	home := guiHome(t)
+	stubConsoleOwner(t, uint32(os.Getuid()))
+	makeWaitFifoFn = func() (string, error) { return "", errors.New("mkfifo") }
+	runCommand = func(string, ...string) error {
+		t.Fatal("launched without a fifo")
+		return nil
+	}
+	file := filepath.Join(t.TempDir(), "file.txt")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := runGUI(false, true, []string{file}); code != 1 {
+		t.Fatalf("runGUI(-G) = %d, want 1", code)
+	}
+	if left := launchLeftovers(t, home); len(left) != 0 {
+		t.Errorf("payload left behind: %v", left)
+	}
+}
+
+func TestHandoffToGUI_openFailureKeepsUserFile(t *testing.T) {
+	saveGUIHooks(t)
+	home := guiHome(t)
+	stubConsoleOwner(t, uint32(os.Getuid()))
+	runCommand = func(string, ...string) error { return errors.New("boom") }
+	file := filepath.Join(t.TempDir(), "doc.txt")
+	if err := os.WriteFile(file, []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	session, _ := writeTestSession(t, file)
+	if err := handoffToGUI(session); err == nil {
+		t.Fatal("handoffToGUI ignored an open(1) failure")
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Errorf("user file removed: %v", err)
+	}
+	if left := launchLeftovers(t, home); len(left) != 0 {
+		t.Errorf("launch dir left holding %v", left)
+	}
+}
+
+func TestHandoffToGUI_rejectsNewlinePath(t *testing.T) {
+	saveGUIHooks(t)
+	home := guiHome(t)
+	stubConsoleOwner(t, uint32(os.Getuid()))
+	name := filepath.Join(t.TempDir(), "a\nsilent=1")
+	if err := os.WriteFile(name, []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	session, _ := writeTestSession(t, name)
+	osCreateTemp = func(dir, pattern string) (*os.File, error) {
+		t.Errorf("CreateTemp(%q, %q) for a rejected handoff", dir, pattern)
+		return nil, errors.New("should not be called")
+	}
+	runCommand = func(string, ...string) error {
+		t.Fatal("launched the GUI")
+		return nil
+	}
+	if err := handoffToGUI(session); err == nil {
+		t.Fatal("handoffToGUI accepted a file name with a line break")
+	}
+	if _, err := os.Stat(session); err != nil {
+		t.Errorf("session file removed before the handoff took it: %v", err)
+	}
+	if left := launchLeftovers(t, home); len(left) != 0 {
+		t.Errorf("launch dir left holding %v", left)
+	}
+}
+
+func TestHandoffToGUI_rejectsNewlineCwd(t *testing.T) {
+	saveGUIHooks(t)
+	home := guiHome(t)
+	stubConsoleOwner(t, uint32(os.Getuid()))
+	file := filepath.Join(t.TempDir(), "doc.txt")
+	if err := os.WriteFile(file, []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	session, _ := writeTestSession(t, file)
+	dir := filepath.Join(t.TempDir(), "cw\nd")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	osCreateTemp = func(d, pattern string) (*os.File, error) {
+		t.Errorf("CreateTemp(%q, %q) for a rejected handoff", d, pattern)
+		return nil, errors.New("should not be called")
+	}
+	if err := handoffToGUI(session); err == nil {
+		t.Fatal("handoffToGUI accepted a working directory with a line break")
+	}
+	if _, err := os.Stat(session); err != nil {
+		t.Errorf("session file removed: %v", err)
+	}
+	if left := launchLeftovers(t, home); len(left) != 0 {
+		t.Errorf("launch dir left holding %v", left)
 	}
 }

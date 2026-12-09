@@ -490,21 +490,82 @@ enum LaunchPath {
         var active: Int?
     }
 
+    // payloadMaxAge is how long a ctx- file still counts as a launch in
+    // progress. `govi -g` writes it and runs `open` immediately; a cold start
+    // finds it by scanning this directory because the open URL event is
+    // unreliable, and two minutes covers that start. Anything older was left
+    // by a launch that never finished (the launcher died, or an older govi
+    // failed `open` and did not clean up). Replaying it would open files the
+    // user is no longer asking for. A token delivered by URL is not aged:
+    // consumePayload still reads it.
+    private static let payloadMaxAge: TimeInterval = 120
+
+    // pendingPayloadTokens lists payloads the launcher left in the fixed dir.
+    // Used on cold launch, where the open/URL Apple Event is unreliable but the
+    // payload is already on disk (the launcher writes it before `open`).
+    // A payload older than payloadMaxAge is deleted, along with the session
+    // file and wait FIFO it names, and is not returned. The user's files are
+    // left alone.
+    static func pendingPayloadTokens() -> [String] {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: launchDirURL.path)
+        else { return [] }
+        var live: [String] = []
+        for name in names where name.hasPrefix("ctx-") {
+            if payloadIsStale(name) {
+                discardStalePayload(name)
+                continue
+            }
+            live.append(name)
+        }
+        return live
+    }
+
+    private static func payloadIsStale(_ name: String) -> Bool {
+        let path = launchDirURL.appendingPathComponent(name, isDirectory: false).path
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+              let modified = attrs[.modificationDate] as? Date else {
+            return false
+        }
+        return Date().timeIntervalSince(modified) > payloadMaxAge
+    }
+
+    // discardStalePayload removes a leftover payload. The session file it
+    // names is removed only when the name is a real state- file in the launch
+    // directory; a wait FIFO is unlinked only when it is actually a FIFO.
+    private static func discardStalePayload(_ name: String) {
+        let url = launchDirURL.appendingPathComponent(name, isDirectory: false)
+        if let text = try? String(contentsOf: url, encoding: .utf8) {
+            for line in text.split(whereSeparator: \.isNewline) {
+                guard let eq = line.firstIndex(of: "=") else { continue }
+                let key = String(line[..<eq])
+                let val = String(line[line.index(after: eq)...])
+                switch key {
+                case "state":
+                    if let path = sessionPath(val) {
+                        try? FileManager.default.removeItem(atPath: path)
+                    }
+                case "fifo":
+                    unlinkFifo(val)
+                default:
+                    break
+                }
+            }
+        }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private static func unlinkFifo(_ path: String) {
+        var st = stat()
+        guard stat(path, &st) == 0, (st.st_mode & S_IFMT) == S_IFIFO else { return }
+        _ = unlink(path)
+    }
+
     // consumePayload validates a govi:// token, reads the one-shot payload from
     // the fixed launch dir, deletes it, and returns its data. The token must be a
     // bare "ctx-..." name (no path separators) resolving to a regular file
     // directly inside launchDir; anything else is rejected. The payload is pure
     // data -- the app only opens the listed files and never writes or executes
     // anything from it.
-    // pendingPayloadTokens lists payloads the launcher left in the fixed dir.
-    // Used on cold launch, where the open/URL Apple Event is unreliable but the
-    // payload is already on disk (the launcher writes it before `open`).
-    static func pendingPayloadTokens() -> [String] {
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: launchDirURL.path)
-        else { return [] }
-        return names.filter { $0.hasPrefix("ctx-") }
-    }
-
     static func consumePayload(token: String) -> LaunchPayload? {
         guard token.range(of: "^ctx-[A-Za-z0-9]+$", options: .regularExpression) != nil else {
             return nil
@@ -727,12 +788,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func finishColdLaunch() {
         // Cold-launch open/URL Apple Events are unreliable, so besides any token
         // delivered via application(_:open:), pick up the payload the launcher
-        // already wrote to disk. consumePayload is one-shot, so a token seen both
-        // ways still opens exactly once.
-        var tokens = pendingLaunchTokens
+        // already wrote to disk. URL tokens go first: pendingPayloadTokens
+        // drops a payload older than payloadMaxAge, and a slow cold start must
+        // not discard a launch whose URL already arrived. consumePayload is
+        // one-shot, so a token seen both ways still opens exactly once.
+        let urlTokens = pendingLaunchTokens
         pendingLaunchTokens.removeAll()
-        tokens.append(contentsOf: LaunchPath.pendingPayloadTokens())
-        for token in tokens { handleLaunch(token) }
+        for token in urlTokens { handleLaunch(token) }
+        for token in LaunchPath.pendingPayloadTokens() { handleLaunch(token) }
         if !pendingOpenPaths.isEmpty {
             EditorWindow.openPaths(pendingOpenPaths)
         }

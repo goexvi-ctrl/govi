@@ -57,6 +57,7 @@ type exf struct {
 	recoverSync  time.Time // last time the recovery file was written
 	recoverDirty bool      // changes exist that the recovery file lacks
 	lockF        *os.File  // dedicated fd holding the advisory edit lock (nvi ep->fd)
+	lockPath     string    // path lockF was taken on, so a failed :gui can retake it
 
 	// recoverOff is set when a recovery file could not be written: recovery
 	// is turned off for this file for good, as nvi clears F_RCV_ON

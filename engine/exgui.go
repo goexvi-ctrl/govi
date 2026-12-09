@@ -45,15 +45,17 @@ func (e *Engine) exGui(c *exCmd) error {
 		os.Remove(path)
 		return fmt.Errorf("gui: %v", err)
 	}
+	// Release the advisory locks before the handoff, not after. GoVi.app opens
+	// the files as soon as it is asked, and a lock still held here makes it
+	// open them read-only ("already locked, session is read-only"). Take the
+	// locks back if the handoff fails: this session keeps editing, still
+	// modified, and its recovery file stays.
+	restoreLocks := e.releaseLocksForHandoff()
 	if err := e.guiHandoff(path); err != nil {
+		restoreLocks()
 		os.Remove(path)
 		return fmt.Errorf("gui: %v", err)
 	}
-	// Drop the advisory edit lock now rather than at process exit: the GUI is
-	// opening the same file, and a lock still held here would make it open the
-	// file read-only. A failed handoff above keeps the lock, because that
-	// session goes on editing.
-	e.releaseLocks()
 	// The session belongs to the GUI now. Exit without the "No write since last
 	// change" guard (the changes are not being discarded, they are moving) and
 	// without leaving a recovery file behind for changes another editor now
@@ -61,4 +63,41 @@ func (e *Engine) exGui(c *exCmd) error {
 	e.removeRecovery()
 	e.quit = true
 	return nil
+}
+
+// releaseLocksForHandoff drops every advisory edit lock and returns a function
+// that takes those same locks back. :gui calls it around the handoff.
+func (e *Engine) releaseLocksForHandoff() func() {
+	type held struct {
+		x    *exf
+		path string
+	}
+	var hs []held
+	e.eachExf(func(x *exf) {
+		if x.lockF == nil {
+			return
+		}
+		path := x.lockPath
+		if path == "" && x.name != "" {
+			path = e.canonicalPath(x.name)
+		}
+		if path != "" {
+			hs = append(hs, held{x, path})
+		}
+	})
+	e.releaseLocks()
+	return func() {
+		for _, h := range hs {
+			if h.x.acquireLock(h.path) != lockUnavail {
+				continue
+			}
+			// Someone else took the lock while it was released. This session
+			// is staying, so it must not write over the holder.
+			for _, s := range h.x.scrq {
+				s.opts.b["readonly"] = true
+				s.msg = fmt.Sprintf("%s: already locked, session is read-only", s.name)
+				s.msgKind = MsgInfo
+			}
+		}
+	}
 }

@@ -685,15 +685,18 @@ func (x *exf) acquireLock(resolved string) lockResult {
 	x.releaseLock()
 	f, err := os.Open(resolved)
 	if err != nil {
+		x.lockPath = ""
 		return lockFailed
 	}
-	if r := tryFileLock(f); r == lockSuccess {
+	r := tryFileLock(f)
+	if r == lockSuccess {
 		x.lockF = f
-		return r
-	} else {
-		f.Close()
+		x.lockPath = resolved
 		return r
 	}
+	f.Close()
+	x.lockPath = ""
+	return r
 }
 
 // releaseLock drops x's advisory edit lock (closing its fd releases the
