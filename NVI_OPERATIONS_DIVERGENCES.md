@@ -495,7 +495,7 @@ numbered list when the list is next renumbered.
 - level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
 - level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
 - level 5: [D351](#D351) -- `vi -r` success message differs; no "older versions" notice
-- level 5: [D352](#D352) -- govi-only "recovery file exists" warning when opening a file
+- level 5: [D352](#D352) -- govi-only "recovery file exists" warning when opening a file -- kept; now cheap, interruptible, and off with -N
 - level 5: [D353](#D353) -- `:recover` accepts a recovery file's path (govi extension)
 - level 5: [D354](#D354) -- `-r` listing order
 - level 5: [D355](#D355) -- Q after the startup prompt writes over the prompt row
@@ -5863,6 +5863,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "r.txt: recovery file exists; use :recover % to restore it".
 - Reproduced: D339 fix agent, 2026-12-08
 - Notes: a govi-only warning; decide whether to keep it.
+- Changed (2026-12-08, user: a flag to skip the look, tests use it and leave no files, a busy message with ^C to stop): the look reads only the headers of `recover.<name>.*` (a recovery file is renamed when its buffer is), says "Looking for recovery files; ^C to stop" after a second, and ^C stops it ("f.txt: search for recovery files interrupted") at terminal startup, in vi and ex mode, and in GoVi.app on macOS (not yet drawn on iPad). Batch mode does not look. `govi -N` turns the look off (govi-only flag; README.md, docs/parity.md). The warning itself is kept. Side effect: ^C now interrupts a long ex-mode command line, as in nvi. Tests: engine/recscan_test.go, frontend/tcell/busy_test.go, cmd/govi/recscan_test.go, gui/bridge/busy_test.go.
 - Found by: D339-D344 fix agent
 
 <a id="D353"></a>
