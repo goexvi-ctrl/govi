@@ -61,9 +61,7 @@ func (p *parser) consumeAlt() {
 // not appear in a compiled Regex.
 type omitNode struct{}
 
-func (omitNode) match(m *machine, pos int, k func(int) bool) bool {
-	panic("regex: omitNode reached the matcher")
-}
+func (omitNode) isNode() {}
 
 func (p *parser) parseAlternation(atStart bool) (node, error) {
 	first, err := p.parseConcat(atStart)
@@ -143,7 +141,7 @@ func (p *parser) parsePiece(first, anchorOK bool) (node, error) {
 		return &starNode{sub: atom}, nil
 	case p.extended && p.peek() == '+':
 		p.next()
-		// a+ == a\{1,\} 
+		// a+ == a\{1,\}
 		return &intervalNode{sub: atom, lo: 1, hi: -1}, nil
 	case p.extended && p.peek() == '?':
 		p.next()

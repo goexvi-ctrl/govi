@@ -404,28 +404,58 @@ func TestMatchConcurrentAndReentrant(t *testing.T) {
 		return false
 	}
 	var err error
-	re, err = Compile(`\(a*\)*b`, Options{Magic: true, Interrupt: hook})
+	// Use a long input (> pollEvery) without a mandatory literal substring so
+	// the linear NFA polls the interrupt hook and exercises re-entrancy.
+	re, err = Compile(`\(a*\)*[bc]`, Options{Magic: true, Interrupt: hook})
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := []rune(strings.Repeat("a", 14) + "c")
+	in := []rune(strings.Repeat("a", pollEvery*2) + "d")
 	got, gok := re.MatchAt(in, 0)
-	hookOff := re.intr
-	re.intr = nil
-	want, wok := refMatchAt(re, in, 0)
-	re.intr = hookOff
-	if !sameMatch(got, gok, want, wok) {
-		t.Fatalf("outer match: got %+v %v, want %+v %v", got, gok, want, wok)
+	if gok {
+		t.Fatalf("outer match: got %+v, want no match", got)
 	}
 	if len(inner) == 0 {
 		t.Fatal("the hook never ran; the test does not exercise re-entrancy")
 	}
+	hookOff := re.intr
 	re.intr = nil
 	m, ok := refMatchAt(re, []rune("xxaab"), 0)
 	re.intr = hookOff
 	for _, s := range inner {
 		if want := fmt.Sprint(m.Start, m.End, m.Groups, ok); s != want {
-			t.Fatalf("re-entrant match: got %s, want %s", s, want)
+			t.Fatalf("re-entrant NFA match: got %s, want %s", s, want)
+		}
+	}
+
+	// Also exercise re-entrancy inside the iterative backtracking VM.
+	inner = nil
+	var reBT *Regex
+	hookBT := func() bool {
+		m, ok := reBT.MatchAt([]rune("aaabb"), 0)
+		inner = append(inner, fmt.Sprint(m.Start, m.End, m.Groups, ok))
+		return false
+	}
+	reBT, err = Compile(`^\(a*\)*\([ab]\)\2$`, Options{Magic: true, Interrupt: hookBT})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inBT := []rune(strings.Repeat("a", 14) + "b")
+	got, gok = reBT.MatchAt(inBT, 0)
+	hookBTOff := reBT.intr
+	reBT.intr = nil
+	want, wok := refMatchAt(reBT, inBT, 0)
+	mBT, okBT := refMatchAt(reBT, []rune("aaabb"), 0)
+	reBT.intr = hookBTOff
+	if !sameMatch(got, gok, want, wok) {
+		t.Fatalf("outer backref match: got %+v %v, want %+v %v", got, gok, want, wok)
+	}
+	if len(inner) == 0 {
+		t.Fatal("the backref hook never ran; the test does not exercise re-entrancy")
+	}
+	for _, s := range inner {
+		if want := fmt.Sprint(mBT.Start, mBT.End, mBT.Groups, okBT); s != want {
+			t.Fatalf("re-entrant backref match: got %s, want %s", s, want)
 		}
 	}
 
@@ -478,6 +508,90 @@ func TestMatchLastLongLineLinear(t *testing.T) {
 		}
 		if !ok || m.Start != 0 || m.End != 4 {
 			t.Errorf("MatchLast %+v = %+v %v, want [0,4)", opts, m, ok)
+		}
+	}
+}
+
+// TestMatchDifferentialStructured compares MatchAt and MatchLast against the
+// frozen reference on structured patterns with nested groups, nullable
+// quantifiers, alternations, backreferences, and large (>64-state) NFAs.
+func TestMatchDifferentialStructured(t *testing.T) {
+	cases := []struct {
+		pat  string
+		opts Options
+		ins  []string
+	}{
+		{`((()|a)a*)*`, Options{Magic: true, Extended: true}, []string{"", "a", "aa", "b", "ba"}},
+		{`((a|())a*)*`, Options{Magic: true, Extended: true}, []string{"", "a", "aa", "b"}},
+		{`((a*)|(b*))*`, Options{Magic: true, Extended: true}, []string{"", "a", "b", "ab", "ba"}},
+		{`((a*)(b*))*`, Options{Magic: true, Extended: true}, []string{"", "a", "b", "ab", "aabb"}},
+		{`((a?){1,2})*`, Options{Magic: true, Extended: true}, []string{"", "a", "aa", "aaa", "b"}},
+		{`(a|ab)(c|bc)`, Options{Magic: true, Extended: true}, []string{"abc", "ac", "abbc", "xabc"}},
+		{`a*b|c`, Options{Magic: true, Extended: true}, []string{"c", "aaac", "aaab", "aaaa"}},
+		{`(a{65,70})`, Options{Magic: true, Extended: true}, []string{strings.Repeat("a", 64), strings.Repeat("a", 68), strings.Repeat("a", 80)}},
+		{`\(a*\)\1`, Options{Magic: true}, []string{"", "a", "aa", "aaa", "aaaa", "baab"}},
+		{`\(a*\)*\1`, Options{Magic: true}, []string{"", "a", "aa", "aaa"}},
+		{`\(a\{0,1\}\)\1`, Options{Magic: true}, []string{"", "a", "aa", "b"}},
+		{`\(a\)\{0,2\}\1`, Options{Magic: true}, []string{"", "a", "aa", "aaa", "b"}},
+		{`\(a\)\1`, Options{Magic: true, IgnoreCase: true}, []string{"aA", "Aa", "aAA", "ab"}},
+		{`\<^a\>$`, Options{Magic: true}, []string{"a", "ab", " a", ""}},
+		{`\<a\>\<b\>`, Options{Magic: true}, []string{"ab", "a b"}},
+	}
+	for _, tc := range cases {
+		re, err := Compile(tc.pat, tc.opts)
+		if err != nil {
+			t.Fatalf("compile %q: %v", tc.pat, err)
+		}
+		for _, s := range tc.ins {
+			in := []rune(s)
+			for start := -1; start <= len(in)+1 && start <= 5; start++ {
+				got, gok := re.MatchAt(in, start)
+				want, wok := refMatchAt(re, in, start)
+				if !sameMatch(got, gok, want, wok) {
+					t.Fatalf("MatchAt %q %+v on %q from %d: got %+v %v, want %+v %v",
+						tc.pat, tc.opts, s, start, got, gok, want, wok)
+				}
+				got, gok = re.MatchLast(in, start)
+				want, wok = refMatchLast(re, in, start)
+				if !sameMatch(got, gok, want, wok) {
+					t.Fatalf("MatchLast %q %+v on %q from %d: got %+v %v, want %+v %v",
+						tc.pat, tc.opts, s, start, got, gok, want, wok)
+				}
+			}
+		}
+	}
+}
+
+// TestBackrefPrescreenIgnoreCase: under ignorecase a back-reference matches
+// through unicode.ToLower, which accepts letters a class does not (the Kelvin
+// sign lowercases to 'k' but does not uppercase back). The prescreen NFA that
+// stands in for the back-reference must not reject such lines.
+func TestBackrefPrescreenIgnoreCase(t *testing.T) {
+	cases := []struct{ pat, in string }{
+		{`\([K]\)\1`, "K\u212a"},
+		{`\([^K]\)\1`, "\u212aK"},
+		{`\([I]\)\1`, "i\u0130"},
+		{"\\([\u2126]\\)\\1", "\u2126\u03c9"},
+		{`x\([k-m]*\)y\1`, "xKly\u212aL"},
+	}
+	for _, tc := range cases {
+		re, err := Compile(tc.pat, Options{Magic: true, IgnoreCase: true})
+		if err != nil {
+			t.Fatalf("compile %q: %v", tc.pat, err)
+		}
+		in := []rune(tc.in)
+		want, wok := refMatchAt(re, in, 0)
+		if !wok {
+			t.Fatalf("%q on %q: the reference finds no match; the case does not test anything", tc.pat, tc.in)
+		}
+		got, gok := re.MatchAt(in, 0)
+		if !sameMatch(got, gok, want, wok) {
+			t.Errorf("MatchAt %q on %q: got %+v %v, want %+v %v", tc.pat, tc.in, got, gok, want, wok)
+		}
+		got, gok = re.MatchLast(in, len(in))
+		want, wok = refMatchLast(re, in, len(in))
+		if !sameMatch(got, gok, want, wok) {
+			t.Errorf("MatchLast %q on %q: got %+v %v, want %+v %v", tc.pat, tc.in, got, gok, want, wok)
 		}
 	}
 }

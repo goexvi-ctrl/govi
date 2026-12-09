@@ -98,16 +98,16 @@ func TestSearchRegex(t *testing.T) {
 }
 
 // TestSearchInterruptibleInsideOneLine pins the ^C escape hatch for a match
-// that blows up exponentially within a single line (qa/CORNERS.md Part C
-// #12): the regex Interrupt hook (compilePattern passes e.Interrupted) must
-// break the match; the per-line poll in the search loop cannot see it. The
-// search would otherwise run for ~2^64 steps.
+// that blows up exponentially within a single line (a backreference with
+// nested quantifiers whose prescreen succeeds while the backreference fails):
+// the regex Interrupt hook (compilePattern passes e.Interrupted) must break
+// the match; the per-line poll in the search loop cannot see it.
 func TestSearchInterruptibleInsideOneLine(t *testing.T) {
-	e, _, _ := newTestEngine(t, strings.Repeat("a", 64)+"\n")
+	e, _, _ := newTestEngine(t, strings.Repeat("a", 64)+"b\n")
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		drive(e, "/\\(a*\\)*b\r")
+		drive(e, "/^\\(a*\\)*\\([ab]\\)\\2$\r")
 	}()
 	time.Sleep(100 * time.Millisecond) // let the match start blowing up
 	e.Interrupt()                      // the frontend-safe ^C entry point

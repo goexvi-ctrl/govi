@@ -1,22 +1,27 @@
 // Package regex implements a vi-compatible regular expression engine. vi uses
 // POSIX basic regular expressions (BRE) by default, with an optional extended
 // (ERE) mode gated on nvi's :set extended. Neither mode is Go's RE2-based
-// regexp package (RE2 forbids backreferences). This is a backtracking matcher
-// over runes, mirroring nvi's bundled Spencer regex (regex/) plus the vi
-// search layer (common/search.c, ex/ex_subst.c re_conv).
+// regexp package (RE2 forbids backreferences). This engine mirrors nvi's
+// bundled Spencer regex (regex/) plus the vi search layer (common/search.c,
+// ex/ex_subst.c re_conv).
 //
 // The engine works on a single line of runes at a time, matching vi's
 // line-oriented search and substitute semantics.
 //
 // Design notes:
 //
-//   - One matcher, two parse modes. Options.Extended selects ERE syntax
+//   - One engine, two parse modes. Options.Extended selects ERE syntax
 //     (( ) | + ? {m,n} unescaped) vs BRE (\( \) \{m,n\}, no alternation).
-//     Both share the same AST nodes and backtracker.
-//   - Backtracking, not RE2. Like Spencer it is a recursive continuation-
-//     passing matcher -- required for BRE backreferences, exponential on
-//     pathological nested quantifiers. The Interrupt hook lets ^C abort a
-//     blown-up match.
+//     Both share the same AST and compiled bytecode.
+//   - Linear-time NFA simulation for all patterns without backreferences:
+//     a fast state-set pass (uint64 bitset for <= 64 states, []uint64 for
+//     larger programs) finds match bounds in O(N * M) time with no recursion
+//     and no per-character heap allocations, followed by an iterative PikeVM
+//     pass on the matched span [Start, End] when capturing groups are present.
+//   - Backreferences (and oversized nested interval expansions) use an
+//     iterative explicit-stack backtracking VM, optionally prescreened by an
+//     over-approximating NFA, so Go stack depth is O(1) even on multi-megabyte
+//     lines. The Interrupt hook lets ^C abort any long match.
 //   - Vi-layer constructs folded in: \< \> word boundaries (nvi re_conv
 //     rewrites these to [[:<:]] / [[:>:]] before regcomp; we accept both
 //     spellings) and magic/nomagic (nvi re_conv flips .*[ textually before
@@ -49,27 +54,29 @@ type Options struct {
 	// patterns only. User BREs never set this ( \| is a literal '|' ). When
 	// Extended is true, alternation is the unescaped ERE | and Alt is ignored.
 	Alt bool
-	// Interrupt, when set, is polled during matching (every pollEvery
-	// quantifier iterations); returning true aborts the attempt, which then
-	// reports no match. The engine passes its ^C flag; nil means never
-	// interrupted.
+	// Interrupt, when set, is polled during matching (every pollEvery steps);
+	// returning true aborts the attempt, which then reports no match. The
+	// engine passes its ^C flag; nil means never interrupted.
 	Interrupt func() bool
 }
 
 // Regex is a compiled pattern. It may be used from several goroutines at
 // once, and re-entrantly (an Interrupt hook may itself match with it).
 type Regex struct {
-	root    node
-	ngroups int
-	ic      bool
-	intr    func() bool
-	pf      prefilter // where a match can start (prefilter.go)
+	root      node
+	ngroups   int
+	ic        bool
+	intr      func() bool
+	pf        prefilter // prefilter and literal fast path (prefilter.go)
+	nfa       *nfaProg  // non-nil when matched by the linear-time NFA engine
+	bt        *btProg   // non-nil when matched by the iterative backtracking VM
+	prescreen *nfaProg  // optional over-approximating NFA for backref prescreening
 
-	// spare is a machine (match state and capture buffers) kept for reuse,
-	// so a run of MatchAt calls -- a search or substitute over many lines --
-	// allocates it once. A call takes it with an atomic swap and puts it back
-	// when done; a call that finds it taken (concurrent or re-entrant use)
-	// makes its own.
+	// spare is a machine (reusable match buffers) kept for reuse, so a run of
+	// MatchAt / MatchLast calls -- a search or substitute over many lines --
+	// allocates once. A call takes it with an atomic swap and puts it back when
+	// done; a call that finds it taken (concurrent or re-entrant use) makes its
+	// own.
 	spare atomic.Pointer[machine]
 }
 
@@ -104,31 +111,46 @@ func Compile(pattern string, opts Options) (*Regex, error) {
 	if _, ok := root.(omitNode); ok {
 		return nil, fmt.Errorf("empty (sub)expression")
 	}
-	return &Regex{
+	pf := analyse(root, p.ngroups, opts.IgnoreCase)
+	re := &Regex{
 		root:    root,
 		ngroups: p.ngroups,
 		ic:      opts.IgnoreCase,
 		intr:    opts.Interrupt,
-		pf:      analyse(root, p.ngroups, opts.IgnoreCase),
-	}, nil
+		pf:      pf,
+	}
+	if !pf.literal {
+		if hasBackref(root) {
+			re.bt = compileBT(root, opts.IgnoreCase)
+			re.prescreen = compilePrescreenNFA(root, opts.IgnoreCase)
+		} else if prog, ok := compileNFA(root, opts.IgnoreCase); ok {
+			re.nfa = prog
+		} else {
+			// Oversized interval expansion: use iterative backtracking VM.
+			re.bt = compileBT(root, opts.IgnoreCase)
+		}
+	}
+	return re, nil
 }
 
 // MatchAt returns the leftmost-longest match beginning at or after start, or
 // ok=false. POSIX semantics, like Spencer's engine: among matches at the
-// leftmost matching position, the longest wins. The backtracker explores every
-// way to match at that position (the continuation always declines) and keeps
-// the captures from the first walk that reached the longest end; exploration
-// stops early once a match runs to the end of the input, since nothing can be
-// longer. Start positions where the pattern's leading literal runes (or its ^
-// anchor) rule a match out are skipped without running the backtracker, and a
-// pattern that is entirely literal is matched by comparison alone (see
-// prefilter.go).
+// leftmost matching position, the longest wins.
 func (re *Regex) MatchAt(in []rune, start int) (mm Match, ok bool) {
 	if start < 0 {
 		start = 0
 	}
+	if start > len(in) {
+		return Match{}, false
+	}
 	if re.pf.literal {
 		return re.matchLiteral(in, start)
+	}
+	if re.pf.anchored && start > 0 {
+		return Match{}, false
+	}
+	if len(re.pf.must) > len(re.pf.prefix) && !re.hasMust(in, start) {
+		return Match{}, false
 	}
 	m := re.getMachine(in)
 	// An interrupt during the match unwinds as a matchInterrupted panic from
@@ -143,48 +165,132 @@ func (re *Regex) MatchAt(in []rune, start int) (mm Match, ok bool) {
 		}
 		re.putMachine(m)
 	}()
-	for s := start; s <= len(in); s++ {
+
+	if re.nfa != nil {
+		return re.matchAtNFA(m, start)
+	}
+	return re.matchAtBT(m, start)
+}
+
+func (re *Regex) matchAtNFA(m *machine, start int) (Match, bool) {
+	prog := re.nfa
+	var ms, me int
+	if re.pf.anchored {
+		// Anchored at 0 (start == 0 already checked).
+		if len(re.pf.prefix) > 0 && !re.prefixAt(m.in, 0) {
+			return Match{}, false
+		}
+		end := prog.findEndAnchored(m, 0)
+		if end < 0 {
+			return Match{}, false
+		}
+		ms, me = 0, end
+	} else {
+		coldp, _ := prog.fast(re, m, start)
+		if coldp < 0 {
+			return Match{}, false
+		}
+		// In the common case the leftmost match starts right at coldp.
+		if end := prog.findEndAnchored(m, coldp); end >= 0 {
+			ms, me = coldp, end
+		} else {
+			// Rare case where a partial match began at coldp and died before a
+			// later match succeeded (e.g. a*b|c on "aaa...c"). Find the exact
+			// leftmost-longest span in one linear pass rather than retrying
+			// every start position.
+			ms, me = prog.findBoundsMinStart(m, coldp+1)
+			if me < 0 {
+				return Match{}, false
+			}
+		}
+	}
+	return re.finishNFAMatch(m, ms, me), true
+}
+
+func (re *Regex) finishNFAMatch(m *machine, start, end int) Match {
+	if re.ngroups == 0 {
+		return Match{Start: start, End: end, Groups: [][2]int{{start, end}}}
+	}
+	groups := re.nfa.pikeVM(m, start, end, re.ngroups)
+	return Match{Start: start, End: end, Groups: groups}
+}
+
+func (re *Regex) matchAtBT(m *machine, start int) (Match, bool) {
+	in := m.in
+	s := start
+	if re.prescreen != nil {
+		coldp, _ := re.prescreen.fast(re, m, s)
+		if coldp < 0 {
+			return Match{}, false
+		}
+		if coldp > s {
+			s = coldp
+		}
+	}
+	for ; s <= len(in); s++ {
 		if s = re.candidate(in, s); s < 0 {
 			break
 		}
-		if mm, ok = re.tryAt(m, s); ok {
+		if mm, ok := re.bt.execAt(m, s, re.ngroups); ok {
 			return mm, true
 		}
 	}
 	return Match{}, false
 }
 
-// tryAt runs the backtracker for a match beginning exactly at s.
-func (re *Regex) tryAt(m *machine, s int) (Match, bool) {
-	for i := range m.caps {
-		m.caps[i] = -1
+// getMachine returns a machine ready to match in: the Regex's spare one if it
+// is free, else a new one.
+func (re *Regex) getMachine(in []rune) *machine {
+	m := re.spare.Swap(nil)
+	if m == nil {
+		m = &machine{ic: re.ic, intr: re.intr}
+		if re.bt != nil {
+			n := 2 * (re.ngroups + 1)
+			m.caps = make([]int, n)
+			m.bestCaps = make([]int, n)
+		}
 	}
-	m.caps[0] = s
-	m.best = -1
-	re.root.match(m, s, m.accept)
-	if m.best < 0 {
-		return Match{}, false
-	}
-	groups := make([][2]int, re.ngroups+1)
-	groups[0] = [2]int{s, m.best}
-	for g := 1; g <= re.ngroups; g++ {
-		groups[g] = [2]int{m.bestCaps[2*g], m.bestCaps[2*g+1]}
-	}
-	return Match{Start: s, End: m.best, Groups: groups}, true
+	m.in = in
+	m.steps = 0
+	return m
 }
 
-// matchHere returns the match beginning exactly at s, if there is one: what
-// MatchAt(in, s) returns when its match starts at s.
-func (re *Regex) matchHere(in []rune, s int) (mm Match, ok bool) {
-	if !re.possibleAt(in, s) {
+// putMachine returns m for reuse. It drops the input so a kept machine does
+// not pin the caller's line.
+func (re *Regex) putMachine(m *machine) {
+	m.in = nil
+	// The backtracker's stacks grow with the line; do not keep a huge one
+	// alive in the spare machine after a match on a very long line.
+	const keepStack = 1 << 16
+	if cap(m.btFrames) > keepStack {
+		m.btFrames = nil
+	}
+	if cap(m.btPos) > keepStack {
+		m.btPos = nil
+	}
+	if cap(m.btCnt) > keepStack {
+		m.btCnt = nil
+	}
+	re.spare.Store(m)
+}
+
+// MatchLast returns the rightmost match beginning at or before start (used for
+// backward search). A match found at s is the same one MatchAt(in, s) would
+// return.
+func (re *Regex) MatchLast(in []rune, start int) (mm Match, ok bool) {
+	if start < 0 {
 		return Match{}, false
 	}
+	if start > len(in) {
+		start = len(in)
+	}
 	if re.pf.literal {
-		// matchLiteral finds the first match at or after s; only one at s
-		// counts here.
-		if mm, ok = re.matchLiteral(in, s); ok && mm.Start == s {
-			return mm, true
-		}
+		return re.matchLiteralLast(in, start)
+	}
+	if len(re.pf.must) > len(re.pf.prefix) && !re.hasMust(in, 0) {
+		return Match{}, false
+	}
+	if re.intr != nil && re.intr() {
 		return Match{}, false
 	}
 	m := re.getMachine(in)
@@ -197,42 +303,61 @@ func (re *Regex) matchHere(in []rune, s int) (mm Match, ok bool) {
 		}
 		re.putMachine(m)
 	}()
-	return re.tryAt(m, s)
-}
 
-// getMachine returns a machine ready to match in: the Regex's spare one if it
-// is free, else a new one.
-func (re *Regex) getMachine(in []rune) *machine {
-	m := re.spare.Swap(nil)
-	if m == nil {
-		n := 2 * (re.ngroups + 1)
-		m = &machine{ic: re.ic, intr: re.intr, caps: make([]int, n), bestCaps: make([]int, n)}
-		m.accept = m.record
+	if re.nfa != nil {
+		return re.matchLastNFA(m, start)
 	}
-	m.in = in
-	m.steps = 0
-	return m
+	return re.matchLastBT(m, start)
 }
 
-// putMachine returns m for reuse. It drops the input so a kept machine does
-// not pin the caller's line.
-func (re *Regex) putMachine(m *machine) {
-	m.in = nil
-	re.spare.Store(m)
+func (re *Regex) matchLastNFA(m *machine, start int) (Match, bool) {
+	prog := re.nfa
+	if re.pf.anchored {
+		if len(re.pf.prefix) > 0 && !re.prefixAt(m.in, 0) {
+			return Match{}, false
+		}
+		end := prog.findEndAnchored(m, 0)
+		if end < 0 {
+			return Match{}, false
+		}
+		return re.finishNFAMatch(m, 0, end), true
+	}
+	limit := start
+	if len(re.pf.prefix) > 0 {
+		last := re.findLastPrefix(m.in, start)
+		if last < 0 {
+			return Match{}, false
+		}
+		if end := prog.findEndAnchored(m, last); end >= 0 {
+			return re.finishNFAMatch(m, last, end), true
+		}
+		limit = last - 1
+		if limit < 0 {
+			return Match{}, false
+		}
+	}
+	ms, me := prog.findBoundsMaxStart(m, limit)
+	if me < 0 {
+		return Match{}, false
+	}
+	return re.finishNFAMatch(m, ms, me), true
 }
 
-// MatchLast returns the rightmost match beginning at or before start (used for
-// backward search). It tries starts downward; a match found at s is the one
-// MatchAt(in, s) would return.
-func (re *Regex) MatchLast(in []rune, start int) (Match, bool) {
-	if start > len(in) {
-		start = len(in)
+func (re *Regex) matchLastBT(m *machine, start int) (Match, bool) {
+	in := m.in
+	if re.prescreen != nil {
+		if coldp, _ := re.prescreen.fast(re, m, 0); coldp < 0 {
+			return Match{}, false
+		}
 	}
 	for s := start; s >= 0; s-- {
 		if re.intr != nil && re.intr() {
-			break // interrupted: stop rescanning earlier positions
+			break
 		}
-		if mm, ok := re.matchHere(in, s); ok {
+		if !re.possibleAt(in, s) {
+			continue
+		}
+		if mm, ok := re.bt.execAt(m, s, re.ngroups); ok {
 			return mm, true
 		}
 	}

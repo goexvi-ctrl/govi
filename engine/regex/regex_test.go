@@ -1,6 +1,7 @@
 package regex
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -384,31 +385,63 @@ func TestBackrefValidation(t *testing.T) {
 	}
 }
 
-// TestInterruptAbortsPathologicalMatch pins the ^C escape hatch: a match that
-// blows up exponentially (nested quantifiers, qa/CORNERS.md Part C #12) must
-// abort promptly once the interrupt hook fires, instead of hanging the
-// editor. Without the hook this pattern/input would run for years (2^64).
+// TestInterruptAbortsPathologicalMatch pins the ^C escape hatch across both
+// engines: a backreference-free nested quantifier now finishes in linear time
+// without even needing an interrupt, while a long NFA scan and a pathological
+// backtracking match with backreferences both poll Interrupt and abort
+// promptly once it fires.
 func TestInterruptAbortsPathologicalMatch(t *testing.T) {
-	calls := 0
-	re, err := Compile(`\(a*\)*b`, Options{Magic: true, Interrupt: func() bool { calls++; return true }})
+	// Nested quantifiers without backreferences finish linearly without Interrupt.
+	reLin, err := Compile(`\(a*\)*b`, Options{Magic: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := make([]rune, 64)
-	for i := range in {
-		in[i] = 'a'
+	in64 := []rune(strings.Repeat("a", 64))
+	if _, ok := reLin.MatchAt(in64, 0); ok {
+		t.Fatal("must not match")
 	}
+
+	// Long NFA scan polls Interrupt and aborts.
+	calls := 0
+	reNFA, err := Compile(`\(a*\)*[bc]`, Options{Magic: true, Interrupt: func() bool { calls++; return true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inLong := []rune(strings.Repeat("a", pollEvery*4))
 	start := time.Now()
-	if _, ok := re.MatchAt(in, 0); ok {
+	if _, ok := reNFA.MatchAt(inLong, 0); ok {
 		t.Fatal("must not match")
 	}
 	if d := time.Since(start); d > 2*time.Second {
-		t.Fatalf("interrupt did not abort the match (took %v)", d)
+		t.Fatalf("interrupt did not abort NFA match (took %v)", d)
 	}
 	if calls == 0 {
-		t.Fatal("interrupt hook was never polled")
+		t.Fatal("interrupt hook was never polled in NFA")
 	}
-	if _, ok := re.MatchLast(in, len(in)); ok {
+	if _, ok := reNFA.MatchLast(inLong, len(inLong)); ok {
+		t.Fatal("MatchLast must not match either")
+	}
+
+	// Pathological backreference pattern whose over-approximating prescreen
+	// succeeds (^a*[ab][ab]$ matches "...ab") while the actual backreference
+	// fails, exercising Interrupt polling inside the iterative backtracking VM.
+	btCalls := 0
+	reBT, err := Compile(`^\(a*\)*\([ab]\)\2$`, Options{Magic: true, Interrupt: func() bool { btCalls++; return true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inBT := []rune(strings.Repeat("a", 64) + "b")
+	start = time.Now()
+	if _, ok := reBT.MatchAt(inBT, 0); ok {
+		t.Fatal("must not match")
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("interrupt did not abort backref match (took %v)", d)
+	}
+	if btCalls == 0 {
+		t.Fatal("interrupt hook was never polled in backref VM")
+	}
+	if _, ok := reBT.MatchLast(inBT, len(inBT)); ok {
 		t.Fatal("MatchLast must not match either")
 	}
 }
@@ -484,5 +517,97 @@ func TestNomagicBracket(t *testing.T) {
 		if string(got) != c.want {
 			t.Errorf("nomagic %q (ere=%v) matched %q, want %q", c.pat, c.ere, string(got), c.want)
 		}
+	}
+}
+
+// TestLinearTimeAndStackSafety verifies D453: no recursion proportional to
+// input length (no stack overflow on multi-megabyte lines) and linear time on
+// patterns without backreferences (including nested quantifiers, long non-
+// matching star tails, Spencer quadratic traps, large >64-state NFAs, and
+// iterative backreference execution).
+func TestLinearTimeAndStackSafety(t *testing.T) {
+	// 1. :s/.*/x/ on a 5M-character line must not stack-overflow.
+	reDotStar := mustCompile(t, ".*", false)
+	in5M := []rune(strings.Repeat("a", 5_000_000))
+	m, ok := reDotStar.MatchAt(in5M, 0)
+	if !ok || m.Start != 0 || m.End != len(in5M) {
+		t.Fatalf(".* on 5M line: got %+v %v", m, ok)
+	}
+
+	// 2. .*foo and .*[fF][oO][oO] (without must prefilter) on a 40K line.
+	in40K := in5M[:40_000]
+	for _, pat := range []string{".*foo", ".*[fF][oO][oO]"} {
+		re := mustCompile(t, pat, false)
+		begin := time.Now()
+		if m, ok := re.MatchAt(in40K, 0); ok {
+			t.Fatalf("%q on 40K: unexpected match %+v", pat, m)
+		}
+		if m, ok := re.MatchLast(in40K, len(in40K)); ok {
+			t.Fatalf("MatchLast %q on 40K: unexpected match %+v", pat, m)
+		}
+		if el := time.Since(begin); el > 2*time.Second {
+			t.Fatalf("%q on 40K took %v (want linear)", pat, el)
+		}
+	}
+
+	// 3. Nested quantifiers on long runs of 'a'.
+	in100K := in5M[:100_000]
+	for _, pat := range []string{`\(a*\)*b`, `\(a*\)*[bc]`} {
+		re := mustCompile(t, pat, false)
+		begin := time.Now()
+		if m, ok := re.MatchAt(in100K, 0); ok {
+			t.Fatalf("%q on 100K: unexpected match %+v", pat, m)
+		}
+		if el := time.Since(begin); el > 2*time.Second {
+			t.Fatalf("%q on 100K took %v (want linear)", pat, el)
+		}
+	}
+
+	// 4. Class star on a 1M line.
+	reNotComma := mustCompile(t, `[^,]*,`, false)
+	in1M := make([]rune, 1_000_001)
+	for i := 0; i < 1_000_000; i++ {
+		in1M[i] = 'x'
+	}
+	in1M[1_000_000] = ','
+	m, ok = reNotComma.MatchAt(in1M, 0)
+	if !ok || m.Start != 0 || m.End != len(in1M) {
+		t.Fatalf("[^,]*, on 1M: got %+v %v", m, ok)
+	}
+
+	// 5. Patterns that are O(N^2) in Spencer's coldp++ and dissect loops.
+	reQuadStart := mustCompileOpts(t, `a*b|c`, Options{Magic: true, Extended: true})
+	in100Kc := append(append([]rune(nil), in100K...), 'c')
+	m, ok = reQuadStart.MatchAt(in100Kc, 0)
+	if !ok || m.Start != 100_000 || m.End != 100_001 {
+		t.Fatalf("a*b|c on 100K+c: got %+v %v", m, ok)
+	}
+	reQuadDissect := mustCompileOpts(t, `(.*)x.*`, Options{Magic: true, Extended: true})
+	inX100K := append([]rune{'x'}, in100K...)
+	m, ok = reQuadDissect.MatchAt(inX100K, 0)
+	if !ok || m.Start != 0 || m.End != 100_001 || m.Groups[1] != [2]int{0, 0} {
+		t.Fatalf("(.*)x.* on x+100K: got %+v %v", m, ok)
+	}
+
+	// 6. Large (>64 states) NFA.
+	reLarge := mustCompile(t, `\(a\{80,100\}\)`, false)
+	m, ok = reLarge.MatchAt(in100K, 0)
+	if !ok || m.Start != 0 || m.End != 100 || m.Groups[1] != [2]int{0, 100} {
+		t.Fatalf("large NFA a{80,100}: got %+v %v", m, ok)
+	}
+
+	// 7. Backreference on a long line (iterative VM: no Go stack overflow).
+	reBR := mustCompile(t, `.*\(abc\)\1`, false)
+	inBR := []rune(strings.Repeat("x", 200_000) + "abcabc")
+	m, ok = reBR.MatchAt(inBR, 0)
+	if !ok || m.Start != 0 || m.End != 200_006 || m.Groups[1] != [2]int{200_000, 200_003} {
+		t.Fatalf("backref on 200K line: got %+v %v", m, ok)
+	}
+
+	// 8. Oversized interval expansion falls back cleanly to iterative VM.
+	reHugeBound := mustCompileOpts(t, `((a{100}){50})`, Options{Magic: true, Extended: true})
+	m, ok = reHugeBound.MatchAt(in100K, 0)
+	if !ok || m.Start != 0 || m.End != 5000 || m.Groups[1] != [2]int{0, 5000} {
+		t.Fatalf("((a{100}){50}): got %+v %v", m, ok)
 	}
 }
