@@ -229,9 +229,11 @@ func TestRun_tagFlagWithFiles(t *testing.T) {
 	}
 
 	// A tag that is not found leaves the files to be edited as usual, with
-	// the error on the message line.
+	// the error on the first screen's message line, ahead of the file's
+	// status line (D430).
 	eng = startEngineAs(t, "govi", []string{"-t", "zzz", "b.txt"})
-	if msg, _ := eng.TakeMessage(); msg != "zzz: tag not found" {
+	eng.Resize(23, 80)
+	if msg, _ := eng.TakeMessage(); msg != "zzz: tag not found; b.txt: 3 lines, 9 characters" {
 		t.Errorf("-t zzz b.txt: message %q", msg)
 	}
 	eng.WithView(func(v engine.View) {

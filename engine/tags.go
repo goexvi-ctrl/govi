@@ -331,6 +331,66 @@ func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
 	return true, nil
 }
 
+// QueueStartupColon keeps cmd, the -c command of a vi session whose -t tag
+// was found (StartupTag), to run as a vi colon command when vi starts. nvi's
+// file_cinit only queues the -c command (ex_run_str), and main leaves it
+// queued when the tag loaded the file, so vi's loop runs it as it does a
+// command typed after ':' (vi/vi.c EXCMD_RUNNING, ex_continue): its output
+// and its errors go on the status row, with no "Press Enter" before the
+// first screen, and the file's status line is gone (D411). In ex the
+// command runs on the startup ex screen as before (RunStartupCmd): nvi's ex
+// drops it, which the user decided not to follow.
+//
+// file_cinit set the previous-context mark at the last line, column 0,
+// before the tag search moved the cursor; nothing sets it again.
+func (e *Engine) QueueStartupColon(cmd string) {
+	e.startupColon = cmd
+	e.startupCmdRan = true
+	s := e.scr
+	if n := s.store.Lines(); n > 0 {
+		e.initPrevContextAt(s, Pos{Line: n})
+	}
+}
+
+// runStartupColon runs the command QueueStartupColon kept, once the first
+// vi screen is laid out (Resize). nvi's vs_resolve has shown the file's
+// status line, which the colon command then clears; an error has the
+// place msgq gives the -c command ("-c option, 1: ").
+func (e *Engine) runStartupColon() {
+	cmd := e.startupColon
+	if cmd == "" || e.scr.mode != ModeCommand {
+		return
+	}
+	e.startupColon = ""
+	s := e.scr
+	if s.msg == e.statusMsg {
+		s.msg, s.msgKind = "", MsgNone
+	}
+	e.statusMsg = ""
+	oldName, oldLine := e.ifName, e.ifLine
+	e.ifName, e.ifLine = "-c option", 1
+	e.colonPlace = true
+	e.runColon(cmd)
+	e.colonPlace = false
+	e.ifName, e.ifLine = oldName, oldLine
+}
+
+// ShowStartupTagError reports a -t tag that was not found in a vi session
+// with no -c command: nvi's main has switched to vi before ex_tag_first, so
+// the error is saved for the first screen, and the status line of the file
+// edited instead follows it there, "nosuch: tag not found; f.txt: ..."
+// (vs_resolve flushes the saved messages, D430).
+func (e *Engine) ShowStartupTagError(msg string) {
+	s := e.scr
+	for _, m := range strings.Split(msg, "\n") {
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+	}
+	if s.msg != "" && s.msg != e.statusMsg {
+		e.msgQueue = append(e.msgQueue, queuedMsg{s.msg, s.msgKind})
+		s.msg, s.msgKind = "", MsgNone
+	}
+}
+
 // ShowError puts msg on the message line as an error (the host reports a
 // startup failure that should outlive the first file's load message). An
 // error of several messages, one per line, shows them joined with "; ".

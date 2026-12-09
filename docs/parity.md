@@ -381,7 +381,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | argv[0] `view`/`nview` -> readonly | yes | ✅ | govi adds the `goview` spelling |
 | `-R` readonly | yes | ✅ | sets the functional `readonly` option |
 | `-r` recover (list / named file) | yes | ✅ | same two forms |
-| `-c command` / `+cmd` | yes | ✅ | runs after the file loads; may exit (`-c wq`); one -c only, like nvi |
+| `-c command` / `+cmd` | yes | ✅ | runs after the file loads; may exit (`-c wq`); one -c only, like nvi. With a `-t` tag that is found, vi runs it as a colon command once vi starts (output and errors on the status row, as nvi); in ex govi runs it on the tag line, where nvi drops it (D411) |
 | `-t tag` | yes | ✅ | excludes `-r`, like nvi; with file args nvi puts the tag file first in the args list, govi jumps after opening them |
 | `-w size` | yes | ✅ | records the size pre-terminal; the first resize clamps and applies it (nvi f_window) |
 | `-s` batch/silent (ex only) | yes | ✅ | headless ex script on stdin, no prompts; implied by redirected stdin in ex mode (nvi G_SCRIPTED); errors in vi mode like nvi. Verified against the oracle binary-to-binary by `internal/conformance` TestExBatchBinaryConformance |

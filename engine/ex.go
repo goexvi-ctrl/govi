@@ -382,9 +382,18 @@ func (e *Engine) runColon(line string) {
 			msgs = nil
 			e.flushMappedKeys("Ex command failed: mapped keys discarded")
 		}
+		first := msgKindOf(err)
+		var se *SourceError
+		if e.colonPlace && !errors.As(err, &se) {
+			// msgq's place, on the M_ERR messages only.
+			for i, m := range msgs {
+				if m != "" && (i > 0 || first == MsgError) {
+					msgs[i] = msgAt(e.ifName, e.ifLine, m)
+				}
+			}
+		}
 		// Several messages (a :set with more than one bad argument) are
 		// shown together, as nvi's message queue does.
-		first := msgKindOf(err)
 		if len(msgs) > 1 {
 			e.queueMsg()
 			for i, m := range msgs[:len(msgs)-1] {
@@ -514,10 +523,19 @@ func (e *Engine) exExecute(line string) error {
 // is (it is shown after the messages, exResolve).
 func (e *Engine) keepBarMsg() {
 	s := e.scr
+	if e.startup && !e.inGlobal {
+		e.flushStartupMsg() // written on nvi's ex screen (D427)
+		return
+	}
 	if s.msg == "" || e.inGlobal || e.startup {
 		return
 	}
 	if s.mode == ModeExText {
+		if e.inStartupCmd && s.msg == e.statusMsg {
+			// The status line of a file the -c command entered is
+			// vi's, not the startup output (D357).
+			return
+		}
 		if !e.exSilent {
 			e.exEchoMsg(s.msg, s.msgKind)
 		}
@@ -715,7 +733,10 @@ func (e *Engine) afterFileScreen(plus string, place plusPlace) error {
 func (e *Engine) exCmdDone(c *exCmd) error {
 	// ex reports the lines a command changed as soon as it is done, before
 	// its autoprint (nvi ex/ex.c ex_cmd: mod_rpt when SC_EX).
-	if e.scr.mode == ModeExText && !e.noPrintDefault {
+	// The startup sources run on nvi's ex screen too, once a file has
+	// been read in (sp->ep != NULL; D427).
+	exScreen := e.scr.mode == ModeExText || e.startup && !e.noFileYet
+	if exScreen && !e.noPrintDefault {
 		e.exReport()
 	}
 	// A flag offset moves the new current line (nvi ex.c, "Integrate any
@@ -740,10 +761,10 @@ func (e *Engine) exCmdDone(c *exCmd) error {
 	// field, so "2p #" prints the line twice there (catalog D088, an nvi bug).
 	// Batch mode turns the option off (SetBatchMode) instead of ignoring it,
 	// so a script that sets it gets the autoprint, as in nvi (D326).
-	if e.scr.mode == ModeExText && e.scr.store.Lines() > 0 && c.flags.printing() {
+	if exScreen && e.scr.store.Lines() > 0 && c.flags.printing() {
 		ln := e.scr.cursor.Line
 		e.presentExLines([]string{e.exLineText(ln, c.flags.hash, c.flags.list)})
-	} else if (c.def.autoprint || c.autoprint) && e.scr.mode == ModeExText && e.scr.gMarks == nil &&
+	} else if (c.def.autoprint || c.autoprint) && exScreen && e.scr.gMarks == nil &&
 		e.scr.opts.Bool("autoprint") && e.scr.store.Lines() > 0 {
 		e.presentExLines([]string{e.exLineText(e.scr.cursor.Line, false, false)})
 	}

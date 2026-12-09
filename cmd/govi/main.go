@@ -438,11 +438,23 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// file. It may quit the editor (e.g. -c wq). Its output and errors are
 	// shown before the first screen (the frontend's "Press Enter to
 	// continue"), or, in batch mode, on standard output.
-	if tagErr != nil {
+	switch {
+	case tagErr == nil:
+	case !exMode && len(opts.Commands) == 0:
+		// nvi has switched to vi before the tag lookup: the error
+		// waits for the first screen, ahead of the status line (D430).
+		eng.ShowStartupTagError(tagErr.Error())
+	default:
 		eng.ShowError(tagErr.Error())
 	}
 	cmdOK := true
 	for _, cmd := range opts.Commands {
+		if tagLoaded && !exMode {
+			// After a -t jump vi runs the command as a colon
+			// command once it starts (D411).
+			eng.QueueStartupColon(cmd)
+			continue
+		}
 		cmdOK = eng.RunStartupCmd(cmd, batch)
 	}
 	if batch {

@@ -137,6 +137,11 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	savedMsg, savedKind := s.msg, s.msgKind
 	s.msg, s.msgKind = "", MsgNone
 	s.mode = ModeExText
+	// A file the command enters sets statusMsg again: its status line is
+	// not output (D357).
+	savedStatus := e.statusMsg
+	e.statusMsg = ""
+	e.inStartupCmd = true
 
 	e.exOut, e.exOutInv = nil, nil
 	e.exLineMode, e.exSilent, e.noPrintDefault = true, silent, true
@@ -147,6 +152,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	e.ifName, e.ifLine = "-c option", 1
 	e.intrUnseen = false
 	err := e.exExecute(cmd)
+	e.inStartupCmd = false
 	e.ifName, e.ifLine = oldName, oldLine
 	e.batchStartup = false
 	out, inv := e.exOut, e.exOutInv
@@ -157,6 +163,14 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	e.exLineMode, e.exSilent, e.noPrintDefault = false, false, false
 
 	cur := e.scr // the command may have switched screens
+	// The status line of a file the command entered is not written on
+	// the ex screen: nvi's file_init only sets SC_STATUS, and the first
+	// vi screen shows it, cut to fit (vs_resolve, MSTAT_TRUNCATE); ex
+	// shows it before its first prompt (D357).
+	status := e.statusMsg
+	if status == "" {
+		e.statusMsg = savedStatus
+	}
 	switch {
 	case errors.Is(err, errInterrupted) && !silent:
 		// nvi's ex_run_str reports no "Interrupted": the interrupt stays
@@ -180,10 +194,13 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 			}
 			out, inv = appendMarked(out, inv, msgAt("-c option", 1, m), true)
 		}
-	case cur.msg != "" && !silent:
+	case cur.msg != "" && cur.msg != status && !silent:
 		out, inv = appendMarked(out, inv, cur.msg, cur.msgKind == MsgError)
 	}
-	if cur == s {
+	switch {
+	case status != "":
+		cur.msg, cur.msgKind = status, MsgInfo
+	case cur == s:
 		// The vi status row keeps the file-load message, as nvi's does.
 		s.msg, s.msgKind = savedMsg, savedKind
 	}
@@ -247,7 +264,38 @@ func (e *Engine) AddStartupMessage(msg string) {
 
 // startupError adds an error message to the startup output.
 func (e *Engine) startupError(msg string) {
-	e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, msg, true)
+	e.startupLine(msg, true)
+}
+
+// startupLine adds a line to the startup output; err marks an error message.
+// What a startup source (EXINIT, an exrc file) writes goes there: nvi runs
+// the sources on the ex screen, so their output and their messages are
+// written on the terminal, and main then waits for Enter before vi starts
+// (common/main.c SC_SCR_EX, vi/vs_msg.c vs_msg; D427).
+func (e *Engine) startupLine(s string, err bool) {
+	e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, s, err)
+}
+
+// flushStartupMsg moves the message a startup source's command left on the
+// message line to the startup output, as nvi's msgq writes it on the ex
+// screen at once (D427). An error message gets the source's place in front
+// when it does not have it (msgq's if_name prefix, M_ERR only). The status
+// line of a file a command entered is not a message there: nvi shows it
+// when vi starts (vs_resolve, SC_STATUS), so it stays.
+func (e *Engine) flushStartupMsg() {
+	s := e.scr
+	if s.msg == "" || s.msg == e.statusMsg {
+		return
+	}
+	m, err := s.msg, s.msgKind == MsgError
+	if w := e.msgWhere(); err && w != "" && !strings.HasPrefix(m, w) && !strings.HasPrefix(m, "Error: "+w) {
+		m = e.placeMsg(m)
+	}
+	e.startupLine(m, err)
+	s.msg, s.msgKind = e.statusMsg, MsgNone
+	if s.msg != "" {
+		s.msgKind = MsgInfo
+	}
 }
 
 // TakeStartupOutput returns and clears what the -c/+cmd command printed (see
@@ -703,6 +751,7 @@ func (e *Engine) exVsplit(c *exCmd) error {
 // (Q line mode), otherwise appended to the in-screen transcript.
 func (e *Engine) exEcho(s string) {
 	if e.startup {
+		e.startupLine(s, false)
 		return
 	}
 	if e.exLineMode {
@@ -716,10 +765,11 @@ func (e *Engine) exEcho(s string) {
 // an error message (kind MsgError), which nvi's ex writes in inverse video
 // (vi/vs_msg.c vs_msg, SA_INVERSE).
 func (e *Engine) exEchoMsg(s string, kind MessageKind) {
+	err := kind == MsgError
 	if e.startup {
+		e.startupLine(s, err)
 		return
 	}
-	err := kind == MsgError
 	if e.exLineMode {
 		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, s, err)
 		return
@@ -730,15 +780,12 @@ func (e *Engine) exEchoMsg(s string, kind MessageKind) {
 // showOutput presents multi-line command output: appended to the transcript in
 // ex mode, or shown as an overlay (dismissed by the next key) in vi mode.
 func (e *Engine) showOutput(lines []string) {
-	if e.startup {
-		return
-	}
 	// A line wider than the screen comes broken into several (exLineText).
 	var split []string
 	for _, l := range lines {
 		split = append(split, strings.Split(l, "\n")...)
 	}
-	if e.scr.mode == ModeExText {
+	if e.scr.mode == ModeExText || e.startup {
 		for _, l := range split {
 			e.exEcho(l)
 		}
@@ -750,10 +797,7 @@ func (e *Engine) showOutput(lines []string) {
 // printLine emits a line of command output: to the transcript in ex mode, or to
 // the message line in vi mode.
 func (e *Engine) printLine(s string) {
-	if e.startup {
-		return
-	}
-	if e.scr.mode == ModeExText {
+	if e.scr.mode == ModeExText || e.startup {
 		e.exEcho(s)
 		return
 	}
@@ -1350,7 +1394,7 @@ func exCharName(r rune) string {
 // (and a :g whose body prints) appear in the screen body, not just the status
 // line. Accumulating lets a :g/re/p collect every matched line into one overlay.
 func (e *Engine) presentExLines(lines []string) {
-	if e.startup || len(lines) == 0 {
+	if len(lines) == 0 {
 		return
 	}
 	// A line wider than the screen comes broken into several (exLineText).
@@ -1358,7 +1402,7 @@ func (e *Engine) presentExLines(lines []string) {
 	for _, l := range lines {
 		split = append(split, strings.Split(l, "\n")...)
 	}
-	if e.scr.mode == ModeExText {
+	if e.scr.mode == ModeExText || e.startup {
 		for _, l := range split {
 			e.exEcho(l)
 		}

@@ -44,7 +44,26 @@ func (e *Engine) runStartupScript(name, text string) error {
 		// The place of a message a command gives without failing (a :!
 		// utility's exit status), as for a :source'd file.
 		e.ifName, e.ifLine = name, i+1
-		if err := e.exExecute(line); err != nil && err != errSilent {
+		// statusMsg is set again only by a file this command enters,
+		// so a message with the same words (govi's write message, D193)
+		// is not taken for the status line (flushStartupMsg).
+		status := e.statusMsg
+		e.statusMsg = ""
+		if e.scr.msg == status {
+			e.scr.msg, e.scr.msgKind = "", MsgNone
+		}
+		err := e.exExecute(line)
+		// What the command left on the message line was written on
+		// nvi's ex screen as it was made, before a failure's report
+		// (D427).
+		e.flushStartupMsg()
+		if e.statusMsg == "" {
+			e.statusMsg = status
+		}
+		if s := e.scr; s.msg == "" && e.statusMsg != "" {
+			s.msg, s.msgKind = e.statusMsg, MsgInfo
+		}
+		if err != nil && err != errSilent {
 			if strings.TrimSpace(strings.Join(lines[i+1:], "")) != "" {
 				err = withDiscard(err)
 			}

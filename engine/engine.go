@@ -327,6 +327,18 @@ type Engine struct {
 	// queues the -c command in file_cinit, to run when the editor starts, so
 	// it starts on the tag line instead of the last line (D393).
 	startupTagSet bool
+	// inStartupCmd is set while the -c/+cmd command runs on the startup
+	// ex screen (runStartupCmdNow): what it writes is startup output,
+	// which the host shows before the first screen.
+	inStartupCmd bool
+	// colonPlace gives the errors of the colon command runColon runs the
+	// place msgq gives an ex command the user did not enter (ifName):
+	// the -c command run from vi (runStartupColon).
+	colonPlace bool
+	// startupColon is the -c command of a vi session whose -t tag was
+	// found: nvi runs it as a vi colon command once vi starts
+	// (RunStartupColon, D411).
+	startupColon string
 	// startupOut is what the -c/+cmd command printed, for the host to show
 	// before the first screen (see RunStartupCmd / TakeStartupOutput).
 	startupOut []string
@@ -488,7 +500,13 @@ func (e *Engine) initPrevContext(s *screen) {
 	if s.store.Lines() == 0 {
 		return
 	}
-	s.marks.Restore(mark.PrevContext, mark.Mark{Line: s.cursor.Line, Col: s.cursor.Col})
+	e.initPrevContextAt(s, s.cursor)
+}
+
+// initPrevContextAt sets the previous-context mark of s at p, as file_cinit's
+// mark_set(ABSMARK1) does.
+func (e *Engine) initPrevContextAt(s *screen, p Pos) {
+	s.marks.Restore(mark.PrevContext, mark.Mark{Line: p.Line, Col: p.Col})
 }
 
 func (e *Engine) openFile(path string) error {
@@ -899,6 +917,13 @@ func (e *Engine) Resize(rows, cols int) {
 	// file status (nvi vs_resolve when SC_SCR_VI is first set).
 	if first {
 		e.showOpenRecovery()
+		// Messages saved for the first screen (a -t tag that was not
+		// found, D430) go ahead of the file's status line.
+		if len(e.msgQueue) > 0 {
+			e.viResolve()
+		}
+		// A -c command queued for vi after a -t jump (D411).
+		e.runStartupColon()
 	}
 	e.fe.Render(e.curView(), ChangeSet{Full: true})
 }

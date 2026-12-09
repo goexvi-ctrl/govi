@@ -161,7 +161,11 @@ func (e *Engine) exReport() {
 	if msg == "" {
 		return
 	}
-	if s.msg != "" {
+	if e.startup {
+		// The command's message comes first; a status line stays
+		// for vi (D427).
+		e.flushStartupMsg()
+	} else if s.msg != "" {
 		e.exEchoMsg(s.msg, s.msgKind)
 		s.msg, s.msgKind = "", MsgNone
 	}

@@ -214,6 +214,7 @@ func TestStartupEditNoNameD388(t *testing.T) {
 
 // D388: once a startup source has edited a file, the later sources run on
 // it: the local .exrc here deletes a line of the file the home one edited.
+// The :d autoprints the new current line on nvi's ex screen (D427).
 func TestStartupLaterSourceHasFileD388(t *testing.T) {
 	dir, home := startupDir(t)
 	if err := os.WriteFile(filepath.Join(home, ".exrc"), []byte("set exrc\ne g.txt\n"), 0o600); err != nil {
@@ -227,7 +228,7 @@ func TestStartupLaterSourceHasFileD388(t *testing.T) {
 	if err := e.LoadStartup(); err != nil {
 		t.Fatal(err)
 	}
-	if out := e.TakeStartupOutput(); len(out) != 0 {
+	if out := e.TakeStartupOutput(); !reflect.DeepEqual(out, []string{"gg2"}) {
 		t.Fatalf("startup output %q", out)
 	}
 	if got := e.scr.store.Lines(); e.scr.name != "g.txt" || got != 1 {
