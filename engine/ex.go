@@ -831,6 +831,12 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 
 	c := &exCmd{}
 	p.parseRange(c)
+	if e.noFileYet && (p.err != nil || c.addrCount > 0) {
+		// No file read in yet (a startup source): nvi's ex_badaddr and
+		// its db layer give this for any address, a mark or a search
+		// (D390).
+		return nil, errNoFileYet
+	}
 	if p.err != nil {
 		return nil, p.err
 	}

@@ -377,7 +377,14 @@ func (e *Engine) prepBang(cmd string) (string, error) {
 // or ex's closing "!" -- to the ex output/transcript in ex mode, or the message
 // line in vi mode (nvi vs_update; later reporting may overwrite it there).
 func (e *Engine) bangEcho(s string) {
-	if e.startup || e.exSilent {
+	if e.exSilent {
+		return
+	}
+	if e.startup {
+		// The startup sources run in ex, before the screen exists: the
+		// line goes with the startup messages, and the host asks for
+		// Enter before the first screen, as nvi does (D389).
+		e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, s, false)
 		return
 	}
 	if e.scr.mode == ModeExText {
@@ -398,11 +405,16 @@ func (e *Engine) bangError(cmd string, err error) {
 	for i, m := range msgs {
 		msgs[i] = e.placeMsg(m)
 	}
+	if e.startup {
+		// Shown before the first screen (D389).
+		for _, m := range msgs {
+			e.startupError(m)
+		}
+		return
+	}
 	if e.scr.mode == ModeExText {
-		if !e.startup {
-			for _, m := range msgs {
-				e.exEchoMsg(m, MsgError)
-			}
+		for _, m := range msgs {
+			e.exEchoMsg(m, MsgError)
 		}
 		return
 	}
@@ -549,7 +561,8 @@ func (e *Engine) exBang(c *exCmd) error {
 		return err // pre-execution failure (bad address) or interrupt
 	}
 	// Ex terminates with a bang, even when the utility failed (nvi ex_bang).
-	if e.scr.mode == ModeExText {
+	// The startup sources run in ex too (D389).
+	if e.scr.mode == ModeExText || e.startup {
 		e.bangEcho("!")
 	}
 	return nil

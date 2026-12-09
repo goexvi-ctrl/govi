@@ -329,7 +329,9 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// nvi's opts_init-then-exrc order. The option names are fixed, so these
 	// cannot fail.
 	if opts.Lisp {
-		_ = eng.RunEx("set lisp showmatch")
+		// lisp and showmatch; ex prints lisp's "not implemented" message
+		// before its first prompt, vi does not show it (D398).
+		eng.SetLispArg(exMode && !batch)
 	}
 	if opts.Readonly || viewProgname(progname) {
 		_ = eng.RunEx("set readonly")
@@ -349,8 +351,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	if !opts.NoStartup && !batch {
 		if err := eng.LoadStartup(); err != nil {
+			// A startup file that cannot be read ends the editor (nvi
+			// ex_exrc fails, and main exits 1). Its message, after any
+			// the startup queued, goes on nvi's ex screen like the
+			// other startup messages: no program name (D391).
 			fe.Close()
-			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
+			eng.AddStartupMessage(err.Error())
+			tcellfe.WriteStartupLines(stdout, eng.TakeStartupLines())
 			return 1
 		}
 		if eng.ShouldQuit() {
@@ -370,23 +377,27 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	}
 	if tagLoaded {
 		// The tag's file is loaded.
-	} else if opts.Recover {
-		if len(openArgs) == 0 {
-			fe.Close()
-			entries, err := eng.ListRecoverable()
-			if err != nil {
-				fmt.Fprintf(stderr, "%s: %v\n", progname, err)
-				return 1
-			}
-			if len(entries) == 0 {
-				fmt.Fprintf(stdout, "%s: No files to recover\n", progname)
-				return 0
-			}
-			for _, ent := range entries {
-				fmt.Fprintf(stdout, "%s: %s\n", ent.Mtime.Format(time.ANSIC), ent.Orig)
-			}
+	} else if opts.Recover && len(openArgs) == 0 {
+		fe.Close()
+		entries, err := eng.ListRecoverable()
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
+			return 1
+		}
+		if len(entries) == 0 {
+			fmt.Fprintf(stdout, "%s: No files to recover\n", progname)
 			return 0
 		}
+		for _, ent := range entries {
+			fmt.Fprintf(stdout, "%s: %s\n", ent.Mtime.Format(time.ANSIC), ent.Orig)
+		}
+		return 0
+	} else if eng.StartupFile() {
+		// A startup command (EXINIT or an exrc file: :e, :n, :tag) edited
+		// a file: it is the first file, and the file arguments come after
+		// it, as in nvi's main (D388).
+		eng.FollowStartupFile(openArgs)
+	} else if opts.Recover {
 		if err := eng.Recover(openArgs[0]); err != nil {
 			fe.Close()
 			fmt.Fprintln(stderr, err) // nvi rcv_read's message has no prefix

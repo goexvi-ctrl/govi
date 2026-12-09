@@ -20,10 +20,17 @@ const maxExrcSize = 1 << 20 // 1 MiB, matching nvi ex_source.c
 // ex_cmd). The messages are kept for the host to show before the first screen
 // with "Press Enter to continue" (see TakeStartupOutput). A carriage return is
 // part of the line, as in nvi, so a CRLF file fails on its first command.
+//
+// A command may edit a file (:e, :n, :tag; D388): it becomes the first file,
+// and the commands after it, and the later sources, run on it.
 func (e *Engine) runStartupScript(name, text string) error {
 	e.startup = true
-	e.noFileYet = true
-	defer func() { e.startup = false; e.noFileYet = false }()
+	e.noFileYet = !e.startupFile
+	oldName, oldLine := e.ifName, e.ifLine
+	defer func() {
+		e.startup, e.noFileYet = false, false
+		e.ifName, e.ifLine = oldName, oldLine
+	}()
 
 	lines := strings.Split(text, "\n")
 	for i, raw := range lines {
@@ -31,15 +38,25 @@ func (e *Engine) runStartupScript(name, text string) error {
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
+		// The place of a message a command gives without failing (a :!
+		// utility's exit status), as for a :source'd file.
+		e.ifName, e.ifLine = name, i+1
 		if err := e.exExecute(line); err != nil && err != errSilent {
 			if strings.TrimSpace(strings.Join(lines[i+1:], "")) != "" {
 				err = withDiscard(err)
 			}
-			for _, m := range strings.Split(err.Error(), "\n") {
+			for j, m := range strings.Split(err.Error(), "\n") {
 				if m == "" {
 					continue // errQuiet: the command failed with no message
 				}
-				e.startupError(fmt.Sprintf("%s, %d: %s", name, i+1, m))
+				if j == 0 && msgKindOf(err) == MsgInfo {
+					// msgq puts the place, and the inverse video, only
+					// on an M_ERR message ("The tags stack is empty"
+					// has neither; D390).
+					e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, m, false)
+					continue
+				}
+				e.startupError(msgAt(name, i+1, m))
 			}
 			return nil
 		}
@@ -50,19 +67,39 @@ func (e *Engine) runStartupScript(name, text string) error {
 	return nil
 }
 
+// msgAt puts nvi msgq's "name, line: " prefix (the source a command came
+// from) on message m. A system error (M_SYSERR, "Error: name: reason") keeps
+// its "Error: " in front: msgq writes that before the place (common/msg.c),
+// so it reads "Error: EXINIT, 1: nonexist: No such file or directory" (D390).
+func msgAt(name string, line int, m string) string {
+	if rest, ok := strings.CutPrefix(m, "Error: "); ok {
+		return fmt.Sprintf("Error: %s, %d: %s", name, line, rest)
+	}
+	return fmt.Sprintf("%s, %d: %s", name, line, m)
+}
+
+// errNoFileYet is nvi's EXM_NOFILEYET with no command name (ex/ex_util.c).
+var errNoFileYet = errors.New("Command failed, no file read in yet.")
+
 // needFileYet is nvi's check for a command run before any file has been read
-// in (the startup sources; sp->ep == NULL): a command that works on the file's
-// text fails with "The X command requires that a file have already been read
-// in" (ex/ex.h NEEDFILE), and so does any address, with "Command failed, no
-// file read in yet." for a bare address (ex/ex.c ex_badaddr).
+// in (the startup sources; sp->ep == NULL). Any address fails with "Command
+// failed, no file read in yet." (ex/ex.c ex_badaddr, and the db layer's
+// EXM_NOFILEYET for a mark or a search), and so does a command whose default
+// address is looked up in the file: a one-address command that may take
+// line 0 (E_ADDR1 with E_ADDR_ZERODEF: db_last), and :copy, :move, :t and
+// ^D. A whole-file default (:w) is 0,0 with no file (ex/ex.c). A command
+// that works on the file's text otherwise fails with "The X command requires
+// that a file have already been read in" (ex/ex.h NEEDFILE, or its default
+// address 0: ex_badaddr A_ZERO). :& and :~ look for the previous
+// substitution first.
 func (e *Engine) needFileYet(c *exCmd) error {
 	if !e.noFileYet {
 		return nil
 	}
+	if c.addrCount > 0 {
+		return errNoFileYet
+	}
 	if c.def == nil {
-		if c.addrCount > 0 {
-			return errors.New("Command failed, no file read in yet.")
-		}
 		return nil
 	}
 	name := c.def.full
@@ -71,8 +108,21 @@ func (e *Engine) needFileYet(c *exCmd) error {
 		name = "s"
 	case "vglobal":
 		name = "v"
+	case "&":
+		if e.scr.lastSubstRE == "" {
+			return errors.New("No previous regular expression")
+		}
+	case "~":
+		if e.scr.lastPattern == "" {
+			return errors.New("No previous regular expression")
+		}
+	case "copy", "move", "t", "\x04":
+		return errNoFileYet
 	}
-	if c.addrCount > 0 || needFileCmds[c.def.full] {
+	if c.def.addr&addrZeroDef != 0 && c.def.addr&addr1 != 0 {
+		return errNoFileYet
+	}
+	if needFileCmds[c.def.full] {
 		return fmt.Errorf("The %s command requires that a file have already been read in", name)
 	}
 	return nil
@@ -85,7 +135,7 @@ var needFileCmds = map[string]bool{
 	"file": true, "join": true, "move": true, "copy": true, "t": true,
 	"preserve": true, "print": true, "list": true, "number": true, "#": true,
 	"<": true, ">": true, "substitute": true, "&": true, "~": true,
-	"write": true, "wq": true, "wn": true, "xit": true,
+	"write": true, "wq": true, "wn": true, "xit": true, "@": true,
 }
 
 // rcLine trims the blanks around a line of a startup or :source file, but
@@ -126,7 +176,7 @@ func (e *SourceError) Error() string {
 	var msgs []string
 	for _, m := range strings.Split(e.Err.Error(), "\n") {
 		if m != "" { // errQuiet: a failure with no message
-			msgs = append(msgs, fmt.Sprintf("%s, %d: %s", e.File, e.Line, m))
+			msgs = append(msgs, msgAt(e.File, e.Line, m))
 		}
 	}
 	return strings.Join(msgs, "\n")

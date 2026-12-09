@@ -198,7 +198,7 @@ func TestRun_tagFlagWithFiles(t *testing.T) {
 	}
 	t.Chdir(dir)
 	t.Setenv("EXINIT", "set nolock")
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", dir)
 
 	eng := startEngineAs(t, "govi", []string{"-t", "gam", "b.txt"})
@@ -537,5 +537,69 @@ func TestRun_exBatchSysErrPrefix(t *testing.T) {
 	}
 	if want := "Error: script, 1: " + file + ": Not a directory\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}
+
+// TestRun_startupEditsFirstFile is D388: a startup command that edits a file
+// (EXINIT 'e g.txt', 'n g.txt', 'tag foo') makes it the first file, and the
+// file arguments come after it, as in nvi's main; the -c command runs on it.
+func TestRun_startupEditsFirstFile(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"f.txt": "one\ntwo\n",
+		"g.txt": "gg1\ngg2\n",
+		"tags":  "foo\tg.txt\t/^gg2$/\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	unsetEnv(t, "NEXINIT")
+	t.Setenv("HOME", dir)
+	for _, c := range []struct {
+		exinit string
+		args   []string
+		want   string // :args
+	}{
+		{"e g.txt", []string{"f.txt"}, "[g.txt] f.txt"},
+		{"n g.txt", []string{"f.txt"}, "[g.txt] f.txt"},
+		{"tag foo", []string{"f.txt"}, "[g.txt] f.txt"},
+		{"e g.txt", nil, "No file list to display"},
+		{"n g.txt f.txt", nil, "[g.txt] f.txt"},
+	} {
+		t.Setenv("EXINIT", "set nolock|"+c.exinit)
+		eng := startEngineAs(t, "govi", c.args)
+		eng.WithView(func(v engine.View) {
+			if v.Name() != "g.txt" || v.Cursor().Line != 2 {
+				t.Errorf("%q %q: at %s line %d, want g.txt line 2", c.exinit, c.args, v.Name(), v.Cursor().Line)
+			}
+		})
+		eng.TakeMessage()
+		if err := eng.RunEx("args"); err != nil {
+			t.Fatal(err)
+		}
+		if msg, _ := eng.TakeMessage(); msg != c.want {
+			t.Errorf("%q %q: :args %q, want %q", c.exinit, c.args, msg, c.want)
+		}
+	}
+	// The -c command runs on the file the startup edited.
+	t.Setenv("EXINIT", "set nolock|e g.txt")
+	eng := startEngineAs(t, "govi", []string{"-c", "1", "f.txt"})
+	eng.WithView(func(v engine.View) {
+		if v.Name() != "g.txt" || v.Cursor().Line != 1 {
+			t.Errorf("-c 1: at %s line %d, want g.txt line 1", v.Name(), v.Cursor().Line)
+		}
+	})
+}
+
+// TestRun_lispFlagMessage is D398: -l sets lisp, whose "not implemented"
+// message ex prints before its first prompt; vi does not show it, as in nvi.
+func TestRun_lispFlagMessage(t *testing.T) {
+	if m := startEngineAs(t, "goex", []string{"-l", "-n"}).TakeExStartMessages(); len(m) != 1 || m[0] != "The lisp option is not implemented" {
+		t.Errorf("ex -l: %q", m)
+	}
+	if m := startEngineAs(t, "govi", []string{"-l", "-n"}).TakeExStartMessages(); m != nil {
+		t.Errorf("vi -l: %q", m)
 	}
 }

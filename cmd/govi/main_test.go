@@ -218,7 +218,7 @@ func TestRun_openFileStartsEditor(t *testing.T) {
 func TestRun_recoverListEmpty(t *testing.T) {
 	recdir := t.TempDir()
 	t.Setenv("EXINIT", "set recdir="+recdir)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 
 	code, stdout, _ := captureRun(t, []string{"-r"}, useStubFrontend)
@@ -238,7 +238,7 @@ func TestRun_recoverList(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("EXINIT", "set recdir="+recdir)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 
 	code, stdout, _ := captureRun(t, []string{"-r"}, useStubFrontend)
@@ -262,7 +262,7 @@ func TestRun_recoverNamedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("EXINIT", "set recdir="+recdir)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 
 	var ran bool
@@ -290,7 +290,7 @@ func TestRun_recoverRecordedName(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("EXINIT", "set recdir="+recdir)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 
 	code, stdout, _ := captureRun(t, []string{"-r"}, useStubFrontend)
@@ -315,7 +315,7 @@ func TestRun_recoverRecordedName(t *testing.T) {
 // data: nvi rcv_read's message, with no program prefix, and exit 1 (D182).
 func TestRun_recoverMissingFile(t *testing.T) {
 	t.Setenv("EXINIT", "set recdir="+t.TempDir())
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 	code, _, stderr := captureRun(t, []string{"-r", "a.txt"}, useStubFrontend)
 	if code != 1 || stderr != "No files named a.txt, readable by you, to recover\n" {
@@ -333,15 +333,20 @@ func TestRun_startupFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("EXINIT", "")
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "EXINIT")
+	unsetEnv(t, "NEXINIT")
 
-	code, _, stderr := captureRun(t, []string{}, useStubFrontend)
+	code, stdout, stderr := captureRun(t, []string{}, useStubFrontend)
 	if code != 1 {
 		t.Fatalf("run() = %d, want 1", code)
 	}
-	if !strings.Contains(stderr, "govi:") {
-		t.Fatalf("stderr = %q, want startup error", stderr)
+	// D391: nvi's M_SYSERR text, naming the file as opened, on the ex
+	// screen (standard output, in standout) with no program name.
+	if want := "Error: " + exrc + ": Permission denied"; !strings.Contains(stdout, want) || stderr != "" {
+		t.Fatalf("stdout %q, stderr %q; want %q on stdout", stdout, stderr, want)
+	}
+	if strings.Contains(stdout, "govi:") || strings.Contains(stdout, "open ") {
+		t.Fatalf("stdout %q has a program name or Go error text", stdout)
 	}
 }
 
@@ -381,7 +386,7 @@ func captureRunAs(t *testing.T, progname string, args []string, setup func()) (i
 func TestRun_prognamePrefix(t *testing.T) {
 	recdir := t.TempDir()
 	t.Setenv("EXINIT", "set recdir="+recdir)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 	for _, name := range []string{"ex", "vi", "foo"} {
 		code, stdout, _ := captureRunAs(t, name, []string{"-r"}, useStubFrontend)

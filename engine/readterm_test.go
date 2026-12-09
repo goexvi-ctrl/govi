@@ -228,6 +228,9 @@ func TestReadFilterSignalVi(t *testing.T) {
 // silently stops there, but prints no empty "name, line: " message.
 func TestReadFilterFailQuietSource(t *testing.T) {
 	e, _, _ := newTermStubEngine(t, "one\n")
+	// A startup command has read the file in (D388): with no file the
+	// :r would fail with "Command failed, no file read in yet." (D390).
+	e.startupFile = true
 	if err := e.runStartupScript("EXINIT", "r !false"); err != nil {
 		t.Fatal(err)
 	}

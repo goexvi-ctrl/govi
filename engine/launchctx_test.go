@@ -22,8 +22,8 @@ func TestLoadStartupLaunchCwd(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("NEXINIT", "")
-	t.Setenv("EXINIT", "")
+	unsetEnv(t, "NEXINIT")
+	unsetEnv(t, "EXINIT")
 	t.Chdir(dir) // not proj: local .exrc must come from launch context
 
 	e := newBareEngine(t)
@@ -46,8 +46,8 @@ func TestLoadStartupLaunchSilent(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("NEXINIT", "")
-	t.Setenv("EXINIT", "")
+	unsetEnv(t, "NEXINIT")
+	unsetEnv(t, "EXINIT")
 
 	e := newBareEngine(t)
 	e.SetLaunchContext(LaunchContext{Silent: true, HomeExrc: exrc})

@@ -22,8 +22,8 @@ func TestLoadStartupHomeNexrc(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("NEXINIT", "")
-	t.Setenv("EXINIT", "")
+	unsetEnv(t, "NEXINIT")
+	unsetEnv(t, "EXINIT")
 
 	e := newBareEngine(t)
 	if err := e.LoadStartup(); err != nil {
@@ -69,8 +69,8 @@ func TestLoadStartupLocalExrcRequiresOption(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("NEXINIT", "")
-	t.Setenv("EXINIT", "")
+	unsetEnv(t, "NEXINIT")
+	unsetEnv(t, "EXINIT")
 	t.Chdir(wd)
 
 	e := newBareEngine(t)
@@ -119,8 +119,8 @@ func TestLoadStartupIgnoresComments(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("NEXINIT", "")
-	t.Setenv("EXINIT", "")
+	unsetEnv(t, "NEXINIT")
+	unsetEnv(t, "EXINIT")
 
 	e := newBareEngine(t)
 	if err := e.LoadStartup(); err != nil {
@@ -304,7 +304,7 @@ func TestExrcDenialIsStartupMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("EXINIT", "set exrc")
 	t.Chdir(dir)
 	e := newBareEngine(t)

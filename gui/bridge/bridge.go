@@ -281,7 +281,14 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 		}
 	}
 	in.eng.InitCwd()
-	if p != "" {
+	if in.eng.StartupFile() {
+		// A startup command (:e, :n, :tag in an exrc file) edited a
+		// file: it is the first file, and the requested one follows it
+		// in the argument list, as in the terminal (D388).
+		if p != "" {
+			in.eng.FollowStartupFile([]string{p})
+		}
+	} else if p != "" {
 		if deferRecoveryCheck {
 			in.eng.SetRecoveryCheck(false)
 		}

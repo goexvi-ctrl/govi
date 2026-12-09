@@ -323,7 +323,9 @@ func TestStartupScriptNoFileYet(t *testing.T) {
 		{"1", "EXINIT, 1: Command failed, no file read in yet."},
 		{"g/a/d", "EXINIT, 1: The global command requires that a file have already been read in"},
 		{"s/a/Z/", "EXINIT, 1: The s command requires that a file have already been read in"},
-		{"2d", "EXINIT, 1: The delete command requires that a file have already been read in"},
+		// Any address fails as "Command failed" (nvi ex_badaddr; D390).
+		{"2d", "EXINIT, 1: Command failed, no file read in yet."},
+		{"d", "EXINIT, 1: The delete command requires that a file have already been read in"},
 	}
 	for _, c := range cases {
 		e := New(&captureFrontend{}, Options{})

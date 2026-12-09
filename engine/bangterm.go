@@ -54,9 +54,13 @@ func (e *Engine) initBangCapture() {
 // commands keep the capture path.
 func (e *Engine) bangTerminal() (TerminalRunner, bool) {
 	tr, ok := e.host.(TerminalRunner)
-	if !ok || e.scr.opts.Bool("bangcapture") || e.cmdRunner != nil ||
-		e.startup || e.exSilent {
+	if !ok || e.scr.opts.Bool("bangcapture") || e.cmdRunner != nil || e.exSilent {
 		return nil, false
+	}
+	if e.startup {
+		// A startup source runs before the screen exists: nvi's
+		// ex_exec_proc gives the command the terminal (D389).
+		return tr, true
 	}
 	if e.scr.mode == ModeExText {
 		return tr, e.exLineMode
@@ -71,6 +75,9 @@ func (e *Engine) bangTerminal() (TerminalRunner, bool) {
 // the terminal is already the editor's: the lines the command has queued so
 // far are written first, so they come before the command's own output.
 func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
+	if e.startup {
+		return e.runBangStartup(tr, cmd)
+	}
 	if e.scr.mode == ModeExText {
 		for i, l := range e.exOut {
 			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
@@ -110,6 +117,27 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 				e.termWriteMsg(tr, msg, true)
 			}
 		}
+	}
+	return nil
+}
+
+// runBangStartup runs a :! of a startup source (EXINIT, an exrc file) on the
+// terminal, which is still the one the editor was started on: what the
+// command writes goes there, before the startup messages, as in nvi. A
+// utility that fails is reported with the startup messages (nvi proc_wait's
+// msgq, with the source's place), ahead of ex's closing "!" (D389).
+func (e *Engine) runBangStartup(tr TerminalRunner, cmd string) error {
+	e.ensureCwd()
+	c := ShellCommand(e.shellProg(), cmd)
+	if e.cwd != "" {
+		c.Dir = e.cwd
+	}
+	interrupted, err := tr.TermRun(c)
+	if interrupted {
+		return errInterrupted
+	}
+	if err != nil {
+		e.startupError(e.msgWhere() + bangErrorMsg(cmd, err))
 	}
 	return nil
 }

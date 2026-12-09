@@ -427,7 +427,14 @@ func resolveOpt(name string) (*optDef, error) {
 func (e *Engine) optsSet(args []string) error {
 	o := &e.scr.opts
 	var errs setErrors
-	fail := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
+	// msgs is every message in the order given, errs only those that make
+	// the command fail: lisp's message does not (nvi f_lisp returns 0).
+	var msgs setErrors
+	fail := func(format string, a ...any) {
+		m := fmt.Sprintf(format, a...)
+		errs = append(errs, m)
+		msgs = append(msgs, m)
+	}
 	disp := optsNone
 	selected := map[string]bool{}
 	for i := 0; i < len(args); i++ {
@@ -484,6 +491,10 @@ func (e *Engine) optsSet(args []string) error {
 				continue
 			}
 			o.b[d.name] = !turnoff
+			if d.name == "lisp" {
+				// nvi f_lisp, on any change of the value (D398).
+				msgs = append(msgs, lispMsg)
+			}
 		case optNum:
 			if turnoff {
 				fail("set: %s option isn't a boolean", name)
@@ -542,9 +553,13 @@ func (e *Engine) optsSet(args []string) error {
 		out = e.optsDump(disp, selected)
 	}
 	if len(errs) == 0 {
+		for _, m := range msgs {
+			e.msgErr(m)
+		}
 		e.showLines(out)
 		return nil
 	}
+	errs = msgs
 	// nvi shows the list right after the error messages; on the screen the
 	// list goes on from the end of the last message (vs_output lcontinue).
 	if e.scr.mode != ModeExText && !e.startup {
@@ -553,6 +568,46 @@ func (e *Engine) optsSet(args []string) error {
 	}
 	e.showLines(out)
 	return errs
+}
+
+// lispMsg is nvi's f_lisp message (common/options_f.c), given whenever the
+// lisp option changes: govi does not implement lisp either.
+const lispMsg = "The lisp option is not implemented"
+
+// SetLispArg applies the -l flag before the startup files, as nvi's
+// opts_init does: lisp and showmatch are set. f_lisp's message is queued
+// before any screen exists; nvi's ex prints it ahead of the file's status
+// line and vi never shows it, so it is kept only when ex is true (D398).
+func (e *Engine) SetLispArg(ex bool) {
+	o := &e.scr.opts
+	o.b["lisp"], o.b["showmatch"] = true, true
+	if ex {
+		e.exStartMsgs = append(e.exStartMsgs, lispMsg)
+	}
+}
+
+// TakeExStartMessages returns and clears the messages queued before any
+// screen existed (SetLispArg), which ex mode prints before the first prompt.
+func (e *Engine) TakeExStartMessages() []string {
+	m := e.exStartMsgs
+	e.exStartMsgs = nil
+	return m
+}
+
+// msgErr shows an error message from a command that does not fail (nvi
+// msgq M_ERR from a function that returns 0): with the startup messages
+// during the startup sources, on the ex output in ex, otherwise on the
+// message line. It carries the place of a command run from a source.
+func (e *Engine) msgErr(m string) {
+	m = e.msgWhere() + m
+	switch {
+	case e.startup:
+		e.startupError(m)
+	case e.scr.mode == ModeExText:
+		e.exEchoMsg(m, MsgError)
+	default:
+		e.scr.msg, e.scr.msgKind = m, MsgError
+	}
 }
 
 // parseOptNum parses a numeric option value as nvi's opts_set does: it must

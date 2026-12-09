@@ -26,7 +26,7 @@ func TestRun_NFlagSkipsRecoveryCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("EXINIT", "set recdir="+recdir)
-	t.Setenv("NEXINIT", "")
+	unsetEnv(t, "NEXINIT")
 	t.Setenv("HOME", t.TempDir())
 
 	eng := startEngineAs(t, "govi", []string{f})

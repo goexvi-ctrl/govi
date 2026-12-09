@@ -141,7 +141,12 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	e.exOut, e.exOutInv = nil, nil
 	e.exLineMode, e.exSilent, e.noPrintDefault = true, silent, true
 	e.exFnFailed, e.batchStartup = false, silent
+	// A message the command gives without failing (lisp's, D398) has the
+	// place msgq gives the -c command (ex_run_str's "-c option" name).
+	oldName, oldLine := e.ifName, e.ifLine
+	e.ifName, e.ifLine = "-c option", 1
 	err := e.exExecute(cmd)
+	e.ifName, e.ifLine = oldName, oldLine
 	e.batchStartup = false
 	out, inv := e.exOut, e.exOutInv
 	e.exOut, e.exOutInv = nil, nil
@@ -163,7 +168,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 				out, inv = appendMarked(out, inv, m, false)
 				continue
 			}
-			out, inv = appendMarked(out, inv, "-c option, 1: "+m, true)
+			out, inv = appendMarked(out, inv, msgAt("-c option", 1, m), true)
 		}
 	case cur.msg != "" && !silent:
 		out, inv = appendMarked(out, inv, cur.msg, cur.msgKind == MsgError)

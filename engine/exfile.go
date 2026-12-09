@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -195,6 +196,9 @@ func (e *Engine) exEdit(c *exCmd) error {
 	}
 	if path == "" {
 		path = e.scr.name
+		if path == "" && e.noFileYet {
+			return e.editStartupTemp()
+		}
 		if path == "" {
 			return fmt.Errorf("No current filename")
 		}
@@ -412,5 +416,23 @@ func (e *Engine) exArgs(c *exCmd) error {
 	} else {
 		e.showOutput(lines)
 	}
+	return nil
+}
+
+// editStartupTemp is :edit with no file name in a startup source, before any
+// file is read in: nvi's ex_edit then edits a file with no name, which
+// file_init backs with a new temporary file, as for vi started with no file
+// (D388). Close removes it.
+func (e *Engine) editStartupTemp() error {
+	tmp, err := e.MakeTempFile()
+	if err != nil {
+		return err
+	}
+	if err := e.Open(tmp); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	e.SetTemporary()
+	e.startupTemp = tmp
 	return nil
 }

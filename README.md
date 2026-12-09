@@ -151,7 +151,7 @@ forms: `+command` is `-c command`, and a bare `-` is `-s`.
 | **`-F`** | Historic no-snapshot option; prints nvi's "no longer supported" warning |
 | **`-g`** | Open the files in **GoVi.app** (macOS) instead of the terminal |
 | **`-G`** | Like **`-g`**, and block until the tabs/windows for *these* files are closed (useful as an `EDITOR`); requires at least one file |
-| **`-l`** | Set the `showmatch` option (and `lisp`, which neither govi nor nvi implements) |
+| **`-l`** | Set the `showmatch` option (and `lisp`, which neither govi nor nvi implements; ex says so) |
 | **`-N`** | Do not look for recovery files when opening files (govi extension; nvi never looks on open). **`-r`**, **`:recover`** and the writing of recovery files are unchanged. Terminal only: GoVi.app (**`-g`**/**`-G`**) always looks |
 | **`-n`** | Do not read startup files or `EXINIT`/`NEXINIT` (govi extension; nvi has no such flag) |
 | **`-R`** | Set the `readonly` option (also selected by invoking the binary as `goview`, `view`, or `nview`) |
@@ -538,13 +538,18 @@ Unless you pass **`-s`** to **`govi`**, startup ex commands are read **before** 
 file to edit is opened, in this order:
 
 1. **`/etc/vi.exrc`** (must be owned by root or you)
-2. **`NEXINIT`** or **`EXINIT`** environment variable (if set, home startup is skipped)
+2. **`NEXINIT`** or **`EXINIT`** environment variable (if set, even to an empty
+   value, home startup is skipped; an empty `NEXINIT` also skips `EXINIT`)
 3. **`$HOME/.nexrc`**, or **`$HOME/.exrc`** if `.nexrc` is missing
 4. **`./.nexrc`** or **`./.exrc`** in the current directory — only if **`:set exrc`**
-   is in effect (from an earlier startup file or default)
+   is in effect (from an earlier startup file or default), and not when it is the
+   home file itself (started in `$HOME`)
 
 Startup files contain **ex** commands, not vi keystrokes. Unsafe startup files
-(group-writable or not owned by you) are rejected.
+(group-writable or not owned by you) are rejected. As in nvi, a startup command
+that edits a file (`:e file`, `:n file`, `:tag name`) makes it the first file, with
+the command-line files after it; a `:!` command, or `set lisp` ("The lisp option
+is not implemented"), makes the terminal ask for Enter before the first screen.
 
 **GoVi.app** follows the same rules when a tab is created. Application **Settings**
 defaults for foreground/background are applied first; startup files and **`:set`**

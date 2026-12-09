@@ -56,20 +56,23 @@ func (e *Engine) LoadStartup() error {
 		return err
 	}
 
-	nexinit := os.Getenv("NEXINIT")
+	// A variable that is set counts even when its value is empty, as in
+	// nvi (ex/ex_init.c: getenv() != NULL): NEXINIT="" turns off EXINIT
+	// and the home startup files (D399).
+	nexinit, haveNexinit := os.LookupEnv("NEXINIT")
 	if ctx.Nexinit != "" {
-		nexinit = ctx.Nexinit
+		nexinit, haveNexinit = ctx.Nexinit, true
 	}
-	exinit := os.Getenv("EXINIT")
+	exinit, haveExinit := os.LookupEnv("EXINIT")
 	if ctx.Exinit != "" {
-		exinit = ctx.Exinit
+		exinit, haveExinit = ctx.Exinit, true
 	}
 
-	if nexinit != "" {
+	if haveNexinit {
 		if err := e.runStartupScript("NEXINIT", nexinit); err != nil {
 			return err
 		}
-	} else if exinit != "" {
+	} else if haveExinit {
 		if err := e.runStartupScript("EXINIT", exinit); err != nil {
 			return err
 		}
@@ -118,22 +121,17 @@ func (e *Engine) LoadStartup() error {
 		cwd = ctx.Cwd
 	}
 
-	v, info, err := e.tryStartupFileAs(filepath.Join(cwd, pathNexrc), pathNexrc, false, false)
+	// nvi ex/ex_init.c: the local file is not read when it is the home
+	// file (the same device and inode), as when vi is started in $HOME;
+	// historic vi read it twice (D387). The test is made before the file is
+	// run, and a skipped .nexrc still keeps .exrc from being read.
+	v, _, err := e.tryStartupFileAs(filepath.Join(cwd, pathNexrc), pathNexrc, false, false, homeID)
 	if err != nil {
 		return err
 	}
-	switch v {
-	case exrcNoExist:
-		v, info, err = e.tryStartupFileAs(filepath.Join(cwd, pathExrc), pathExrc, false, false)
-		if err != nil {
+	if v == exrcNoExist {
+		if _, _, err := e.tryStartupFileAs(filepath.Join(cwd, pathExrc), pathExrc, false, false, homeID); err != nil {
 			return err
-		}
-		if v == exrcOK && sameStartupFile(homeID, info) {
-			return nil
-		}
-	case exrcOK:
-		if sameStartupFile(homeID, info) {
-			return nil
 		}
 	}
 	return nil
@@ -148,12 +146,14 @@ func sameStartupFile(home fileID, local os.FileInfo) bool {
 }
 
 func (e *Engine) tryStartupFile(path string, rootOwn, rootID bool) (exrcVerdict, os.FileInfo, error) {
-	return e.tryStartupFileAs(path, path, rootOwn, rootID)
+	return e.tryStartupFileAs(path, path, rootOwn, rootID, fileID{})
 }
 
 // tryStartupFileAs is tryStartupFile with the name its error messages show:
 // nvi names the local startup files as it opened them, ".nexrc" or ".exrc".
-func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool) (exrcVerdict, os.FileInfo, error) {
+// A file that is skip (the home startup file already read) is found but not
+// run.
+func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool, skip fileID) (exrcVerdict, os.FileInfo, error) {
 	v, info, err := exrcAllowed(path, rootOwn, rootID)
 	if err != nil {
 		return exrcNoPerm, nil, err
@@ -166,12 +166,18 @@ func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool) (exr
 		}
 		return v, info, nil
 	}
+	if sameStartupFile(skip, info) {
+		return exrcOK, info, nil
+	}
+	// nvi ex_run_file -> ex_source: a file that is there but cannot be
+	// read is an M_SYSERR naming it as opened (".exrc", or the home file's
+	// path), and the editor exits (D391).
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return exrcNoPerm, info, fmt.Errorf("%s: %w", path, err)
+		return exrcNoPerm, info, fileSysErr(shown, err)
 	}
 	if len(data) > maxExrcSize {
-		return exrcNoPerm, info, fmt.Errorf("%s: file too large", path)
+		return exrcNoPerm, info, fmt.Errorf("Error: %s: %s", shown, sysErrText(syscall.ENOMEM))
 	}
 	if err := e.runStartupScript(shown, string(data)); err != nil {
 		return exrcNoPerm, info, err
@@ -182,10 +188,9 @@ func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool) (exr
 func exrcAllowed(path string, rootOwn, rootID bool) (exrcVerdict, os.FileInfo, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return exrcNoExist, nil, nil
-		}
-		return exrcNoPerm, nil, err
+		// nvi exrc_isok: a file stat(2) cannot reach is taken as not
+		// there, whatever the reason.
+		return exrcNoExist, nil, nil
 	}
 	if exrcOwnerOK(info, rootOwn, rootID) && info.Mode().Perm()&0022 == 0 {
 		return exrcOK, info, nil

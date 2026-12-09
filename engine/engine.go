@@ -257,13 +257,23 @@ type Engine struct {
 	// exp->lastbcomm). Empty means no previous command.
 	lastBang string
 
-	startup   bool   // true while reading EXINIT / exrc startup information
-	noFileYet bool   // no file read in yet (the startup sources): see needFileYet
-	inGlobal  bool   // a :g/:v body is running (nvi SC_EX_GLOBAL)
-	colonLine string // the vi colon line being run, for the ex input screen
-	sourcing  int    // nesting depth of running :source commands
-	launchCtx LaunchContext
-	cwd       string // per-instance working directory (:cd, relative :read/:write)
+	startup   bool // true while reading EXINIT / exrc startup information
+	noFileYet bool // no file read in yet (the startup sources): see needFileYet
+	// startupFile is set when a startup source edited a file (:e, :n, :tag
+	// in EXINIT or an exrc file; nvi sets sp->frp): it is the first file,
+	// and the command-line files follow it (see StartupFile).
+	startupFile bool
+	// startupTemp is the temporary file a startup :edit with no name and
+	// no file edits (nvi file_init with no name), removed by Close.
+	startupTemp string
+	// exStartMsgs are messages given before any screen exists (-l),
+	// printed by ex before its first prompt (TakeExStartMessages).
+	exStartMsgs []string
+	inGlobal    bool   // a :g/:v body is running (nvi SC_EX_GLOBAL)
+	colonLine   string // the vi colon line being run, for the ex input screen
+	sourcing    int    // nesting depth of running :source commands
+	launchCtx   LaunchContext
+	cwd         string // per-instance working directory (:cd, relative :read/:write)
 
 	// gMsg is the line of output a :g body last put on the vi message line
 	// (gMsgSet says it is valid); a second line moves both to the overlay.
@@ -405,7 +415,12 @@ func (e *Engine) Open(path string) error {
 		return err
 	}
 	s := e.scr
-	if s.mode == ModeExText {
+	// The startup sources run in ex: a file they edit starts on its last
+	// line too, and entering vi then centers it (nvi vi.c v_init; D388).
+	if e.startup {
+		s.centerNext = true
+	}
+	if s.mode == ModeExText || e.startup {
 		if n := s.store.Lines(); n > 0 {
 			s.cursor = Pos{Line: n, Col: s.nviNonblank(n)}
 			s.desiredCol = s.displayCursorColOf(n, s.cursor.Col)
@@ -448,7 +463,10 @@ func (e *Engine) openFile(path string) error {
 		}
 		os.Remove(tmp)
 	}
-	e.noFileYet = false // an :e in a startup file reads one in
+	if e.startup {
+		e.startupFile = true // an :e in a startup file reads one in (D388)
+	}
+	e.noFileYet = false
 	// Remember the file we are leaving as the alternate file.
 	if e.scr != nil && e.scr.name != "" && e.scr.name != name {
 		e.scr.altFile = e.scr.name
@@ -585,6 +603,25 @@ func setOpenReadonly(s *screen, resolved string, exists bool) {
 	}
 }
 
+// StartupFile reports whether a startup source (EXINIT, NEXINIT, an exrc
+// file) edited a file with :e, :n, :tag or the like. That file is then the
+// first one edited, and the host gives the command-line files to
+// FollowStartupFile instead of opening them (nvi common/main.c: "If the tag
+// option or ex startup commands loaded a file, then any file arguments are
+// going to come after it"; D388).
+func (e *Engine) StartupFile() bool { return e.startupFile }
+
+// FollowStartupFile makes the argument list the file a startup source edited
+// followed by files, as nvi's main does. With no files the argument list the
+// startup commands left (none after :e, the :n list after :n) stays.
+func (e *Engine) FollowStartupFile(files []string) {
+	if len(files) == 0 {
+		return
+	}
+	e.scr.argv = append([]string{e.scr.name}, files...)
+	e.scr.argIdx = 0
+}
+
 // OpenArgs sets the file argument list and opens the first file. With no
 // arguments it leaves the initial empty buffer.
 func (e *Engine) OpenArgs(args []string) error {
@@ -599,6 +636,10 @@ func (e *Engine) OpenArgs(args []string) error {
 // Close releases any file handles held by the engine's screens.
 func (e *Engine) Close() error {
 	e.releaseLocks()
+	if e.startupTemp != "" {
+		os.Remove(e.startupTemp)
+		e.startupTemp = ""
+	}
 	e.cscopeReset() // terminate any running cscope subprocesses
 	var firstErr error
 	for _, s := range e.screens {

@@ -312,7 +312,11 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	}
 
 	// A message queued before the REPL starts (the file-load line at an
-	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does.
+	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does,
+	// after any given before the file was read (-l's lisp message).
+	for _, m := range f.eng.TakeExStartMessages() {
+		printMsgLine(out, m, f.eng.InverseErrors())
+	}
 	if m, k := f.eng.TakeMessage(); m != "" {
 		printMsgLine(out, m, k == engine.MsgError && f.eng.InverseErrors())
 	}

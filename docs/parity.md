@@ -279,7 +279,7 @@ auditing reads of each name outside `engine/options.go`.
 | `keytime` | yes | ⚙️ | ⚙️ | |
 | `leftright` | yes | ⚙️ | ⚙️ | left-right scroll mode not wired |
 | `lines` | yes | ✅ | ✅ | |
-| `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi) |
+| `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
 | `lock` | yes | ✅ | ✅ | |
 | `magic` | yes | ✅ | ✅ | |
