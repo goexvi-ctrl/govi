@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 411 (D001-D411). D258-D411 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 413 (D001-D413). D258-D413 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -507,14 +507,14 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi
 - level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
 - level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
-- level 2: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" -- decided: follow nvi
-- level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row -- decided: follow nvi
-- level 5: [D364](#D364) -- `shell` naming a missing program: Go's "fork/exec ..." text instead of nvi's "Error: execl: ..." -- decided: follow nvi
-- level 4: [D365](#D365) -- an empty `shell` option: nvi refuses ("No shell edit option specified"), govi runs /bin/sh -- decided: follow nvi
+- [FIXED] level 2: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" -- decided: follow nvi
+- [FIXED] level 5: [D363](#D363) -- `:sh` exit status: nvi prints "/bin/sh -i: exited with status N" on the normal screen, govi on the vi status row -- decided: follow nvi
+- [FIXED] level 5: [D364](#D364) -- `shell` naming a missing program: Go's "fork/exec ..." text instead of nvi's "Error: execl: ..." -- decided: follow nvi
+- [FIXED] level 4: [D365](#D365) -- an empty `shell` option: nvi refuses ("No shell edit option specified"), govi runs /bin/sh -- decided: follow nvi
 - [FIXED] level 4: [D366](#D366) -- with `stty -ixon`, ^Q is nvi's literal-next character; govi inserts it -- decided: follow nvi (^Q literal-next)
-- level 5: [D367](#D367) -- `Q` and `sh` in ex mode: nvi writes a blank row first, govi overwrites the shell's last row -- decided: follow nvi
-- level 5: [D368](#D368) -- Q `stop` with autowrite: the write message comes after the resume -- decided: follow nvi
-- level 5: [D369](#D369) -- batch `sh`: nvi runs the shell, govi says "Shell not available" and stops -- decided: follow nvi
+- [FIXED] level 5: [D367](#D367) -- `Q` and `sh` in ex mode: nvi writes a blank row first, govi overwrites the shell's last row -- decided: follow nvi
+- [FIXED] level 5: [D368](#D368) -- Q `stop` with autowrite: the write message comes after the resume -- decided: follow nvi
+- [FIXED] level 5: [D369](#D369) -- batch `sh`: nvi runs the shell, govi says "Shell not available" and stops -- decided: follow nvi
 - [FIXED] level 5: [D370](#D370) -- `matchtime=0`: nvi holds the showmatch flash until the next key -- decided: follow nvi
 - [FIXED] level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
 - [FIXED] level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime -- decided: follow nvi
@@ -557,6 +557,8 @@ numbered list when the list is next renumbered.
 - level 5: [D409](#D409) -- ^V or ^Q alone in command mode: govi says "^V isn't a vi command", nvi says nothing
 - level 5: [D410](#D410) -- verbose text-input messages ("No more characters to erase") are not erased by the next key
 - level 5: [D411](#D411) -- `-t tag -c cmd`: nvi shows the command's output on the status row, govi on the startup screen with Press Enter
+- level 5: [D412](#D412) -- a relative `shell` name: nvi's execl fails ("No such file or directory"), govi finds it through PATH
+- level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -590,7 +592,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D411, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D413, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -2687,6 +2689,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07): :su is suspend and :st is stop (nvi looks names up in table order, and its substitute entry is "s"). Left: nvi does not know :sub / :substitute (decision needed), and in batch govi's :su fails with "Suspend not supported" where nvi does nothing. Test: TestExSuspendAbbreviation. Not changed, for the user: nvi does not know `:sub`, `:subs`, `:substitute` ("The sub command is unknown"); govi takes them as substitute.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928, 6 commands): the "Left" note is only half right. In batch, govi's `:stop`, `:suspend`, `:su`, `:st`, `:stop!` and `:suspend!` give "script, N: Suspend not supported" and exit 1, aborting the script. nvi "does nothing" only when there is no job control (outside a tty it prints the output of the rest of the script and exits 0: `stop`, `1p`, `q` prints "line one"). Run from an interactive job-control shell, nvi's batch `stop` really stops the job (cl_suspend, SC_EX branch: kill(0, SIGTSTP)) and `fg` goes on with the script. Fable's view: follow nvi at least by not failing (no message, go on); a real stop in batch is optional and cheap. See the question in section 7.
 - **Decided (user, 2026-12-08):** the batch `:stop` / `:suspend` part follows nvi: the script goes on ([D369](#D369)). `:sub` / `:vg` are still undecided.
+- Fixed (2026-12-08, user: the batch part follows nvi): batch :stop, :suspend, :su, :st and their ! forms stop the job with SIGTSTP, as nvi's cl_suspend does; the script goes on after fg, or at once where nothing can stop it. Autowrite and the readonly refusal apply. :sub / :vg are still undecided. Tests: TestRun_exBatchStopGoesOn, TestBatchStopStopsTheJob.
 - Found by: exfile "su -- abbreviation of suspend parsed as substitute"
 
 <a id="D131"></a>
@@ -6069,7 +6072,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D362"></a>
 
-### D362 -- Autowrite writes a file whose readonly option is set (^Z, :stop, :suspend, :!)
+### D362 -- Autowrite writes a file whose readonly option is set (^Z, :stop, :suspend, :!) [FIXED]
 - Kind: behavioral
 - Operation(s): `^Z` `:stop` `:suspend` `:!cmd` with `autowrite` and `readonly` on a modified buffer; `:n` (message only)
 - Fixture: `file` (5 lines); for `:n`, `file file2`
@@ -6080,11 +6083,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi common/exf.c:1370-1380 file_aw: "if (O_ISSET(sp, O_READONLY)) { msgq(... 266|File readonly, modifications not auto-written); return (1); }". The comment says nvi deliberately follows System V. In govi, engine/exfile.go checkModified skips the write for readonly, but engine/suspend.go doSuspend and engine/bang.go runBangNoRange call e.Save("") without checking readonly.
 - Proposed (Fable, 2026-12-08): follow nvi. This is the only item in the four addenda where govi changes a file on disk that nvi leaves alone; use one shared autowrite helper that checks readonly, and nvi's wording for `:n` (D194's wording is for the non-autowrite case). GoVi.app: ^Z and :stop do not apply, but the `:!` path and any other autowrite site must use the same helper.
 - **Decided (user, 2026-12-08):** follow nvi, ranked level 2: autowrite refuses a readonly file with "File readonly, modifications not auto-written." and the command does not run.
+- Fixed (2026-12-08): one shared autowrite routine (autoWrite, nvi file_aw) is used by ^Z, :stop, :suspend, :!cmd and the file-switching commands (:n, :prev, :rewind, tags, ^^). With readonly set it says "File readonly, modifications not auto-written" (M_INFO) and the command does not run; :! then ends with no "!" and no error, as nvi's ex_bang does. GoVi.app uses the same path. Tests: TestAutowriteReadonlyRefused, TestRun_exBatchStopGoesOn.
 - Found by: research agent r1term
 
 <a id="D363"></a>
 
-### D363 -- `:sh` exit status: where the message goes, and its text
+### D363 -- `:sh` exit status: where the message goes, and its text [FIXED]
 - Kind: cosmetic
 - Operation(s): `:sh` in vi mode and in ex mode, when the shell exits non-zero
 - Fixture: `file`
@@ -6095,11 +6099,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex/ex_shell.c builds the command "<shell> -i" and calls ex_exec_proc; proc_wait names that command in the message; SC_EX_WAIT_NO skips the wait. At HEAD `:!false` matches nvi (see [D302](#D302)), so only `:sh` is left. Not an nvi bug.
 - Proposed (Fable, 2026-12-08): needs the user: does the hold on [D302](#D302) also cover `:sh`, or may `:sh` follow nvi now (message "/bin/sh -i: exited with status N" on the normal screen, nothing on the vi status row)? nvi's behavior is deliberate; recommendation: follow nvi in the terminal. GoVi.app has no normal screen: if `:sh` exists there, the status row is the only place for the message.
 - **Decided (user, 2026-12-08):** follow nvi: "/bin/sh -i: exited with status N" on the normal screen, nothing on the status row (GoVi.app keeps the status row).
+- Fixed (2026-12-08): :sh runs on the terminal; a failing shell is reported there as "/bin/sh -i: exited with status N", with nothing on the status row and no wait. Ex mode uses the same text. GoVi.app keeps the status row. Tests: TestShellOnTerminal, TestPtyExShellNewline.
 - Found by: research agent r1term
 
 <a id="D364"></a>
 
-### D364 -- A `shell` option naming a missing program: Go's error text
+### D364 -- A `shell` option naming a missing program: Go's error text [FIXED]
 - Kind: cosmetic
 - Operation(s): `:sh`, `:!cmd` with `shell=` naming a program that does not exist
 - Fixture: `file`
@@ -6110,11 +6115,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_shell.c ex_exec_proc runs execl in the child, reports the failure with "execl: %s" and _exit(127). The "fork/exec" text is Go's os/exec error. Where the two lines go depends on [D363](#D363). Not an nvi bug.
 - Proposed (Fable, 2026-12-08): follow nvi. A Go runtime text leaks out; nvi prints its two lines. Map the exec error in engine/shell.go and engine/bang.go.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): a missing shell gives nvi's two lines, "Error: execl: <shell>: No such file or directory", then "<cmd>: exited with status 127", for :sh, :! (terminal, capture path, ex mode) and batch. Left: a relative shell name and a filter with a missing shell ([D412](#D412), [D413](#D413)). Tests: TestShellMissingProgram, TestRun_exBatchShell.
 - Found by: research agent r1term
 
 <a id="D365"></a>
 
-### D365 -- An empty `shell` option: nvi refuses, govi runs /bin/sh
+### D365 -- An empty `shell` option: nvi refuses, govi runs /bin/sh [FIXED]
 - Kind: behavioral
 - Operation(s): `:sh`, `:!cmd` with `shell=` empty, in vi mode and in batch
 - Fixture: `file`
@@ -6125,6 +6131,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_shell / ex_exec_proc call opts_empty(sp, O_SHELL, 0) (common/options_f.c): "No %s edit option specified". Not an nvi bug.
 - Proposed (Fable, 2026-12-08): follow nvi. A user who empties `shell` to block shell escapes gets a shell anyway in govi. Check the other users of `shell` (filters, `:r !`, `:w !`, file name expansion) at the same time; the batch text should be nvi's message.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): with shell empty, :sh, :!, the filters, :r ! and :w ! say "No shell edit option specified" and run nothing (:! and the filters do not fail; ex still prints "!"), and file names are not expanded through the shell. Left: in vi, :r ! shows the message on the status row, nvi on the screen with the continue prompt. Tests: TestEmptyShellOption, TestRun_exBatchShell.
 - Found by: research agent r1term
 
 <a id="D366"></a>
@@ -6145,7 +6152,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D367"></a>
 
-### D367 -- Ex mode from vi, and `:sh` in ex mode: nvi writes a newline first
+### D367 -- Ex mode from vi, and `:sh` in ex mode: nvi writes a newline first [FIXED]
 - Kind: cosmetic
 - Operation(s): `Q` (vi to ex), and `sh` in ex mode (Q or `-e`)
 - Fixture: `file`; for `Q`, the normal screen full of shell output (`seq 1 30`), then `./vi file`
@@ -6156,11 +6163,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_ex.c:83 v_exmode: `(void)ex_puts(sp, "\n"); /* Move out of the vi screen. */`. ex/ex_shell.c passes `need_newline = !F_ISSET(sp, SC_SCR_EXWROTE)` for `:sh`, while ex_bang.c passes `!F_ISSET(sp, SC_EX | SC_SCR_EXWROTE)` for `:!`. So `!echo hi` in Q mode has no blank row in either editor (matches at HEAD, 2/2). [D176](#D176) still matches with a blank primary screen; the extra newline shows only when the normal screen has content. Same family as [D355](#D355). Not an nvi bug (the `:sh` / `:!` asymmetry may be accidental).
 - Proposed (Fable, 2026-12-08): follow nvi. Without the newline govi's `:` prompt overwrites the last row of the user's shell output. Confidence high for Q, medium for the `sh` row. GoVi.app: no normal screen, does not apply.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): Q and ^\ write nvi's newline after leaving the vi screen, and :sh in ex mode writes one before the shell runs. Tests: TestPtyExModeStartsAtBottom, TestPtyExShellNewline, TestShellOnTerminal.
 - Found by: research agent r1term
 
 <a id="D368"></a>
 
-### D368 -- Q `stop` with autowrite: the write message comes after the resume
+### D368 -- Q `stop` with autowrite: the write message comes after the resume [FIXED]
 - Kind: cosmetic
 - Operation(s): `stop` in ex mode with `autowrite` and a modified buffer
 - Fixture: `file`
@@ -6171,11 +6179,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_stop.c calls file_aw; in ex mode the message is flushed before cl_suspend sends SIGTSTP. In vi mode both show the message after the resume (matches).
 - Proposed (Fable, 2026-12-08): follow nvi. An ordering difference with no reason to keep govi's; flush ex output before stopping (engine/suspend.go). Low value. GoVi.app: does not apply.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): in ex mode the autowrite message is written on the terminal before the stop. Test: TestExStopWriteMessageBeforeStop.
 - Found by: research agent r1term
 
 <a id="D369"></a>
 
-### D369 -- Batch `sh`: nvi runs the shell and goes on, govi refuses
+### D369 -- Batch `sh`: nvi runs the shell and goes on, govi refuses [FIXED]
 - Kind: batch-only
 - Operation(s): `sh` in an `-e -s` script
 - Fixture: `file`; script `sh`, `echo from-shell`, `exit 5`, `1p`, `q`
@@ -6186,6 +6195,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_shell.c has no batch check. The govi message comes from engine/shell.go:172. The same batch family: `:stop` / `:suspend` ([D130](#D130)).
 - Proposed (Fable, 2026-12-08): keep govi (other reason): nvi's result depends on how much of the script its stdio has already read (confirmed by the long-script run), so it cannot be copied faithfully. One part could still follow nvi: go on with the script instead of stopping with exit 1 (engine/shell.go:172). Low value.
 - **Decided (user, 2026-12-08):** follow nvi: batch `sh`, and batch `:stop` / `:suspend` ([D130](#D130)), let the script go on as nvi does.
+- Fixed (2026-12-08): batch sh runs "<shell> -i" with the editor's own streams after nvi's newline. A short script's shell sees end of input and the script goes on; a long script's rest is read by the shell, and its failing status stops the script, as in nvi. Only the split point differs (read buffer sizes). Tests: TestRun_exBatchShell, TestRun_exBatchShellReadsRestOfScript.
 - Found by: research agent r1term
 
 <a id="D370"></a>
@@ -6800,6 +6810,30 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs -c on the tag line on the startup ex screen: the output or error, then "Press Enter to continue:"; the vi status row keeps the file line. Ex mode runs the command.
 - Reproduced: tags fix agent, 2026-12-08
 - Found by: tags fix agent
+
+<a id="D412"></a>
+
+### D412 -- A relative `shell` name
+- Kind: behavioral
+- Operation(s): `:set shell=sh`, then `:!cmd`
+- Fixture: any file
+- Keys: batch `set shell=sh`, `!echo hi`, `1p`
+- nvi: "Error: script, 2: execl: sh: No such file or directory", then "script, 2: echo hi: exited with status 127": execl does not search PATH.
+- govi: prints "hi": Go's exec.Command finds /bin/sh through PATH.
+- Reproduced: shellsusp fix agent, 2026-12-08
+- Found by: shellsusp fix agent
+
+<a id="D413"></a>
+
+### D413 -- A filter with a missing shell
+- Kind: behavioral
+- Operation(s): `!` filter with `shell` naming a missing program
+- Fixture: `line one`, `line two`
+- Keys: batch `set shell=/no/such/sh`, `1!tr a-z A-Z`, `%p`
+- nvi: line 1 is replaced by the empty output (deleted); `%p` prints "line two". The status-127 line comes before the execl line.
+- govi: the buffer is unchanged; `%p` prints both lines; the two messages come in nvi's `:!` order.
+- Reproduced: shellsusp fix agent, 2026-12-08
+- Found by: shellsusp fix agent
 
 ## Excluded / not counted
 
