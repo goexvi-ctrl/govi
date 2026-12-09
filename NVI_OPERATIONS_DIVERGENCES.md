@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 415 (D001-D415). D258-D415 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 419 (D001-D419). D258-D419 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -519,15 +519,15 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
 - [FIXED] level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime -- decided: follow nvi
 - [FIXED] level 4: [D373](#D373) -- `escapetime` / `notimeout` ignored for a lone <Esc> and the terminal's cursor keys (the "Left" part of D151) -- decided: follow nvi; GoVi.app differs
-- level 3: [D374](#D374) -- `d0 d^ y0 y^ c0 c^ >0 <0` with an empty range: nvi fails with a bell, govi acts (`c0X<Esc>` inserts) -- decided: follow nvi
-- level 5: [D375](#D375) -- `dG dH dL dM d} d'a yG <G >G` in an empty file: nvi bells, govi is silent -- decided: follow nvi
-- level 5: [D376](#D376) -- `)` on a last line that is empty or blank: nvi is silent, govi rings -- decided: follow nvi
-- level 4: [D377](#D377) -- `y]]` / `d99999]]` with no later section: nvi is linewise, govi characterwise -- decided: follow nvi
+- [FIXED] level 3: [D374](#D374) -- `d0 d^ y0 y^ c0 c^ >0 <0` with an empty range: nvi fails with a bell, govi acts (`c0X<Esc>` inserts) -- decided: follow nvi
+- [FIXED] level 5: [D375](#D375) -- `dG dH dL dM d} d'a yG <G >G` in an empty file: nvi bells, govi is silent -- decided: follow nvi
+- [FIXED] level 5: [D376](#D376) -- `)` on a last line that is empty or blank: nvi is silent, govi rings -- decided: follow nvi
+- [FIXED] level 4: [D377](#D377) -- `y]]` / `d99999]]` with no later section: nvi is linewise, govi characterwise -- decided: follow nvi
 - nvi-bug group (proposed): [D378](#D378) -- nvi crashes (SIGBUS) on `d(` `y(` `c(` from column 0 of an indented line; keep govi -- decided: keep govi
-- level 5: [D379](#D379) -- a count before `'` or `` ` ``: nvi says "Usage: '['a-z]", govi nothing -- decided: follow nvi
-- level 5: [D380](#D380) -- searches in an empty file: different messages, and nvi does not remember the pattern -- decided: follow nvi, keep govi for `` `a ``
-- level 5: [D381](#D381) -- bad count or buffer on an empty file: nvi reports the argument error first (`:ya`, `:d`, `:>`, `:<`, `:j`, `:co`, `:k`) -- decided: follow nvi
-- level 4: [D382](#D382) -- `w W e E` and word operators on a whitespace-only last line act from column 0 in nvi (last-line sibling of D003) -- decided: follow nvi
+- [FIXED] level 5: [D379](#D379) -- a count before `'` or `` ` ``: nvi says "Usage: '['a-z]", govi nothing -- decided: follow nvi
+- [FIXED] level 5: [D380](#D380) -- searches in an empty file: different messages, and nvi does not remember the pattern -- decided: follow nvi, keep govi for `` `a ``
+- [FIXED] level 5: [D381](#D381) -- bad count or buffer on an empty file: nvi reports the argument error first (`:ya`, `:d`, `:>`, `:<`, `:j`, `:co`, `:k`) -- decided: follow nvi
+- [FIXED] level 4: [D382](#D382) -- `w W e E` and word operators on a whitespace-only last line act from column 0 in nvi (last-line sibling of D003) -- decided: follow nvi
 - [FIXED] level 4: [D383](#D383) -- `:s///c` in ex mode (batch, `-e`, Q): govi has no line-based confirm; the answers run as commands -- decided: follow nvi
 - [FIXED] level 2: [D384](#D384) -- `:g/pat/s//rep/c`: govi ignores the c flag inside `:g` and substitutes everything -- decided: follow nvi
 - [FIXED] level 5: [D385](#D385) -- the first `:s///c` prompt ends with a period -- decided: follow nvi
@@ -561,6 +561,10 @@ numbered list when the list is next renumbered.
 - level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
 - [FIXED] level 3: [D414](#D414) -- `:s///c|cmd` ran the rest of the line before the answers
 - nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi
+- level 5: [D416](#D416) -- with verbose a failed motion rings the bell as well as showing the message (nvi: message only)
+- level 4: [D417](#D417) -- `]]` as an operator target stops at (and includes) a `}` line in nvi
+- nvi-bug group (proposed): [D418](#D418) -- nvi crashes on `d)` `y)` `c)` from the middle of a blank last line; keep govi
+- level 5: [D419](#D419) -- the ruler column for a cursor on a tab: nvi shows the screen column, govi the character position
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -594,7 +598,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D415, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D419, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6266,7 +6270,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D374"></a>
 
-### D374 -- An operator whose range is empty (`d0 d^ y0 y^ c0 c^ <0 >0 !0`): nvi fails with a bell, govi does nothing silently or starts inserting
+### D374 -- An operator whose range is empty (`d0 d^ y0 y^ c0 c^ <0 >0 !0`): nvi fails with a bell, govi does nothing silently or starts inserting [FIXED]
 - Kind: behavioral
 - Operation(s): `d0` `d^` `y0` `y^` `c0` `c^` `<0` `>0` `!0` (at column 0 for `0`; at the first non-blank for `^`)
 - Fixture: `["a","bc","","d e","fgh ijk."]` ; `["  indented text","plain"]` (cursor opens on the first non-blank, col 2)
@@ -6277,11 +6281,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_left.c v_zero: "The 0 command succeeded if used as a command in the first column but failed if used as a motion component in the same situation" (`v_sol` then `return (1)`); v_first: the same for `^` on the first non-blank. An historic compatibility rule, not an nvi bug. The `h` and `b` forms at column 0 already match ([D203](#D203): `dh` re-checked, same).
 - Proposed (Fable, 2026-12-08): follow nvi. A stated historic rule. Note the visible consequence: `c0X<Esc>` at column 0 then runs `X` and `<Esc>` as commands, as in nvi.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): `0` as a motion from column 0 and `^` from the first non-blank fail with the bell (verbose: "Already in the first column"), also in an empty file, as nvi's v_zero/v_first. `y0P` says "The default buffer is empty", and `c0X<Esc>` runs `X` and <Esc> as commands. Left: with verbose govi also rings ([D416](#D416)). Test: engine/motionempty_test.go TestOperatorEmptyRangeFails.
 - Found by: research agent r3motion
 
 <a id="D375"></a>
 
-### D375 -- An operator with G H L M } ' in an EMPTY file: nvi bells, govi is silent
+### D375 -- An operator with G H L M } ' in an EMPTY file: nvi bells, govi is silent [FIXED]
 - Kind: behavioral
 - Operation(s): `dG` `dH` `dL` `dM` `d}` `d'a` `d_` `yG` `<G` `>G` and the like (d, y, <, > with those motions)
 - Fixture: empty file
@@ -6292,11 +6297,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/vi.c:795-815 and 869-882: "If the current line is missing, i.e. the file is empty, historic vi allowed c<motion> or !<motion> to insert text. Otherwise fail -- most motion commands will have already failed, but some, e.g. G, succeed in empty files": `v_emsg(sp, NULL, VIM_EMPTY)` returns 1 (bell). Deliberate.
 - Proposed (Fable, 2026-12-08): follow nvi. Only `c` and `!` may act on an empty file; the rest fail with VIM_EMPTY. One empty-file check in the operator dispatch. This also covers `d}` / `y}` in an empty file ([D061](#D061)).
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): in an empty file an operator other than c and ! fails with VIM_EMPTY after its motion succeeds (dG dH dL dM d} d'a yG <G >G d_ ~G); d) rings as cs_init does. The dd/yy message is nvi's "The file is empty". Left: the verbose bell ([D416](#D416)); `` d`a `` keeps govi ([D380](#D380)). Test: TestOperatorEmptyFile.
 - Found by: research agent r3motion
 
 <a id="D376"></a>
 
-### D376 -- `)` (also `d)` `y)` `c)`) on a last line that is empty or only blanks: nvi is silent, govi rings the bell
+### D376 -- `)` (also `d)` `y)` `c)`) on a last line that is empty or only blanks: nvi is silent, govi rings the bell [FIXED]
 - Kind: cosmetic
 - Operation(s): `)` `d)` `y)` `c)` with the cursor on the last line when that line is empty or whitespace-only
 - Fixture: `["a. b",""]` ; `["a","",""]` ; `["x y","z."," "]` ; `["",""]`
@@ -6307,11 +6313,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_sentence.c:76-86: from an empty (CS_EMP) line `cs_fblank` runs to EOF and, when the position did not change, the code does `return (1)` without calling `v_eof`, so nothing is printed and no bell rings. On a last line that is not empty the bell still rings in both. Looks like an oversight in nvi (the neighboring EOF branch calls v_eof), harmless.
 - Proposed (Fable, 2026-12-08): follow nvi. Only a missing bell, not a bug by the user's test; the weakest "follow" of the set (keeping govi's bell would also be defensible). Very low value.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): ) d) y) c) from an empty or blank-only last line fail without a bell; a count, or a last line with text, still rings. Left: `G$d)` from the middle of a blank last line, where nvi crashes ([D418](#D418)). Test: TestSentenceBlankLastLine.
 - Found by: research agent r3motion
 
 <a id="D377"></a>
 
-### D377 -- `y]]` `d]]` `c]]` `>]]` with no section after the cursor: nvi cuts whole lines, govi cuts characters
+### D377 -- `y]]` `d]]` `c]]` `>]]` with no section after the cursor: nvi cuts whole lines, govi cuts characters [FIXED]
 - Kind: behavioral
 - Operation(s): `y]]` `d]]` `c]]` `>]]` (and with a count that runs past the last section) when there is no later section boundary
 - Fixture: `["a","bc","","d e","fgh ijk."]` ; `["a","b","\fc","d","","e","\ff","g"]`
@@ -6322,6 +6329,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_section.c v_sectionf: VM_LMODE is set when `m_start.cno == 0` or at or before the first non-blank (lines 86-93); `ret1:` then ends the range at the last line's last character (147-150). The same rule is why `d}` / `y}` to the end of the file is linewise ([D061](#D061), fixed for `}`); `]]` was missed. Not an nvi bug: historic rule. The ^L boundaries themselves match ([D262](#D262)).
 - Proposed (Fable, 2026-12-08): follow nvi. nvi has no defect here (unlike bare `}` in D061); reuse the D061 code for `]]` as an operator target.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): with no later section, an operator with ]] from at or before the first non-blank cuts whole lines to the end of the file (y]]P, d99999]] "8 lines deleted", 3Gd99999]]). Left: a `}` line as the section end for an operator ([D417](#D417)). Test: TestSectionToEOFLinewise.
 - Found by: research agent r3motion
 
 <a id="D378"></a>
@@ -6341,7 +6349,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D379"></a>
 
-### D379 -- A count before ' or `: nvi says "Usage: '['a-z]", govi says nothing
+### D379 -- A count before ' or `: nvi says "Usage: '['a-z]", govi says nothing [FIXED]
 - Kind: cosmetic (message)
 - Operation(s): `3'a` `3'z` `3''` `3`a` `3'<` and as targets `d3'z`
 - Fixture: `["a","bc","","d e","fgh ijk."]`
@@ -6352,11 +6360,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: the vikeys table has no V_CNT for ' and `, so vi.c:638 prints the usage via `v_emsg(VIM_USAGE)` (vi/v_cmd.c:171 and 380). Fable's probe confirmed the key handling already matches (`3'aX<Esc>` appends "X" in both, `d3'zdd` leaves the same buffer), so only the message is missing.
 - Proposed (Fable, 2026-12-08): follow nvi. Small: engine vi command dispatch.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): the usage message was set but cleared by the next key. As in nvi, a message now stays on the message line while the next command is only partly typed, and goes when that command ends or text input starts. This applies to every message (3'z, 3mz, 3`"). Left: after a colon error and a partial command nvi redraws the message without its period and parks the cursor on the message line. Test: TestMessageStaysWhileTyping.
 - Found by: research agent r3motion
 
 <a id="D380"></a>
 
-### D380 -- In an empty file: search messages, and nvi does not remember the pattern
+### D380 -- In an empty file: search messages, and nvi does not remember the pattern [FIXED]
 - Kind: behavioral
 - Operation(s): `/pat` `?pat` `/^` `/$` `//` `/` then `n` `N` in an empty file; `` `a ``
 - Fixture: empty file
@@ -6367,11 +6376,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi's search code returns "File empty" before it stores the pattern (vi/v_search.c, common/search.c). Fable's challenge 2 asked for Kind behavioral: confirmed by the `0n` case.
 - Proposed (Fable, 2026-12-08): follow nvi, except the `` `a `` case, which is keep govi (nvi bug: "Error: unable to retrieve line 1" is an internal error text). nvi answers "File empty" before it stores or looks at the pattern.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): in an empty file / ? // /^ /$ d/ and ex search addresses say "File empty; nothing to search" before looking at the pattern, which is not saved, so n says "No previous search pattern". `` `a `` keeps govi (silent). Test: TestSearchEmptyFile.
 - Found by: research agent r3motion
 
 <a id="D381"></a>
 
-### D381 -- A bad count or buffer on an empty file: argument errors come before "Illegal address"
+### D381 -- A bad count or buffer on an empty file: argument errors come before "Illegal address" [FIXED]
 - Kind: cosmetic (message, error order)
 - Operation(s): `:ya 0` `:ya 2 x` `:ya x y` `:ya "x` `:ya 1x`, and the same kind of argument errors for `:d` `:co` `:>` `:<` `:j` `:k`
 - Fixture: empty file
@@ -6382,11 +6392,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: observed order only: nvi reports the argument error before the empty-file address error. The nvi source was not traced. This answers Fable's challenge 15: the order applies to the other count/buffer commands too, so fix them together.
 - Proposed (Fable, 2026-12-08): follow nvi. Check the argument-error order for every command with a count or buffer before fixing only `:ya`.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): nvi's argument parse (count, buffer, line, key, flags, leftovers) runs before address verification for # < = > @ c co d j k l ma m nu p pu t ya, so "Count may not be zero", the usage line or "x: bad line specification" comes before "Illegal address", also for :9ya 0 on a short file. Test: TestExArgErrorBeforeAddress.
 - Found by: research agent r3motion
 
 <a id="D382"></a>
 
-### D382 -- On a whitespace-only LAST line, `w` `W` `e` `E` and the word operators act from column 0 in nvi
+### D382 -- On a whitespace-only LAST line, `w` `W` `e` `E` and the word operators act from column 0 in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): bare `w` `W` `e` `E`; `dw` `dW` `de` `dE` `cw` `ce` `yw` `ye`
 - Fixture: `["   "]` (three blanks) ; `["\t\t"]` ; `["a","   "]`; one-blank, and blank-line-not-last (`["a","   ","b"]`) fixtures agree
@@ -6397,6 +6408,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: Fable's challenge 3 corrected the source: the rule is nvi vi/getc.c:55-57 (cs_init), which treats a whitespace-only line as empty (CS_EMP) and forces the column to 0; v_word.c fword follows from it. When the blank line is not the last line the results are those of the "empty line" family in [D003](#D003) and agree. A last-line sibling of D003.
 - Proposed (Fable, 2026-12-08): follow nvi. cs_init deliberately treats a whitespace-only line as empty; only blanks are affected, so no text is lost. Confidence medium: the bare `w` landing on column 0 without a bell is odd but follows from the CS_EMP rule. Low value.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): on a blank-only last line w W e E go to column 0 without a bell (the bell only from column 0), and dw dW de dE cw ce yw ye take every blank from column 0 through the cursor; yw leaves the cursor in place. Left: the ruler on a tab ([D419](#D419)). Test: TestWordBlankLastLine.
 - Found by: research agent r3motion
 
 <a id="D383"></a>
@@ -6866,6 +6878,55 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: subconf fix agent, 2026-12-08
 - Notes: likely an nvi bug.
 - Found by: subconf fix agent
+
+<a id="D416"></a>
+
+### D416 -- With verbose, a failed motion rings the bell as well as showing the message
+- Kind: cosmetic
+- Operation(s): failed motions and operators with `verbose` set
+- Fixture: `abc`; an empty file
+- Keys: `":set verbose\rh"` ; `"dh"` ; `"dk"` ; `"d|"` ; `"d0"` ; empty file `"dG"`
+- nvi: the message (e.g. "Already in the first column") and no bell: with verbose M_BERR becomes M_ERR.
+- govi: the same message and one bell (applyMotionOrOp and the dd path always ring).
+- Reproduced: motion fix agent, 2026-12-08
+- Found by: motion fix agent
+
+<a id="D417"></a>
+
+### D417 -- `]]` as an operator target stops at a `}` line in nvi
+- Kind: behavioral
+- Operation(s): `d]]` with a line starting with `}` below
+- Fixture: `["a","bc","}","d e"]` ; `["ab","bc","}","d e"]`
+- Keys: `"d]]"` ; `"ld]]"`
+- nvi: `["d e"]` ; `["a","d e"]` (v_section.c: ISMOTION && p[0]=='}' -> adjust2: the `}` line ends the range and is included).
+- govi: `[""]` ; `["a"]` (cuts to the end of the file).
+- Reproduced: motion fix agent, 2026-12-08
+- Found by: motion fix agent
+
+<a id="D418"></a>
+
+### D418 -- nvi crashes on `d)` `y)` `c)` from the middle of a blank-only last line
+- Kind: behavioral
+- Operation(s): `)` as an operator target
+- Fixture: `["x y","   "]`
+- Keys: `"G$d)"` ; `"G$y)P"` ; `"G$c)X\x1b"`
+- nvi: the editor dies; the screen is left frozen. `--vp->m_stop.cno` wraps from column 0 in v_sentencef.
+- govi: no crash; `G$d)` deletes the whole last line, leaving `["x y"]`.
+- Reproduced: motion fix agent, 2026-12-08
+- Notes: a sibling of [D378](#D378).
+- Found by: motion fix agent
+
+<a id="D419"></a>
+
+### D419 -- The ruler column for a cursor on a tab
+- Kind: cosmetic
+- Operation(s): `ruler` with the cursor on a tab
+- Fixture: `["\tx"]` ; `["a\tx"]`
+- Keys: `":set ruler\r0"` ; `":set ruler\rl"`
+- nvi: "1,8" ; "1,8" (the screen column of the cursor, at the tab's end).
+- govi: "1,1" ; "1,2". The cursor is drawn in the same cell in both.
+- Reproduced: motion fix agent, 2026-12-08
+- Found by: motion fix agent
 
 ## Excluded / not counted
 
