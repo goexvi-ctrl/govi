@@ -102,6 +102,12 @@ func (t errFileTruncated) Unwrap() error { return t.err }
 // warning to a failed write that is not an append; govi's temp+rename write
 // leaves the old file whole, and says so only when it did truncate it.
 func writeFailErr(name string, err error) error {
+	// A buffer line that could not be read is reported as nvi's db_err
+	// does (common/vi_db1.c), not as a failure of the file written.
+	var re *buffer.ReadError
+	if errors.As(err, &re) {
+		return fmt.Errorf("Error: unable to retrieve line %d", re.Line)
+	}
 	msg := fileSysErr(name, err)
 	var t errFileTruncated
 	if errors.As(err, &t) {

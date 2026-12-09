@@ -81,8 +81,11 @@ func (c *exCmd) overrideHint() string {
 	if c.noBang {
 		return ""
 	}
-	return "; use ! to override"
+	return overrideHintText
 }
+
+// overrideHintText ends a refusal that ! overrides (nvi FS_POSSIBLE).
+const overrideHintText = "; use ! to override"
 
 // exCmdDef describes one ex command: its full name, how it is looked up, and
 // its handler.

@@ -671,12 +671,25 @@ func (e *Engine) exWrite(c *exCmd) error {
 		if target == "" {
 			return fmt.Errorf("No current filename")
 		}
+		// The buffer's own file (nvi noname): an unforced write that does
+		// not append is refused when the file changed on disk since it was
+		// read or written (common/exf.c file_write), and the file's new
+		// status is kept after the write, even a failed one.
+		noname := arg == "" || e.samePath(arg, e.scr.name)
+		if noname && !c.force && !appendMode {
+			if err := e.checkNewer(e.scr.exf, e.resolvePath(target), target, c.overrideHint()); err != nil {
+				return err
+			}
+		}
 		if err := dirWriteErr(e.resolvePath(target), target); err != nil {
 			return err
 		}
 		_, statErr := os.Stat(e.resolvePath(target))
 		wasNew := os.IsNotExist(statErr)
 		n, b, err := e.writeRange(e.resolvePath(target), l1, l2, appendMode)
+		if noname {
+			e.scr.disk = stampPath(e.resolvePath(target))
+		}
 		if err != nil {
 			// nvi file_write reports the file it opened; govi's error may
 			// name its temp file (D195).
@@ -690,7 +703,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 	}
 	// Save resolves the name against the current directory at write time; pass it
 	// through as given so the buffer's name stays relative (nvi FR_NAME).
-	if err := e.Save(arg); err != nil {
+	if err := e.save(arg, c.force, c.overrideHint()); err != nil {
 		return err
 	}
 	// Writing a temporary buffer (govi -g, no file) to a real, named file makes
@@ -757,7 +770,9 @@ func (e *Engine) SaveAs(path string) error {
 	}
 	e.scr.name = path // as given; Save resolves it at write time
 	e.fe.SetTitle(filepath.Base(path))
-	if err := e.Save(path); err != nil {
+	// The host's save panel has asked before replacing an existing file,
+	// so the "modified more recently" test is not made: the write is forced.
+	if err := e.save(path, true, ""); err != nil {
 		return err
 	}
 	if e.scr.tempFile {
@@ -770,7 +785,13 @@ func (e *Engine) SaveAs(path string) error {
 
 // Save writes the buffer to path (or the current file when path is empty).
 // An untitled buffer adopts path as its name on the first successful save.
-func (e *Engine) Save(path string) error {
+// It is :w: writing the buffer's own file is refused when the file changed on
+// disk since it was read or written.
+func (e *Engine) Save(path string) error { return e.save(path, false, overrideHintText) }
+
+// save is Save. force is nvi's FS_FORCE (:w!), which skips the "file modified
+// more recently than this copy" test; hint ends that refusal (see checkNewer).
+func (e *Engine) save(path string, force bool, hint string) error {
 	// `given` is the name as typed, or the buffer's current as-given name. It is
 	// resolved against the current directory only here, at write time, so a :cd
 	// between editing and :w sends the file to the new directory (nvi behavior).
@@ -782,6 +803,13 @@ func (e *Engine) Save(path string) error {
 		return fmt.Errorf("No current filename")
 	}
 	target := e.resolvePath(given)
+	// Writing the buffer's own file (nvi noname): see checkNewer.
+	noname := e.scr.name != "" && e.samePath(given, e.scr.name)
+	if noname && !force {
+		if err := e.checkNewer(e.scr.exf, target, given, hint); err != nil {
+			return err
+		}
+	}
 	if err := dirWriteErr(target, given); err != nil {
 		return err
 	}
@@ -800,6 +828,12 @@ func (e *Engine) Save(path string) error {
 	// already refused by the readonly guard, which setOpenReadonly sets for
 	// such a file at open.
 	n, b, err := e.writeFile(target)
+	// nvi keeps the file's new status after a write of its own file, even a
+	// failed one, "so the user can clean up the disk and rewrite without
+	// having to force it" (common/exf.c file_write).
+	if noname {
+		e.scr.disk = stampPath(target)
+	}
 	if err != nil {
 		// nvi file_write reports the file it opened ("Error: name: reason");
 		// the atomic write's error may name its temp file (D195). The

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"io"
 	"os"
 	"time"
 
@@ -32,9 +33,14 @@ type exf struct {
 	newFile  bool
 	tempFile bool // backed by a throwaway temp file (govi -g, no file); discarded on exit
 
-	// file is the paged-file handle backing the buffer, if any. nil for an
-	// in-memory buffer.
-	file *os.File
+	// file releases the private snapshot of the file that backs a paged
+	// buffer (buffer.NewPagedFile), if any. nil for an in-memory buffer.
+	file io.Closer
+
+	// disk is what was last known of the file on disk, for the "file
+	// modified more recently than this copy" test of a write (nvi EXF
+	// mtime, mdev, minode).
+	disk diskStamp
 
 	// Recovery and lock state belong to the file, as in nvi's EXF
 	// (ep->rcv_path, F_RCV_ON, ep->fd): each file open in some screen has
@@ -54,7 +60,7 @@ type exf struct {
 
 // newExf returns a file over store with a fresh undo log and mark set.
 func newExf(store buffer.LineStore, name string) *exf {
-	return &exf{store: store, log: undo.New(store), marks: mark.New(), name: name}
+	return &exf{store: store, log: undo.New(store), marks: mark.New(), name: name, disk: stampOf(nil)}
 }
 
 // attachExf makes s a view of x, detaching it from its previous file.

@@ -18,6 +18,11 @@ const scanChunk = 64 * 1024
 // original is a read-only view of the unedited source file. It is never loaded
 // fully into memory: a sparse index of line-start byte offsets is built once,
 // and individual line contents are read on demand via the underlying sourceAt.
+// For a file being edited the source is a private snapshot taken at open
+// (openSnapshot), never the file itself, so nothing done to the file afterwards
+// -- another program rewriting it in place, or govi's own in-place write --
+// can change what the buffer holds (nvi reads the whole file into its database
+// at open, common/vi_db1.c, to the same effect).
 type original struct {
 	src    sourceAt
 	size   int64
@@ -54,22 +59,51 @@ type original struct {
 // blockAt returns the cached bytes starting at file offset pos, loading a fresh
 // scanChunk-sized block if pos falls outside the currently cached one. The
 // returned slice aliases blockBuf and is only valid until the next blockAt call;
-// callers must copy out anything they keep. An empty result means EOF at pos.
-func (o *original) blockAt(pos int64) []byte {
+// callers must copy out anything they keep. An empty result with a nil error
+// means EOF at pos; a read error other than EOF is returned, so a failed read
+// is never mistaken for the end of the file (an empty line).
+func (o *original) blockAt(pos int64) ([]byte, error) {
 	if o.blockLen > 0 && pos >= o.blockPos && pos < o.blockPos+int64(o.blockLen) {
-		return o.blockBuf[pos-o.blockPos : o.blockLen]
+		return o.blockBuf[pos-o.blockPos : o.blockLen], nil
 	}
 	if o.blockBuf == nil {
 		o.blockBuf = make([]byte, scanChunk)
 	}
-	n, _ := o.src.ReadAt(o.blockBuf, pos)
+	if pos >= o.size {
+		return nil, nil // the end of the snapshot
+	}
+	n, err := o.src.ReadAt(o.blockBuf, pos)
+	if err == io.EOF {
+		err = nil
+	}
+	if err == nil && n == 0 {
+		// The source is shorter than the size the index was built from:
+		// it changed under the store. Never read as an empty line.
+		err = io.ErrUnexpectedEOF
+	}
+	if err != nil {
+		o.blockLen = 0
+		return nil, err
+	}
 	o.blockPos = pos
 	o.blockLen = n
-	return o.blockBuf[:n]
+	return o.blockBuf[:n], nil
 }
 
-// newOriginal scans src once to build the sparse line index.
-func newOriginal(src sourceAt) (*original, error) {
+// teeError marks a failure to write the copy newOriginal makes while it
+// scans (see newOriginal), as opposed to a failure to read the source.
+type teeError struct{ err error }
+
+func (e teeError) Error() string { return e.err.Error() }
+func (e teeError) Unwrap() error { return e.err }
+
+// newOriginal scans src once to build the sparse line index. When tee is not
+// nil every byte scanned is also written to it, so the caller gets a copy of
+// exactly the bytes the index describes (see openSnapshot); a write error is
+// returned as a teeError. A read error fails the scan: a file that cannot be
+// read is not edited as a shorter one. The index covers the bytes read, which
+// is src.Size() unless the source ended early.
+func newOriginal(src sourceAt, tee io.Writer) (*original, error) {
 	o := &original{src: src, size: src.Size(), stride: indexStride, cache: newOrigCache()}
 	o.checkpoints = append(o.checkpoints, 0) // line 0 starts at byte 0
 	if o.size == 0 {
@@ -82,22 +116,43 @@ func newOriginal(src sourceAt) (*original, error) {
 	var newlines int64
 	var lastByte byte
 	for pos < o.size {
-		n, err := o.src.ReadAt(buf, pos)
-		for i := 0; i < n; i++ {
-			lastByte = buf[i]
-			if buf[i] == '\n' {
-				newlines++
-				next := lineNo + 1
-				if next%o.stride == 0 {
-					o.checkpoints = append(o.checkpoints, pos+int64(i)+1)
-				}
-				lineNo = next
+		want := buf
+		if rest := o.size - pos; rest < int64(len(want)) {
+			want = want[:rest]
+		}
+		n, err := o.src.ReadAt(want, pos)
+		if err != nil && err != io.EOF {
+			return nil, err
+		}
+		if tee != nil && n > 0 {
+			if _, werr := tee.Write(want[:n]); werr != nil {
+				return nil, teeError{werr}
+			}
+		}
+		chunk := want[:n]
+		if n > 0 {
+			lastByte = chunk[n-1]
+		}
+		for off := 0; ; {
+			idx := bytes.IndexByte(chunk[off:], '\n')
+			if idx < 0 {
+				break
+			}
+			off += idx + 1
+			newlines++
+			lineNo++
+			if lineNo%o.stride == 0 {
+				o.checkpoints = append(o.checkpoints, pos+int64(off))
 			}
 		}
 		pos += int64(n)
 		if err == io.EOF || n == 0 {
 			break
 		}
+	}
+	o.size = pos
+	if pos == 0 {
+		return o, nil
 	}
 
 	if lastByte == '\n' {
@@ -155,7 +210,11 @@ func (o *original) view(oln int64) ([]rune, error) {
 	// Skip forward over `skip` newlines to reach the start of line oln, reading
 	// through the block cache so a run of nearby lines shares one syscall.
 	for skip > 0 {
-		chunk := o.blockAt(pos)
+		chunk, err := o.blockAt(pos)
+		if err != nil {
+			o.seqValid = false
+			return nil, err
+		}
 		if len(chunk) == 0 {
 			break // EOF
 		}
@@ -173,7 +232,11 @@ func (o *original) view(oln int64) ([]rune, error) {
 	// first byte of the next line.
 	var content []byte
 	for {
-		chunk := o.blockAt(pos)
+		chunk, err := o.blockAt(pos)
+		if err != nil {
+			o.seqValid = false
+			return nil, err
+		}
 		if len(chunk) == 0 {
 			break // EOF
 		}

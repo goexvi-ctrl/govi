@@ -13,7 +13,7 @@ func (e *Engine) doSuspend(force bool, name string) error {
 		return fmt.Errorf("The %s command is not supported when the secure edit option is set", name)
 	}
 	if !force {
-		if err := e.autoWrite(); err != nil {
+		if err := e.autoWrite(""); err != nil {
 			return err
 		}
 	}

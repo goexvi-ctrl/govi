@@ -139,7 +139,7 @@ func TestPagedLargeFile(t *testing.T) {
 	}
 	f.Close()
 
-	p, fh, err := NewPagedFile(path)
+	p, fh, _, err := NewPagedFile(path, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

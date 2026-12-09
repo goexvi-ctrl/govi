@@ -361,7 +361,14 @@ func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 // replaceBuffer swaps the file being edited while preserving editor-global
 // state (options, maps, registers) and geometry, as vi does across :e / :n.
 func (e *Engine) replaceBuffer(store buffer.LineStore, name string) {
-	e.switchExf(newExf(store, name)) // fresh undo log and marks
+	x := newExf(store, name) // fresh undo log and marks
+	// What is on disk under the name now is what the buffer was read from
+	// (nvi file_init); openFile replaces it with the status taken with the
+	// file's snapshot.
+	if name != "" {
+		x.disk = stampPath(e.canonicalPath(name))
+	}
+	e.switchExf(x)
 }
 
 // switchExf makes the active screen show file x: a freshly read one, or one
@@ -497,7 +504,7 @@ func (e *Engine) openFile(path string) error {
 			return nil
 		}
 	}
-	store, fh, err := buffer.NewPagedFile(resolved)
+	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(e.scr)...)
 	if err != nil {
 		if os.IsNotExist(err) {
 			e.replaceBuffer(buffer.NewMem(), name)
@@ -520,15 +527,13 @@ func (e *Engine) openFile(path string) error {
 	// recovery file go unless another screen still shows it.
 	e.replaceBuffer(store, name)
 	e.scr.file = fh
+	e.scr.disk = stampOf(fi)
 	e.scr.homeCursor()
 	setOpenReadonly(e.scr, resolved, true)
 	if len(e.scr.argv) > 1 {
 		e.scr.showFileCount = true
 	}
-	chars := int64(0)
-	if fi, err := os.Stat(resolved); err == nil {
-		chars = fi.Size()
-	}
+	chars := fi.Size()
 	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars)
 	e.scr.msgKind = MsgInfo
 	e.statusMsg = e.scr.msg
@@ -1037,6 +1042,7 @@ func (e *Engine) Input(ev Event) {
 	if a := e.scr.marea; a != nil && !a.waiting() && e.scr.mode != ModeExColon {
 		e.dismissArea(e.scr)
 	}
+	e.reportReadErr()
 	if e.scr.msg != before.msg || e.statusMsg != "" {
 		e.viResolve()
 	}
@@ -1044,6 +1050,38 @@ func (e *Engine) Input(ev Event) {
 	e.scr.clampCursor()
 	e.scr.scrollToCursor()
 	e.fe.Render(e.curView(), e.diff(before))
+	// Drawing reads lines too: a line that could not be read for the screen
+	// is reported at once, not at the next key.
+	if e.reportReadErr() {
+		e.fe.Render(e.curView(), ChangeSet{MessageChanged: true})
+	}
+}
+
+// readErrStore is a store that can fail to read a line of its file (a paged
+// store reading its snapshot, buffer.Paged).
+type readErrStore interface {
+	TakeReadErr() *buffer.ReadError
+}
+
+// reportReadErr shows nvi's message for a line that could not be read
+// (common/vi_db1.c db_err, "Error: unable to retrieve line %lu") when some
+// file's store failed a read since the last check; the line itself reads as
+// empty. It reports whether there was one.
+func (e *Engine) reportReadErr() bool {
+	var first *buffer.ReadError
+	e.eachExf(func(x *exf) {
+		if rs, ok := x.store.(readErrStore); ok {
+			if re := rs.TakeReadErr(); re != nil && first == nil {
+				first = re
+			}
+		}
+	})
+	if first == nil {
+		return false
+	}
+	e.scr.msg = fmt.Sprintf("Error: unable to retrieve line %d", first.Line)
+	e.scr.msgKind = MsgError
+	return true
 }
 
 func (e *Engine) diff(b snap) ChangeSet {

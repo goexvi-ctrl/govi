@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"syscall"
+
+	"govi/engine/buffer"
 )
 
 const maxExrcSize = 1 << 20 // 1 MiB, matching nvi ex_source.c
@@ -281,6 +283,13 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 // kept. Any other error (an interrupt, a message already in nvi's words) is
 // returned as it is.
 func fileSysErr(name string, err error) error {
+	// No private copy of the file could be made to edit (see
+	// buffer.NewPagedFile): nvi's failure to make its temporary file
+	// (common/exf.c file_init, "237|Unable to create temporary file").
+	var sne *buffer.SnapshotError
+	if errors.As(err, &sne) {
+		return fmt.Errorf("Error: Unable to create temporary file: %s", sysErrText(unwrapSys(sne.Err)))
+	}
 	var pe *fs.PathError
 	var le *os.LinkError
 	var se *os.SyscallError
@@ -305,4 +314,24 @@ func sysErrText(err error) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// unwrapSys strips a path or syscall wrapper from err, leaving its errno.
+func unwrapSys(err error) error {
+	var pe *fs.PathError
+	var se *os.SyscallError
+	switch {
+	case errors.As(err, &pe):
+		return pe.Err
+	case errors.As(err, &se):
+		return se.Err
+	}
+	return err
+}
+
+// snapshotDirs are the directories where the private snapshot of a file
+// being opened may be made (buffer.NewPagedFile): the directory option, where
+// nvi keeps its temporary files, then the system's temporary directory.
+func (e *Engine) snapshotDirs(s *screen) []string {
+	return []string{s.opts.Str("directory"), os.TempDir()}
 }

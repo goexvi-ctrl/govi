@@ -275,7 +275,7 @@ func (e *Engine) checkModified(force bool, msg string) error {
 		return nil
 	}
 	if e.scr.opts.Bool("autowrite") {
-		return e.autoWrite()
+		return e.autoWrite(overrideHintText)
 	}
 	if e.exfShared(e.scr) {
 		return nil // nvi file_m1: ep->refcnt > 1, the changes stay reachable

@@ -15,12 +15,16 @@ const awReadonlyMsg = "File readonly, modifications not auto-written"
 // vi writes the file"). The refusal is an error the caller returns, so the
 // command it guards does not run; a failed write is returned the same way.
 // In GoVi.app the same rule applies: the engine is the only autowrite site.
-func (e *Engine) autoWrite() error {
+//
+// hint ends the "file modified more recently than this copy" refusal: "; use
+// ! to override" for the file-switching commands, which have a ! form (nvi
+// file_m1 passes FS_POSSIBLE), and "" for ^Z, :stop and :! (FS_ALL alone).
+func (e *Engine) autoWrite(hint string) error {
 	if !e.scr.dirty() || !e.scr.opts.Bool("autowrite") {
 		return nil
 	}
 	if e.scr.opts.Bool("readonly") {
 		return e.infoFail(awReadonlyMsg)
 	}
-	return e.Save("")
+	return e.save("", false, hint)
 }

@@ -1,6 +1,8 @@
 package buffer
 
 import (
+	"fmt"
+	"io"
 	"math/rand/v2"
 	"os"
 )
@@ -31,6 +33,9 @@ type Paged struct {
 	// past a slot's length have never been visible outside the store.
 	add  [][]rune
 	root *node
+
+	// rerr is the first failure to read the original since TakeReadErr.
+	rerr *ReadError
 }
 
 // span is a run of `count` consecutive lines from one source. When fromAdd is
@@ -138,31 +143,75 @@ func locate(t *node, k int64) (span, int64) {
 
 // NewPagedBytes builds a paged store over the given file bytes (held in memory).
 // Useful for tests and small originals.
-func NewPagedBytes(b []byte) *Paged { return newPaged(bytesAt(b)) }
-
-// NewPagedFile opens path and builds a paged store over it without reading the
-// whole file into memory. The caller is responsible for keeping the file
-// readable for the lifetime of the store; Close releases the handle.
-func NewPagedFile(path string) (*Paged, *os.File, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	fi, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return nil, nil, err
-	}
-	return newPaged(&fileAt{f: f, size: fi.Size()}), f, nil
+func NewPagedBytes(b []byte) *Paged {
+	p, _ := newPaged(bytesAt(b), nil) // reading a byte slice cannot fail
+	return p
 }
 
-func newPaged(src sourceAt) *Paged {
-	o, _ := newOriginal(src)
-	p := &Paged{orig: o}
-	if o.nlines > 0 {
-		p.root = newNode(span{fromAdd: false, start: 0, count: o.nlines})
+// NewPagedFile builds a paged store over the file at path without reading the
+// whole file into memory. The store reads from a private snapshot of the file
+// taken now (openSnapshot), so the buffer never changes when the file does;
+// tmpDirs are the directories, in order of preference, where the snapshot may
+// be made. The returned io.Closer releases the snapshot and must be called when
+// the store is no longer used. fi describes the file as it was when the
+// snapshot was taken (for nvi's "file modified more recently" test).
+func NewPagedFile(path string, tmpDirs ...string) (p *Paged, c io.Closer, fi os.FileInfo, err error) {
+	snap, err := openSnapshot(path, tmpDirs)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	return p
+	return &Paged{orig: snap.orig, root: rootFor(snap.orig)}, snap.closer, snap.fi, nil
+}
+
+func newPaged(src sourceAt, tee io.Writer) (*Paged, error) {
+	o, err := newOriginal(src, tee)
+	if err != nil {
+		return nil, err
+	}
+	return &Paged{orig: o, root: rootFor(o)}, nil
+}
+
+// rootFor is the tree of a store showing every line of o, unedited.
+func rootFor(o *original) *node {
+	if o.nlines == 0 {
+		return nil
+	}
+	return newNode(span{fromAdd: false, start: 0, count: o.nlines})
+}
+
+// ReadError is a failure to read a line of the file a store was made from:
+// the store returns it from Get and View, and keeps the first one for
+// TakeReadErr, so the editor can say so (nvi db_err, common/vi_db1.c:
+// "Error: unable to retrieve line %lu") instead of showing an empty line.
+type ReadError struct {
+	Line int64 // the buffer line being read
+	Err  error
+}
+
+func (e *ReadError) Error() string {
+	return fmt.Sprintf("unable to retrieve line %d: %v", e.Line, e.Err)
+}
+
+func (e *ReadError) Unwrap() error { return e.Err }
+
+// TakeReadErr returns the first read error since the last call, and clears it.
+func (p *Paged) TakeReadErr() *ReadError {
+	e := p.rerr
+	p.rerr = nil
+	return e
+}
+
+// origView reads original line oln for buffer line lno, recording a failure.
+func (p *Paged) origView(lno, oln int64) ([]rune, error) {
+	r, err := p.orig.view(oln)
+	if err != nil && err != ErrNoSuchLine {
+		re := &ReadError{Line: lno, Err: err}
+		if p.rerr == nil {
+			p.rerr = re
+		}
+		return nil, re
+	}
+	return r, err
 }
 
 // addSpan appends a copy of line to the add buffer and returns a single-line
@@ -185,7 +234,13 @@ func (p *Paged) Get(lno int64) ([]rune, error) {
 	if sp.fromAdd {
 		return cloneRunes(p.add[sp.start+off]), nil
 	}
-	return p.orig.line(sp.start + off)
+	r, err := p.origView(lno, sp.start+off)
+	if err != nil {
+		return nil, err
+	}
+	// A private copy: the caller may modify it, and the cached decode must
+	// not change.
+	return cloneRunes(r), nil
 }
 
 // View returns the stored line without copying it (see LineStore.View). An
@@ -199,7 +254,7 @@ func (p *Paged) View(lno int64) ([]rune, error) {
 	if sp.fromAdd {
 		return clip(p.add[sp.start+off]), nil
 	}
-	r, err := p.orig.view(sp.start + off)
+	r, err := p.origView(lno, sp.start+off)
 	return clip(r), err
 }
 
@@ -238,7 +293,7 @@ func (p *Paged) Extend(lno int64, suffix []rune) []rune {
 	}
 	sp, off := locate(p.root, lno-1)
 	if !sp.fromAdd {
-		cur, err := p.orig.view(sp.start + off)
+		cur, err := p.origView(lno, sp.start+off)
 		if err != nil {
 			return nil
 		}

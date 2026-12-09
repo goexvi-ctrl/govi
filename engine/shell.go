@@ -547,7 +547,7 @@ func (e *Engine) exBang(c *exCmd) error {
 		// autowrite is set. When it is not written (a readonly file,
 		// D362, or a failed write) the command is not run, and ex_bang
 		// returns at once: no closing "!", and no error either.
-		if err := e.autoWrite(); err != nil {
+		if err := e.autoWrite(""); err != nil {
 			e.bangReport(err)
 			return nil
 		}

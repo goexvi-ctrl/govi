@@ -508,7 +508,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 		s.msgKind = MsgError
 		return
 	}
-	store, fh, err := buffer.NewPagedFile(resolved)
+	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(s)...)
 	if err != nil {
 		if os.IsNotExist(err) {
 			s.msg = fmt.Sprintf("%s: new file: line 1", name)
@@ -521,6 +521,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	}
 	attachExf(s, newExf(store, name))
 	s.file = fh
+	s.disk = stampOf(fi)
 	setOpenReadonly(s, resolved, true)
 	e.lockFile(s, resolved)
 	// The cursor starts at line 1's first nonblank, as in Open (nvi
