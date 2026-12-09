@@ -592,7 +592,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
 - [FIXED] level 3: [D445](#D445) -- ^C during a filter kills only the shell; `sleep` and other children keep running
 - [FIXED] level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
-- level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
+- [FIXED] level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
 - [FIXED] level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
 - level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi -- decided (user 2026-12-09): keep govi
 - [FIXED] level 3: [D450](#D450) -- file-name completion splits a multibyte character (`:e caf<Tab>` with cafe-acute and cafe-grave inserts U+FFFD)
@@ -7354,7 +7354,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D447"></a>
 
-### D447 -- `:sh` from a startup file starts in the launch directory, not after `:cd`
+### D447 -- `:sh` from a startup file starts in the launch directory, not after `:cd` [FIXED]
 - Kind: behavioral
 - Operation(s): `:sh` in EXINIT / .exrc after `:cd`
 - Fixture: none
@@ -7362,6 +7362,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: not comparable: nvi shows a blank screen whenever EXINIT holds `cd`.
 - govi: `pwd` prints the launch directory (frontend/tcell/shell.go RunShell has no cmd.Dir); `-c 'cd /usr|sh'` is right.
 - Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-09, user: lean on Grok): `:sh` from a startup file or a batch script starts in the directory `:cd` last set: ShellRunner.RunShell receives that directory and the tcell, batch, macOS GUI (the AppleScript cds into it) and iOS hosts start the shell there. `:!`, filters, `:r !`, `:w !`, backticks and tag lookup already used it; cscope still starts in its database directory, as nvi's `cd dname && exec cscope` does. govi's `pwd` shows the path `:cd` was given (`/tmp/...`) where nvi's shows the physical one (`/private/tmp/...`); same directory. Tests: engine/shellcwd_test.go TestD447StartupShellCwd, TestD447ChildrenUseCd, TestD447StartupBangCwd; frontend/tcell/shell_test.go TestRunShellUsesCwd; cmd/govi/batchshell_test.go TestRun_exBatchShellCwd; gui/bridge/shellcwd_test.go TestTerminalShellScriptCds.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-19); verified 2026-12-08
 
 <a id="D448"></a>
