@@ -1243,8 +1243,11 @@ func (m *vimode) finishInsert(e *Engine) {
 	}
 	// nvi writes the input's line back however it ends (vi/v_txt.c
 	// txt_resolve), so an input that changed nothing is still a change
-	// for u and U (D316).
-	if !s.log.Pending() && s.store.Lines() > 0 {
+	// for u and U (D316). In an empty file that write makes line 1, empty
+	// (D324).
+	if s.store.Lines() == 0 {
+		s.log.SetFirst(nil)
+	} else if !s.log.Pending() {
 		s.log.Touch(s.cursor.Line)
 	}
 	e.endChange()

@@ -122,6 +122,16 @@ func exBufferArg(c *exCmd, withFlags bool, usage string) error {
 }
 
 func (e *Engine) exDelete(c *exCmd) error {
+	if c.leadFlags {
+		// ":dl a 2": the flags right after the name come before the
+		// buffer (nvi syntax "1bca1").
+		n := 0
+		for n < len(c.arg) && strings.IndexByte("+-^#lp", c.arg[n]) >= 0 {
+			n++
+		}
+		c.takeFlags(c.arg[:n])
+		c.arg = c.arg[n:]
+	}
 	if err := exBufferArg(c, true, "[line [,line]] d[elete][flags] [buffer] [count] [flags]"); err != nil {
 		return err
 	}
@@ -697,7 +707,13 @@ func (e *Engine) exWrite(c *exCmd) error {
 // SetTemporary marks the active buffer as backed by a throwaway temp file, so
 // quitting warns (and discards) like nvi instead of silently writing it. Set by
 // the GUI host for `govi -g` with no file (see GoviSetTemporary).
-func (e *Engine) SetTemporary() { e.scr.tempFile = true }
+//
+// nvi's temporary file is a new file (FR_NEWFILE); the status line shown on
+// entry clears that, but a batch script shows none.
+func (e *Engine) SetTemporary() {
+	e.scr.tempFile = true
+	e.scr.newFile = e.batch
+}
 
 // IsTemporary reports whether the active buffer is a throwaway temp file, so the
 // GUI host can warn that closing discards it (it has no real file name).

@@ -177,6 +177,11 @@ type screen struct {
 	// the cursor line in the middle of the map (nvi v_init's SC_SCR_CENTER on
 	// entering vi, and file_cinit's re-edit of a known file).
 	centerNext bool
+	// topNext asks the next scrollToCursor to put the cursor line at the
+	// top of the screen: nvi's file_init sets SC_SCR_TOP for a file not
+	// edited before, and vs_refresh applies it with the cursor where the
+	// whole command line left it (":e f|%s/x/y/", D333). centerNext wins.
+	topNext bool
 
 	// exTranscript is the scrolling output shown while mode == ModeExText.
 	exTranscript []string
@@ -194,6 +199,11 @@ type screen struct {
 	// screen while it waits at a continue prompt or under the colon line.
 	pendingOutput []string
 	marea         *msgArea
+	// stale is the text the screen showed before a colon command switched
+	// it to another file. nvi repaints only once the command's messages
+	// are dismissed, so the message area is drawn over the old file's
+	// text (D332); the view shows stale while marea is up.
+	stale *staleText
 
 	// search and substitute state
 	lastPattern    string
@@ -328,7 +338,7 @@ func (s *screen) setLine(lno int64, runes []rune) {
 		return
 	}
 	if s.store.Lines() == 0 {
-		s.log.Insert(1, runes)
+		s.log.SetFirst(runes)
 		return
 	}
 	s.log.Set(lno, runes)
@@ -342,7 +352,7 @@ func (s *screen) extendLine(lno int64, suffix []rune) {
 		return
 	}
 	if s.store.Lines() == 0 {
-		s.log.Insert(1, suffix)
+		s.log.SetFirst(suffix)
 		return
 	}
 	s.log.Extend(lno, suffix)
@@ -356,7 +366,7 @@ func (s *screen) setLineKnown(lno int64, before, runes []rune) {
 		return
 	}
 	if s.store.Lines() == 0 {
-		s.log.Insert(1, runes)
+		s.log.SetFirst(runes)
 		return
 	}
 	s.log.SetKnown(lno, before, runes)
@@ -901,8 +911,14 @@ func (s *screen) scrollToCursor() {
 	// OOBLNO P_TOP on a reformat).
 	s.smFillTopOOB()
 	if s.centerNext {
-		s.centerNext = false
+		s.centerNext, s.topNext = false, false
 		s.smFillMiddle(s.cursor.Line)
+		s.paintAdjust()
+		return
+	}
+	if s.topNext {
+		s.topNext = false
+		s.setTop(clampLine(s, s.cursor.Line))
 		s.paintAdjust()
 		return
 	}

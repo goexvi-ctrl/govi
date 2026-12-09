@@ -218,8 +218,10 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 		if s.opts.Bool("autoindent") {
 			indent = leadingWhitespace(s.lineView(l1))
 		}
-		e.deleteLines(l1, l2)
-		s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
+		if !emptyFile {
+			e.deleteLines(l1, l2)
+			s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
+		}
 		// Leave one line (the kept indent, if any) to type into.
 		e.insertEmptyLineAt(l1)
 		if len(indent) > 0 {
@@ -395,6 +397,12 @@ func (e *Engine) deleteLines(l1, l2 int64) {
 
 func (e *Engine) insertEmptyLineAt(lno int64) {
 	s := e.scr
+	if s.store.Lines() == 0 {
+		// The input makes line 1 of an empty file (nvi txt_resolve's
+		// db_set), which undo leaves in place.
+		s.log.SetFirst([]rune{})
+		return
+	}
 	if lno <= 1 {
 		s.insertLine(1, []rune{})
 		return
@@ -765,7 +773,7 @@ func (e *Engine) openLine(m *vimode, below bool) {
 	empty, dirty := s.store.Lines() == 0, s.dirty()
 	e.beginChange()
 	if empty {
-		s.log.Insert(1, cloneR(indent))
+		s.log.SetFirst(cloneR(indent))
 		s.cursor = Pos{Line: 1, Col: len(indent)}
 	} else if below {
 		s.appendLine(s.cursor.Line, cloneR(indent))

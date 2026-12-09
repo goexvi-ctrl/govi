@@ -396,6 +396,16 @@ func (l *Log) Insert(lno int64, line []rune) {
 	l.note(LineInserted, lno)
 }
 
+// SetFirst writes line 1 of an empty file as nvi's db_set does: log_line
+// takes an empty line for the before-image when the file is empty
+// (common/log.c), so undoing the change leaves line 1 in the file, empty,
+// rather than taking it away (D324).
+func (l *Log) SetFirst(line []rune) {
+	stored := l.store.Insert(1, line)
+	l.record(rec{kind: recSet, lno: 1, before: []rune{}, after: stored})
+	l.note(LineInserted, 1)
+}
+
 // Append inserts line after lno, recording the change.
 func (l *Log) Append(lno int64, line []rune) { l.Insert(lno+1, line) }
 

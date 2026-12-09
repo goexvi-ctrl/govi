@@ -34,6 +34,9 @@ type exCmd struct {
 	// for a bare "+" (see parseArgPipe and plusLine).
 	plus    bool
 	plusCmd string
+	// leadFlags: the flags came right after the name (":dl", ":2dp#"):
+	// nvi's delete then reads flags before the buffer ("1bca1", ex.c).
+	leadFlags bool
 }
 
 // exFlags are the "+ - ^ # l p" flags of an ex command (nvi ex/ex.c ex_cmd,
@@ -81,11 +84,18 @@ func (c *exCmd) overrideHint() string {
 	return "; use ! to override"
 }
 
-// exCmdDef describes one ex command: its full name, the minimum number of
-// leading characters needed to abbreviate it, and its handler.
+// exCmdDef describes one ex command: its full name, how it is looked up, and
+// its handler.
 type exCmdDef struct {
-	full      string
-	min       int
+	full string
+	// nvi is the command's name in nvi's table (ex/ex_cmd.c) when it is not
+	// full: "s" for substitute, "v" for vglobal; "-" for a command nvi does
+	// not have.
+	nvi string
+	// extMin: a name nvi's lookup does not find is also taken as this
+	// command when it is a prefix of full at least extMin long (":sub",
+	// ":vg", ":gui"). 0: no such extension.
+	extMin    int
 	summary   string // short description for :exusage
 	usage     string // usage template for :exusage cmd
 	fn        func(*Engine, *exCmd) error
@@ -126,85 +136,87 @@ var exCmds []exCmdDef
 
 func init() {
 	exCmds = []exCmdDef{
-		{full: "delete", min: 1, fn: (*Engine).exDelete, autoprint: true, addr: addr2},
-		{full: "move", min: 1, fn: (*Engine).exMove, autoprint: true, addr: addr2},
-		{full: "copy", min: 2, fn: (*Engine).exCopy, autoprint: true, addr: addr2},
-		{full: "t", min: 1, fn: (*Engine).exCopy, autoprint: true, addr: addr2},
-		{full: "yank", min: 1, fn: (*Engine).exYank, addr: addr2},
-		{full: "put", min: 2, fn: (*Engine).exPut, autoprint: true, addr: addr1 | addrZero | addrZeroDef},
-		{full: "join", min: 1, fn: (*Engine).exJoin, autoprint: true, addr: addr2},
-		{full: "write", min: 1, fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
-		{full: "wn", min: 2, fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
-		{full: "wq", min: 2, fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
-		{full: "xit", min: 1, fn: (*Engine).exXit, addr: addr2All | addrZeroDef},
-		{full: "quit", min: 1, fn: (*Engine).exQuit},
-		{full: "read", min: 1, fn: (*Engine).exRead, addr: addr1 | addrZero | addrZeroDef},
-		{full: ">", min: 1, fn: (*Engine).exShiftRight, autoprint: true, addr: addr2},
-		{full: "<", min: 1, fn: (*Engine).exShiftLeft, autoprint: true, addr: addr2},
-		{full: "=", min: 1, fn: (*Engine).exLineNumber, addr: addr1 | addrZero | addrZeroDef},
-		// stop and suspend come before substitute: nvi looks a name up in
-		// table order, and its substitute entry is just "s", so ":st" is
-		// stop and ":su" is suspend (ex.c ex_comm_search; catalog D130).
-		{full: "stop", min: 2, fn: (*Engine).exStop},
-		{full: "suspend", min: 2, fn: (*Engine).exStop},
-		{full: "substitute", min: 1, fn: (*Engine).exSubstitute, substArg: true, addr: addr2 | addrZero},
-		{full: "global", min: 1, fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
-		{full: "vglobal", min: 1, fn: (*Engine).exVglobal, wholeLine: true, addr: addr2All},
-		{full: "set", min: 2, fn: (*Engine).exSet},
-		{full: "source", min: 2, fn: (*Engine).exSource},
-		{full: "map", min: 3, fn: (*Engine).exMap, mapArg: true},
-		{full: "unmap", min: 3, fn: (*Engine).exUnmap, mapArg: true},
-		{full: "abbreviate", min: 2, fn: (*Engine).exAbbreviate, mapArg: true},
-		{full: "unabbreviate", min: 3, fn: (*Engine).exUnabbreviate},
-		{full: "edit", min: 1, fn: (*Engine).exEdit, newScreen: true},
-		{full: "ex", min: 2, fn: (*Engine).exEdit, newScreen: true}, // nvi: :ex is an alias of :edit (both are ex_edit)
-		{full: "next", min: 1, fn: (*Engine).exNext, newScreen: true},
-		{full: "previous", min: 4, fn: (*Engine).exPrev, newScreen: true},
-		{full: "rewind", min: 3, fn: (*Engine).exRewind},
-		{full: "args", min: 2, fn: (*Engine).exArgs},
-		{full: "cd", min: 2, fn: (*Engine).exCd},
-		{full: "chdir", min: 2, fn: (*Engine).exCd},
-		{full: "file", min: 1, fn: (*Engine).exFile},
-		{full: "mkexrc", min: 2, fn: (*Engine).exMkexrc},
-		{full: "tag", min: 2, fn: (*Engine).exTag, newScreen: true},
-		{full: "tagnext", min: 4, fn: (*Engine).exTagNext},
-		{full: "tagpop", min: 4, fn: (*Engine).exTagPop},
-		{full: "tagprev", min: 4, fn: (*Engine).exTagPrev},
-		{full: "tagtop", min: 4, fn: (*Engine).exTagTop},
-		{full: "cscope", min: 2, fn: (*Engine).exCscope},
-		{full: "preserve", min: 3, fn: (*Engine).exPreserve},
-		{full: "recover", min: 3, fn: (*Engine).exRecover},
-		{full: "shell", min: 2, fn: (*Engine).exShell},
-		{full: "gui", min: 3, fn: (*Engine).exGui},
-		{full: "version", min: 2, fn: (*Engine).exVersion},
-		{full: "!", min: 1, fn: (*Engine).exBang, wholeLine: true, addr: addr2None},
-		{full: "&", min: 1, fn: (*Engine).exAmp, addr: addr2 | addrZero},
-		{full: "~", min: 1, fn: (*Engine).exTilde, addr: addr2 | addrZero},
-		{full: "k", min: 1, fn: (*Engine).exMark, addr: addr1},
-		{full: "mark", min: 2, fn: (*Engine).exMark, addr: addr1},
-		{full: "print", min: 1, fn: (*Engine).exPrint, addr: addr2},
-		{full: "number", min: 2, fn: (*Engine).exNumber, addr: addr2},
-		{full: "list", min: 1, fn: (*Engine).exList, addr: addr2},
-		{full: "visual", min: 2, fn: (*Engine).exVisual, newScreen: true, addr: addr1 | addrZeroDef},
-		{full: "vsplit", min: 2, fn: (*Engine).exVsplit},
-		{full: "bg", min: 2, fn: (*Engine).exBg},
-		{full: "fg", min: 2, fn: (*Engine).exFg, newScreen: true},
-		{full: "resize", min: 3, fn: (*Engine).exResize},
-		{full: "display", min: 2, fn: (*Engine).exDisplay},
-		{full: "append", min: 1, fn: (*Engine).exAppend, addr: addr1 | addrZero | addrZeroDef},
-		{full: "insert", min: 1, fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
-		{full: "change", min: 1, fn: (*Engine).exChange, addr: addr2 | addrZeroDef},
-		{full: "help", min: 2, fn: (*Engine).exHelp},
-		{full: "exusage", min: 3, fn: (*Engine).exExusage},
-		{full: "viusage", min: 3, fn: (*Engine).exViusage},
-		{full: "undo", min: 1, fn: (*Engine).exUndo, autoprint: true},
-		{full: "@", min: 1, fn: (*Engine).exAt, addr: addr2},
-		{full: "*", min: 1, fn: (*Engine).exAt},
-		{full: "#", min: 1, fn: (*Engine).exNumber, addr: addr2},
+		// nvi's command table order (ex/ex_cmd.c): findCmd takes the first
+		// command whose name starts with what was typed, as nvi's
+		// ex_comm_search does, so ":h" is help, ":b" bg and ":ch" change.
+		// open, perl, perldo, script, tcl and z are not here (D135, D073):
+		// their names are unknown commands in govi.
 		// ^D scrolls: it prints the scroll option's number of lines after
 		// the current one (nvi C_SCROLL, ex_pr). Ex reads it as the command
 		// when ^D is typed at the start of the ":" line.
-		{full: "\x04", min: 1, fn: (*Engine).exPrint, addr: addr2},
+		{full: "\x04", fn: (*Engine).exPrint, addr: addr2},
+		{full: "!", fn: (*Engine).exBang, wholeLine: true, addr: addr2None},
+		{full: "#", fn: (*Engine).exNumber, addr: addr2},
+		{full: "&", fn: (*Engine).exAmp, addr: addr2 | addrZero},
+		{full: "*", fn: (*Engine).exAt},
+		{full: "<", fn: (*Engine).exShiftLeft, autoprint: true, addr: addr2},
+		{full: "=", fn: (*Engine).exLineNumber, addr: addr1 | addrZero | addrZeroDef},
+		{full: ">", fn: (*Engine).exShiftRight, autoprint: true, addr: addr2},
+		{full: "@", fn: (*Engine).exAt, addr: addr2},
+		{full: "append", fn: (*Engine).exAppend, addr: addr1 | addrZero | addrZeroDef},
+		{full: "abbreviate", fn: (*Engine).exAbbreviate, mapArg: true},
+		{full: "args", fn: (*Engine).exArgs},
+		{full: "bg", fn: (*Engine).exBg},
+		{full: "change", fn: (*Engine).exChange, addr: addr2 | addrZeroDef},
+		{full: "cd", fn: (*Engine).exCd},
+		{full: "chdir", fn: (*Engine).exCd},
+		{full: "copy", fn: (*Engine).exCopy, autoprint: true, addr: addr2},
+		{full: "cscope", fn: (*Engine).exCscope},
+		{full: "delete", fn: (*Engine).exDelete, autoprint: true, addr: addr2},
+		{full: "display", fn: (*Engine).exDisplay},
+		{full: "edit", fn: (*Engine).exEdit, newScreen: true},
+		{full: "ex", fn: (*Engine).exEdit, newScreen: true}, // nvi: :ex is an alias of :edit (both are ex_edit)
+		{full: "exusage", fn: (*Engine).exExusage},
+		{full: "file", fn: (*Engine).exFile},
+		{full: "fg", fn: (*Engine).exFg, newScreen: true},
+		{full: "global", fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
+		{full: "gui", nvi: "-", extMin: 3, fn: (*Engine).exGui},
+		{full: "help", fn: (*Engine).exHelp},
+		{full: "insert", fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
+		{full: "join", fn: (*Engine).exJoin, autoprint: true, addr: addr2},
+		{full: "k", fn: (*Engine).exMark, addr: addr1},
+		{full: "list", fn: (*Engine).exList, addr: addr2},
+		{full: "move", fn: (*Engine).exMove, autoprint: true, addr: addr2},
+		{full: "mark", fn: (*Engine).exMark, addr: addr1},
+		{full: "map", fn: (*Engine).exMap, mapArg: true},
+		{full: "mkexrc", fn: (*Engine).exMkexrc},
+		{full: "next", fn: (*Engine).exNext, newScreen: true},
+		{full: "number", fn: (*Engine).exNumber, addr: addr2},
+		{full: "print", fn: (*Engine).exPrint, addr: addr2},
+		{full: "preserve", fn: (*Engine).exPreserve},
+		{full: "previous", fn: (*Engine).exPrev, newScreen: true},
+		{full: "put", fn: (*Engine).exPut, autoprint: true, addr: addr1 | addrZero | addrZeroDef},
+		{full: "quit", fn: (*Engine).exQuit},
+		{full: "read", fn: (*Engine).exRead, addr: addr1 | addrZero | addrZeroDef},
+		{full: "recover", fn: (*Engine).exRecover},
+		{full: "resize", fn: (*Engine).exResize},
+		{full: "rewind", fn: (*Engine).exRewind},
+		{full: "substitute", nvi: "s", extMin: 3, fn: (*Engine).exSubstitute, substArg: true, addr: addr2 | addrZero},
+		{full: "set", fn: (*Engine).exSet},
+		{full: "shell", fn: (*Engine).exShell},
+		{full: "source", fn: (*Engine).exSource},
+		{full: "stop", fn: (*Engine).exStop},
+		{full: "suspend", fn: (*Engine).exStop},
+		{full: "t", fn: (*Engine).exCopy, autoprint: true, addr: addr2},
+		{full: "tag", fn: (*Engine).exTag, newScreen: true},
+		{full: "tagnext", fn: (*Engine).exTagNext},
+		{full: "tagpop", fn: (*Engine).exTagPop},
+		{full: "tagprev", fn: (*Engine).exTagPrev},
+		{full: "tagtop", fn: (*Engine).exTagTop},
+		{full: "undo", fn: (*Engine).exUndo, autoprint: true},
+		{full: "unabbreviate", fn: (*Engine).exUnabbreviate},
+		{full: "unmap", fn: (*Engine).exUnmap, mapArg: true},
+		{full: "vglobal", nvi: "v", extMin: 2, fn: (*Engine).exVglobal, wholeLine: true, addr: addr2All},
+		{full: "version", fn: (*Engine).exVersion},
+		{full: "visual", fn: (*Engine).exVisual, newScreen: true, addr: addr1 | addrZeroDef},
+		{full: "viusage", fn: (*Engine).exViusage},
+		{full: "vsplit", fn: (*Engine).exVsplit},
+		{full: "write", fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
+		{full: "wn", fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
+		{full: "wq", fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
+		{full: "xit", fn: (*Engine).exXit, addr: addr2All | addrZeroDef},
+		{full: "yank", fn: (*Engine).exYank, addr: addr2},
+		{full: "~", fn: (*Engine).exTilde, addr: addr2 | addrZero},
 	}
 }
 
@@ -321,6 +333,8 @@ func (e *Engine) runColon(line string) {
 	startFile := start.exf
 	start.pendingOutput = nil
 	e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs, e.exWrote = nil, "", false, nil, false
+	e.statusNewFile = ""
+	start.stale = nil
 	// With output still on the screen (after ':' at the continue prompt, or
 	// a filec listing) the command line stays on the bottom row and scrolls
 	// up with the new output (nvi v_ex).
@@ -394,6 +408,13 @@ func (e *Engine) runColon(line string) {
 	}
 	if !(e.termOut && !wasOut && e.termResolve(start, wtype)) {
 		e.exResolve(start, wtype)
+	}
+	// The old file's text stays only under a message area (D332).
+	if start.marea == nil {
+		start.stale = nil
+	}
+	if e.scr.marea == nil {
+		e.scr.stale = nil
 	}
 	// The report option: once for the whole command line, a :g included
 	// (nvi reports from vs_resolve, after the command is done), but not
@@ -787,41 +808,9 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 		return c, nil
 	}
 
-	// A capital first letter on one of the screen commands requests that the
-	// command act in a new split screen (nvi ex.c: "Capital letters beginning the
-	// command names ex, edit, next, previous, tag and visual indicate the command
-	// should happen in a new screen."). Lower-case it, then look it up.
-	newScreen := false
-	switch name[0] {
-	case 'E', 'F', 'N', 'P', 'T', 'V':
-		newScreen = true
-		name = strings.ToLower(name[:1]) + name[1:]
-	}
-
-	def, err := findCmd(name)
+	def, newScreen, err := p.lookupName(name, c)
 	if err != nil {
-		switch {
-		case len(name) == 2 && name[0] == 'k':
-			// Historic vi let the mark name follow the k directly:
-			// ":ka" is ":k a" (nvi ex.c, ex_cmd).
-			p.pos--
-			def, _ = findCmd("k")
-		case substFlagName(name):
-			// Historic vi let any of the c, g and r flags follow the s
-			// command directly: ":sgc3p" is ":s" with flags (nvi ex.c,
-			// ex_cmd). nvi looks the name up first, so "sc" and "scr"
-			// are its :script.
-			p.pos -= len(name) - 1
-			def, _ = findCmd("s")
-		default:
-			return nil, err
-		}
-	}
-	// The capitalized form resolved to a command that cannot open a new screen
-	// (e.g. :P -> print); run it normally, like nvi (which drops the new-screen
-	// request for print/preserve).
-	if newScreen && !def.newScreen {
-		newScreen = false
+		return nil, err
 	}
 	c.def = def
 	c.newScreen = newScreen
@@ -1145,6 +1134,71 @@ func copySubstRE(s []rune, i int, b *strings.Builder) int {
 	return i
 }
 
+// lookupName finds the command a parsed name stands for, as nvi's ex_cmd
+// does, giving back to p any letters that are not part of the name.
+// newScreen is set for a capitalized screen command.
+func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen bool, err error) {
+	// Historic vi let flags follow any prefix of "delete" at once: ":dl",
+	// ":2dp", ":del#" (nvi ex.c ex_cmd, the 'd' case). Delete then reads
+	// its flags before the buffer; the letters after the prefix are given
+	// back as the argument.
+	if name[0] == 'd' {
+		n := 0
+		for n < len(name) && n < len("delete") && name[n] == "delete"[n] {
+			n++
+		}
+		var next rune
+		if n < len(name) {
+			next = rune(name[n])
+		} else if !p.eof() {
+			next = p.peek()
+		}
+		if next != 0 && strings.ContainsRune("lp+-^#", next) {
+			p.pos -= len(name) - n
+			c.leadFlags = true
+			def, _ = findCmd("delete")
+			return def, false, nil
+		}
+	}
+
+	// A capital first letter on one of the screen commands requests that the
+	// command act in a new split screen (nvi ex.c: "Capital letters beginning the
+	// command names ex, edit, next, previous, tag and visual indicate the command
+	// should happen in a new screen."). Lower-case it, then look it up.
+	switch name[0] {
+	case 'E', 'F', 'N', 'P', 'T', 'V':
+		newScreen = true
+		name = strings.ToLower(name[:1]) + name[1:]
+	}
+
+	def, err = findCmd(name)
+	if err != nil {
+		switch {
+		case len(name) == 2 && name[0] == 'k':
+			// Historic vi let the mark name follow the k directly:
+			// ":ka" is ":k a" (nvi ex.c, ex_cmd).
+			p.pos--
+			def, _ = findCmd("k")
+		case substFlagName(name):
+			// Historic vi let any of the c, g and r flags follow the s
+			// command directly: ":sgc3p" is ":s" with flags (nvi ex.c,
+			// ex_cmd). nvi looks the name up first, so "sc" and "scr"
+			// are its :script.
+			p.pos -= len(name) - 1
+			def, _ = findCmd("s")
+		default:
+			return nil, false, err
+		}
+	}
+	// The capitalized form resolved to a command that cannot open a new screen
+	// (e.g. :P -> print); run it normally, like nvi (which drops the new-screen
+	// request for print/preserve).
+	if newScreen && !def.newScreen {
+		newScreen = false
+	}
+	return def, newScreen, nil
+}
+
 // parseName reads the command name: a run of letters, or a single special-char
 // command (< > = & ~ # * ! @).
 func (p *exParser) parseName() string {
@@ -1178,10 +1232,26 @@ func substFlagName(name string) bool {
 	return strings.Trim(name[1:], "cgr") == ""
 }
 
+// findCmd looks up a command name as nvi's ex_comm_search does: the first
+// command in the table whose name starts with name. A name nvi does not know
+// may still be one of govi's longer spellings (see exCmdDef.extMin).
 func findCmd(name string) (*exCmdDef, error) {
+	if name == "" {
+		return nil, fmt.Errorf("The %s command is unknown", name)
+	}
 	for i := range exCmds {
 		d := &exCmds[i]
-		if len(name) >= d.min && len(name) <= len(d.full) && strings.HasPrefix(d.full, name) {
+		key := d.full
+		if d.nvi != "" {
+			key = d.nvi
+		}
+		if key != "-" && strings.HasPrefix(key, name) {
+			return d, nil
+		}
+	}
+	for i := range exCmds {
+		d := &exCmds[i]
+		if d.extMin > 0 && len(name) >= d.extMin && strings.HasPrefix(d.full, name) {
 			return d, nil
 		}
 	}

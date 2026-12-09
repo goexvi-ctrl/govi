@@ -230,7 +230,8 @@ func (e *Engine) screenStatusMsg(s *screen) string {
 	nameEnd := len([]rune(b.String())) // index of the ':' after the name (nvi np)
 	b.WriteString(": ")
 	needSep := false
-	if s.name == "" && s.dirty() {
+	if s.newFile {
+		s.newFile = false
 		b.WriteString("new file")
 		needSep = true
 	} else {

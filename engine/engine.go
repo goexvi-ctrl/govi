@@ -82,6 +82,14 @@ type Engine struct {
 	msgQueue  []queuedMsg
 	statusMsg string
 	exWaitYes bool
+	// statusNewFile is the statusMsg of a file entry that said "new file"
+	// (see exf.newFile). nvi builds the status line only when it shows it,
+	// after the rest of the '|' line, so a :f there says "new file" and
+	// the status line does not (fileStatus).
+	statusNewFile string
+	// batch: an ex batch session (nvi -s, SC_EX_SILENT), which shows no
+	// file status line on entry.
+	batch bool
 	// outAfterMsgs is command output that follows the command's messages
 	// (a :set query after an error), which nvi writes on from the end of
 	// the last message.
@@ -310,6 +318,9 @@ func (e *Engine) replaceBuffer(store buffer.LineStore, name string) {
 func (e *Engine) switchExf(x *exf) {
 	e.removeRecovery() // discard the previous file's recovery state
 	s := e.scr
+	if e.inColon && s.stale == nil && s.exf != x {
+		s.stale = s.snapshotText()
+	}
 	if s.exf != x {
 		// The screen leaves its file; the old file (and its handle) lives on
 		// if another screen still shows it (nvi file_end with refcnt > 1).
@@ -318,6 +329,9 @@ func (e *Engine) switchExf(x *exf) {
 	}
 	s.cursor = Pos{Line: 1, Col: 0}
 	s.setTop(1)
+	// A file not edited before is drawn from the cursor line at the next
+	// refresh (nvi file_init SC_SCR_TOP); restoreFilePos centers instead.
+	s.topNext = true
 	// The initial column is also the sticky column (common/exf.c
 	// file_cinit: sp->rcm = sp->cno).
 	s.desiredCol = 0
@@ -436,6 +450,10 @@ func (e *Engine) openFile(path string) error {
 			e.scr.msg = fmt.Sprintf("%s: new file: line %d", e.scr.name, e.scr.cursor.Line)
 			e.scr.msgKind = MsgInfo
 			e.statusMsg = e.scr.msg
+			// The status line says "new file" once; a batch script shows
+			// none, so its first :f does (nvi FR_NEWFILE).
+			e.scr.newFile = e.batch || e.exSilent
+			e.statusNewFile = e.statusMsg
 			return nil
 		}
 		return fileSysErr(name, err)

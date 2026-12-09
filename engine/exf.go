@@ -24,7 +24,12 @@ type exf struct {
 	name        string // file path, or "" for an unnamed buffer
 	modified    bool
 	nameChanged bool // :f renamed the buffer; cleared on write (nvi FR_NAMECHANGE)
-	tempFile    bool // backed by a throwaway temp file (govi -g, no file); discarded on exit
+	// newFile: the file did not exist when it was read in (nvi FR_NEWFILE,
+	// common/exf.c file_init). The next status line shown says "new file"
+	// instead of "modified" or "unmodified" and clears it (msgq_status); a
+	// write does not.
+	newFile  bool
+	tempFile bool // backed by a throwaway temp file (govi -g, no file); discarded on exit
 
 	// file is the paged-file handle backing the buffer, if any. nil for an
 	// in-memory buffer.

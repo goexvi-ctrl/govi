@@ -702,6 +702,7 @@ func (e *Engine) dismissArea(s *screen) {
 		after = s.marea.afterMsg
 	}
 	s.marea = nil
+	s.stale = nil
 	s.pendingOutput = nil
 	s.msg, s.msgKind = "", MsgNone
 	if after != "" {

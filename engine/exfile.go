@@ -45,7 +45,15 @@ func (e *Engine) fileStatus() string {
 		e.scr.showFileCount = false
 	}
 	needSep := false
-	if s.name == "" && s.dirty() {
+	// A file entered earlier on this '|' line whose status line is still to
+	// come: nvi builds that line last, so this one says "new file".
+	pending := (e.inColon || e.exLineMode) && s == e.scr && e.statusMsg != "" && e.statusMsg == e.statusNewFile
+	if s.newFile || pending {
+		s.newFile = false
+		if pending {
+			e.statusMsg = e.screenStatusMsg(s)
+			e.statusNewFile = ""
+		}
 		b.WriteString("new file")
 		needSep = true
 	} else {
@@ -77,8 +85,10 @@ func (e *Engine) fileStatus() string {
 	if needSep {
 		b.WriteString(": ")
 	}
+	// Only a file with no lines is empty (msgq_status db_last == 0); one
+	// empty line is "line 1 of 1".
 	n := s.lineCount()
-	if n <= 1 && s.lineLen(1) == 0 {
+	if s.store.Lines() == 0 {
 		b.WriteString("empty file")
 		return b.String()
 	}
@@ -238,7 +248,9 @@ func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 	s = e.scr
 	switch place {
 	case plusTop:
-		s.setTop(clampLine(s, s.cursor.Line))
+		// The refresh after the whole command line puts the cursor line
+		// at the top (SC_SCR_TOP, see screen.topNext).
+		s.topNext = true
 	case plusCenter:
 		s.centerNext = true
 		s.scrollToCursor()

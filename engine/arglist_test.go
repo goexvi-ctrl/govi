@@ -94,6 +94,7 @@ func TestNextPlusCmd(t *testing.T) {
 	if err := e.exExecute("n +2 b.txt"); err != nil {
 		t.Fatal(err)
 	}
+	e.scr.scrollToCursor() // the refresh places the screen (D333)
 	if e.scr.name != "b.txt" || e.scr.cursor.Line != 2 || e.scr.top != 2 {
 		t.Fatalf(":n +2 b.txt: file %q cursor %v top %d", e.scr.name, e.scr.cursor, e.scr.top)
 	}
@@ -424,6 +425,7 @@ func TestStartupCmdWaitsForExistingFile(t *testing.T) {
 	if got := bufText(e); got != "a one\na TWO" {
 		t.Fatalf("a.txt after :n = %q", got)
 	}
+	e.scr.scrollToCursor() // the refresh places the screen (D333)
 	if e.scr.cursor.Line != 2 || e.scr.top != 2 {
 		t.Fatalf("cursor %v top %d", e.scr.cursor, e.scr.top)
 	}

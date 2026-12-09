@@ -12,15 +12,28 @@ import (
 // embeds the active screen's view and adds the full screen list.
 type view struct{ s *screen }
 
-func (v view) LineCount() int64 { return v.s.lineCount() }
+func (v view) LineCount() int64 {
+	if t := v.s.staleShown(); t != nil {
+		return t.count
+	}
+	return v.s.lineCount()
+}
 
-func (v view) Line(lno int64) DisplayLine { return v.s.displayLine(lno) }
+func (v view) Line(lno int64) DisplayLine {
+	if t := v.s.staleShown(); t != nil {
+		return t.line(lno)
+	}
+	return v.s.displayLine(lno)
+}
 
 func (v view) Cursor() Pos { return v.s.cursor }
 
 func (v view) Mode() Mode { return v.s.mode }
 
 func (v view) Viewport() Viewport {
+	if t := v.s.staleShown(); t != nil {
+		return t.vp
+	}
 	return Viewport{Top: v.s.top, TopSub: v.s.topSub, Rows: v.s.rows, MapRows: v.s.mapRows, Cols: v.s.cols}
 }
 
@@ -40,7 +53,12 @@ func (v view) Name() string { return v.s.name }
 
 func (v view) Modified() bool { return v.s.dirty() }
 
-func (v view) Number() bool { return v.s.opts.Bool("number") }
+func (v view) Number() bool {
+	if t := v.s.staleShown(); t != nil {
+		return t.number
+	}
+	return v.s.opts.Bool("number")
+}
 
 func (v view) List() bool { return v.s.opts.Bool("list") }
 
@@ -265,4 +283,43 @@ func layoutModeline(max int, left, ruler, suffix string) string {
 // the cursor on the match).
 func (v view) SearchIncrCursor() bool {
 	return v.s.mode == ModeExColon && v.s.isrch != nil && v.s.isrch.shown
+}
+
+// staleText is a copy of the text rows a screen showed (see screen.stale).
+type staleText struct {
+	vp     Viewport
+	count  int64
+	number bool
+	top    int64
+	lines  []DisplayLine // lines top, top+1, ...
+}
+
+// snapshotText copies the lines on the screen, enough to fill its map.
+func (s *screen) snapshotText() *staleText {
+	t := &staleText{
+		vp:     Viewport{Top: s.top, TopSub: s.topSub, Rows: s.rows, MapRows: s.mapRows, Cols: s.cols},
+		count:  s.lineCount(),
+		number: s.opts.Bool("number"),
+		top:    s.top,
+	}
+	for lno := s.top; lno <= t.count && lno < s.top+int64(max(s.rows, 1)); lno++ {
+		t.lines = append(t.lines, s.displayLine(lno))
+	}
+	return t
+}
+
+// staleShown is the old text to show in place of the screen's own: while a
+// message area is up after a colon command switched files.
+func (s *screen) staleShown() *staleText {
+	if s.stale == nil || s.marea == nil {
+		return nil
+	}
+	return s.stale
+}
+
+func (t *staleText) line(lno int64) DisplayLine {
+	if i := lno - t.top; i >= 0 && i < int64(len(t.lines)) {
+		return t.lines[i]
+	}
+	return DisplayLine{}
 }

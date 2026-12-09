@@ -310,8 +310,11 @@ func (o options) clone() options {
 // SetBatchMode sets the options of ex batch mode (nvi -s, or ex with a
 // script on standard input): as nvi's common/main.c does ("Ex batch mode
 // option values"), autoprint, prompt, verbose and warn are turned off. Their
-// defaults are not changed, so :set lists them as changed (D326).
+// defaults are not changed, so :set lists them as changed (D326). It also
+// marks the session as a batch script, which shows no status line on
+// entering a file, so the first :f still says "new file" (D335).
 func (e *Engine) SetBatchMode() {
+	e.batch = true
 	for _, name := range []string{"autoprint", "prompt", "verbose", "warn"} {
 		e.scr.opts.b[name] = false
 	}
