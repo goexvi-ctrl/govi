@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 469 (D001-D469). D258-D469 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 471 (D001-D471). D258-D471 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -569,7 +569,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D421](#D421) -- a tab wider than 127 columns was drawn as width 0 (Gemini G-5)
 - [FIXED] level 1: [D422](#D422) -- the crash handler replaced the Go runtime's fault handling; no build without cgo (Gemini G-15; not an nvi divergence)
 - [FIXED] level 5: [D423](#D423) -- TestPtyBangOnTerminal failed with SHELL=ksh (Gemini G-29; test only)
-- level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
+- [FIXED] level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
 - level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
 - level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
 - level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
@@ -600,7 +600,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D452](#D452) -- `:cs kill` hangs when cscope is still writing
 - [FIXED] level 1: [D453](#D453) -- regex `*` recurses once per character: `:s/.*/x/` on a 5M-character line kills govi with a stack overflow; `.*X` is quadratic
 - [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
-- level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
+- [FIXED] level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
 - [FIXED] level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
 - [FIXED] level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
 - [FIXED] level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
@@ -608,13 +608,15 @@ numbered list when the list is next renumbered.
 - level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug) -- decided (user 2026-12-09): keep govi
 - level 4: [D461](#D461) -- U+0085 and U+00A0 split file-name arguments (strings.Fields); nvi splits on blanks only
 - level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
-- level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
+- [FIXED] level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
 - level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
 - level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
 - level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
 - level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
 - level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
 - level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
+- level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
+- level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -648,7 +650,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D469, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D471, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7044,7 +7046,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D424"></a>
 
-### D424 -- A tab on the colon line that crosses the right margin
+### D424 -- A tab on the colon line that crosses the right margin [FIXED]
 - Kind: cosmetic
 - Operation(s): tabs typed on the colon line
 - Fixture: any file; 80 columns
@@ -7053,6 +7055,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the tab runs on past the margin, so `ab` is at column 20 (column 80 in the 220-column case).
 - Reproduced: gcrash fix agent, 2026-12-08
 - Notes: with a huge tabstop (`:set ts=1000000000`, then `:<Tab>`) govi's FormatColonLine builds the tab's spaces one by one and may hang; not run.
+- Fixed (2026-12-09, user: lean on Grok): a tab that reaches the right margin of the colon line is cut there and the next character starts column 0 of the next row (`:set ts=50`, two tabs, `ab`; `ts=100`, three tabs, 220 columns). Only the spaces that fit are built, so `:set ts=1000000000` then a tab returns at once. Left: [D470](#D470). Tests: engine/colonfold_test.go TestFormatColonLineTabCutAtMargin, TestFormatColonLineHugeTabstop, TestColonDisplayHugeTabstop, TestColonTabCutAtMargin; frontend/tcell/colonfold_test.go TestFrontendColonTabCutAtMargin.
 - Found by: gcrash fix agent
 
 <a id="D425"></a>
@@ -7461,7 +7464,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D455"></a>
 
-### D455 -- An unwritable recovery directory is reported only at the first change
+### D455 -- An unwritable recovery directory is reported only at the first change [FIXED]
 - Kind: behavioral
 - Operation(s): opening a file when the recovery directory cannot be written
 - Fixture: `f.txt`; recdir mode 0500
@@ -7469,6 +7472,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: on open, "Error: <recdir>: Permission denied", "Modifications not recoverable if the session fails", Press any key (common/exf.c file_init -> recover.c rcv_tmp); `:pre` says "Preservation of this file not possible".
 - govi: opens silently; the same two messages come at the first change.
 - Reproduced: fixd435 agent (goterm), 2026-12-09
+- Fixed (2026-12-09, user: lean on Grok): an unwritable, missing, non-directory or empty recovery directory is reported when the file is opened, as nvi's rcv_tmp does ("Error: <recdir>: <errno>" or "No recdir edit option specified", then "Modifications not recoverable if the session fails"); vi with no -c shows it on the first screen ("Press any key to continue:"), ex, a batch script and vi -c print it first. Recovery stays off for that file until it is edited again (:e, :n, :e!); a split sharing the file does not report twice; :preserve says "Preservation of this file not possible". No file is created in the directory at open (nvi creates its vi.XXXXXX database there). Left: a missing directory is made 0700, not nvi's 01777; a full disk or read-only filesystem still shows at the first change (D435's report); a batch script does not stop at Press Enter ([D320](#D320)); [D471](#D471). Tests: engine/recoveryopen_test.go TestRecoveryOpenUnwritableD455, TestRecoveryOpenExStartupD455, TestRecoveryOpenColonD455, TestRecoveryOpenSplitD455, TestRecoveryOpenDirFormsD455, TestRecoveryOpenNewlineD455; cmd/govi/recoveryopen_test.go TestRun_recoveryOpenStartupD455, TestRun_exBatchRecdirD455.
 - Found by: fixd435 agent
 
 <a id="D456"></a>
@@ -7567,7 +7571,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D463"></a>
 
-### D463 -- A tab on the second row of a wrapped colon line
+### D463 -- A tab on the second row of a wrapped colon line [FIXED]
 - Kind: cosmetic
 - Operation(s): a literal tab on a colon line longer than the screen
 - Fixture: 60 columns
@@ -7576,6 +7580,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: column 28 (counted from the start of the line, FormatColonLine).
 - Reproduced: fixuni agent (goterm), 2026-12-09
 - Notes: probably the same fix as [D424](#D424) (TAB_RESET).
+- Fixed (2026-12-09, user: lean on Grok): a tab on a wrapped colon line takes its stops from the start of each screen row, as nvi's vs_line does (TAB_OFF counts from the row's column 0): on 60 columns, `:` plus 81 letters then ^V Tab leaves the cursor at column 24 of the second row. The painted ex prompt wraps the same way; the cooked `Q` line already matched (the tty expands the tab). Tests: engine/colonfold_test.go TestFormatColonLineSecondRowTab, TestFormatColonLineTabAfterWrap, TestColonDisplaySecondRowTab, TestColonTabSecondRow, TestColonTabMidSecondRow; frontend/tcell/colonfold_test.go TestFrontendColonTabSecondRow.
 - Found by: fixuni agent
 
 <a id="D464"></a>
@@ -7650,6 +7655,30 @@ checked; entries checked only by reading nvi's source say so.
 - govi: those lines are discarded. Endless `noise` never returns and the screen stays on `:`; for the 300KB of `x` the count shares its newline, so govi says `No matches for query`.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
 - Found by: fixd452 agent
+
+<a id="D470"></a>
+
+### D470 -- A colon line with a tabstop larger than the screen
+- Kind: cosmetic
+- Operation(s): a literal tab on the colon line with a huge tabstop
+- Fixture: any file; 40x8
+- Keys: `:set ts=1000000000`, then `:` ^V Tab `X`
+- nvi: the bottom row is `:`, the cursor is at column 1, the text stays put and `X` is not drawn: vs_columns counts the whole tab and vs_refresh refills instead of scrolling that far (HALFTEXT).
+- govi: the tab is cut at the margin, the screen scrolls one row and `X` is at column 0 of the next row (as nvi does for `ts=100`).
+- Reproduced: fixd463 agent (goterm), 2026-12-09
+- Found by: fixd463 agent
+
+<a id="D471"></a>
+
+### D471 -- `:E` of another file with an unusable recovery directory
+- Kind: cosmetic
+- Operation(s): `:E file` when recdir is not writable
+- Fixture: recdir mode 0500; a.txt, b.txt
+- Keys: `vi a.txt`, dismiss the report, `:E b.txt`
+- nvi: the overlay is "Error: <recdir>: Permission denied.", a padded "b.txt ... ." line, "b.txt: unmodified: line 1", then "Press any key to continue: ".
+- govi: the overlay is the two recovery lines and "Press any key to continue: "; the new file's text is already drawn and its status is not in the overlay.
+- Reproduced: fixd455 agent (goterm), 2026-12-09
+- Found by: fixd455 agent
 
 ## Excluded / not counted
 
