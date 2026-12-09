@@ -585,7 +585,7 @@ numbered list when the list is next renumbered.
 - level 4: [D437](#D437) -- GoVi.app: a long colon line is cut off and the cursor goes off the grid; the terminal wraps it
 - level 5: [D438](#D438) -- GoVi.app draws at the window size after `:set co` / `:set li`
 - level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
-- level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
+- [FIXED] level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
 - level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
 - level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
 - level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
@@ -7227,7 +7227,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D440"></a>
 
-### D440 -- GoVi.app crashes when a selection starting past the right margin is copied
+### D440 -- GoVi.app crashes when a selection starting past the right margin is copied [FIXED]
 - Kind: behavioral (crash)
 - Operation(s): mouse selection and Cmd-C in GoVi.app
 - Fixture: a 24x80 window
@@ -7235,6 +7235,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: n/a (no GUI).
 - govi: ScreenLinearRangeText panics with "makeslice: len out of range"; the app exits with every window (recovery files remain). cellAt (GoviView.swift, GoviPadView.swift) clamps x only below 0; gui/bridge has no recover().
 - Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
+- Fixed (2026-12-08, user: fix one at a time): the grid selection, copy and hit-test functions clamp host cells to the grid (any order, negative, huge); Locate keeps a drag off a wrapped line on its own row; the engine's GUI range calls (RangeText, DeleteRange, ReplaceSelection*) move both ends to the nearest buffer position (a bogus line number used to hang RangeText); both hosts' cellAt clamp to the grid. The bridge's read-only query exports recover from a panic, log it and answer empty; exports that edit or take input are not guarded (a half-applied edit should crash, keeping the recovery file, not be saved). The Swift change is built (macOS app, iOS simulator) but not run. Tests: TestScreenLinearRangeTextOutOfRange, TestScreenRangeTextOutOfRange, TestApplyScreenSelOutOfRange, TestLocateOutOfRange, TestScreenToBufferOutOfRange, TestSelectionEditRangeOutOfRange, TestCellOfOutOfRange, TestPaneAtOutOfRange, TestActivePaneOutOfRange, TestGUIRangeOutOfRange, TestBridgeOutOfRangeInput, TestRecoverQuery.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-6); verified 2026-12-08
 
 <a id="D441"></a>
