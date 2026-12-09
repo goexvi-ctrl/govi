@@ -172,14 +172,11 @@ func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool, skip
 	// nvi ex_run_file -> ex_source: a file that is there but cannot be
 	// read is an M_SYSERR naming it as opened (".exrc", or the home file's
 	// path), and the editor exits (D391).
-	data, err := os.ReadFile(path)
+	data, err := readExScript(path, shown)
 	if err != nil {
-		return exrcNoPerm, info, fileSysErr(shown, err)
+		return exrcNoPerm, info, err
 	}
-	if len(data) > maxExrcSize {
-		return exrcNoPerm, info, fmt.Errorf("Error: %s: %s", shown, sysErrText(syscall.ENOMEM))
-	}
-	if err := e.runStartupScript(shown, string(data)); err != nil {
+	if err := e.runStartupScript(shown, data); err != nil {
 		return exrcNoPerm, info, err
 	}
 	return exrcOK, info, nil

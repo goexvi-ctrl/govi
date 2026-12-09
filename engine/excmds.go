@@ -817,9 +817,14 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	_, statErr := os.Stat(target)
 	wasNew := os.IsNotExist(statErr)
 	// Back up the file's current contents first when the backup option is set
-	// (nvi file_backup), before the write replaces it.
-	if err := e.makeBackup(target); err != nil {
-		return err
+	// (nvi file_backup), before the write replaces it. A failed backup stops
+	// the write unless it is forced (nvi file_write: FS_FORCE); a forced
+	// write reports the failure and goes on.
+	if err := e.makeBackup(target, given); err != nil {
+		if !force {
+			return err
+		}
+		e.msgErrQueued(err.Error())
 	}
 	// A forced write replaces a file that has no write permission (decided
 	// 2026-12-07; nvi fails with "Permission denied" there): the temp file +

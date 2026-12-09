@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -212,16 +213,42 @@ func (e *Engine) exSource(c *exCmd) error {
 	if e.sourcing >= maxSourceDepth {
 		return fmt.Errorf("%s: too many nested source commands", name)
 	}
-	data, err := os.ReadFile(e.resolvePath(name))
+	data, err := readExScript(e.resolvePath(name), name)
 	if err != nil {
-		return fileSysErr(name, err) // ex_source.c: msgq_str M_SYSERR
-	}
-	if len(data) > maxExrcSize {
-		return fmt.Errorf("Error: %s: %s", name, sysErrText(syscall.ENOMEM))
+		return err
 	}
 
 	e.sourcing++
-	return e.sourceRun(name, strings.Split(string(data), "\n"), 0, e.ifName, e.ifLine)
+	return e.sourceRun(name, strings.Split(data, "\n"), 0, e.ifName, e.ifLine)
+}
+
+// readExScript reads a file of ex commands as nvi's ex_source does, for
+// :source and the startup files alike (ex_run_file calls ex_source): open
+// it, fstat the open file, refuse one over a megabyte with ENOMEM, then read
+// st_size bytes and no more. A short read, or a failed one -- a directory --
+// is EIO. So a device or a FIFO, whose size is 0, is an empty script however
+// much it could give. Every failure is an M_SYSERR naming the file as shown.
+func readExScript(path, shown string) (string, error) {
+	sysErr := func(err error) error {
+		return fmt.Errorf("Error: %s: %s", shown, sysErrText(err))
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fileSysErr(shown, err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", fileSysErr(shown, err)
+	}
+	if info.Size() > maxExrcSize {
+		return "", sysErr(syscall.ENOMEM)
+	}
+	buf := make([]byte, info.Size())
+	if _, err := io.ReadFull(f, buf); err != nil {
+		return "", sysErr(syscall.EIO) // ex_source.c: len != st_size
+	}
+	return string(buf), nil
 }
 
 // sourceRun runs the lines of a sourced file from the i'th on. A line that

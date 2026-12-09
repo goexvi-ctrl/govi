@@ -610,6 +610,19 @@ func (e *Engine) msgErr(m string) {
 	}
 }
 
+// msgErrQueued is msgErr for a command that goes on to set a message of its
+// own: in vi the error is queued ahead of it, so both are shown, in order,
+// as nvi shows every message it queued.
+func (e *Engine) msgErrQueued(m string) {
+	if e.startup || e.scr.mode == ModeExText {
+		e.msgErr(m)
+		return
+	}
+	e.queueMsg()
+	e.msgErr(m)
+	e.queueMsg()
+}
+
 // parseOptNum parses a numeric option value as nvi's opts_set does: it must
 // start with a digit, is read in base 10 as an unsigned number, and may not
 // have trailing garbage. The second result is the error message, if any.
