@@ -7515,6 +7515,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixd445 agent (conformance fuzzer TestRegexBREFuzz, GOVI_REGEX_FUZZ_SEED=1796843517260694000), re-run by the main session, 2026-12-09; the D453 agent counted 106 such cases against Spencer
 - Notes: proposed keep govi (nvi bug). TestRegexBREFuzz uses a time-based seed, so it fails now and then on this category until the fuzzer skips it or the keep is decided.
 - **Decided (user, 2026-12-09):** keep govi (nvi bug). TestRegexBREFuzz should stop counting this category as a divergence.
+- The regex fuzzer (internal/conformance regex_fuzz_d460_test.go, d460Explains) counts a trial whose pattern has a word assertion next to another assertion as kept when contents or the exit status differ (2026-12-09).
 - Found by: fixd445 agent
 
 ## Excluded / not counted
