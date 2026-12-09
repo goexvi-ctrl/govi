@@ -587,9 +587,9 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D439](#D439) -- wide characters on the status and colon lines are drawn one column each: the terminal drops characters
 - [FIXED] level 1: [D440](#D440) -- GoVi.app crashes (all windows) when a selection starting past the right margin is copied
 - [FIXED] level 2: [D441](#D441) -- GoVi.app: a tooltip reads engine state during a long command (macOS data race); closing a tab mid-command on iOS empties the buffer
-- level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
-- level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
-- level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
+- [FIXED] level 4: [D442](#D442) -- `govi -g`/`:gui`: a failed launch leaves its payload, which the next GoVi.app launch replays; newlines in names inject payload lines
+- [FIXED] level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
+- [FIXED] level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
 - [FIXED] level 3: [D445](#D445) -- ^C during a filter kills only the shell; `sleep` and other children keep running
 - [FIXED] level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
 - level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
@@ -7276,7 +7276,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D442"></a>
 
-### D442 -- `govi -g` / `:gui`: payload left behind on failure, newline in a name injects payload lines
+### D442 -- `govi -g` / `:gui`: payload left behind on failure, newline in a name injects payload lines [FIXED]
 - Kind: behavioral (GUI)
 - Operation(s): handing files to GoVi.app
 - Fixture: a file named `a<newline>file=..<newline>silent=1`; or GoVi.app not installed
@@ -7285,11 +7285,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: a name with a newline adds payload lines (extra files opened, silent=1); when a step fails the ctx- payload, the govwait FIFO and a vi.* temp stay behind, and the next cold launch of GoVi.app replays the old payload (cmd/govi launch_darwin.go, main.swift pendingPayloadTokens).
 - Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Gemini's FIFO TOCTOU claim is refuted.
+- Fixed (2026-12-09, user: lean on Grok): `govi -g` and `:gui` refuse a working directory or payload value containing a character Swift treats as a newline (LF, VT, FF, CR, U+0085, U+2028, U+2029); the payload format is unchanged. Every failure path removes the ctx- payload, the govwait FIFO, the no-argument vi.* temp, and a :gui session copy and its unnamed-buffer temps; a file the user named is kept. GoVi.app deletes a ctx- payload older than 120 seconds on a cold-launch directory scan, after opening any URL token (compiled, not run). Tests: cmd/govi/launch_darwin_test.go TestWritePayload_rejectsLineBreaks, TestRunGUI_rejectsLineBreakInName, TestRunGUI_openFailureCleansUp, TestRunGUI_fifoFailureLeavesNoPayload, TestHandoffToGUI_openFailureReportsAndCleansUp, TestHandoffToGUI_openFailureKeepsUserFile.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-24); verified 2026-12-08
 
 <a id="D443"></a>
 
-### D443 -- `:gui` releases the file lock after launching GoVi.app
+### D443 -- `:gui` releases the file lock after launching GoVi.app [FIXED]
 - Kind: behavioral (GUI)
 - Operation(s): `:gui`
 - Fixture: a modified buffer
@@ -7298,11 +7299,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: exgui.go runs guiHandoff (which runs open) before releaseLocks; if the app opens the file first it gets "already locked, session is read-only". The window is about a millisecond.
 - Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Fix idea: release before the handoff, retake on failure.
+- Fixed (2026-12-09, user: lean on Grok): `:gui` releases the advisory locks before the handoff and takes them back if it fails; success removes the recovery file and quits, failure keeps the modified buffer, the recovery text and the lock. Tests: engine/exgui_test.go TestGuiReleasesLockBeforeHandoff, TestGuiHandoffFailureRestoresLock.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-20); verified 2026-12-08
 
 <a id="D444"></a>
 
-### D444 -- A failed GoviStart leaves the startup temp file
+### D444 -- A failed GoviStart leaves the startup temp file [FIXED]
 - Kind: behavioral (GUI)
 - Operation(s): opening a GoVi.app window whose startup file quits
 - Fixture: `$HOME/.nexrc` = `e` / `q`
@@ -7311,6 +7313,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: GoviStart returns 0 without Close, leaving $TMPDIR/vi.XXXXXX each time.
 - Reproduced: verification agent vgui (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Gemini's NULL-argument claim is refuted (C.GoString(NULL) is "").
+- Fixed (2026-12-09, user: lean on Grok): GoviStart closes the engine when startup fails, a startup file quits, or the open fails, so a `.nexrc` of `e` then `q` leaves no `$TMPDIR/vi.*`. Tests: gui/bridge/startfail_test.go TestGoviStartQuittingNexrcLeavesNoTemp, TestGoviStartOpenFailureLeavesNoTemp, TestGoviStartOpensFile.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-26); verified 2026-12-08
 
 <a id="D445"></a>
