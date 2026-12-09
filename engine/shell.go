@@ -259,7 +259,11 @@ func (e *Engine) exShell(*exCmd) error {
 	if tr, ok := e.host.(TerminalRunner); ok && e.termOut {
 		e.termNewline(tr) // typed at the terminal prompt: below its ':' line
 	}
-	if err := runner.RunShell(shell, e.ExActive()); err != nil {
+	// Startup and batch :sh do not take shellTerminal (no screen of their
+	// own). -c does, and runShellTerminal sets Cmd.Dir. Pass the same
+	// directory here, or this child inherits the launch directory (D447).
+	e.ensureCwd()
+	if err := runner.RunShell(shell, e.cwd, e.ExActive()); err != nil {
 		if !launchFailed(err) && !utilityFailed(err) {
 			return err // the host's own refusal
 		}
@@ -271,6 +275,10 @@ func (e *Engine) exShell(*exCmd) error {
 // shellTerminal returns the host's TerminalRunner when :sh is to run on the
 // terminal, as nvi's ex_exec_proc runs it: in vi and in ex line mode, but not
 // during startup or in a batch script, which have no terminal of their own.
+// Those call ShellRunner, which has to be told e.cwd: :cd records the
+// directory on the engine and does not chdir (nvi's ex_cd.c does, so every
+// child of nvi inherits it). -c is not startup, so it comes through here and
+// runShellTerminal sets the directory; an EXINIT :sh does not (D447).
 func (e *Engine) shellTerminal() (TerminalRunner, bool) {
 	tr, ok := e.host.(TerminalRunner)
 	if !ok || e.startup || e.exSilent || e.cmdRunner != nil {

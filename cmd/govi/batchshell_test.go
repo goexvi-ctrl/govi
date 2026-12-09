@@ -91,6 +91,37 @@ func TestRun_exBatchShell(t *testing.T) {
 	}
 }
 
+// D447: a batch ":cd" then ":sh" starts the shell in the directory :cd set.
+// The wrapper ignores its arguments (the editor runs it as "wrap -c wrap -i")
+// and cats a file that exists only in that directory.
+func TestRun_exBatchShellCwd(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "marker"), []byte("here\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	wrap := filepath.Join(dir, "wrap")
+	body := "#!/bin/sh\ncat marker > '" + out + "'\n"
+	if err := os.WriteFile(wrap, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := writeFixture(t, "a\nb\n")
+	script := "set shell=" + wrap + "\ncd " + sub + "\nsh\n1p\n"
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, script)
+	if code != 0 {
+		t.Fatalf("exit %d stdout %q stderr %q", code, stdout, stderr)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil || string(b) != "here\n" {
+		t.Fatalf("batch shell wrote %q, %v", b, err)
+	}
+}
+
 // D369: the shell of a batch "sh" reads what the editor has not read of the
 // script, as nvi's does: with the script a file longer than the editor's
 // read buffer, the shell gets the rest of it as its commands (here "1p",

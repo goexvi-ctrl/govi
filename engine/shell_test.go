@@ -14,7 +14,7 @@ type shellStubFrontend struct {
 	retErr error
 }
 
-func (f *shellStubFrontend) RunShell(shell string, inExMode bool) error {
+func (f *shellStubFrontend) RunShell(shell, _ string, inExMode bool) error {
 	f.called = true
 	f.shell = shell
 	f.inEx = inExMode

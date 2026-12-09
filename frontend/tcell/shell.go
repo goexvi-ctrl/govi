@@ -11,7 +11,7 @@ import (
 // resumes editing when it exits (nvi :shell / ex_shell.c). The engine runs
 // :sh through TerminalRunner where the frontend has one (unix); this is the
 // path for startup commands and the other platforms.
-func (f *Frontend) RunShell(shell string, inExMode bool) error {
+func (f *Frontend) RunShell(shell, cwd string, inExMode bool) error {
 	if !inExMode && !f.suspended {
 		if err := f.scr.Suspend(); err != nil {
 			return err
@@ -20,8 +20,12 @@ func (f *Frontend) RunShell(shell string, inExMode bool) error {
 		fmt.Fprintln(os.Stdout)
 	}
 
-	// nvi runs $shell -c "$shell -i".
+	// nvi runs $shell -c "$shell -i" in the process directory. That directory
+	// is the editor's, not the process's, once :cd has run (D447).
 	cmd := engine.ShellCommand(shell, shell+" -i")
+	if cwd != "" {
+		cmd.Dir = cwd
+	}
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

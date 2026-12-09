@@ -202,12 +202,14 @@ type ChangeSet struct {
 }
 
 // ShellRunner is implemented by frontends that can run an interactive shell for
-// :shell. The engine passes the shell program from the shell option; inExMode is
-// true when ex line mode already owns the terminal (no extra suspend needed).
-// GUI hosts may open an external terminal or report that the command is
-// unavailable.
+// :shell. The engine passes the shell program from the shell option and the
+// editor's current directory (the one :cd last set). :cd does not chdir the
+// process -- one process holds many editors -- so the child starts in the
+// launch directory unless the host uses cwd. inExMode is true when ex line
+// mode already owns the terminal (no extra suspend needed). GUI hosts may
+// open an external terminal or report that the command is unavailable.
 type ShellRunner interface {
-	RunShell(shell string, inExMode bool) error
+	RunShell(shell, cwd string, inExMode bool) error
 }
 
 // BangRunner runs :!cmd when no line range is given, for a host that runs the

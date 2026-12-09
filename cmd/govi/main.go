@@ -556,11 +556,16 @@ func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error
 // on; the rest of a long one is read by the shell as its commands (D369). A
 // shell that exits nonzero fails the command, which stops the script (the
 // engine reports it as nvi's proc_wait does).
-func (h nullHost) RunShell(shell string, _ bool) error {
+func (h nullHost) RunShell(shell, cwd string, _ bool) error {
 	if h.stdout != nil {
 		fmt.Fprintln(h.stdout)
 	}
 	c := engine.ShellCommand(shell, shell+" -i")
+	// Same directory :cd set. A batch script has no terminal, so :sh is this
+	// path and not runShellTerminal, which already sets Dir (D447).
+	if cwd != "" {
+		c.Dir = cwd
+	}
 	c.Stdin, c.Stdout, c.Stderr = h.stdin, h.stdout, h.stderr
 	return c.Run()
 }
