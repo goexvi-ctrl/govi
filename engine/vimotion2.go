@@ -453,6 +453,11 @@ const (
 func (e *Engine) sentenceFwd(count int) (motion, bool) {
 	s := e.scr
 	start := s.cursor
+	if s.store.Lines() == 0 {
+		// nvi cs_init: "Empty file", M_BERR.
+		e.motionBerr("Empty file")
+		return motion{}, false
+	}
 	cs := s.csInit(start.Line, start.Col)
 	cnt := count
 
@@ -464,7 +469,10 @@ func (e *Engine) sentenceFwd(count int) (motion, bool) {
 			if start.Line != cs.lno || start.Col != cs.cno {
 				return e.sentenceResult(cs)
 			}
-			return motion{}, false
+			// Nothing but blanks up to the end of the file: nvi
+			// returns 1 here without v_eof, so the command fails with
+			// no bell and no message (D376).
+			return motion{quiet: true}, false
 		}
 	}
 
@@ -683,6 +691,14 @@ func (e *Engine) sectionFwd(count int) (motion, bool) {
 	}
 	if lno >= s.lineCount() {
 		last := s.lineCount()
+		// No section after the cursor: nvi's range ends on the last
+		// character of the last line (v_sectionf ret1), and an operator
+		// from at or before the first nonblank cuts whole lines
+		// (VM_LMODE), as d} does (D061, D377).
+		cur := s.cursor
+		if e.vi.op != 0 && (cur.Col == 0 || cur.Col <= s.nviNonblank(cur.Line)) {
+			return motion{to: Pos{Line: last}, linewise: true}, true
+		}
 		return motion{to: Pos{Line: last, Col: max(0, s.lineLen(last))}, promote: true}, true
 	}
 	return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true

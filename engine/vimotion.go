@@ -43,6 +43,14 @@ type motion struct {
 	// cutReq marks the motions whose d always fills the numbered buffer "1,
 	// even within a line: % ` / ? ( ) n N { } (nvi VM_CUTREQ, v_cmd.c).
 	cutReq bool
+	// back marks a forward word motion that ended before the cursor: nvi
+	// swaps the range, and y then leaves the cursor where it was (m_final
+	// is the motion's start; D382).
+	back bool
+	// quiet marks a failed motion that rings no bell: nvi's function
+	// returned 1 without an M_BERR message (v_sentencef from a blank last
+	// line, D376).
+	quiet bool
 }
 
 // Synthetic motion keys for the mark motions, which carry a char argument.
@@ -182,10 +190,25 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case '0':
+		// "The 0 command succeeded if used as a command in the first
+		// column but failed if used as a motion component in the same
+		// situation" (nvi vi/v_left.c v_zero, v_sol): d0 c0 y0 >0 from
+		// column 0 fail with the bell, also in an empty file (D374).
+		if e.vi.op != 0 && cur.Col == 0 {
+			e.motionBerr("Already in the first column")
+			return motion{}, false
+		}
 		return motion{to: Pos{Line: cur.Line, Col: 0}}, true
 	case '^':
 		// On a line with no nonblank, nvi's ^ stops on the last blank.
-		return motion{to: Pos{Line: cur.Line, Col: s.nviNonblank(cur.Line)}}, true
+		// As a motion component ^ fails when the cursor is already there
+		// (nvi v_first, the same historic rule as 0; D374).
+		col := s.nviNonblank(cur.Line)
+		if e.vi.op != 0 && cur.Col == col {
+			e.motionBerr("Already in the first column")
+			return motion{}, false
+		}
+		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case '|':
 		// nvi vi/v_left.c v_ncol: the count is a screen column (vs_colpos),
 		// so a column inside a tab lands on the tab. As an operator target
@@ -332,6 +355,16 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			mot = e.wordForward(cur, count, key == 'W', false)
 		} else {
 			mot = e.wordEnd(cur, count, key == 'E')
+		}
+		// These motions stop on a blank or empty line only when they ran
+		// into the end of the file. nvi's character stream takes a line
+		// of only blanks as an empty one, in column 0 (vi/getc.c cs_init,
+		// cs_next), so the end of the file is column 0 of such a last
+		// line: w from its last blank goes to column 0, and de there
+		// takes every blank (D382).
+		if vcsLineEmpty(s.lineView(mot.to.Line)) {
+			mot.to.Col = 0
+			mot.back = mot.to.Line == cur.Line && cur.Col > 0
 		}
 		to := mot.to
 		if n := s.lineLen(to.Line); to.Col >= n {

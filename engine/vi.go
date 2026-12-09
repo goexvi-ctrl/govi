@@ -163,6 +163,10 @@ type vimode struct {
 	// put drew from (0 = none); see screen.dotPutReg.
 	putReg rune
 
+	// lingerScr is the screen whose message line keeps an earlier message
+	// while the current command is typed (see linger).
+	lingerScr *screen
+
 	// undo state (nvi semantics). Undo/redo has a direction: a literal 'u'
 	// toggles the direction and takes one step, while a '.' that immediately
 	// follows a 'u' (screen.uCcnt) takes another step in the SAME direction.
@@ -203,6 +207,9 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 	start := m.idle()
 	wasInserting := m.inserting
 	atName, rChar := m.pending == '@', m.pending == 'r'
+	if start && !m.replaying {
+		m.linger(e.scr)
+	}
 	if !m.replaying {
 		if !m.inserting && m.pending == 0 && !m.awaitReg && m.idle() {
 			m.rec = m.rec[:0]
@@ -236,6 +243,11 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		m.commandKey(e, ev)
 	}
 
+	if (!m.pendingState() || m.inserting) && m.lingerScr != nil {
+		// The screen the command began on: ^W may have left it.
+		m.lingerScr.linger, m.lingerScr.lingerInv = "", nil
+		m.lingerScr = nil
+	}
 	if !m.pendingState() {
 		failed := !m.replaying && !wasInserting && m.cmdFailed(e, ev, start, atName, rChar)
 		m.finishCommand(e)
@@ -253,6 +265,24 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		}
 		m.cmdMapped = false // changes made outside a vi command do not join
 	}
+}
+
+// linger keeps the message line as it is when a vi command begins: nvi
+// repaints that line only when a command ends (vi/vi.c: vs_resolve, then
+// vs_refresh, which leaves the mode line alone while a message is up), so a
+// message stays while the next command is still being typed. "3'z" keeps
+// "Usage: '['a-z]" up while z waits for its character (D379); it goes when
+// the command ends or text input begins. Only the display keeps it: s.msg,
+// which cmdFailed and the message code read, is cleared as before.
+func (m *vimode) linger(s *screen) {
+	s.linger, s.lingerInv = "", nil
+	if s.msg == "" || s.mode != ModeCommand || s.marea != nil {
+		return
+	}
+	m.lingerScr = s
+	v := view{s: s}
+	s.linger, s.lingerKind = v.Message()
+	s.lingerInv = v.MessageInverse()
 }
 
 // bufferName takes the key after '"' (nvi vi/vi.c v_cmd, KEY(vp->buffer)).
@@ -505,11 +535,11 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			e.fe.Bell()
 			return
 		}
-		// In an empty file dd, yy, >> and << fail with the bell (nvi's
-		// line motion finds no line 1, "Empty file", M_BERR); cc and !!
-		// still work.
+		// In an empty file dd, yy, >> and << fail with the bell (nvi
+		// vi/vi.c v_motion: no line 1 for the doubled form, VIM_EMPTY,
+		// M_BERR); cc and !! still work.
 		if s.store.Lines() == 0 && op != 'c' && op != '!' {
-			e.motionBerr("Empty file")
+			e.motionBerr("The file is empty")
 			e.fe.Bell()
 			return
 		}
@@ -1001,8 +1031,19 @@ func (m *vimode) doMotion(e *Engine, key rune, charArg rune) {
 }
 
 func (m *vimode) applyMotionOrOp(e *Engine, mot motion, ok bool) {
+	// "If the current line is missing, i.e. the file is empty, historic vi
+	// allowed c<motion> or !<motion> to insert text. Otherwise fail --
+	// most motion commands will have already failed, but some, e.g. G,
+	// succeed in empty files" (nvi vi/vi.c v_motion, VIM_EMPTY, an M_BERR
+	// message): dG yG >G d} d'a in an empty file ring the bell (D375).
+	if ok && m.op != 0 && m.op != 'c' && m.op != '!' && e.scr.store.Lines() == 0 {
+		e.motionBerr("The file is empty")
+		ok = false
+	}
 	if !ok {
-		e.fe.Bell()
+		if !mot.quiet {
+			e.fe.Bell()
+		}
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		return
 	}

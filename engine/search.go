@@ -225,6 +225,17 @@ func (e *Engine) searchFailErr(dir searchDir) error {
 	return fmt.Errorf("Pattern not found")
 }
 
+// searchEmptyErr is nvi's first test in search_init (common/search.c): in
+// an empty file a search fails with S_EMPTY before it looks at the pattern,
+// so "/" and "//" with no previous pattern say "File empty" too, and the
+// pattern is neither saved nor made the direction for n and N (D380).
+func (e *Engine) searchEmptyErr() error {
+	if e.scr.store.Lines() == 0 {
+		return fmt.Errorf("File empty; nothing to search")
+	}
+	return nil
+}
+
 // noteSearchWrap shows nvi's "Search wrapped" warning (S_WRAP) after a
 // successful search that passed the end of the file. nvi withholds it when
 // more keys are already queued (SEARCH_WMSG is only set when !KEYS_WAITING)
@@ -245,6 +256,9 @@ const searchWrappedMsg = "Search wrapped"
 // wrapscan, and returns the match position. The current line is excluded at the
 // start (it can only re-match after a wrap), matching nvi.
 func (e *Engine) searchAddr(pat string, cur int64, dir searchDir) (Pos, error) {
+	if err := e.searchEmptyErr(); err != nil {
+		return Pos{}, err
+	}
 	re, err := e.compilePattern(pat)
 	if err != nil {
 		return Pos{}, err
@@ -273,6 +287,9 @@ func (e *Engine) startSearch(pattern string, dir searchDir) error {
 
 // startSearchFlags is startSearch; ere compiles the pattern as an ERE.
 func (e *Engine) startSearchFlags(pattern string, dir searchDir, ere bool) error {
+	if err := e.searchEmptyErr(); err != nil {
+		return err
+	}
 	re, err := e.compilePatternFlags(pattern, ere)
 	if err != nil {
 		return err
@@ -624,6 +641,9 @@ func (e *Engine) searchLineSearch(rs []rune, i int, from Pos) (Pos, int, error) 
 		if i < len(rs) {
 			i++ // the closing delimiter
 		}
+	}
+	if err := e.searchEmptyErr(); err != nil {
+		return Pos{}, 0, err
 	}
 	re, err := e.compilePattern(pat.String())
 	if err != nil {

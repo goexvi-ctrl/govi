@@ -50,7 +50,16 @@ func (v view) Message() (string, MessageKind) {
 	if v.s.msg != "" {
 		return fitStatus(v.s.msg, v.s.statusCols()), v.s.msgKind
 	}
+	if v.s.lingerShown() {
+		return v.s.linger, v.s.lingerKind
+	}
 	return v.statusLine(), MsgNone
+}
+
+// lingerShown reports whether the message line still shows the message of
+// an earlier command while the current one is being typed.
+func (s *screen) lingerShown() bool {
+	return s.linger != "" && s.msg == "" && s.mode == ModeCommand && s.marea == nil
 }
 
 func (v view) Name() string { return v.s.name }
@@ -104,6 +113,9 @@ func (v view) PendingOutputInverse() [][]Span {
 // inverse while a command line is shown, or with noinverseerrors.
 func (v view) MessageInverse() []Span {
 	s := v.s
+	if s.lingerShown() && s.opts.Bool("inverseerrors") {
+		return s.lingerInv
+	}
 	if s.msg == "" || s.mode == ModeExColon || s.mode == ModeExText || !s.opts.Bool("inverseerrors") {
 		return nil
 	}

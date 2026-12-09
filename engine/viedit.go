@@ -126,7 +126,11 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 		m.operateLines(e, op, reg, l1, l2, mot)
 		return
 	}
+	cur := s.cursor
 	m.operateChars(e, op, reg, p1, p2)
+	if op == 'y' && mot.back {
+		s.cursor = cur
+	}
 }
 
 // nviNonblank is nvi's nonblank() (common/util.c) from column 0: the first

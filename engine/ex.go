@@ -546,8 +546,19 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	if c.def != nil && c.def.full == "\x04" {
 		e.scrollAddrs(c)
 	}
-	if err := e.checkAddrs(c); err != nil {
-		return c, err
+	// nvi parses the arguments before it verifies the addresses (ex/ex.c
+	// ex_cmd), so an argument error comes first (D381). govi's handlers
+	// parse their own arguments after the addresses are checked; exArgErr
+	// repeats nvi's parse where the order shows: when the addresses fail,
+	// and in an empty file, where some handlers take a short way.
+	aerr := e.checkAddrs(c)
+	if aerr != nil || e.scr.store.Lines() == 0 {
+		if err := e.exArgErr(c); err != nil {
+			return c, err
+		}
+	}
+	if aerr != nil {
+		return c, aerr
 	}
 	// A non-relative address (number, $, 'mark, /?) records the previous context
 	// at the pre-command position, whether the command is a bare goto (:15) or an

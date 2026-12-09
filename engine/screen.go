@@ -150,6 +150,12 @@ type screen struct {
 	// msgInvText; otherwise an error message is inverse as a whole.
 	msgInv     []Span
 	msgInvText string
+	// linger is the message line as it was shown when the vi command being
+	// typed began, kept on the screen while that command is incomplete
+	// (see vimode.linger); lingerInv are its inverse runs.
+	linger     string
+	lingerKind MessageKind
+	lingerInv  []Span
 
 	// colon holds the in-progress command line while mode == ModeExColon;
 	// cmdPrefix is the prompt character (':', '/', '?', or '!') that determines

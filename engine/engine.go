@@ -909,12 +909,13 @@ type snap struct {
 	kind   MessageKind
 	// confirm: a :s///c question is up (its prompt is not s.msg).
 	confirm bool
+	linger  bool
 }
 
 func (e *Engine) snap() snap {
 	s := e.scr
 	return snap{cursor: s.cursor, top: s.top, topSub: s.topSub, mode: s.mode, msg: s.msg, kind: s.msgKind,
-		confirm: s.subConfirm != nil}
+		confirm: s.subConfirm != nil, linger: s.lingerShown()}
 }
 
 // Input feeds one event to the engine and repaints as needed.
@@ -1013,7 +1014,7 @@ func (e *Engine) diff(b snap) ChangeSet {
 		CursorMoved:    a.cursor != b.cursor,
 		Scrolled:       a.top != b.top || a.topSub != b.topSub,
 		ModeChanged:    a.mode != b.mode,
-		MessageChanged: a.msg != b.msg || a.kind != b.kind || a.confirm != b.confirm,
+		MessageChanged: a.msg != b.msg || a.kind != b.kind || a.confirm != b.confirm || a.linger != b.linger,
 	}
 }
 

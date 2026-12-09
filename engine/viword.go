@@ -266,6 +266,13 @@ func (e *Engine) opWordForward(cur Pos, count int, big bool, op rune) motion {
 	// then takes the whole next line, or at the last line deletes it); the
 	// intended end, the line break before that character, is used instead.
 	end := Pos{Line: c.lno, Col: c.cno}
+	if end.Line == cur.Line && end.Col < cur.Col {
+		// From a line of only blanks at the end of the file the stream
+		// starts and ends in column 0 (cs_init): nvi swaps the reversed
+		// range, which then runs from column 0 through the cursor,
+		// inclusive, so dw and cw take every blank (D382).
+		return motion{to: end, inclusive: true, back: true}
+	}
 	if c.flags != csOK {
 		if n := s.lineLen(c.lno); end.Col < n {
 			end.Col++
