@@ -1,6 +1,8 @@
 package tcell
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,6 +42,48 @@ func typeRunes(eng *engine.Engine, s string) {
 			continue
 		}
 		eng.Input(engine.KeyEvent{Rune: r})
+	}
+}
+
+// D464: a combining mark is drawn on the preceding cell. The next column
+// is the next character, not a blank.
+func TestFrontendCombiningMark(t *testing.T) {
+	eng, sim := setup(t, "e\u0301x\n", 20, 4)
+	cells, _, _ := sim.GetContents()
+	rs := cells[0].Runes
+	if len(rs) < 2 || rs[0] != 'e' || rs[1] != '\u0301' {
+		t.Fatalf("cell 0 runes = %q, want e + U+0301", string(rs))
+	}
+	if got := cellRune(sim, 1, 0); got != 'x' {
+		t.Fatalf("col 1 = %q, want x", got)
+	}
+	typeRunes(eng, "l")
+	if x, _, _ := sim.GetCursor(); x != 1 {
+		t.Fatalf("l cursor x %d, want 1", x)
+	}
+	// A completed NFD name stays decomposed. The colon line draws the
+	// mark on the e, and the next column is the next character.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "cafe\u0301z"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eng.SetCwd(dir)
+	typeRunes(eng, ":e caf")
+	eng.Input(engine.KeyEvent{Key: engine.KeyTab})
+	cells, w, h := sim.GetContents()
+	found := false
+	for x := 0; x < w; x++ {
+		rs = cells[(h-1)*w+x].Runes
+		if len(rs) >= 2 && rs[0] == 'e' && rs[1] == '\u0301' {
+			if got := cellRune(sim, x+1, h-1); got != 'z' {
+				t.Fatalf("column after the accented e = %q, want z", got)
+			}
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("colon row %q has no e+U+0301", rowsOf(t, sim)[h-1])
 	}
 }
 

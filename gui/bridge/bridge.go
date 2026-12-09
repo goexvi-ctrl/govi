@@ -819,18 +819,23 @@ func GoviRowText(h C.longlong, y C.int) (out *C.char) {
 	if !in.gridOK || int(y) < 0 || int(y) >= in.gr.Rows {
 		return C.CString("")
 	}
-	runes := make([]rune, in.gr.Cols)
-	last := -1
+	runes := make([]rune, 0, in.gr.Cols)
+	last := 0
 	for x := 0; x < in.gr.Cols; x++ {
-		r := in.gr.At(x, int(y)).Rune
+		gl := in.gr.At(x, int(y))
+		r := gl.Rune
 		if r == 0 {
-			r = ' '
-		} else {
-			last = x
+			runes = append(runes, ' ')
+			continue
 		}
-		runes[x] = r
+		runes = append(runes, r)
+		runes = append(runes, gl.Comb...)
+		last = len(runes)
 	}
-	return C.CString(string(runes[:last+1]))
+	if last == 0 {
+		return C.CString("")
+	}
+	return C.CString(string(runes[:last]))
 }
 
 // GoviRowStyle returns a string the same length as GoviRowText's row in which

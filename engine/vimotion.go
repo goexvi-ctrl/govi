@@ -155,34 +155,58 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	switch key {
 	case 'h':
 		// h and ^H always fail in the first column (nvi v_left, v_sol), and
-		// so does X (v_Xchar).
-		if cur.Col == 0 {
+		// so does X (v_Xchar). A combining mark is not a column: h stops on
+		// the base character before it, and fails when that is the first one.
+		runes := s.lineView(cur.Line)
+		col, moved := cur.Col, false
+		for range count {
+			prev, ok := prevBase(runes, col)
+			if !ok {
+				break
+			}
+			col, moved = prev, true
+		}
+		if !moved {
 			e.motionBerr("Already in the first column")
 			return motion{}, false
-		}
-		col := cur.Col - count
-		if col < 0 {
-			col = 0
 		}
 		return motion{to: Pos{Line: cur.Line, Col: col}}, true
 	case 'l', ' ':
 		// l fails on an empty line, and on the last character unless it is
 		// a motion: "[cdsy]l" work at the end of a line (nvi v_right,
 		// v_eol). x on an empty line fails too (v_xchar); s does not
-		// (v_subst).
-		n := s.lineLen(cur.Line)
-		if !e.vi.subst && (n == 0 || e.vi.op == 0 && cur.Col >= n-1) {
+		// (v_subst). A combining mark is not a stop: l moves to the next
+		// base character, and the last base is the end of the line. As a
+		// motion the end is past any marks on that character, so x deletes
+		// the mark with it.
+		runes := s.lineView(cur.Line)
+		n := len(runes)
+		end := n - 1
+		if n > 0 {
+			for end > 0 && combiningMark(runes[end]) {
+				end--
+			}
+		}
+		if !e.vi.subst && (n == 0 || e.vi.op == 0 && cur.Col >= end) {
 			switch {
 			case e.vi.xchar:
 				e.motionBerr("No characters to delete")
-			case n != 0 && cur.Col != n-1:
+			case n != 0 && cur.Col != end:
 				e.motionBerr("Movement past the end-of-line")
 			default:
 				e.motionBerr("Already at end-of-line")
 			}
 			return motion{}, false
 		}
-		col := cur.Col + count
+		col := cur.Col
+		for range count {
+			nxt, ok := nextBase(runes, col)
+			if !ok {
+				col = n
+				break
+			}
+			col = nxt
+		}
 		if col > n {
 			col = n
 		}
@@ -245,6 +269,11 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		col := s.lineLen(line) - 1
 		if col < 0 {
 			col = 0
+		} else if op == 0 {
+			// The cursor rests on the last base character. A trailing
+			// combining mark draws on it and is not a stop. An operator
+			// keeps the last rune so the inclusive range takes the marks.
+			col = baseColLeft(s.lineView(line), col)
 		}
 		if op == 0 {
 			e.vi.setEOL = true // the cursor sticks to EOL for following j/k

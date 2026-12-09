@@ -517,6 +517,12 @@ func (s *screen) clampCursor() {
 	if s.cursor.Col > max {
 		s.cursor.Col = max
 	}
+	// Command mode does not rest on a combining mark: it draws on the
+	// preceding character and has no column. Insert and replace may sit
+	// before one.
+	if s.mode != ModeInsert && s.mode != ModeReplace {
+		s.cursor.Col = snapCommandCol(s.lineView(s.cursor.Line), s.cursor.Col)
+	}
 }
 
 // textCols returns the number of columns available for buffer text after the
@@ -748,25 +754,22 @@ func (s *screen) colAtDisplay(lno int64, dcol int) int {
 	c := 0
 	for i := range runes {
 		w := int(dl.Widths[i])
+		if w == 0 {
+			continue // a combining mark belongs to the previous character
+		}
 		if c+w > dcol {
 			return i
 		}
 		c += w
 	}
-	if len(runes) == 0 {
-		return 0
-	}
-	return len(runes) - 1
+	return baseColLeft(runes, len(runes)-1)
 }
 
 // maintainedCol returns the rune column on line lno that vertical motions should
 // land on, honoring the sticky-EOL flag.
 func (s *screen) maintainedCol(lno int64) int {
 	if s.desiredEOL {
-		if n := s.lineLen(lno); n > 0 {
-			return n - 1
-		}
-		return 0
+		return baseColLeft(s.lineView(lno), s.lineLen(lno)-1)
 	}
 	return s.colAtDisplay(lno, s.desiredCol)
 }

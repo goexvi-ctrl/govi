@@ -16,10 +16,12 @@ import (
 	"govi/engine"
 )
 
-// Glyph is one cell of the composed screen: the rune to paint and its style. A
-// zero Rune is an empty cell (painted as background).
+// Glyph is one cell of the composed screen: the rune to paint, combining
+// marks drawn on it, and its style. A zero Rune is an empty cell (painted
+// as background). Comb is empty when the cell has no combining marks.
 type Glyph struct {
 	Rune  rune
+	Comb  []rune
 	Style engine.Style
 }
 
@@ -48,6 +50,16 @@ func (g *Grid) set(x, y int, r rune, st engine.Style) {
 	g.Cells[y*g.Cols+x] = Glyph{Rune: r, Style: st}
 }
 
+// addComb draws combining mark r on the cell at (x, y). The mark takes no
+// column; it belongs to the glyph already in the cell.
+func (g *Grid) addComb(x, y int, r rune) {
+	if x < 0 || y < 0 || x >= g.Cols || y >= g.Rows {
+		return
+	}
+	c := &g.Cells[y*g.Cols+x]
+	c.Comb = append(c.Comb, r)
+}
+
 // drawText paints a plain string left-aligned on row y in the default style.
 func (g *Grid) drawText(s string, y int) {
 	g.drawTextAt(s, 0, y, g.Cols, engine.StyleNormal)
@@ -61,8 +73,17 @@ func (g *Grid) drawText(s string, y int) {
 // drawn.
 func (g *Grid) drawRow(s string, x0, y, w int, style func(i int) engine.Style) int {
 	x, i := 0, 0
+	base := -1
 	for _, r := range s {
 		cw := engine.GlyphWidth(r)
+		if cw == 0 {
+			// A combining mark draws on the preceding glyph.
+			if base >= 0 {
+				g.addComb(x0+base, y, r)
+			}
+			i++
+			continue
+		}
 		if x+cw > w {
 			break
 		}
@@ -71,6 +92,7 @@ func (g *Grid) drawRow(s string, x0, y, w int, style func(i int) engine.Style) i
 		if cw == 2 {
 			g.set(x0+x+1, y, 0, st)
 		}
+		base = x
 		x += cw
 		i++
 	}
@@ -249,8 +271,12 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 				}
 				// Continuation cells (Rune == 0) follow a wide glyph; leave them
 				// blank but advance the column so wrap math stays aligned.
+				// Combining marks draw on the glyph's cell.
 				if cells[j].Rune != 0 {
 					g.set(x, roff+row, cells[j].Rune, st)
+					for _, r := range cells[j].Comb {
+						g.addComb(x, roff+row, r)
+					}
 				} else if st&engine.StyleReverse != 0 {
 					g.set(x, roff+row, ' ', st)
 				}
@@ -476,6 +502,10 @@ func (g *Grid) composeExMode(v engine.View) {
 		if row < promptSkip {
 			return
 		}
+		if cw == 0 {
+			g.addComb(x, y+row-promptSkip, r)
+			return
+		}
 		g.set(x, y+row-promptSkip, r, engine.StyleNormal)
 		if cw == 2 {
 			g.set(x+1, y+row-promptSkip, 0, engine.StyleNormal)
@@ -551,8 +581,12 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 				// Continuation cells (Rune == 0) follow a wide glyph; the wide
 				// rune is drawn at the leading cell, so leave these blank but keep
 				// the column advancing so wrap math stays aligned.
+				// Combining marks draw on the glyph's cell.
 				if cells[j].Rune != 0 {
 					g.set(x, row, cells[j].Rune, st)
+					for _, r := range cells[j].Comb {
+						g.addComb(x, row, r)
+					}
 				} else if st&engine.StyleReverse != 0 {
 					g.set(x, row, ' ', st)
 				}
@@ -607,6 +641,10 @@ func (g *Grid) wrapColonLine(v engine.View) {
 		g.Cells[i] = Glyph{}
 	}
 	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
+		if cw == 0 {
+			g.addComb(x, top+y, r)
+			return
+		}
 		g.set(x, top+y, r, engine.StyleNormal)
 		if cw == 2 {
 			g.set(x+1, top+y, 0, engine.StyleNormal)
@@ -796,11 +834,14 @@ func CellOf(v engine.View, rows, cols int, p engine.Pos) (x, y int, visible bool
 // caretRuneIndex converts a display column to the caret rune index on dl: the
 // index of the rune whose cell contains dcol, or len(runes) at/after the end.
 func caretRuneIndex(dl engine.DisplayLine, dcol int) int {
-	if dcol <= 0 {
-		return 0
+	if dcol < 0 {
+		dcol = 0
 	}
 	acc := 0
 	for i, w := range dl.Widths {
+		if w == 0 {
+			continue // a combining mark belongs to the previous character
+		}
 		if dcol < acc+int(w) {
 			return i
 		}

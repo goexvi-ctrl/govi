@@ -347,3 +347,73 @@ func TestColonFileCompleteMultibyte(t *testing.T) {
 		}
 	}
 }
+
+// D462: completing decomposed names leaves those names on the colon line
+// (not an NFC rewrite), and a second completion still matches them. An NFC
+// word matches the same NFD directory entries.
+func TestColonFileCompleteNFD(t *testing.T) {
+	const (
+		nfd1 = "cafe\u0301x1"
+		nfd2 = "cafe\u0301x2"
+		nfc  = "caf\u00e9x" // NFC of the shared prefix
+	)
+	dir := t.TempDir()
+	for _, n := range []string{nfd1, nfd2} {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, fe, _ := newTestEngine(t, "x\n")
+	e.SetCwd(dir)
+	e.Resize(10, 40)
+	drive(e, ":set filec=@\r:e caf")
+	e.Input(KeyEvent{Rune: '@'})
+	if got := string(e.scr.colon); got != "e "+nfd1[:len(nfd1)-1] {
+		t.Fatalf("first @: colon = %q, want the NFD prefix %q", got, "e "+nfd1[:len(nfd1)-1])
+	}
+	if got := string(e.scr.colon); got == "e "+nfc {
+		t.Fatal("first @ rewrote the name to NFC")
+	}
+	bells := fe.bells
+	e.Input(KeyEvent{Rune: '@'})
+	if fe.bells != bells {
+		t.Fatalf("second @ rang the bell (%d times)", fe.bells-bells)
+	}
+	v := view{e.scr}
+	got := strings.Join(v.PendingOutput(), "\n")
+	if !strings.Contains(got, nfd1) || !strings.Contains(got, nfd2) {
+		t.Fatalf("second @ list = %q, want both NFD names", got)
+	}
+
+	// A composed word matches the decomposed directory entries, and the
+	// completion is the stored name.
+	e, _, _ = newTestEngine(t, "x\n")
+	e.SetCwd(dir)
+	e.Resize(10, 40)
+	drive(e, ":e caf")
+	e.Input(KeyEvent{Rune: '\u00e9'})
+	e.Input(KeyEvent{Key: KeyTab})
+	if got := string(e.scr.colon); got != "e "+nfd1[:len(nfd1)-1] {
+		t.Fatalf("NFC word + Tab: colon = %q, want NFD prefix", got)
+	}
+}
+
+// D462: a single match is completed to the directory entry, not its NFC form.
+func TestColonFileCompleteNFDSingle(t *testing.T) {
+	const stored = "cafe\u0301.txt"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, stored), []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e, _, _ := newTestEngine(t, "x\n")
+	e.SetCwd(dir)
+	e.Resize(10, 40)
+	drive(e, ":e ")
+	for _, r := range "caf\u00e9" {
+		e.Input(KeyEvent{Rune: r})
+	}
+	e.Input(KeyEvent{Key: KeyTab})
+	if got := string(e.scr.colon); got != "e "+stored {
+		t.Fatalf("colon = %q, want the stored name %q", got, "e "+stored)
+	}
+}

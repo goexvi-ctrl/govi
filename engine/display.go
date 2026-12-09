@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"unicode"
 
 	"golang.org/x/text/width"
 
@@ -34,11 +35,15 @@ func GutterWidth(lineCount int64, number bool) int {
 // begins at display column col, given the tabstop. Tabs advance to the next
 // tabstop unless list mode is on, in which case they occupy two columns (^I).
 // Control characters render as a two-cell ^X form; East Asian wide and
-// fullwidth runes (e.g. 日) occupy two columns; other runes occupy one. This is
+// fullwidth runes (e.g. 日) occupy two columns; a combining mark occupies
+// none (it draws on the preceding character); other runes occupy one. This is
 // the editor's wcwidth equivalent and is independent of the rune's UTF-8 byte
 // length (the buffer already holds decoded runes). A raw file byte that is not
 // valid UTF-8 (buffer.RawByte) and a C1 control character (U+0080-U+009F)
-// occupy four columns, \xNN, as in nvi.
+// occupy four columns, \xNN, as in nvi. nvi's KEY_COL (common/conv.h) instead
+// gives a zero-width character one column, and vs_line.c draws a space in
+// front of it; the local nvi shows the mark's bytes, so govi draws it on the
+// preceding character.
 func runeWidth(r rune, col, tabstop int, list bool) int {
 	switch {
 	case r == '\t':
@@ -62,12 +67,22 @@ func runeWidth(r rune, col, tabstop int, list bool) int {
 	return GlyphWidth(r)
 }
 
+// combiningMark reports whether r is a nonspacing or enclosing mark
+// (Unicode Mn or Me). It takes no column and is drawn on the preceding
+// character. A spacing mark (Mc) keeps its column.
+func combiningMark(r rune) bool {
+	return unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r)
+}
+
 // GlyphWidth returns the number of columns a printable rune takes on the
-// screen: 2 for an East Asian wide or fullwidth character (e.g. 日), else 1.
-// Frontends use it to lay out text the engine has already put in display
-// form (the colon line, messages, ex output), where control characters and
-// tabs no longer appear.
+// screen: 0 for a combining mark, 2 for an East Asian wide or fullwidth
+// character (e.g. 日), else 1. Frontends use it to lay out text the engine
+// has already put in display form (the colon line, messages, ex output),
+// where control characters and tabs no longer appear.
 func GlyphWidth(r rune) int {
+	if combiningMark(r) {
+		return 0
+	}
 	if r < 0x1100 {
 		return 1 // no wide characters below the Hangul Jamo block
 	}
@@ -150,7 +165,8 @@ func DisplayStringColumns(s string, tabstop int) int {
 // WalkDisplayString lays s out on rows of width columns. s is text already
 // in display form (a colon line, a message): tabs and controls are gone, and
 // a wide rune takes GlyphWidth columns. put, when not nil, is called for each
-// rune with its row (from 0), column, and column width. A rune that does not
+// rune with its row (from 0), column, and column width (0 for a combining
+// mark, at its base character's cell). A rune that does not
 // fit on the rest of a row goes to column 0 of the next row; a rune wider
 // than the row is drawn at column 0 anyway. The return is the cell just past
 // the text, which is column 0 of the next row when the text fills its last
@@ -159,14 +175,25 @@ func WalkDisplayString(s string, width int, put func(x, y int, r rune, cw int)) 
 	if width < 1 {
 		width = 1
 	}
+	baseX, baseY, have := 0, 0, false
 	for _, r := range s {
 		cw := GlyphWidth(r)
+		if cw == 0 {
+			// A combining mark draws on the preceding character: put is
+			// called with width 0 and that character's cell. A mark with
+			// nothing before it is dropped.
+			if have && put != nil {
+				put(baseX, baseY, r, 0)
+			}
+			continue
+		}
 		if x+cw > width && x > 0 {
 			x, y = 0, y+1
 		}
 		if put != nil {
 			put(x, y, r, cw)
 		}
+		baseX, baseY, have = x, y, true
 		x += cw
 	}
 	if x >= width {
@@ -391,10 +418,24 @@ func WrapRowStart(row, cols, g int) int {
 }
 
 // Cell is one display cell produced from a DisplayLine: the glyph to paint and
-// its style. Tabs and control characters expand into multiple Cells.
+// its style. Tabs and control characters expand into multiple Cells. Comb
+// holds combining marks drawn on this cell; they take no column of their own.
 type Cell struct {
 	Rune  rune
+	Comb  []rune
 	Style Style
+}
+
+// lastGlyph is the index of the last cell that holds a glyph, skipping the
+// blank continuation of a wide character. -1 when cells is empty or holds
+// only continuations.
+func lastGlyph(cells []Cell) int {
+	for i := len(cells) - 1; i >= 0; i-- {
+		if cells[i].Rune != 0 {
+			return i
+		}
+	}
+	return -1
 }
 
 // DisplayCells expands a DisplayLine into the flat sequence of cells a frontend
@@ -402,6 +443,7 @@ type Cell struct {
 // representation. List mode shows tabs as ^I and appends a trailing $.
 func DisplayCells(dl DisplayLine) []Cell {
 	cells := make([]Cell, 0, len(dl.Text)+1)
+	var pending []rune // combining marks waiting for a base character
 	col := 0
 	for i, r := range dl.Text {
 		st := styleAt(dl.Spans, i)
@@ -409,7 +451,22 @@ func DisplayCells(dl DisplayLine) []Cell {
 			for _, c := range nm {
 				cells = append(cells, Cell{Rune: c, Style: st})
 			}
+			if k := lastGlyph(cells); k >= 0 && len(pending) > 0 {
+				cells[k].Comb = append(cells[k].Comb, pending...)
+				pending = nil
+			}
 			col += len(nm)
+			continue
+		}
+		if combiningMark(r) {
+			// Width 0: draw on the preceding glyph. A mark before any
+			// glyph waits for the next one (a leading mark has no column).
+			// A mark listed in noprint was named above and is not reached.
+			if k := lastGlyph(cells); k >= 0 {
+				cells[k].Comb = append(cells[k].Comb, r)
+			} else {
+				pending = append(pending, r)
+			}
 			continue
 		}
 		switch {
@@ -440,20 +497,32 @@ func DisplayCells(dl DisplayLine) []Cell {
 					cells = append(cells, Cell{Rune: c, Style: st})
 				}
 				col += 4
+				if k := lastGlyph(cells); k >= 0 && len(pending) > 0 {
+					cells[k].Comb = append(cells[k].Comb, pending...)
+					pending = nil
+				}
 				continue
 			}
 			// A rune may occupy more than one column (East Asian wide). Emit the
 			// glyph followed by continuation cells (Rune == 0) so the flat cell
-			// list length equals the line's display width.
+			// list length equals the line's display width. Leading marks that
+			// had no base of their own draw on this glyph.
 			w := int(dl.Widths[i])
 			if w < 1 {
 				w = 1
 			}
-			cells = append(cells, Cell{Rune: r, Style: st})
+			cells = append(cells, Cell{Rune: r, Comb: pending, Style: st})
+			pending = nil
 			for k := 1; k < w; k++ {
 				cells = append(cells, Cell{Rune: 0, Style: st})
 			}
 			col += w
+		}
+		if len(pending) > 0 {
+			if k := lastGlyph(cells); k >= 0 {
+				cells[k].Comb = append(cells[k].Comb, pending...)
+				pending = nil
+			}
 		}
 	}
 	if dl.List {
@@ -585,13 +654,76 @@ func CursorDisplayColumn(dl DisplayLine, col int, mode Mode) int {
 		return start
 	}
 	w := int(dl.Widths[col])
-	if w < 1 {
-		w = 1
-	}
 	if mode == ModeInsert || mode == ModeReplace {
 		return start
 	}
+	// A combining mark has no column. Command mode sits on the preceding
+	// character; there is nothing to sit on before column 0.
+	if w < 1 {
+		if start > 0 {
+			return start - 1
+		}
+		return 0
+	}
 	return start + w - 1
+}
+
+// baseColLeft returns the greatest index at or before col that is not a
+// combining mark, or 0 when the line is empty or every rune up to col is one.
+func baseColLeft(runes []rune, col int) int {
+	if len(runes) == 0 {
+		return 0
+	}
+	if col >= len(runes) {
+		col = len(runes) - 1
+	}
+	if col < 0 {
+		return 0
+	}
+	for col > 0 && combiningMark(runes[col]) {
+		col--
+	}
+	return col
+}
+
+// prevBase returns the base character before col. ok is false when none
+// remains (col is the first base, or the line starts with marks only up to col).
+func prevBase(runes []rune, col int) (int, bool) {
+	for i := col - 1; i >= 0; i-- {
+		if !combiningMark(runes[i]) {
+			return i, true
+		}
+	}
+	return col, false
+}
+
+// nextBase returns the next base character after col. ok is false when col
+// is the last base; the returned index is then len(runes), past any trailing
+// marks, so an operator can take the whole grapheme.
+func nextBase(runes []rune, col int) (int, bool) {
+	for i := col + 1; i < len(runes); i++ {
+		if !combiningMark(runes[i]) {
+			return i, true
+		}
+	}
+	return len(runes), false
+}
+
+// snapCommandCol moves a command-mode cursor off a combining mark onto the
+// base it belongs to, or onto the next base when the line starts with marks.
+func snapCommandCol(runes []rune, col int) int {
+	if col < 0 || col >= len(runes) || !combiningMark(runes[col]) {
+		return col
+	}
+	if base := baseColLeft(runes, col); !combiningMark(runes[base]) {
+		return base
+	}
+	for i := col; i < len(runes); i++ {
+		if !combiningMark(runes[i]) {
+			return i
+		}
+	}
+	return col
 }
 
 func styleAt(spans []Span, i int) Style {

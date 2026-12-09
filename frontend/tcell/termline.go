@@ -57,6 +57,17 @@ func readTermLine(r io.Reader, w io.Writer) (string, engine.TermLineEnd, error) 
 	var sizes []int  // its length in bytes
 	erase := func() {
 		n := len(widths) - 1
+		if widths[n] == 0 && n > 0 {
+			// A combining mark was drawn on the previous character.
+			// Rub that character out and write it again without the mark.
+			for range widths[n-1] {
+				io.WriteString(w, "\b \b")
+			}
+			line = line[:len(line)-sizes[n]]
+			widths, sizes = widths[:n], sizes[:n]
+			w.Write(line[len(line)-sizes[n-1]:])
+			return
+		}
 		for range widths[n] {
 			io.WriteString(w, "\b \b")
 		}

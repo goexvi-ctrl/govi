@@ -39,13 +39,26 @@ func (f *Frontend) ShowBusy(msg string) {
 		}
 		row := h - 1
 		x := 0
-		for _, r := range msg {
+		rs := []rune(msg)
+		for i := 0; i < len(rs); {
+			r := rs[i]
 			cw := engine.GlyphWidth(r)
+			if cw == 0 {
+				i++
+				continue
+			}
 			if x+cw > w {
 				break
 			}
-			f.scr.SetContent(x, row, r, nil, tc.StyleDefault)
+			var comb []rune
+			j := i + 1
+			for j < len(rs) && engine.GlyphWidth(rs[j]) == 0 {
+				comb = append(comb, rs[j])
+				j++
+			}
+			f.scr.SetContent(x, row, r, comb, tc.StyleDefault)
 			x += cw
+			i = j
 		}
 		for c := x; c < w; c++ {
 			f.scr.SetContent(c, row, ' ', nil, tc.StyleDefault)

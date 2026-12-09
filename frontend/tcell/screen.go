@@ -797,6 +797,10 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 		f.frame[i] = blankFrameCell
 	}
 	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
+		if cw == 0 {
+			f.addComb(x, top+y, r)
+			return
+		}
 		f.setCell(x, top+y, r, tc.StyleDefault)
 		if cw == 2 {
 			f.setContinuation(x+1, top+y)
@@ -882,6 +886,9 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 					f.setContinuation(x, roff+row)
 				} else {
 					f.setCell(x, roff+row, cells[j].Rune, styleFor(cells[j].Style))
+					for _, r := range cells[j].Comb {
+						f.addComb(x, roff+row, r)
+					}
 				}
 				x++
 			}
@@ -954,6 +961,10 @@ func (f *Frontend) renderExMode(v engine.View, w, h int) {
 	skip := promptRows - show
 	cx, cy := engine.WalkDisplayString(prompt, w, func(x, y int, r rune, cw int) {
 		if y < skip {
+			return
+		}
+		if cw == 0 {
+			f.addComb(x, top+y-skip, r)
 			return
 		}
 		f.setCell(x, top+y-skip, r, tc.StyleDefault)
@@ -1072,8 +1083,17 @@ func (f *Frontend) drawText(s string, row, w int) {
 // in the text rows; one that would cross the right edge is not drawn.
 func (f *Frontend) drawRow(s string, x0, row, w int, style func(i int) tc.Style) int {
 	x, i := 0, 0
+	base := -1
 	for _, r := range s {
 		cw := engine.GlyphWidth(r)
+		if cw == 0 {
+			// A combining mark draws on the preceding glyph.
+			if base >= 0 {
+				f.addComb(x0+base, row, r)
+			}
+			i++
+			continue
+		}
 		if x+cw > w {
 			break
 		}
@@ -1081,6 +1101,7 @@ func (f *Frontend) drawRow(s string, x0, row, w int, style func(i int) tc.Style)
 		if cw == 2 {
 			f.setContinuation(x0+x+1, row)
 		}
+		base = x
 		x += cw
 		i++
 	}

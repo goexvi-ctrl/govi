@@ -159,7 +159,12 @@ func (e *Engine) colonDoFileComplete() {
 			// txt_fc_col). The list goes at the next key.
 			e.filecList(matches)
 			prefix := commonNamePrefix(matches)
-			if len(prefix) > len(word) {
+			// Extend when the directory names share more than the typed
+			// word, comparing in one normalization form so an NFC word
+			// still grows to the NFD names (and the reverse). The text
+			// put on the line is the names as stored, not a normalized
+			// rewrite of what was typed.
+			if completionExtends(prefix, word) {
 				e.replaceColonWord(start, prefix)
 			}
 			return
@@ -277,8 +282,36 @@ func graphemeFloor(s string, n int) int {
 }
 
 func (e *Engine) replaceColonWord(start int, repl string) {
-	merged := append(append([]rune(nil), e.scr.colon[:start]...), []rune(repl)...)
-	e.scr.colon = []rune(norm.NFC.String(string(merged)))
+	// The replacement is the directory entry as stored. Normalizing it
+	// (the colon line used to be rewritten to NFC) makes the next
+	// completion compare an NFC word with NFD names and match nothing.
+	e.scr.colon = append(append([]rune(nil), e.scr.colon[:start]...), []rune(repl)...)
+}
+
+// completionExtends reports whether prefix, a shared prefix of directory
+// entries, adds characters beyond word. The two are compared as bytes and,
+// when the user typed the other normalization form, as NFC.
+func completionExtends(prefix, word string) bool {
+	if prefix == "" || prefix == word {
+		return false
+	}
+	if strings.HasPrefix(prefix, word) && len(prefix) > len(word) {
+		return true
+	}
+	pp, pw := norm.NFC.String(prefix), norm.NFC.String(word)
+	return pp != pw && strings.HasPrefix(pp, pw) && len(pp) > len(pw)
+}
+
+// fileNameHasPrefix reports whether name has prefix, either as bytes or in
+// NFC, so a name stored decomposed matches a composed word and the reverse.
+func fileNameHasPrefix(name, prefix string) bool {
+	if strings.HasPrefix(name, prefix) {
+		return true
+	}
+	if prefix == "" {
+		return false
+	}
+	return strings.HasPrefix(norm.NFC.String(name), norm.NFC.String(prefix))
 }
 
 // globFileNames returns file names relative to cwd matching word as a prefix
@@ -297,7 +330,7 @@ func globFileNames(word, cwd string) ([]string, error) {
 		if prefix == "" && strings.HasPrefix(name, ".") {
 			continue
 		}
-		if prefix != "" && !strings.HasPrefix(name, prefix) {
+		if prefix != "" && !fileNameHasPrefix(name, prefix) {
 			continue
 		}
 		match := name

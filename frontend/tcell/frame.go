@@ -13,9 +13,11 @@ import (
 // against what the terminal shows send only the cells that actually changed.
 
 // frameCell is one composed cell. cont marks the right half of a wide glyph
-// (the engine's DisplayCells continuation cell, Rune == 0).
+// (the engine's DisplayCells continuation cell, Rune == 0). comb holds
+// combining marks drawn on r; they take no column of their own.
 type frameCell struct {
 	r    rune
+	comb []rune
 	st   tc.Style
 	cont bool
 }
@@ -64,6 +66,15 @@ func (f *Frontend) setCell(x, y int, r rune, st tc.Style) {
 	f.frame[y*f.frameW+x] = frameCell{r: r, st: st}
 }
 
+// addComb draws combining mark r on the cell at (x, y).
+func (f *Frontend) addComb(x, y int, r rune) {
+	if x < 0 || y < 0 || x >= f.frameW || y >= f.frameH {
+		return
+	}
+	c := &f.frame[y*f.frameW+x]
+	c.comb = append(c.comb, r)
+}
+
 // setContinuation marks (x, y) as the right half of the wide glyph composed at
 // (x-1, y).
 func (f *Frontend) setContinuation(x, y int) {
@@ -90,7 +101,11 @@ func (f *Frontend) flushFrame() {
 				wide = false
 				continue
 			}
-			_, cw := f.scr.Put(x, y, string(c.r), c.st)
+			s := string(c.r)
+			if len(c.comb) > 0 {
+				s = string(append([]rune{c.r}, c.comb...))
+			}
+			_, cw := f.scr.Put(x, y, s, c.st)
 			wide = cw > 1
 		}
 	}

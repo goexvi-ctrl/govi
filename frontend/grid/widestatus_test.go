@@ -80,6 +80,53 @@ func TestGridWideMessage(t *testing.T) {
 	}
 }
 
+// D464: a combining mark draws on the preceding cell, in a buffer row and
+// on the colon line, and the cursor does not sit on a blank column.
+func TestGridCombiningMark(t *testing.T) {
+	e := openGridEngine(t, "e\u0301x\n", 4, 20)
+	g := compose(e, 4, 20)
+	if gl := g.At(0, 0); gl.Rune != 'e' || len(gl.Comb) != 1 || gl.Comb[0] != '\u0301' {
+		t.Fatalf("cell 0 = %+v, want e + U+0301", gl)
+	}
+	if gl := g.At(1, 0); gl.Rune != 'x' {
+		t.Fatalf("cell 1 = %q, want x (the mark took a column)", gl.Rune)
+	}
+	feed(e, "l")
+	g = compose(e, 4, 20)
+	if g.CursorX != 1 {
+		t.Fatalf("l cursor x %d, want 1", g.CursorX)
+	}
+	// Typing a mark on the colon line composes it (NFC). A completed NFD
+	// name is stored as-is, and the colon line draws the mark on the e.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "cafe\u0301z"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.SetCwd(dir)
+	feed(e, ":e caf")
+	e.Input(engine.KeyEvent{Key: engine.KeyTab})
+	g = compose(e, 4, 20)
+	gl, x, ok := combAt(&g, 3, 'e', '\u0301')
+	if !ok {
+		t.Fatalf("colon row %q has no e+U+0301 (cell %v)", row(&g, 3), gl)
+	}
+	if got := g.At(x+1, 3).Rune; got != 'z' {
+		t.Fatalf("column after the accented e = %q, want z", got)
+	}
+}
+
+// combAt returns the column of the cell on row y whose rune is base and
+// whose combining marks are exactly mark.
+func combAt(g *grid.Grid, y int, base, mark rune) (grid.Glyph, int, bool) {
+	for x := 0; x < g.Cols; x++ {
+		gl := g.At(x, y)
+		if gl.Rune == base && len(gl.Comb) == 1 && gl.Comb[0] == mark {
+			return gl, x, true
+		}
+	}
+	return grid.Glyph{}, 0, false
+}
+
 // D451: a C1 control character is \xNN in the text and on the colon line.
 func TestGridC1Control(t *testing.T) {
 	e := openGridEngine(t, "a\u0080b\n", 4, 20)

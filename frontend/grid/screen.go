@@ -132,13 +132,16 @@ func rowText(g Grid, y, x0, x1 int) string {
 	runes := make([]rune, 0, x1-x0+1)
 	last := 0
 	for x := x0; x <= x1; x++ {
-		r := g.At(x, y).Rune
+		gl := g.At(x, y)
+		r := gl.Rune
 		if r == 0 {
 			r = ' '
-		} else {
-			last = len(runes) + 1
+			runes = append(runes, r)
+			continue
 		}
 		runes = append(runes, r)
+		runes = append(runes, gl.Comb...)
+		last = len(runes)
 	}
 	return string(runes[:last])
 }

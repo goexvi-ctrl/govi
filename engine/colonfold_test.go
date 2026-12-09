@@ -124,3 +124,22 @@ func TestColonDisplayHugeTabstop(t *testing.T) {
 		t.Fatalf("message len %d", len(got))
 	}
 }
+
+// A combining mark takes no column: it is put at its base character's cell
+// with width 0, and a leading mark with no base is dropped.
+func TestWalkDisplayStringCombiningMark(t *testing.T) {
+	type put struct{ x, y, cw int }
+	var got []put
+	x, y := WalkDisplayString("́éx", 5, func(px, py int, r rune, cw int) {
+		got = append(got, put{px, py, cw})
+	})
+	want := []put{{0, 0, 1}, {0, 0, 0}, {1, 0, 1}}
+	if x != 2 || y != 0 || len(got) != len(want) {
+		t.Fatalf("end (%d,%d), puts %v; want (2,0), %v", x, y, got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("puts %v, want %v", got, want)
+		}
+	}
+}
