@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"strings"
-
 	"govi/engine/buffer"
 	"govi/engine/undo"
 )
@@ -130,7 +128,7 @@ func (e *Engine) ceditExec() {
 	// The command runs in the parent's context; the ex parser strips the
 	// stored leading ':'. The execution itself is not re-logged (nvi pushes
 	// via ex_run_str, which bypasses v_ex's logging).
-	e.runColon(strings.TrimSpace(line))
+	e.runColon(trimExBlanks(line))
 }
 
 // ceditClose closes the comedit window, folding its space back and focusing

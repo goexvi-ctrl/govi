@@ -120,8 +120,9 @@ func (e *Engine) exCscope(c *exCmd) error {
 		e.startCscopesFromEnv(c.force)
 	}
 
-	arg := strings.TrimSpace(c.arg)
-	sub, rest := splitFirstWord(arg)
+	// The subcommand word is split on C isspace (ex/ex_cscope.c), not
+	// on blanks alone: a form feed or vertical tab ends the word.
+	sub, rest := splitFirstWord(c.arg)
 	if sub == "" {
 		return fmt.Errorf(`Use "cscope help" for help`)
 	}
@@ -147,21 +148,34 @@ func (e *Engine) startCscopesFromEnv(force bool) {
 	}
 }
 
-// splitFirstWord splits s into its first whitespace-delimited word and the
-// remainder (leading blanks of the remainder trimmed).
+// splitFirstWord splits s into its first isspace-delimited word and the
+// remainder (leading isspace of the remainder skipped). The separator is
+// C isspace on ASCII (ex/ex_cscope.c), so form feed and vertical tab end
+// the subcommand. A Unicode space does not: it stays inside the word.
 func splitFirstWord(s string) (word, rest string) {
-	s = strings.TrimLeft(s, " \t")
-	i := strings.IndexAny(s, " \t")
-	if i < 0 {
+	i := 0
+	for i < len(s) && isExSpace(rune(s[i])) {
+		i++
+	}
+	s = s[i:]
+	j := 0
+	for j < len(s) && !isExSpace(rune(s[j])) {
+		j++
+	}
+	if j >= len(s) {
 		return s, ""
 	}
-	return s[:i], strings.TrimLeft(s[i:], " \t")
+	k := j
+	for k < len(s) && isExSpace(rune(s[k])) {
+		k++
+	}
+	return s[:j], s[k:]
 }
 
 // cscopeAdd implements "cscope add file|dir": start a cscope process on the
 // database in the given directory (or the given database file).
 func (e *Engine) cscopeAdd(arg string, force bool) error {
-	dname := strings.TrimSpace(arg)
+	dname := trimExBlanks(arg)
 	if dname == "" {
 		return e.cscopeHelp("add")
 	}
@@ -366,9 +380,15 @@ func (e *Engine) cscopeReset() {
 // cscopeKill implements "cscope kill number": terminate the n'th connection
 // (1-based, nvi cscope_kill).
 func (e *Engine) cscopeKill(arg string) error {
-	n, err := strconv.Atoi(strings.TrimSpace(arg))
+	// atoi skips leading isspace and stops at the first non-digit, so a
+	// trailing Unicode space still selects the session. A leading
+	// U+00A0 does not: it is not C isspace on a rune, and atoi of that
+	// byte string is 0. Trailing non-space junk ("1foo") stays an
+	// error here; nvi's atoi accepts it.
+	shown := trimExSpaceLeft(arg)
+	n, err := strconv.Atoi(trimExSpaceRight(shown))
 	if err != nil || n < 1 || n > len(e.cscopes) {
-		return fmt.Errorf("%s: no such cscope session", strings.TrimSpace(arg))
+		return fmt.Errorf("%s: no such cscope session", shown)
 	}
 	c := e.cscopes[n-1]
 	c.terminate()
@@ -378,7 +398,7 @@ func (e *Engine) cscopeKill(arg string) error {
 
 // cscopeHelp implements "cscope help [command]" (nvi csc_help).
 func (e *Engine) cscopeHelp(arg string) error {
-	arg = strings.TrimSpace(arg)
+	arg = trimExBlanks(arg)
 	if arg != "" {
 		ccp := lookupCscopeCmd(arg)
 		if ccp == nil {

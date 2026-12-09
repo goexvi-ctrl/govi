@@ -46,7 +46,7 @@ func (e *Engine) ensureCwd() {
 // resolvePath maps a user-supplied path through this editor's cwd. Absolute
 // paths and empty strings are returned unchanged.
 func (e *Engine) resolvePath(path string) string {
-	path = strings.TrimSpace(path)
+	path = trimExBlanks(path)
 	if path == "" || filepath.IsAbs(path) {
 		return path
 	}
@@ -84,7 +84,7 @@ func (e *Engine) exCd(c *exCmd) error {
 	// file name (% and #, shell metacharacters) and must come to at most one
 	// name.
 	dir := ""
-	if arg := strings.TrimSpace(c.arg); arg != "" {
+	if arg := trimExBlanks(c.arg); arg != "" {
 		names, err := e.expandFileArgs(arg)
 		if err != nil {
 			return err

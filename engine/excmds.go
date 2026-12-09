@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"govi/engine/mark"
@@ -39,7 +40,7 @@ func (e *Engine) rangeOf(c *exCmd) (int64, int64, error) {
 		}
 		l1 = l2
 		l2 = min(l1+cnt-1, max(l1, e.scr.store.Lines()))
-		c.arg = strings.TrimSpace(rest)
+		c.arg = trimExBlanks(rest)
 	}
 	if l1 < 1 || l2 > e.scr.lineCount() || l1 > l2 {
 		return 0, 0, fmt.Errorf("Invalid address")
@@ -71,7 +72,7 @@ func (e *Engine) rangeNoCount(c *exCmd) (int64, int64, error) {
 }
 
 func leadingCount(s string) (int64, string, bool) {
-	s = strings.TrimSpace(s)
+	s = trimExBlanks(s)
 	i := 0
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
@@ -111,11 +112,11 @@ func exBufferArg(c *exCmd, withFlags bool, usage string) error {
 		if !c.takeFlags(rest) {
 			return fmt.Errorf("Usage: %s", usage)
 		}
-		a := strings.TrimSpace(c.arg) // the count, without the flags
-		c.arg = strings.TrimSpace(a[:len(a)-len(rest)])
+		a := trimExBlanks(c.arg) // the count, without the flags
+		c.arg = trimExBlanks(a[:len(a)-len(rest)])
 		return nil
 	}
-	if strings.TrimSpace(rest) != "" {
+	if trimExBlanks(rest) != "" {
 		return fmt.Errorf("Usage: %s", usage)
 	}
 	return nil
@@ -177,7 +178,7 @@ func (e *Engine) exYank(c *exCmd) error {
 
 func (e *Engine) exPut(c *exCmd) error {
 	takeExBuffer(c, false)
-	if strings.TrimSpace(c.arg) != "" {
+	if trimExBlanks(c.arg) != "" {
 		return fmt.Errorf("Usage: [line] pu[t] [buffer]") // syntax "b": no count
 	}
 	s := e.scr
@@ -240,7 +241,8 @@ func (e *Engine) exPut(c *exCmd) error {
 // exMark implements :[line]k<char> and :[line]mark <char> -- set mark <char> on
 // the addressed line (default current), matching the vi m command (nvi ex_mark).
 func (e *Engine) exMark(c *exCmd) error {
-	name := strings.TrimSpace(c.arg)
+	name := trimExBlanks(c.arg)
+	rs := []rune(name)
 	switch {
 	case name == "":
 		// nvi ex_cmd.c syntax "w1r": the key is required.
@@ -248,14 +250,19 @@ func (e *Engine) exMark(c *exCmd) error {
 			return fmt.Errorf("Usage: [line] k key")
 		}
 		return fmt.Errorf("Usage: [line] ma[rk] key")
-	case len([]rune(name)) != 1:
-		return fmt.Errorf("Mark names must be a single character") // nvi ex_mark
+	case len(rs) != 1 || len(name) != 1 && unicode.IsSpace(rs[0]):
+		// This nvi build leaves USE_WIDECHAR unset, so ex_mark.c
+		// rejects a name whose byte length is not 1. A Unicode
+		// space is one rune and more than one byte, and nvi
+		// rejects it. A non-space rune such as e-acute stays a
+		// mark: govi's mark names are runes.
+		return fmt.Errorf("Mark names must be a single character")
 	}
 	lno := c.addr2
 	if c.addrCount == 0 {
 		lno = e.scr.cursor.Line
 	}
-	e.scr.marks.Set([]rune(name)[0], mark.Mark{Line: lno, Col: 0})
+	e.scr.marks.Set(rs[0], mark.Mark{Line: lno, Col: 0})
 	return nil
 }
 
@@ -383,13 +390,13 @@ func (e *Engine) shift(c *exCmd, ch rune) error {
 	// Repeated shift characters add levels: :1>> shifts twice, :1<<< thrice
 	// (nvi). The first char was consumed as the command name; count the rest.
 	levels := 1
-	a := []rune(strings.TrimSpace(c.arg))
+	a := []rune(trimExBlanks(c.arg))
 	i := 0
 	for i < len(a) && a[i] == ch {
 		levels++
 		i++
 	}
-	c.arg = strings.TrimSpace(string(a[i:]))
+	c.arg = trimExBlanks(string(a[i:]))
 	l1, l2, err := e.rangeOf(c)
 	if err != nil {
 		return err
@@ -582,7 +589,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 	if err := e.checkWriteAddrs(c); err != nil {
 		return err
 	}
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	// :[range]w !cmd pipes the addressed lines (default the whole file) to a
 	// shell command's standard input; the buffer is not written or modified.
 	// Only :write has this form (nvi exwr: cmd == WRITE); for :wq, :wn and :x
@@ -591,7 +598,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 		if e.scr.opts.Bool("secure") {
 			return errors.New(secureWriteMsg) // ex_write.c, before the command is read
 		}
-		cmd := strings.TrimSpace(arg[1:])
+		cmd := trimExBlanks(arg[1:])
 		if cmd == "" {
 			return fmt.Errorf("Usage: %s", writeUsage) // ex_write.c: the command's usage
 		}
@@ -602,7 +609,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 	appendMode := false
 	if strings.HasPrefix(arg, ">>") {
 		appendMode = true
-		arg = strings.TrimSpace(arg[2:])
+		arg = trimExBlanks(arg[2:])
 	}
 	if arg != "" {
 		// Expand %/#/glob characters in the target name (nvi ex_write.c calls
@@ -768,7 +775,7 @@ func (e *Engine) tempExitWarning(force bool) error {
 // by :w. A temp buffer becomes an ordinary file at the new path; the throwaway
 // vi.XXXXXX on disk is left for the host to remove when the tab closes.
 func (e *Engine) SaveAs(path string) error {
-	path = strings.TrimSpace(path)
+	path = trimExBlanks(path)
 	if path == "" {
 		return fmt.Errorf("No filename")
 	}
@@ -804,7 +811,7 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	// `given` is the name as typed, or the buffer's current as-given name. It is
 	// resolved against the current directory only here, at write time, so a :cd
 	// between editing and :w sends the file to the new directory (nvi behavior).
-	given := strings.TrimSpace(path)
+	given := trimExBlanks(path)
 	if given == "" {
 		given = e.scr.name
 	}
@@ -945,7 +952,7 @@ func (e *Engine) exWriteQuit(c *exCmd) error {
 	}
 	// :wq with no name on a temporary buffer would write the throwaway temp file;
 	// warn instead. :wq file writes (and adopts) a real name, so allow it.
-	if strings.TrimSpace(c.arg) == "" {
+	if trimExBlanks(c.arg) == "" {
 		if err := e.tempExitWarning(c.force); err != nil {
 			return err
 		}
@@ -1089,7 +1096,7 @@ func (e *Engine) exXit(c *exCmd) error {
 	if err := e.checkWriteAddrs(c); err != nil {
 		return err
 	}
-	if arg := strings.TrimSpace(c.arg); arg != "" {
+	if arg := trimExBlanks(c.arg); arg != "" {
 		names, err := e.expandFileArgs(arg)
 		if err != nil {
 			return err
@@ -1104,7 +1111,7 @@ func (e *Engine) exXit(c *exCmd) error {
 		e.ceditClose()
 		return nil
 	}
-	if strings.TrimSpace(c.arg) == "" {
+	if trimExBlanks(c.arg) == "" {
 		if err := e.tempExitWarning(c.force); err != nil {
 			return err
 		}
@@ -1157,7 +1164,7 @@ func (e *Engine) exQuit(c *exCmd) error {
 // follow the r directly, as in ":r!cmd") reads a command's output, ":r file"
 // reads a file, and a bare ":r" reads the current file again.
 func (e *Engine) exRead(c *exCmd) error {
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	// :[line]r !cmd inserts a shell command's output instead of a file.
 	var data [][]rune
 	// readMsg is nvi's ex_readfp message for a file read: "name: N lines,
@@ -1180,7 +1187,7 @@ func (e *Engine) exRead(c *exCmd) error {
 		if e.scr.opts.Bool("secure") {
 			return errors.New(secureReadMsg) // ex_read.c, before the command is read
 		}
-		cmd := strings.TrimSpace(arg[1:])
+		cmd := trimExBlanks(arg[1:])
 		if cmd == "" {
 			return fmt.Errorf("Usage: [line] r[ead] [!cmd | [file]]")
 		}
@@ -1304,7 +1311,7 @@ func (e *Engine) exDestAddr(c *exCmd, usage string, withFlags bool) (int64, erro
 		return 0, fmt.Errorf("Illegal address: only %d lines in the file", n)
 	}
 	if rest := string(p.s[p.pos:]); withFlags && !c.takeFlags(rest) ||
-		!withFlags && strings.TrimSpace(rest) != "" {
+		!withFlags && trimExBlanks(rest) != "" {
 		return 0, fmt.Errorf("Usage: %s", usage)
 	}
 	return dest, nil

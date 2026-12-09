@@ -121,7 +121,7 @@ func (e *Engine) exArgErr(c *exCmd) error {
 			}
 			a = p.s[p.pos:]
 		case 'w': // words; "w1r": exactly one
-			if len(strings.Fields(string(a))) != 1 {
+			if len(splitExBlanks(string(a))) != 1 {
 				return usage
 			}
 			return nil

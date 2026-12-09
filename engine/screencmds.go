@@ -82,7 +82,7 @@ func (e *Engine) exBg(c *exCmd) error {
 // the background (nvi vs_swap). :Fg brings a background screen back as a new
 // horizontal split (nvi vs_fg with E_NEWSCREEN).
 func (e *Engine) exFg(c *exCmd) error {
-	name := strings.TrimSpace(c.arg)
+	name := trimExBlanks(c.arg)
 	if c.newScreen {
 		return e.fgNewScreen(name)
 	}
@@ -144,7 +144,7 @@ func (e *Engine) noBgError(name string) error {
 // absolute text-row height; a signed count grows (+) or shrinks (-) the screen,
 // taking rows from a vertically adjacent screen.
 func (e *Engine) exResize(c *exCmd) error {
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	if arg == "" {
 		return c.usageError()
 	}
@@ -258,7 +258,7 @@ const minScreenRows = 1
 // cut-buffer display.
 func (e *Engine) exDisplay(c *exCmd) error {
 	const usage = "Usage: display b[uffers] | c[onnections] | s[creens] | t[ags]"
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	switch {
 	case arg == "":
 		return fmt.Errorf("%s", usage)

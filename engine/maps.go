@@ -89,7 +89,7 @@ func (e *Engine) exAbbreviate(c *exCmd) error {
 // "w1r" syntax); deleting a word that is not an abbreviation is an error
 // (M_ERR), so a script stops there (nvi ex_abbrev.c ex_unabbr) (D328).
 func (e *Engine) exUnabbreviate(c *exCmd) error {
-	words := strings.Fields(c.arg)
+	words := splitExBlanks(c.arg)
 	if len(words) != 1 {
 		return fmt.Errorf("Usage: %s", nviUsage["unabbreviate"])
 	}

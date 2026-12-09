@@ -3,7 +3,6 @@ package engine
 import (
 	"fmt"
 	"os"
-	"strings"
 )
 
 // :gui -- hand the live session to a graphical editor.
@@ -29,7 +28,7 @@ func (e *Engine) SetGUIHandoff(fn GUIHandoffFunc) { e.guiHandoff = fn }
 
 // exGui implements :gui.
 func (e *Engine) exGui(c *exCmd) error {
-	if strings.TrimSpace(c.arg) != "" {
+	if trimExBlanks(c.arg) != "" {
 		return fmt.Errorf("Usage: gui")
 	}
 	if e.guiHandoff == nil {

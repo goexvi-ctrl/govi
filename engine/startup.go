@@ -198,7 +198,7 @@ func (e *Engine) exSource(c *exCmd) error {
 	if c.addrCount > 0 {
 		return errors.New(usage) // ex.c:927 an address on a no-address command
 	}
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	if arg == "" {
 		return errors.New(usage)
 	}

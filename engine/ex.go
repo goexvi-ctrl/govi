@@ -723,7 +723,7 @@ func (e *Engine) checkSyntax(c *exCmd) error {
 	if !ok || (viOnlyCmds[name] && e.scr.mode == ModeExText) {
 		return nil
 	}
-	if c.addrCount > 0 || (noArgCmds[name] && strings.TrimSpace(c.arg) != "") {
+	if c.addrCount > 0 || (noArgCmds[name] && trimExBlanks(c.arg) != "") {
 		return fmt.Errorf("Usage: %s", usage)
 	}
 	return nil
@@ -1068,7 +1068,10 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 		if c.def.full == "global" || c.def.full == "vglobal" {
 			return strings.TrimLeft(string(s[i:]), " \t"), ""
 		}
-		return strings.TrimSpace(string(s[i:])), ""
+		// A :! argument keeps a trailing Unicode space, form feed or
+		// vertical tab. nvi's "S" syntax skips leading blanks only
+		// (ex/ex.c); space and tab still drop at both ends here.
+		return trimExBlanks(string(s[i:])), ""
 	}
 	// A substitute keeps trailing blanks: when the replacement has no closing
 	// delimiter (":s/b/<tab>"), those blanks ARE the replacement text, and nvi
@@ -1093,7 +1096,10 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 		if bufferArgCmds[c.def.full] {
 			return strings.Trim(v, " \t")
 		}
-		return strings.TrimSpace(v)
+		// Every other command trims blanks only (nvi ISBLANK: space
+		// and tab). A Unicode space, form feed, vertical tab or
+		// carriage return is part of the argument.
+		return trimExBlanks(v)
 	}
 
 	if c.def.wholeLine {

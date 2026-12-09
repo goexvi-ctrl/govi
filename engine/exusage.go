@@ -85,7 +85,7 @@ func (e *Engine) exHelp(*exCmd) error {
 // with it is described; a capital first letter asks for the new-screen form.
 // Either way the result is output, not an error, even for an unknown command.
 func (e *Engine) exExusage(c *exCmd) error {
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	if c.force {
 		arg = "!" + arg // the syntax has no "!": it is the argument (ex_cmd.c "w1o")
 	}
@@ -104,10 +104,11 @@ func (e *Engine) exExusage(c *exCmd) error {
 		e.showOutput(lines)
 		return nil
 	}
-	if len(strings.Fields(arg)) != 1 {
+	words := splitExBlanks(arg)
+	if len(words) != 1 {
 		return c.usageError()
 	}
-	name := arg
+	name := words[0]
 	newScreen := name[0] >= 'A' && name[0] <= 'Z'
 	if newScreen {
 		name = strings.ToLower(name[:1]) + name[1:]
@@ -146,7 +147,7 @@ const maxCmdNameLen = 12
 // key (one character) it shows the key's help and usage, or says the key has
 // no current meaning: so does [ or ], whose commands are [[ and ]].
 func (e *Engine) exViusage(c *exCmd) error {
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	if c.force {
 		arg = "!" + arg
 	}

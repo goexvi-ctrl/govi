@@ -914,7 +914,7 @@ func (e *Engine) exPreserve(c *exCmd) error {
 // The file name is required, and is expanded like other file arguments; it
 // must name exactly one file (nvi ex_cmd.c syntax "!f1r").
 func (e *Engine) exRecover(c *exCmd) error {
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	if arg == "" {
 		return c.usageError()
 	}

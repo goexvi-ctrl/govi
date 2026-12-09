@@ -442,7 +442,7 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		return []string{QuitCommandDisplay}, nil
 	}
 
-	trimmed := strings.TrimSpace(line)
+	trimmed := trimExBlanks(line)
 	switch trimmed {
 	case "vi", "visual", "vis":
 		if !silent { // a batch script has no terminal for vi (exVisual)
@@ -636,7 +636,7 @@ func (e *Engine) exVisual(c *exCmd) error {
 		}
 		return nil
 	}
-	if strings.TrimSpace(c.arg) != "" || c.plus {
+	if trimExBlanks(c.arg) != "" || c.plus {
 		if err := e.exEdit(c); err != nil {
 			return err
 		}
@@ -675,7 +675,7 @@ func exVisualArgOK(arg string) bool {
 // file (or the current file) in the new screen to the right (nvi vs_vsplit).
 func (e *Engine) exVsplit(c *exCmd) error {
 	// :vs takes the +cmd argument too (nvi's C_VSPLIT entry is ex_edit).
-	path := strings.TrimSpace(c.arg)
+	path := trimExBlanks(c.arg)
 	if path != "" {
 		names, err := e.expandFileArgs(path)
 		if err != nil {
@@ -800,7 +800,7 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 	s := e.scr
 	// a and i take nothing but "!" (nvi syntax "!"), c a count ("!ca"; the
 	// count is taken by rangeOf below).
-	if kind != 'c' && strings.TrimSpace(c.arg) != "" {
+	if kind != 'c' && trimExBlanks(c.arg) != "" {
 		if kind == 'a' {
 			return fmt.Errorf("Usage: [line] a[ppend][!]")
 		}
@@ -836,7 +836,7 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 		if err != nil {
 			return err
 		}
-		if strings.TrimSpace(c.arg) != "" {
+		if trimExBlanks(c.arg) != "" {
 			return fmt.Errorf("Usage: [line [,line]] c[hange][!] [count]")
 		}
 		st.delL1, st.delL2 = l1, l2
@@ -1115,7 +1115,7 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 	e.colonEditKey(ev, colonEditOpts{
 		onEnter: func(cmd string) {
 			s.colon = nil
-			trimmed := strings.TrimSpace(cmd)
+			trimmed := trimExBlanks(cmd)
 			switch trimmed {
 			case "vi", "visual", "vis":
 				e.exEcho(":" + cmd)

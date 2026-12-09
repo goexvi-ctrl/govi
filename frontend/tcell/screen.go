@@ -435,7 +435,9 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		// the prompt with that line, so the terminal (which already echoed the
 		// newline after ":") is moved back up to overwrite the prompt line; a
 		// failed step leaves the ":" and prints the message below it.
-		if prompt == ":" && strings.TrimSpace(line) == "" {
+		// A line of only a Unicode space is a command, not a blank
+		// line: nvi's ex prompt skips space and tab only.
+		if prompt == ":" && strings.Trim(line, " \t") == "" {
 			if text, ok := f.eng.ExStep(); ok {
 				fmt.Fprintf(out, "\x1b[A\r\x1b[K%s\r\n", text)
 			} else {

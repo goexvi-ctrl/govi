@@ -450,7 +450,7 @@ func (e *Engine) newScreenEdit(name string, split func(*Engine, *screen) error) 
 // newScreenEditArgs is newScreenEdit with an explicit argument list for the
 // new screen (nvi ex_N_next, ":N file ..."); a nil argv means the file edited.
 func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engine, *screen) error) error {
-	name = strings.TrimSpace(name)
+	name = trimExBlanks(name)
 	parent := e.scr
 	ns := e.newSiblingScreen()
 	if name == "" && parent.name != "" && !parent.tempFile && !parent.comedit {
@@ -488,7 +488,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 // advisory lock, as in Open (nvi file_init); its recovery file is made at its
 // first change, like any file's.
 func (e *Engine) loadScreenFile(s *screen, name string) {
-	name = strings.TrimSpace(name)
+	name = trimExBlanks(name)
 	s.name = name
 	if name == "" {
 		return // keep the empty buffer from newSiblingScreen

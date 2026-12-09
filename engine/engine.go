@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -483,7 +482,7 @@ func (e *Engine) openFile(path string) error {
 	// operations re-resolve against the *current* directory. Only the filesystem
 	// access below uses the resolved path. Storing the absolute path here would
 	// make a :w after a :cd write to the original directory instead of the new one.
-	name := strings.TrimSpace(path)
+	name := trimExBlanks(path)
 	resolved := e.canonicalPath(name)
 	// nvi backs a file that does not exist with a temporary file made in the
 	// directory option, and the edit fails when it cannot be made (D242).
@@ -1308,7 +1307,7 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 	case '!':
 		l1, l2 := e.scr.filterL1, e.scr.filterL2
 		e.scr.filterL1, e.scr.filterL2 = 0, 0
-		cmd := strings.TrimSpace(line)
+		cmd := trimExBlanks(line)
 		if line == "" {
 			// <CR> on the empty prompt: the user changed their mind
 			// (nvi v_filter, TERM_CR), nothing is said.

@@ -602,7 +602,7 @@ func (e *Engine) exBang(c *exCmd) error {
 	if e.scr.opts.Bool("secure") {
 		return fmt.Errorf("The ! command is not supported when the secure edit option is set")
 	}
-	cmd := strings.TrimSpace(c.arg)
+	cmd := trimExBlanks(c.arg)
 	if cmd == "" {
 		return fmt.Errorf("Usage: %s", bangUsage)
 	}

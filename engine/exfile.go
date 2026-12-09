@@ -126,7 +126,7 @@ func (e *Engine) exFile(c *exCmd) error {
 	if c.addrCount > 0 || c.force {
 		return fmt.Errorf(usage)
 	}
-	if arg := strings.TrimSpace(c.arg); arg != "" {
+	if arg := trimExBlanks(c.arg); arg != "" {
 		names, err := e.expandFileArgs(arg)
 		if err != nil {
 			return err
@@ -166,7 +166,7 @@ func (e *Engine) exStatusLine(s string) {
 // exEdit implements :e[!] [file] -- edit a file, replacing the current buffer.
 // With no name it re-edits the current file (discarding changes with !).
 func (e *Engine) exEdit(c *exCmd) error {
-	path := strings.TrimSpace(c.arg)
+	path := trimExBlanks(c.arg)
 	if path != "" {
 		// Expand %/# and shell metacharacters: ":e #" re-edits the alternate
 		// file, ":e %" the current one, ":e f*" the unique match (nvi
@@ -290,7 +290,7 @@ func (e *Engine) checkModified(force bool, msg string) error {
 // is. A "+cmd" runs once the file is loaded, as for :edit.
 func (e *Engine) exNext(c *exCmd) error {
 	var names []string
-	if arg := strings.TrimSpace(c.arg); arg != "" {
+	if arg := trimExBlanks(c.arg); arg != "" {
 		var err error
 		if names, err = e.expandFileArgs(arg); err != nil {
 			return err

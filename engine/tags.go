@@ -215,7 +215,7 @@ func (e *Engine) exTagTop(c *exCmd) error {
 // location whose file's last path component starts with it.
 func (e *Engine) exTagPop(c *exCmd) error {
 	s := e.scr
-	args := strings.Fields(c.arg)
+	args := splitExBlanks(c.arg)
 	if len(args) > 1 {
 		return errors.New("Usage: tagp[op][!] [number | file]")
 	}
@@ -256,7 +256,7 @@ func (e *Engine) exTagPop(c *exCmd) error {
 // word. With no name the previous tag is looked up again. The name is cut to
 // taglength characters and remembered even when it is not found.
 func (e *Engine) exTag(c *exCmd) error {
-	args := strings.Fields(c.arg)
+	args := splitExBlanks(c.arg)
 	if len(args) > 1 {
 		return errors.New("Usage: [Tt]a[g][!] [string]")
 	}
@@ -560,7 +560,7 @@ func (e *Engine) lookupTagAll(name string) ([]tagMatch, error) {
 		err  error
 	}
 	var failed []tagFileErr
-	for _, tagsPath := range strings.Fields(opt) {
+	for _, tagsPath := range splitExBlanks(opt) {
 		data, err := os.ReadFile(e.resolvePath(tagsPath))
 		if err != nil {
 			failed = append(failed, tagFileErr{tagsPath, fileSysErr(tagsPath, err)})

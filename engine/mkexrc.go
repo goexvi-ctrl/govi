@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strings"
 )
 
 // exMkexrc implements :mkexrc[!] file (nvi ex/ex_mkexrc.c; ex_cmd.c syntax
@@ -19,7 +18,7 @@ func (e *Engine) exMkexrc(c *exCmd) error {
 	if c.addrCount > 0 {
 		return errors.New(usage)
 	}
-	arg := strings.TrimSpace(c.arg)
+	arg := trimExBlanks(c.arg)
 	if arg == "" {
 		return errors.New(usage)
 	}

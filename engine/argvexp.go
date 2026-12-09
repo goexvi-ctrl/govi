@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // expandFileArgs expands a file-name argument the way nvi's argv_exp2 does
@@ -14,8 +15,8 @@ import (
 // expansion. It returns the resulting list of file names.
 //
 // Mirroring nvi: after substitution the string is scanned for the first
-// `shellmeta` character. With none, the argument is split on whitespace
-// (argv_exp3). A bare trailing '*' (the only metacharacter, last in the string)
+// `shellmeta` character. With none, the argument is split on blanks
+// (argv_exp3: space and tab only). A bare trailing '*' (the only metacharacter, last in the string)
 // triggers internal filename-prefix completion (argv_lexp). Any other
 // metacharacter forks the user's shell to expand it (argv_sexp). A failed or
 // empty expansion reports nvi's "Shell expansion failed".
@@ -43,8 +44,8 @@ func (e *Engine) expandFileArgs(arg string) ([]string, error) {
 
 	switch {
 	case metaIdx < 0:
-		// No metacharacters: split on whitespace (argv_exp3).
-		return strings.Fields(expanded), nil
+		// No metacharacters: split on blanks (argv_exp3).
+		return splitExBlanks(expanded), nil
 	case len(rs)-metaIdx == 1 && rs[metaIdx] == '*':
 		// A single trailing '*': internal prefix completion (argv_lexp).
 		return e.globPrefix(string(rs[:metaIdx]))
@@ -103,9 +104,11 @@ func (e *Engine) globPrefix(prefix string) ([]string, error) {
 // shellExpand implements nvi's argv_sexp: run "echo <pattern>" through the user's
 // shell (the `shell` option, defaulted from $SHELL), capturing standard output
 // only -- standard error is discarded, as historic vi did, since unmatched
-// patterns produce noise. The whitespace-separated words of the output are the
-// expansion. A shell failure or blank output reports "Shell expansion failed",
-// so behavior tracks whatever the user's shell does with an unmatched pattern.
+// patterns produce noise. One trailing newline or carriage return is
+// dropped (argv_sexp), then the output is split on blanks. An embedded
+// newline stays inside a word. A shell failure, or output that is empty
+// or only blanks, reports "Shell expansion failed", so behavior tracks
+// whatever the user's shell does with an unmatched pattern.
 func (e *Engine) shellExpand(pattern string) ([]string, error) {
 	if e.scr.opts.Bool("secure") {
 		return nil, fmt.Errorf("Shell expansions not supported when the secure edit option is set")
@@ -125,7 +128,7 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 			if _, _, sig := killedBySignal(werr); ok && sig {
 				e.exEchoMsg(e.placeMsg(bangErrorMsg(sh, werr)), MsgError)
 			}
-			if !ok || utilityFailed(werr) || strings.TrimSpace(out) == "" {
+			if !ok || utilityFailed(werr) || len(shellArgv(out)) == 0 {
 				e.exEchoMsg(e.placeMsg("Shell expansion failed"), MsgError)
 			}
 		}
@@ -134,9 +137,85 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}
-	fields := strings.Fields(out)
+	fields := shellArgv(out)
 	if len(fields) == 0 {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}
 	return fields, nil
+}
+
+// isExBlank reports nvi's blank test on this build (common/key.h ISBLANK,
+// ex/ex_argv.c argv_exp3). USE_WIDECHAR is off, so the test is C isblank on
+// a byte: space and tab, in the C locale and in en_US.UTF-8. A Unicode
+// space (U+0085, U+00A0, U+2028, U+3000, ...) is not a blank, and neither
+// is form feed or vertical tab. nvi does not use isspace, which is true
+// for vertical tab.
+func isExBlank(r rune) bool { return r == ' ' || r == '\t' }
+
+// splitExBlanks splits s the way argv_exp3 does. Leading and trailing
+// blanks drop, and a run of blanks is one separator. Every other
+// character, including a Unicode space, stays inside a word. Empty input
+// and blank-only input return nil, like strings.Fields.
+func splitExBlanks(s string) []string {
+	var out []string
+	i := 0
+	for i < len(s) {
+		for i < len(s) && isExBlank(rune(s[i])) {
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		start := i
+		for i < len(s) && !isExBlank(rune(s[i])) {
+			i++
+		}
+		out = append(out, s[start:i])
+	}
+	return out
+}
+
+// trimExBlanks drops leading and trailing blanks only (nvi ISBLANK).
+func trimExBlanks(s string) string { return strings.Trim(s, " \t") }
+
+// shellArgv is argv_sexp's output turned into words: drop exactly one
+// trailing '\n' or '\r', then split on blanks. An embedded newline is
+// part of a word, not a separator. Output that is empty or only blanks
+// returns nil ("Shell expansion failed").
+func shellArgv(out string) []string {
+	if n := len(out); n > 0 && (out[n-1] == '\n' || out[n-1] == '\r') {
+		out = out[:n-1]
+	}
+	return splitExBlanks(out)
+}
+
+// isExSpace is C isspace on an ASCII byte (space, tab, LF, VT, FF, CR).
+// It is the :cs subcommand split (ex/ex_cscope.c isspace), not the file
+// name split. A rune U+00A0 is not a separator: this build's command
+// text is bytes, and splitting a UTF-8 sequence on the 0xA0 byte would
+// cut the character in half. In en_US.UTF-8 isspace(0xA0) is true; govi
+// does not imitate that.
+func isExSpace(r rune) bool {
+	switch r {
+	case ' ', '\t', '\n', '\v', '\f', '\r':
+		return true
+	}
+	return false
+}
+
+// trimExSpaceLeft drops leading C isspace. A leading Unicode space stays.
+func trimExSpaceLeft(s string) string {
+	i := 0
+	for i < len(s) && isExSpace(rune(s[i])) {
+		i++
+	}
+	return s[i:]
+}
+
+// trimExSpaceRight drops trailing C isspace and Unicode spaces. nvi's
+// atoi (cscope kill) stops at the first non-digit, so a trailing space
+// of either kind does not change the number. A trailing letter does,
+// and this trim leaves it.
+func trimExSpaceRight(s string) string {
+	return strings.TrimRightFunc(s, unicode.IsSpace)
 }
