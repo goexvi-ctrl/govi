@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 471 (D001-D471). D258-D471 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 472 (D001-D472). D258-D472 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -606,7 +606,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D458](#D458) -- an interrupted shell command in ex mode or -c shows only "Interrupted" (nvi adds proc_wait's messages)
 - [FIXED] level 4: [D459](#D459) -- a filter that reads /dev/tty does not get the typed keys (govi's reader takes them)
 - level 5: [D460](#D460) -- regex `\>$` matches in govi only; Spencer's one-step assertions fail it -- proposed keep govi (nvi bug) -- decided (user 2026-12-09): keep govi
-- level 4: [D461](#D461) -- U+0085 and U+00A0 split file-name arguments (strings.Fields); nvi splits on blanks only
+- [FIXED] level 4: [D461](#D461) -- U+0085 and U+00A0 split file-name arguments (strings.Fields); nvi splits on blanks only
 - level 5: [D462](#D462) -- completion fails again after completing an NFD name (the colon line is normalized to NFC)
 - [FIXED] level 5: [D463](#D463) -- a tab on the second row of a wrapped colon line counts from the start of the line
 - level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
@@ -617,6 +617,7 @@ numbered list when the list is next renumbered.
 - level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
 - level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
 - level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
+- level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -650,7 +651,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D471, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D472, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7548,7 +7549,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D461"></a>
 
-### D461 -- U+0085 and U+00A0 split file-name arguments
+### D461 -- U+0085 and U+00A0 split file-name arguments [FIXED]
 - Kind: behavioral
 - Operation(s): file-name arguments containing Unicode spaces
 - Fixture: any file
@@ -7556,6 +7557,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `a\x85b: name changed, ...` and `a\u00a0b: name changed, ...` (splits on blanks only).
 - govi: `Usage: f[ile] [name].` for both: strings.Fields (engine/argvexp.go) splits on every Unicode space.
 - Reproduced: fixuni agent (goterm), 2026-12-09
+- Fixed (2026-12-09, user: lean on Grok): ex arguments and file names split on space and tab only, as nvi's isblank does (this nvi build has no wide-character support): `:f a\u0085b` and `:f a\u00a0b` rename the file, and U+2028, U+3000, form feed and vertical tab stay inside a word too. The ex parser, file-name and shell argument splits, `:k`, `:tag`, `:unab`, `:exu`, `:viu`, `:display`, `:q` and `:cs` use the blank test; `:set` and `:map` already did. `:cs` keeps nvi's isspace for its subcommand word but never splits a UTF-8 character. Left: the status line of a name holding U+0085, U+2028 or U+3000 shows the character where this nvi build prints its bytes (locale/build, not counted); `:cs kill` of U+00A0 followed by `1` names the argument where nvi prints atoi's 0; `:!` still trims space and tab at both ends; [D472](#D472). Tests: engine/blankargv_test.go TestSplitExBlanks, TestShellArgv, TestFileArgKeepsUnicodeSpace, TestMarkUnicodeSpace, TestDeleteLeftoverUnicodeSpace, TestQuitUnicodeSpace, TestExUsageUnicodeSpace, TestTagUnicodeSpace, TestUnabbreviateUnicodeSpace, TestDisplayFormFeed, TestCscopeUnicodeSpace.
 - Found by: fixuni agent
 
 <a id="D462"></a>
@@ -7680,6 +7682,19 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the overlay is the two recovery lines and "Press any key to continue: "; the new file's text is already drawn and its status is not in the overlay.
 - Reproduced: fixd455 agent (goterm), 2026-12-09
 - Found by: fixd455 agent
+
+<a id="D472"></a>
+
+### D472 -- `:k` with a non-ASCII mark name
+- Kind: behavioral
+- Operation(s): `:k` (`:mark`) with a multibyte character
+- Fixture: any file
+- Keys: `:k \u00e9`
+- nvi: "Mark names must be a single character." (ex_mark.c checks the argument's byte length; this build has no wide-character support).
+- govi: sets the mark.
+- Reproduced: fixd461 agent (goterm), 2026-12-09
+- Notes: an artifact of nvi's byte-only build; a wide-character nvi takes it. Probably keep govi.
+- Found by: fixd461 agent
 
 ## Excluded / not counted
 
