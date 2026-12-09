@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 348 (D001-D348). D258-D348 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 350 (D001-D350). D258-D350 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -467,7 +467,7 @@ numbered list when the list is next renumbered.
 - level 5: [D321](#D321) -- batch `tagpop` on an empty stack: govi reports an error, nvi an M_INFO the -s flag silences -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D322](#D322) -- nvi reports its own file lock on `:r`/`:w!` of the current file; keep govi -- decided: keep govi
 - level 5: [D323](#D323) -- startup messages (-c, EXINIT, exrc, -w) at the top of the terminal instead of the bottom rows -- decided: follow nvi -- [FIXED] 2026-12-08
-- level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes) -- decided: follow nvi
+- level 4: [D324](#D324) -- a text input in an empty file does not create line 1 (`i<Esc>:w` writes 0 bytes) -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D325](#D325) -- `^D` in a script: nvi prints a blank line first -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn -- decided: follow nvi -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D327](#D327) -- nvi prints the last line again after `1,2p l`; keep govi -- decided: keep govi
@@ -475,10 +475,10 @@ numbered list when the list is next renumbered.
 - level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source) -- decided: follow nvi
 - level 5: [D330](#D330) -- no TERM or an unknown one: nvi refuses to run a batch script -- decided: keep govi
 - nvi-bug group (proposed): [D331](#D331) -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script; keep govi -- decided: keep govi
-- level 5: [D332](#D332) -- after `:e f|cmd`, the message block is drawn over the new file's text, not the old one's -- decided: follow nvi
-- level 4: [D333](#D333) -- `:e f|%s/.../` leaves the screen at the top instead of putting the cursor line first -- decided: follow nvi
-- level 4: [D334](#D334) -- `:h` is not taken as `:help` -- decided: follow nvi
-- level 5: [D335](#D335) -- `:f` after editing a missing file says "unmodified", not "new file" -- decided: follow nvi
+- level 5: [D332](#D332) -- after `:e f|cmd`, the message block is drawn over the new file's text, not the old one's -- decided: follow nvi -- [FIXED] 2026-12-08
+- level 4: [D333](#D333) -- `:e f|%s/.../` leaves the screen at the top instead of putting the cursor line first -- decided: follow nvi -- [FIXED] 2026-12-08
+- level 4: [D334](#D334) -- `:h` is not taken as `:help` -- decided: follow nvi -- [FIXED] 2026-12-08
+- level 5: [D335](#D335) -- `:f` after editing a missing file says "unmodified", not "new file" -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D336](#D336) -- no "pending commands discarded" after a quoted `|` in a failing argument (nvi quirk) -- decided: keep govi
 - level 5: [D337](#D337) -- batch `:vi` does nothing; nvi fails with exit 1 -- decided: follow nvi -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi -- decided: keep govi
@@ -492,6 +492,8 @@ numbered list when the list is next renumbered.
 - level 5: [D346](#D346) -- a/i/c input lines are counted as script lines in govi's error prefix
 - level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
 - level 5: [D348](#D348) -- `noopen` does not block `:visual`
+- level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
+- level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -525,7 +527,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D348, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D350, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5457,7 +5459,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D324"></a>
 
-### D324 -- A text input in an empty file does not create line 1
+### D324 -- A text input in an empty file does not create line 1 [FIXED]
 - Kind: behavioral
 - Operation(s): `i`, `a`, `o` and other text input in an empty file
 - Fixture: an empty file
@@ -5466,6 +5468,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `i<Esc>` leaves 0 lines, so `:w` writes 0 bytes; `i<Esc>u` rings; `^G` after `o<Esc>` says "modified: empty file", although `:w` then writes "\n".
 - Reproduced: D316 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): any text input in an empty file (i a A I o O R c S s C, with or without a count) leaves line 1, empty when nothing was typed (nvi v_txt.c txt_resolve db_set), so `i<Esc>:w` writes "\n" ("1 lines, 1 characters"). `u` and `uu` take the text back but not the line, and ring no bell (common/log.c log_line uses an empty line for line 1's old text). `^G` says "line 1 of 1"; "empty file" is only for a file with no lines. `cc`/`S` in an empty file no longer log a delete. Checked: 126 goterm cases match. Tests: engine/filescreen_test.go TestEmptyFileInputMakesLine1.
 - Found by: D316 fix agent
 
 <a id="D325"></a>
@@ -5568,7 +5571,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D332"></a>
 
-### D332 -- The text above the message block after a file switch
+### D332 -- The text above the message block after a file switch [FIXED]
 - Kind: cosmetic
 - Operation(s): `:e file|cmd` with a message from cmd
 - Fixture: two files
@@ -5577,11 +5580,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: draws the same block over g.txt's text.
 - Reproduced: D319 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): after a colon command switches files, the message area is drawn over the old file's text, which is repainted when the messages are dismissed (nvi refreshes only after vs_resolve). Tests: engine/filescreen_test.go TestFileSwitchKeepsOldText.
 - Found by: D319 fix agent
 
 <a id="D333"></a>
 
-### D333 -- Screen placement after a file switch and a command that moves the cursor
+### D333 -- Screen placement after a file switch and a command that moves the cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `:e file|cmd`
 - Fixture: m.txt of 5 lines
@@ -5590,11 +5594,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the screen shows lines 1-5, with the cursor on line 5.
 - Reproduced: D319 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): a file not edited before is drawn from the line the whole command line leaves the cursor on (common/exf.c file_init SC_SCR_TOP, applied by vs_refresh), so `:e m.txt|%s/m/M/` puts line 5 at the top; this covers `:e +cmd`, `:n|cmd`, `:n +cmd|cmd` and `:rew|cmd`. A file edited before is still centered (FR_CURSORSET). Checked: 12 goterm cases match apart from the [D193](#D193) wording. Tests: engine/filescreen_test.go TestFileSwitchTopLine; arglist_test.go TestNextPlusCmd and TestStartupCmdWaitsForExistingFile now refresh before checking the top line.
 - Found by: D319 fix agent
 
 <a id="D334"></a>
 
-### D334 -- `:h` is not `:help`
+### D334 -- `:h` is not `:help` [FIXED]
 - Kind: behavioral
 - Operation(s): `:h`
 - Fixture: any
@@ -5603,11 +5608,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "The h command is unknown" (help needs at least `he`).
 - Reproduced: D319 fix agent, 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): a command name is the first command in nvi's table that starts with it (ex/ex.c ex_comm_search, ex/ex_cmd.c order): `:h` is help, `:b` bg, `:ch` change (`:chd` is still chdir). Flags may follow any prefix of delete at once (`:dl`, `:2dp`, `:deletep`, `:dpa`) and come before the buffer (ex.c, the 'd' case). Left: govi's `:sub`...`:substitute`, `:vg`...`:vglobal` and `:gui`, which nvi does not know, are taken only where nvi finds nothing (`:sub` awaits the user's decision from [D130](#D130)). `:o`, `:pe`, `:sc`, `:tc` and `:z` name commands govi does not have and stay unknown ([D135](#D135), [D073](#D073)). Found, not changed: [D349](#D349). Tests: engine/filescreen_test.go TestExCommandLookupNvi, TestExDeleteFlagsAfterName.
 - Found by: D319 fix agent
 
 <a id="D335"></a>
 
-### D335 -- `:f` after editing a file that does not exist says "unmodified"
+### D335 -- `:f` after editing a file that does not exist says "unmodified" [FIXED]
 - Kind: cosmetic
 - Operation(s): `:e nofile` then `:f` (batch)
 - Fixture: no such file
@@ -5616,6 +5622,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "nofile: unmodified: empty file".
 - Reproduced: D319 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): "new file" follows nvi's FR_NEWFILE: it is set when a missing file or the temporary file is loaded, and the next status line shown says "new file" (instead of modified or unmodified) and clears it (common/msg.c msgq_status); a write does not clear it. In vi the file-entry message uses it up; a batch script shows none, so its first `:f` says "new file". On `:e nofile|f`, `:f` says "new file" and the status line after it "unmodified". The [D193](#D193) entry wording is unchanged. Checked: 21 batch and 14 goterm cases. Found, not changed: [D350](#D350). Tests: engine/filescreen_test.go TestFileStatusNewFile.
 - Found by: D319 fix agent
 
 <a id="D336"></a>
@@ -5789,6 +5796,30 @@ checked; entries checked only by reading nvi's source say so.
 - govi: ignores the open option.
 - Reproduced: D337 fix agent (batch), 2026-12-08
 - Found by: D337 fix agent
+
+<a id="D349"></a>
+
+### D349 -- Ex-mode `:bg`, `:fg`, `:resize`, `:vsplit` and `:E` do not fail as vi-only commands
+- Kind: behavioral
+- Operation(s): vi-only and new-screen commands in ex mode
+- Fixture: any file
+- Keys: batch `bg` ; `fg` ; `resize +1` ; `vsplit` ; `E f.x`
+- nvi: "script, 1: bg: command not available in ex mode" (E_VIONLY, or a new-screen command in ex; ex/ex.c ex_cmd), likewise for fg, resize and vsplit; `E f.x` says "edit: command not available in ex mode".
+- govi: "You may not background your only displayed screen", "There are no background screens", "The screen cannot grow"; `vsplit` and `E f.x` succeed silently.
+- Reproduced: D334 fix agent (batch), 2026-12-08
+- Found by: D334 fix agent
+
+<a id="D350"></a>
+
+### D350 -- The alternate file name after re-editing the same file, and the temp file as alternate
+- Kind: behavioral
+- Operation(s): `:e` of the current file; `:e #` after starting with no file
+- Fixture: a.txt; no file
+- Keys: batch with arg a.txt: `e a.txt`, `e a.txt`, `e #`, `f` ; with no file: `e nofile`, `f`, `e #`
+- nvi: an `:e` of the file already being edited makes it the alternate name, so `e #` works ("a.txt: unmodified: line 1 of 1 [100%]"). The temporary file is never an alternate name, so after `:e nofile`, `e #` says "No filename to substitute for #".
+- govi: `e #` fails ("No filename to substitute for #") after re-editing the same name, and edits the temp file (vi.NNN) in the no-file case.
+- Reproduced: D335 fix agent (batch), 2026-12-08
+- Found by: D335 fix agent
 
 ## Excluded / not counted
 
