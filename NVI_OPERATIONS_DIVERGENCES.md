@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 413 (D001-D413). D258-D413 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 415 (D001-D415). D258-D415 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -528,10 +528,10 @@ numbered list when the list is next renumbered.
 - level 5: [D380](#D380) -- searches in an empty file: different messages, and nvi does not remember the pattern -- decided: follow nvi, keep govi for `` `a ``
 - level 5: [D381](#D381) -- bad count or buffer on an empty file: nvi reports the argument error first (`:ya`, `:d`, `:>`, `:<`, `:j`, `:co`, `:k`) -- decided: follow nvi
 - level 4: [D382](#D382) -- `w W e E` and word operators on a whitespace-only last line act from column 0 in nvi (last-line sibling of D003) -- decided: follow nvi
-- level 4: [D383](#D383) -- `:s///c` in ex mode (batch, `-e`, Q): govi has no line-based confirm; the answers run as commands -- decided: follow nvi
-- level 2: [D384](#D384) -- `:g/pat/s//rep/c`: govi ignores the c flag inside `:g` and substitutes everything -- decided: follow nvi
-- level 5: [D385](#D385) -- the first `:s///c` prompt ends with a period -- decided: follow nvi
-- level 5: [D386](#D386) -- `:s///c` with one candidate: the prompt stays on the status row -- decided: follow nvi
+- [FIXED] level 4: [D383](#D383) -- `:s///c` in ex mode (batch, `-e`, Q): govi has no line-based confirm; the answers run as commands -- decided: follow nvi
+- [FIXED] level 2: [D384](#D384) -- `:g/pat/s//rep/c`: govi ignores the c flag inside `:g` and substitutes everything -- decided: follow nvi
+- [FIXED] level 5: [D385](#D385) -- the first `:s///c` prompt ends with a period -- decided: follow nvi
+- [FIXED] level 5: [D386](#D386) -- `:s///c` with one candidate: the prompt stays on the status row -- decided: follow nvi
 - level 4: [D387](#D387) -- cwd is HOME: govi sources the home .exrc / .nexrc twice -- decided: follow nvi
 - level 4: [D388](#D388) -- `e` `n` `tag` `so`+`e` `r file` in EXINIT / .exrc: nvi runs them, govi ignores them silently -- decided: follow nvi
 - level 5: [D389](#D389) -- `!cmd` in EXINIT / .exrc: nvi shows "!" and "Press Enter to continue" -- decided: follow nvi
@@ -559,6 +559,8 @@ numbered list when the list is next renumbered.
 - level 5: [D411](#D411) -- `-t tag -c cmd`: nvi shows the command's output on the status row, govi on the startup screen with Press Enter
 - level 5: [D412](#D412) -- a relative `shell` name: nvi's execl fails ("No such file or directory"), govi finds it through PATH
 - level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
+- [FIXED] level 3: [D414](#D414) -- `:s///c|cmd` ran the rest of the line before the answers
+- nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -592,7 +594,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D413, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D415, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6399,7 +6401,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D383"></a>
 
-### D383 -- `:s///c` in ex mode (batch, `-e`, `Q`): govi has no ex-mode confirm
+### D383 -- `:s///c` in ex mode (batch, `-e`, `Q`): govi has no ex-mode confirm [FIXED]
 - Kind: behavioral (missing feature)
 - Operation(s): `:s` with the c flag when the editor is in ex mode: a script on stdin, `vi -e`, `Q` from vi
 - Fixture: `f.txt` = `foo foo / foo / bar foo`
@@ -6410,11 +6412,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex/ex_subst.c lines ~600-675 (`ex_txt(sp, &tiq, 0, TXT_CR)` then `ev.e_c = tiq.cqh_first->lb[0]`). govi's own comment (engine/exsearch.go) says the c flag works through later key events (substConfirmKey), which exist only in the vi screen. Same family as [D233](#D233). Not an nvi bug.
 - Proposed (Fable, 2026-12-08): follow nvi. In govi the answer lines run as ex commands and the substitution never happens, so an nvi script silently does the wrong thing. Effort medium to large: a confirm path that reads answer lines from the ex input source and handles EOF (exit 1), `q` and ^C. Do it together with [D384](#D384). GoVi.app: the vi-screen confirm works; if the app offers Q it needs the line-based form too.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): in ex mode (batch, -e, Q) :s///c prints the line and a ^ line under the match ending in "[ynq]" (8 columns in with number), and reads the answer line: first character y/q, anything else (an empty line too) no; a tty ^D is dropped. q stops with "Interrupted" (pending commands discarded first, as in nvi); in a script q or the end of the input stops the script (exit 1) with no message, or "pending commands discarded" in a :g. The undo bracket closes with the session (also Gemini G-7). ^C at the question is q (nvi hangs there). GoVi.app's Q mode takes the answer on its input line. Left: at end of input nvi drops the line being changed, govi keeps it (not visible in batch). Tests: cmd/govi TestRun_batchSubstConfirm, TestPtyExSubstConfirm; engine TestExModeSubstConfirm, TestExModeSubstConfirmUndo, TestExModeSubstConfirmKeys, TestConfirmMarker.
 - Found by: research agent r4excfg
 
 <a id="D384"></a>
 
-### D384 -- `:g/pat/s//rep/c`: govi ignores the c flag inside `:g`
+### D384 -- `:g/pat/s//rep/c`: govi ignores the c flag inside `:g` [FIXED]
 - Kind: behavioral
 - Operation(s): `:g` (and `:v`) with an `:s` that has the c flag, in vi mode and in ex mode
 - Fixture: `f.txt` = `foo foo / foo / bar foo / zzz / foo end`
@@ -6425,11 +6428,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: govi's own comment: "Inside a :g the body runs synchronously and cannot pause for input, so the flag is ignored there." nvi's :g runs `:s` with the same confirm code. Data-safety relevant: the user typed `c` to avoid exactly this.
 - Proposed (Fable, 2026-12-08): follow nvi. Text is changed against the user's stated wish (it can be undone, but nothing tells the user it happened). Effort medium to large: engine `:g` runs its body synchronously and must be able to pause for answers; best done with [D383](#D383).
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): :g and :v with an :s///c body ask about each candidate; the :g goes on to its next line after that line's session, the rest of the body runs after the session, q stops the :g ("Interrupted"), and the :g undoes as one change. The rest of a | line ([D414](#D414)), :source files and :@ buffers also wait for the session. Left in vi: `:g/x/s//y/c|p` output is shown after the last answer (nvi shows it as it goes); `set verbose` + q in a :g shows "pending commands discarded" too. Tests: engine TestGlobalSubstConfirm, TestSubstConfirmBarRest, TestSubstConfirmSourceAt; cmd/govi TestRun_batchSubstConfirm.
 - Found by: research agent r4excfg
 
 <a id="D385"></a>
 
-### D385 -- vi `:s///c`: the first prompt ends with a period
+### D385 -- vi `:s///c`: the first prompt ends with a period [FIXED]
 - Kind: cosmetic
 - Operation(s): `:s///c` (first prompt of every confirm session) in vi
 - Fixture: `f.txt` = `foo foo / foo / bar foo / zzz / foo end`
@@ -6440,11 +6444,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi shows the prompt with vs_update (ex_subst.c), not as a message, so the D192 period rule does not apply; govi puts it through the message path (engine/exsearch.go confirmPrompt, MsgInfo).
 - Proposed (Fable, 2026-12-08): follow nvi. Keep the prompt out of the message path; fix together with [D386](#D386).
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): the vi prompt is drawn on the status row from the session state, not set as a message, so the first one has no period. Test: engine TestSubstConfirmPromptRow.
 - Found by: research agent r4excfg
 
 <a id="D386"></a>
 
-### D386 -- vi `:s///c` with a single candidate: the prompt stays on the status row after the answer
+### D386 -- vi `:s///c` with a single candidate: the prompt stays on the status row after the answer [FIXED]
 - Kind: cosmetic
 - Operation(s): `:s///c` when only one match is offered (one match in the range, a range of one line, or a count that leaves one), answered y or n
 - Fixture: `f.txt` = `foo foo / foo / bar foo / zzz / foo end`
@@ -6455,6 +6460,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: probably the same cause as [D385](#D385): the prompt was set as the command's message and is not cleared when the session ends in the same key that started it.
 - Proposed (Fable, 2026-12-08): follow nvi. A leftover "Confirm change?" after the session has ended wrongly suggests a question is still open. Same place as D385.
 - **Decided (user, 2026-12-08):** follow the proposal above.
+- Fixed (2026-12-08): the prompt goes when the session ends, also when the key that started it ends it. Left: after `:w|s/x/y/c` nvi leaves the old prompt and a stray "." on the row; govi's row is empty. Test: engine TestSubstConfirmPromptRow.
 - Found by: research agent r4excfg
 
 <a id="D387"></a>
@@ -6834,6 +6840,32 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the buffer is unchanged; `%p` prints both lines; the two messages come in nvi's `:!` order.
 - Reproduced: shellsusp fix agent, 2026-12-08
 - Found by: shellsusp fix agent
+
+<a id="D414"></a>
+
+### D414 -- `:s///c|cmd`: the commands after it ran before the answers [FIXED]
+- Kind: behavioral
+- Operation(s): `:s` with the c flag followed by `|`
+- Fixture: lines with `zzz`
+- Keys: `:%s/zzz/Y/c|s/Y/W/<CR>` then `y`
+- nvi: asks first; after y the line is "W" (nvi waits for the answers inside the :s).
+- govi: ran `s/Y/W/` at once ("Confirm change? [n]; No match found."), leaving "Y".
+- Reproduced: subconf fix agent, 2026-12-08
+- Fixed (2026-12-08, with [D384](#D384)): the rest of the line runs after the session. Test: TestSubstConfirmBarRest.
+- Found by: subconf fix agent
+
+<a id="D415"></a>
+
+### D415 -- `:@` runs a multi-line buffer's lines in reverse order in nvi
+- Kind: behavioral
+- Operation(s): `:@x` with a buffer of several ex lines
+- Fixture: `foo foo`
+- Keys: buffer a = `%s/foo/Y/c` and `1s/$/!/`, then `:@a<CR>`
+- nvi: runs `1s/$/!/` first (line 1 is "foo foo!" before the first question): ex_at.c copies the buffer's lines starting from the last one.
+- govi: runs the lines in buffer order.
+- Reproduced: subconf fix agent, 2026-12-08
+- Notes: likely an nvi bug.
+- Found by: subconf fix agent
 
 ## Excluded / not counted
 
