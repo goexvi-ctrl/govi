@@ -237,8 +237,8 @@ type screen struct {
 	// line-edit primitives keep them in sync across inserts/deletes the same way
 	// marks are, so a body command that adds or moves lines (t/copy/m) cannot
 	// mistrack later matches (nvi flags each matched line in its recno record).
-	// A visited/deleted entry is set to -1. nil when no global is running.
-	gMarks []int64
+	// See gLines. nil when no global is running.
+	gMarks *gLines
 
 	// gLastEdit is the line number of the last line insert/delete a running
 	// global's body commands performed (nvi ecp->range_lno, fed by the
@@ -443,11 +443,7 @@ func (s *screen) gMarksInserted(at int64) {
 		return
 	}
 	s.gLastEdit = at
-	for i, ln := range s.gMarks {
-		if ln >= at {
-			s.gMarks[i] = ln + 1
-		}
-	}
+	s.gMarks.inserted(at)
 }
 
 func (s *screen) gMarksDeleted(at int64) {
@@ -455,14 +451,7 @@ func (s *screen) gMarksDeleted(at int64) {
 		return
 	}
 	s.gLastEdit = at
-	for i, ln := range s.gMarks {
-		switch {
-		case ln == at:
-			s.gMarks[i] = -1
-		case ln > at:
-			s.gMarks[i] = ln - 1
-		}
-	}
+	s.gMarks.deleted(at)
 }
 
 // clampCursor keeps the cursor within the buffer and within its line. maxCol is

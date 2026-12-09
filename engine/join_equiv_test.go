@@ -168,7 +168,7 @@ func captureJoinState(e *Engine) joinState {
 		buf:       bufText(e),
 		cursor:    s.cursor,
 		marks:     strings.Join(mk, " "),
-		gMarks:    slices.Clone(s.gMarks),
+		gMarks:    s.gMarks.Lines(),
 		gLastEdit: s.gLastEdit,
 		modified:  s.modified,
 	}
@@ -208,6 +208,9 @@ func setupJoinPair(t *testing.T, rng *rand.Rand, content string) (*Engine, *Engi
 		for k := rng.IntN(6); k >= 0; k-- {
 			gm = append(gm, 1+rng.Int64N(n))
 		}
+		// A :g list is in line order, one entry per line.
+		slices.Sort(gm)
+		gm = slices.Compact(gm)
 	}
 	for _, e := range []*Engine{ref, got} {
 		e.scr.cursor = cur
@@ -225,7 +228,7 @@ func setupJoinPair(t *testing.T, rng *rand.Rand, content string) (*Engine, *Engi
 		}
 	}
 	if gm != nil {
-		ref.scr.gMarks, got.scr.gMarks = slices.Clone(gm), slices.Clone(gm)
+		ref.scr.gMarks, got.scr.gMarks = newGLines(gm), newGLines(gm)
 	}
 	return ref, got
 }

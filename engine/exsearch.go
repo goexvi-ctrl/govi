@@ -194,13 +194,17 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			}
 			// A count applies the substitution to count lines starting at
 			// the last addressed line (nvi/POSIX).
-			// A count past the end stops at the last line, and a count
-			// from the address 0 starts at line 1 (nvi ex_s).
+			// nvi ex_s: addr1 = addr2; addr2 += count - 1, and when that
+			// line does not exist (past the end, or 0) it is the last line.
+			// The loop then starts at line 1 when addr1 is 0. So from the
+			// address 0 a count of 1 runs to the end of the file and a
+			// count of 2 is line 1 alone; a count of 0 from line 1 is also
+			// the whole file.
 			l1 = l2
-			last := max(l1, s.store.Lines())
-			if count < uint64(last) {
-				l2 = min(l1+int64(count)-1, last)
-			} else {
+			last := s.store.Lines()
+			if count > uint64(last)+1 {
+				l2 = last
+			} else if l2 = l1 + int64(count) - 1; l2 < 1 || l2 > last {
 				l2 = last
 			}
 			l1 = max(l1, 1)
@@ -726,7 +730,7 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 			matches = append(matches, ln)
 		}
 	}
-	s.gMarks = matches
+	s.gMarks = newGLines(matches)
 	s.gLastEdit = 0
 	e.inGlobal, e.gMsgSet = true, false
 	defer func() { s.gMarks, e.inGlobal = nil, false }()
@@ -740,7 +744,7 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		if e.Interrupted() {
 			return errInterrupted // keep the body commands already run (nvi)
 		}
-		target := s.gMarks[i]
+		target := s.gMarks.Line(i)
 		if target < 1 || target > s.lineCount() {
 			continue // visited line was deleted by an earlier body command
 		}
