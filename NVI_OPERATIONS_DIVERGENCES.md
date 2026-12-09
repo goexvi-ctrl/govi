@@ -145,7 +145,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 357 (D001-D357). D258-D357 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 361 (D001-D361). D258-D361 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -472,7 +472,7 @@ numbered list when the list is next renumbered.
 - level 4: [D326](#D326) -- batch mode does not clear autoprint, prompt, verbose and warn -- decided: follow nvi -- [FIXED] 2026-12-08
 - nvi-bug group (proposed): [D327](#D327) -- nvi prints the last line again after `1,2p l`; keep govi -- decided: keep govi
 - level 5: [D328](#D328) -- `:unabbr` of a word that is not an abbreviation succeeds -- decided: follow nvi -- [FIXED] 2026-12-08
-- level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source) -- decided: follow nvi
+- level 4: [D329](#D329) -- a failing `:r !cmd` in vi mode moves the cursor (from the source) -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D330](#D330) -- no TERM or an unknown one: nvi refuses to run a batch script -- decided: keep govi
 - nvi-bug group (proposed): [D331](#D331) -- nvi aborts on `set list`, `1p`, `1`, `2,3p` in a script; keep govi -- decided: keep govi
 - level 5: [D332](#D332) -- after `:e f|cmd`, the message block is drawn over the new file's text, not the old one's -- decided: follow nvi -- [FIXED] 2026-12-08
@@ -484,7 +484,7 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D338](#D338) -- `\>` at the start of a later `:s///g` match never matches in nvi; keep govi -- decided: keep govi
 - level 4: [D339](#D339) -- `:recover` matches by absolute path, not nvi's recorded name; the recovered buffer gets an absolute name -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 3: [D340](#D340) -- `:recover` after `:cd` looks in the launch directory (govi bug) -- decided: fix -- [FIXED] 2026-12-08
-- level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times -- decided: follow nvi
+- level 5: [D341](#D341) -- cscope's "older than the database" check uses sub-second times -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 3: [D342](#D342) -- ^C at the startup "Press Enter to continue" kills govi -- decided: fix -- [FIXED] 2026-12-08
 - level 5: [D343](#D343) -- no bell for other keys at the startup prompt -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D344](#D344) -- the `-c wq` exit message is not shortened to fit one row -- decided: follow nvi -- [FIXED] 2026-12-08
@@ -501,6 +501,10 @@ numbered list when the list is next renumbered.
 - level 5: [D355](#D355) -- Q after the startup prompt writes over the prompt row
 - level 4: [D356](#D356) -- `lines`/`columns` during startup are 24x80, not the terminal's
 - level 5: [D357](#D357) -- `-c 'e file'` shows the file status at a Press Enter prompt
+- level 5: [D358](#D358) -- no "pending commands discarded" for a `|` inside a failing argument (same nvi scan as D336)
+- nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi
+- level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
+- level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -534,7 +538,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D357, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D361, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5537,7 +5541,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D329"></a>
 
-### D329 -- A failing `:r !cmd` in vi mode moves the cursor
+### D329 -- A failing `:r !cmd` in vi mode moves the cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `:r !cmd` in vi mode with a utility that exits nonzero
 - Fixture: any file
@@ -5546,6 +5550,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: succeeds and moves to the last line read.
 - Reproduced: not yet; from the nvi source (D301 fix agent), 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): in vi a read filter whose utility exits nonzero fails silently (ex_filter.c proc_wait silent for FILTER_READ in SC_VI): the output is read in, the cursor stays, and there is no message, bell or prompt. The rest of a map is thrown away with the bell, and a `:g` stops with the bell. A utility killed by a signal is reported: the message is written on the terminal and the continue prompt waits (vs_msg under SC_SCR_EXWROTE). `:range!` and `!!` already matched. Checked: 25 goterm cases match. Found, not changed: [D358](#D358)-[D361](#D361). Tests: engine/readterm_test.go TestReadFilterFailVi, TestReadFilterFailViFails, TestReadFilterSignalVi, TestReadFilterFailQuietSource, TestReadFilterFailAtPrompt; frontend/tcell TestTermReadHeld.
 - Found by: D301 fix agent
 
 <a id="D330"></a>
@@ -5672,6 +5677,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: main session (batch), 2026-12-08; found by TestRegexBREFuzz (seed 1796773375734737000), which fails on that seed at HEAD too
 - Notes: govi's answer is the one the pattern asks for; nvi's comes from Spencer regexec's REG_NOTBOL start. Probably keep govi, and teach the fuzzer to skip this case.
 - **Decided (user, 2026-12-08):** keep govi; teach TestRegexBREFuzz to skip the case.
+- Kept (2026-12-08, user: keep govi): TestRegexBREFuzz and TestRegexEREFuzz skip a trial only when d338Explains shows that nvi's not seeing the character before a later g search (regexec REG_NOTBOL, engine.c OUT) accounts for the whole difference. 6 BRE and 6 ERE runs of 1000 random trials found no other D338 case; two BRE runs found [D359](#D359). Test: internal/conformance TestD338Model.
 - Found by: main session, while merging D319
 
 <a id="D339"></a>
@@ -5705,7 +5711,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D341"></a>
 
-### D341 -- cscope's "file older than the database" check uses sub-second times
+### D341 -- cscope's "file older than the database" check uses sub-second times [FIXED]
 - Kind: behavioral
 - Operation(s): `:cs find` jumps
 - Fixture: a cscope database and a source file changed in the same second the database was built
@@ -5715,6 +5721,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D315 fix agent (from the source), 2026-12-08
 - Notes: rarely visible.
 - **Decided (user, 2026-12-08):** follow nvi.
+- Fixed (2026-12-08, user: follow nvi): the "file older than the database" test compares whole seconds, as nvi's csc_file does (sb.st_mtime < csc->mtime), so a file changed in the same second as the database is searched by pattern. Test: engine/cscope_test.go TestCscopeOlderWholeSeconds.
 - Found by: D315 fix agent
 
 <a id="D342"></a>
@@ -5920,6 +5927,56 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows "/long/.../g.txt: 1 lines, 2 characters" at a "Press Enter to continue" prompt.
 - Reproduced: D344 fix agent (goterm), 2026-12-08
 - Found by: D339-D344 fix agent
+
+<a id="D358"></a>
+
+### D358 -- A failing command whose argument holds a `|` reports "pending commands discarded"
+- Kind: cosmetic
+- Operation(s): `:s`, `:r !`, `:w !` that fail with a `|` in the argument
+- Fixture: a line with no match
+- Keys: `":s/zz|q/x/\r"` ; `":r !true | false\r"` ; `":w !true | false\r"`
+- nvi: the bell in vi; with verbose, "Ex command failed: pending commands discarded" too: ex.c err: scans the rest of the argument for a `|` with text after it.
+- govi: no bell, and no message with verbose.
+- Reproduced: D329 fix agent (goterm), 2026-12-08
+- Notes: the same nvi err: scan as [D336](#D336) (kept); decide together.
+- Found by: D329/D338 fix agent
+
+<a id="D359"></a>
+
+### D359 -- `\<` or `\>` inside a bracket expression
+- Kind: behavioral
+- Operation(s): RE with `[\<]`
+- Fixture: `["a<b-c x"]`
+- Keys: batch `%s/[\<]/X/g` (seeds 1796779859280474000, 1796780127320746000)
+- nvi: "RE error: invalid character class", exit 1: re_conv ignores brackets and rewrites `\<` to `[[:<:]]` inside them.
+- govi: takes `\` and `<` as members of the bracket: "aXb-c x".
+- Reproduced: D338 fix agent (TestRegexBREFuzz), 2026-12-08
+- Notes: likely an nvi bug (re_conv does not track brackets); makes TestRegexBREFuzz fail on some random seeds.
+- Found by: D329/D338 fix agent
+
+<a id="D360"></a>
+
+### D360 -- `-c 'r !cmd'` that fails prints no "!"
+- Kind: cosmetic
+- Operation(s): `-c` with a read filter
+- Fixture: any file
+- Keys: `vi -c 'r !echo a; false' f`
+- nvi: prints "!" above "-c option, 1: echo a; false: exited with status 1".
+- govi: prints only the error line.
+- Reproduced: D329 fix agent, 2026-12-08
+- Found by: D329/D338 fix agent
+
+<a id="D361"></a>
+
+### D361 -- `:r !` in EXINIT
+- Kind: behavioral
+- Operation(s): a read filter in EXINIT or .exrc
+- Fixture: any file
+- Keys: `EXINIT='r !echo a; false' vi f`
+- nvi: "EXINIT, 1: Command failed, no file read in yet." and the Press Enter prompt.
+- govi: runs the read; a failing one now fails silently.
+- Reproduced: D329 fix agent, 2026-12-08
+- Found by: D329/D338 fix agent
 
 ## Excluded / not counted
 
