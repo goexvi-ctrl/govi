@@ -504,7 +504,7 @@ numbered list when the list is next renumbered.
 - level 4: [D356](#D356) -- `lines`/`columns` during startup are 24x80, not the terminal's
 - level 5: [D357](#D357) -- `-c 'e file'` shows the file status at a Press Enter prompt
 - level 5: [D358](#D358) -- no "pending commands discarded" for a `|` inside a failing argument (same nvi scan as D336)
-- nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi
+- nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi -- decided: keep govi
 - level 5: [D360](#D360) -- `-c 'r !cmd'` that fails prints no "!"
 - [FIXED] level 4: [D361](#D361) -- `:r !` in EXINIT runs; nvi refuses ("no file read in yet")
 - [FIXED] level 2: [D362](#D362) -- autowrite writes a file whose `readonly` option is set (^Z, :stop, :suspend, :!) -- nvi refuses with "File readonly, modifications not auto-written" -- decided: follow nvi
@@ -547,8 +547,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D399](#D399) -- an empty NEXINIT / EXINIT counts as set in nvi: it suppresses EXINIT and the home startup files -- decided: follow nvi
 - [FIXED] level 4: [D400](#D400) -- `:g` was quadratic in the number of matched lines (Gemini G-33)
 - [FIXED] level 4: [D401](#D401) -- `:0s/pat/rep/ count` range from address 0 now follows nvi (Gemini G-10)
-- nvi-bug group (proposed): [D402](#D402) -- nvi skips the character after a `:s` count (`1p`, `1g`); keep govi
-- nvi-bug group (proposed): [D403](#D403) -- nvi wraps a `:s` count of 2^32 or more; keep govi
+- nvi-bug group (proposed): [D402](#D402) -- nvi skips the character after a `:s` count (`1p`, `1g`); keep govi -- decided: keep govi
+- nvi-bug group (proposed): [D403](#D403) -- nvi wraps a `:s` count of 2^32 or more; keep govi -- decided: keep govi
 - [FIXED] level 1: [D404](#D404) -- a failed write was ignored and replaced the file with a truncated one; now reported, old file kept (Gemini G-1, G-34)
 - [FIXED] level 4: [D405](#D405) -- a batch script line over 64 KiB ended the script silently (Gemini G-13)
 - [FIXED] level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
@@ -560,10 +560,10 @@ numbered list when the list is next renumbered.
 - level 5: [D412](#D412) -- a relative `shell` name: nvi's execl fails ("No such file or directory"), govi finds it through PATH
 - level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
 - [FIXED] level 3: [D414](#D414) -- `:s///c|cmd` ran the rest of the line before the answers
-- nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi
+- nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi -- decided: keep govi
 - level 5: [D416](#D416) -- with verbose a failed motion rings the bell as well as showing the message (nvi: message only)
 - level 4: [D417](#D417) -- `]]` as an operator target stops at (and includes) a `}` line in nvi
-- nvi-bug group (proposed): [D418](#D418) -- nvi crashes on `d)` `y)` `c)` from the middle of a blank last line; keep govi
+- nvi-bug group (proposed): [D418](#D418) -- nvi crashes on `d)` `y)` `c)` from the middle of a blank last line; keep govi -- decided: keep govi
 - level 5: [D419](#D419) -- the ruler column for a cursor on a tab: nvi shows the screen column, govi the character position
 - [FIXED] level 1: [D420](#D420) -- file-name completion crashed when the longest name rounded up to the screen width (Gemini G-4)
 - [FIXED] level 4: [D421](#D421) -- a tab wider than 127 columns was drawn as width 0 (Gemini G-5)
@@ -661,7 +661,7 @@ group), with the protected part named on their line.
 
 - [D004](#D004) -- fixed
 - [D028](#D028) -- fixed -- leftover (nvi keeps "Usage: ZZ" on screen while the next key waits) is covered by D208
-- [D065](#D065) -- fixed, and [KEEP - ASK FIRST (H/L)] -- H / L still clamp, as decided; the `d99j` message leftover is covered by D191
+- [D065](#D065) -- fixed; H / L decided 2026-12-09: follow nvi; the `d99j` message leftover is covered by D191
 - [D075](#D075) -- fixed -- leftovers are covered by D192 (period, fixed), D249, D250
 - [D093](#D093) -- fixed -- the period leftover is covered by D192 (fixed)
 - [D103](#D103) -- fixed -- its Notes (not its Fixed bullet) mention an uninvestigated status-row difference for interactive `:!!` after a filter; not ranked
@@ -678,17 +678,17 @@ group), with the protected part named on their line.
 
 #### Decided (14)
 
-- [D056](#D056) -- [KEEP - ASK FIRST] -- erased characters stay drawn in nvi
+- [D056](#D056) -- [KEEP] (2026-12-09) -- erased characters stay drawn in nvi
 - [D060](#D060) -- [DISCUSS FIRST] -- nroff macros, paragraphs / sections options
-- [D073](#D073) -- [DISCUSS FIRST] -- :z not implemented
+- [D073](#D073) -- decided 2026-12-09: implement :z (low importance)
 - [FIXED] [D081](#D081) -- ex ^D scroll (re-checked 2026-12-09: matches nvi)
-- [D105](#D105) -- [KEEP - ASK FIRST] -- ^W on the colon line leaves text drawn in nvi
+- [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
 - [D119](#D119) -- [DISCUSS FIRST] -- :display b format
 - [D120](#D120) -- [DISCUSS FIRST] -- :display c / s
-- [D143](#D143) -- [DISCUSS FIRST] -- leftright / sidescroll
-- [D200](#D200) -- [KEEP - ASK FIRST] -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
+- [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance)
+- [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
 - [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
-- [D236](#D236) -- [KEEP - ASK FIRST] -- ^C during a filter
+- [D236](#D236) -- [KEEP] (2026-12-09) -- ^C during a filter
 - [D240](#D240) -- [KEEP - ASK FIRST (was out of scope)] -- comment option; treated as a whole-entry decision: the parenthesis gives the reason, not a sub-case
 - [D241](#D241) -- [KEEP - ASK FIRST (was out of scope)] -- path option; same reading as D240
 - [D244](#D244) -- [KEEP] -- recovery file names, no mail file
@@ -765,12 +765,12 @@ the user says otherwise.
 | [D201](#D201) | KEEP | typeahead | earlier session |
 | [D244](#D244) | KEEP | whole entry | earlier session |
 | [D132](#D132) | KEEP | format | earlier session |
-| [D200](#D200) | KEEP - ASK FIRST | whole entry | earlier session |
+| [D200](#D200) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D203](#D203) | (withdrawn) | bell vs message: the user decided on 2026-12-08 to follow nvi | earlier session |
-| [D065](#D065) | KEEP - ASK FIRST | H/L | earlier session |
-| [D236](#D236) | KEEP - ASK FIRST | whole entry | earlier session |
-| [D056](#D056) | KEEP - ASK FIRST | whole entry | earlier session |
-| [D105](#D105) | KEEP - ASK FIRST | whole entry | earlier session |
+| [D065](#D065) | follow nvi (2026-12-09) | H/L | earlier session |
+| [D236](#D236) | KEEP (2026-12-09) | whole entry | earlier session |
+| [D056](#D056) | KEEP (2026-12-09) | whole entry | earlier session |
+| [D105](#D105) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D226](#D226) | KEEP - ASK FIRST | whole entry | earlier session |
 | [D135](#D135) | OUT OF SCOPE | :open :perl :perldo :tcl :script | unclear |
 | [D139](#D139) | OUT OF SCOPE | lisp, sourceany, modeline, msgcat | unclear |
@@ -779,10 +779,10 @@ the user says otherwise.
 | [D240](#D240) | KEEP - ASK FIRST | was out of scope | unclear |
 | [D241](#D241) | KEEP - ASK FIRST | was out of scope | unclear |
 | [D060](#D060) | DISCUSS FIRST | whole entry | earlier session |
-| [D143](#D143) | DISCUSS FIRST | whole entry | earlier session |
+| [D143](#D143) | implement (2026-12-09) | whole entry | earlier session |
 | [D159](#D159) | DISCUSS FIRST | remap | earlier session |
 | [D081](#D081) | DISCUSS FIRST (now FIXED, 2026-12-09) | whole entry | earlier session |
-| [D073](#D073) | DISCUSS FIRST | whole entry | earlier session |
+| [D073](#D073) | implement (2026-12-09) | whole entry | earlier session |
 | [D119](#D119) | DISCUSS FIRST | whole entry | earlier session |
 | [D120](#D120) | DISCUSS FIRST | whole entry | earlier session |
 | [D125](#D125) | DISCUSS FIRST | :display t | earlier session |
@@ -1667,7 +1667,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D056"></a>
 
-### D056 -- Erased characters stay drawn until overwritten (nvi) vs redrawn at once (govi) [KEEP - ASK FIRST] [KEEP]
+### D056 -- Erased characters stay drawn until overwritten (nvi) vs redrawn at once (govi) [KEEP]
 - Kind: cosmetic
 - Operation(s): `<BS>` `^W` `^U` in insert mode (display only)
 - Fixture: `F`
@@ -1807,7 +1807,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D065"></a>
 
-### D065 -- Line motions with a count past the buffer: nvi fails, govi clamps (bare and with operators) [FIXED except H/L] [KEEP - ASK FIRST (H/L)]
+### D065 -- Line motions with a count past the buffer: nvi fails, govi clamps (bare and with operators) [FIXED except H/L] [DECIDED 2026-12-09: follow nvi (H/L)]
 - Kind: behavioral
 - Operation(s): `j` `k` `+` `-` `_` `$` `H` `L` `^N` `^P` `^J` `^M` with counts; `d` `y` `c` `>` `<` with these targets
 - Fixture: `["ab","cd","ef"]` ; `f1` ; `["a b","c d","e f"]` ; `numbered 100` ; a 6-line file ; a 10-row screen
@@ -1929,7 +1929,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D073"></a>
 
-### D073 -- :z is not implemented in govi [DISCUSS FIRST]
+### D073 -- :z is not implemented in govi
 - Kind: behavioral
 - Operation(s): `:z` (all forms)
 - Fixture: `f5` / `f8`
@@ -2041,7 +2041,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D081"></a>
 
-### D081 -- Ex ^D (scroll) does nothing in govi, and leaves ex mode [DISCUSS FIRST] [FIXED]
+### D081 -- Ex ^D (scroll) does nothing in govi, and leaves ex mode [FIXED]
 - Kind: behavioral
 - Operation(s): ex `^D`
 - Fixture: `f8` ; `numbered 5` ; `a.txt`
@@ -2388,7 +2388,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D105"></a>
 
-### D105 -- : command line: ^W leaves the erased text drawn in nvi [KEEP - ASK FIRST] [KEEP]
+### D105 -- : command line: ^W leaves the erased text drawn in nvi [KEEP]
 - Kind: cosmetic
 - Operation(s): `^W` on the `:` line
 - Fixture: any
@@ -2945,7 +2945,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D143"></a>
 
-### D143 -- leftright and sidescroll are not implemented [DISCUSS FIRST]
+### D143 -- leftright and sidescroll are not implemented
 - Kind: behavioral
 - Operation(s): `leftright` `sidescroll`
 - Fixture: line 1 = 120 chars (`"0123456789"` x 12), `"short"`, a 200-char line
@@ -3768,7 +3768,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D200"></a>
 
-### D200 -- govi adds "Movement past the end-of-file" [KEEP - ASK FIRST] [KEEP]
+### D200 -- govi adds "Movement past the end-of-file" [KEEP]
 - Kind: cosmetic
 - Operation(s): `[count]G`, `[count]dd`, `[count]>>` on a short buffer
 - Fixture: `f1` ; a short buffer ; `numbered 100`
@@ -4361,7 +4361,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D236"></a>
 
-### D236 -- ^C during a filter: nvi leaves the range deleted, govi keeps it [KEEP - ASK FIRST] [KEEP]
+### D236 -- ^C during a filter: nvi leaves the range deleted, govi keeps it [KEEP]
 - Kind: behavioral
 - Operation(s): `^C` while `:%!`, `!!`, or `!G` runs
 - Fixture: 5 lines (pnew: `"one two three"`, `"  four five"`, `""`, `"six seven eight nine ten"`, `"last"`) ; parity default 5 lines
