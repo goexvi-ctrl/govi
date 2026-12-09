@@ -680,7 +680,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 		if err != nil {
 			// nvi file_write reports the file it opened; govi's error may
 			// name its temp file (D195).
-			return fileSysErr(target, err)
+			return writeFailErr(target, err)
 		}
 		// nvi (common/exf.c): "<name>: appended: N lines, M characters" for an
 		// append, otherwise "<name>: N lines, M characters"; a file that did
@@ -802,8 +802,9 @@ func (e *Engine) Save(path string) error {
 	n, b, err := e.writeFile(target)
 	if err != nil {
 		// nvi file_write reports the file it opened ("Error: name: reason");
-		// the atomic write's error may name its temp file (D195).
-		return fileSysErr(given, err)
+		// the atomic write's error may name its temp file (D195). The
+		// buffer stays modified and its recovery file is kept.
+		return writeFailErr(given, err)
 	}
 	if e.scr.name == "" {
 		e.scr.name = given

@@ -15,10 +15,10 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -529,22 +529,24 @@ func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error
 // informative messages, and the first failing command aborts the script with
 // exit 1 -- nvi's -s batch mode. EOF without :q simply ends the session.
 func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int {
-	sc := bufio.NewScanner(stdin)
-	// Split on newlines only: a CR before the newline is part of the command,
-	// as in nvi (":s/x/<CR>" breaks the line), so bufio.ScanLines, which drops
-	// it, is not used.
-	sc.Split(func(data []byte, atEOF bool) (int, []byte, error) {
-		if i := bytes.IndexByte(data, '\n'); i >= 0 {
-			return i + 1, data[:i], nil
-		}
-		if atEOF && len(data) > 0 {
-			return len(data), data, nil
-		}
-		return 0, nil, nil
-	})
+	// Lines are read whole, however long: nvi's ex reads a script line of
+	// any length (a bufio.Scanner would stop at 64 KiB). Split on newlines
+	// only: a CR before the newline is part of the command, as in nvi
+	// (":s/x/<CR>" breaks the line).
+	rd := bufio.NewReader(stdin)
 	lineno := 0
-	for !eng.ShouldQuit() && sc.Scan() {
-		text := sc.Text()
+	for !eng.ShouldQuit() {
+		text, rerr := rd.ReadString('\n')
+		if rerr != nil && rerr != io.EOF {
+			// nvi's cl_read reports a failed read as M_SYSERR "input"
+			// (cl/cl_read.c) and ex stops with an error.
+			fmt.Fprintf(stdout, "Error: input: %s\n", readErrText(rerr))
+			return 1
+		}
+		if rerr == io.EOF && text == "" {
+			break
+		}
+		text = strings.TrimSuffix(text, "\n")
 		for {
 			lineno++
 			cmd, rest, scroll := scriptLine(text, eng.ExCollecting())
@@ -565,6 +567,20 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 		}
 	}
 	return 0
+}
+
+// readErrText is a failed read's reason as nvi's strerror(3) text: the
+// errno's text, without Go's "read <file>: " in front, first letter capital.
+func readErrText(err error) string {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	s := err.Error()
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // scriptLine applies nvi's ex_txt (ex/ex_txt.c) to a line of the script. A

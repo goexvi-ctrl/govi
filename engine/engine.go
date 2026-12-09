@@ -1214,23 +1214,8 @@ func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, 
 		}
 		tmpName = f.Name()
 	}
-	var bytesOut, nOut int64
-	for i := l1; i <= l2; i++ {
-		if e.Interrupted() {
-			f.Close()
-			if tmpName != "" {
-				os.Remove(tmpName)
-			}
-			return 0, 0, errInterrupted
-		}
-		line, _ := s.store.Get(i)
-		b := buffer.EncodeRunes(line) // raw-byte runes back to their bytes
-		f.Write(b)
-		f.Write([]byte{'\n'})
-		bytesOut += int64(len(b)) + 1
-		nOut++
-	}
-	if err := f.Close(); err != nil {
+	nOut, bytesOut, err := e.writeLinesTo(f, l1, l2)
+	if err != nil {
 		if tmpName != "" {
 			os.Remove(tmpName)
 		}
@@ -1262,7 +1247,9 @@ func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, 
 // beside it. It loses atomicity (a crash mid-write can leave a partial file),
 // so it is used only when temp+rename is impossible. The whole content is
 // staged in memory first, so a ^C aborts before the single truncating write and
-// leaves the file untouched, and the write is one os.WriteFile call.
+// leaves the file untouched, and the write is one write(2), then an fsync,
+// each checked. A failure after the file was truncated is returned as
+// errFileTruncated, so the message warns that its old contents are lost.
 func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int64, err error) {
 	s := e.scr
 	var buf []byte
@@ -1271,7 +1258,10 @@ func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int6
 		if e.Interrupted() {
 			return 0, 0, errInterrupted
 		}
-		line, _ := s.store.Get(i)
+		line, gerr := s.store.Get(i)
+		if gerr != nil {
+			return 0, 0, gerr
+		}
 		buf = buffer.AppendEncoded(buf, line)
 		buf = append(buf, '\n')
 		n++
@@ -1280,8 +1270,21 @@ func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int6
 	if info, statErr := os.Stat(path); statErr == nil {
 		mode = info.Mode().Perm()
 	}
-	if err := os.WriteFile(path, buf, mode); err != nil {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if err != nil {
 		return 0, 0, err
+	}
+	// From here the file is truncated: a failure loses its old contents,
+	// as nvi's failed write does (FILE TRUNCATED).
+	_, err = f.Write(buf)
+	if err == nil {
+		err = fsyncRegular(f)
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return 0, 0, errFileTruncated{err}
 	}
 	return n, int64(len(buf)), nil
 }
@@ -1329,23 +1332,11 @@ func (e *Engine) writeFile(path string) (lines, bytes int64, err error) {
 		return 0, 0, err
 	}
 	tmpName := tmp.Name()
-	n := s.store.Lines()
-	var bytesOut int64
-	for i := int64(1); i <= n; i++ {
-		if e.Interrupted() {
-			// ^C mid-write: discard the partial temp file so the original is left
-			// untouched (nvi leaves the file unmodified on an interrupted write).
-			tmp.Close()
-			os.Remove(tmpName)
-			return 0, 0, errInterrupted
-		}
-		line, _ := s.store.Get(i)
-		b := buffer.EncodeRunes(line) // raw-byte runes back to their bytes
-		tmp.Write(b)
-		tmp.Write([]byte{'\n'})
-		bytesOut += int64(len(b)) + 1
-	}
-	if err := tmp.Close(); err != nil {
+	// A failed or interrupted write removes the partial temp file, so the
+	// original is left untouched (nvi leaves the file unmodified on an
+	// interrupted write).
+	n, bytesOut, err := e.writeLinesTo(tmp, 1, s.store.Lines())
+	if err != nil {
 		os.Remove(tmpName)
 		return 0, 0, err
 	}
