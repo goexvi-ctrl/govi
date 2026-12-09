@@ -67,6 +67,14 @@ func runRegexFuzz(t *testing.T, extended bool) {
 			t.Logf("trial %d: D338 (kept) cmds %v input %q", i, trial.cmds, trial.input)
 			continue
 		}
+		if (diff == contentDiffers || strings.HasPrefix(diff, "exit ")) && d460Explains(trial) {
+			// D460, kept by decision: a word assertion next to another
+			// assertion, which Spencer's one-step assertions fail (nvi then
+			// reports no match and exits 1, or substitutes elsewhere).
+			kept++
+			t.Logf("trial %d: D460 (kept) cmds %v input %q", i, trial.cmds, trial.input)
+			continue
+		}
 		if diff != "" {
 			diverged++
 			if diverged <= maxReport {
@@ -81,7 +89,7 @@ func runRegexFuzz(t *testing.T, extended bool) {
 		t.Errorf("...and %d more divergences (seed=%d)", diverged-maxReport, seed)
 	}
 	if kept > 0 {
-		t.Logf("%d trials differed only by D338 (kept)", kept)
+		t.Logf("%d trials differed only by D338 or D460 (kept)", kept)
 	}
 	if diverged > 0 {
 		t.Fatalf("%d/%d %s fuzzer trials diverged (seed=%d); re-run with GOVI_REGEX_FUZZ_SEED=%d",
