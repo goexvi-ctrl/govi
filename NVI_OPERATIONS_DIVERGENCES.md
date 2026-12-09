@@ -602,7 +602,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D454](#D454) -- an appended or partial-range write makes no backup (nvi backs up on every write)
 - level 5: [D455](#D455) -- an unwritable recovery directory is reported at the first change, not when the file is opened
 - level 3: [D456](#D456) -- a `:s` or `:g` that changes nothing marks the buffer modified, so `:q` refuses (vi mode; scripts are D347)
-- level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
+- [FIXED] level 4: [D457](#D457) -- regex patterns over 4096 NFA instructions (large counted repeats of nullable groups) fall back to the exponential backtracker
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -7457,7 +7457,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D457"></a>
 
-### D457 -- Regex: patterns over 4096 NFA instructions fall back to the exponential backtracker
+### D457 -- Regex: patterns over 4096 NFA instructions fall back to the exponential backtracker [FIXED]
 - Kind: performance
 - Operation(s): searches and substitutes with large counted repeats of nullable groups
 - Fixture: one line `xy` repeated 40 times, then `z`
@@ -7466,6 +7466,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: each optional iteration of a nullable body costs about 30 instructions, so such patterns exceed maxNFAInsts (4096) and run on the backtracker: 1.09 s for 20 repeats of `xy`, not finished in 10 minutes for 40. ^C stops it.
 - Reproduced: D453 review agent, 2026-12-09
 - Notes: left over from the [D453](#D453) rewrite. Ideas: raise the cap, compile counted repeats of nullable bodies more compactly, or count iterations in the NFA.
+- Fixed (2026-12-09, user: general fix, Gemini 4 Neon): no back-reference-free pattern falls back to the backtracker. The flat NFA shares non-empty repeat bodies between the zero and positive tracks, threads jumps and folds dead splits, and allows 8192 instructions, so `\(a*b*\)\{0,255\}` (2,041 instructions) and `\(x\{0,3\}y\{0,3\}\)\{1,200\}` (3,000) run on the bitset NFA: 0.12 ms and 0.14 ms on the examples (nvi 18 ms and 44 ms). Larger nested repeats compile in O(pattern) to a counter-based NFA (countnfa.go), linear in the line length for a fixed pattern (the constant grows with the nested counters: `(a{0,255}){0,255}` on 100 a's takes 126 ms; nvi's Spencer engine takes 452 ms, and segfaults on 4-deep `{0,255}`), ^C polled throughout; a minimum-length prefilter rejects short lines. Same results as the frozen reference in the differential tests (re-run by the main session with seven more seeds) and 563K counted-repeat checks. Tests: engine/regex TestCountNFADifferential, TestLargeCountedRepeatsDifferential, TestD457LargeAndNestedCountedRepeats; benchmarks BenchmarkD457*, BenchmarkOrdinaryWorkload, BenchmarkCompileLargePatterns.
 - Found by: D453 review agent
 
 ## Excluded / not counted
