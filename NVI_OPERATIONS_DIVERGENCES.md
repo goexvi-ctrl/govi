@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 482 (D001-D482). D258-D482 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 484 (D001-D484). D258-D484 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -493,8 +493,8 @@ numbered list when the list is next renumbered.
 - level 5: [D345](#D345) -- a script that ends without `q` exits 1 in nvi (looks like an nvi bug)
 - level 5: [D346](#D346) -- a/i/c input lines are counted as script lines in govi's error prefix
 - [FIXED] level 3: [D347](#D347) -- any `:g` leaves the buffer modified, so a script's `q` fails (govi bug)
-- level 5: [D348](#D348) -- `noopen` does not block `:visual`
-- level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
+- [FIXED] level 5: [D348](#D348) -- `noopen` does not block `:visual`
+- [FIXED] level 4: [D349](#D349) -- ex-mode `:bg`, `:fg`, `:resize`, `:vsplit`, `:E` do not fail as vi-only commands
 - [FIXED] level 4: [D350](#D350) -- `:e #` after re-editing the same file fails; the temp file becomes the alternate
 - [FIXED] level 5: [D351](#D351) -- `vi -r` success message differs; no "older versions" notice
 - level 5: [D352](#D352) -- govi-only "recovery file exists" warning when opening a file -- kept; now cheap, interruptible, and off with -N
@@ -571,7 +571,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D423](#D423) -- TestPtyBangOnTerminal failed with SHELL=ksh (Gemini G-29; test only)
 - [FIXED] level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
 - level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
-- level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
+- [FIXED] level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
 - [FIXED] level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
 - level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
 - [FIXED] level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
@@ -628,6 +628,8 @@ numbered list when the list is next renumbered.
 - level 5: [D480](#D480) -- Q mode `e file|p`: govi prints the status line before the command's output
 - level 5: [D481](#D481) -- `:version` outside vi mode lacks nvi's final period
 - level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
+- level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
+- level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -661,7 +663,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D482, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D484, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5993,7 +5995,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D348"></a>
 
-### D348 -- `noopen` does not block `:visual`
+### D348 -- `noopen` does not block `:visual` [FIXED]
 - Kind: behavioral
 - Operation(s): `:vi` with the open option off
 - Fixture: any file
@@ -6002,11 +6004,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: ignores the open option.
 - Reproduced: D337 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): with noopen, ex's :visual (Q, -e, a batch script, -c, a startup file) fails with "The visual command requires that the open option be set" after its usage check, and ex goes on; the vi/vis/visual shortcuts in Q no longer bypass it. Vi's :visual is :edit and does not look, as in nvi. Left: govi has no ex :open ([D135](#D135)). Test: engine TestVisualNoOpenD348.
 - Found by: D337 fix agent
 
 <a id="D349"></a>
 
-### D349 -- Ex-mode `:bg`, `:fg`, `:resize`, `:vsplit` and `:E` do not fail as vi-only commands
+### D349 -- Ex-mode `:bg`, `:fg`, `:resize`, `:vsplit` and `:E` do not fail as vi-only commands [FIXED]
 - Kind: behavioral
 - Operation(s): vi-only and new-screen commands in ex mode
 - Fixture: any file
@@ -6015,6 +6018,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "You may not background your only displayed screen", "There are no background screens", "The screen cannot grow"; `vsplit` and `E f.x` succeed silently.
 - Reproduced: D334 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi (with [D426](#D426)).
+- Fixed (2026-12-09, user: follow nvi): on nvi's ex screen (Q, -e, a batch script, -c, a startup file) bg, fg, resize and vsplit (E_VIONLY) and any capitalized new-screen command (E, Ex, N, Prev, Tag, Fg) fail with "<name>: command not available in ex mode", using nvi's table name, before their arguments; :Vi and :Visual are unknown there (ex's :visual has no new-screen form). P and Print still print. Left: [D483](#D483). Tests: engine TestExModeViOnlyBatchD349, TestExModeViOnlyInteractiveD349; TestGlobalScreenCommands updated.
 - Found by: D334 fix agent
 
 <a id="D350"></a>
@@ -7146,7 +7150,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D426"></a>
 
-### D426 -- Ex-only and screen commands in startup scripts
+### D426 -- Ex-only and screen commands in startup scripts [FIXED]
 - Kind: cosmetic
 - Operation(s): `N`, `Next`, `bg`, `fg`, `resize`, `vsplit`, `script` in EXINIT / .exrc
 - Fixture: `f.txt`
@@ -7156,6 +7160,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: startup fix agent, 2026-12-08
 - Notes: related to [D349](#D349).
 - **Decided (user, 2026-12-09):** follow nvi (with [D349](#D349)).
+- Fixed (2026-12-09, user: follow nvi): the startup files run on nvi's ex screen, so N, Next, bg, fg, res, vs, E give "EXINIT, 1: <name>: command not available in ex mode"; sc gives "The script command is only available in vi mode" (after the secure and address checks), though govi still has no :script; :vi in a startup file is ex's (usage error with a file name, open option checked). Test: engine TestStartupViOnlyD426.
 - Found by: startup fix agent
 
 <a id="D427"></a>
@@ -7911,6 +7916,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - Notes: compare [D178](#D178) (keys in the same burst as `Q`).
 - Found by: fixstartout agent
+
+<a id="D483"></a>
+
+### D483 -- A capitalized name for a command without a new-screen form is accepted
+- Kind: behavioral
+- Operation(s): `:F`, `:Fi`, `:T`, `:Fz` and other capitalized names of commands that have no new-screen form
+- Fixture: any file
+- Keys: `:F` ; `:Fi` ; `:T x` ; `:Fz` (vi or batch)
+- nvi: "The F command is unknown", "The Fi command is unknown", "The T command is unknown", "The Fz command is unknown". A capital asks for a new screen; on a command without one nvi reports it unknown, keeping the capital; print and preserve are the exceptions (ex/ex.c, "Test for a newscreen associated with this command").
+- govi: `:F` and `:Fi` run `:file`, `:T x` runs `:t` ("x: bad line specification"), `:Fz` says "The fz command is unknown" in lower case. lookupName clears the new-screen request for every such command, not only print and preserve.
+- Reproduced: fixexonly agent (batch, vi), 2026-12-09
+- Notes: the ex-screen case of `:Vi` / `:Visual` is fixed with [D349](#D349).
+- Found by: fixexonly agent
+
+<a id="D484"></a>
+
+### D484 -- With `ignorecase`, a back-reference matches text of the other case
+- Kind: behavioral
+- Operation(s): back-references (`\1`...`\9`) under `ignorecase`
+- Fixture: f.txt (`xDd`, `xdd`)
+- Keys: batch `set ic` ; `%s/\(d\)\1/Z/` ; `%p`
+- nvi: `xDd`, `xZ`: the group matches case-insensitively, but the back-reference compares the captured text exactly (Spencer regex, memcmp).
+- govi: `xZ`, `xZ`: the back-reference compares without case, as vim and glibc do.
+- Reproduced: fixexonly agent (TestRegexBREFuzz seed 1796869681356572000, `set ic`, `%s#.\(.\)\1\(.\)#\1#g` on `| Dd[`), main session (batch), 2026-12-09
+- Notes: TestRegexBREFuzz can fail on it at random until it is fixed or kept with a skip.
+- Found by: fixexonly agent
 
 ## Excluded / not counted
 
