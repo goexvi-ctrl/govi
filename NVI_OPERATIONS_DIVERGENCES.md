@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 512 (D001-D512). D258-D512 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 515 (D001-D515). D258-D515 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -650,14 +650,17 @@ numbered list when the list is next renumbered.
 - level 4: [D502](#D502) -- `U` after an insert that typed a <CR> rewrites the new line (nvi leaves it)
 - level 4: [D503](#D503) -- `U` after a filter restores the cursor line in govi; nvi does nothing (needs a decision, like D010)
 - level 5: [D504](#D504) -- `U`'s report counts lines it did not change in nvi (proposed keep for the multi-line group)
-- level 4: [D505](#D505) -- `leftright`: a sidescroll step past the cursor crashes nvi; govi draws a window without the cursor
+- [FIXED] level 4: [D505](#D505) -- `leftright`: a sidescroll step past the cursor crashes nvi; govi draws a window without the cursor
 - level 5: [D506](#D506) -- `:set columns=` wider than the terminal (nvi garbles the screen; proposed keep)
 - level 4: [D507](#D507) -- `:vs` with no file: the new screen keeps the cursor column (nvi: column 0)
-- level 5: [D508](#D508) -- a file switch inside a map, `@` buffer or tag jump, then motions: the screen placement
-- level 5: [D509](#D509) -- a failed command in a map rings the bell twice
-- level 4: [D510](#D510) -- `^^` and `^]` replayed from a map or `@` buffer are "not a vi command"
-- level 5: [D511](#D511) -- the file status after a split screen closes gets a trailing period
-- level 5: [D512](#D512) -- `:Ta` and `:E +cmd` report line 1 in the new screen's status
+- [FIXED] level 5: [D508](#D508) -- a file switch inside a map, `@` buffer or tag jump, then motions: the screen placement
+- [FIXED] level 5: [D509](#D509) -- a failed command in a map rings the bell twice
+- [FIXED] level 4: [D510](#D510) -- `^^` and `^]` replayed from a map or `@` buffer are "not a vi command"
+- [FIXED] level 5: [D511](#D511) -- the file status after a split screen closes gets a trailing period
+- [FIXED] level 5: [D512](#D512) -- `:Ta` and `:E +cmd` report line 1 in the new screen's status
+- level 5: [D513](#D513) -- a file switch in a map followed by one command leaves the status row blank (nvi keeps the file status)
+- level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug; proposed keep)
+- level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -691,7 +694,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D512, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D515, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -8313,7 +8316,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D505"></a>
 
-### D505 -- `leftright`: a sidescroll step that jumps past the cursor crashes nvi; govi draws the wrong window
+### D505 -- `leftright`: a sidescroll step that jumps past the cursor crashes nvi; govi draws the wrong window [FIXED]
 - Kind: behavioral (nvi crash)
 - Operation(s): `leftright` with `sidescroll` larger than the distance the cursor moved off the screen, so one step overshoots the cursor column
 - Fixture: `["0123456789" x 30, "short"]`; also the default `sidescroll=16` with `number` on a 20-column screen
@@ -8322,6 +8325,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: stays up, but the window does not contain the cursor: after `80l` / `81l` it keeps the unshifted screen and puts the cursor on column 79 (the character there is not the cursor's); after `$` with sidescroll=100 it shifts past the end of the line, so every row is blank and the cursor sits on (0,0); 10x20 `21|ia<Esc>` shows `90123...` with the cursor on (0,0).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: nvi crash 3/3 for each listed form (pty driver; cases where the step lands at or before the cursor, such as sidescroll=79 or 159, do not crash); govi screens 3/3
 - Notes: nvi vi/vs_refresh.c 7e (lines 590-595) adds sidescroll until `off + cols >= cnt`, so `off` can end beyond the cursor column `cnt`; the cursor column later computed from `cnt - off` underflows (size_t) and nvi crashes. An nvi bug, like [D492](#D492). Since nvi gives no reference, govi needs its own rule; a natural one is to clamp the offset so the cursor stays on screen (for example `off = min(off, cnt)`), which is what D143 describes for "a large value puts the cursor column at the left". Related: [D143](#D143).
+- Fixed (2026-12-10, nvi crashes; govi keeps the cursor on screen): a sidescroll step that would pass the cursor stops at the cursor's column, which goes to the left of the screen (lrShift); steps that do not overshoot are unchanged and match nvi. Tests: engine/leftright_test.go TestLeftRightOvershoot, TestLeftRightShiftMath.
 - Found by: hunt1
 
 <a id="D506"></a>
@@ -8352,7 +8356,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D508"></a>
 
-### D508 -- A file switch inside a map, `@` buffer or tag jump followed by motions: the screen placement
+### D508 -- A file switch inside a map, `@` buffer or tag jump followed by motions: the screen placement [FIXED]
 - Kind: behavioral (display)
 - Operation(s): `:e`, `:n`, `:tag` run from a map or `@` buffer, with motions after them in the same map
 - Fixture: a.txt (6+ lines), b.txt `b1..b40`, tags `word<Tab>b.txt<Tab>20`
@@ -8361,11 +8365,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the placement is computed from the cursor after the whole map: the cursor line is on the top row (`b3`, `b20`, `b4` for the `@a` case), or centred on the final line for the tag (top `b11`). The buffer and the cursor line are the same; `^L` keeps govi's placement.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (8 forms). Typed keys (even typed ahead in one burst) match, and `:so` of a file with `e b.txt` and `3` matches.
 - Notes: nvi does not repaint while mapped keys are pending, so the file switch's "fill the screen from this line" (top for a newly edited file, centred for a tag) is applied to the line the switch set, and the later motions only move the cursor on that screen. Not an nvi bug.
+- Fixed (2026-12-10, follow nvi): while the keys of a map or an `@` buffer wait, govi places the screen after each command, as nvi's vs_refresh does without drawing (vs_paint sections 5-7): a file switch puts the line it set at the top (centred for a tag), and later motions move on that screen. This also fixes plain motions in a map (`:map Q 30Gkk`, `GH`) and the leftright shift in a map. Typed keys are unchanged. Left: [D513](#D513). Tests: engine/mapplace_d508_test.go TestMapPlacesEachCommand, TestMapPlacesLeftRight.
 - Found by: hunt1
 
 <a id="D509"></a>
 
-### D509 -- A failed command in a map rings the bell twice
+### D509 -- A failed command in a map rings the bell twice [FIXED]
 - Kind: cosmetic
 - Operation(s): a map whose expansion has a command that fails (the rest is discarded, [D254](#D254))
 - Fixture: a.txt `a1..a6`
@@ -8374,11 +8379,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: two bells (the failed command's, and the "mapped keys discarded" M_BERR); nothing else runs. `:map Q 20G` (nothing after the failure) rings once in both.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3
 - Notes: nvi's bell is a flag (gp G_BELLSCHED) that both errors set, rung once at the next refresh; govi rings per error. `20G` also shows "Movement past the end-of-file" in govi ([D200](#D200), kept).
+- Fixed (2026-12-10, follow nvi): an M_BERR bell is scheduled, as nvi's G_BELLSCHED, and rung once when no mapped keys wait or at the next screen update; bells nvi rings directly (`<Esc>` after a count, text input) still ring on their own. Test: engine/mapbell_d509_test.go TestMapFailureRingsOnce.
 - Found by: hunt1
 
 <a id="D510"></a>
 
-### D510 -- `^^` and `^]` from a map or an `@` buffer are "not a vi command"
+### D510 -- `^^` and `^]` from a map or an `@` buffer are "not a vi command" [FIXED]
 - Kind: behavioral
 - Operation(s): `^^` (alternate file) and `^]` (tag) replayed from a map right-hand side or an `@` buffer
 - Fixture: a.txt with line 1 `a1 word`, line 2 a single `^^` (0x1e), line 3 a single `^]` (0x1d); b.txt `b1..b40`; tags `word<Tab>b.txt<Tab>20`
@@ -8387,11 +8393,13 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "^^ isn't a vi command" / "^] isn't a vi command"; nothing happens. Typed `^^` / `^]` work, and a map whose left side is `^^` works.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (map), 1/1 (`@` buffer and the messages)
 - Notes: govi's terminal front end turns the typed keys into `'^'` / `']'` with the Ctrl modifier (frontend/tcell/keys.go:29-32), but a map or buffer replays the raw bytes 0x1e / 0x1d, which the engine's command table does not accept. The other control keys (^A..^Z except the tty ones, ^_ ) replay correctly from a map (34 of 34 match). Not tested: `^\` (0x1c) and `^@` from a map.
+- Fixed (2026-12-10, follow nvi): the raw bytes ^@ ^\ ^] ^^ ^_ from a map or an `@` buffer reach the engine as the typed keys do, so `^^`, `^]` and `^\` run their commands; counts and operators are refused as for the typed key. `^@` in a map cannot be compared: see [D514](#D514). Test: engine/mapctl_d510_test.go TestMapCtrlCommandBytes.
+- Also fixed (2026-12-10, no nvi reference: nvi does not catch SIGQUIT and dies): a SIGQUIT during text input ends the input as `<Esc>` does before going to ex mode, so `.` repeats the insert and not the next motion. Test: engine/mapctl_d510_test.go TestSigQuitDuringInsert. Left: [D515](#D515).
 - Found by: hunt1
 
 <a id="D511"></a>
 
-### D511 -- The file status after closing a split screen gets a trailing period
+### D511 -- The file status after closing a split screen gets a trailing period [FIXED]
 - Kind: cosmetic
 - Operation(s): `:q`, `:q!`, `:wq`, `:bg` in a split screen (the remaining or foreground screen's status)
 - Fixture: args a.txt b.txt c.txt (a1..a5, b1..b3, c1..c3), cursor on a.txt line 3
@@ -8400,11 +8408,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "a.txt: unmodified: line 3." / "a.txt: modified: line 3."
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (56 of 69 re-run cases: every `:q`, `:bg` and `x:wq` form that leaves a screen; 100 cases in the sweep)
 - Notes: [D192](#D192)'s fix lists "the file status after `:e`/`:n`" among the messages without a period; the status shown for the screen that remains after a split closes is the same msgq_status text in nvi, but govi treats it as the last message of the colon command. A D192 leftover.
+- Fixed (2026-12-10, follow nvi): the screen left after `:q`, `:q!`, `:wq` or `:bg` in a split shows its file status without a period (96 of 96 goterm cases). Test: engine/splitstatus_d511_test.go TestSplitCloseStatusNoPeriod.
 - Found by: hunt1
 
 <a id="D512"></a>
 
-### D512 -- `:Ta`, `:Tag` and `:E +cmd`: the new screen's status line reports line 1
+### D512 -- `:Ta`, `:Tag` and `:E +cmd`: the new screen's status line reports line 1 [FIXED]
 - Kind: cosmetic
 - Operation(s): `:Ta tag` / `:Tag tag` (tag in another file), `:E +3 file`
 - Fixture: a.txt (`a1 foo` ...), c.txt `c1..c5`, tags `foo<Tab>c.txt<Tab>4`
@@ -8413,7 +8422,47 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "c.txt: unmodified: line 1" for all three, although the cursor is on line 4 (line 3); the cursor and screen match.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3
 - Notes: govi takes the status from the file load, before the tag search or the +cmd moves the cursor. (`:tag foo` and `^]` in the same screen give "c.txt: 5 lines, 15 characters", which is [D193](#D193), kept; `:E c.txt` with no +cmd matches.)
+- Fixed (2026-12-10, follow nvi): `:Ta` / `:Tag` report the tag's line; the +cmd of `:E` / `:N` / `:vs` runs after the new screen's status is shown, so only the file name (or the +cmd's own message) is left. The wording is [D193](#D193) (kept). Test: engine/splitstatus_d511_test.go TestNewScreenStatusLine.
 - Found by: hunt1
+
+<a id="D513"></a>
+
+### D513 -- a file switch in a map followed by one command: the status row
+- Kind: cosmetic
+- Operation(s): a map whose right side switches files and then runs one more command
+- Fixture: a.txt, b.txt `b1..b40`
+- Keys: `:map Q :e b.txt^V^M20G<CR>` then `Q` (also `5G`, `G`, `j`, `1G` or `l` in place of `20G`)
+- nvi: "b.txt: unmodified: line 1" stays on the status row.
+- govi: the status row is blank. With `jj`, `x` or `30G` after the switch both editors are blank.
+- Reproduced: fixmapsplit agent (goterm), 2026-12-10; also so at HEAD before D508
+- Notes: not traced. Related: [D508](#D508), [D193](#D193) (the status wording).
+- Found by: fixmapsplit agent
+
+<a id="D514"></a>
+
+### D514 -- `^V^@` on the colon line
+- Kind: behavioral
+- Operation(s): a literal NUL typed with `^V` on the colon line
+- Fixture: a.txt `a1..a4`
+- Keys: `:map Q ^V^@x<CR>`
+- nvi: the `^@` ends the colon line: `:map` gets only `Q ^` ... and the `x<CR>` runs as vi commands (line 1 loses its first character); `:map` then lists `Q ^`.
+- govi: maps Q to `^@x`; `Q` then says "^@ isn't a vi command" and discards the `x`.
+- Reproduced: fixmapsplit agent (goterm), 2026-12-10
+- Notes: nvi stores the colon line as a C string, so a quoted NUL ends it; looks like an nvi bug. Proposed keep.
+- Found by: fixmapsplit agent
+
+<a id="D515"></a>
+
+### D515 -- the first ex line after SIGQUIT is lost
+- Kind: behavioral
+- Operation(s): SIGQUIT in vi (govi goes to ex mode; nvi does not catch SIGQUIT and dies)
+- Fixture: any file
+- Keys: `x`, SIGQUIT, `vi<CR>`
+- nvi: dies (no reference).
+- govi: enters ex mode, but the first line typed (`vi<CR>`) is lost; a second `vi<CR>` works.
+- Reproduced: fixmapsplit agent (goterm), 2026-12-10
+- Notes: govi-only behaviour. Probably the front end's pending raw-mode read swallows the line. Fix in govi (no nvi rule to follow).
+- Found by: fixmapsplit agent
 
 ## Excluded / not counted
 
