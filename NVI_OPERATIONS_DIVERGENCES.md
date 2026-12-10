@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 561 (D001-D561). D258-D561 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 567 (D001-D567). D258-D567 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -707,6 +707,12 @@ numbered list when the list is next renumbered.
 - level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, silent in govi
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
 - level 5: [D561](#D561) -- `:set combined` refusal message
+- level 3: [D562](#D562) -- beautify is not applied to ex command lines and ex text input
+- level 3: [D563](#D563) -- notimeout: nvi holds a lone <Esc>, govi acts at once
+- level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
+- level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
+- level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
+- level 5: [D567](#D567) -- autowrite before :! shows a write message in govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -740,7 +746,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D561, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D567, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -9156,6 +9162,80 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "set: no combined option: 'set all' gives all option values"
 - Reproduced: parity review (options agent); main session (batch), 2026-12-10
 - Notes: govi has no `combined` option at all; nvi has it as an OPT_NOSET internal flag. Related: [D139](#D139).
+- Found by: parity review, 2026-12-10
+
+<a id="D562"></a>
+
+### D562 -- beautify in ex command lines and ex text input
+- Kind: behavior
+- Operation(s): `:set beautify` with ex command lines and `:a`/`:i`/`:c` input
+- Fixture: a line `abc`
+- Keys: ex script `set bf`, `s/a/X^AY/` (a real ^A byte), `%p`; also `a` with the line `A^AB^B` and `.`
+- nvi: drops ^A and ^B (keeps tab and ^L) from the substitute's text and from the appended line.
+- govi: keeps them. vi-mode input matches ([D148](#D148)).
+- Reproduced: parity review (option checks, batch), 2026-12-10
+- Found by: parity review, 2026-12-10
+
+<a id="D563"></a>
+
+### D563 -- notimeout: a lone <Esc> is held for the next key
+- Kind: behavior
+- Operation(s): `:set notimeout` with <Esc> in input mode, and a map whose expansion ends in <Esc>
+- Fixture: empty file
+- Keys: `:set notimeout<CR>`, `ione<Esc>`, wait 1 s
+- nvi: holds the <Esc> (it could start a mapped key sequence) until the next key; the cursor stays where it was, still in input mode.
+- govi: ends the input at once (cursor (0,3)).
+- Reproduced: parity review (option checks, goterm, twice), 2026-12-10
+- Notes: related [D548](#D548) (escapetime).
+- Found by: parity review, 2026-12-10
+
+<a id="D564"></a>
+
+### D564 -- `scroll=0`: ex `^D`
+- Kind: behavior
+- Operation(s): ex `^D` with `:set scroll=0`
+- Fixture: numbered lines
+- Keys: `Q`, `set scroll=0`, `^D`
+- nvi: prints nothing.
+- govi: prints one line.
+- Reproduced: parity review (option checks), 2026-12-10
+- Found by: parity review, 2026-12-10
+
+<a id="D565"></a>
+
+### D565 -- verbose: messages for failed character searches, marks and `%`
+- Kind: cosmetic
+- Operation(s): `:set verbose` with failing `f F t T ; , ' `` ` `` %`
+- Fixture: a line `abc (def`
+- Keys: `:set verbose<CR>`, then `fz`; `;` with no previous search; `'a` with mark a unset; `%` on a line with no bracket; `f(%`
+- nvi: "z not found", "No previous F, f, T or t search", "Mark a: not set", "No match character on this line", "Matching character not found".
+- govi: no message (the bell only).
+- Reproduced: parity review (option checks, about 90 keys with and without verbose; only these differ), 2026-12-10
+- Found by: parity review, 2026-12-10
+
+<a id="D566"></a>
+
+### D566 -- octal: an invalid UTF-8 byte
+- Kind: display
+- Operation(s): `:set octal` with `:l` and the screen
+- Fixture: a line `a`, byte 0xff, `b`
+- Keys: ex script `set octal`, `l`
+- nvi: `a\377b$`
+- govi: `a\xffb$`. C1 characters match (`\205`); a valid multibyte character is printed as itself in govi and as octal bytes in nvi ([D472](#D472), deliberate).
+- Reproduced: main session and parity review (batch), 2026-12-10
+- Notes: related [D451](#D451), [D243](#D243).
+- Found by: main session, 2026-12-10
+
+<a id="D567"></a>
+
+### D567 -- autowrite before `:!` shows the write message
+- Kind: cosmetic
+- Operation(s): `:!cmd` with `autowrite` set and a modified buffer
+- Fixture: any file
+- Keys: `:set aw<CR>`, `x`, `:!true<CR>`
+- nvi: writes the file without a message.
+- govi: shows "f: 2 lines, 13 characters" for the write.
+- Reproduced: parity review (option checks, goterm), 2026-12-10
 - Found by: parity review, 2026-12-10
 
 ## Excluded / not counted
