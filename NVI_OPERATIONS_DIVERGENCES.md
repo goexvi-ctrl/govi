@@ -216,7 +216,7 @@ Notes on the reading:
 25. [FIXED] [D027](#D027) + [D092](#D092) -- & and :& : the g flag is inherited, `&g` over a range, `&.`, `:&&`, edcompatible, & after a search -- `&` after `:s///g` changes every match where nvi changes one; `:%&g` applies g on the first line only. Sub-case: `&` after `:s//repl/` is an nvi bug (keep govi) (may be fixed: only the `3&` sub-case -- & is in today's no-count table, D028)
 26. [FIXED] [D023](#D023) -- r<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
 27. [FIXED] [D046](#D046) -- <CR> inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
-28. [NOT REPRODUCED] [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
+28. [CLOSED] [NOT REPRODUCED] [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
 29. [FIXED] [D230](#D230) -- `:g/re/:cmd` with a leading colon does nothing -- silent no-op, a regression of an earlier fix (may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched)
 30. [FIXED] [D094](#D094) -- :g iterations: `.,+1j`, `=`, `.=`, `t.` inside :g, final cursor -- wrong lines joined or printed (may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching). Sub-case: nvi's abort in `g/e/t.` is an nvi bug; duplicate each matching line instead
 31. [FIXED] [D096](#D096) -- `:g` running `:s` with ^V^M in the replacement does not split the line -- the matched text is deleted and no line break is inserted; occasional
@@ -396,7 +396,7 @@ Notes on the reading:
 196. [FIXED] [D153](#D153) -- tabstop larger than the screen width -- unverified (1/1)
 197. [D208](#D208) -- Display while a command is pending -- visible only mid-command (includes D028's leftover: "Usage: ZZ" is cleared by the next key)
 198. [FIXED] [D112](#D112) -- `:wq !cat` (one word) message and the `:w !cmd` prompt -- leftover of the [FIXED] entry; message / prompt only
-199. [NOT REPRODUCED] [D247](#D247) -- `ex -F` prints a message nvi does not -- Excluded: -l lisp ([OUT OF SCOPE])
+199. [CLOSED] [NOT REPRODUCED] [D247](#D247) -- `ex -F` prints a message nvi does not -- Excluded: -l lisp ([OUT OF SCOPE])
 
 ### Added after the ranking
 
@@ -662,7 +662,7 @@ The nvi-bug review judged these to be likely nvi bugs for the whole entry (for D
 D159: for everything a decision tag does not already cover). Matching nvi would copy the
 bug. They are not in the ranked list.
 
-- [D040](#D040) -- ^^ in a new `:E` screen re-edits the screen's own file (nvi) vs "No alternate file" (govi) -- user decides: keep "No alternate file" or make the alternate the file the split came from; do not match nvi
+- [CLOSED] [D040](#D040) -- ^^ in a new `:E` screen re-edits the screen's own file (nvi) vs "No alternate file" (govi) -- user decides: keep "No alternate file" or make the alternate the file the split came from; do not match nvi
 - [D057](#D057) -- db / dB / cb / yb from column 0 reaching the previous line -- keep govi (nvi's start column wraps below 0: it deletes the whole last line or yanks the whole next line)
 - [D063](#D063) -- ; and , after a failed t / T -- keep govi (nvi repeats an f / F search)
 - [D064](#D064) -- dT / cT / yT with the target right next to the cursor -- keep govi (nvi builds a reversed range and deletes the target)
@@ -715,7 +715,7 @@ group), with the protected part named on their line.
 
 #### Not reproduced (1)
 
-- [D087](#D087) -- NOT REPRODUCED -- :> in batch mode, 8 blanks vs a tab
+- [CLOSED] [D087](#D087) -- NOT REPRODUCED -- :> in batch mode, 8 blanks vs a tab
 
 <a id="accepted"></a>
 
@@ -1457,7 +1457,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D040"></a>
 
-### D040 -- ^^ in a split screen
+### D040 -- ^^ in a split screen [CLOSED (matches)]
 - Kind: behavioral
 - Operation(s): `^^`
 - Fixture: `a.txt`, `b.txt`
@@ -1467,6 +1467,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - nvi-bug review (nb1): **likely nvi bug**, confidence medium. nvi bug (also in 1.81.6). `:E` sets the original screen's alternate name to the new file before the new screen copies it (ex_edit.c:81, screen.c:70), so in the new screen ^^ re-edits the current file. Do not copy. Decide between "No alternate file" and alternate = the original file. Recommendation: needs a decision. govi's "No alternate file" is defensible. Making the alternate the file the split came from (a.txt) is arguably what the doc means. Copying nvi (re-edit self) has no merit.
 - **Decided (user, 2026-12-09):** left for future discussion (`^^` in a new `:E` screen).
+- Closed (main session, 2026-12-09, goterm 12x50): matches nvi since the [D477](#D477) fix (a new screen copies the alternate name, set by `:E` first): `:E b.txt` then `^^` re-edits b.txt, and `:e b.txt`, `:E`, `^^` edits a.txt, in both editors, same screens and cursor. Only the status text differs, which is [D193](#D193) (KEEP).
 - Found by: normmisc "^^ in a split screen"
 
 <a id="D041"></a>
@@ -1632,7 +1633,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D052"></a>
 
-### D052 -- ^T with expandtab and autoindent drops the inherited indent [NOT REPRODUCED]
+### D052 -- ^T with expandtab and autoindent drops the inherited indent [NOT REPRODUCED] [CLOSED (not reproduced)]
 - Kind: behavioral
 - Operation(s): `^T` `^D` with `et` `ai`
 - Fixture: `["\t\tfoo","    bar","\t  baz","x"]`
@@ -1642,6 +1643,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `^T`/`^D` without `et` match.
 - Not reproduced (2026-12-07): neither nvi nor govi has an et/expandtab option; both report "set: no et option" and still set ai, and the keys now give identical results. The original govi result came from `:set` stopping at the error (fixed with D145, see [D137](#D137)). The ^T-then-<Esc> case that left `"\t\t    "` was [D045](#D045) and is fixed with it. A related open case is [D263](#D263).
+- Closed (main session, 2026-12-09, goterm): still not reproduced at HEAD: `:set sw=4 ai`, `A<CR>^Tx<Esc>` and `A<CR>^T^Dx<Esc>` on the fixture give the same lines and cursor in both editors.
 - Found by: insmap "^T with expandtab + autoindent"
 
 <a id="D053"></a>
@@ -2159,7 +2161,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D087"></a>
 
-### D087 -- NOT REPRODUCED: :> in batch mode writes 8 spaces in nvi, a tab in govi
+### D087 -- NOT REPRODUCED: :> in batch mode writes 8 spaces in nvi, a tab in govi [CLOSED (not reproduced)]
 - Kind: batch-only
 - Operation(s): `:>`
 - Fixture: `fq`
@@ -2169,6 +2171,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: batch deterministic
 - Notes: interactive vi writes identical bytes in both (checked with `:w` for `:2>`, `:2,3>>`, and sw=4).
 - Recheck: not reproduced. nb2 and a direct batch check (`printf '2>\nwq\n'` and `'2,3>\nset sw=4\n1>\nwq\n'` on `one/two/three`, `od -c` of the written file) show both editors write identical bytes (a tab for an 8-column shift). nvi expands the tab only when printing (`1,$p`), which is [D072](#D072). Probably not a divergence; the ID is kept so references stay stable.
+- Closed (main session, 2026-12-09): still not reproduced at HEAD: batch `2>`, `2,3>`, `set sw=4`, `1>`, `wq` on one/two/three writes identical bytes in both editors (`od -c`).
 - Found by: exedit "> < -- ... batch tab/space difference"
 
 <a id="D088"></a>
@@ -4559,7 +4562,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D247"></a>
 
-### D247 -- Starting as ex: the -l and -F messages [OUT OF SCOPE (-l lisp)] [NOT REPRODUCED]
+### D247 -- Starting as ex: the -l and -F messages [OUT OF SCOPE (-l lisp)] [NOT REPRODUCED] [CLOSED (see D398)]
 - Kind: cosmetic
 - Operation(s): `ex -l`, `ex -F`
 - Fixture: f.txt
@@ -4572,6 +4575,7 @@ additions and 11 corrections (listed at the end of this section).
 - **Decided -- out of scope -- do not implement without asking:** lisp mode is out of scope; the message text may still be matched. Decided by: unclear. Source: commit b571974.
 - Checked (2026-12-08): not a message difference: nvi prints the same `-F option no longer supported` text, hidden by its ex-mode screen clear ([D176](#D176), now fixed).
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): "`vi -l` matches" stands for the plain `vi -l f.txt` run (silent in both), but with another startup message nvi lists "The lisp option is not implemented" first (`-l -c 'set nolisp'`, `-e -l`). Only the message question is left: [D398](#D398).
+- Closed (main session, 2026-12-09): nothing left here: `-F` is the same message in both (hidden in nvi by the ex screen clear, [D176](#D176), fixed), and the `-l` lisp message is [D398](#D398), fixed.
 - Found by: parity: docs/parity.md (startup flags)
 
 ### Existing entries amended by this re-check
