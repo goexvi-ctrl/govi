@@ -621,8 +621,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
 - [FIXED] level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
 - nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
-- level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
-- level 4: [D477](#D477) -- a new split screen starts with no alternate file name; nvi copies it (screen_init)
+- [FIXED] level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
+- [FIXED] level 4: [D477](#D477) -- a new split screen starts with no alternate file name; nvi copies it (screen_init)
 - level 5: [D478](#D478) -- `-c` with a `-t` tag that is not found: the tag error is missing from the startup output
 - level 5: [D479](#D479) -- `vi -e -t nosuch`: no Press Enter prompt after the tag error
 - level 5: [D480](#D480) -- Q mode `e file|p`: govi prints the status line before the command's output
@@ -636,7 +636,7 @@ numbered list when the list is next renumbered.
 - level 5: [D488](#D488) -- nvi drops a character where it wraps long output in the vi overlay (nvi bug; proposed keep)
 - level 5: [D489](#D489) -- text behind the overlay when ex output scrolls up over a scrolled screen (nvi leaves the rows where they were)
 - level 5: [D490](#D490) -- `q` at a cscope preamble page drops the connection (nvi keeps reading and hangs; proposed keep)
-- level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "<dir>: EOF" and keeps the connection
+- [FIXED] level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "<dir>: EOF" and keeps the connection
 - level 5: [D492](#D492) -- `leftright` with a long line of tabs hangs nvi (govi draws it; proposed keep)
 - level 5: [D493](#D493) -- `leftright` + `number`: a shifted colon line makes nvi repaint the text without numbers (proposed keep)
 
@@ -7865,7 +7865,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D476"></a>
 
-### D476 -- The undo report after a counted `o`
+### D476 -- The undo report after a counted `o` [FIXED]
 - Kind: cosmetic
 - Operation(s): `u` after `[count]o`
 - Fixture: `["alpha beta gamma","one two three"]`
@@ -7874,11 +7874,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "3 lines changed; 3 lines deleted" ; "6 lines changed; 6 lines deleted" (the same before the D292 fix).
 - Reproduced: fixmotion agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): undo and redo of a counted insert count a change only for the line nvi db_sets (the line `o`/`O` opened, or the line `cc`/`S` left) and a delete or add for every appended line: `w3ox<Esc>u` is "1 line changed; 3 lines deleted" (silent at the default report), `w3ox<CR>y<Esc>u` "1 line changed; 6 lines deleted". Also checked against nvi: `:a`, `:s` splitting a line, `3J`, `A` with newlines, `cc`, `p`, `:co`, `O`, redo. Tests: engine/report_d476_test.go TestUndoReportCountedInsertD476, TestUndoReportEmptyFileOpenD476.
 - Found by: fixmotion agent
 
 <a id="D477"></a>
 
-### D477 -- A new split screen starts with no alternate file name
+### D477 -- A new split screen starts with no alternate file name [FIXED]
 - Kind: behavioral
 - Operation(s): `#` and `^^` in a screen made by `:E` (and other splits)
 - Fixture: a.txt, b.txt
@@ -7888,6 +7889,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixfiles agent (goterm), 2026-12-09
 - Notes: related to [D040](#D040) (`^^` in a new `:E` screen), left for discussion.
 - **Decided (user, 2026-12-09, round 2):** follow nvi (this settles the `#` half of D040).
+- Fixed (2026-12-09, user: follow nvi): a new screen copies the old screen's alternate file name (nvi screen_init). `:E` and `:vs` with a file, and `:N` / `:Prev` with no file arguments, set that name to the target first (ex_edit); `:N` with file names and `:Tag` do not. `^^` then uses that name, as in nvi ([D040](#D040): `:E b.txt` then `^^` re-edits b.txt; `:e b.txt`, `:E`, `^^` edits a.txt in both). Tests: engine/altscreen_d477_test.go TestSplitScreenCopiesAltD477, TestTagNewScreenKeepsAltD477; TestEditNewScreenSetsAltName.
 - Found by: fixfiles agent
 
 <a id="D478"></a>
@@ -8071,7 +8073,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D491"></a>
 
-### D491 -- A cscope that exits after the count line, before its `>> ` prompt
+### D491 -- A cscope that exits after the count line, before its `>> ` prompt [FIXED]
 - Kind: behavioral
 - Operation(s): `:cs find` against a cscope that exits after answering
 - Fixture: a mock cscope that prints `>> `, reads one query, prints `cscope: 0 lines`, and exits
@@ -8081,6 +8083,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixshell agent (batch), 2026-12-09
 - Notes: compare [D468](#D468) (exit during parse, now fixed).
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): a cscope that prints the count and exits before `>> ` is dropped with no message (nvi read_prompt calls terminate), later connections are not queried and a command after `|` does not run. Left: `cscope add` when the first `>> ` never arrives still says "<dir>: EOF" (nvi: no message). Test: TestCscopeEOFBeforePromptD491.
 - Found by: fixshell agent
 
 <a id="D492"></a>
