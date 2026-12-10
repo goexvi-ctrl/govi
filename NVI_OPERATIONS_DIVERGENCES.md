@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 487 (D001-D487). D258-D487 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 489 (D001-D489). D258-D489 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -633,6 +633,8 @@ numbered list when the list is next renumbered.
 - level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
 - level 4: [D486](#D486) -- `!` is taken as a force flag on ex commands that have none (`:2p!`, `:2co! 0`, `:2k! x` run in govi; nvi gives usage errors)
 - level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
+- level 5: [D488](#D488) -- nvi drops a character where it wraps long output in the vi overlay (nvi bug; proposed keep)
+- level 5: [D489](#D489) -- text behind the overlay when ex output scrolls up over a scrolled screen (nvi leaves the rows where they were)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -666,7 +668,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D487, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D489, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -693,7 +695,7 @@ group), with the protected part named on their line.
 
 - [D056](#D056) -- [KEEP] (2026-12-09) -- erased characters stay drawn in nvi
 - [D060](#D060) -- [DISCUSS FIRST] -- nroff macros, paragraphs / sections options
-- [D073](#D073) -- decided 2026-12-09: implement :z (low importance)
+- [FIXED] [D073](#D073) -- decided 2026-12-09: implement :z (low importance); implemented c3044ab
 - [FIXED] [D081](#D081) -- ex ^D scroll (re-checked 2026-12-09: matches nvi)
 - [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
 - [D119](#D119) -- [DISCUSS FIRST] -- :display b format
@@ -1947,7 +1949,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D073"></a>
 
-### D073 -- :z is not implemented in govi
+### D073 -- :z is not implemented in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `:z` (all forms)
 - Fixture: `f5` / `f8`
@@ -1957,6 +1959,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: all runs (vi + batch)
 - **Decided -- deferred -- do not fix without discussion:** `:z` was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #7.
 - **Decided (user, 2026-12-09):** implement nvi's `:z` (low importance).
+- Fixed (2026-12-09, user: implement nvi's `:z`): `:[line] z [-|.|+|^|=] [count] [flags]` as nvi's ex_z.c: the window is `window - 1` lines unless a count is given; with no type and no address the window starts after the current line; `.` and `=` show (count-1)/2 lines either side and `z.` sets `''`; `=` prints hyphen lines around the line and leaves the cursor on it; otherwise the cursor goes to the last line printed, at column 0. Unsigned 32-bit arithmetic as in nvi (`z.0` prints the whole file, a count past 2^32 wraps); more than one type character means no type; in ex mode `# l p` print the current line again, except after `=` (nvi's E_CLRFLAG test). From vi the lines go to the overlay. `z` sits in nvi's table order; the argument is checked before the address (`:0z x` is the usage error). Not copied: nvi's current line 0 after `:1z0` (in vi "unable to retrieve line 0"), as for [D080](#D080). Left: `:0z!` gives the address error first ([D486](#D486)); [D488](#D488), [D489](#D489). Tests: engine/exz_test.go TestExZForms, TestExZVi, TestExZDashesNarrow; conformance z-types, z-flags, z-counts, z-number.
 - Found by: exedit "z -- command not implemented at all"; options Coverage (window)
 
 <a id="D074"></a>
@@ -7996,6 +7999,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixbuffers agent (goterm), 2026-12-09
 - Notes: [D050](#D050) fixed the same thing in insert mode.
 - Found by: fixbuffers agent
+
+<a id="D488"></a>
+
+### D488 -- nvi drops a character where it wraps long output in the vi overlay
+- Kind: cosmetic
+- Operation(s): ex output longer than the screen width, in vi (`:z=` on a narrow screen)
+- Fixture: any file of 10+ lines
+- Keys: a 10x30 screen, `:5z=`
+- nvi: each 40-hyphen line shows as 30 + 9 hyphens: vi/vs_msg.c vs_output, cutting a line at the screen width, still skips the `\n` that memchr found, so one character is lost at each wrap. Looks like an nvi bug.
+- govi: shows 30 + 10.
+- Reproduced: fixz agent (goterm), 2026-12-09
+- Notes: proposed keep (nvi bug).
+- Found by: fixz agent
+
+<a id="D489"></a>
+
+### D489 -- Text behind the overlay when ex output scrolls up over a screen not at the top of the file
+- Kind: cosmetic
+- Operation(s): multi-line ex output in vi (`:p` of a range, `:z`) with the screen scrolled
+- Fixture: a 40-line file (`l01`...`l40`)
+- Keys: 24x80, `30G:31,33p` (also `:31z3`); likewise `:set nu|5,7p`
+- nvi: the text rows behind the overlay stay where they were (l08 at the top, the overlay covering the bottom rows); after `:set nu` they are not redrawn with numbers before the overlay.
+- govi: the rows behind it are scrolled (l11 at the top), and shown with numbers.
+- Reproduced: fixz agent (goterm), 2026-12-09
+- Notes: the screen and cursor after the overlay is dismissed are the same in both. Not specific to `:z`; compare [D071](#D071).
+- Found by: fixz agent
 
 ## Excluded / not counted
 
