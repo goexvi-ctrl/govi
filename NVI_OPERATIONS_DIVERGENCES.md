@@ -352,7 +352,7 @@ Notes on the reading:
 155. [FIXED] [D235](#D235) -- Under secure, the vi ! command is refused only after its line is typed -- visible only in a burst
 156. [FIXED] [D038](#D038) -- ^C in normal mode does not flush typeahead -- visible only in a burst
 157. [FIXED] [D231](#D231) -- `: :2d` (a blank between colons) is accepted -- nvi: "Unknown command name"
-158. [D090](#D090) -- `:s` case modifiers \u\L and \L\u -- possible nvi bug, rare input: user decides
+158. [FIXED] [D090](#D090) -- `:s` case modifiers \u\L and \L\u -- possible nvi bug, rare input: user decides
 159. [D190](#D190) -- After an invalid regex, n repeats the earlier valid pattern -- possible nvi bug, and govi's behavior is the more useful: user decides
 160. [D030](#D030) -- Huge counts: overflow -- possible nvi bug in the overflow check; decide one policy, do not copy the wrap (may be fixed: partly -- `d<huge>j` and `<huge>j` now fail via D065)
 161. [D178](#D178) -- Keys typed in the same burst as Q are processed -- possible nvi bug (a tty artifact): keep govi
