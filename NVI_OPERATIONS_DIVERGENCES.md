@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 494 (D001-D494). D258-D494 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 498 (D001-D498). D258-D498 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -640,6 +640,10 @@ numbered list when the list is next renumbered.
 - level 5: [D492](#D492) -- `leftright` with a long line of tabs hangs nvi (govi draws it; proposed keep)
 - level 5: [D493](#D493) -- `leftright` + `number`: a shifted colon line makes nvi repaint the text without numbers (proposed keep)
 - level 5: [D494](#D494) -- `:*` accepts an address (nvi: "Usage: * [buffer]")
+- level 1: [D495](#D495) -- a successful `q` / `wq` / `x` still runs the rest of a `|` line (`wq!|d|w` rewrites the file)
+- level 5: [D496](#D496) -- `:recover <name>` in a script prints the M_INFO "No files named" message
+- level 5: [D497](#D497) -- an empty tags file: nvi adds "Error: tags: Invalid argument" (nvi bug; proposed keep)
+- level 4: [D498](#D498) -- a CR inside a tag pattern: ex-mode `:tag` and `ex -t` miss silently (nvi: "search pattern not found")
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -673,7 +677,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D494, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D498, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -3393,6 +3397,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: compare [D116](#D116) (`:e +cmd`).
 - Fixed (2026-12-07): `-c`/`+cmd` runs on the last line, column 0, as an ex command (RunStartupCmd). A change autoprints; a bare address does not print. Errors are prefixed "-c option, 1:". Any output is shown before the vi screen with "Press Enter to continue: " (tcell startupPause). In batch the output goes to stdout, and a failure stops the session with exit status 1 (nvi stops but exits 0, which looks like an nvi bug; govi keeps exit 1, user 2026-12-07). nvi's `-e -s -c p` prints "Press Enter to continue: " and swallows the first script line; govi does not copy that. The first vi screen centers the cursor line (v_init), so startup `+` and `+$` match. A successful `:s` now autoprints in ex mode (part of [D177](#D177)). Tests: engine TestRunStartupCmdOnLastLine and TestStartupCmdCentersFirstScreen; cmd/govi TestRun_commandFlagRunsOnLastLine. Left: the Press Enter screen is drawn from the top ([D176](#D176)); a `-c` on a file that does not exist is not deferred ([D260](#D260)).
+- Also (hunt2, 2026-12-10): a missing `-t` under `ex -s` (and a CR-inside or empty-tags miss) prints "Press Enter to continue:" in nvi and swallows the next script line; govi runs it. Same decision as [D320](#D320).
 - Found by: modesearch "startup -c / +cmd -- command runs on line 1 and is silent"
 
 <a id="D173"></a>
@@ -3715,6 +3720,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided (user, 2026-12-08):** keep govi's "a.txt: 5 lines, 55 characters" on file entry.
 - Seen again on every `-t`, `-c` and startup case of the research agents (masked in their probes), as expected. Open question: whether the KEEP covers the recovery status line of `vi -r name` ([D351](#D351)); see section 7.
 - **Decided (user, 2026-12-08):** the KEEP also covers the status line after `vi -r name` ([D351](#D351)).
+- Also (hunt2, 2026-12-10): `vi -R` on a missing file: nvi "new file, readonly: line 1", govi "new file: line 1". The readonly flag and the `:w` refusal match.
 - Found by: exfile "Systematic cosmetic differences"; modesearch "initial file message"; normmisc Cosmetic (`^G` multi-file; file-entry status line); options Cosmetic (startup message)
 
 <a id="D194"></a>
@@ -3903,6 +3909,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Partly fixed (2026-12-07): a failed tag search says "X: search pattern not found". Left: the missing-tags-file text and the overlay.
 - Note (2026-12-07): the `taglength` sub-case now matches nvi (checked by the leftovers fix agent after the ^] keyword change).
 - Fixed (2026-12-08): an unreadable tags file is reported (`Error: tags: <reason>`) after "tag not found", once per file until the option changes or the file reads. A tag address that fails after a file switch is shown before the new file's status line (joined with "; " after ^], an overlay after `:ta`). Tests: engine/l5msgs_test.go TestTagMissingTagsFile, TestTagAddressErrorThenStatus.
+- Also (hunt2, 2026-12-10): an empty (zero-byte) tags file is [D497](#D497).
 - Found by: normmisc Cosmetic ("^] errors")
 
 <a id="D207"></a>
@@ -5631,6 +5638,7 @@ checked; entries checked only by reading nvi's source say so.
 - Checked (2026-12-08): with a script on stdin, nvi's prompt reads its answer from the script: `printf '1p\n2p\n3p\n' | ex -e -s -c zzz f` prints the error, "Press Enter to continue: " and two bells, then loses `1p` and prints only b and c (exit 1). govi prints the error and runs none of the script (exit 1). Asked the user (who thinks nvi's prompt is a bug) how to proceed.
 - **Decided (user, 2026-12-08):** print the `-c` error with no prompt (nvi's prompt reads its answer from the script, a bug), then run the whole script.
 - Fixed (2026-12-08, user: no prompt, run the whole script): a `-c` command that fails in its parsing (unknown command, bad address, a `:g` body) is reported with no "Press Enter to continue", then the whole script runs and the exit status is the script's. One whose own function fails (no match, a bad `:set`, an empty tag stack) ends the session before the script is read, as nvi's SC_EXIT_FORCE does (ex.c, main.c); nvi exits 0 there, govi keeps exit 1 ([D172](#D172), user 2026-12-07). EXINIT and .exrc are not read in batch mode, in either editor. Tests: cmd/govi TestRun_batchStartupCmdFails; engine/batchmode_test.go TestStartupCmdEndsBatch; internal/conformance TestBatchScripts (c-*; keptExit1).
+- Also (hunt2, 2026-12-10): the same swallow happens for a missing `-t` under `ex -s`; per this decision govi does not prompt. The interactive D479 prompt matched.
 - Found by: D192 fix agent
 
 <a id="D321"></a>
@@ -5644,6 +5652,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints "script, 1: The tags stack is empty" as an error.
 - Reproduced: D192 fix agent (oracle probe), 2026-12-08
 - Fixed (2026-12-08, user: follow nvi): M_INFO messages are not shown in a script (with or without -s: a script on stdin is silent, main.c), but a command that fails with one still stops the script (exit 1), and a discarded rest of the line is still reported. This covers tagpop, tagtop and tagnext on an empty stack, and `:unmap` of a key that is not mapped, which now fails with "\"x\" isn't currently mapped" as in nvi (it used to succeed silently). `:tagprev` on an empty stack reports it and succeeds, as nvi's does. In vi, Q and -c these messages are information: not in inverse video ([D304](#D304)) and with no "-c option, 1: " prefix. The other M_INFO messages already matched. Found, not changed: [D325](#D325)-[D328](#D328), [D330](#D330), [D331](#D331). Tests: engine/infomsg_test.go TestInfoMessageFailures, TestInfoFailureDiscards, TestUnmapMapped; engine/errinverse_test.go TestInfoFailureNotInverse; cmd/govi TestRun_exBatchStops; internal/conformance TestBatchErrorMessages (tag*, unmap-*, display-tags-empty).
+- Also (hunt2, 2026-12-10): `:recover <name>` was missed: see [D496](#D496).
 - Found by: D192 fix agent
 
 <a id="D322"></a>
@@ -7740,6 +7749,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the buffer is clean after `|w`, so `:q` quits (before [D456](#D456) it refused with "No write since last change" because the buffer was wrongly still modified).
 - Reproduced: fixd456 agent (batch), 2026-12-09
 - Fixed (2026-12-09, user: lean on Grok): a `:g` or `:v` body command that quits, switches files or switches screens runs, then fails with "Global/v command running when the file/screen changed" and "Ex command failed: pending commands discarded"; the rest of the global and the script stop, as ex.c's SC_EXIT / SC_FSWITCH / SC_SSWITCH check does. `g/h/s/h/j/|w|q` exits 1 and leaves `jello` / `world`. A command that fails first (`:q` on a modified buffer, `:n` with no next file) does not get the global line. An addressed `@` reports "@ with range running when the file/screen changed". Left: `:q` on a modified buffer keeps govi's wording ([D194](#D194), kept); a vi-mode file switch shows the global message without its period (shared status row); [D473](#D473). Tests: engine/globalfs_d466_test.go TestGlobalFileScreenQuit, TestGlobalFileScreenSwitch, TestGlobalFileScreenViAndEx, TestGlobalScreenCommands, TestAddressedAtFileScreen; cmd/govi/batchglobal_test.go TestRun_exBatchGlobalFileScreen.
+- Also (hunt2, 2026-12-10): an ordinary `q|p` outside `:g` is [D495](#D495).
 - Found by: fixd456 agent
 
 <a id="D467"></a>
@@ -8141,6 +8151,58 @@ checked; entries checked only by reading nvi's source say so.
 - Also (main session, 2026-12-09): plain `:*a` (no address) fails in nvi: the table entry has no address flags, so ex_at runs the buffer at line 0 (buffer `s/$/X/`, cursor on line 2: "No match found", command fails); `:@a` and govi's `:*a` run it on the current line (`bX`). POSIX gives both the same synopsis, `[2addr] @ buffer` and `[2addr] * buffer`: for each addressed line, set `.` and run the buffer (https://pubs.opengroup.org/onlinepubs/9799919799/utilities/ex.html). nvi's ex_at (shared by `@` and `*`) handles a range; only `*`'s table entry lacks E_ADDR2, which looks like an nvi bug.
 - **Decided (user, 2026-12-09):** keep govi: `*` is `@`, with an optional range, as POSIX specifies; this also covers plain `:*` running on the current line.
 - Found by: fixexcmd agent
+
+<a id="D495"></a>
+
+### D495 -- commands after a successful `q`, `wq` or `x` on a `|` line still run
+- Kind: behavioral
+- Operation(s): `|` after a quit that succeeds (`q`, `quit`, `q!`, `wq`, `wq!`, `x`, `xit`), outside `:g` / `:v` and an addressed `@`
+- Fixture: `f.txt` = `alpha` / `beta` / `gamma` / `delta` (ex mode starts on `delta`)
+- Keys: batch `q|p` ; `wq!|d|w` ; `x|s/delta/Z/|w` ; Q mode `:q|p`
+- nvi: exits with no output and the file unchanged. After a successful quit nvi sets SC_EXIT / SC_EXIT_FORCE and, outside `:g` / `:v` and an addressed `@`, goes to rsuccess without running the rest of the line (ex/ex.c:1540-1569).
+- govi: runs the rest. `q|p` prints `delta`; `wq!|d|w` rewrites the file without its last line; `x|s/delta/Z/|w` rewrites the last line as `Z`. exExecute keeps walking pipeRest after the quit (engine/ex.go:494-530).
+- Reproduced: hunt2 (batch 3/3 for each form; Q-mode screen 1/1), main session (batch, HEAD 788fb7d), 2026-12-10
+- Notes: not an nvi bug. Boundaries that already match: a quit refused for a modified buffer discards the rest in both (the refusal text is [D194](#D194)); `w|p` and `e g.txt|p` continue in both ([D319](#D319)). [D466](#D466) is the `:g` / `:v` case.
+- Found by: hunt2
+
+<a id="D496"></a>
+
+### D496 -- `:recover 2` with nothing to recover prints its M_INFO message in a script
+- Kind: behavioral
+- Operation(s): `:recover <name>` / `:rec <name>` in a batch script when there is no such recovery file
+- Fixture: `f.txt` as in [D495](#D495), empty recover directory
+- Keys: batch `recover 2` then `q!`
+- nvi: no output, exit 1. "No files named %s, readable by you, to recover" is M_INFO (common/recover.c:716-719), which a script does not show; the script still stops.
+- govi: prints `script, 1: No files named 2, readable by you, to recover`, exit 1. findRecovery returns the sentence as a plain error (engine/recovery.go:738).
+- Reproduced: hunt2 (3/3 each for `recover 2` and `rec 2`), main session (batch, HEAD 788fb7d), 2026-12-10
+- Notes: not an nvi bug. [D321](#D321) fixed this class for the tag and unmap messages; `:recover` was missed. Interactive Q prints the sentence in both.
+- Found by: hunt2
+
+<a id="D497"></a>
+
+### D497 -- an empty tags file: nvi adds "Error: tags: Invalid argument"
+- Kind: cosmetic
+- Operation(s): `:tag` and `vi -t` / `ex -t` when the tags file exists and is zero bytes
+- Fixture: `tags` is 0 bytes
+- Keys: batch `tag foo` then `p` then `q!` ; `vi -t foo a.txt`
+- nvi: "foo: tag not found" and then "Error: tags: Invalid argument" (batch: `Error: script, 1: tags: Invalid argument`). ctag_sfile mmaps the file (ex/ex_tag.c:1079-1084); mmap of zero bytes fails with EINVAL on Darwin, and ctag_slist reports that errno after "tag not found" (ex/ex_tag.c:1020-1029).
+- govi: "foo: tag not found" only. An empty file is simply no match (engine/tags.go ctagSearchFile).
+- Reproduced: hunt2 (batch 1/1, vi screen 1/1), 2026-12-10
+- Notes: proposed keep (nvi bug: the file is readable, and the lookup result, not found, is the same). Related: [D206](#D206) (missing tags file).
+- Found by: hunt2
+
+<a id="D498"></a>
+
+### D498 -- a CR inside a tag pattern is a silent miss in ex mode
+- Kind: behavioral
+- Operation(s): `:tag` in ex mode and `ex -t`, when the tag's search pattern contains a CR before its closing delimiter
+- Fixture: tags line bytes `crin\tf.txt\t/^foo\r$/\n`; `f.txt` has a line `foo` (no CR). Not a CRLF tags file: CRLF after the closer matches in both.
+- Keys: batch `tag crin` then `p` then `q!` ; `ex -s -t crin f.txt` with script `p` then `q!`
+- nvi: `script, 1: crin: search pattern not found`, then `p` prints the unchanged current line. `ex -s -t` prints `crin: search pattern not found` (and the [D320](#D320) "Press Enter" swallow). nvi splits tag lines only on `\n` (ex/ex_tag.c:1114), so the CR stays in the pattern and it does not match.
+- govi: the pattern also keeps the CR and misses, but no error is reported: `:tag` is silent and `ex -s -t` starts on line 1 with no message. Vi `-t` does report `crin: search pattern not found`, as nvi does.
+- Reproduced: hunt2 (batch 1/1 each; vi screen 1/1 matches), 2026-12-10
+- Notes: not an nvi bug. Not traced past tagParsePattern / tagConvPattern (engine/tags.go).
+- Found by: hunt2
 
 ## Excluded / not counted
 
