@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 518 (D001-D518). D258-D518 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 520 (D001-D520). D258-D520 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -664,6 +664,8 @@ numbered list when the list is next renumbered.
 - level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
 - level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key (govi's terminal keys are not maps; proposed keep)
 - level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug; proposed keep)
+- level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
+- level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -697,7 +699,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D518, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D520, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -727,8 +729,8 @@ group), with the protected part named on their line.
 - [FIXED] [D073](#D073) -- decided 2026-12-09: implement :z (low importance); implemented c3044ab
 - [FIXED] [D081](#D081) -- ex ^D scroll (re-checked 2026-12-09: matches nvi)
 - [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
-- [D119](#D119) -- decided 2026-12-10: follow nvi -- :display b format
-- [D120](#D120) -- decided 2026-12-10: follow nvi -- :display c / s
+- [FIXED] [D119](#D119) -- decided 2026-12-10: follow nvi; implemented -- :display b format
+- [FIXED] [D120](#D120) -- decided 2026-12-10: follow nvi; matched already -- :display c / s
 - [FIXED] [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance); implemented 7972816
 - [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
 - [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
@@ -2650,7 +2652,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D119"></a>
 
-### D119 -- :display b: format, and the default and numbered buffers are missing
+### D119 -- :display b: format, and the default and numbered buffers are missing [FIXED]
 - Kind: behavioral
 - Operation(s): `:display b[uffers]`
 - Fixture: `M`
@@ -2661,11 +2663,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: nvi `ex/ex_display.c`.
 - **Decided -- deferred -- do not fix without discussion:** `:display` formats were deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #8.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: `:display b` lists the named, numbered and default buffers in nvi's format.
+- Fixed (2026-12-10, user: follow nvi): `:display b` lists the named buffers, then the numbered ones, each newest created first as in nvi's buffer list, then the default buffer (the latest cut); each under "********** x (line mode|character mode)", with control characters as ^X. After a plain `yy` the default buffer is listed. The register set keeps nvi's list order (session snapshots save it; an older snapshot restores in name order). Tests: engine/displaycmd_test.go TestDisplayBuffersNvi, TestDisplayBuffersVi; engine/register/order_test.go TestOrder.
 - Found by: exfile "display b -- format, and default/numbered buffers missing"
 
 <a id="D120"></a>
 
-### D120 -- :display c / s: status row vs overlay
+### D120 -- :display c / s: status row vs overlay [FIXED]
 - Kind: cosmetic
 - Operation(s): `:display c`, `:display s`
 - Fixture: `M`
@@ -2675,6 +2678,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided -- deferred -- do not fix without discussion:** `:display` formats (see D119). Decided by: earlier session. Source: qa/CORNERS.md Part C #8.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: `:display c` and `:display s` show one line on the status row when it fits.
+- Fixed (2026-12-10, user: follow nvi): already matched at HEAD 82ce08b, by the vs_msg port (2026-12-07): `:display c`, `:display s` (one and two background screens), "No cscope connections." and one connection all show one status-row line. Re-probed by the fixdisplay agent; no change needed.
 - Found by: exfile "display c / s -- cosmetic"
 
 <a id="D121"></a>
@@ -2752,6 +2756,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07), except `:display t` ([DISCUSS FIRST], unchanged): `:tagp file|number` (nvi ex_tag_pop); each stack entry keeps its tag group, so `:tagnext` works after a pop; new screens copy the tag stack, group and last tag (ex_tag_copy), so `:Ta bar` then `:tagp` returns; relative paths resolve against the tags file's directory (ctag_file); the tags file is searched with nvi's binary / linear search, so unsorted files miss entries as in nvi; a line past EOF reports "X: the tag's line number is past the end of the file"; `:ta a b` is a usage error; a bare `:ta` repeats the last tag ("No previous tag entered"). Also the cursor lands on the first nonblank. Not copied (nvi bug; the user may decide otherwise): with two jumps on the stack, nvi's `:tagp 4` reads past the end of its list and does nothing; govi says "Less than 4 entries on the tags stack". `:tagp 1` pops one entry, as in nvi (its manual implies it should do nothing). Left: `^]` uses the whole word (nvi: from the cursor to the end of the word); corrupt tags lines are skipped silently (nvi reports them); nvi ignores a one-character tags file name. Tests: engine/tagstack_test.go TestTagPopArguments, TestTagStackKeepsGroups, TestTagAddresses, TestTagFileLookup, TestCtagSearchFile.
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): `tags=` with 2-3 files, missing files, entries relative to the tags file, pop / next / prev with counts, `:tagtop`, `^T`, taglength 0-4 and 10 with `:tag`, `^]` and `-t`, and the common address forms match (about 110 cases; `:display t` still differs). New residue: `:Ta bar` then `:tagp` returns, but to a different line when the tag target is in another file ([D395](#D395)); a tag jump does not set the search pattern ([D397](#D397)); exotic address forms ([D396](#D396)); `:tag` into another file is placed differently ([D393](#D393)).
 - **Decided (user, 2026-12-10, parked doc):** follow nvi for `:display t`: newest first, with nvi's `*` and the starting entry.
+- Fixed (2026-12-10, user: follow nvi): `:display t` lists the tag stack newest first, every match of each group (number on the first line only), `*` on the current match, and the starting entry last. Columns as in nvi: name in 30 columns or "..." plus its last 26 characters, the tag from 55 columns on, cut to cols-35. "Display too small." at 34 columns or fewer, also printed in a script (an error message from a command that succeeds is printed in batch mode, as nvi's msgq drops only M_INFO; hunt2's 1103-case batch sweep is unchanged by this). A match current when a jump left it is named by the file left ([D520](#D520)). A cscope group shows its query ("g bar"). Tests: engine/displaycmd_test.go TestDisplayTagsNvi, TestDisplayTagsGroups, TestFormatTagLine, TestDisplayTagsCscopeQuery, TestDisplayTagsTooSmallBatch.
 - Found by: exfile "tag/tagpop/tagtop -- ... argument handling"; normmisc "^] -- tags file lookup"; modesearch ":tag! / ^] / :tagnext with a modified buffer or empty stack"
 
 <a id="D126"></a>
@@ -8537,6 +8542,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixpara agent (goterm), 2026-12-10
 - Notes: likely nvi bug (the early return guards the start-up case where both are NULL). Proposed keep. Related: [D060](#D060).
 - Found by: fixpara agent
+
+<a id="D519"></a>
+
+### D519 -- the first prompt after `vi -t` lacks nvi's shorter form
+- Kind: cosmetic
+- Operation(s): ex output in vi right after starting with `-t`
+- Fixture: tags as in [D125](#D125)
+- Keys: `vi -t bar`, then `:1,2p<CR>`
+- nvi: `Press any key to continue:`, so a following `:` is the key that dismisses the prompt.
+- govi: `Press any key to continue [: to enter more ex commands]:`
+- Reproduced: fixdisplay agent (goterm), 2026-12-10
+- Notes: not traced; not an nvi bug as far as known.
+- Found by: fixdisplay agent
+
+<a id="D520"></a>
+
+### D520 -- `:tagprev` after a jump away goes to the repointed file in nvi
+- Kind: behavioral
+- Operation(s): `:tagprev` / `:tagnext` on a tag group whose current match was left by a later jump
+- Fixture: `tags2` holds `bar<TAB>c.txt<TAB>1` (plus the D125 tags)
+- Keys: `:set tags=tags\ tags2`, `:ta bar`, `:e main.txt`, `:ta baz`, `:tagp`, `:tagn`, `:tagpr`
+- nvi: returns to `main.txt`: tagq_push repointed the match's file (frp) to the file left.
+- govi: returns to the match's own file, `b.txt` line 2. (`:display t` shows nvi's repointed name, [D125](#D125).)
+- Reproduced: fixdisplay agent (goterm), 2026-12-10
+- Notes: likely nvi bug (a tag match should go to its tag's file). Proposed keep.
+- Found by: fixdisplay agent
 
 ## Excluded / not counted
 
