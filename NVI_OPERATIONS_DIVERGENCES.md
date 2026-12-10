@@ -629,7 +629,7 @@ numbered list when the list is next renumbered.
 - level 5: [D481](#D481) -- `:version` outside vi mode lacks nvi's final period
 - level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
 - level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
-- level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
+- [FIXED] level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
 - level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
 - level 4: [D486](#D486) -- `!` is taken as a force flag on ex commands that have none (`:2p!`, `:2co! 0`, `:2k! x` run in govi; nvi gives usage errors)
 - level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
@@ -867,7 +867,7 @@ is the right one and the divergence should be accepted, not fixed.
 | [D025](#D025) | `J` on `["","cd"]` leaves the cursor at col 1 (doc says col 0) | possibly, low-medium | keep govi for this sub-case |
 | [D030](#D030) | count overflow check misses some wraps | possibly, medium | decide one policy; do not copy the wrap |
 | [D083](#D083) | `:pu` cursor on the first put line (POSIX: last) | possibly, medium | decide (govi matches POSIX) |
-| [D090](#D090) | `:s` `\u\L` / `\L\u` share one case state | possibly, medium/low | decided 2026-12-09: split rule (mode after one-shot: govi; one-shot after mode: nvi) |
+| [D090](#D090) | `:s` `\u\L` / `\L\u` share one case state | possibly, medium/low | [FIXED] split rule (mode after one-shot: govi; one-shot after mode: nvi) |
 | [D129](#D129) | cursor after multi-line `:r !cmd` on the last line (POSIX: first) | possibly, low-medium | decide (govi matches POSIX) |
 | [D144](#D144) | `searchincr`: `<CR>` accepts a partial match, doc says it beeps | possibly, low | keep govi (user, 2026-12-08) |
 | [D178](#D178) | keys typed in the same burst as `Q` are discarded | possibly, low | keep govi |
@@ -2200,7 +2200,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D090"></a>
 
-### D090 -- :s case modifiers: \u followed by \L, and \L followed by \u
+### D090 -- :s case modifiers: \u followed by \L, and \L followed by \u [FIXED]
 - Kind: behavioral
 - Operation(s): `:s` replacement escapes
 - Fixture: `fs`
@@ -2213,6 +2213,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Facts for the decision (vimisc fix agent, 2026-12-07): nvi (ex/ex_subst.c re_sub) keeps one case state: each of `\u \l \U \L` overwrites it, and a one-shot also drops a running `\L` / `\U`; conversion is ASCII only. govi keeps a one-shot and a mode separately, as vim does. Batch: `:%s/foo/\u\Lbar/` nvi `bar`, govi `Bar`; `:%s/Hello/\u\L&/` (the capitalize idiom) nvi `hello`, govi `Hello`; `:%s/foo/\Ubar\ubaz/` nvi `BARBaz`, govi `BARBAZ`; `:%s/foo/\U\lBAR/` both `bAR`. vim and vi.ref's wording for `\L` ("until \E") favor govi.
 - **Decided (user, 2026-12-09):** left for future discussion; proposal: a mode after a one-shot keeps both (govi), a one-shot after a mode ends the mode (nvi).
 - **Decided (user, 2026-12-09, round 2):** adopt the split rule: a mode after a one-shot keeps both (govi: `\u\Lbar` is `Bar`), a one-shot after a mode ends the mode (nvi: `\Ubar\ubaz` is `BARBaz`, `\L\uXX\E!` is `XX!`).
+- Fixed (2026-12-09, user: the split rule): a one-shot `\u`/`\l` after a mode ends the mode and `\e`/`\E` end a pending one-shot, as nvi's single re_sub state (`\Ubar\ubaz` is `BARBaz`, `\L\uXX\E!` is `XX!`, `\u\Ebar` is `bar`); a mode after a pending one-shot keeps both (govi: `\u\Lbar` is `Bar`, `\u\L&` on `hELLO` is `Hello`, `\l\UBAR` is `bAR`), recorded in docs/parity.md. Of 258 escape combinations, the only lines that differ from nvi are that kept case. Left: case conversion is Unicode in govi, ASCII in nvi. Tests: engine TestSubstCaseEscapes; conformance repl-*.
 - Found by: exedit "s case modifiers -- \\u followed by \\L ; \\L followed by \\u"
 
 <a id="D091"></a>
@@ -7971,7 +7972,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D484"></a>
 
-### D484 -- With `ignorecase`, a back-reference matches text of the other case
+### D484 -- With `ignorecase`, a back-reference matches text of the other case [FIXED]
 - Kind: behavioral
 - Operation(s): back-references (`\1`...`\9`) under `ignorecase`
 - Fixture: f.txt (`xDd`, `xdd`)
@@ -7981,6 +7982,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixexonly agent (TestRegexBREFuzz seed 1796869681356572000, `set ic`, `%s#.\(.\)\1\(.\)#\1#g` on `| Dd[`), main session (batch), 2026-12-09
 - Notes: TestRegexBREFuzz can fail on it at random until it is fixed or kept with a skip.
 - **Decided (user, 2026-12-09, round 2):** follow nvi: the back-reference compares the captured text exactly.
+- Fixed (2026-12-09, user: follow nvi): with ignorecase a back-reference compares the captured text exactly, as Spencer's memcmp (regex/engine.c backref); the group itself still folds case. engine/regex btBackref; the prescreen keeps classes (still sound: the captured text already matched the group). Tests: engine TestSubstIgnoreCaseBackref; engine/regex TestBackrefPrescreenIgnoreCase; conformance TestRegexConformance ic-backref-*; TestRegexBREFuzz seed 1796869681356572000 passes.
 - Found by: fixexonly agent
 
 <a id="D485"></a>
