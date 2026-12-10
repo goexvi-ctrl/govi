@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 484 (D001-D484). D258-D484 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 485 (D001-D485). D258-D485 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -501,7 +501,7 @@ numbered list when the list is next renumbered.
 - level 5: [D353](#D353) -- `:recover` accepts a recovery file's path (govi extension)
 - level 5: [D354](#D354) -- `-r` listing order
 - [FIXED] level 5: [D355](#D355) -- Q after the startup prompt writes over the prompt row
-- level 4: [D356](#D356) -- `lines`/`columns` during startup are 24x80, not the terminal's
+- [FIXED] level 4: [D356](#D356) -- `lines`/`columns` during startup are 24x80, not the terminal's
 - [FIXED] level 5: [D357](#D357) -- `-c 'e file'` shows the file status at a Press Enter prompt
 - level 5: [D358](#D358) -- no "pending commands discarded" for a `|` inside a failing argument (same nvi scan as D336)
 - nvi-bug group (proposed): [D359](#D359) -- `[\<]` is an RE error in nvi (re_conv rewrites inside brackets); keep govi -- decided: keep govi
@@ -573,7 +573,7 @@ numbered list when the list is next renumbered.
 - level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
 - [FIXED] level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
 - [FIXED] level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
-- level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
+- [FIXED] level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
 - [FIXED] level 5: [D429](#D429) -- `:so` of a directory: "Input/output error" in nvi, "Is a directory" in govi
 - [FIXED] level 5: [D430](#D430) -- `-t` with a missing tag: nvi adds the file status after the error
 - [FIXED] level 1: [D431](#D431) -- the buffer reads the open file lazily: another program rewriting it in place (or govi's own in-place `:w` on iOS) blanks or shifts lines, and `:w` saves the damage
@@ -618,7 +618,7 @@ numbered list when the list is next renumbered.
 - level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
 - [FIXED] level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
-- level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
+- [FIXED] level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
 - [FIXED] level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
 - nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
 - level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
@@ -630,6 +630,7 @@ numbered list when the list is next renumbered.
 - level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
 - level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
 - level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
+- level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -663,7 +664,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D484, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D485, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6110,7 +6111,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D356"></a>
 
-### D356 -- `lines` and `columns` during startup
+### D356 -- `lines` and `columns` during startup [FIXED]
 - Kind: behavioral
 - Operation(s): `:set lines? columns?` in -c or EXINIT
 - Fixture: any file, a 60x10 terminal
@@ -6120,6 +6121,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D344 fix agent (goterm), 2026-12-08
 - Notes: related to [D142](#D142).
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): lines and columns during EXINIT, .exrc and -c are the terminal size, as the value and the default; scroll is (lines-1)/2 and window is lines-1, each at least 1. A -w size is kept and :set lists it. Left: an EXINIT `set lines=` does not survive the first screen (the first resize stores the live size). Tests: engine/exsize_test.go TestStartupSizeD356; cmd/govi/startenv_test.go TestRun_startupLinesColumnsD356.
 - Found by: D339-D344 fix agent
 
 <a id="D357"></a>
@@ -7184,7 +7186,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D428"></a>
 
-### D428 -- `stop` / `suspend` in EXINIT
+### D428 -- `stop` / `suspend` in EXINIT [FIXED]
 - Kind: behavioral
 - Operation(s): `stop` in a startup script
 - Fixture: `f.txt`
@@ -7193,6 +7195,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "EXINIT, 1: no suitable screen available" and Press Enter.
 - Reproduced: startup fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): stop and suspend in EXINIT send SIGTSTP and do not resume a screen that was never started (nvi cl_suspend's SC_EX branch), so there is no "no suitable screen available". The local nvi crashes (SIGSEGV) here under the goterm pty; not copied. Tests: engine/suspend_test.go TestStartupStopD428; frontend/tcell/suspend_unix_test.go TestSuspendBeforeScreenD428; cmd/govi/startenv_test.go TestRun_exinitStopD428.
 - Found by: startup fix agent
 
 <a id="D429"></a>
@@ -7798,7 +7801,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D473"></a>
 
-### D473 -- `vi -e -s` on a terminal runs as a script
+### D473 -- `vi -e -s` on a terminal runs as a script [FIXED]
 - Kind: behavioral
 - Operation(s): `-e -s` with stdin a terminal
 - Fixture: `hello`, `world`
@@ -7807,6 +7810,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: treats `-s` as a script: `script, 1:` on both lines, exit 1. The file is the same (`jello`, `world`).
 - Reproduced: fixd465 agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): ex input is a script when stdin is not a terminal (nvi G_SCRIPTED), not because of -s. On a terminal, -s is silent only: messages have no "script, N:" prefix, a failed command does not exit 1, and :q exits 0. Redirected stdin still prefixes errors and exits 1 on the first failure. Left: [D485](#D485). Test: cmd/govi/startenv_test.go TestRun_exDashSOnTTYD473.
 - Found by: fixd465 agent
 
 <a id="D474"></a>
@@ -7948,6 +7952,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixexonly agent (TestRegexBREFuzz seed 1796869681356572000, `set ic`, `%s#.\(.\)\1\(.\)#\1#g` on `| Dd[`), main session (batch), 2026-12-09
 - Notes: TestRegexBREFuzz can fail on it at random until it is fixed or kept with a skip.
 - Found by: fixexonly agent
+
+<a id="D485"></a>
+
+### D485 -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
+- Kind: behavioral
+- Operation(s): `vi -e -s` (or `ex -s`) with stdin a terminal
+- Fixture: f.txt
+- Keys: `vi -e -s f.txt`, then `vi` ; or `set ai`, `a`, an indented line, a second line, `.`
+- nvi: the ex screen is a real terminal screen, so `:vi` enters vi; text input autoindents, since nvi clears TXT_AUTOINDENT only when G_SCRIPTED (stdin not a terminal) is set.
+- govi: `-s` always uses the headless batch host: `:vi` says "Vi's standard input and output must be a terminal" and exits 1; a/i/c do not autoindent.
+- Reproduced: fixstartenv agent (code reading after the D473 fix), 2026-12-09
+- Notes: [D473](#D473) fixed the message prefix and exit status for this case. Also: vi with redirected stdin does not make a later `Q` a script, where nvi does.
+- Found by: fixstartenv agent
 
 ## Excluded / not counted
 
