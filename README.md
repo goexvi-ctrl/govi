@@ -586,6 +586,26 @@ Marks **`a`–`z`** are set with **`ma`** and used with **`` `a ``** or **`'a`**
 While a file has unsaved changes, govi maintains a recovery file in the directory
 named by the **`recdir`** option (default **`/var/tmp/vi.recover`**).
 
+**Writes.** A write goes into the file itself, as in nvi, so a symbolic link
+stays a link and the file keeps its owner, mode and inode. Before it truncates
+an existing file, govi first writes a safety copy of the text to `recdir` (also
+when the buffer has no unsaved changes; for a write to another file, or from an
+unnamed buffer, the copy is named for the file written). If the write fails or
+is cut short (a full disk, a crash, a kill), **`govi -r`** *name* gets the text
+back, and the failure message says so; that copy is kept, even after **`:q!`**,
+until a later write of the whole buffer to that file succeeds. The **`writecopy`**
+option sets the largest text, in megabytes, that is copied (default 256; 0 turns
+the copy off). If the copy cannot be made the write is refused, saying why, and
+**`:w!`** writes without it.
+
+**After a failed write** (any write, of the whole buffer or a range, to this
+file or another), **`:q`**, **`:e`**, **`:n`**, **`:prev`**, **`:rew`**, the
+tag commands, **`^^`** and **`:recover`** refuse with "The last write of
+*name* failed; write or use ! to override", even if the buffer had no changes;
+**`:x`**, **`ZZ`** and **autowrite** write again. A later successful write of
+the whole buffer clears this; **`!`** overrides it. nvi does neither (both are
+govi additions).
+
 | Action | Command |
 |--------|---------|
 | List recoverable sessions | **`govi -r`** |

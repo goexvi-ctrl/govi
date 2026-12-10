@@ -129,7 +129,7 @@ parity row can be checked against the source description quickly.
 | `W` | yes | ✅ | ✅ | move to next bigword |
 | `X` | yes | ✅ | ✅ | delete char before cursor |
 | `Y` | yes | ✅ | ✅ | yank line |
-| `ZZ` | yes | ✅ | ✅ | write (if modified) and exit. `ZQ` is not an nvi command; govi bells |
+| `ZZ` | yes | ✅ | ✅ | write (if modified, or, unlike nvi, if the last write failed: catalog D523) and exit; a failed write keeps govi running. `ZQ` is not an nvi command; govi bells |
 | `a` | yes | ✅ | ✅ | append after cursor |
 | `b` | yes | ✅ | ✅ | move back word |
 | `c` | yes | ✅ | ✅ | change to motion (operator) |
@@ -183,7 +183,7 @@ parity row can be checked against the source description quickly.
 | `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections` |
 | `delete` | yes | ✅ | ✅ | |
 | `display` | yes | 🟡 | 🟡 | buffers / connections / screens / tags all answer; `screens` matches, but `buffers` omits nvi's default-buffer row and mode annotations, and `tags` omits the origin stack frame and aligns differently |
-| `edit` | yes | ✅ | ✅ | |
+| `edit` | yes | ✅ | ✅ | after a failed write, refuses without `!` (catalog D523; see `quit`) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | 🟡 | 🟡 | same long-message pagination caveat as `^G` |
@@ -198,7 +198,7 @@ parity row can be checked against the source description quickly.
 | `mark` | yes | ✅ | ✅ | |
 | `map` | yes | 🟡 | 🟡 | with no argument lists the maps as nvi does, but not nvi's terminal cursor-key entries (govi's cursor keys are not maps) or the terminal key a `#N` map is bound to |
 | `mkexrc` | yes | ❌ | ❌ | write current settings to `.exrc`; not implemented |
-| `next` | yes | ✅ | ✅ | |
+| `next` | yes | ✅ | ✅ | after a failed write, refuses without `!`, as do `:prev` and `:rew` (catalog D523; see `quit`) |
 | `number` | yes | ✅ | ✅ | |
 | `open` | yes | ❌ | ❌ | out of scope (also unimplemented in nvi) |
 | `perl` | yes | ❌ | ❌ | out of scope (scripting) |
@@ -207,7 +207,7 @@ parity row can be checked against the source description quickly.
 | `previous` | yes | ✅ | ✅ | |
 | `print` | yes | ✅ | ✅ | |
 | `put` | yes | ✅ | ✅ | |
-| `quit` | yes | ✅ | ✅ | |
+| `quit` | yes | ✅ | ✅ | Deliberate difference (catalog D523, user decision): after any failed write -- whole buffer or a range, this file or another, append or not -- `:q`, and the other commands that leave the buffer (`:e`, `:n`, `:prev`, `:rew`, the tag commands, `^^`, `:recover`), refuse without `!` with "The last write of NAME failed; write or use ! to override", even when the buffer had no changes; nvi lets them go ahead (after a truncated write the file's text is then lost). A later successful write of the whole buffer clears this. A refused write (read-only, file exists, partial range, newer on disk, backup failure, no safety copy) does not count, as it leaves the file alone. GoVi.app's close-window warning covers it too. Not yet: `:cd`'s refusal and the `:!` "modified" warning ignore it, and `^G` and showmode still call such a buffer unmodified |
 | `read` | yes | ✅ | ✅ | |
 | `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept) |
 | `resize` | yes | ✅ | ✅ | grow/shrink current split |
@@ -234,10 +234,10 @@ parity row can be checked against the source description quickly.
 | `visual` / `vi` | yes | ✅ | ✅ | ex->vi switch; vi-mode `:vi[sual] file` edits that file (nvi C_VISUAL_VI is `ex_edit`), `:Vi` opens it in a split |
 | `viusage` | yes | ✅ | ✅ | |
 | `vsplit` | yes | ✅ | ✅ | |
-| `write` | yes | ✅ | ✅ | |
+| `write` | yes | ✅ | ✅ | Writes into the file itself, as nvi does: a link stays a link, hard links see the new text, and the inode, owner and mode are kept (catalog D522). Deliberate differences: (1) before it truncates an existing regular file, govi writes a safety copy of the text to `recdir` in its recovery-file format (option `writecopy`; for another file or an unnamed buffer the copy is named for the target, so `vi -r TARGET` recovers it); if the copy cannot be made the write is refused, saying why ("NAME: no safety copy (WHY), not written; use ! to override"), and `w!` writes without it -- nvi truncates regardless. (2) When a write fails after the truncation, nvi's "NAME: WARNING: FILE TRUNCATED" is followed by "The text is in a recovery file; recover it with vi -r NAME", and that copy is kept, even across `:q!` and a clean exit, until a later write of the whole buffer to that file succeeds. (3) A ^C before the truncation leaves the file untouched; a ^C during the write is reported as a failed write (nvi counts an interrupted write as a success). (4) A forced write (`w!`) of a file without write permission replaces it and keeps its mode (catalog D110, user decision; nvi: Permission denied); only this case uses a temp file and rename. (5) Any failed write makes leaving the buffer need `!` (see `quit`; catalog D523) |
 | `wn` | yes | ✅ | ✅ | write and go to next file |
-| `wq` | yes | ✅ | ✅ | |
-| `xit` | yes | ✅ | ✅ | |
+| `wq` | yes | ✅ | ✅ | the write is as `write` (safety copy, catalog D522); a failed write keeps govi running |
+| `xit` | yes | ✅ | ✅ | writes if the buffer is modified or, unlike nvi, if the last write failed (catalog D523); the write is as `write` |
 | `yank` | yes | ✅ | ✅ | |
 | `z` | yes | ✅ | ✅ | window of lines around a line (`-` `.` `+` `^` `=`, count, `#` `l` `p` flags), sized by the `window` option as in nvi; in vi the lines go to the output overlay |
 | `~` | yes | ✅ | ✅ | |
@@ -258,7 +258,7 @@ auditing reads of each name outside `engine/options.go`.
 | `altwerase` | yes | ⚙️ | ⚙️ | word-erase variant not wired |
 | `autoindent` | yes | ✅ | ✅ | |
 | `autoprint` | yes | ⚙️ | ⚙️ | ex auto-print not wired |
-| `autowrite` | yes | ✅ | ✅ | honored by the nvi `file_m1` family (`:n`/`:prev`/`:rew`, tag jumps/pop/push, `^^`) and suspend; the historic `:!`-warns-first corner is not wired |
+| `autowrite` | yes | ✅ | ✅ | honored by the nvi `file_m1` family (`:n`/`:prev`/`:rew`, tag jumps/pop/push, `^^`) and suspend; the historic `:!`-warns-first corner is not wired. After a failed write it also writes an unmodified buffer again (catalog D523) |
 | `backup` | yes | ⚙️ | ⚙️ | |
 | `beautify` | yes | ⚙️ | ⚙️ | |
 | `cdpath` | yes | ✅ | ✅ | |
@@ -295,7 +295,7 @@ auditing reads of each name outside `engine/options.go`.
 | `print` | yes | ⚙️ | ⚙️ | option value never read; printable-char display is hardcoded, not driven by this option |
 | `prompt` | yes | ⚙️ | ⚙️ | ex `:` prompt always shown |
 | `readonly` | yes | ✅ | ✅ | |
-| `recdir` | yes | ✅ | ✅ | recovery directory |
+| `recdir` | yes | ✅ | ✅ | recovery directory; also holds the safety copies a write makes before it truncates a file (see `writecopy`, catalog D522) |
 | `redraw` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
 | `remap` | yes | 🟡 | 🟡 | on (the default): a map's RHS is mapped again as it is read, as nvi does (an RHS that begins with its own LHS does not map those keys again); a map that never ends runs until ^C, as in nvi, which has no limit. off: the RHS is sent literally. A cursor-key string in an RHS is not turned into the key (nvi's terminal keys are maps) |
 | `report` | yes | ✅ | ✅ | |
