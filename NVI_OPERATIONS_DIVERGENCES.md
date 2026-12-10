@@ -623,14 +623,14 @@ numbered list when the list is next renumbered.
 - nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
 - [FIXED] level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
 - [FIXED] level 4: [D477](#D477) -- a new split screen starts with no alternate file name; nvi copies it (screen_init)
-- level 5: [D478](#D478) -- `-c` with a `-t` tag that is not found: the tag error is missing from the startup output
-- level 5: [D479](#D479) -- `vi -e -t nosuch`: no Press Enter prompt after the tag error
-- level 5: [D480](#D480) -- Q mode `e file|p`: govi prints the status line before the command's output
+- [FIXED] level 5: [D478](#D478) -- `-c` with a `-t` tag that is not found: the tag error is missing from the startup output
+- [FIXED] level 5: [D479](#D479) -- `vi -e -t nosuch`: no Press Enter prompt after the tag error
+- [FIXED] level 5: [D480](#D480) -- Q mode `e file|p`: govi prints the status line before the command's output
 - level 5: [D481](#D481) -- `:version` outside vi mode lacks nvi's final period
-- level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
+- [FIXED] level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
 - [FIXED] level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
 - [FIXED] level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
-- level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
+- [FIXED] level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
 - [FIXED] level 4: [D486](#D486) -- `!` is taken as a force flag on ex commands that have none (`:2p!`, `:2co! 0`, `:2k! x` run in govi; nvi gives usage errors)
 - [FIXED] level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
 - level 5: [D488](#D488) -- nvi drops a character where it wraps long output in the vi overlay (nvi bug; proposed keep)
@@ -7895,7 +7895,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D478"></a>
 
-### D478 -- `-c` with a `-t` tag that is not found loses the tag error
+### D478 -- `-c` with a `-t` tag that is not found loses the tag error [FIXED]
 - Kind: cosmetic
 - Operation(s): `-c` with a missing `-t` tag
 - Fixture: f.txt (`one`, `two`, `three`), a tags file
@@ -7904,11 +7904,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "three" and the prompt only; the tag error is not in the startup output.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `vi -c p -t nosuch f.txt` prints "nosuch: tag not found", then "three", then "Press Enter to continue:" (the screen stays ex's through the tag lookup, common/main.c). Test: cmd/govi TestRun_tagNotFoundWithCommandD478.
 - Found by: fixstartout agent
 
 <a id="D479"></a>
 
-### D479 -- Ex mode with a `-t` tag that is not found: no prompt
+### D479 -- Ex mode with a `-t` tag that is not found: no prompt [FIXED]
 - Kind: cosmetic
 - Operation(s): `vi -e -t` with a missing tag
 - Fixture: f.txt, a tags file
@@ -7917,11 +7918,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the error, then ":" straight away.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `vi -e -t nosuch f.txt` prints the tag error and waits at "Press Enter to continue:" before the first ":". Test: cmd/govi TestRun_exTagNotFoundStartupD479.
 - Found by: fixstartout agent
 
 <a id="D480"></a>
 
-### D480 -- Q mode: the status line of `:e` comes before the rest of the line's output
+### D480 -- Q mode: the status line of `:e` comes before the rest of the line's output [FIXED]
 - Kind: cosmetic
 - Operation(s): `:e file|cmd` in ex mode
 - Fixture: f.txt, g.txt (`g1`, `g2`)
@@ -7930,6 +7932,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the status line first, then "g2".
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): in Q mode `e g.txt|p` prints `g2` and then the file-entry status (nvi SC_STATUS, printed at the next ex loop). The text stays govi's "N lines, M characters" ([D193](#D193) KEEP). Silent and batch sessions omit it, so the first `:f` says "new file". Left: the recovery status is not routed this way. Tests: engine TestExFileStatusAfterOutputD480, TestExFileStatusSilentD480.
 - Found by: fixstartout agent
 
 <a id="D481"></a>
@@ -7947,7 +7950,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D482"></a>
 
-### D482 -- Keys typed ahead at the startup prompt are lost after `Q`
+### D482 -- Keys typed ahead at the startup prompt are lost after `Q` [FIXED]
 - Kind: behavioral
 - Operation(s): typeahead across the startup Press Enter prompt and `Q`
 - Fixture: f.txt (`one`, ...)
@@ -7957,6 +7960,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - Notes: compare [D178](#D178) (keys in the same burst as `Q`).
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `vi -c zzz f.txt` then `"\rQ1p\r"` runs `Q` and then `1p`: keys queued at `Q` go to the ex reader, and a tty line feed (tcell's Ctrl-J) is a newline there. Left: govi echoes `:1p` on its own row where nvi overwrites the prompt (`:one`). [D178](#D178) (keep govi) still holds. Tests: frontend/tcell TestEventBytesCtrlJIsNewlineD482, TestPopAheadLineD482, TestProcessEventsTypeaheadD482; engine TestExTypeaheadViReturnsD178.
 - Found by: fixstartout agent
 
 <a id="D483"></a>
@@ -7991,7 +7995,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D485"></a>
 
-### D485 -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
+### D485 -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent [FIXED]
 - Kind: behavioral
 - Operation(s): `vi -e -s` (or `ex -s`) with stdin a terminal
 - Fixture: f.txt
@@ -8001,6 +8005,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixstartenv agent (code reading after the D473 fix), 2026-12-09
 - Notes: [D473](#D473) fixed the message prefix and exit status for this case. Also: vi with redirected stdin does not make a later `Q` a script, where nvi does.
 - **Decided (user, 2026-12-09, round 2):** follow nvi (low importance).
+- Fixed (2026-12-09, user: follow nvi, low importance): `vi -e -s` at a terminal is silent (autoprint, prompt, verbose, warn off; no startup files) on the real ex screen, so `:vi` enters vi and a/i/c autoindent. Redirected stdin stays the headless batch host. Vi with redirected stdin is G_SCRIPTED: a later `Q` reads a script ("script, N:", exit 1 on the first failure). Left: nvi also reads vi keys from that stdin (cl/cl_read.c). Tests: engine TestExSilentNotScriptedD485; frontend/tcell TestScriptedExFeedStopsD485; cmd/govi TestRun_exDashSOnTTYD473, TestRun_viScriptedStdinD485.
 - Found by: fixstartenv agent
 
 <a id="D486"></a>
