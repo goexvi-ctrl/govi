@@ -396,6 +396,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	tagLoaded := false
 	var tagErr error
 	if opts.Tag != "" {
+		// nvi looks the tag up on the ex screen when it has not switched
+		// to vi yet: ex mode, or vi with -c (common/main.c). A search
+		// miss is then startup output, and the file starts on its last
+		// line. vi -t with no -c has already switched to vi.
+		if exMode || len(opts.Commands) > 0 {
+			eng.SetTagExScreen()
+		}
 		tagLoaded, tagErr = eng.StartupTag(opts.Tag, openArgs)
 	}
 	if tagLoaded {

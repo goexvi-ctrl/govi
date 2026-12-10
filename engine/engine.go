@@ -321,6 +321,10 @@ type Engine struct {
 	// SC_SSWITCH after the ex command that just ran. exExecuteOne clears it
 	// at the start of each command.
 	fileScreenChanged bool
+	// exitSet is the SC_EXIT / SC_EXIT_FORCE part of that. A file switch
+	// (SC_FSWITCH) sets fileScreenChanged only, so the rest of a '|' line
+	// still runs; a quit does not (ex/ex.c rsuccess). Cleared with it.
+	exitSet bool
 	// motionBerrSet means a vi motion already put its M_BERR text up
 	// (verbose). The caller then must not also ring (common/msg.c msgq).
 	motionBerrSet bool
@@ -348,6 +352,12 @@ type Engine struct {
 	// queues the -c command in file_cinit, to run when the editor starts, so
 	// it starts on the tag line instead of the last line (D393).
 	startupTagSet bool
+	// tagExScreen is set for a -t lookup nvi runs while the screen is still
+	// ex's: ex mode, or vi with -c (common/main.c switches to vi before
+	// ex_tag_first only when there is no -c). Open then starts on the last
+	// line, as file_cinit does in ex, and a search miss is startup output.
+	// StartupTag clears it.
+	tagExScreen bool
 	// inStartupCmd is set while the -c/+cmd command runs on the startup
 	// ex screen (runStartupCmdNow): what it writes is startup output,
 	// which the host shows before the first screen.
@@ -498,7 +508,7 @@ func (e *Engine) Open(path string) error {
 	if e.startup {
 		s.centerNext = true
 	}
-	if s.mode == ModeExText || e.startup {
+	if s.mode == ModeExText || e.startup || e.tagExScreen {
 		if n := s.store.Lines(); n > 0 {
 			s.cursor = Pos{Line: n, Col: s.nviNonblank(n)}
 			s.desiredCol = s.displayCursorColOf(n, s.cursor.Col)

@@ -314,7 +314,14 @@ func (e *Engine) tagJumpWord() error {
 // argument list, and true is returned. Otherwise the error is returned and the caller
 // edits the files as usual. The tag line is centered on the first screen
 // (ex_tag_first sets SC_SCR_CENTER; D393).
+// SetTagExScreen marks the next StartupTag as nvi's ex-screen lookup
+// (ex mode, or vi with -c). StartupTag clears the mark.
+func (e *Engine) SetTagExScreen() { e.tagExScreen = true }
+
 func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
+	if e.tagExScreen {
+		defer func() { e.tagExScreen = false }()
+	}
 	if err := e.tagPush(tag, false, false); err != nil {
 		return false, err
 	}
@@ -435,8 +442,27 @@ func (e *Engine) applyTagAddress(excmd, tag string, switched bool) {
 // the status): "; "-joined on the status row after ^], a "Press any key"
 // listing after a colon command. So in vi the error is queued ahead of the
 // status line; in ex mode it replaces it.
+//
+// The search miss is an M_ERR (ex_tag.c tag_msg TAG_SEARCH) and the command
+// still succeeds (tagq_push ignores ctag_search). A script and ex -s still
+// show M_ERR, but a silent ExBatchLine drops a success command's message,
+// so the text is written as ex output here, with the script's place. A -t
+// lookup on the ex screen (tagExScreen) writes it as startup output and
+// leaves the file status on the message line. Neither path fails the command.
 func (e *Engine) tagAddrErr(switched bool, msgs ...string) {
 	s := e.scr
+	if e.tagExScreen {
+		for _, m := range msgs {
+			e.startupError(m)
+		}
+		return
+	}
+	if e.exSilent || (s.mode == ModeExText && (e.silent || e.batch)) {
+		for _, m := range msgs {
+			e.exEchoMsg(e.placeMsg(m), MsgError)
+		}
+		return
+	}
 	if switched && s.msg != "" && s.msg == e.statusMsg && s.mode != ModeExText {
 		for _, m := range msgs {
 			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})

@@ -502,6 +502,13 @@ func (e *Engine) exExecute(line string) error {
 			}
 			return err
 		}
+		// nvi ex/ex.c: SC_EXIT or SC_EXIT_FORCE drops the rest of the line
+		// (rsuccess). A :g/:v or an addressed @ still queued already
+		// failed in fileScreenBusy. A file switch does not set exitSet,
+		// so :w and :e still run the rest of the line.
+		if e.exitSet && !e.fileScreenPending() {
+			return nil
+		}
 		if e.cscopeCont != nil {
 			// The find paused at a full screen of preamble lines. The
 			// rest of this line runs when that read finishes (D469).
@@ -577,6 +584,7 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	// next command, so a switch notes the flag after the +cmd returns
 	// (afterFileScreen), not before it.
 	e.fileScreenChanged = false
+	e.exitSet = false
 	// In ex mode every ex command counts as a command (nvi ex/ex.c:1345-1346;
 	// see moreFilesCheck). From vi the ':' key was already counted.
 	if e.scr.mode == ModeExText {
@@ -688,6 +696,14 @@ func (e *Engine) fileScreenPending() bool {
 // opened or closed a screen, or is exiting.
 func (e *Engine) noteFileScreen() {
 	e.fileScreenChanged = true
+}
+
+// noteExit records nvi's SC_EXIT or SC_EXIT_FORCE. The command has quit
+// (the whole editor, or just this screen when another remains). The rest
+// of a '|' line does not run.
+func (e *Engine) noteExit() {
+	e.exitSet = true
+	e.noteFileScreen()
 }
 
 // globalScreenMsg and atScreenMsg are nvi's M_ERR texts when a :g/:v or an

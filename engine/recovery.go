@@ -730,12 +730,22 @@ func (e *Engine) scanRecovery(name string, watch bool) (best *recoveredFile, int
 	}
 }
 
+// noRecoveryError is nvi's rcv_read M_INFO "No files named %s, readable by
+// you, to recover" (common/recover.c). Error() is that sentence, so -r and
+// any caller that prints the error stays the same. :recover wraps only this
+// type with infoFail: a script hides an M_INFO message and still stops.
+type noRecoveryError struct{ name string }
+
+func (e *noRecoveryError) Error() string {
+	return fmt.Sprintf("No files named %s, readable by you, to recover", e.name)
+}
+
 // findRecovery returns the newest recovery file for name, text and all (see
 // scanRecovery).
 func (e *Engine) findRecovery(name string) (*recoveredFile, error) {
 	rec, _ := e.scanRecovery(name, false)
 	if rec == nil {
-		return nil, fmt.Errorf("No files named %s, readable by you, to recover", name) // nvi rcv_read
+		return nil, &noRecoveryError{name} // nvi rcv_read
 	}
 	if err := readRecoveryBody(rec); err != nil {
 		return nil, fileSysErr(rec.path, err)
@@ -1013,6 +1023,10 @@ func (e *Engine) exRecover(c *exCmd) error {
 		return fmt.Errorf("No write since last change (use :recover! to override)")
 	}
 	if err := e.Recover(name); err != nil {
+		var nr *noRecoveryError
+		if errors.As(err, &nr) {
+			return e.infoFail(err.Error()) // M_INFO: hidden in a script (D321)
+		}
 		return err
 	}
 	e.noteFileScreen() // nvi ex_recover sets SC_FSWITCH after file_init

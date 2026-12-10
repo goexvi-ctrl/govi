@@ -995,7 +995,7 @@ func (e *Engine) exWriteQuit(c *exCmd) error {
 		return e.withWriteMsg(err)
 	}
 	e.finishQuit()
-	e.noteFileScreen() // nvi ex_wq sets SC_EXIT after the write
+	e.noteExit() // nvi ex_wq sets SC_EXIT after the write
 	return nil
 }
 
@@ -1163,7 +1163,7 @@ func (e *Engine) exXit(c *exCmd) error {
 		return e.withWriteMsg(err)
 	}
 	e.finishQuit()
-	e.noteFileScreen() // nvi ex_xit sets SC_EXIT after the write
+	e.noteExit() // nvi ex_xit sets SC_EXIT after the write
 	return nil
 }
 
@@ -1193,8 +1193,8 @@ func (e *Engine) exQuit(c *exCmd) error {
 	if err := e.moreFilesCheck(c.force); err != nil {
 		return err
 	}
-	e.finishQuit()     // close just this screen if others remain, else exit
-	e.noteFileScreen() // nvi ex_quit sets SC_EXIT / SC_EXIT_FORCE
+	e.finishQuit() // close just this screen if others remain, else exit
+	e.noteExit()   // nvi ex_quit sets SC_EXIT / SC_EXIT_FORCE
 	return nil
 }
 
