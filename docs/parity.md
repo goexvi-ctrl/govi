@@ -239,10 +239,10 @@ parity row can be checked against the source description quickly.
 | `wq` | yes | ✅ | ✅ | |
 | `xit` | yes | ✅ | ✅ | |
 | `yank` | yes | ✅ | ✅ | |
-| `z` | yes | ❌ | ❌ | ex-mode window display around a line; not implemented |
+| `z` | yes | ✅ | ✅ | window of lines around a line (`-` `.` `+` `^` `=`, count, `#` `l` `p` flags), sized by the `window` option as in nvi; in vi the lines go to the output overlay |
 | `~` | yes | ✅ | ✅ | |
 
-**Missing ex commands:** `^D`, `mkexrc`, `z` (three real gaps); plus
+**Missing ex commands:** `^D`, `mkexrc` (two real gaps); plus
 `open`, `perl`, `perldo`, `script`, `tcl` (out of scope by design).
 
 ---
@@ -300,7 +300,7 @@ auditing reads of each name outside `engine/options.go`.
 | `remap` | yes | ⚙️ | ⚙️ | maps are NON-remapping (RHS sent literally, `maps.go:163`); they never expand recursively |
 | `report` | yes | ✅ | ✅ | |
 | `ruler` | yes | ✅ | ✅ | |
-| `scroll` | yes | ⚙️ | ⚙️ | matches nvi in vi mode anyway: nvi's `^D`/`^U` use `defscroll` (a `^D` count), not this option; nvi reads `scroll` only in ex contexts govi lacks (`:z` sizing, ex `^D`). `:set all` shows the nvi-derived default (window/2) |
+| `scroll` | yes | ⚙️ | ⚙️ | matches nvi in vi mode anyway: nvi's `^D`/`^U` use `defscroll` (a `^D` count), not this option; nvi reads `scroll` only in ex contexts govi lacks (ex `^D`); nvi's `:z` is sized by `window`, not `scroll`. `:set all` shows the nvi-derived default (window/2) |
 | `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match (D144, awaiting a decision) |
 | `sections` | yes | ⚙️ | ⚙️ | `[[`/`]]` use built-in defaults |
 | `secure` | yes | ✅ | ✅ | |
@@ -414,8 +414,8 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
   program corrupted). Normal editing still uses diffed, burst-coalesced paints.
   The 🟡 rows above are display-layer differences (wrapped-line scrolling,
   ex-screen layout, info-message pagination), not behavior gaps.
-- **Ex commands:** 71 of 74 in-scope commands done. Genuine gaps: `^D` scroll,
-  `:mkexrc`, `:z`. Out of scope: `:open`, `:perl`, `:perldo`, `:script`,
+- **Ex commands:** 72 of 74 in-scope commands done. Genuine gaps: `^D` scroll,
+  `:mkexrc`. Out of scope: `:open`, `:perl`, `:perldo`, `:script`,
   `:tcl`. `:display` answers all four subcommands but formats `buffers` and
   `tags` differently from nvi.
 - **Options:** all 73 shared nvi options are settable; ~31 are functional and ~42

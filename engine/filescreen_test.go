@@ -20,8 +20,8 @@ var nviCmdNames = []string{"\x04", "!", "#", "&", "*", "<", "=", ">", "@",
 	"unmap", "v", "version", "visual", "viusage", "vsplit", "write", "wn",
 	"wq", "xit", "yank", "z", "~"}
 
-// nviNotInGovi are the nvi commands govi leaves out (D135, D073).
-var nviNotInGovi = []string{"open", "perl", "perldo", "script", "tcl", "z"}
+// nviNotInGovi are the nvi commands govi leaves out (D135).
+var nviNotInGovi = []string{"open", "perl", "perldo", "script", "tcl"}
 
 // TestExCommandLookupNvi (D334): a command name is the first command in
 // nvi's table that starts with it (ex/ex.c ex_comm_search), for every prefix

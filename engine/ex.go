@@ -143,8 +143,8 @@ func init() {
 		// nvi's command table order (ex/ex_cmd.c): findCmd takes the first
 		// command whose name starts with what was typed, as nvi's
 		// ex_comm_search does, so ":h" is help, ":b" bg and ":ch" change.
-		// open, perl, perldo, script, tcl and z are not here (D135, D073):
-		// their names are unknown commands in govi.
+		// open, perl, perldo, script and tcl are not here (D135): their
+		// names are unknown commands in govi.
 		// ^D scrolls: it prints the scroll option's number of lines after
 		// the current one (nvi C_SCROLL, ex_pr). Ex reads it as the command
 		// when ^D is typed at the start of the ":" line.
@@ -220,6 +220,7 @@ func init() {
 		{full: "wq", fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
 		{full: "xit", fn: (*Engine).exXit, addr: addr2All | addrZeroDef},
 		{full: "yank", fn: (*Engine).exYank, addr: addr2},
+		{full: "z", fn: (*Engine).exZ, addr: addr1},
 		{full: "~", fn: (*Engine).exTilde, addr: addr2 | addrZero},
 	}
 }

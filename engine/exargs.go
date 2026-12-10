@@ -30,6 +30,7 @@ var exArgSyntax = map[string]struct{ syntax, usage string }{
 	"put":    {"b", "[line] pu[t] [buffer]"},
 	"t":      {"l1", "[line [,line]] t line [flags]"},
 	"yank":   {"bca", "[line [,line]] ya[nk] [buffer] [count]"},
+	"z":      {"3c01", zUsage},
 }
 
 // exArgErr runs nvi's argument parse for c (ex/ex.c ex_cmd, the loop over
@@ -73,6 +74,14 @@ func (e *Engine) exArgErr(c *exCmd) error {
 		switch np[i] {
 		case '1': // + - ^ # l p
 			for len(a) > 0 && strings.ContainsRune("+-^#lp", a[0]) {
+				a = a[1:]
+			}
+		case '2', '3': // - . + ^, and = for "3"
+			set := "-.+^"
+			if np[i] == '3' {
+				set += "="
+			}
+			for len(a) > 0 && strings.ContainsRune(set, a[0]) {
 				a = a[1:]
 			}
 		case 'b': // buffer

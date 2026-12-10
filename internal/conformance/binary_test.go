@@ -103,7 +103,15 @@ var batchOutputCases = []struct {
 	{"vglobal-bang-delim", exFq, []string{"v!foo!d", "%p"}},
 	// The shell's $0 is its base name (D154).
 	{"shell-argv0", "a\n", []string{"%!echo $0", "%p"}},
+	// :z and its types, counts and flags (D073).
+	{"z-types", zLines, []string{"set window=7", "z", "2z", "6z+", "6z-", "6z.", "9z^", "6z=", "6z=3", "12z", "1", "z3"}},
+	{"z-flags", zLines, []string{"6z.3 #", ".=", "6z=3 #", ".=", "6z3 -l", ".=", "6z-.2", "6z 3 p"}},
+	{"z-counts", zLines, []string{"6z0", ".=", "6z.0", "6z=0", "6z4294967298", ".=", "3z.1", "''=", "g/1/z1", "g/1/z=1"}},
+	{"z-number", zLines, []string{"set nu window=5", "4z", "4z=", "4z^ #"}},
 }
+
+// zLines is twelve lines for the :z cases.
+const zLines = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12\n"
 
 // exFq is the catalog's "fq" fixture.
 const exFq = "aa foo\nbb bar\ncc foo bar\ndd baz\nee foo\nff qux\n"
