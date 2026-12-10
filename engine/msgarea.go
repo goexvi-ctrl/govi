@@ -915,10 +915,16 @@ func (e *Engine) areaKey(ev Event) bool {
 	}
 	pg := a.pages[a.cur]
 	a.cur++
+	quit := pg.wtype == swQuit && (r == 'q' || r == 0x03)
+	if quit {
+		// q (or an interrupt) ends the output (nvi vs_wait CH_QUIT). A
+		// cscope find paused on this page drops its connection: nvi's
+		// parse keeps reading after q, and a child that writes forever
+		// never returns (D469).
+		e.abortCscopeRead()
+	}
 	switch {
-	case pg.wtype == swQuit && (r == 'q' || r == 0x03):
-		// q (or an interrupt) ends the output: it sets the interrupt flag
-		// (nvi vs_wait CH_QUIT, G_INTERRUPTED), which the vi loop reports.
+	case quit:
 		e.dismissArea(s)
 		s.msg, s.msgKind = "Interrupted", MsgError
 	case a.waiting():
@@ -929,6 +935,10 @@ func (e *Engine) areaKey(ev Event) bool {
 		s.pendingOutput = nil
 		s.msg, s.msgKind = "", MsgNone
 		e.enterCmdline(':')
+	case e.cscopeCont != nil && pg.wtype == swQuit:
+		// The key continues the find: another screenful, or the count
+		// line and the rest of the query (D469).
+		e.resumeCscope(s)
 	default:
 		e.dismissArea(s)
 	}

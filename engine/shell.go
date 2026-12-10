@@ -469,7 +469,24 @@ func (e *Engine) bangEcho(s string) {
 // has run, so ex's closing "!" and autoprint still happen (nvi ex_bang). A
 // shell that could not be run is two messages (shellFailMsgs).
 func (e *Engine) bangError(cmd string, err error) {
+	e.reportShellFail(shellFailMsgs(e.shellProg(), cmd, err))
+}
+
+// filterBangError is bangError for a filter (ex_filter, D413). A shell that
+// cannot be started is reported in the filter's order: proc_wait's status
+// line, then the child's execl line. :! and :sh keep the order the child
+// prints, execl and then the status (D364).
+func (e *Engine) filterBangError(cmd string, err error) {
 	msgs := shellFailMsgs(e.shellProg(), cmd, err)
+	if launchFailed(err) && len(msgs) >= 2 {
+		msgs[0], msgs[1] = msgs[1], msgs[0]
+	}
+	e.reportShellFail(msgs)
+}
+
+// reportShellFail shows the shell-failure messages bangError and
+// filterBangError build, with the script's place filled in.
+func (e *Engine) reportShellFail(msgs []string) {
 	for i, m := range msgs {
 		msgs[i] = e.placeMsg(m)
 	}
@@ -679,7 +696,7 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 		// and reports the failure as a message, not a command error. A launch
 		// failure leaves the buffer unchanged.
 		if _, ok := exitedNonzero(err); !ok {
-			e.bangError(cmd, err)
+			e.filterBangError(cmd, err)
 			return nil
 		}
 	}

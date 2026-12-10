@@ -46,9 +46,40 @@ if ($mode eq "die") {
 if ($mode eq "query-stderr") {
     my $line = <STDIN>;
     flood(\*STDERR);
+    # A newline before the count, so fgets sees the count at the start of
+    # a buffer. Without it the count is glued onto the flood and the next
+    # read blocks on ">> " (D469).
+    print "\ncscope: 0 lines\n>> ";
+    while (<STDIN>) {}
+    exit 0;
+}
+if ($mode eq "die-nl") {
+    my $line = <STDIN>;
+    print "partial\n";
+    exit 0;
+}
+if ($mode eq "noise") {
+    my $line = <STDIN>;
+    print "noise\ncscope: 0 lines\n>> ";
+    while (<STDIN>) {}
+    exit 0;
+}
+if ($mode eq "long") {
+    my $line = <STDIN>;
+    print "x" x 3000, "\ncscope: 0 lines\n>> ";
+    while (<STDIN>) {}
+    exit 0;
+}
+if ($mode eq "blob") {
+    my $line = <STDIN>;
+    flood(\*STDOUT);
     print "cscope: 0 lines\n>> ";
     while (<STDIN>) {}
     exit 0;
+}
+if ($mode eq "forever") {
+    my $line = <STDIN>;
+    while (1) { print "noise\n"; }
 }
 if ($mode eq "write" || $mode eq "write-stderr" || $mode eq "stuck") {
     while (<STDIN>) {}
@@ -338,14 +369,17 @@ func TestCscopeDiesMidQueryD452(t *testing.T) {
 		return nil
 	})
 	t.Logf("find after death took %s, err=%v, connections=%d", time.Since(start), findErr, len(e.cscopes))
-	if findErr == nil {
-		t.Fatal("find returned nil, want an error from the dead cscope")
+	if findErr == nil || !strings.Contains(findErr.Error(), "Input/output error") {
+		t.Fatalf("find err %v, want Input/output error", findErr)
 	}
-	// A later kill must reap the child and return. The dead process is a
-	// zombie until then; waiting on it is immediate.
-	callWithin(t, 2*time.Second, pids, func() error {
-		return e.RunEx("cscope kill 1")
-	})
+	if !strings.Contains(strings.Join(cscopeTexts(e), "\n"), `"partial"`) {
+		t.Fatalf("messages %q, want the partial line", cscopeTexts(e))
+	}
+	// parse's io_err terminates the connection (D468). A later kill is not
+	// how it is reaped.
+	if len(e.cscopes) != 0 {
+		t.Fatalf("connections = %d, want 0", len(e.cscopes))
+	}
 	pidsDead(t, pids)
 }
 
@@ -358,4 +392,176 @@ func TestCscopeQueryStderrFloodD452(t *testing.T) {
 		return e.RunEx("cscope find g zz")
 	})
 	t.Logf("find with stderr flood took %s, msg=%q", time.Since(start), e.scr.msg)
+	if e.scr.msg != "No matches for query" {
+		t.Fatalf("msg %q, want No matches for query", e.scr.msg)
+	}
+	if len(e.cscopes) != 1 {
+		t.Fatalf("connections = %d, want 1", len(e.cscopes))
+	}
+	if !strings.Contains(strings.Join(cscopeTexts(e), ""), "xxxx") {
+		t.Fatalf("preamble was discarded: %q", cscopeTexts(e))
+	}
+}
+
+func cscopeTexts(e *Engine) []string {
+	var out []string
+	for _, m := range e.msgQueue {
+		out = append(out, m.text)
+	}
+	if e.scr.msg != "" {
+		out = append(out, e.scr.msg)
+	}
+	return out
+}
+
+// D468: a cscope that exits after a newline-terminated fragment reports the
+// fragment, then "Input/output error", and the connection is gone.
+func TestCscopeDieNewlineD468(t *testing.T) {
+	e, dir := mockCscopeDB(t, "die-nl")
+	addMockCscope(t, e, dir)
+	pids := connPIDs(e)
+	err := e.RunEx("cscope find g zz")
+	if err == nil || !strings.Contains(err.Error(), "Error: "+dir+": Input/output error") {
+		t.Fatalf("err %v", err)
+	}
+	if !strings.Contains(strings.Join(cscopeTexts(e), "\n"), dir+`: "partial"`) {
+		t.Fatalf("messages %q", cscopeTexts(e))
+	}
+	if len(e.cscopes) != 0 {
+		t.Fatalf("connections = %d, want 0", len(e.cscopes))
+	}
+	pidsDead(t, pids)
+}
+
+// D468: a failed parse does not query later connections, and does not keep
+// the one that died.
+func TestCscopeDieStopsLaterConnectionsD468(t *testing.T) {
+	e, dir := mockCscopeDB(t, "die")
+	addMockCscope(t, e, dir)
+	addMockCscope(t, e, dir)
+	if err := e.RunEx("cscope find g zz"); err == nil {
+		t.Fatal("find returned nil, want the I/O error")
+	}
+	if len(e.cscopes) != 1 {
+		t.Fatalf("connections = %d, want the unqueried one left", len(e.cscopes))
+	}
+}
+
+// D469: a line before the count is shown, the find succeeds, and the
+// connection stays.
+func TestCscopeNoiseBeforeCountD469(t *testing.T) {
+	e, dir := mockCscopeDB(t, "noise")
+	addMockCscope(t, e, dir)
+	if err := e.RunEx("cscope find g zz"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(cscopeTexts(e), "\n"), dir+`: "noise"`) {
+		t.Fatalf("messages %q", cscopeTexts(e))
+	}
+	if e.scr.msg != "No matches for query" {
+		t.Fatalf("msg %q", e.scr.msg)
+	}
+	if len(e.cscopes) != 1 {
+		t.Fatalf("connections = %d, want 1", len(e.cscopes))
+	}
+}
+
+// D469: fgets is 2047 data bytes. 3000 x's and a newline are two chunks,
+// 2047 and 953, and the count line after them is recognized.
+func TestCscopePreambleChunksD469(t *testing.T) {
+	e, dir := mockCscopeDB(t, "long")
+	addMockCscope(t, e, dir)
+	if err := e.RunEx("cscope find g zz"); err != nil {
+		t.Fatal(err)
+	}
+	var lens []int
+	for _, m := range e.msgQueue {
+		i := strings.LastIndex(m.text, `: "`)
+		if i < 0 {
+			continue
+		}
+		body := strings.TrimSuffix(m.text[i+3:], `"`)
+		if strings.Trim(body, "x") != "" {
+			t.Fatalf("chunk is not all x: %q", body[:min(20, len(body))])
+		}
+		lens = append(lens, len(body))
+	}
+	if len(lens) != 2 || lens[0] != 2047 || lens[1] != 953 {
+		t.Fatalf("chunk lengths %v, want 2047, 953", lens)
+	}
+	if e.scr.msg != "No matches for query" || len(e.cscopes) != 1 {
+		t.Fatalf("msg %q connections %d", e.scr.msg, len(e.cscopes))
+	}
+}
+
+// D469: endless preamble lines stop at the [q to quit] prompt instead of
+// hanging, and q drops the connection.
+func TestCscopeEndlessNoisePagesD469(t *testing.T) {
+	e, dir := mockCscopeDB(t, "forever")
+	addMockCscope(t, e, dir)
+	pids := connPIDs(e)
+	callWithin(t, 3*time.Second, pids, func() error {
+		drive(e, ":cs find g zz\r")
+		return nil
+	})
+	lines, _, prompt := page(e)
+	if prompt != promptMorePages {
+		t.Fatalf("prompt %q, lines %q", prompt, lines)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "noise") {
+		t.Fatalf("page %q, want the noise lines", lines)
+	}
+	drive(e, "q")
+	if len(e.cscopes) != 0 {
+		t.Fatalf("connections = %d after q, want 0", len(e.cscopes))
+	}
+	if e.scr.msg != "Interrupted" {
+		t.Fatalf("msg %q, want Interrupted", e.scr.msg)
+	}
+	pidsDead(t, pids)
+}
+
+// D469: a key other than q reads another screenful and leaves the connection.
+func TestCscopePageSpaceThenQuitD469(t *testing.T) {
+	e, dir := mockCscopeDB(t, "forever")
+	addMockCscope(t, e, dir)
+	pids := connPIDs(e)
+	callWithin(t, 3*time.Second, pids, func() error {
+		drive(e, ":cs find g zz\r ")
+		return nil
+	})
+	_, _, prompt := page(e)
+	if prompt != promptMorePages {
+		t.Fatalf("prompt after space %q", prompt)
+	}
+	if len(e.cscopes) != 1 {
+		t.Fatalf("connections = %d after space, want 1", len(e.cscopes))
+	}
+	drive(e, "q")
+	if len(e.cscopes) != 0 {
+		t.Fatalf("connections = %d after q, want 0", len(e.cscopes))
+	}
+	pidsDead(t, pids)
+}
+
+// D469: 300KB of 'x' with the count glued onto the same line is not a count
+// line. The first screen of x's appears, and q returns before the read that
+// would block on the prompt.
+func TestCscopeGluedCountPagesD469(t *testing.T) {
+	e, dir := mockCscopeDB(t, "blob")
+	addMockCscope(t, e, dir)
+	pids := connPIDs(e)
+	callWithin(t, 3*time.Second, pids, func() error {
+		drive(e, ":cs find g zz\r")
+		return nil
+	})
+	lines, _, prompt := page(e)
+	if prompt != promptMorePages || !strings.Contains(strings.Join(lines, ""), "xxxx") {
+		t.Fatalf("prompt %q, page starts %q", prompt, strings.Join(lines, "")[:min(40, len(strings.Join(lines, "")))])
+	}
+	drive(e, "q")
+	if len(e.cscopes) != 0 {
+		t.Fatalf("connections = %d after q, want 0", len(e.cscopes))
+	}
+	pidsDead(t, pids)
 }

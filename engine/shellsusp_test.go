@@ -264,6 +264,55 @@ func TestShellMissingProgram(t *testing.T) {
 	}
 }
 
+// D413: a filter whose shell is missing leaves the buffer unchanged, and
+// the two messages come in the filter's order: the status-127 line, then
+// the execl line. :! keeps execl then status (TestShellMissingProgram).
+func TestFilterMissingShellD413(t *testing.T) {
+	e, _, _ := newTestEngine(t, "line one\nline two\n")
+	e.EnterEx()
+	e.SetBatchMode()
+	e.SetScriptLine(1)
+	if _, err := e.ExBatchLine("set shell=/no/such/sh"); err != nil {
+		t.Fatal(err)
+	}
+	e.SetScriptLine(2)
+	out, err := e.ExBatchLine("1!tr a-z A-Z")
+	if err != nil {
+		t.Fatalf("filter failed the command: %v", err)
+	}
+	want := "script, 2: tr a-z A-Z: exited with status 127\n" +
+		"Error: script, 2: execl: /no/such/sh: No such file or directory"
+	if strings.Join(out, "\n") != want {
+		t.Fatalf("messages %q, want %q", out, want)
+	}
+	if got := bufText(e); got != "line one\nline two" {
+		t.Fatalf("buffer %q, want both lines", got)
+	}
+	e.SetScriptLine(3)
+	printed, err := e.ExBatchLine("%p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(printed, "\n") != "line one\nline two" {
+		t.Fatalf("%%p %q", printed)
+	}
+
+	// The same order on the vi screen.
+	e, _, _ = newTestEngine(t, "line one\nline two\n")
+	drive(e, ":set shell=/no/such/sh\r")
+	drive(e, ":1!tr a-z A-Z\r")
+	lines, _, _ := page(e)
+	joined := strings.Join(lines, "\n")
+	statusAt := strings.Index(joined, "exited with status 127")
+	execlAt := strings.Index(joined, "execl:")
+	if statusAt < 0 || execlAt < 0 || statusAt > execlAt {
+		t.Fatalf("vi messages %q", lines)
+	}
+	if got := bufText(e); got != "line one\nline two" {
+		t.Fatalf("vi buffer %q", got)
+	}
+}
+
 // D365: with the shell option empty nvi has no shell: :sh, :!, the filters,
 // :r ! and :w ! say "No shell edit option specified" and run nothing (:!
 // and the filters report it without failing, as ex_bang ignores the

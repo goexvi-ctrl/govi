@@ -453,6 +453,10 @@ func (e *Engine) runColon(line string) {
 		if start.marea != nil && e.scr != start {
 			e.scr.marea, start.marea = start.marea, nil
 		}
+	} else if e.cscopeCont != nil {
+		// More preamble is still unread: the prompt offers q, as nvi's
+		// vs_scroll does while parse is still in its fgets loop (D469).
+		wtype = swQuit
 	}
 	if !(e.termOut && !wasOut && e.termResolve(start, wtype)) {
 		e.exResolve(start, wtype)
@@ -494,6 +498,14 @@ func (e *Engine) exExecute(line string) error {
 				err = withDiscard(err)
 			}
 			return err
+		}
+		if e.cscopeCont != nil {
+			// The find paused at a full screen of preamble lines. The
+			// rest of this line runs when that read finishes (D469).
+			if c != nil && c.pipeRest != "" {
+				e.cscopeCont.after = c.pipeRest
+			}
+			return nil
 		}
 		if c == nil || c.pipeRest == "" {
 			return nil

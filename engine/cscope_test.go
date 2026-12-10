@@ -151,6 +151,27 @@ func TestCscopeUnknownSearchType(t *testing.T) {
 	}
 }
 
+func TestParseCscopeCountD469(t *testing.T) {
+	n, ok := parseCscopeCount("cscope: 0 lines\n")
+	if !ok || n != 0 {
+		t.Fatalf("zero count: %d %v", n, ok)
+	}
+	n, ok = parseCscopeCount("cscope: 12 lines\n")
+	if !ok || n != 12 {
+		t.Fatalf("count: %d %v", n, ok)
+	}
+	if _, ok = parseCscopeCount("cscope: 0 lines"); ok {
+		t.Fatal("a count without a newline matched")
+	}
+	glued := strings.Repeat("x", 10) + "cscope: 0 lines\n"
+	if _, ok = parseCscopeCount(glued); ok {
+		t.Fatal("a count not at the start of the buffer matched")
+	}
+	if _, ok = parseCscopeCount("cscope: lines\n"); ok {
+		t.Fatal("a count with no number matched")
+	}
+}
+
 func TestCscopeNoMatches(t *testing.T) {
 	e, _ := cscopeEngine(t)
 	if err := e.RunEx("cscope find g nonexistent_symbol_xyz"); err != nil {

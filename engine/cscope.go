@@ -17,7 +17,8 @@ import (
 // (^T) and :tagnext/:tagprev navigation. This mirrors nvi's ex/ex_cscope.c.
 //
 // A connection talks to its subprocess over two pipes: we write "<n><pattern>\n"
-// (n is the query number) and read back "cscope: <count> lines\n", that many
+// (n is the query number) and read back, in fgets chunks of 2047 bytes, any
+// lines before "cscope: <count> lines\n" (shown as "<dir>: \"...\""), that many
 // result lines, and a ">> " prompt. Each result line is
 //
 //	<filename> <context> <line number> <pattern>
@@ -371,10 +372,24 @@ func (c *cscopeConn) terminate() {
 
 // cscopeReset terminates and discards every cscope connection (nvi cscope_reset).
 func (e *Engine) cscopeReset() {
+	e.cscopeCont = nil
 	for _, c := range e.cscopes {
 		c.terminate()
 	}
 	e.cscopes = nil
+}
+
+// dropCscope terminates c and removes it from the connection list. nvi's
+// parse io_err calls terminate, which takes the connection off the list, so
+// a later "cscope kill" does not see it (D468).
+func (e *Engine) dropCscope(c *cscopeConn) {
+	c.terminate()
+	for i, x := range e.cscopes {
+		if x == c {
+			e.cscopes = append(e.cscopes[:i], e.cscopes[i+1:]...)
+			return
+		}
+	}
 }
 
 // cscopeKill implements "cscope kill number": terminate the n'th connection

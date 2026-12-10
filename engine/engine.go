@@ -159,6 +159,10 @@ type Engine struct {
 	// environment variable has been consulted yet.
 	cscopes    []*cscopeConn
 	cscopeInit bool
+	// cscopeCont is a :cscope find paused after a screenful of lines that
+	// arrived before "cscope: N lines" (nvi parse's msgq, which waits in
+	// vs_scroll). Nil when no find is waiting on a key (D469).
+	cscopeCont *cscopeCont
 
 	quit    bool
 	exitMsg string // set when a signal caused the exit; printed by the host
