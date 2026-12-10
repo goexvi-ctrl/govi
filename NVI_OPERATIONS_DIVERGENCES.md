@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 493 (D001-D493). D258-D493 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 494 (D001-D494). D258-D494 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -628,17 +628,18 @@ numbered list when the list is next renumbered.
 - level 5: [D480](#D480) -- Q mode `e file|p`: govi prints the status line before the command's output
 - level 5: [D481](#D481) -- `:version` outside vi mode lacks nvi's final period
 - level 4: [D482](#D482) -- keys typed ahead across the startup prompt and `Q` are lost
-- level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
+- [FIXED] level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
 - [FIXED] level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
 - level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
-- level 4: [D486](#D486) -- `!` is taken as a force flag on ex commands that have none (`:2p!`, `:2co! 0`, `:2k! x` run in govi; nvi gives usage errors)
-- level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
+- [FIXED] level 4: [D486](#D486) -- `!` is taken as a force flag on ex commands that have none (`:2p!`, `:2co! 0`, `:2k! x` run in govi; nvi gives usage errors)
+- [FIXED] level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
 - level 5: [D488](#D488) -- nvi drops a character where it wraps long output in the vi overlay (nvi bug; proposed keep)
 - level 5: [D489](#D489) -- text behind the overlay when ex output scrolls up over a scrolled screen (nvi leaves the rows where they were)
 - level 5: [D490](#D490) -- `q` at a cscope preamble page drops the connection (nvi keeps reading and hangs; proposed keep)
 - [FIXED] level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "<dir>: EOF" and keeps the connection
 - level 5: [D492](#D492) -- `leftright` with a long line of tabs hangs nvi (govi draws it; proposed keep)
 - level 5: [D493](#D493) -- `leftright` + `number`: a shifted colon line makes nvi repaint the text without numbers (proposed keep)
+- level 5: [D494](#D494) -- `:*` accepts an address (nvi: "Usage: * [buffer]")
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -672,7 +673,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D493, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D494, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -7960,7 +7961,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D483"></a>
 
-### D483 -- A capitalized name for a command without a new-screen form is accepted
+### D483 -- A capitalized name for a command without a new-screen form is accepted [FIXED]
 - Kind: behavioral
 - Operation(s): `:F`, `:Fi`, `:T`, `:Fz` and other capitalized names of commands that have no new-screen form
 - Fixture: any file
@@ -7970,6 +7971,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixexonly agent (batch, vi), 2026-12-09
 - Notes: the ex-screen case of `:Vi` / `:Visual` is fixed with [D349](#D349).
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): a capital on a command with no new-screen form is unknown, with the capital kept ("The F command is unknown", "The Fz command is unknown", `:Vs` too), in vi, Q and batch; print and preserve still run (ex/ex.c "Test for a newscreen associated with this command"). The [D349](#D349) ex-screen rules are unchanged. Test: engine/excmdname_test.go TestExCapitalNameD483.
 - Found by: fixexonly agent
 
 <a id="D484"></a>
@@ -8003,7 +8005,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D486"></a>
 
-### D486 -- `!` is taken as a force flag on ex commands that have none
+### D486 -- `!` is taken as a force flag on ex commands that have none [FIXED]
 - Kind: behavioral
 - Operation(s): `!` after print, number, `>`, `<`, copy, move, k, mark and other commands whose nvi syntax string has no `!`
 - Fixture: a 3-line file (`a`, `b`, `c`)
@@ -8013,11 +8015,12 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixbuffers agent (goterm), 2026-12-09
 - Notes: govi keeps a list of exceptions in parseEx; a rule from nvi's syntax strings (ex/ex_cmd.c) would cover #, <, =, args, display, file, list, move, mark, open, preserve, resize, shell, source, t, undo, unabbreviate, version, z and the usage commands too. edit, ex, next, vi-mode visual and vsplit take `!` through a special case in ex/ex.c. Related: [D286](#D286).
 - **Decided (user, 2026-12-09, round 2):** follow nvi, using nvi's command table to decide which commands take `!`.
+- Fixed (2026-12-09, user: follow nvi, using nvi's command table): `!` is the force flag only for a command with `!` in its ex_cmd.c syntax string (a new bang field in exCmds) and for edit, ex, next, vi-mode visual and vsplit; for every other command it is left as the argument, giving nvi's usage messages (`:2p!`, `:2nu!`, `:2>!`, `:0z!`, `:50z!`), "! 0: bad line specification" (`:co`, `:t`, `:m`) and "Usage: [line] k key" (`:2k! x`; `:k` now takes exactly one word). `:gui!` (govi-only) is now "Usage: gui". Left: [D165](#D165) `:unmap` usage, [D169](#D169) `:ab!` word check, [D494](#D494). Test: engine/excmdname_test.go TestExBangSyntaxD486.
 - Found by: fixbuffers agent
 
 <a id="D487"></a>
 
-### D487 -- Cursor after a pending ^V on the colon line
+### D487 -- Cursor after a pending ^V on the colon line [FIXED]
 - Kind: cosmetic
 - Operation(s): ^V on the `:` command line
 - Fixture: any file
@@ -8027,6 +8030,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixbuffers agent (goterm), 2026-12-09
 - Notes: [D050](#D050) fixed the same thing in insert mode.
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): a pending ^V on the `:` `/` `?` `!` prompts and on the ex input line of an a/i/c from vi shows `^` with the cursor on it, also in the last column (no extra row), at the start of a new row and on a leftright line (View.ColonLiteralNext, engine.ColonCursorText; terminal and GUI). Test: frontend/tcell/colonlnext_test.go TestFrontendColonLiteralNextCursor.
 - Found by: fixbuffers agent
 
 <a id="D488"></a>
@@ -8113,6 +8117,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: proposed keep (nvi bug). Related: [D143](#D143).
 - **Decided (user, 2026-12-09, round 2):** keep govi (nvi bug).
 - Found by: fixleftright agent
+
+<a id="D494"></a>
+
+### D494 -- `:*` accepts an address
+- Kind: behavioral
+- Operation(s): `:*` (execute a buffer) with a line address
+- Fixture: a 3-line file
+- Keys: batch `2*` ; `2*a` ; `2*!`
+- nvi: "Usage: * [buffer]" (`*` has no address flags in ex/ex_cmd.c, so an address is a usage error).
+- govi: "No previous buffer to execute" / "Buffer a is empty" / "Buffer ! is empty". `2@a` matches nvi.
+- Reproduced: fixexcmd agent (batch), main session (batch), 2026-12-09
+- Notes: related to [D486](#D486).
+- Found by: fixexcmd agent
 
 ## Excluded / not counted
 
