@@ -144,6 +144,14 @@ type screen struct {
 	statusText string
 	statusHold bool
 	statusGen  uint64
+	// scrolledUp is set by sm1up (nvi vs_sm_1up). vs_deleteln opens a
+	// blank row on LASTLINE, so the status text is gone. lineSwept is
+	// the same for a line deleted inside the map (vs_sm_delete).
+	// rcvSwept is rcv_init's busy message: BUSY_OFF clears LASTLINE
+	// when no message owns it (vs_busy, totalcount == 0).
+	scrolledUp bool
+	lineSwept  bool
+	rcvSwept   bool
 	msg        string
 	msgKind    MessageKind
 	// msgInv are the runs of msg in inverse video when msg is a status row
@@ -462,6 +470,12 @@ func (s *screen) appendLineAt(lno int64, runes []rune, resolved bool) {
 }
 
 func (s *screen) deleteLine(lno int64) {
+	// A line inside the map is removed with vs_deleteln, which discards
+	// the status row (vs_sm_delete). A line above or below the map only
+	// renumbers it.
+	if s.rows > 0 && lno >= s.top && lno <= s.tmap().lno {
+		s.lineSwept = true
+	}
 	// Log the marks the delete is about to invalidate, so an undo can put
 	// them back (nvi mark_insdel: MARK_DELETED and log_mark).
 	s.marks.EachOn(lno, func(name rune, mk mark.Mark) {

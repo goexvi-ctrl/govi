@@ -251,8 +251,12 @@ func (s *screen) smFillFill(lno int64) {
 	s.smFillMiddle(lno)
 }
 
-// sm1up is vs_sm_1up: scroll the map up one row.
-func (s *screen) sm1up() { s.setHmap(s.smNext(s.hmap())) }
+// sm1up is vs_sm_1up: scroll the map up one row. The curses deleteln
+// that scrolls it pushes the status row off the screen (vs_deleteln).
+func (s *screen) sm1up() {
+	s.scrolledUp = true
+	s.setHmap(s.smNext(s.hmap()))
+}
 
 // sm1down is vs_sm_1down: scroll the map down one row.
 func (s *screen) sm1down() {

@@ -33,6 +33,11 @@ func (e *Engine) editIncrement(delta int64, count int) error {
 	if beg >= len(line) {
 		return notNum
 	}
+	// v_increment refreshes when it had to walk to the number. The
+	// cursor stays where it was (govi does not adopt nvi's move).
+	if beg != s.cursor.Col {
+		e.viPaintOnly(false)
+	}
 	const (
 		dec = iota
 		sdec

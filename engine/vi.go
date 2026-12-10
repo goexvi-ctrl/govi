@@ -283,6 +283,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 			e.viReport()
 		}
 		m.cmdMapped = false // changes made outside a vi command do not join
+		e.noteViCommand()
 	}
 }
 
@@ -433,6 +434,9 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	}
 	m.cmdQuote = false
 	s.msg, s.msgKind = "", MsgNone
+	// The text put back on the row for display is not a message this
+	// command posted. Clearing it here lets the same words count again.
+	e.rowEcho = false
 	// A count that does not fit: nvi reads the rest of its digits, then
 	// reports "Number larger than ..." (vi/vi.c v_count). The key that ends
 	// the digits goes with the refused command (D030).
@@ -693,6 +697,10 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			}
 		}
 		m.pending = r
+		// v_replace refreshes before it reads the replacement character.
+		// With keys waiting that paint clears VIP_S_MODELINE and does
+		// not redraw, so the status row goes at the end of r.
+		e.viPaintOnly(false)
 		return
 	case 'f', 'F', 't', 'T', 'm', '`', '\'', 'Z', '[', ']', '@', '#':
 		m.pending = r

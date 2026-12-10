@@ -214,6 +214,60 @@ func (in *termInput) done() {
 	f.batchPos = 0
 }
 
+// takeExTypeahead is captureExTypeahead for a signal that entered ex mode
+// rather than a key (D515). The raw reader is blocked in its read, and
+// Suspend stops the scanner before that read's bytes become events, so
+// the line is dropped. Drain wakes the read while the scanner is still
+// running; whatever it already has is kept for the ex line. Bytes that
+// arrive after the reader has stopped stay in the tty for the cooked
+// read. The prompt is not on screen yet.
+func (f *Frontend) takeExTypeahead(events <-chan []tc.Event) {
+	if tty, ok := f.scr.Tty(); ok && tty != nil {
+		_ = tty.Drain()
+	}
+	var buf []byte
+	take := func(batch []tc.Event) {
+		for _, ev := range batch {
+			if b := eventBytes(ev); b != nil {
+				buf = append(buf, b...)
+			}
+		}
+	}
+	timer := time.NewTimer(40 * time.Millisecond)
+	defer timer.Stop()
+	for {
+		select {
+		case batch, ok := <-events:
+			if !ok || batch == nil {
+				f.exAhead = append(f.exAhead, buf...)
+				return
+			}
+			take(batch)
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(15 * time.Millisecond)
+		case <-timer.C:
+			for {
+				select {
+				case batch, ok := <-events:
+					if !ok || batch == nil {
+						f.exAhead = append(f.exAhead, buf...)
+						return
+					}
+					take(batch)
+				default:
+					f.exAhead = append(f.exAhead, buf...)
+					return
+				}
+			}
+		}
+	}
+}
+
 // captureExTypeahead drains the keys already read past the one that entered
 // ex mode (the rest of this burst, then anything queued on the events
 // channel) into exAhead. runExMode replays them as typed-ahead lines (D482).

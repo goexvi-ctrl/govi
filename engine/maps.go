@@ -479,6 +479,9 @@ func (e *Engine) placeBetweenCommands() {
 	}
 	s.clampCursor()
 	s.scrollToCursor()
+	// The vi loop refreshes after every command, including while more
+	// keys of the map wait (vs_refresh with UPDATE_SCREEN off).
+	e.viLoopRefresh()
 }
 
 // replayAtBuffer dispatches the keys of an @ buffer. nvi's v_at pushes them

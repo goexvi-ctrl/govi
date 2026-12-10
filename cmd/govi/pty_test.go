@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -198,6 +199,47 @@ func TestPtyQuitFromExRestoresTerminal(t *testing.T) {
 		t.Errorf("terminal not restored after ex-mode quit; output tail %q", out[last:])
 	}
 	s.assertCooked()
+}
+
+// TestPtySigQuitFirstExLine is D515. SIGQUIT in vi enters ex mode. A line
+// typed while the raw reader is still shutting down used to be swallowed;
+// the next line worked. The line sent just after the signal is that
+// window. A line sent after the ex prompt is up is the ordinary cooked read.
+func TestPtySigQuitFirstExLine(t *testing.T) {
+	rec := t.TempDir()
+	t.Setenv("GOTERM_ORACLE_PRESERVE", rec)
+	path := exFixture(t)
+	backInVi := func(o string) bool {
+		rm := strings.LastIndex(o, rmcup)
+		return rm >= 0 && strings.Contains(o[rm:], smcup)
+	}
+	t.Run("immediate", func(t *testing.T) {
+		s := startPtySession(t, "govi", path)
+		s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+		s.send("x")
+		time.Sleep(150 * time.Millisecond)
+		if err := s.cmd.Process.Signal(syscall.SIGQUIT); err != nil {
+			t.Fatal(err)
+		}
+		// Long enough for the signal to be delivered, short enough that
+		// the raw reader has not finished suspending. A write in the
+		// same instant as the signal is still a vi key.
+		time.Sleep(5 * time.Millisecond)
+		s.send("vi\r")
+		s.waitOutput(backInVi)
+	})
+	t.Run("after prompt", func(t *testing.T) {
+		s := startPtySession(t, "govi", path)
+		s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+		s.send("x")
+		time.Sleep(150 * time.Millisecond)
+		if err := s.cmd.Process.Signal(syscall.SIGQUIT); err != nil {
+			t.Fatal(err)
+		}
+		s.waitOutput(func(o string) bool { return strings.Contains(o, rmcup) })
+		s.send("vi\r")
+		s.waitOutput(backInVi)
+	})
 }
 
 // TestPtyDelIsNotCtrlH: in the terminal, DEL (0x7f, the Backspace key on most

@@ -65,9 +65,17 @@ func (e *Engine) noteRecovery() {
 	if x == nil || x.name == "" || x.recoverOff {
 		return
 	}
+	// The first change is nvi's rcv_init. It puts a busy message on
+	// LASTLINE and BUSY_OFF then clears that line, because vs_resolve
+	// has already set totalcount back to 0 (vs_busy). Later changes
+	// sync quietly and leave the status row alone.
+	first := x.recoverPath == ""
 	x.recoverDirty = true
-	if err := e.syncRecovery(x, x.recoverPath == ""); err != nil {
+	if err := e.syncRecovery(x, first); err != nil {
 		e.recoveryFailed(err)
+	}
+	if first && e.scr.mode == ModeCommand && e.scr.marea == nil {
+		e.scr.rcvSwept = true
 	}
 }
 

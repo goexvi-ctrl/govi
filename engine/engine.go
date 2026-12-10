@@ -255,6 +255,25 @@ type Engine struct {
 	// queued the file-entry line, and ex prints it after the line's other
 	// output, before the next prompt (D480). Vi shows it through exResolve.
 	statusPending bool
+	// skipModeline is nvi VIP_S_MODELINE (vi/vi.h). vs_resolve sets it
+	// when one message line is up. The next vs_paint clears it, and
+	// skips vs_modeline when that paint redraws, so the message stays
+	// for one command. A paint while keys wait clears the flag without
+	// redrawing, and the command after that one replaces the line.
+	skipModeline bool
+	// modelineFresh: a vi command finished and its refresh (the top of
+	// the next vi-loop iteration) has not run yet.
+	modelineFresh bool
+	// rowText is the message LASTLINE is showing. rowKind is its kind.
+	// rowResolved is the text vs_resolve already counted. rowEcho is set
+	// when s.msg holds that row because we put it back, not because the
+	// command posted it again: the same words posted by the next command
+	// are a new message (vs_resolve's totalcount). Empty rowText is the
+	// modeline, which is blank unless ruler or showmode is set.
+	rowText     string
+	rowKind     MessageKind
+	rowResolved string
+	rowEcho     bool
 	// exFnFailed is set when an ex command's own function failed, as
 	// against its parsing (unknown command, bad address, usage): nvi's
 	// ex_cmd ends a scripted session for the first (SC_EXIT_FORCE) but not
@@ -1204,6 +1223,9 @@ func (e *Engine) Input(ev Event) {
 	e.refreshOtherStatus()
 	e.scr.clampCursor()
 	e.scr.scrollToCursor()
+	// The refresh at the top of the next vi-loop iteration: the last
+	// command of a map, or a command that was typed.
+	e.viLoopRefresh()
 	e.fe.Render(e.curView(), e.diff(before))
 	// Drawing reads lines too: a line that could not be read for the screen
 	// is reported at once, not at the next key.
@@ -1401,6 +1423,9 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 
 // runCmdline dispatches a completed command line by its prompt prefix.
 func (e *Engine) runCmdline(prefix rune, line string) {
+	// The ':' / '?' / '!' command finishes here, back in command mode
+	// (onEnter already left the prompt). Its refresh is the vi loop's.
+	defer e.noteViCommand()
 	// An operator with a search motion (d/pat) or the ! operator ends here:
 	// log the cursor, the redo cursor of the change it made (nvi vi/vi.c
 	// log_cursor after each command, D501), and report what it changed (nvi

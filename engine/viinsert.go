@@ -47,6 +47,9 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	s.insDirty = s.dirty()
 	s.ghost.clear()
 	s.clampCursor()
+	// v_txt paints as text input starts, and that first paint is
+	// forced, so a message kept for one command is consumed here.
+	e.viPaintOnly(true)
 	m.insertEnter = s.cursor // where this insertion began (bounds ^U)
 	// Autoindent-erase (^D) state. A plain insert on an existing line has no
 	// autoindent characters (nvi: tp->ai is 0 unless the line was auto-opened),
@@ -62,6 +65,16 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 		}
 		m.insMsg = ""
 	}
+	// v_txt.c refreshes when the input is about to wait for a character
+	// (!KEYS_WAITING). The forced paint at entry left the status row up
+	// and cleared VIP_S_MODELINE, so this paint replaces the row. A key
+	// still queued does not: that refresh is skipped and the row stays
+	// until a later one.
+	defer func() {
+		if !e.keysWaiting() {
+			e.viPaintOnly(false)
+		}
+	}()
 	defer m.aiTrack(e, e.scr.cursor.Line)
 	if e.scr.ghost.text != nil {
 		defer m.trackChangeGhost(e, ev)
@@ -957,6 +970,7 @@ func (m *vimode) insertEraseStart(e *Engine) (line []rune, col, limit int, ok bo
 //   - ttywerase: only <blank>s delimit, so ^W erases the whole "/a/b/c";
 //   - altwerase: like the default but the first erased character's class is
 //     ignored, so ^W erases "/c".
+//
 // The erase stops at the insertion start (nvi bounds it at tp->offset), so it
 // cannot delete text that predates the insertion; at column 0 of a line the
 // insert opened it first rejoins the previous line.

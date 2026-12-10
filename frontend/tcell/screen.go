@@ -274,6 +274,15 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 			if f.handleSignal(sig) {
 				return true
 			}
+			// SIGQUIT enters ex without a key, so nothing has called
+			// captureExTypeahead. The raw read is still up until this
+			// loop returns and the screen is suspended; a line typed
+			// in that window is consumed and dropped (D515). Take it
+			// before the read is cancelled.
+			if f.eng.ExActive() {
+				f.takeExTypeahead(events)
+				return false
+			}
 		case <-timer:
 			if recoverFlush {
 				f.eng.SyncRecovery()
