@@ -640,10 +640,10 @@ numbered list when the list is next renumbered.
 - level 5: [D492](#D492) -- `leftright` with a long line of tabs hangs nvi (govi draws it; proposed keep)
 - level 5: [D493](#D493) -- `leftright` + `number`: a shifted colon line makes nvi repaint the text without numbers (proposed keep)
 - level 5: [D494](#D494) -- `:*` accepts an address (nvi: "Usage: * [buffer]")
-- level 1: [D495](#D495) -- a successful `q` / `wq` / `x` still runs the rest of a `|` line (`wq!|d|w` rewrites the file)
-- level 5: [D496](#D496) -- `:recover <name>` in a script prints the M_INFO "No files named" message
+- [FIXED] level 1: [D495](#D495) -- a successful `q` / `wq` / `x` still runs the rest of a `|` line (`wq!|d|w` rewrites the file)
+- [FIXED] level 5: [D496](#D496) -- `:recover <name>` in a script prints the M_INFO "No files named" message
 - level 5: [D497](#D497) -- an empty tags file: nvi adds "Error: tags: Invalid argument" (nvi bug; proposed keep)
-- level 4: [D498](#D498) -- a CR inside a tag pattern: ex-mode `:tag` and `ex -t` miss silently (nvi: "search pattern not found")
+- [FIXED] level 4: [D498](#D498) -- a CR inside a tag pattern: ex-mode `:tag` and `ex -t` miss silently (nvi: "search pattern not found")
 - [FIXED] level 2: [D499](#D499) -- an empty insert (`i<Esc>`) does not set the dot command, so `.` repeats the change before it (`x` ... `i<Esc>` ... `.` deletes text)
 - [FIXED] level 5: [D500](#D500) -- `:c` and `:d|a` (a command line ending in ex text input) lose their "N lines deleted" report
 - [FIXED] level 4: [D501](#D501) -- the redo cursor after a filter (`!!sort` then `uu`)
@@ -8177,7 +8177,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D495"></a>
 
-### D495 -- commands after a successful `q`, `wq` or `x` on a `|` line still run
+### D495 -- commands after a successful `q`, `wq` or `x` on a `|` line still run [FIXED]
 - Kind: behavioral
 - Operation(s): `|` after a quit that succeeds (`q`, `quit`, `q!`, `wq`, `wq!`, `x`, `xit`), outside `:g` / `:v` and an addressed `@`
 - Fixture: `f.txt` = `alpha` / `beta` / `gamma` / `delta` (ex mode starts on `delta`)
@@ -8186,11 +8186,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: runs the rest. `q|p` prints `delta`; `wq!|d|w` rewrites the file without its last line; `x|s/delta/Z/|w` rewrites the last line as `Z`. exExecute keeps walking pipeRest after the quit (engine/ex.go:494-530).
 - Reproduced: hunt2 (batch 3/3 for each form; Q-mode screen 1/1), main session (batch, HEAD 788fb7d), 2026-12-10
 - Notes: not an nvi bug. Boundaries that already match: a quit refused for a modified buffer discards the rest in both (the refusal text is [D194](#D194)); `w|p` and `e g.txt|p` continue in both ([D319](#D319)). [D466](#D466) is the `:g` / `:v` case.
+- Fixed (2026-12-10, follow nvi): a quit that succeeds (`q`, `quit`, `q!`, `wq`, `wq!`, `x`, `xit`) does not run the rest of a `|` line, including when the quit only closes one screen of a split. A refused quit still discards the rest. `:w` and `:e` still continue; `:g` / `:v` is unchanged ([D466](#D466)). Tests: engine/quitbar_d495_test.go TestQuitStopsBar, TestQuitBarBoundaries, TestQuitStopsBarInViAndQ.
 - Found by: hunt2
 
 <a id="D496"></a>
 
-### D496 -- `:recover 2` with nothing to recover prints its M_INFO message in a script
+### D496 -- `:recover 2` with nothing to recover prints its M_INFO message in a script [FIXED]
 - Kind: behavioral
 - Operation(s): `:recover <name>` / `:rec <name>` in a batch script when there is no such recovery file
 - Fixture: `f.txt` as in [D495](#D495), empty recover directory
@@ -8199,6 +8200,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints `script, 1: No files named 2, readable by you, to recover`, exit 1. findRecovery returns the sentence as a plain error (engine/recovery.go:738).
 - Reproduced: hunt2 (3/3 each for `recover 2` and `rec 2`), main session (batch, HEAD 788fb7d), 2026-12-10
 - Notes: not an nvi bug. [D321](#D321) fixed this class for the tag and unmap messages; `:recover` was missed. Interactive Q prints the sentence in both.
+- Fixed (2026-12-10, follow nvi): `:recover` with nothing to recover fails with the M_INFO sentence "No files named %s, readable by you, to recover"; a script does not print it and still stops. Interactive ex and a vi colon line still show it; `govi -r` is unchanged. Tests: engine/recovermsg_d496_test.go TestRecoverInfoSilentInScript, TestRecoverInfoShownInQ, TestRecoverInfoInVi.
 - Found by: hunt2
 
 <a id="D497"></a>
@@ -8216,7 +8218,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D498"></a>
 
-### D498 -- a CR inside a tag pattern is a silent miss in ex mode
+### D498 -- a CR inside a tag pattern is a silent miss in ex mode [FIXED]
 - Kind: behavioral
 - Operation(s): `:tag` in ex mode and `ex -t`, when the tag's search pattern contains a CR before its closing delimiter
 - Fixture: tags line bytes `crin\tf.txt\t/^foo\r$/\n`; `f.txt` has a line `foo` (no CR). Not a CRLF tags file: CRLF after the closer matches in both.
@@ -8225,6 +8227,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the pattern also keeps the CR and misses, but no error is reported: `:tag` is silent and `ex -s -t` starts on line 1 with no message. Vi `-t` does report `crin: search pattern not found`, as nvi does.
 - Reproduced: hunt2 (batch 1/1 each; vi screen 1/1 matches), 2026-12-10
 - Notes: not an nvi bug. Not traced past tagParsePattern / tagConvPattern (engine/tags.go).
+- Fixed (2026-12-10, follow nvi): a tag search that misses (a CR kept before the closing delimiter, or any other miss) is reported in ex batch and by `ex -s -t` ("%s: search pattern not found"). The command succeeds, ex starts on the last line, and `ex -s` does not ask "Press Enter" ([D320](#D320)). `vi -t` with no `-c` is unchanged. Tests: engine/tagcr_d498_test.go TestTagSearchMissInExBatch, TestTagSearchMissOnExStartup, TestTagSearchMissOnViStartup, TestTagSearchMissInQ; cmd/govi/tagcr_d498_test.go TestRun_exSilentTagSearchMissD498.
 - Found by: hunt2
 
 <a id="D499"></a>
