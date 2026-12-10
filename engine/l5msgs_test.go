@@ -89,7 +89,10 @@ func TestOSErrorsNameTheFile(t *testing.T) {
 		{"1,2w ro/new.txt", "Error: ro/new.txt: Permission denied"},
 		{"r unread.txt", "Error: unread.txt: Permission denied"},
 		{"so unread.txt", "Error: unread.txt: Permission denied"},
-		{"e unread.txt", "Error: unread.txt: Permission denied"},
+		// The failed writes above make :e refuse to leave the buffer
+		// without ! (D523).
+		{"e unread.txt", "The last write of ro/new.txt failed; write or use ! to override"},
+		{"e! unread.txt", "Error: unread.txt: Permission denied"},
 	} {
 		err := e.exExecute(c.cmd)
 		if err == nil || err.Error() != c.want {

@@ -13,8 +13,8 @@ import (
 // database at open (common/vi_db1.c, R_SNAPSHOT), so nothing that happens to
 // the file afterwards changes the buffer: another program rewriting it in
 // place (O_TRUNC: a shell redirection, a log rotation by copytruncate, an
-// editor in another terminal), or govi's own in-place write (the iOS fallback,
-// engine writeLinesInPlace). Reading the file itself on demand would turn such
+// editor in another terminal), or govi's own write, which goes into the file
+// itself (engine writeLines). Reading the file itself on demand would turn such
 // a rewrite into blank or shifted buffer lines, and the next :w would save
 // the damage.
 //

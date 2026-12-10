@@ -505,6 +505,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **readonly** | ro | off | Treat buffer as read-only |
 | **exrc** | | off | Read **`.exrc`** in the current directory at startup |
 | **recdir** | | /var/tmp/vi.recover | Recovery file directory |
+| **writecopy** | | 256 | govi only. A write goes into the file itself, as in nvi (a symbolic link stays a link; the file keeps its owner, mode and inode). Before it truncates an existing file, govi writes a safety copy of the text to the recovery directory, so that if the write fails or is cut short, **`vi -r`** *name* recovers it. **writecopy** is the largest text, in megabytes, that is copied; 0 turns the copy off. If the copy cannot be made the write is refused, and **`:w!`** writes without it |
 | **scroll** | scr | — | Recognized, but **`^D`/`^U`** use a computed half-page (option not yet wired) |
 | **sections** | sect | NHSHH… | nroff section macros (two-character groups) where **`[[` `]]`** stop, besides **`{`** and ^L lines; **`{` `}`** stop at them too |
 | **paragraphs** | para | IPLPPPQPP… | nroff paragraph macros (two-character groups) where **`{` `}`** stop, besides blank and ^L lines |

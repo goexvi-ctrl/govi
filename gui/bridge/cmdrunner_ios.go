@@ -16,7 +16,8 @@ func configureEngine(e *engine.Engine) {
 	e.SetCommandRunner(ishrun.New())
 	// Documents opened in place from iCloud Drive or a Files provider carry a
 	// per-file security scope: the app may write the opened file but not create
-	// the sibling temp file the atomic temp+rename save needs (that fails with
-	// "operation not permitted"). Fall back to an in-place write there.
+	// a sibling temp file. Writes now go into the file itself everywhere
+	// (D522), so this setting no longer changes anything; it is kept so the
+	// intent stays recorded.
 	e.SetInPlaceWriteFallback(true)
 }

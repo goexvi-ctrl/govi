@@ -567,7 +567,9 @@ func GoviClearQuit(h C.longlong) {
 }
 
 // GoviModified reports whether the buffer has unsaved changes. While a
-// command runs it says it has: the command may be changing it.
+// command runs it says it has: the command may be changing it. After a
+// failed write it says so too (engine WriteFailed, D523), so closing the
+// window asks first.
 //
 //export GoviModified
 func GoviModified(h C.longlong) C.int {
@@ -578,7 +580,7 @@ func GoviModified(h C.longlong) C.int {
 	return query(in, C.int(1), func() C.int {
 		mod := false
 		in.eng.WithView(func(v engine.View) { mod = v.Modified() })
-		return boolToC(mod)
+		return boolToC(mod || in.eng.WriteFailed())
 	})
 }
 

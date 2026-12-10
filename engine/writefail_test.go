@@ -21,8 +21,10 @@ const writeFailHelperEnv = "GOVI_WRITEFAIL_HELPER"
 // EFBIG (the Go runtime ignores SIGXFSZ). nvi's ex_writefp (ex/ex_write.c)
 // checks each write and reports "Error: name: File too large"; govi used to
 // drop the error and rename a 512-byte temp file over the original, clear
-// modified and delete the recovery file. The checks run in a child process
-// (TestWriteFailHelper), which can lower its own limit safely.
+// modified and delete the recovery file. Since writes go into the file
+// (D522), the safety copy fails under the limit too, so an unforced write is
+// refused and a forced one truncates the file. The checks run in a child
+// process (TestWriteFailHelper), which can lower its own limit safely.
 func TestWriteFailUnderFileSizeLimit(t *testing.T) {
 	if os.Getenv(writeFailHelperEnv) != "" {
 		t.Skip("in the helper process")
@@ -93,16 +95,23 @@ func TestWriteFailHelper(t *testing.T) {
 		}
 	}
 	wantErr := "Error: " + path + ": File too large"
+	// Under the limit the safety copy of the 2000-byte text cannot be
+	// written either (D522): an unforced write is refused, and the file and
+	// the old recovery file are left as they were.
+	refusal := path + ": no safety copy (" + rec + ": File too large), not written; use ! to override"
 
 	// :w -- the whole-file save.
 	err := e.exExecute("w")
-	if err == nil || err.Error() != wantErr {
-		t.Errorf(":w error = %v, want %q", err, wantErr)
+	if err == nil || err.Error() != refusal {
+		t.Errorf(":w error = %v, want %q", err, refusal)
 	}
 	unchanged(":w")
 	noTemps(":w")
 	if !e.scr.modified {
-		t.Error(":w: a failed write cleared modified")
+		t.Error(":w: a refused write cleared modified")
+	}
+	if e.scr.writeFailed != "" {
+		t.Errorf(":w: a refused write counts as failed (%q)", e.scr.writeFailed)
 	}
 	if e.scr.recoverPath != rec {
 		t.Errorf(":w: recovery path %q, want %q kept", e.scr.recoverPath, rec)
@@ -111,24 +120,30 @@ func TestWriteFailHelper(t *testing.T) {
 		t.Errorf(":w: recovery file gone: %v", err)
 	}
 
-	// :wq -- the write fails, so the editor does not quit.
-	if err := e.exExecute("wq"); err == nil || err.Error() != wantErr {
-		t.Errorf(":wq error = %v, want %q", err, wantErr)
+	// :wq -- the write is refused, so the editor does not quit.
+	if err := e.exExecute("wq"); err == nil || err.Error() != refusal {
+		t.Errorf(":wq error = %v, want %q", err, refusal)
 	}
 	if e.ShouldQuit() {
-		t.Error(":wq quit after a failed write")
+		t.Error(":wq quit after a refused write")
 	}
 	unchanged(":wq")
 
-	// :1,10w other -- a range write to a new file through a temp file.
+	// :1,10w other -- a range write to a new file: nothing is lost, so
+	// no copy is made, and the write fails at the limit, with nvi's
+	// warning (it gives it for every failed write that is not an append).
 	other := filepath.Join(dir, "other")
-	if err := e.exExecute("1,10w " + other); err == nil || err.Error() != "Error: "+other+": File too large" {
-		t.Errorf(":1,10w error = %v", err)
+	wantOther := "Error: " + other + ": File too large\n" + other + ": WARNING: FILE TRUNCATED"
+	if err := e.exExecute("1,10w " + other); err == nil || err.Error() != wantOther {
+		t.Errorf(":1,10w error = %v, want %q", err, wantOther)
 	}
-	if _, err := os.Stat(other); !os.IsNotExist(err) {
-		t.Errorf(":1,10w: %s exists after a failed write (%v)", other, err)
+	if fi, err := os.Stat(other); err != nil || fi.Size() != 512 {
+		t.Errorf(":1,10w: %s is %v (%v), want 512 bytes", other, fi, err)
 	}
 	noTemps(":1,10w")
+	if e.scr.writeFailed != other {
+		t.Errorf(":1,10w: failed write %q, want %q", e.scr.writeFailed, other)
+	}
 
 	// :w >> app -- an append writes in place; the error is reported, with
 	// no truncation warning (nvi gives none for an append).
@@ -140,52 +155,43 @@ func TestWriteFailHelper(t *testing.T) {
 		t.Errorf(":w >> error = %v", err)
 	}
 
-	// The vi ':' prompt shows the error on the status line.
+	// The vi ':' prompt shows the refusal on the status line.
 	keys(e, ":w\r")
-	if e.scr.msg != wantErr || e.scr.msgKind != MsgError {
-		t.Errorf("vi :w message %q (kind %v), want %q", e.scr.msg, e.scr.msgKind, wantErr)
+	if e.scr.msg != refusal || e.scr.msgKind != MsgError {
+		t.Errorf("vi :w message %q (kind %v), want %q", e.scr.msg, e.scr.msgKind, refusal)
 	}
 	unchanged("vi :w")
 	if !e.scr.modified {
 		t.Error("vi :w: a failed write cleared modified")
 	}
 
-	// The in-place fallback (an unwritable directory, as on iOS) truncates
-	// the file before writing, so a failure loses it, as nvi's does, and
-	// the message says so as nvi's file_write does.
-	e.SetInPlaceWriteFallback(true)
-	if err := os.Chmod(dir, 0o555); err != nil {
-		t.Fatal(err)
-	}
+	// :w! goes on without the copy: the file is truncated and the write
+	// fails, so its old text is lost, as nvi's is, and the message says so
+	// as nvi's file_write does.
 	err = e.exExecute("w!")
 	want := wantErr + "\n" + path + ": WARNING: FILE TRUNCATED"
 	if err == nil || err.Error() != want {
-		t.Errorf("in-place :w! error = %v, want %q", err, want)
+		t.Errorf(":w! error = %v, want %q", err, want)
 	}
-	os.Chmod(dir, 0o755)
 	if !e.scr.modified {
-		t.Error("in-place: a failed write cleared modified")
+		t.Error(":w!: a failed write cleared modified")
 	}
 	if fi, _ := os.Stat(path); fi == nil || fi.Size() != 512 {
-		t.Errorf("in-place: file size %v, want 512 (truncated at the limit)", fi)
+		t.Errorf(":w!: file size %v, want 512 (truncated at the limit)", fi)
 	}
-	e.SetInPlaceWriteFallback(false)
 
-	// In vi both messages are shown, the warning second, as nvi shows them.
-	e2.SetInPlaceWriteFallback(true)
-	if err := os.Chmod(dir2, 0o555); err != nil {
-		t.Fatal(err)
-	}
+	// In vi the messages are shown, the warning last, as nvi shows them;
+	// the first, naming the recovery file, wraps at 40 columns.
 	keys(e2, ":w! f.txt\r")
-	os.Chmod(dir2, 0o755)
 	lines, _, _ := page(e2)
-	if len(lines) != 2 || lines[0] != "Error: f.txt: File too large." ||
-		lines[1] != "f.txt: WARNING: FILE TRUNCATED." {
-		t.Errorf("vi in-place :w!: lines %q", lines)
+	all := strings.Join(lines, " ")
+	if !strings.HasPrefix(all, "f.txt: no safety copy (") ||
+		!strings.HasSuffix(all, " File too large). Error: f.txt: File too large. f.txt: WARNING: FILE TRUNCATED.") {
+		t.Errorf("vi :w!: lines %q", lines)
 	}
 	keys(e2, "\r")
 	if !e2.scr.modified {
-		t.Error("vi in-place: a failed write cleared modified")
+		t.Error("vi :w!: a failed write cleared modified")
 	}
 
 	// With the limit back, the same write succeeds and clears modified.

@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"errors"
+	"fmt"
+
 	"govi/engine/mark"
 	"govi/engine/register"
 	"govi/engine/undo"
@@ -350,6 +353,21 @@ func (s *screen) firstNonBlank(lno int64) int {
 // including edits still inside an open beginChange/endChange bracket (e.g.
 // text typed in insert mode before ESC), and a full-file :w clears it.
 func (s *screen) dirty() bool { return s.modified }
+
+// mustWrite reports whether the commands that will not leave a modified
+// buffer without ! (:q, :e, :n, :rew, the tag commands, ^^, :recover) must
+// refuse to leave this one: it is modified, or the last write of it failed
+// (D523), so the file it was written to may have lost its text.
+func (s *screen) mustWrite() bool { return s.modified || s.writeFailed != "" }
+
+// leaveErr is the refusal to leave the buffer (see mustWrite): msg, the
+// command's own "modified" refusal, unless a write failed, which it names.
+func (s *screen) leaveErr(msg string) error {
+	if s.writeFailed != "" {
+		return fmt.Errorf("The last write of %s failed; write or use ! to override", s.writeFailed)
+	}
+	return errors.New(msg)
+}
 
 // showDirty is the modified flag the showmode "*" reports: during text input
 // the file's state when the input began (insDirty), else dirty().

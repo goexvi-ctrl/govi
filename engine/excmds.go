@@ -718,6 +718,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 			}
 		}
 		if err := dirWriteErr(e.resolvePath(target), target); err != nil {
+			e.scr.writeFailed = target
 			return err
 		}
 		_, statErr := os.Stat(e.resolvePath(target))
@@ -731,14 +732,16 @@ func (e *Engine) exWrite(c *exCmd) error {
 			}
 			e.msgErrQueued(err.Error())
 		}
-		n, b, err := e.writeRange(e.resolvePath(target), l1, l2, appendMode)
+		n, b, _, err := e.writeLines(writeReq{
+			path: e.resolvePath(target), shown: target, l1: l1, l2: l2,
+			append: appendMode, force: c.force, own: noname && e.scr.name != "",
+			hint: c.overrideHint(),
+		})
 		if noname {
 			e.scr.disk = stampPath(e.resolvePath(target))
 		}
 		if err != nil {
-			// nvi file_write reports the file it opened; govi's error may
-			// name its temp file (D195).
-			return writeFailErr(target, err)
+			return e.writeErr(target, err)
 		}
 		// nvi (common/exf.c): "<name>: appended: N lines, M characters" for an
 		// append, otherwise "<name>: N lines, M characters"; a file that did
@@ -776,6 +779,12 @@ func (e *Engine) SetTemporary() {
 // IsTemporary reports whether the active buffer is a throwaway temp file, so the
 // GUI host can warn that closing discards it (it has no real file name).
 func (e *Engine) IsTemporary() bool { return e.scr.tempFile }
+
+// WriteFailed reports whether the last write of the active buffer failed
+// and no write of the whole buffer has succeeded since (D523): the file it
+// went to may have lost its text, so a host that warns before closing a
+// modified buffer warns for this one too.
+func (e *Engine) WriteFailed() bool { return e.scr.writeFailed != "" }
 
 // TempDiscardPending reports whether an unforced exit would discard a temporary
 // buffer that holds content. Unlike a modified check, this stays true after a
@@ -856,6 +865,7 @@ func (e *Engine) save(path string, force bool, hint string) error {
 		}
 	}
 	if err := dirWriteErr(target, given); err != nil {
+		e.scr.writeFailed = given
 		return err
 	}
 	// Whether the file exists yet controls nvi's "new file:" message prefix.
@@ -871,13 +881,15 @@ func (e *Engine) save(path string, force bool, hint string) error {
 		}
 		e.msgErrQueued(err.Error())
 	}
-	// A forced write replaces a file that has no write permission (decided
-	// 2026-12-07; nvi fails with "Permission denied" there): the temp file +
-	// rename needs only the directory to be writable, and writeFile copies the
-	// old file's mode, so the file keeps its 0444. The unforced writes were
-	// already refused by the readonly guard, which setOpenReadonly sets for
-	// such a file at open.
-	n, b, err := e.writeFile(target)
+	// The text goes into the file itself, after a safety copy (writeLines,
+	// D522). A forced write replaces a file that has no write permission
+	// (D110, decided 2026-12-07; nvi fails with "Permission denied" there),
+	// keeping its mode. The unforced writes were already refused by the
+	// readonly guard, which setOpenReadonly sets for such a file at open.
+	n, b, replaced, err := e.writeLines(writeReq{
+		path: target, shown: given, l1: 1, l2: e.scr.store.Lines(),
+		force: force, own: noname, hint: hint,
+	})
 	// nvi keeps the file's new status after a write of its own file, even a
 	// failed one, "so the user can clean up the disk and rewrite without
 	// having to force it" (common/exf.c file_write).
@@ -885,11 +897,13 @@ func (e *Engine) save(path string, force bool, hint string) error {
 		e.scr.disk = stampPath(target)
 	}
 	if err != nil {
-		// nvi file_write reports the file it opened ("Error: name: reason");
-		// the atomic write's error may name its temp file (D195). The
-		// buffer stays modified and its recovery file is kept.
-		return writeFailErr(given, err)
+		// The buffer stays modified and its recovery file is kept.
+		return e.writeErr(given, err)
 	}
+	// The whole buffer is written: no failed write stands (D523), and the
+	// safety copies kept from failed writes to this file are not needed.
+	e.scr.writeFailed = ""
+	e.scr.exf.dropKeptCopies(target)
 	if e.scr.name == "" {
 		e.scr.name = given
 	}
@@ -902,15 +916,32 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	if e.samePath(given, e.scr.name) {
 		e.scr.nameChanged = false
 		e.scr.exf.removeRecovery() // saved: no recovery needed
-		// writeFile renamed a temp over the file, replacing the inode the lock
-		// was held on; re-take it so the session keeps the lock across saves.
-		e.scr.exf.relockAfterWrite(target)
+		// A write in place keeps the inode the lock is held on. The D110
+		// rename replaced it with a new one; re-take the lock there so the
+		// session keeps it across saves.
+		if replaced {
+			e.scr.exf.relockAfterWrite(target)
+		}
 	}
 	// nvi write message (common/exf.c): "<name>: [new file: ]N lines, M
 	// characters" -- no quotes, and the count is bytes but labeled "characters"
 	// (historic). Matches the file-open status wording.
 	e.scr.msg, e.scr.msgKind = e.writeMsg(given, wasNew, false, n, b), MsgInfo
 	return nil
+}
+
+// writeErr is the error of a write of the file name that failed: the
+// refusal of a write whose safety copy could not be made, as it is;
+// anything else is a failed write, which the commands that leave the buffer
+// then refuse to pass over without ! (D523), reported as nvi reports it
+// (writeFailErr).
+func (e *Engine) writeErr(name string, err error) error {
+	var cr *copyRefusedError
+	if errors.As(err, &cr) {
+		return err
+	}
+	e.scr.writeFailed = name
+	return writeFailErr(name, err)
 }
 
 // writeMsg is nvi's message for a write (common/exf.c file_write): the
@@ -1152,7 +1183,9 @@ func (e *Engine) exXit(c *exCmd) error {
 			return err
 		}
 	}
-	if e.scr.dirty() {
+	// After a failed write (D523) the buffer is written again, as a
+	// modified one is: if that fails too, the quit is refused.
+	if e.scr.mustWrite() {
 		if err := e.exWrite(c); err != nil {
 			return err
 		}
@@ -1186,8 +1219,9 @@ func (e *Engine) exQuit(c *exCmd) error {
 	}
 	// nvi file_m2: a modified file is no reason to refuse while another
 	// screen still shows it -- the changes stay reachable there.
-	if e.scr.dirty() && !c.force && !e.exfShared(e.scr) {
-		return fmt.Errorf("No write since last change (use ! to override)")
+	// A failed write refuses too (D523).
+	if e.scr.mustWrite() && !c.force && !e.exfShared(e.scr) {
+		return e.scr.leaveErr("No write since last change (use ! to override)")
 	}
 	// nvi ex_quit (ex/ex_quit.c:39): file_m2 || ex_ncheck.
 	if err := e.moreFilesCheck(c.force); err != nil {

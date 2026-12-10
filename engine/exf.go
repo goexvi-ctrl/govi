@@ -70,6 +70,17 @@ type exf struct {
 	// file does not check again.
 	recoverChk bool
 
+	// writeFailed is the name, as given, of the file whose write last
+	// failed, "" when none has since the whole buffer was last written
+	// (D523, govi only: nvi lets :q leave the buffer after a failed write
+	// of an unmodified buffer, and the text the file was to hold with it).
+	// While it is set the commands that leave a modified buffer refuse to
+	// leave this one without ! (mustWrite, leaveErr).
+	writeFailed string
+	// keptCopies are the safety copies of failed writes, kept for vi -r
+	// (keepCopy, D522).
+	keptCopies []keptCopy
+
 	// scrq lists the screens attached to this file (nvi ep->scrq), so a line
 	// insert or delete made through one screen can fix up the others' cursor
 	// and top line (nvi scr_update -> vs_change).

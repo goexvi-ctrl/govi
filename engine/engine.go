@@ -3,10 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"os"
-	"path/filepath"
-	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -422,20 +419,17 @@ type Engine struct {
 	// (iOS). See CommandRunner and SetCommandRunner.
 	cmdRunner CommandRunner
 
-	// inPlaceFallback lets a write that cannot create its atomic temp file for
-	// lack of permission fall back to writing the target in place. See
-	// SetInPlaceWriteFallback.
+	// inPlaceFallback is what SetInPlaceWriteFallback set. Writes now go
+	// into the file itself (D522), so nothing reads it.
 	inPlaceFallback bool
 }
 
-// SetInPlaceWriteFallback controls what a file write does when it cannot create
-// its sibling temp file (the atomic temp+rename strategy) because the directory
-// forbids it. With it set, such a write -- and only one that fails with a
-// permission error -- falls back to writing the target file in place, losing
-// atomicity but succeeding where the temp cannot be made. This is for iOS hosts
-// editing documents in place under a per-file security scope (iCloud Drive, a
-// Files provider): the scope permits writing the opened file but not creating a
-// new sibling. Off by default, so desktop and terminal writes stay atomic.
+// SetInPlaceWriteFallback is kept for the iOS host, which calls it. It once
+// let a write that could not make its sibling temp file (an iOS
+// security-scoped document directory permits writing the opened file but not
+// creating a new one beside it) write the file in place instead. Every write
+// now goes into the file itself, as nvi's does (writeLines, D522), so the
+// setting changes nothing.
 func (e *Engine) SetInPlaceWriteFallback(v bool) { e.inPlaceFallback = v }
 
 // New returns an Engine that renders through fe. Call Open and Resize before
@@ -1542,182 +1536,4 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 			e.settleUndo() // the vi loop after the ':' command (nvi vi/vi.c)
 		}
 	}
-}
-
-// writeRange writes buffer lines [l1,l2] to path. When appendMode is true the
-// lines are appended to path (nvi ":[range]w >> file", LF_APPEND) and path is
-// created if absent; otherwise path is replaced atomically via temp+rename.
-// Used for partial-range and appended writes; the whole-file write goes through
-// writeFile.
-func (e *Engine) writeRange(path string, l1, l2 int64, appendMode bool) (lines, bytes int64, err error) {
-	s := e.scr
-	// The range is addressed against lineCount(), which reports a phantom blank
-	// line for an emptied store; clamp to the real line count so writing an
-	// emptied buffer produces 0 bytes, not a spurious "\n" (like writeFile).
-	if n := s.store.Lines(); l2 > n {
-		l2 = n
-	}
-	var f *os.File
-	var tmpName string
-	if appendMode {
-		// 0666: a missing file gets 0666 less the umask, as nvi's open(2)
-		// in common/exf.c:file_write.
-		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0666)
-		if err != nil {
-			return 0, 0, err
-		}
-	} else {
-		f, err = createSaveTemp(path)
-		if err != nil {
-			if e.canFallbackInPlace(err) {
-				return e.writeLinesInPlace(path, l1, l2)
-			}
-			return 0, 0, err
-		}
-		tmpName = f.Name()
-	}
-	nOut, bytesOut, err := e.writeLinesTo(f, l1, l2)
-	if err != nil {
-		if tmpName != "" {
-			os.Remove(tmpName)
-		}
-		return 0, 0, err
-	}
-	if !appendMode {
-		if info, err := os.Stat(path); err == nil {
-			mode := info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid)
-			if err := os.Chmod(tmpName, mode); err != nil {
-				os.Remove(tmpName)
-				return 0, 0, err
-			}
-		}
-		if err := os.Rename(tmpName, path); err != nil {
-			os.Remove(tmpName)
-			if e.canFallbackInPlace(err) {
-				return e.writeLinesInPlace(path, l1, l2)
-			}
-			return 0, 0, err
-		}
-	}
-	return nOut, bytesOut, nil
-}
-
-// writeLinesInPlace writes buffer lines [l1,l2] directly to path, truncating
-// it. It is the fallback for when the atomic temp+rename cannot be done because
-// the directory refuses the sibling temp file -- an iOS security-scoped
-// document directory permits writing the opened file but not creating new files
-// beside it. It loses atomicity (a crash mid-write can leave a partial file),
-// so it is used only when temp+rename is impossible. The whole content is
-// staged in memory first, so a ^C aborts before the single truncating write and
-// leaves the file untouched, and the write is one write(2), then an fsync,
-// each checked. A failure after the file was truncated is returned as
-// errFileTruncated, so the message warns that its old contents are lost.
-func (e *Engine) writeLinesInPlace(path string, l1, l2 int64) (lines, bytes int64, err error) {
-	s := e.scr
-	var buf []byte
-	var n int64
-	for i := l1; i <= l2; i++ {
-		if e.Interrupted() {
-			return 0, 0, errInterrupted
-		}
-		line, gerr := s.store.Get(i)
-		if gerr != nil {
-			return 0, 0, gerr
-		}
-		buf = buffer.AppendEncoded(buf, line)
-		buf = append(buf, '\n')
-		n++
-	}
-	mode := os.FileMode(0666) // a new file: 0666 less the umask, as nvi
-	if info, statErr := os.Stat(path); statErr == nil {
-		mode = info.Mode().Perm()
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
-	if err != nil {
-		return 0, 0, err
-	}
-	// From here the file is truncated: a failure loses its old contents,
-	// as nvi's failed write does (FILE TRUNCATED).
-	_, err = f.Write(buf)
-	if err == nil {
-		err = fsyncRegular(f)
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return 0, 0, errFileTruncated{err}
-	}
-	return n, int64(len(buf)), nil
-}
-
-// createSaveTemp creates the temp file, beside path, that a save writes and
-// then renames over path. When path exists the temp file is 0600 (as
-// os.CreateTemp makes it) and the caller copies the old file's mode onto it
-// after writing, so a private file's text is never readable through the temp
-// file. When path does not exist the temp file is created with mode 0666, so
-// the kernel applies the umask and the new file gets 0666 less the umask, as
-// nvi's open(2) with 0666 in common/exf.c:file_write gives it. Letting the
-// kernel apply the umask avoids reading it, which in Go means setting it
-// (syscall.Umask), a process-wide change other goroutines could race with.
-func createSaveTemp(path string) (*os.File, error) {
-	dir := filepath.Dir(path)
-	if _, err := os.Stat(path); err == nil {
-		return os.CreateTemp(dir, ".govi-*")
-	}
-	for try := 0; ; try++ {
-		name := filepath.Join(dir, ".govi-"+strconv.FormatUint(uint64(rand.Uint32()), 10))
-		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0666)
-		if os.IsExist(err) && try < 10000 {
-			continue
-		}
-		return f, err
-	}
-}
-
-// canFallbackInPlace reports whether err from creating the atomic temp file is
-// one the in-place fallback should handle: enabled by the host, and a
-// permission denial (the security-scope case), not some other failure.
-func (e *Engine) canFallbackInPlace(err error) bool {
-	return e.inPlaceFallback && errors.Is(err, os.ErrPermission)
-}
-
-// writeFile saves the buffer to path, atomically via a temp file + rename, and
-// returns the line and byte counts written.
-func (e *Engine) writeFile(path string) (lines, bytes int64, err error) {
-	s := e.scr
-	tmp, err := createSaveTemp(path)
-	if err != nil {
-		if e.canFallbackInPlace(err) {
-			return e.writeLinesInPlace(path, 1, s.store.Lines())
-		}
-		return 0, 0, err
-	}
-	tmpName := tmp.Name()
-	// A failed or interrupted write removes the partial temp file, so the
-	// original is left untouched (nvi leaves the file unmodified on an
-	// interrupted write).
-	n, bytesOut, err := e.writeLinesTo(tmp, 1, s.store.Lines())
-	if err != nil {
-		os.Remove(tmpName)
-		return 0, 0, err
-	}
-	// Atomic rename replaces the directory entry with the temp inode, so copy
-	// the prior file's mode onto the temp (nvi preserves mode by truncating in
-	// place via open; we use temp+rename for atomicity).
-	if info, err := os.Stat(path); err == nil {
-		mode := info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid)
-		if err := os.Chmod(tmpName, mode); err != nil {
-			os.Remove(tmpName)
-			return 0, 0, err
-		}
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		os.Remove(tmpName)
-		if e.canFallbackInPlace(err) {
-			return e.writeLinesInPlace(path, 1, s.store.Lines())
-		}
-		return 0, 0, err
-	}
-	return n, bytesOut, nil
 }

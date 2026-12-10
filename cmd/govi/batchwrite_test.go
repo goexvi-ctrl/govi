@@ -64,11 +64,13 @@ const batchWriteFailEnv = "GOVI_BATCH_WRITEFAIL_HELPER"
 
 // TestRun_exBatchWriteFail covers G-1 in a script: under a 512-byte file
 // size limit (SIGXFSZ ignored, so the write fails with EFBIG), "wq" on a
-// 2000-byte file reports nvi's "Error: script, 2: name: File too large",
-// stops the script with exit 1, and leaves the file as it was. nvi reports
-// the same error but has already truncated the file to 512 bytes ("WARNING:
-// FILE TRUNCATED"); govi's temp+rename write leaves it whole. The limit is
-// set in a child process (TestRun_exBatchWriteFailHelper).
+// 2000-byte file stops the script with exit 1 and leaves the file as it
+// was. nvi reports "Error: script, 2: name: File too large" and has already
+// truncated the file to 512 bytes ("WARNING: FILE TRUNCATED"). govi writes
+// into the file as nvi does, but first makes a safety copy of the text in
+// the recovery directory (D522); that is over the limit too, so the write is
+// refused and the file is not touched. The limit is set in a child process
+// (TestRun_exBatchWriteFailHelper).
 func TestRun_exBatchWriteFail(t *testing.T) {
 	if os.Getenv(batchWriteFailEnv) != "" {
 		t.Skip("in the helper process")
@@ -88,7 +90,8 @@ func TestRun_exBatchWriteFail(t *testing.T) {
 	for _, want := range []string{
 		`code=1 stdout="Error: script, 1: Preservation failed: `,
 		`: File too large\nscript, 1: Modifications not recoverable if the session fails\n`,
-		fmt.Sprintf("%q", "Error: script, 2: "+file+": File too large\n")[1:],
+		strings.Trim(fmt.Sprintf("%q", "script, 2: "+file+": no safety copy ("), `"`),
+		`: File too large), not written; use ! to override\n"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("helper output:\n%s\nwant %s", out, want)

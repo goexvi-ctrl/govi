@@ -188,6 +188,11 @@ var optDefs = []optDef{
 	{name: "wrapmargin", typ: optNum},
 	{name: "wrapscan", typ: optBool, dB: true},
 	{name: "writeany", typ: optBool},
+	// writecopy (govi only, default 256): the largest text, in megabytes,
+	// of which a write makes a safety copy in the recovery directory
+	// before it truncates an existing file (D522, engine/writefile.go);
+	// 0 makes none.
+	{name: "writecopy", typ: optNum, dN: 256, govi: true},
 }
 
 // optAbbrevs is nvi's abbreviation list (common/options.c abbrev[]), plus

@@ -86,32 +86,30 @@ func fsyncRegular(f *os.File) error {
 	return nil
 }
 
-// errFileTruncated marks a failed write that had already truncated the
-// destination file, so part of its old contents is lost: only the in-place
-// fallback (writeLinesInPlace) can do that, as the temp+rename write leaves
-// the old file untouched until the rename.
-type errFileTruncated struct{ err error }
-
-func (t errFileTruncated) Error() string { return t.err.Error() }
-func (t errFileTruncated) Unwrap() error { return t.err }
-
 // writeFailErr is the message for a failed write of the file name: nvi's
 // M_SYSERR "Error: name: reason" from ex_writefp, then, when the file was
 // truncated, file_write's "name: WARNING: FILE TRUNCATED" (common/exf.c).
-// nvi truncates the file in place before writing, so it always adds the
-// warning to a failed write that is not an append; govi's temp+rename write
-// leaves the old file whole, and says so only when it did truncate it.
+// nvi adds the warning to every failed write that is not an append; govi
+// adds it when the file was truncated (writeLines), which is every failure
+// after the file was opened, and then says where the text is safe when a
+// safety copy was made (D522).
 func writeFailErr(name string, err error) error {
 	// A buffer line that could not be read is reported as nvi's db_err
 	// does (common/vi_db1.c), not as a failure of the file written.
+	var msg error
 	var re *buffer.ReadError
 	if errors.As(err, &re) {
-		return fmt.Errorf("Error: unable to retrieve line %d", re.Line)
+		msg = fmt.Errorf("Error: unable to retrieve line %d", re.Line)
+	} else {
+		msg = fileSysErr(name, err)
 	}
-	msg := fileSysErr(name, err)
 	var t errFileTruncated
 	if errors.As(err, &t) {
-		return fmt.Errorf("%s\n%s: WARNING: FILE TRUNCATED", msg.Error(), name)
+		m := fmt.Sprintf("%s\n%s: WARNING: FILE TRUNCATED", msg.Error(), name)
+		if t.copyName != "" {
+			m += "\nThe text is in a recovery file; recover it with vi -r " + t.copyName
+		}
+		return errors.New(m)
 	}
 	return msg
 }

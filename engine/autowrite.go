@@ -19,8 +19,11 @@ const awReadonlyMsg = "File readonly, modifications not auto-written"
 // hint ends the "file modified more recently than this copy" refusal: "; use
 // ! to override" for the file-switching commands, which have a ! form (nvi
 // file_m1 passes FS_POSSIBLE), and "" for ^Z, :stop and :! (FS_ALL alone).
+//
+// A buffer whose last write failed (D523) is written again, as a modified
+// one is.
 func (e *Engine) autoWrite(hint string) error {
-	if !e.scr.dirty() || !e.scr.opts.Bool("autowrite") {
+	if !e.scr.mustWrite() || !e.scr.opts.Bool("autowrite") {
 		return nil
 	}
 	if e.scr.opts.Bool("readonly") {

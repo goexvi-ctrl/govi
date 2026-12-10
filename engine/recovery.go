@@ -342,7 +342,14 @@ func (p *preserveFailed) Unwrap() error { return p.err }
 // An error making a file in dir is returned as it is; one writing it is a
 // *preserveFailed. Nothing is left behind on failure.
 func (x *exf) newRecovery(dir, prefix string) (string, error) {
-	tmp, err := x.writeRecoveryTemp(dir)
+	return newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines())
+}
+
+// newRecoveryText is newRecovery for lines [l1,l2] of store, recorded as the
+// text of the file name. A write's safety copy of text that is not a whole
+// buffer of that name (writeLines) is made with it.
+func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 int64) (string, error) {
+	tmp, err := writeRecoveryTemp(dir, name, store, l1, l2)
 	if err != nil {
 		if tmp == "" {
 			return "", err
@@ -366,7 +373,7 @@ func (x *exf) newRecovery(dir, prefix string) (string, error) {
 // writeRecovery writes x's text, with its header, to the recovery file path,
 // replacing it only once the new text is safely on disk.
 func (x *exf) writeRecovery(path string) error {
-	tmp, err := x.writeRecoveryTemp(filepath.Dir(path))
+	tmp, err := writeRecoveryTemp(filepath.Dir(path), x.name, x.store, 1, x.store.Lines())
 	if err != nil {
 		return err
 	}
@@ -385,16 +392,17 @@ func installRecovery(tmp, path string) error {
 	return nil
 }
 
-// writeRecoveryTemp writes x's text, with its header, to a new temporary
-// file in dir and fsyncs it, returning its name. On failure the file is
-// removed; the name is "" when it could not be made at all.
-func (x *exf) writeRecoveryTemp(dir string) (string, error) {
+// writeRecoveryTemp writes lines [l1,l2] of store, with a header naming
+// the file name, to a new temporary file in dir and fsyncs it, returning its
+// name. On failure the file is removed; the name is "" when it could not be
+// made at all.
+func writeRecoveryTemp(dir, name string, store buffer.LineStore, l1, l2 int64) (string, error) {
 	tmp, err := os.CreateTemp(dir, ".rec-*")
 	if err != nil {
 		return "", err
 	}
 	tmpName := tmp.Name()
-	err = x.writeRecoveryTo(tmp)
+	err = writeRecoveryTo(tmp, name, store, l1, l2)
 	if err == nil {
 		err = fsyncRegular(tmp)
 	}
@@ -416,8 +424,9 @@ func (x *exf) writeRecoveryTemp(dir string) (string, error) {
 // (a full disk, which a test cannot easily make).
 var testRecoveryFault func(tmp string) error
 
-// writeRecoveryTo writes x's text, with its header, to f.
-func (x *exf) writeRecoveryTo(f *os.File) error {
+// writeRecoveryTo writes lines [l1,l2] of store, with a header naming the
+// file name, to f.
+func writeRecoveryTo(f *os.File, name string, store buffer.LineStore, l1, l2 int64) error {
 	f.Chmod(0o600)
 	// A large buffer keeps the per-line writes from turning into many small
 	// write(2)s when snapshotting a big buffer.
@@ -425,11 +434,14 @@ func (x *exf) writeRecoveryTo(f *os.File) error {
 	// The File header is the name as edited, not an absolute path: nvi's
 	// X-vi-recover-file header holds sp->frp->name (common/recover.c
 	// rcv_mailfile), and rcv_read matches it with strcmp (findRecovery).
-	n := x.store.Lines()
+	n := l2 - l1 + 1
+	if n < 0 {
+		n = 0
+	}
 	var lineBuf []byte
-	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, x.name, time.Now().Unix(), n)
-	for i := int64(1); i <= n; i++ {
-		line, _ := x.store.Get(i)
+	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, name, time.Now().Unix(), n)
+	for i := l1; i <= l2; i++ {
+		line, _ := store.View(i)
 		// Write the line's file bytes: raw-byte runes go back to the bytes
 		// they came from (rawbyte.go), so a recovered file keeps them.
 		lineBuf = buffer.AppendEncoded(lineBuf[:0], line)
@@ -1027,8 +1039,8 @@ func (e *Engine) exRecover(c *exCmd) error {
 	// modified or there is nothing to recover. A recovery that works does not
 	// change it either: rcv_read's file_init is called without FS_SETALT.
 	e.scr.altFile = name
-	if e.scr.modified && !c.force {
-		return fmt.Errorf("No write since last change (use :recover! to override)")
+	if e.scr.mustWrite() && !c.force {
+		return e.scr.leaveErr("No write since last change (use :recover! to override)")
 	}
 	if err := e.Recover(name); err != nil {
 		var nr *noRecoveryError

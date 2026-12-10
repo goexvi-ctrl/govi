@@ -83,19 +83,3 @@ func TestWriteExistingFileKeepsMode(t *testing.T) {
 		}
 	}
 }
-
-// The in-place fallback (iOS security-scoped directories) creates a missing
-// file with 0666 less the umask too.
-func TestWriteInPlaceNewFileModeFollowsUmask(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "new.txt")
-	e, _, _ := newTestEngine(t, "a\n")
-	withUmask(t, 0o002, func() {
-		if _, _, err := e.writeLinesInPlace(path, 1, 1); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if got := fileMode(t, path); got != 0o664 {
-		t.Errorf("mode %04o, want 0664", got)
-	}
-}
