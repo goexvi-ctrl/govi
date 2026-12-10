@@ -554,17 +554,17 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D406](#D406) -- SIGXFSZ ignored by the parent: the terminal editor dies instead of reporting the write error (part of Gemini G-15)
 - [FIXED] level 1: [D407](#D407) -- split screens shared one recovery file and lock; a :w in one deleted the other's recovery file (Gemini G-3)
 - [FIXED] level 1: [D408](#D408) -- `:recover <path>` deleted the file it named (Gemini G-21)
-- level 5: [D409](#D409) -- ^V or ^Q alone in command mode: govi says "^V isn't a vi command", nvi says nothing
-- level 5: [D410](#D410) -- verbose text-input messages ("No more characters to erase") are not erased by the next key
+- [FIXED] level 5: [D409](#D409) -- ^V or ^Q alone in command mode: govi says "^V isn't a vi command", nvi says nothing
+- [FIXED] level 5: [D410](#D410) -- verbose text-input messages ("No more characters to erase") are not erased by the next key
 - level 5: [D411](#D411) -- `-t tag -c cmd`: nvi shows the command's output on the status row, govi on the startup screen with Press Enter
 - level 5: [D412](#D412) -- a relative `shell` name: nvi's execl fails ("No such file or directory"), govi finds it through PATH
 - level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
 - [FIXED] level 3: [D414](#D414) -- `:s///c|cmd` ran the rest of the line before the answers
 - nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi -- decided: keep govi
-- level 5: [D416](#D416) -- with verbose a failed motion rings the bell as well as showing the message (nvi: message only)
+- [FIXED] level 5: [D416](#D416) -- with verbose a failed motion rings the bell as well as showing the message (nvi: message only)
 - [FIXED] level 4: [D417](#D417) -- `]]` as an operator target stops at (and includes) a `}` line in nvi
 - nvi-bug group (proposed): [D418](#D418) -- nvi crashes on `d)` `y)` `c)` from the middle of a blank last line; keep govi -- decided: keep govi
-- level 5: [D419](#D419) -- the ruler column for a cursor on a tab: nvi shows the screen column, govi the character position
+- [FIXED] level 5: [D419](#D419) -- the ruler column for a cursor on a tab: nvi shows the screen column, govi the character position
 - [FIXED] level 1: [D420](#D420) -- file-name completion crashed when the longest name rounded up to the screen width (Gemini G-4)
 - [FIXED] level 4: [D421](#D421) -- a tab wider than 127 columns was drawn as width 0 (Gemini G-5)
 - [FIXED] level 1: [D422](#D422) -- the crash handler replaced the Go runtime's fault handling; no build without cgo (Gemini G-15; not an nvi divergence)
@@ -612,14 +612,14 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D464](#D464) -- combining marks take a blank column of their own; the accent is lost
 - [FIXED] level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
 - [FIXED] level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
-- level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
+- [FIXED] level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
 - level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
 - level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
 - level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
 - [FIXED] level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
 - level 5: [D473](#D473) -- `vi -e -s` on a terminal is treated as a script (prefix "script, N:", exit 1); nvi decides by isatty(stdin)
-- level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
+- [FIXED] level 4: [D474](#D474) -- `w` does not move off a letter that has a combining mark (lands on the mark and snaps back)
 - nvi-bug group (proposed): [D475](#D475) -- `[count]L` on a screen the file does not fill jumps back in nvi; keep govi
 - level 5: [D476](#D476) -- the undo report after a counted `o` ("3 lines changed; 3 lines deleted" where nvi says nothing)
 - level 4: [D477](#D477) -- a new split screen starts with no alternate file name; nvi copies it (screen_init)
@@ -6923,7 +6923,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D409"></a>
 
-### D409 -- ^V or ^Q alone in command mode
+### D409 -- ^V or ^Q alone in command mode [FIXED]
 - Kind: cosmetic
 - Operation(s): ^V / ^Q as a vi command
 - Fixture: any file
@@ -6932,11 +6932,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "^V isn't a vi command" (or "^Q ..."); the next key also runs.
 - Reproduced: keysdisp fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): ^V and ^Q are skipped wherever a vi command key is read (nvi v_key K_VLNEXT): no message, and the next key runs as a command, count digit or motion (2^Vx, d^Vl); ^V<esc> is a lone <escape>. Left: ^V then ^C still says "Interrupted", as the local nvi does (its quoting is at the tty). Test: engine/keysdisp_test.go TestCtrlVInCommandMode.
 - Found by: keysdisp fix agent
 
 <a id="D410"></a>
 
-### D410 -- Text-input messages with verbose are not erased by the next key
+### D410 -- Text-input messages with verbose are not erased by the next key [FIXED]
 - Kind: cosmetic
 - Operation(s): `verbose` messages during text input
 - Fixture: `abc`
@@ -6946,6 +6947,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: keysdisp fix agent, 2026-12-08
 - Notes: the insMsg field added for [D371](#D371) handles this for showmatch; setting it in eraseBell would fix it.
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): eraseBell sets insMsg, so "No more characters to erase", "Already at the beginning of the insert" and "Illegal character; quote to enter" go at the next key. Test: engine/keysdisp_test.go TestTextInputVerboseMessageGoes.
 - Found by: keysdisp fix agent
 
 <a id="D411"></a>
@@ -7017,7 +7019,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D416"></a>
 
-### D416 -- With verbose, a failed motion rings the bell as well as showing the message
+### D416 -- With verbose, a failed motion rings the bell as well as showing the message [FIXED]
 - Kind: cosmetic
 - Operation(s): failed motions and operators with `verbose` set
 - Fixture: `abc`; an empty file
@@ -7026,6 +7028,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the same message and one bell (applyMotionOrOp and the dd path always ring).
 - Reproduced: motion fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi (recheck after [D465](#D465)).
+- Fixed (2026-12-09, user: follow nvi): already fixed by the [D465](#D465) merge (bbe37e4); rechecked h, dh, dk, d|, d0, empty-file dG, dd, 3dd, dj, yk, ch, $dl, Gj: the message with no bell. Test: engine/keysdisp_test.go TestFailedMotionVerboseNoBell.
 - Found by: motion fix agent
 
 <a id="D417"></a>
@@ -7058,7 +7061,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D419"></a>
 
-### D419 -- The ruler column for a cursor on a tab
+### D419 -- The ruler column for a cursor on a tab [FIXED]
 - Kind: cosmetic
 - Operation(s): `ruler` with the cursor on a tab
 - Fixture: `["\tx"]` ; `["a\tx"]`
@@ -7067,6 +7070,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "1,1" ; "1,2". The cursor is drawn in the same cell in both.
 - Reproduced: motion fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): the ruler and the split modeline show the column the cursor is drawn in (nvi vs_column), "1,8" on a leading tab, the tab's first column in text input; on a wide character the cursor's cell (not compared: the local nvi shows bytes). Test: engine/keysdisp_test.go TestRulerTabColumn.
 - Found by: motion fix agent
 
 <a id="D420"></a>
@@ -7713,7 +7717,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D467"></a>
 
-### D467 -- A colon line taller than the screen shows its start, not the cursor
+### D467 -- A colon line taller than the screen shows its start, not the cursor [FIXED]
 - Kind: cosmetic
 - Operation(s): a colon line longer than rows times columns
 - Fixture: any file
@@ -7722,6 +7726,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the terminal and the GoVi.app grid draw from the start of the line and fill every row; the cursor is parked at (5,11) in the middle of a full row and the tail is off screen (frontend/tcell/screen.go wrapColonLine).
 - Reproduced: fixgrid agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): the terminal keeps scrolling a colon line taller than the screen, so the cursor stays on the last row past the text; when the line gets shorter the rows stay until the cursor's row would be above the top. Left: the GoVi.app grid shows the same tail but keeps no rows between frames, so a shrinking line gives its rows back. Tests: frontend/tcell/colontall_test.go TestFrontendColonTallerThanScreen, TestGridColonTallerMatchesTcell; frontend/grid/colontall_test.go TestColonTallerThanWindow.
 - Found by: fixgrid agent
 
 <a id="D468"></a>
@@ -7806,7 +7811,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D474"></a>
 
-### D474 -- `w` does not move off a letter with a combining mark
+### D474 -- `w` does not move off a letter with a combining mark [FIXED]
 - Kind: behavioral
 - Operation(s): `w` (and `f` of a mark) on decomposed text
 - Fixture: a line `e\u0301x`
@@ -7816,6 +7821,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixd462 agent (goterm), 2026-12-09
 - Notes: a side effect of [D464](#D464) (marks have no column of their own in govi); `w` should go on to `x`.
 - **Decided (user, 2026-12-09):** fix: `w` moves on.
+- Fixed (2026-12-09, user: fix: w moves on): a letter with combining marks is one character for w W e E b B, the operator word motion and f t F T, as a precomposed letter is (consistent with [D464](#D464), where x deletes a mark with its letter): w on e+U+0301+x y goes to y; dw, cw and de take the marks with their letter (nvi's buffer differs here: its fword stops on the mark); f of a mark lands on the letter it is drawn on and ; moves on. Test: engine/keysdisp_test.go TestCombiningMarkWordMotions.
 - Found by: fixd462 agent
 
 <a id="D475"></a>
