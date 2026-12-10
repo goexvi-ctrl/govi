@@ -150,3 +150,41 @@ func TestRun_batchOptions(t *testing.T) {
 		t.Errorf("exit %d, stdout %q, want %q", code, stdout, want)
 	}
 }
+
+// TestRun_startupCmdCommaD317: a -c or +cmd argument is one command, kept
+// whole, as nvi takes it: a comma in an address range or a pattern does not
+// split it into two "-c" commands (D317). Two real -c options are still
+// refused (TestRun_flagConflicts).
+func TestRun_startupCmdCommaD317(t *testing.T) {
+	cases := []struct {
+		name   string
+		args   []string
+		stdout string
+		file   string
+	}{
+		{"range", []string{"-c", "2,4d"}, "a\ne\n", "a\ne\n"},
+		{"joined", []string{"-c2,3d"}, "a\nd\ne\n", "a\nd\ne\n"},
+		{"plus", []string{"+2,4d"}, "a\ne\n", "a\ne\n"},
+		{"pattern", []string{"-c", "%s/c/x,y/"}, "a\nb\nx,y\nd\ne\n", "a\nb\nx,y\nd\ne\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			file := writeFixture(t, "a\nb\nc\nd\ne\n")
+			args := append(append([]string{"-s"}, c.args...), file)
+			code, stdout, stderr := runBatchIO(t, "goex", args, true, "%p\nwq\n")
+			if code != 0 || stderr != "" {
+				t.Errorf("exit %d stderr %q, want 0 and none", code, stderr)
+			}
+			if stdout != c.stdout {
+				t.Errorf("stdout %q, want %q", stdout, c.stdout)
+			}
+			if got, err := os.ReadFile(file); err != nil || string(got) != c.file {
+				t.Errorf("file %q, %v; want %q", got, err, c.file)
+			}
+		})
+	}
+	code, _, stderr := runBatchIO(t, "goex", []string{"-s", "-c", "1,2p", "+3,4p", writeFixture(t, "a\n")}, true, "")
+	if want := "goex: only one -c command may be specified.\n"; code != 1 || stderr != want {
+		t.Errorf("-c 1,2p +3,4p: exit %d stderr %q, want 1 %q", code, stderr, want)
+	}
+}

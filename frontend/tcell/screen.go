@@ -28,6 +28,10 @@ type Frontend struct {
 	eng   *engine.Engine
 	title string
 
+	// quote finds the bytes of a key typed after a ^V (rawtty.go); nil
+	// for a caller's screen, whose input bytes are not seen.
+	quote *quoteTracker
+
 	// colonRows is the most rows the colon line being typed has needed (see
 	// wrapColonLine).
 	colonRows int
@@ -89,6 +93,11 @@ type Frontend struct {
 // that starts and ends in ex mode never touches raw mode or the alternate
 // screen buffer.
 func New() (*Frontend, error) {
+	raw := &rawTty{}
+	raw.rec.lastV = -1
+	if scr, err := tc.NewTerminfoScreenFromTty(raw); err == nil {
+		return &Frontend{scr: scr, realTTY: true, quote: &quoteTracker{rec: &raw.rec}}, nil
+	}
 	scr, err := tc.NewScreen()
 	if err != nil {
 		return nil, err
@@ -594,6 +603,7 @@ func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event)
 		if isWakeUp(ev) {
 			return // runVisual's wake-up, left over from an earlier loop
 		}
+		f.quote.note(ev)
 		if isInterruptEvent(ev) {
 			f.eng.Interrupt()
 			// A typed ^C flushes the input the editor has not read yet,
@@ -676,6 +686,14 @@ func (f *Frontend) handleEvent(ev tc.Event) {
 		w, h := ev.Size()
 		f.eng.Resize(textRows(h), w)
 	case *tc.EventKey:
+		if seq := f.quote.quotedSeq(ev); seq != nil && f.eng.QuotingNext() {
+			// The key came after a ^V: nvi's ^V quotes the <escape>
+			// it starts with, and the rest is text (D516).
+			for _, k := range quotedKeys(seq) {
+				f.eng.Input(k)
+			}
+			return
+		}
 		f.inputKey(translateKey(ev))
 	case *tc.EventInterrupt:
 		if !isWakeUp(ev) {

@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"govi/engine/register"
@@ -297,5 +299,52 @@ func TestSplitCopiesOptions(t *testing.T) {
 	e.screens[0].opts.b["number"] = true
 	if e.screens[1].opts.Bool("number") {
 		t.Fatalf("options should be independent per screen")
+	}
+}
+
+// TestVsplitNoFileColumnD507: :vs with no file puts the new screen's cursor
+// on the same line at column 0, and with leftright leaves it unshifted: nvi
+// vs_vsplit sets the parent's cno to 0 before ex_N_edit copies it into the
+// new screen (D507). :E keeps the column.
+func TestVsplitNoFileColumnD507(t *testing.T) {
+	var lines []string
+	for i := 1; i <= 30; i++ {
+		lines = append(lines, fmt.Sprintf("line %02d some text here", i))
+	}
+	open := func(text string) *Engine {
+		dir := t.TempDir()
+		f := filepath.Join(dir, "f.txt")
+		if err := os.WriteFile(f, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
+		if err := e.Open(f); err != nil {
+			t.Fatal(err)
+		}
+		e.Resize(23, 80)
+		return e
+	}
+	e := open(strings.Join(lines, "\n") + "\n")
+	drive(e, "5G8|:vs\r")
+	if len(e.screens) != 2 || e.scr != e.screens[1] {
+		t.Fatalf("screens %d, want the new right screen active", len(e.screens))
+	}
+	if got := e.scr.cursor; got != (Pos{5, 0}) {
+		t.Errorf(":vs cursor %v, want {5 0}", got)
+	}
+	if got := e.screens[0].cursor; got != (Pos{5, 0}) {
+		t.Errorf(":vs old screen cursor %v, want {5 0}", got)
+	}
+	e = open(strings.Join(lines, "\n") + "\n")
+	drive(e, "5G8|:E\r")
+	if got := e.scr.cursor; got != (Pos{5, 7}) {
+		t.Errorf(":E cursor %v, want {5 7}", got)
+	}
+	long := strings.Repeat("w123 ", 70)
+	e = open(long + "\n" + long + "\n")
+	drive(e, ":set leftright\r$:vs\r")
+	if got := e.scr.cursor; got != (Pos{1, 0}) || e.scr.leftCol != 0 {
+		t.Errorf("leftright :vs cursor %v leftCol %d, want {1 0} 0", got, e.scr.leftCol)
 	}
 }

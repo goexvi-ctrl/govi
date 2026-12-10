@@ -448,7 +448,7 @@ func (m *vimode) maybeWrapMargin(e *Engine, r rune) {
 	moved := col - (i + 1)
 	m.noteBreak(s.cursor.Line, append(cloneR(head), line[col:]...), len(head), moved)
 	s.setLine(s.cursor.Line, head)
-	s.appendLine(s.cursor.Line, append(cloneR(indent), line[i+1:]...))
+	s.appendLineTyped(s.cursor.Line, append(cloneR(indent), line[i+1:]...))
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: len(indent) + moved}
 	m.aiAbove = append(m.aiAbove, m.aiCount)
 	m.aiCount = len(indent)
@@ -714,7 +714,7 @@ func (m *vimode) insertNewline(e *Engine) {
 	}
 	m.aiRestore = nil
 	newContent := append(cloneR(indent), tail...)
-	s.appendLine(s.cursor.Line, newContent)
+	s.appendLineTyped(s.cursor.Line, newContent)
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: len(indent)}
 	m.aiAbove = append(m.aiAbove, m.aiCount) // the line just ended keeps its ai count
 	m.aiCount = len(indent)                  // the copied indent is autoindent for ^D

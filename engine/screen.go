@@ -457,12 +457,26 @@ func (s *screen) appendLineResolved(lno int64, runes []rune) {
 	s.appendLineAt(lno, runes, true)
 }
 
+// appendLineTyped is appendLine for a line text input adds for a <CR> or a
+// wrapmargin break, which nvi db_appends with its final text: U leaves it
+// as it is (see undo.Log.AppendTyped).
+func (s *screen) appendLineTyped(lno int64, runes []rune) {
+	s.log.AppendTyped(lno, runes)
+	s.appendLineDone(lno)
+}
+
 func (s *screen) appendLineAt(lno int64, runes []rune, resolved bool) {
 	if resolved {
 		s.log.AppendResolved(lno, runes)
 	} else {
 		s.log.Append(lno, runes)
 	}
+	s.appendLineDone(lno)
+}
+
+// appendLineDone keeps marks and screens in step after a line was appended
+// after lno.
+func (s *screen) appendLineDone(lno int64) {
 	s.noteLineChange()
 	s.marks.LinesInserted(lno+1, 1)
 	s.gMarksInserted(lno + 1)

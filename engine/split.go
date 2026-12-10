@@ -464,7 +464,9 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		roff, coff, cols int
 	}{parent.hmap(), parent.roff, parent.coff, parent.cols}
 	nq := len(e.msgQueue)
+	attached := false
 	if name == "" && parent.name != "" && !parent.tempFile && !parent.comedit {
+		attached = true
 		// No name: the new screen shares the current file, cursor and all
 		// (nvi ex_edit attach -> ex_N_edit copies sp->ep, lno and cno).
 		attachExf(ns, parent.exf)
@@ -490,6 +492,14 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		e.msgQueue = append(e.msgQueue, open...)
 		e.releaseExf(ns)
 		return err
+	}
+	if attached && ns.cursor.Col != parent.cursor.Col {
+		// nvi ex_N_edit copies the cursor after the split, and vs_vsplit
+		// has put the parent at column 0 by then: :vs with no file opens
+		// at column 0, with no leftright shift (D507).
+		ns.cursor.Col = parent.cursor.Col
+		ns.clampCursor()
+		ns.scrollToCursor()
 	}
 	if len(open) > 0 {
 		ns.openMsgs = open

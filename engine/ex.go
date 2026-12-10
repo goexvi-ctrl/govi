@@ -339,6 +339,7 @@ func (e *Engine) runColon(line string) {
 	e.colonLine = line
 	start := e.scr
 	startFile := start.exf
+	startSwitch := e.startSwitch
 	start.pendingOutput = nil
 	e.msgQueue, e.statusMsg, e.exWaitYes, e.outAfterMsgs, e.exWrote = nil, "", false, nil, false
 	// A recovery file that could not be written is reported with the
@@ -356,7 +357,12 @@ func (e *Engine) runColon(line string) {
 	// left the display (termResolve).
 	wasOut, wasIn := e.termOut, e.inColon
 	e.inColon = true
-	defer func() { e.inColon = wasIn }()
+	defer func() {
+		e.inColon = wasIn
+		if !wasIn {
+			e.startSwitch = false // the command is done (vi/vi.c)
+		}
+	}()
 	interrupted, shown := false, false
 	if err := e.exExecute(line); errors.Is(err, errInterrupted) {
 		// nvi's vi loop reports it after the command is resolved (vi.c
@@ -449,7 +455,7 @@ func (e *Engine) runColon(line string) {
 	// commands: the last prompt is a plain one (vs_ex_resolve SC_FSWITCH,
 	// SC_SSWITCH).
 	wtype := swEx
-	if e.scr != start || e.scr.exf != startFile {
+	if e.scr != start || e.scr.exf != startFile || startSwitch {
 		wtype = swPlain
 		if start.marea != nil && e.scr != start {
 			e.scr.marea, start.marea = start.marea, nil
@@ -589,6 +595,13 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	// see moreFilesCheck). From vi the ':' key was already counted.
 	if e.scr.mode == ModeExText {
 		e.scr.ccnt++
+		// nvi's ex loop clears SC_FSWITCH after each command line, but
+		// not after one that switches to vi (ex/ex.c): the flag a -t
+		// start left goes with the second command (see startSwitch).
+		if e.startSwitchEx {
+			e.startSwitch = false
+		}
+		e.startSwitchEx = e.startSwitch
 	}
 	// nvi logs the cursor before each ex command outside a :global (ex/ex.c
 	// log_cursor): the redo cursor of the change the last command made.

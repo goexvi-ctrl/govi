@@ -44,23 +44,43 @@ import (
 // skip-startup, plus -N (no look for recovery files on open) and the -g/-G
 // GUI extensions.
 type cliOptions struct {
-	Help       bool     `getopt:"--help -h display this help and exit"`
-	Commands   []string `getopt:"-c=command run the ex command once the file is loaded (+command also works)"`
-	Ex         bool     `getopt:"-e start in ex mode (as if invoked as ex)"`
-	NoSnap     bool     `getopt:"-F historic no-snapshot option; not supported"`
-	GUI        bool     `getopt:"-g open the files in the GoVi.app GUI instead of the terminal"`
-	GUIWait    bool     `getopt:"-G like -g, and block until the tabs/windows for these files are closed"`
-	Lisp       bool     `getopt:"-l set the showmatch option (and lisp, which is inert here as in nvi)"`
-	NoRecCheck bool     `getopt:"-N do not look for recovery files when opening files (-r and :recover still work; not with -g/-G)"`
-	Readonly   bool     `getopt:"-R set the readonly option (also: invoked as view/nview/goview)"`
-	Recover    bool     `getopt:"-r recover the named file from a recovery file"`
-	NoStartup  bool     `getopt:"-n do not read startup files or EXINIT/NEXINIT"`
-	Secure     bool     `getopt:"-S set the secure option: shell access disabled"`
-	Silent     bool     `getopt:"-s ex batch mode: run the ex commands on standard input (ex only; implied when stdin is not a terminal)"`
-	Tag        string   `getopt:"-t=tag start editing at the tag"`
-	Vi         bool     `getopt:"-v start in vi mode (overrides an ex program name; the last of -e and -v wins)"`
-	Window     string   `getopt:"-w=size set the window option to size lines"`
+	Help       bool    `getopt:"--help -h display this help and exit"`
+	Commands   cmdList `getopt:"-c=command run the ex command once the file is loaded (+command also works)"`
+	Ex         bool    `getopt:"-e start in ex mode (as if invoked as ex)"`
+	NoSnap     bool    `getopt:"-F historic no-snapshot option; not supported"`
+	GUI        bool    `getopt:"-g open the files in the GoVi.app GUI instead of the terminal"`
+	GUIWait    bool    `getopt:"-G like -g, and block until the tabs/windows for these files are closed"`
+	Lisp       bool    `getopt:"-l set the showmatch option (and lisp, which is inert here as in nvi)"`
+	NoRecCheck bool    `getopt:"-N do not look for recovery files when opening files (-r and :recover still work; not with -g/-G)"`
+	Readonly   bool    `getopt:"-R set the readonly option (also: invoked as view/nview/goview)"`
+	Recover    bool    `getopt:"-r recover the named file from a recovery file"`
+	NoStartup  bool    `getopt:"-n do not read startup files or EXINIT/NEXINIT"`
+	Secure     bool    `getopt:"-S set the secure option: shell access disabled"`
+	Silent     bool    `getopt:"-s ex batch mode: run the ex commands on standard input (ex only; implied when stdin is not a terminal)"`
+	Tag        string  `getopt:"-t=tag start editing at the tag"`
+	Vi         bool    `getopt:"-v start in vi mode (overrides an ex program name; the last of -e and -v wins)"`
+	Window     string  `getopt:"-w=size set the window option to size lines"`
 }
+
+// cmdList is the -c option's value: each -c (or +cmd) argument kept whole.
+// A plain []string option splits its value on commas, which refused any
+// command with an address range or a comma in a pattern (D317); nvi takes
+// the argument as given.
+type cmdList []string
+
+// Set implements getopt.Value. getopt also calls Set to reset an option to
+// its default (the option then counts as unseen); that empties the list.
+func (c *cmdList) Set(value string, opt getopt.Option) error {
+	if opt != nil && !opt.Seen() {
+		*c = nil
+		return nil
+	}
+	*c = append(*c, value)
+	return nil
+}
+
+// String implements getopt.Value.
+func (c *cmdList) String() string { return strings.Join(*c, " ") }
 
 // editorHost is the terminal frontend run() drives. Tests substitute a
 // simulation screen via newEditorFrontend.

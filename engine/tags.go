@@ -346,6 +346,7 @@ func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
 		return false, nil
 	}
 	e.startupTagSet = true
+	e.startSwitch = true
 	// With no file arguments there is no argument list (nvi leaves
 	// sp->argv NULL: ":args" says "No file list to display").
 	e.scr.argv, e.scr.argIdx = nil, 0

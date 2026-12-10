@@ -41,10 +41,17 @@ const (
 // such line as changed over-reports a counted o (D476). rpt is set only on
 // the line o/O opened and the line cc/S left in its place: the lines nvi
 // db_sets. It is not saved in a snapshot, same as reset.
+//
+// typed marks a line text input added for a <CR> (or a wrapmargin break):
+// nvi keeps such a line in its TEXT chain and txt_resolve db_appends it with
+// its final text, so nvi's log has no LOG_LINE_RESET_B for it and U
+// (log_setline) leaves it as it is (D502). A Set folded into a typed insert
+// does not make it reset, and LineUndo passes over it.
 type rec struct {
 	kind   recKind
 	reset  bool
 	rpt    bool
+	typed  bool
 	name   rune
 	lno    int64
 	col    int
@@ -386,7 +393,7 @@ func (l *Log) coalescible(lno int64) *rec {
 // fold notes that a Set of the record's line is about to be folded into it:
 // an insert record keeps the line as inserted (see rec).
 func (r *rec) fold() {
-	if r.kind == recInsert && !r.reset {
+	if r.kind == recInsert && !r.reset && !r.typed {
 		r.reset, r.before = true, r.after
 	}
 }
@@ -399,6 +406,15 @@ func (l *Log) Insert(lno int64, line []rune) { l.insert(lno, line, false) }
 // o/O opened, and the replacement line cc/S leaves. Undo and redo count it
 // as changed as well as deleted or added (see rec.rpt).
 func (l *Log) InsertResolved(lno int64, line []rune) { l.insert(lno, line, true) }
+
+// AppendTyped is Append for a line text input adds after line lno for a
+// <CR> (see rec.typed): U does not restore it.
+func (l *Log) AppendTyped(lno int64, line []rune) {
+	l.Insert(lno+1, line)
+	if n := len(l.cur); l.open > 0 && n > 0 {
+		l.cur[n-1].typed = true
+	}
+}
 
 func (l *Log) insert(lno int64, line []rune, resolved bool) {
 	// The store clamps an out-of-range lno (e.g. Append(1) on an empty
@@ -539,6 +555,9 @@ func (l *Log) LineUndo(lno int64) (n int, line []rune, found, pure bool) {
 			switch {
 			case r.kind == recSet && r.lno == lno:
 				line, found = r.before, true
+			case r.kind == recInsert && r.lno == lno && r.typed:
+				// nvi logs only the append of the line (rec.typed).
+				pure = false
 			case r.kind == recInsert && r.lno == lno:
 				if r.reset {
 					line, found = r.before, true

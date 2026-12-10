@@ -380,6 +380,14 @@ type Engine struct {
 	// queues the -c command in file_cinit, to run when the editor starts, so
 	// it starts on the tag line instead of the last line (D393).
 	startupTagSet bool
+	// startSwitch is nvi's SC_FSWITCH as the -t lookup at startup leaves
+	// it (ex_tag_nswitch). Nothing clears it until the first command is
+	// done (vi/vi.c after each command, ex/ex.c after each ex command
+	// line), so when that command is a colon command its last prompt is
+	// the plain one, as after any file switch (vs_ex_resolve SCROLL_W):
+	// "Press any key to continue: ", where ':' only dismisses it (D519).
+	// startSwitchEx notes that ex mode has run a command line since.
+	startSwitch, startSwitchEx bool
 	// tagExScreen is set for a -t lookup nvi runs while the screen is still
 	// ex's: ex mode, or vi with -c (common/main.c switches to vi before
 	// ex_tag_first only when there is no -c). Open then starts on the last
@@ -915,6 +923,24 @@ func (e *Engine) WithView(fn func(View)) { fn(e.curView()) }
 // possible map. A host can use this to arm a key-timeout (sending a
 // TimeoutEvent) so an ambiguous map prefix does not hang.
 func (e *Engine) MapPending() bool { return len(e.mapPending) > 0 }
+
+// QuotingNext reports whether a ^V quotes the next key: in text input
+// (nvi vi/v_txt.c K_VLNEXT) or on the colon line, the input line of an ex
+// a/i/c included. nvi's ^V quotes the one character that follows, so for a
+// key the terminal sends as an escape sequence it quotes the <escape> and
+// the rest of the sequence goes in as text. A terminal host then gives
+// such a key as the bytes the terminal sent (D516).
+func (e *Engine) QuotingNext() bool {
+	if e.scr == nil || len(e.mapPending) > 0 {
+		return false
+	}
+	if e.scr.cmdLiteralNext {
+		return true
+	}
+	m := e.vi
+	return m != nil && m.inserting && m.literalNext &&
+		(e.scr.mode == ModeInsert || e.scr.mode == ModeReplace)
+}
 
 // MapPendingEscape reports whether the key held for a possible map is a
 // lone <escape>: MapTimeout is then escapetime, and a terminal host whose

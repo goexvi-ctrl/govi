@@ -219,6 +219,12 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 	if m.idle() && !m.replaying && ev.Key != KeyEscape {
 		e.scr.ccnt++
 	}
+	// A command other than ':' (a lone <escape> too) ends what a -t start
+	// left of nvi's SC_FSWITCH (vi/vi.c clears it after each pass of its
+	// loop); a colon command clears it when it is done (runColon).
+	if m.idle() && !m.replaying && (ev.Rune != ':' || ev.Key != KeyNone) {
+		e.startSwitch = false
+	}
 	start := m.idle()
 	quotedStart := m.cmdQuote && m.cmdQuoteIdle && !m.pendingStateExceptQuote()
 	wasInserting := m.inserting

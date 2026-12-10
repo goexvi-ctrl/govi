@@ -222,3 +222,50 @@ func TestStartupTagNotFoundD430(t *testing.T) {
 		t.Errorf("message %q, want %q", msg, want)
 	}
 }
+
+// TestStartupTagFirstPromptD519: after a -t start, the first command's
+// continue prompt is the plain one, "Press any key to continue: ", where ':'
+// only dismisses it: the tag lookup's SC_FSWITCH stays set until vi's first
+// command is done (ex/ex_tag.c ex_tag_nswitch, vi/vi.c), and vs_ex_resolve
+// then waits with SCROLL_W. The next colon command, and one after any
+// other first command, has the usual prompt (D519).
+func TestStartupTagFirstPromptD519(t *testing.T) {
+	for _, c := range []struct {
+		keys, prompt string
+	}{
+		{":1,2p\r", promptContinue},
+		{":1,2p|3p\r", promptContinue},
+		{":1,2p\r\r:1,2p\r", promptLastPage},
+		{"j:1,2p\r", promptLastPage},
+		{"\x1b:1,2p\r", promptLastPage},
+		{":set ruler\r:1,2p\r", promptLastPage},
+	} {
+		startupDir(t)
+		writeBigFile(t)
+		e := newBareEngine(t)
+		if ok, err := e.StartupTag("big15", nil); !ok || err != nil {
+			t.Fatalf("-t big15: %v %v", ok, err)
+		}
+		e.Resize(11, 60)
+		drive(e, c.keys)
+		if _, _, prompt := page(e); prompt != c.prompt {
+			t.Errorf("%q: prompt %q, want %q", c.keys, prompt, c.prompt)
+		}
+		e.removeRecovery()
+		e.Close()
+	}
+	// With no -t the first prompt is the usual one.
+	startupDir(t)
+	writeBigFile(t)
+	e := newBareEngine(t)
+	if err := e.Open("big.txt"); err != nil {
+		t.Fatal(err)
+	}
+	e.Resize(11, 60)
+	drive(e, ":1,2p\r")
+	if _, _, prompt := page(e); prompt != promptLastPage {
+		t.Errorf("no -t: prompt %q, want %q", prompt, promptLastPage)
+	}
+	e.removeRecovery()
+	e.Close()
+}

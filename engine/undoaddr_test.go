@@ -333,3 +333,40 @@ func TestULineText(t *testing.T) {
 		}
 	}
 }
+
+// TestULineTypedD502: U on a line text input added for a <CR> (or a
+// wrapmargin break) leaves it as it is. nvi's txt_resolve db_sets the first
+// line of the input and db_appends the rest with their final text, so there
+// is no earlier image of those lines for log_setline to put back (D502).
+// The line o/O opened is still restored (TestULineText).
+func TestULineTypedD502(t *testing.T) {
+	const fix = "alpha beta gamma\none two three\n\tindented line\n    four spaces\nseven eight\n"
+	cases := []struct {
+		keys, want string
+		cur        Pos
+	}{
+		{"2G4|ix\ry\x1bU", "alpha beta gamma\nonex\ny two three\n\tindented line\n    four spaces\nseven eight", Pos{3, 0}},
+		{"2G4|3ix\ry\x1bU", "alpha beta gamma\nonex\nyx\nyx\ny two three\n\tindented line\n    four spaces\nseven eight", Pos{5, 0}},
+		{"2GAx\ry\x1bU", "alpha beta gamma\none two threex\ny\n\tindented line\n    four spaces\nseven eight", Pos{3, 0}},
+		{"2G3ox\x1bU", "alpha beta gamma\none two three\nx\nx\nx\n\tindented line\n    four spaces\nseven eight", Pos{5, 0}},
+		{"2Gox\ry\x1bU", "alpha beta gamma\none two three\nx\ny\n\tindented line\n    four spaces\nseven eight", Pos{4, 0}},
+		{"2G4|cwX\rY\x1bU", "alpha beta gamma\noneX\nYtwo three\n\tindented line\n    four spaces\nseven eight", Pos{3, 0}},
+		{"2G4|RX\rY\x1bU", "alpha beta gamma\noneX\nYwo three\n\tindented line\n    four spaces\nseven eight", Pos{3, 0}},
+		{"2GccX\rY\x1bU", "alpha beta gamma\nX\nY\n\tindented line\n    four spaces\nseven eight", Pos{3, 0}},
+		{"2G4|c2jX\rY\x1bU", "alpha beta gamma\nX\nY\nseven eight", Pos{3, 0}},
+		{"2G4|3ccX\rY\x1bU", "alpha beta gamma\nX\nY\nseven eight", Pos{3, 0}},
+	}
+	for _, c := range cases {
+		e, _, _ := newTestEngine(t, fix)
+		drive(e, c.keys)
+		if got := bufText(e); got != c.want || e.scr.cursor != c.cur {
+			t.Errorf("%q: buffer %q cursor %v, want %q %v", c.keys, got, e.scr.cursor, c.want, c.cur)
+		}
+	}
+	// A wrapmargin break is a typed line too.
+	e, _, _ := newTestEngine(t, "x\n")
+	drive(e, ":set wraplen=10\rA aaaa bbbb cccc\x1bU")
+	if got := bufText(e); got != "x aaaa\nbbbb cccc" {
+		t.Errorf("wraplen U: buffer %q", got)
+	}
+}
