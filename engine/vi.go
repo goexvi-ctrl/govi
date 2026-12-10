@@ -442,7 +442,14 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	// the digits goes with the refused command (D030).
 	if m.countOver && !(ev.Mods&ModCtrl == 0 && ev.Rune >= '0' && ev.Rune <= '9') {
 		m.countOverflow(e)
-		return
+		if !colonInterrupt(ev) {
+			return
+		}
+		// An interrupt while the digits are read ends the command as
+		// an interrupt, with no count message (v_count returns when
+		// v_key gives GC_INTERRUPT). A map that keeps adding digits
+		// ("map x 2x") ends this way (D159).
+		s.msg, s.msgKind = "", MsgNone
 	}
 	// A motion's M_BERR flag belongs to the command that failed. The next
 	// key starts clean, so a stale flag cannot swallow its bell.
@@ -957,7 +964,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		// event: commandKey cleared the message, and this restores it.
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		m.reg = 0
-		s.msg, s.msgKind = "Interrupted", MsgError
+		s.msg, s.msgKind = e.intrMsg(), MsgError
 		// "Historically, vi beeped on command level interrupts" (nvi
 		// vi.c v_cmd E_INTERRUPT).
 		e.fe.Bell()

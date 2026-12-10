@@ -1456,7 +1456,7 @@ func (m *vimode) interruptInsert(e *Engine) {
 	m.insertCount = 1
 	m.finishInsert(e)
 	if !m.replaying {
-		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+		e.scr.msg, e.scr.msgKind = e.intrMsg(), MsgError
 	}
 }
 

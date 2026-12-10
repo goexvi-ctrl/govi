@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -11,9 +12,9 @@ import (
 // A map replaces a typed key sequence with another in command mode (:map) or
 // insert mode (:map!). An abbreviation replaces a just-typed word in insert
 // mode (:abbreviate). Map expansion happens in the engine's input path, ahead
-// of the vi state machine. Maps are non-remapping (the right-hand side is sent
-// literally), which covers ordinary use; full recursive remapping is a later
-// refinement.
+// of the vi state machine. With the remap option (on by default) the keys of
+// a map's right-hand side are mapped again as they are read, as nvi's
+// v_event_get does (see remapKey); with noremap they are sent literally.
 
 type mapTable struct {
 	command map[string]string // :map  (command mode)
@@ -33,22 +34,87 @@ func newMapTable() mapTable {
 
 func (e *Engine) exMap(c *exCmd) error {
 	lhs, rhs, ok := splitMapWords(c.arg)
-	if !ok {
-		return nil // listing maps is not yet supported; treat as a no-op query
-	}
 	table := e.scr.maps.command
 	if c.force {
 		table = e.scr.maps.insert
 	}
-	table[string(decodeKeys(lhs))] = rhs
+	if !ok {
+		if lhs != "" {
+			// A word with no replacement (nvi ex.c syntax "W": goto usage).
+			return fmt.Errorf("Usage: %s", nviUsage["map"])
+		}
+		// No argument: list the maps (nvi ex_map.c, seq_dump).
+		if lines := mapListing(table); len(lines) > 0 {
+			e.showOutput(lines)
+		} else if c.force {
+			e.scr.msg, e.scr.msgKind = "No input map entries", MsgInfo
+		} else {
+			e.scr.msg, e.scr.msgKind = "No command map entries", MsgInfo
+		}
+		return nil
+	}
+	key := decodeKeys(lhs)
+	// Some single keys may not be remapped in command mode: <colon>,
+	// <escape> and <newline> (nvi ex_map.c, K_COLON K_ESCAPE K_NL). A
+	// function-key map (#N) is not checked.
+	if !c.force && len(key) == 1 {
+		switch key[0] {
+		case ':', 0x1b, '\n':
+			return fmt.Errorf("The %s character may not be remapped", keyDisplay(key[0]))
+		}
+	}
+	table[string(key)] = rhs
 	return nil
 }
 
-func (e *Engine) exUnmap(c *exCmd) error {
-	lhs, _, _ := splitMapWords(c.arg)
-	if lhs == "" {
-		return fmt.Errorf("unmap: missing argument")
+// mapListing is nvi's seq_dump of a map or abbreviation table (common/seq.c):
+// one line per entry, sorted by the left side (nvi keeps its list sorted,
+// seq_set), the left side and then the right side with each character as
+// nvi's KEY_NAME shows it (^X for a control character), the right side
+// starting at the next multiple of six columns (STANDARD_TAB). Function-key
+// maps (#N) are not listed: nvi lists the terminal key string such a map is
+// bound to, under the name "function key N", and govi binds none (D158).
+func mapListing(table map[string]string) []string {
+	keys := make([]string, 0, len(table))
+	for lhs := range table {
+		if !isFuncMapLHS(lhs) {
+			keys = append(keys, lhs)
+		}
 	}
+	sort.Strings(keys)
+	lines := make([]string, 0, len(keys))
+	for _, lhs := range keys {
+		var b strings.Builder
+		n := 0
+		for _, r := range lhs {
+			nm := KeyName(r)
+			b.WriteString(nm)
+			n += len([]rune(nm))
+		}
+		for pad := mapListTab - n%mapListTab; pad > 0; pad-- {
+			b.WriteByte(' ')
+		}
+		for _, r := range table[lhs] {
+			b.WriteString(KeyName(r))
+		}
+		lines = append(lines, b.String())
+	}
+	return lines
+}
+
+// mapListTab is nvi's STANDARD_TAB (common/key.h), the column step of a map
+// listing.
+const mapListTab = 6
+
+// exUnmap deletes a map. Its argument is one word (nvi syntax "!w1r",
+// argv_exp3: a ^V quotes the next character); no word or more than one is
+// a usage error.
+func (e *Engine) exUnmap(c *exCmd) error {
+	words := splitQuotedWords(c.arg)
+	if len(words) != 1 {
+		return fmt.Errorf("Usage: %s", nviUsage["unmap"])
+	}
+	lhs := words[0]
 	key := string(decodeKeys(lhs))
 	m := e.scr.maps.command
 	if c.force {
@@ -63,23 +129,64 @@ func (e *Engine) exUnmap(c *exCmd) error {
 	return nil
 }
 
+// splitQuotedWords splits arg into blank-separated words as nvi's argv_exp3
+// does: a ^V quotes the next character, a blank included, and is dropped.
+func splitQuotedWords(arg string) []string {
+	r := []rune(arg)
+	var words []string
+	for i := 0; i < len(r); {
+		for i < len(r) && (r[i] == ' ' || r[i] == '\t') {
+			i++
+		}
+		if i == len(r) {
+			break
+		}
+		var w []rune
+		for ; i < len(r) && r[i] != ' ' && r[i] != '\t'; i++ {
+			if r[i] == 0x16 && i+1 < len(r) {
+				i++
+			}
+			w = append(w, r[i])
+		}
+		words = append(words, string(w))
+	}
+	return words
+}
+
 // exAbbreviate defines an abbreviation. Its argument is nvi's "W" syntax,
 // as for :map: a ^V quotes, and the replacement runs to the end of the
-// argument, trailing blanks included (nvi ex_cmd.c "abbreviate").
+// argument, trailing blanks included (nvi ex_cmd.c "abbreviate"), so
+// ":ab a b c d" makes "a" stand for "b c d".
 //
-// With no argument nvi lists the abbreviations, or says there are none
-// (ex_abbrev.c ex_abbr); the listing itself is not done yet (D169). A word
-// with no replacement is a usage error (ex.c "W" syntax: goto usage).
+// With no argument it lists the abbreviations, or says there are none (nvi
+// ex_abbrev.c ex_abbr, D169). A word with no replacement is a usage error
+// (ex.c "W" syntax: goto usage). The word must end with a word character,
+// contain no blank, and not mix word and non-word characters except at its
+// last character, nvi's checks for a word txt_abbrev can find.
 func (e *Engine) exAbbreviate(c *exCmd) error {
 	lhs, rhs, ok := splitMapWords(c.arg)
 	if !ok {
 		if lhs != "" {
 			return fmt.Errorf("Usage: %s", nviUsage["abbreviate"])
 		}
-		if len(e.scr.maps.abbrev) == 0 {
+		if lines := mapListing(e.scr.maps.abbrev); len(lines) > 0 {
+			e.showOutput(lines)
+		} else {
 			e.scr.msg, e.scr.msgKind = "No abbreviations to display", MsgInfo
 		}
 		return nil
+	}
+	w := []rune(lhs)
+	if !isWordRune(w[len(w)-1]) {
+		return errors.New(`Abbreviations must end with a "word" character`)
+	}
+	if strings.ContainsAny(lhs, " \t") {
+		return errors.New("Abbreviations may not contain tabs or spaces")
+	}
+	for i := 0; i+2 < len(w); i++ {
+		if isWordRune(w[i]) != isWordRune(w[i+1]) {
+			return errors.New("Abbreviations may not mix word/non-word characters, except at the end")
+		}
 	}
 	e.scr.maps.abbrev[lhs] = rhs
 	return nil
@@ -302,9 +409,8 @@ func (e *Engine) resolveMap(forced bool) {
 		if !e.mapSuppressed() {
 			s := pendingString(e.mapPending)
 			if lhs := prefixMap(table, s); lhs != "" {
-				rhs := table[lhs]
 				e.mapPending = append([]KeyEvent(nil), e.mapPending[len([]rune(lhs)):]...)
-				e.replay(decodeKeys(rhs), true)
+				e.expandMap(lhs, table[lhs])
 				forced = false
 				continue
 			}
@@ -435,29 +541,104 @@ func (e *Engine) replayRunes(rs []rune) { e.replay(rs, false) }
 // those with CH_MAPPED). While each rune runs, curMapped tells whether it is
 // a mapped key and mappedNext whether the key after it is one: the next of
 // rs, or the caller's next key once rs is used up. A failed command stops a
-// mapped replay (flushMapped, D254).
-func (e *Engine) replay(rs []rune, mapped bool) {
+// mapped replay (flushMapped, D254). With the remap option the keys of a
+// mapped replay are mapped again as they are read (remapKey, D159).
+func (e *Engine) replay(rs []rune, mapped bool) { e.replayFrom(rs, mapped, 0) }
+
+// expandMap runs rhs, the right-hand side of the map whose lhs was just
+// read, as a mapped replay. When rhs begins with lhs those first keys are
+// not mapped again (nvi v_event_get init_nomap, CH_NOMAP), so "map! { {^M"
+// does not loop.
+func (e *Engine) expandMap(lhs, rhs string) {
+	rs := decodeKeys(rhs)
+	e.replayFrom(rs, true, initNoMap([]rune(lhs), rs))
+}
+
+// initNoMap is how many keys at the start of rhs are not mapped again: the
+// length of lhs when rhs begins with it, else 0.
+func initNoMap(lhs, rhs []rune) int {
+	if len(rhs) < len(lhs) || string(rhs[:len(lhs)]) != string(lhs) {
+		return 0
+	}
+	return len(lhs)
+}
+
+// replayFrom is replay with the first nomap keys of rs not mapped again.
+func (e *Engine) replayFrom(rs []rune, mapped bool, nomap int) {
 	outer, outerCur := e.mappedNext, e.curMapped
 	e.queuedKeys += len(rs)
 	src := e.pushReplay(rs)
+	src.nomapEnd = nomap
 	defer e.popReplay()
-	for src.i < len(rs) {
-		i := src.i
+	remap := mapped && e.scr.opts.Bool("remap")
+	for src.i < len(src.rs) {
 		if e.atAbort || mapped && e.flushMapped {
-			e.queuedKeys -= len(rs) - i
+			e.queuedKeys -= len(src.rs) - src.i
 			break
 		}
+		if remap && src.i >= src.nomapEnd && e.remapKey(src, outer) {
+			continue
+		}
+		r := src.rs[src.i]
 		e.queuedKeys--
 		src.i++
-		e.mappedNext = mapped && i+1 < len(rs) || i+1 == len(rs) && outer
+		e.mappedNext = mapped && src.i < len(src.rs) || src.i == len(src.rs) && outer
 		e.curMapped = mapped
-		e.dispatchRune(rs[i])
+		e.dispatchRune(r)
 		e.placeBetweenCommands()
 	}
 	e.mappedNext, e.curMapped = outer, outerCur
 	if !outer {
 		e.flushMapped = false // the next key is not a mapped one
 	}
+}
+
+// remapKey maps the next key of src, a map's expansion, again, as nvi's
+// v_event_get does with remap set (common/key.c): when the keys from there
+// begin with a map's lhs, the lhs is taken off and the map's rhs put in its
+// place, to be read in turn, so "map X Y" and "map Y dd" make X delete a
+// line. The keys are read in the mode they arrive in -- :map in command
+// mode, :map! in text input -- and not where a key is read unmapped
+// (mapSuppressed). When the rhs begins with the lhs, those first keys are
+// not mapped again ("map n nz." and "map! { {^M" do not loop). A lhs must
+// end within src; outer tells whether the keys after src are mapped ones.
+//
+// A map that keeps expanding ("map X Y" with "map Y X", "map x xx") runs
+// until a command fails or the user interrupts it: nvi has no limit, and
+// checks for an interrupt as it expands. It reports whether it took the
+// key.
+func (e *Engine) remapKey(src *replaySrc, outer bool) bool {
+	if e.mapSuppressed() {
+		return false
+	}
+	table := e.activeMapTable()
+	if len(table) == 0 {
+		return false
+	}
+	end := min(len(src.rs), src.i+maxLHSLen(table))
+	lhs := prefixMap(table, string(src.rs[src.i:end]))
+	if lhs == "" {
+		return false
+	}
+	n := len([]rune(lhs))
+	if e.Interrupted() {
+		// nvi returns E_INTERRUPT with the lhs taken off the queue, and
+		// the vi loop throws the mapped keys still queued away (vi.c
+		// gc_err_noflush, v_event_flush CH_MAPPED).
+		msg := "Interrupted"
+		if src.i+n < len(src.rs) || outer {
+			msg = "Interrupted: mapped keys discarded"
+		}
+		e.scr.msg, e.scr.msgKind = msg, MsgError
+		e.intrEcho = msg
+		e.flushMapped = true
+		return true
+	}
+	rhs := decodeKeys(table[lhs])
+	e.queuedKeys += len(rhs) - n
+	src.splice(n, rhs)
+	src.nomapEnd = src.i + initNoMap([]rune(lhs), rhs)
+	return true
 }
 
 // placeBetweenCommands places the screen map after a vi command that ends
@@ -515,7 +696,7 @@ func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 				e.queuedKeys -= n
 				src.i += n
 				e.mappedNext = src.i == len(rs) && outer
-				e.replay(decodeKeys(table[lhs]), true)
+				e.expandMap(lhs, table[lhs])
 				continue
 			}
 		}
@@ -538,6 +719,40 @@ func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 type replaySrc struct {
 	rs []rune
 	i  int
+	// The keys before nomapEnd are not mapped again: the start of a
+	// map's rhs that repeats its lhs (nvi CH_NOMAP, remapKey).
+	nomapEnd int
+}
+
+// intrMsg is the message of a ^C key: "Interrupted", or the message of the
+// interrupt that stopped a map's expansion just before when the key is that
+// interrupt's ^C (intrEcho).
+func (e *Engine) intrMsg() string {
+	msg := "Interrupted"
+	if e.intrEcho != "" {
+		msg, e.intrEcho = e.intrEcho, ""
+	}
+	return msg
+}
+
+// splice replaces the n keys at src.i with rs, as nvi's v_event_push puts
+// a map's rhs at the head of its input queue in place of the lhs. Room
+// freed by the keys already read is used first; otherwise the keys move
+// to a new slice with room in front, so a map that keeps growing its input
+// ("map! a aaaa") costs no more than the keys it reads.
+func (src *replaySrc) splice(n int, rs []rune) {
+	at := src.i + n
+	if len(rs) <= at {
+		src.i = at - len(rs)
+		copy(src.rs[src.i:], rs)
+		return
+	}
+	rest := src.rs[at:]
+	room := max(64, len(rest)+len(rs))
+	nrs := make([]rune, room+len(rs)+len(rest))
+	copy(nrs[room:], rs)
+	copy(nrs[room+len(rs):], rest)
+	src.rs, src.i = nrs, room
 }
 
 func (e *Engine) pushReplay(rs []rune) *replaySrc {

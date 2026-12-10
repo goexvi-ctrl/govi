@@ -196,7 +196,7 @@ parity row can be checked against the source description quickly.
 | `list` | yes | ✅ | ✅ | |
 | `move` | yes | ✅ | ✅ | |
 | `mark` | yes | ✅ | ✅ | |
-| `map` | yes | ✅ | ✅ | |
+| `map` | yes | 🟡 | 🟡 | with no argument lists the maps as nvi does, but not nvi's terminal cursor-key entries (govi's cursor keys are not maps) or the terminal key a `#N` map is bound to |
 | `mkexrc` | yes | ❌ | ❌ | write current settings to `.exrc`; not implemented |
 | `next` | yes | ✅ | ✅ | |
 | `number` | yes | ✅ | ✅ | |
@@ -297,7 +297,7 @@ auditing reads of each name outside `engine/options.go`.
 | `readonly` | yes | ✅ | ✅ | |
 | `recdir` | yes | ✅ | ✅ | recovery directory |
 | `redraw` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
-| `remap` | yes | ⚙️ | ⚙️ | maps are NON-remapping (RHS sent literally, `maps.go:163`); they never expand recursively |
+| `remap` | yes | 🟡 | 🟡 | on (the default): a map's RHS is mapped again as it is read, as nvi does (an RHS that begins with its own LHS does not map those keys again); a map that never ends runs until ^C, as in nvi, which has no limit. off: the RHS is sent literally. A cursor-key string in an RHS is not turned into the key (nvi's terminal keys are maps) |
 | `report` | yes | ✅ | ✅ | |
 | `ruler` | yes | ✅ | ✅ | |
 | `scroll` | yes | ⚙️ | ⚙️ | matches nvi in vi mode anyway: nvi's `^D`/`^U` use `defscroll` (a `^D` count), not this option; nvi reads `scroll` only in ex contexts govi lacks (ex `^D`); nvi's `:z` is sized by `window`, not `scroll`. `:set all` shows the nvi-derived default (window/2) |

@@ -204,6 +204,12 @@ type Engine struct {
 	startIntr bool
 	intrSeen  bool
 
+	// intrEcho is the message of an interrupt that stopped a map's
+	// expansion (remapKey). The terminal also sends the ^C as a key once
+	// the expansion stops; that key reports intrEcho in place of its
+	// plain "Interrupted" (intrMsg).
+	intrEcho string
+
 	// startCols is the terminal's width at startup (SetStartupCols), the
 	// width messages made before the screen exists are cut to.
 	startCols int
@@ -1148,6 +1154,14 @@ func (e *Engine) Input(ev Event) {
 	// next command.
 	defer e.clearInterrupt()
 	e.flushMapped = false
+	switch v := ev.(type) {
+	case KeyEvent:
+		if !colonInterrupt(v) {
+			e.intrEcho = ""
+		}
+	case StringEvent:
+		e.intrEcho = ""
+	}
 	if e.startIntr {
 		switch ev.(type) {
 		case KeyEvent, StringEvent:
