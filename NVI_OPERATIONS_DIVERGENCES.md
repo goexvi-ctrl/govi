@@ -666,7 +666,7 @@ numbered list when the list is next renumbered.
 - level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug; proposed keep)
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
-- level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; unconfirmed)
+- level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -8584,8 +8584,8 @@ checked; entries checked only by reading nvi's source say so.
 - Keys: `ex main.txt`, then `vi<CR>`, then `:1,2p<CR>` (also with `k` in between, or the <CR> sent separately)
 - nvi: no output and no prompt; the screen still shows the file, cursor (1,0).
 - govi: the two lines under the divider and "Press any key to continue [: to enter more ex commands]:".
-- Reproduced: fixmisc3 agent (goterm), 2026-12-10; not traced, may be a probe timing artifact
-- Notes: confirm before fixing. Related: [D519](#D519).
+- Reproduced: fixmisc3 agent (goterm), 2026-12-10; main session (goterm, 300 ms and 1500 ms between `vi` and the command: the same), 2026-12-10
+- Notes: not traced. nvi loses the output of a command that ran (the cursor moved to line 2), so this looks like an nvi bug. Proposed keep. Related: [D519](#D519).
 - Found by: fixmisc3 agent
 
 ## Excluded / not counted
