@@ -21,7 +21,9 @@ func (s *screen) classAt(p Pos) int {
 	if p.Col >= len(ln) {
 		return clNL
 	}
-	r := ln[p.Col]
+	// A combining mark has no column: it is part of the character before
+	// it and has that character's class (D464, D474).
+	r := ln[baseColLeft(ln, p.Col)]
 	switch {
 	case r == ' ' || r == '\t':
 		return clBlank
@@ -40,11 +42,14 @@ func (s *screen) classOf(p Pos, big bool) int {
 	return c
 }
 
-// stepFwd returns the next position one rune forward, crossing line boundaries.
-// Positions range over col in [0, lineLen]; col == lineLen is the boundary.
+// stepFwd returns the next position one character forward, crossing line
+// boundaries. Positions range over col in [0, lineLen]; col == lineLen is the
+// boundary. A combining mark is not a stop: it goes with the character
+// before it (D474).
 func (s *screen) stepFwd(p Pos) (Pos, bool) {
 	if p.Col < s.lineLen(p.Line) {
-		return Pos{Line: p.Line, Col: p.Col + 1}, true
+		col, _ := nextBase(s.lineView(p.Line), p.Col)
+		return Pos{Line: p.Line, Col: col}, true
 	}
 	if p.Line < s.lineCount() {
 		return Pos{Line: p.Line + 1, Col: 0}, true
@@ -54,7 +59,11 @@ func (s *screen) stepFwd(p Pos) (Pos, bool) {
 
 func (s *screen) stepBack(p Pos) (Pos, bool) {
 	if p.Col > 0 {
-		return Pos{Line: p.Line, Col: p.Col - 1}, true
+		col := p.Col - 1
+		if b, ok := prevBase(s.lineView(p.Line), p.Col); ok {
+			col = b
+		}
+		return Pos{Line: p.Line, Col: col}, true
 	}
 	if p.Line > 1 {
 		prev := p.Line - 1
@@ -149,6 +158,12 @@ func (e *Engine) wordEnd(cur Pos, count int, big bool) motion {
 	p := cur
 	for i := 0; i < count; i++ {
 		p = e.wordEndOnce(p, big)
+	}
+	// The word ends with any combining marks on its last character, so an
+	// operator takes them too; the cursor itself rests on the character.
+	if ln := e.scr.lineView(p.Line); p.Col < len(ln) {
+		nb, _ := nextBase(ln, p.Col)
+		p.Col = nb - 1
 	}
 	return motion{to: p, inclusive: true}
 }
@@ -275,7 +290,8 @@ func (e *Engine) opWordForward(cur Pos, count int, big bool, op rune) motion {
 	}
 	if c.flags != csOK {
 		if n := s.lineLen(c.lno); end.Col < n {
-			end.Col++
+			// Past the character and any combining marks on it.
+			end.Col, _ = nextBase(s.lineView(c.lno), end.Col)
 		} else {
 			end.Col = n
 		}

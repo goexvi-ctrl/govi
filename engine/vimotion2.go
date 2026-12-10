@@ -305,9 +305,7 @@ func (s *screen) csInit(lno int64, cno int) *vcs {
 		c.flags = csEMP
 	} else {
 		c.flags = csOK
-		if c.cno >= len(c.line) {
-			c.cno = len(c.line) - 1
-		}
+		c.cno = snapCommandCol(c.line, min(c.cno, len(c.line)-1))
 		c.ch = c.line[c.cno]
 	}
 	return c
@@ -351,10 +349,12 @@ func (c *vcs) next() {
 			c.ch = c.line[0]
 		}
 	case csOK:
-		if c.cno == len(c.line)-1 {
+		// A combining mark is not a character of its own: it goes with
+		// the one before it (D474).
+		if nb, ok := nextBase(c.line, c.cno); !ok {
 			c.flags = csEOL
 		} else {
-			c.cno++
+			c.cno = nb
 			c.ch = c.line[c.cno]
 		}
 	case csEOF:
@@ -377,7 +377,7 @@ func (c *vcs) prev() {
 			c.flags = csEMP
 		} else {
 			c.flags = csOK
-			c.cno = len(c.line) - 1
+			c.cno = baseColLeft(c.line, len(c.line)-1)
 			c.ch = c.line[c.cno]
 		}
 	case csEOF, csOK:
@@ -389,6 +389,9 @@ func (c *vcs) prev() {
 			}
 		} else {
 			c.cno--
+			if b, ok := prevBase(c.line, c.cno+1); ok {
+				c.cno = b
+			}
 			c.ch = c.line[c.cno]
 		}
 	case csSOF:

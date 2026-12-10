@@ -393,6 +393,8 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		if n := s.lineLen(to.Line); to.Col >= n {
 			to.Col = max(n-1, 0) // where the cursor would land
 		}
+		// Not on a combining mark: the cursor would go to its base (D474).
+		to.Col = snapCommandCol(s.lineView(to.Line), to.Col)
 		if e.vi.op == 0 && to == cur {
 			e.downErr(cur.Line)
 			return motion{}, false
@@ -548,23 +550,36 @@ func reverseFind(cmd rune) rune {
 
 // findMotion implements f/F/t/T within the current line. f/t search forward, F/T
 // backward; t/T stop one short of the target. f and t are inclusive for
-// operators.
+// operators. A character with combining marks is one character: the search
+// starts past the cursor's own marks, a mark that is found stands for the
+// character it is drawn on, and an inclusive end takes that character's
+// marks (D474).
 func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 	s := e.scr
 	line := s.lineView(s.cursor.Line)
 	col := s.cursor.Col
+	// grapheme returns the base character the rune at i belongs to.
+	grapheme := func(i int) int {
+		if b := baseColLeft(line, i); !combiningMark(line[b]) {
+			return b
+		}
+		return i
+	}
+	// lastOf returns the last rune (a mark, or the character itself) of
+	// the character at i.
+	lastOf := func(i int) int {
+		nb, _ := nextBase(line, i)
+		return nb - 1
+	}
 	switch cmd {
 	case 'f', 't':
 		pos := col
 		for n := 0; n < count; n++ {
-			start := pos + 1
-			if cmd == 't' && n == 0 {
-				// 't' may already be adjacent; still advance past current.
-			}
+			start, _ := nextBase(line, pos)
 			found := -1
 			for i := start; i < len(line); i++ {
 				if line[i] == ch {
-					found = i
+					found = grapheme(i)
 					break
 				}
 			}
@@ -573,7 +588,7 @@ func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 			}
 			pos = found
 		}
-		target := pos
+		target := lastOf(pos)
 		if cmd == 't' {
 			target = pos - 1
 		}
@@ -584,7 +599,7 @@ func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 			found := -1
 			for i := pos - 1; i >= 0; i-- {
 				if line[i] == ch {
-					found = i
+					found = grapheme(i)
 					break
 				}
 			}
@@ -595,7 +610,7 @@ func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 		}
 		target := pos
 		if cmd == 'T' {
-			target = pos + 1
+			target, _ = nextBase(line, pos)
 		}
 		return motion{to: Pos{Line: s.cursor.Line, Col: target}}, true
 	}

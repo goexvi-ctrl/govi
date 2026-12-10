@@ -100,6 +100,12 @@ type vimode struct {
 	// with ^V (nvi vi/vi.c v_key EC_QUOTED): an interrupt key is then a
 	// character.
 	charQuote bool
+	// cmdQuote is set by a ^V (or ^Q) read for a command key, a count digit
+	// or a motion key: nvi's v_key skips it and quotes the next key (vi/vi.c
+	// K_VLNEXT), which then runs as it would have. cmdQuoteIdle records that
+	// no command was in progress before the ^V, so the key after it still
+	// starts the command (a lone <escape> is "Already in command mode").
+	cmdQuote, cmdQuoteIdle bool
 
 	// insBreaks records each line break made during this insert (<CR>, or a
 	// wrapmargin break), newest last: nvi's queue of TEXT lines, which lets
@@ -192,11 +198,16 @@ func effCount(c int) int {
 }
 
 func (m *vimode) idle() bool {
-	return !m.haveCount && m.op == 0 && m.reg == 0 && !m.awaitReg && m.pending == 0 && !m.inserting
+	return !m.haveCount && m.op == 0 && m.reg == 0 && !m.awaitReg && m.pending == 0 && !m.inserting && !m.cmdQuote
+}
+
+// pendingStateExceptQuote is pendingState without a pending ^V.
+func (m *vimode) pendingStateExceptQuote() bool {
+	return m.haveCount || m.op != 0 || m.reg != 0 || m.awaitReg || m.pending != 0 || m.inserting
 }
 
 func (m *vimode) pendingState() bool {
-	return m.haveCount || m.op != 0 || m.reg != 0 || m.awaitReg || m.pending != 0 || m.inserting
+	return m.haveCount || m.op != 0 || m.reg != 0 || m.awaitReg || m.pending != 0 || m.inserting || m.cmdQuote
 }
 
 // key is the entry point for every keystroke while not on the colon line.
@@ -209,6 +220,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		e.scr.ccnt++
 	}
 	start := m.idle()
+	quotedStart := m.cmdQuote && m.cmdQuoteIdle && !m.pendingStateExceptQuote()
 	wasInserting := m.inserting
 	atName, rChar := m.pending == '@', m.pending == 'r'
 	if start && !m.replaying {
@@ -254,7 +266,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		m.lingerScr = nil
 	}
 	if !m.pendingState() {
-		failed := !m.replaying && !wasInserting && m.cmdFailed(e, ev, start, atName, rChar)
+		failed := !m.replaying && !wasInserting && m.cmdFailed(e, ev, start || quotedStart, atName, rChar)
 		m.finishCommand(e)
 		if failed {
 			e.viCommandFailed()
@@ -405,6 +417,19 @@ func (m *vimode) finishCommand(e *Engine) {
 // commandKey dispatches one key in command mode.
 func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	s := e.scr
+	// ^V or ^Q is no command: nvi's v_key skips it wherever v_cmd reads a
+	// key, so it says nothing and the next key runs as a command, a count
+	// digit or a motion as usual (vi/vi.c K_VLNEXT; its quoting only keeps
+	// the next key from being an interrupt at the tty). Nothing else
+	// changes, so a message on the screen stays (D409).
+	if isLiteralNextKey(ev) {
+		if !m.cmdQuote {
+			m.cmdQuoteIdle = m.idle()
+		}
+		m.cmdQuote = true
+		return
+	}
+	m.cmdQuote = false
 	s.msg, s.msgKind = "", MsgNone
 	// A count that does not fit: nvi reads the rest of its digits, then
 	// reports "Number larger than ..." (vi/vi.c v_count). The key that ends
@@ -908,8 +933,8 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 			s.msg, s.msgKind = err.Error(), msgKindOf(err)
 		}
 	default:
-		// ^@ ^I ^K ^O ^Q ^S ^V ^X ^_ are not vi commands (nvi vikeys[]);
-		// nvi says so, with no bell.
+		// ^@ ^I ^K ^O ^S ^X ^_ are not vi commands (nvi vikeys[]); nvi
+		// says so, with no bell. (^V and ^Q are skipped in commandKey.)
 		if !nviCtrlCmd(r) {
 			s.msg, s.msgKind = keyDisplay(r&0x1f)+" isn't a vi command", MsgError
 		}

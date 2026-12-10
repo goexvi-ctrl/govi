@@ -37,8 +37,10 @@ func (v view) statusLine() string {
 
 	ruler := ""
 	if o.Bool("ruler") {
+		// nvi vs_column: the screen column the cursor is drawn in, so a
+		// cursor on a tab shows the tab's last column (D419).
 		dl := v.Line(v.s.cursor.Line)
-		col := DisplayColumn(dl, v.s.cursor.Col) + 1
+		col := CursorDisplayColumn(dl, v.s.cursor.Col, v.s.mode) + 1
 		ruler = strconv.FormatInt(v.s.cursor.Line, 10) + "," + strconv.Itoa(col)
 	}
 

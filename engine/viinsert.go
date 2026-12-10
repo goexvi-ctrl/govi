@@ -853,13 +853,15 @@ func (m *vimode) insertBackup(e *Engine) bool {
 
 // eraseBell reports an erase key with nothing to erase: nvi M_BERR, the bell
 // unless verbose is set. A '.' replay and the repeats of a counted insert are
-// silent (nvi TXT_REPLAY).
+// silent (nvi TXT_REPLAY). The message, like showmatch's, goes at the next
+// key (insMsg, D410).
 func (m *vimode) eraseBell(e *Engine, msg string) {
 	if m.replaying || m.insReplay {
 		return
 	}
 	if e.scr.opts.Bool("verbose") {
 		e.scr.msg, e.scr.msgKind = msg, MsgError
+		m.insMsg = msg
 	} else {
 		e.fe.Bell()
 	}

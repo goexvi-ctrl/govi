@@ -218,8 +218,9 @@ func (sv screenView) modeline() string {
 	}
 	ruler := ""
 	if o.Bool("ruler") {
+		// The column the cursor is drawn in, as in statusLine (D419).
 		dl := sv.Line(s.cursor.Line)
-		col := DisplayColumn(dl, s.cursor.Col) + 1
+		col := CursorDisplayColumn(dl, s.cursor.Col, s.mode) + 1
 		ruler = strconv.FormatInt(s.cursor.Line, 10) + "," + strconv.Itoa(col)
 	}
 	suffix := ""

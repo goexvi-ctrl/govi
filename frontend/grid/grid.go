@@ -620,7 +620,10 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 // command line is a text line on the bottom row (nvi vs_line, SC_TINPUT_INFO);
 // when the cursor goes past the last column the screen scrolls and the line
 // goes on below. The width is the window's, matching wrapColonLine, not the
-// :set columns width.
+// :set columns width. A line taller than the window keeps scrolling, so its
+// start goes off the top and the cursor stays on the bottom row (D467). The
+// grid keeps no state between frames, so unlike the terminal the rows go
+// again when the line gets shorter.
 func (g *Grid) wrapColonLine(v engine.View) {
 	w, h := g.Cols, g.Rows
 	if v.Mode() != engine.ModeExColon || v.Split() || w < 1 || h < 2 {
@@ -632,12 +635,12 @@ func (g *Grid) wrapColonLine(v engine.View) {
 	if k <= 0 {
 		return
 	}
-	if k > h-1 {
-		k = h - 1
-	}
-	copy(g.Cells, g.Cells[k*w:])
+	// The line's first row goes on row top, above the grid when the line
+	// is taller than it.
+	sc := min(k, h-1)
+	copy(g.Cells, g.Cells[sc*w:])
 	top := h - 1 - k
-	for i := top * w; i < len(g.Cells); i++ {
+	for i := (h - 1 - sc) * w; i < len(g.Cells); i++ {
 		g.Cells[i] = Glyph{}
 	}
 	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {

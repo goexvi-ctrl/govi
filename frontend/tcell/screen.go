@@ -769,7 +769,10 @@ func (f *Frontend) paintNow(v engine.View) {
 // rows, scrolling the screen up to make room, as nvi does: the command line
 // is a text line on the bottom row, and when the cursor goes past the last
 // column the screen scrolls and the line goes on below. The rows stay while
-// the line is typed, even when it gets shorter again.
+// the line is typed, even when it gets shorter again. A line taller than the
+// screen keeps scrolling, so its start goes off the top and the cursor stays
+// on the screen (D467); when the line gets shorter and the cursor's row would
+// be above the top, that row comes back as the top row.
 func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	if v.Mode() != engine.ModeExColon || v.Split() || w < 1 || h < 2 {
 		f.colonRows = 0
@@ -783,19 +786,21 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	if need := endY + 1; need > f.colonRows {
 		f.colonRows = need
 	}
+	if f.colonRows > h+endY {
+		f.colonRows = h + endY
+	}
 	k := f.colonRows - 1
 	if k <= 0 {
 		return
 	}
-	if k > h-1 {
-		k = h - 1
-	}
-	// Scroll the screen up k rows.
-	copy(f.frame, f.frame[k*w:])
-	top := h - 1 - k
-	for i := top * w; i < h*w; i++ {
+	// Scroll the screen up k rows: the line's first row goes on row top,
+	// above the screen when the line is taller than it.
+	sc := min(k, h-1)
+	copy(f.frame, f.frame[sc*w:])
+	for i := (h - 1 - sc) * w; i < h*w; i++ {
 		f.frame[i] = blankFrameCell
 	}
+	top := h - 1 - k
 	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
 		if cw == 0 {
 			f.addComb(x, top+y, r)
