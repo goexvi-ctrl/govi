@@ -644,9 +644,9 @@ numbered list when the list is next renumbered.
 - level 5: [D496](#D496) -- `:recover <name>` in a script prints the M_INFO "No files named" message
 - level 5: [D497](#D497) -- an empty tags file: nvi adds "Error: tags: Invalid argument" (nvi bug; proposed keep)
 - level 4: [D498](#D498) -- a CR inside a tag pattern: ex-mode `:tag` and `ex -t` miss silently (nvi: "search pattern not found")
-- level 2: [D499](#D499) -- an empty insert (`i<Esc>`) does not set the dot command, so `.` repeats the change before it (`x` ... `i<Esc>` ... `.` deletes text)
-- level 5: [D500](#D500) -- `:c` and `:d|a` (a command line ending in ex text input) lose their "N lines deleted" report
-- level 4: [D501](#D501) -- the redo cursor after a filter (`!!sort` then `uu`)
+- [FIXED] level 2: [D499](#D499) -- an empty insert (`i<Esc>`) does not set the dot command, so `.` repeats the change before it (`x` ... `i<Esc>` ... `.` deletes text)
+- [FIXED] level 5: [D500](#D500) -- `:c` and `:d|a` (a command line ending in ex text input) lose their "N lines deleted" report
+- [FIXED] level 4: [D501](#D501) -- the redo cursor after a filter (`!!sort` then `uu`)
 - level 4: [D502](#D502) -- `U` after an insert that typed a <CR> rewrites the new line (nvi leaves it)
 - level 4: [D503](#D503) -- `U` after a filter restores the cursor line in govi; nvi does nothing (needs a decision, like D010)
 - level 5: [D504](#D504) -- `U`'s report counts lines it did not change in nvi (proposed keep for the multi-line group)
@@ -8229,7 +8229,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D499"></a>
 
-### D499 -- An empty insert does not set the dot command
+### D499 -- An empty insert does not set the dot command [FIXED]
 - Kind: behavioral
 - Operation(s): `.` after `i<Esc>`, `a<Esc>`, `A<Esc>`, `I<Esc>`, `R<Esc>`, `3i<Esc>`, `3a<Esc>` (no text typed)
 - Fixture: `["alpha beta gamma","one two three","\tindented line","    four spaces","seven eight","nine ten e","eleven twelve","thirteen"]`
@@ -8238,11 +8238,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the empty insert leaves the previous dot command in place, so `.` repeats the `x` (line 3 loses its tab: `"indented line"`, cursor (2,0)); after `3x` it deletes `"\tin"`; after `dd` it deletes line 3. With no earlier command govi says "No command to repeat". A following `u` undoes the earlier change instead, putting the cursor back on line 2 (`i<Esc>j.u`: nvi (2,7), govi (1,3)).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (49 of 80 variants diverge; the rest differ only after `u`)
 - Notes: nvi vi/vi.c:280 sets DOT after every successful command with V_DOT; `i<Esc>` succeeds even when nothing was typed (txt_resolve still logs it, which govi already copies for `u`: [D316](#D316)). Not an nvi bug. The risk for a user is real: `x` ... `i<Esc>` ... `.` deletes text in govi.
+- Fixed (2026-12-10, follow nvi): every text input that ends sets dot, an empty `i`, `a`, `A`, `I` or `R` (counted too) included, as nvi's vi loop sets DOT after any successful V_DOT command (vi/vi.c). `.` then repeats the empty input and changes nothing, and `u` undoes that repeat with nvi's cursor; with no earlier command `.` is silent. Non-empty inserts and the [D316](#D316) undo are unchanged. Checked: all 80 variants match. Tests: engine/undodot_d499_test.go TestEmptyInsertSetsDotD499.
 - Found by: hunt1
 
 <a id="D500"></a>
 
-### D500 -- A command that ends in ex text input loses its report (`:c`, `:d|a`)
+### D500 -- A command that ends in ex text input loses its report (`:c`, `:d|a`) [FIXED]
 - Kind: cosmetic
 - Operation(s): `:c` (and any command line whose last command reads text, such as `:2,4d|a`), in vi (from `:`) and in Q mode
 - Fixture: as [D499](#D499)
@@ -8251,11 +8252,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no report in any of these.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (vi), 1/1 (Q mode, four forms)
 - Notes: nvi ex/ex_append.c ex_aci calls del() for `c`, which counts L_DELETED (common/delete.c); the text input itself counts nothing (as [D191](#D191) says). govi reports `:2,4d` alone ("3 lines deleted") but not when text input follows. Not an nvi bug.
+- Fixed (2026-12-10, follow nvi): `:c` counts the lines it deletes (ex_aci calls del), and a command line that ends in ex text input reports when the input ends: in vi on the status row after the continue prompt, in Q mode before the next `:` prompt, and after an interrupt as "Interrupted; 3 lines deleted". `:2,4d|a` reports too. Respects report. Left: nvi scrolls the whole screen for the input. Tests: engine/undodot_d499_test.go TestExInputReportD500.
 - Found by: hunt1
 
 <a id="D501"></a>
 
-### D501 -- The redo cursor after a filter
+### D501 -- The redo cursor after a filter [FIXED]
 - Kind: behavioral
 - Operation(s): `u` `u` (undo then redo) after `!!cmd`, `!{motion}cmd`
 - Fixture: as [D499](#D499)
@@ -8264,6 +8266,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the redo puts the cursor back on the column where the filter was typed: (1,3); for `!!true` byte column 3 of `"\tindented line"`, (1,10).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (5 forms, at report=0 and the default)
 - Notes: nvi's redo cursor is the LOG_CURSOR_END record, written with the cursor at the start of the next command (common/log.c log_cursor; the rule [D099](#D099) adopted for `:d`). The filter's own cursor and the undo cursor already match. Not an nvi bug.
+- Fixed (2026-12-10, follow nvi): after a `!` filter (and the other `/`, `?` and `!` prompt commands) the cursor is logged as the redo cursor, as nvi's vi loop does (common/log.c log_cursor; the [D099](#D099) rule), so `u u` returns to where the filter left the cursor. The filter's own cursor and the undo cursor are unchanged. Tests: engine/undodot_d499_test.go TestFilterRedoCursorD501.
 - Found by: hunt1
 
 <a id="D502"></a>
