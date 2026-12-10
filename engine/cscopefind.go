@@ -192,8 +192,16 @@ func (e *Engine) readCscope(c *cscopeConn, cont *cscopeCont) ([]tagMatch, error)
 		})
 	}
 	if err := c.readPrompt(); err != nil {
-		// read_prompt on EOF terminates with no I/O-error message.
-		return nil, fmt.Errorf("%s: %v", c.dir, err)
+		// nvi read_prompt: any getc failure (the ">> " never arrives)
+		// calls terminate and returns 1 with no message (ex/ex_cscope.c).
+		// parse then fails, so later connections are not queried. This is
+		// not parse's io_err, which reports "Input/output error" (D468).
+		e.dropCscope(c)
+		if cont != nil {
+			cont.conns = removeConn(cont.conns, c)
+			cont.asked = false
+		}
+		return nil, errQuiet
 	}
 	return matches, nil
 }

@@ -58,6 +58,12 @@ if ($mode eq "die-nl") {
     print "partial\n";
     exit 0;
 }
+if ($mode eq "die-prompt") {
+    # Count line, then exit before the ">> " prompt (D491).
+    my $line = <STDIN>;
+    print "cscope: 0 lines\n";
+    exit 0;
+}
 if ($mode eq "noise") {
     my $line = <STDIN>;
     print "noise\ncscope: 0 lines\n>> ";
@@ -431,6 +437,43 @@ func TestCscopeDieNewlineD468(t *testing.T) {
 		t.Fatalf("connections = %d, want 0", len(e.cscopes))
 	}
 	pidsDead(t, pids)
+}
+
+// D491: a cscope that prints the count and exits before ">> " is dropped
+// with no message (nvi read_prompt). A later connection is not queried,
+// and a command after '|' does not run.
+func TestCscopeEOFBeforePromptD491(t *testing.T) {
+	e, dir := mockCscopeDB(t, "die-prompt")
+	addMockCscope(t, e, dir)
+	addMockCscope(t, e, dir)
+	pids := connPIDs(e)
+	err := e.RunEx("cscope find g zz")
+	if err != errQuiet {
+		t.Fatalf("find err %v, want a quiet failure", err)
+	}
+	joined := strings.Join(cscopeTexts(e), "\n")
+	if strings.Contains(joined, ": EOF") || strings.Contains(err.Error(), "EOF") {
+		t.Fatalf("EOF was reported: err %v texts %q", err, joined)
+	}
+	if len(e.cscopes) != 1 {
+		t.Fatalf("connections = %d, want the unqueried one left", len(e.cscopes))
+	}
+	if len(pids) > 0 {
+		pidsDead(t, pids[:1])
+	}
+
+	e2, dir2 := mockCscopeDB(t, "die-prompt")
+	addMockCscope(t, e2, dir2)
+	err = e2.RunEx("cscope find g zz|display connections")
+	if err == nil || err.Error() != pendingDiscardedMsg {
+		t.Fatalf("piped find err %v, want %q", err, pendingDiscardedMsg)
+	}
+	if strings.Contains(strings.Join(e2.scr.pendingOutput, "\n"), "cscope") {
+		t.Fatalf("display connections ran: %q", e2.scr.pendingOutput)
+	}
+	if len(e2.cscopes) != 0 {
+		t.Fatalf("connections = %d, want 0", len(e2.cscopes))
+	}
 }
 
 // D468: a failed parse does not query later connections, and does not keep

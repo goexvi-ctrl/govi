@@ -426,11 +426,13 @@ func (e *Engine) insertEmptyLineAt(lno int64) {
 		s.setFirstLine([]rune{})
 		return
 	}
+	// nvi deletes the lines and leaves one empty TEXT, which txt_resolve
+	// db_sets, so undo counts the replacement as changed (D476).
 	if lno <= 1 {
-		s.insertLine(1, []rune{})
+		s.insertLineResolved(1, []rune{})
 		return
 	}
-	s.appendLine(lno-1, []rune{})
+	s.appendLineResolved(lno-1, []rune{})
 }
 
 // put inserts the selected register's contents relative to the cursor (p/P),
@@ -810,10 +812,13 @@ func (e *Engine) openLine(m *vimode, below bool) {
 		s.setFirstLine(cloneR(indent))
 		s.cursor = Pos{Line: 1, Col: len(indent)}
 	} else if below {
-		s.appendLine(s.cursor.Line, cloneR(indent))
+		// io db_appends the opened line before v_txt; txt_resolve then
+		// db_sets that first line and only appends the lines a count or
+		// a <CR> adds (D476).
+		s.appendLineResolved(s.cursor.Line, cloneR(indent))
 		s.cursor = Pos{Line: s.cursor.Line + 1, Col: len(indent)}
 	} else {
-		s.insertLine(s.cursor.Line, cloneR(indent))
+		s.insertLineResolved(s.cursor.Line, cloneR(indent))
 		s.cursor = Pos{Line: s.cursor.Line, Col: len(indent)}
 	}
 	m.startInsert(e, s.cursor, false, map[bool]rune{true: 'o', false: 'O'}[below])

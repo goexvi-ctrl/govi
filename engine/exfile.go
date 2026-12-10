@@ -375,6 +375,11 @@ func (e *Engine) editArgNewScreen(idx int) error {
 	if idx < 0 || idx >= len(parentArgv) {
 		return fmt.Errorf("No more files to edit")
 	}
+	// nvi :N and :Prev with no file arguments call ex_edit, which
+	// set_alt_name's the target on this screen before screen_init copies
+	// it (ex/ex_args.c, ex/ex_edit.c). :N with file names is ex_N_next
+	// and does not set the alternate name first.
+	e.scr.altFile = parentArgv[idx]
 	return e.editNewScreen(parentArgv[idx])
 }
 

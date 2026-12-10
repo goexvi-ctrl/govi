@@ -113,16 +113,18 @@ func TestQuitRestoresOldestBackground(t *testing.T) {
 }
 
 // :E file sets the alternate name of the screen it ran in (nvi ex_edit calls
-// set_alt_name before splitting), so after :bg, ^^ edits b.txt -- sharing the
-// background screen's file. The new screen itself gets no alternate name
-// (D040, undecided).
+// set_alt_name before splitting), and screen_init copies that name into the
+// new screen (D477). After :bg, ^^ on the old screen edits b.txt -- sharing
+// the background screen's file. ^^ in the new screen re-edits b.txt too,
+// because the copied name is b.txt (D040, left for discussion; no separate
+// ^^ change).
 func TestEditNewScreenSetsAltName(t *testing.T) {
 	for _, cmd := range []string{"Edit ", "vs "} {
 		e, _, b, _ := bgFixture(t)
 		e.Resize(23, 80)
 		typeColon(e, cmd+b)
-		if e.scr.altFile != "" {
-			t.Fatalf("%q: new screen alt = %q, want none (D040)", cmd, e.scr.altFile)
+		if e.scr.altFile != b {
+			t.Fatalf("%q: new screen alt = %q, want %q", cmd, e.scr.altFile, b)
 		}
 		typeColon(e, "bg")
 		e.Input(KeyEvent{Rune: '^', Mods: ModCtrl})

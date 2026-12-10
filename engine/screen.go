@@ -70,8 +70,8 @@ type screen struct {
 
 	// Per-screen file-list and navigation state (nvi keeps argv/cargv, the
 	// alternate name, and the tag stack in each SCR). A new split screen starts
-	// with an empty argument list and no alternate file; it gets a copy of
-	// the tag stack (nvi screen_init -> ex_tag_copy).
+	// with an empty argument list and a copy of the alternate file name
+	// (nvi screen_init); it gets a copy of the tag stack (ex_tag_copy).
 	argv          []string // file argument list
 	argIdx        int      // index of the current file in argv
 	showFileCount bool     // next :f/^G shows "N files to edit" (nvi SC_STATUS_CNT)
@@ -418,7 +418,21 @@ func (s *screen) touchLine(lno int64) {
 }
 
 func (s *screen) insertLine(lno int64, runes []rune) {
-	s.log.Insert(lno, runes)
+	s.insertLineAt(lno, runes, false)
+}
+
+// insertLineResolved is insertLine for a line nvi's text input will db_set
+// (the line o/O opened, the line cc/S left). See undo.Log.InsertResolved.
+func (s *screen) insertLineResolved(lno int64, runes []rune) {
+	s.insertLineAt(lno, runes, true)
+}
+
+func (s *screen) insertLineAt(lno int64, runes []rune, resolved bool) {
+	if resolved {
+		s.log.InsertResolved(lno, runes)
+	} else {
+		s.log.Insert(lno, runes)
+	}
 	s.noteLineChange()
 	s.marks.LinesInserted(lno, 1)
 	s.gMarksInserted(lno)
@@ -426,7 +440,21 @@ func (s *screen) insertLine(lno int64, runes []rune) {
 }
 
 func (s *screen) appendLine(lno int64, runes []rune) {
-	s.log.Append(lno, runes)
+	s.appendLineAt(lno, runes, false)
+}
+
+// appendLineResolved is appendLine for a line nvi's text input will db_set
+// (see insertLineResolved).
+func (s *screen) appendLineResolved(lno int64, runes []rune) {
+	s.appendLineAt(lno, runes, true)
+}
+
+func (s *screen) appendLineAt(lno int64, runes []rune, resolved bool) {
+	if resolved {
+		s.log.AppendResolved(lno, runes)
+	} else {
+		s.log.Append(lno, runes)
+	}
 	s.noteLineChange()
 	s.marks.LinesInserted(lno+1, 1)
 	s.gMarksInserted(lno + 1)

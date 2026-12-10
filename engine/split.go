@@ -28,9 +28,10 @@ func (e *Engine) setCur(i int) {
 }
 
 // newSiblingScreen creates an empty screen that shares the active screen's
-// registers and maps and copies its options (nvi copies the option array to a
-// new screen but shares cut buffers and the map sequences). Geometry is filled
-// in later by splitHoriz; the buffer is filled in by the caller.
+// registers and maps and copies its options and alternate file name (nvi
+// copies the option array and alt_name to a new screen but shares cut buffers
+// and the map sequences). Geometry is filled in later by splitHoriz; the
+// buffer is filled in by the caller.
 func (e *Engine) newSiblingScreen() *screen {
 	parent := e.scr
 	ns := &screen{
@@ -42,8 +43,9 @@ func (e *Engine) newSiblingScreen() *screen {
 		top:           1,
 		mode:          ModeCommand,
 		showModeLabel: "Command",
-		// nvi screen_init copies the tag stack, the current tag group and
-		// the last tag (ex_tag_copy).
+		// nvi screen_init copies the alternate file name, the tag stack,
+		// the current tag group and the last tag (ex_tag_copy).
+		altFile:     parent.altFile,
 		tagStack:    append([]tagLoc(nil), parent.tagStack...),
 		tagMatches:  parent.tagMatches,
 		tagMatchIdx: parent.tagMatchIdx,

@@ -32,9 +32,19 @@ const (
 // A recInsert rec into which later Sets of the same line were folded (see
 // coalescible) has reset set, and before holds the line as it was inserted:
 // what nvi's first LOG_LINE_RESET_B for the new line would hold, for U.
+//
+// rpt is separate from reset. nvi's text input db_sets only the first TEXT
+// line (vi/v_txt.c txt_resolve) and only appends the rest, so undo/redo count
+// a change for that one line (common/log.c LOG_LINE_RESET_B / _F) and a
+// delete or add for every line. reset is set for any insert that was later
+// rewritten, which is also how U finds the inserted image; counting every
+// such line as changed over-reports a counted o (D476). rpt is set only on
+// the line o/O opened and the line cc/S left in its place: the lines nvi
+// db_sets. It is not saved in a snapshot, same as reset.
 type rec struct {
 	kind   recKind
 	reset  bool
+	rpt    bool
 	name   rune
 	lno    int64
 	col    int
@@ -98,9 +108,10 @@ type Log struct {
 	OnMark func(name rune, lno int64, col int)
 
 	// OnSet, when set, is called for each line Undo or Redo changes in
-	// place at lno: a set record, and the text a line was given after its
-	// insert (a reset insert, which nvi logs as an insert and a set), for
-	// the report counts (nvi common/log.c LOG_LINE_RESET_B / _F).
+	// place at lno: a set record, and an insert marked rpt (the line o/O
+	// opened, or the line cc/S left, which nvi db_sets), for the report
+	// counts (nvi common/log.c LOG_LINE_RESET_B / _F). A later line of the
+	// same input is only appended, so it is not reported as changed.
 	OnSet func(lno int64)
 }
 
@@ -382,7 +393,14 @@ func (r *rec) fold() {
 
 // Insert inserts line before lno, recording the change. The after-image aliases
 // the store's own immutable copy (Insert's return).
-func (l *Log) Insert(lno int64, line []rune) {
+func (l *Log) Insert(lno int64, line []rune) { l.insert(lno, line, false) }
+
+// InsertResolved is Insert for a line nvi's text input will db_set: the line
+// o/O opened, and the replacement line cc/S leaves. Undo and redo count it
+// as changed as well as deleted or added (see rec.rpt).
+func (l *Log) InsertResolved(lno int64, line []rune) { l.insert(lno, line, true) }
+
+func (l *Log) insert(lno int64, line []rune, resolved bool) {
 	// The store clamps an out-of-range lno (e.g. Append(1) on an empty
 	// buffer); clamp here too so the undo record and the change journal name
 	// the line the store actually wrote.
@@ -392,7 +410,7 @@ func (l *Log) Insert(lno int64, line []rune) {
 		lno = 1
 	}
 	stored := l.store.Insert(lno, line)
-	l.record(rec{kind: recInsert, lno: lno, after: stored})
+	l.record(rec{kind: recInsert, lno: lno, after: stored, rpt: resolved})
 	l.note(LineInserted, lno)
 }
 
@@ -408,6 +426,10 @@ func (l *Log) SetFirst(line []rune) {
 
 // Append inserts line after lno, recording the change.
 func (l *Log) Append(lno int64, line []rune) { l.Insert(lno+1, line) }
+
+// AppendResolved is Append for a line nvi's text input will db_set (see
+// InsertResolved).
+func (l *Log) AppendResolved(lno int64, line []rune) { l.InsertResolved(lno+1, line) }
 
 // Delete removes line lno, recording the change. The before-image aliases
 // the store's immutable slice (beforeImage); the store drops its own
@@ -468,7 +490,9 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 			l.note(LineChanged, r.lno)
 			l.lineSet(r.lno)
 		case recInsert:
-			if r.reset {
+			// nvi counts the db_set of this line (rpt) even when the
+			// undo then deletes it (LOG_LINE_RESET_B, then the append).
+			if r.rpt {
 				l.lineSet(r.lno)
 			}
 			l.store.Delete(r.lno)
@@ -552,7 +576,7 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 			l.store.Insert(r.lno, r.after)
 			l.note(LineInserted, r.lno)
 			l.lineChanged(r.lno, 1)
-			if r.reset {
+			if r.rpt {
 				l.lineSet(r.lno)
 			}
 		case recDelete:
