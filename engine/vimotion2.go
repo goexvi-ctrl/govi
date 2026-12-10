@@ -120,13 +120,43 @@ func (s *screen) isBlankLine(lno int64) bool {
 	return vcsLineEmpty(s.lineView(lno))
 }
 
-// isFormFeedLine reports whether a line starts with a form feed (^L), which
-// nvi's { and } treat as a paragraph boundary while in text, whatever the
-// paragraphs option holds (vi/v_paragraph.c INTEXT_CHECK). Such a line counts
-// as one transition but does not switch the scan to blank lines.
-func (s *screen) isFormFeedLine(lno int64) bool {
+// macroHits counts the two-character groups of an nroff macro list (the
+// paragraphs or sections option) that name the macro on line ln: the line
+// starts with '.', its next character is the group's first, and either the
+// character after it is the group's second, or the group's second is a space
+// and the line is just the two characters (".H" matches "H "; so does
+// ".H text"). nvi tests every group and counts each match, so a line named by
+// two groups counts twice (vi/v_paragraph.c INTEXT_CHECK, vi/v_section.c).
+// nvi compares the option's chars with the line's wide chars, so a byte of
+// 0x80 or more (a negative char) never matches.
+func macroHits(list string, ln []rune) int {
+	if len(ln) < 2 || ln[0] != '.' {
+		return 0
+	}
+	n := 0
+	for i := 0; i+1 < len(list); i += 2 {
+		a, b := list[i], list[i+1]
+		if a >= 0x80 || rune(a) != ln[1] {
+			continue
+		}
+		if b == ' ' && len(ln) == 2 || len(ln) > 2 && b < 0x80 && rune(b) == ln[2] {
+			n++
+		}
+	}
+	return n
+}
+
+// paraHits reports how many paragraph boundaries a text line is for { and }
+// while the scan is in text (nvi INTEXT_CHECK): one for a line starting with
+// a form feed (^L), which counts whatever the options hold, else the macro
+// matches against the paragraphs and sections options together (nvi's
+// v_buildps list). Such a line does not switch the scan to blank lines.
+func (s *screen) paraHits(lno int64) int {
 	ln := s.lineView(lno)
-	return len(ln) > 0 && ln[0] == '\f'
+	if len(ln) > 0 && ln[0] == '\f' {
+		return 1
+	}
+	return macroHits(s.opts.s["paragraphs"]+s.opts.s["sections"], ln)
 }
 
 // paraNonblank is nvi's nonblank() (common/util.c): the first non-blank
@@ -167,9 +197,14 @@ func (e *Engine) paragraphFwd(count int) (motion, bool) {
 	}
 	for lno := cur.Line + 1; lno <= last; lno++ {
 		blank := s.isBlankLine(lno)
-		if inText && !blank && s.isFormFeedLine(lno) {
-			// A ^L line counts as a transition but stays text.
-			if cnt--; cnt > 0 {
+		if inText && !blank {
+			// A ^L or macro line counts but stays text.
+			n := s.paraHits(lno)
+			if n == 0 {
+				continue
+			}
+			if cnt > n {
+				cnt -= n
 				continue
 			}
 		} else {
@@ -222,16 +257,29 @@ func (e *Engine) paragraphBack(count int) (motion, bool) {
 	}
 	cnt := 2 * count
 	inText := !s.isBlankLine(cur.Line)
+	start := cur.Line - 1
 	if inText {
 		cnt--
+		// "If the starting cursor is past the first column, the current
+		// line is checked for a paragraph" (nvi v_paragraphb). nvi tests
+		// the column after an operator has moved the start one left.
+		col := cur.Col
+		if e.vi.op != 0 {
+			col--
+		}
+		if col > 0 {
+			start = cur.Line
+		}
 	}
-	for lno := cur.Line - 1; lno >= 1; lno-- {
+	for lno := start; lno >= 1; lno-- {
 		blank := s.isBlankLine(lno)
-		if inText && !blank && s.isFormFeedLine(lno) {
-			// A ^L line counts as a transition but stays text.
-			if cnt--; cnt == 0 {
+		if inText && !blank {
+			// A ^L or macro line counts but stays text.
+			n := s.paraHits(lno)
+			if n >= cnt {
 				return motion{to: Pos{Line: lno, Col: 0}, promote: true}, true
 			}
+			cnt -= n
 			continue
 		}
 		if inText != blank {
@@ -664,12 +712,19 @@ func (e *Engine) sentenceBack(count int) (motion, bool) {
 	return e.sentenceResult(cs)
 }
 
-func (s *screen) isSectionStart(lno int64) bool {
+// sectionHits reports how many section boundaries a line is for [[ and ]]
+// (nvi vi/v_section.c): one for a line starting with { or a form feed (^L),
+// and, as an operator target of ]] (brace set), with }; else the macro
+// matches against the sections option. Empty lines never count.
+func (s *screen) sectionHits(lno int64, brace bool) int {
 	ln := s.lineView(lno)
 	if len(ln) == 0 {
-		return false
+		return 0
 	}
-	return ln[0] == '{' || ln[0] == '\f'
+	if ln[0] == '{' || ln[0] == '\f' || brace && ln[0] == '}' {
+		return 1
+	}
+	return macroHits(s.opts.s["sections"], ln)
 }
 
 // sectionFwd implements ]]: move to the next section boundary line.
@@ -689,12 +744,11 @@ func (e *Engine) sectionFwd(count int) (motion, bool) {
 	found, brace := false, false
 	for cnt := count; !found && lno < s.lineCount(); {
 		lno++
-		ln := s.lineView(lno)
-		if s.isSectionStart(lno) || isOp && len(ln) > 0 && ln[0] == '}' {
-			if cnt--; cnt == 0 {
-				found, brace = true, ln[0] == '}'
-			}
+		n := s.sectionHits(lno, isOp)
+		if n >= cnt && n > 0 {
+			found, brace = true, s.lineView(lno)[0] == '}'
 		}
+		cnt -= n
 	}
 	if brace {
 		// From at or before the first nonblank the } line and the lines
@@ -730,15 +784,14 @@ func (e *Engine) sectionBack(count int) (motion, bool) {
 		e.motionBerr("Already at the beginning of the file")
 		return motion{}, false
 	}
-	for n := 0; n < count; n++ {
+	// The start of the file is a movement sink.
+	for cnt := count; lno > 1; {
 		lno--
-		for lno > 1 && !s.isSectionStart(lno) {
-			lno--
-		}
-		if lno <= 1 {
-			lno = 1
+		n := s.sectionHits(lno, false)
+		if n > 0 && n >= cnt {
 			break
 		}
+		cnt -= n
 	}
 	// nvi vi/v_section.c v_sectionb: from column 0 the cut is linewise and
 	// the cursor goes to the first nonblank (VM_RCM_SETFNB).

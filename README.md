@@ -506,8 +506,8 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **exrc** | | off | Read **`.exrc`** in the current directory at startup |
 | **recdir** | | /var/tmp/vi.recover | Recovery file directory |
 | **scroll** | scr | — | Recognized, but **`^D`/`^U`** use a computed half-page (option not yet wired) |
-| **sections** | sect | NHSHH… | Recognized, but **`[[` `]]`** use built-in defaults (custom value not yet honored) |
-| **paragraphs** | para | IPLPPPQPP… | Recognized, but **`{` `}`** use built-in defaults (custom value not yet honored) |
+| **sections** | sect | NHSHH… | nroff section macros (two-character groups) where **`[[` `]]`** stop, besides **`{`** and ^L lines; **`{` `}`** stop at them too |
+| **paragraphs** | para | IPLPPPQPP… | nroff paragraph macros (two-character groups) where **`{` `}`** stop, besides blank and ^L lines |
 
 ### GoVi.app display options
 

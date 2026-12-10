@@ -290,7 +290,7 @@ auditing reads of each name outside `engine/options.go`.
 | `octal` | yes | ⚙️ | ⚙️ | |
 | `open` | yes | ⚙️ | ⚙️ | out of scope |
 | `optimize` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
-| `paragraphs` | yes | ⚙️ | ⚙️ | `{`/`}` use built-in defaults; custom string ignored |
+| `paragraphs` | yes | ✅ | ✅ | `{`/`}` stop at these macros and the `sections` ones. With both options empty govi stops at no macro; nvi keeps the last non-empty list |
 | `path` | yes | ⚙️ | ⚙️ | |
 | `print` | yes | ⚙️ | ⚙️ | option value never read; printable-char display is hardcoded, not driven by this option |
 | `prompt` | yes | ⚙️ | ⚙️ | ex `:` prompt always shown |
@@ -302,7 +302,7 @@ auditing reads of each name outside `engine/options.go`.
 | `ruler` | yes | ✅ | ✅ | |
 | `scroll` | yes | ⚙️ | ⚙️ | matches nvi in vi mode anyway: nvi's `^D`/`^U` use `defscroll` (a `^D` count), not this option; nvi reads `scroll` only in ex contexts govi lacks (ex `^D`); nvi's `:z` is sized by `window`, not `scroll`. `:set all` shows the nvi-derived default (window/2) |
 | `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match (D144, awaiting a decision) |
-| `sections` | yes | ⚙️ | ⚙️ | `[[`/`]]` use built-in defaults |
+| `sections` | yes | ✅ | ✅ | `[[`/`]]` stop at these macros, `{` and ^L lines |
 | `secure` | yes | ✅ | ✅ | |
 | `shell` | yes | ✅ | ✅ | |
 | `shellmeta` | yes | ✅ | ✅ | |
