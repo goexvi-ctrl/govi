@@ -658,9 +658,9 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D510](#D510) -- `^^` and `^]` replayed from a map or `@` buffer are "not a vi command"
 - [FIXED] level 5: [D511](#D511) -- the file status after a split screen closes gets a trailing period
 - [FIXED] level 5: [D512](#D512) -- `:Ta` and `:E +cmd` report line 1 in the new screen's status
-- level 5: [D513](#D513) -- a file switch in a map followed by one command leaves the status row blank (nvi keeps the file status)
+- [FIXED] level 5: [D513](#D513) -- a file switch in a map followed by one command leaves the status row blank (nvi keeps the file status)
 - level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug; proposed keep)
-- level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
+- [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -8427,7 +8427,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D513"></a>
 
-### D513 -- a file switch in a map followed by one command: the status row
+### D513 -- a file switch in a map followed by one command: the status row [FIXED]
 - Kind: cosmetic
 - Operation(s): a map whose right side switches files and then runs one more command
 - Fixture: a.txt, b.txt `b1..b40`
@@ -8436,6 +8436,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the status row is blank. With `jj`, `x` or `30G` after the switch both editors are blank.
 - Reproduced: fixmapsplit agent (goterm), 2026-12-10; also so at HEAD before D508
 - Notes: not traced. Related: [D508](#D508), [D193](#D193) (the status wording).
+- Fixed (2026-12-10, follow nvi): nvi's VIP_S_MODELINE is modelled (engine/modeline.go): a one-line file status after `:e` in a map stays for one following command and goes on the next paint, or sooner when the row is scrolled off, a line on screen is deleted, or the first change's recovery busy line clears it. An insert that has not yet read a character keeps it; the next wait replaces it. Wording stays [D193](#D193). goterm's full suite gives identical results before and after. Tests: engine/mapstat_d513_test.go TestMapFileStatusOneCommand, TestMapFileStatusTypedStillClears, TestMapFileStatusSecondChangeKeeps, TestMapFileStatusInsert.
 - Found by: fixmapsplit agent
 
 <a id="D514"></a>
@@ -8453,7 +8454,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D515"></a>
 
-### D515 -- the first ex line after SIGQUIT is lost
+### D515 -- the first ex line after SIGQUIT is lost [FIXED]
 - Kind: behavioral
 - Operation(s): SIGQUIT in vi (govi goes to ex mode; nvi does not catch SIGQUIT and dies)
 - Fixture: any file
@@ -8462,6 +8463,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: enters ex mode, but the first line typed (`vi<CR>`) is lost; a second `vi<CR>` works.
 - Reproduced: fixmapsplit agent (goterm), 2026-12-10
 - Notes: govi-only behaviour. Probably the front end's pending raw-mode read swallows the line. Fix in govi (no nvi rule to follow).
+- Fixed (2026-12-10, govi only): SIGQUIT drains the raw reader while its scanner is still running and keeps those bytes for the ex line, so the first ex line typed is run. A write in the same instant as the signal can still be a vi key. Test: cmd/govi/pty_test.go TestPtySigQuitFirstExLine.
 - Found by: fixmapsplit agent
 
 ## Excluded / not counted
