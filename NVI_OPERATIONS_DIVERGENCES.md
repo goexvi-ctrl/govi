@@ -867,7 +867,7 @@ is the right one and the divergence should be accepted, not fixed.
 | [D025](#D025) | `J` on `["","cd"]` leaves the cursor at col 1 (doc says col 0) | possibly, low-medium | keep govi for this sub-case |
 | [D030](#D030) | count overflow check misses some wraps | possibly, medium | decide one policy; do not copy the wrap |
 | [D083](#D083) | `:pu` cursor on the first put line (POSIX: last) | possibly, medium | decide (govi matches POSIX) |
-| [D090](#D090) | `:s` `\u\L` / `\L\u` share one case state | possibly, medium/low | decide; low priority |
+| [D090](#D090) | `:s` `\u\L` / `\L\u` share one case state | possibly, medium/low | decided 2026-12-09: split rule (mode after one-shot: govi; one-shot after mode: nvi) |
 | [D129](#D129) | cursor after multi-line `:r !cmd` on the last line (POSIX: first) | possibly, low-medium | decide (govi matches POSIX) |
 | [D144](#D144) | `searchincr`: `<CR>` accepts a partial match, doc says it beeps | possibly, low | keep govi (user, 2026-12-08) |
 | [D178](#D178) | keys typed in the same burst as `Q` are discarded | possibly, low | keep govi |
@@ -2212,6 +2212,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb2): **possibly nvi bug**, confidence medium (the \L\u case); low (\u\L). nvi keeps one case-conversion state (ex_subst.c), so \u and \L override each other; this contradicts vi.ref's wording for \L ("until \e or \E") but is probably inherited from historic vi. Recommendation: needs a decision; low priority (rare input). Weak: vim gives govi's results.
 - Facts for the decision (vimisc fix agent, 2026-12-07): nvi (ex/ex_subst.c re_sub) keeps one case state: each of `\u \l \U \L` overwrites it, and a one-shot also drops a running `\L` / `\U`; conversion is ASCII only. govi keeps a one-shot and a mode separately, as vim does. Batch: `:%s/foo/\u\Lbar/` nvi `bar`, govi `Bar`; `:%s/Hello/\u\L&/` (the capitalize idiom) nvi `hello`, govi `Hello`; `:%s/foo/\Ubar\ubaz/` nvi `BARBaz`, govi `BARBAZ`; `:%s/foo/\U\lBAR/` both `bAR`. vim and vi.ref's wording for `\L` ("until \E") favor govi.
 - **Decided (user, 2026-12-09):** left for future discussion; proposal: a mode after a one-shot keeps both (govi), a one-shot after a mode ends the mode (nvi).
+- **Decided (user, 2026-12-09, round 2):** adopt the split rule: a mode after a one-shot keeps both (govi: `\u\Lbar` is `Bar`), a one-shot after a mode ends the mode (nvi: `\Ubar\ubaz` is `BARBaz`, `\L\uXX\E!` is `XX!`).
 - Found by: exedit "s case modifiers -- \\u followed by \\L ; \\L followed by \\u"
 
 <a id="D091"></a>
@@ -3464,7 +3465,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D178"></a>
 
-### D178 -- Keys typed after Q in the same burst
+### D178 -- Keys typed after Q in the same burst [KEEP]
 - Kind: behavioral
 - Operation(s): `Q` `^\` `gQ`, `:a` / `:i` / `:c` from vi
 - Fixture: `numbered 5`
@@ -3474,6 +3475,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: visible only when keys arrive in one write. insmap saw the same flush in nvi for `:a`/`:i`/`:c` entered from vi.
 - nvi-bug review (nb3): **possibly nvi bug**, confidence low. Discarding typeahead on entering ex mode is not documented and is inconsistent with typing slowly. It is probably a tty-mode-switch artifact, so govi need not copy it. Recommendation: govi keeps its current behavior (process the typeahead).
+- **Decided (user, 2026-12-09, round 2):** keep govi: it never loses keys (nvi keeps typeahead after Q in D482).
 - Found by: normmisc "Q, ^\\, gQ with typeahead -- keys typed after Q in the same burst"; insmap (harness note)
 
 <a id="D179"></a>
@@ -4939,7 +4941,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D273"></a>
 
-### D273 -- :s flags after a count: nvi drops the next character
+### D273 -- :s flags after a count: nvi drops the next character [KEEP]
 - Kind: behavioral
 - Operation(s): `:s/re/repl/[count][flags]`
 - Fixture: any line with several matches
@@ -4948,6 +4950,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: count 3 plus g (before the D092 fix it was a usage error).
 - Reproduced: :s fix agent (batch)
 - Notes: looks like an nvi bug; keep govi. Not nvi-bug reviewed.
+- **Decided (user, 2026-12-09, round 2):** keep govi (nvi bug).
 - Found by: D089/D027/D092 fix agent
 
 <a id="D274"></a>
@@ -5107,7 +5110,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D285"></a>
 
-### D285 -- ^W / ^U after ^T erase text from before the insert in nvi
+### D285 -- ^W / ^U after ^T erase text from before the insert in nvi [KEEP]
 - Kind: behavioral
 - Operation(s): insert-mode `^W` / `^U` after `^T` with autoindent
 - Fixture: `["foo"]` ; `["foo bar"]`
@@ -5116,6 +5119,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: never erases before the insert start: the line stays `"foo"`.
 - Reproduced: inskeys fix agent (goterm)
 - Notes: nvi loses data that predates the insert; its ^W / ^U normally stop at the insert start. govi's behavior is the intended one. Not nvi-bug reviewed.
+- **Decided (user, 2026-12-09, round 2):** keep govi (nvi loses text from before the insert).
 - Found by: D055/D049/D221/D050/D022/D051/D053/D224/D054/D263/D281 fix agent
 
 <a id="D286"></a>
@@ -7846,7 +7850,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D475"></a>
 
-### D475 -- `L` with a count on a screen the file does not fill
+### D475 -- `L` with a count on a screen the file does not fill [KEEP]
 - Kind: behavioral
 - Operation(s): `[count]L` when the file ends above the bottom row
 - Fixture: `["a b","c d","e f","g h","i j","k l"]`, 10-row screen
@@ -7855,6 +7859,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: counts back from the last real row: lines 3, 2, 1, then `7L` and `8L` fail.
 - Reproduced: fixmotion agent (goterm), 2026-12-09
 - Notes: looks like an nvi bug (the count jumps back); proposed keep govi.
+- **Decided (user, 2026-12-09, round 2):** keep govi: nvi's jump back is a bug.
 - Found by: fixmotion agent
 
 <a id="D476"></a>
@@ -7867,6 +7872,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: no message ; "1 line changed; 6 lines deleted".
 - govi: "3 lines changed; 3 lines deleted" ; "6 lines changed; 6 lines deleted" (the same before the D292 fix).
 - Reproduced: fixmotion agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixmotion agent
 
 <a id="D477"></a>
@@ -7880,6 +7886,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "No filename to substitute for #": newSiblingScreen copies no alternate (engine/screen.go says it starts with none).
 - Reproduced: fixfiles agent (goterm), 2026-12-09
 - Notes: related to [D040](#D040) (`^^` in a new `:E` screen), left for discussion.
+- **Decided (user, 2026-12-09, round 2):** follow nvi (this settles the `#` half of D040).
 - Found by: fixfiles agent
 
 <a id="D478"></a>
@@ -7892,6 +7899,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "nosuch: tag not found", then "three", then "Press Enter to continue:".
 - govi: "three" and the prompt only; the tag error is not in the startup output.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixstartout agent
 
 <a id="D479"></a>
@@ -7904,6 +7912,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "nosuch: tag not found", then "Press Enter to continue:" before the first ":".
 - govi: the error, then ":" straight away.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixstartout agent
 
 <a id="D480"></a>
@@ -7916,11 +7925,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "g2", then "g.txt: unmodified: line 2", then ":".
 - govi: the status line first, then "g2".
 - Reproduced: fixstartout agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixstartout agent
 
 <a id="D481"></a>
 
-### D481 -- `:version` in ex mode and startup files has no final period
+### D481 -- `:version` in ex mode and startup files has no final period [KEEP]
 - Kind: cosmetic
 - Operation(s): `:version` outside vi mode
 - Fixture: any file
@@ -7928,6 +7938,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "... University of California, Berkeley." (ex/ex_version.c has the period; vi mode drops and re-adds it).
 - govi: "... Berkeley" with no period (engine/version.go); govi's version text is its own.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
+- **Decided (user, 2026-12-09, round 2):** keep govi: govi's version text is its own.
 - Found by: fixstartout agent
 
 <a id="D482"></a>
@@ -7941,6 +7952,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: reaches ex mode, but `1p\r` is lost and nothing is printed.
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - Notes: compare [D178](#D178) (keys in the same burst as `Q`).
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixstartout agent
 
 <a id="D483"></a>
@@ -7954,6 +7966,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `:F` and `:Fi` run `:file`, `:T x` runs `:t` ("x: bad line specification"), `:Fz` says "The fz command is unknown" in lower case. lookupName clears the new-screen request for every such command, not only print and preserve.
 - Reproduced: fixexonly agent (batch, vi), 2026-12-09
 - Notes: the ex-screen case of `:Vi` / `:Visual` is fixed with [D349](#D349).
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixexonly agent
 
 <a id="D484"></a>
@@ -7967,6 +7980,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `xZ`, `xZ`: the back-reference compares without case, as vim and glibc do.
 - Reproduced: fixexonly agent (TestRegexBREFuzz seed 1796869681356572000, `set ic`, `%s#.\(.\)\1\(.\)#\1#g` on `| Dd[`), main session (batch), 2026-12-09
 - Notes: TestRegexBREFuzz can fail on it at random until it is fixed or kept with a skip.
+- **Decided (user, 2026-12-09, round 2):** follow nvi: the back-reference compares the captured text exactly.
 - Found by: fixexonly agent
 
 <a id="D485"></a>
@@ -7980,6 +7994,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `-s` always uses the headless batch host: `:vi` says "Vi's standard input and output must be a terminal" and exits 1; a/i/c do not autoindent.
 - Reproduced: fixstartenv agent (code reading after the D473 fix), 2026-12-09
 - Notes: [D473](#D473) fixed the message prefix and exit status for this case. Also: vi with redirected stdin does not make a later `Q` a script, where nvi does.
+- **Decided (user, 2026-12-09, round 2):** follow nvi (low importance).
 - Found by: fixstartenv agent
 
 <a id="D486"></a>
@@ -7993,6 +8008,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: ignores the `!` and runs the command (prints `b`, shifts line 2, copies line 2 to the top, sets the mark).
 - Reproduced: fixbuffers agent (goterm), 2026-12-09
 - Notes: govi keeps a list of exceptions in parseEx; a rule from nvi's syntax strings (ex/ex_cmd.c) would cover #, <, =, args, display, file, list, move, mark, open, preserve, resize, shell, source, t, undo, unabbreviate, version, z and the usage commands too. edit, ex, next, vi-mode visual and vsplit take `!` through a special case in ex/ex.c. Related: [D286](#D286).
+- **Decided (user, 2026-12-09, round 2):** follow nvi, using nvi's command table to decide which commands take `!`.
 - Found by: fixbuffers agent
 
 <a id="D487"></a>
@@ -8006,11 +8022,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows `:ab^` with the cursor after it (column 4).
 - Reproduced: fixbuffers agent (goterm), 2026-12-09
 - Notes: [D050](#D050) fixed the same thing in insert mode.
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixbuffers agent
 
 <a id="D488"></a>
 
-### D488 -- nvi drops a character where it wraps long output in the vi overlay
+### D488 -- nvi drops a character where it wraps long output in the vi overlay [KEEP]
 - Kind: cosmetic
 - Operation(s): ex output longer than the screen width, in vi (`:z=` on a narrow screen)
 - Fixture: any file of 10+ lines
@@ -8019,11 +8036,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: shows 30 + 10.
 - Reproduced: fixz agent (goterm), 2026-12-09
 - Notes: proposed keep (nvi bug).
+- **Decided (user, 2026-12-09, round 2):** keep govi (nvi bug).
 - Found by: fixz agent
 
 <a id="D489"></a>
 
-### D489 -- Text behind the overlay when ex output scrolls up over a screen not at the top of the file
+### D489 -- Text behind the overlay when ex output scrolls up over a screen not at the top of the file [KEEP]
 - Kind: cosmetic
 - Operation(s): multi-line ex output in vi (`:p` of a range, `:z`) with the screen scrolled
 - Fixture: a 40-line file (`l01`...`l40`)
@@ -8032,11 +8050,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the rows behind it are scrolled (l11 at the top), and shown with numbers.
 - Reproduced: fixz agent (goterm), 2026-12-09
 - Notes: the screen and cursor after the overlay is dismissed are the same in both. Not specific to `:z`; compare [D071](#D071).
+- **Decided (user, 2026-12-09, round 2):** keep govi: a transient picture; the screen after it is the same.
 - Found by: fixz agent
 
 <a id="D490"></a>
 
-### D490 -- `q` at a cscope preamble page drops the connection
+### D490 -- `q` at a cscope preamble page drops the connection [KEEP]
 - Kind: behavioral
 - Operation(s): `:cs find` while a cscope writes lines before its count line, then `q` at the page prompt
 - Fixture: a mock cscope that prints `noise` forever
@@ -8045,6 +8064,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: drops the connection, says "Interrupted", and the editor comes back.
 - Reproduced: fixshell agent (code reading, goterm up to the prompt), 2026-12-09
 - Notes: proposed keep (nvi hangs). Related: [D469](#D469).
+- **Decided (user, 2026-12-09, round 2):** keep govi (nvi hangs).
 - Found by: fixshell agent
 
 <a id="D491"></a>
@@ -8058,11 +8078,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: exit 1 with `script, N: <dir>: EOF`; that path does not remove the connection.
 - Reproduced: fixshell agent (batch), 2026-12-09
 - Notes: compare [D468](#D468) (exit during parse, now fixed).
+- **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Found by: fixshell agent
 
 <a id="D492"></a>
 
-### D492 -- `leftright` with tabs hangs nvi
+### D492 -- `leftright` with tabs hangs nvi [KEEP]
 - Kind: behavioral
 - Operation(s): `leftright` on a long line of tabs
 - Fixture: a line such as `a<Tab>b<Tab>c<Tab>...u`, longer than the screen
@@ -8071,11 +8092,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: draws the shifted row and puts the cursor on the last column.
 - Reproduced: fixleftright agent (goterm, instrumented nvi), 2026-12-09
 - Notes: proposed keep (nvi bug). Related: [D143](#D143).
+- **Decided (user, 2026-12-09, round 2):** keep govi (nvi hangs).
 - Found by: fixleftright agent
 
 <a id="D493"></a>
 
-### D493 -- `leftright` with `number`: a shifted colon line repaints the text rows without line numbers
+### D493 -- `leftright` with `number`: a shifted colon line repaints the text rows without line numbers [KEEP]
 - Kind: cosmetic
 - Operation(s): a colon line long enough to shift, with `leftright` and `number`
 - Fixture: any file
@@ -8084,6 +8106,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: keeps the line numbers on the text rows.
 - Reproduced: fixleftright agent (goterm), 2026-12-09
 - Notes: proposed keep (nvi bug). Related: [D143](#D143).
+- **Decided (user, 2026-12-09, round 2):** keep govi (nvi bug).
 - Found by: fixleftright agent
 
 ## Excluded / not counted
