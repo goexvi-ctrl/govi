@@ -243,6 +243,13 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 	row := 0
 	lno := top
 	skip := vp.TopSub // rows of the top line above the screen
+	for vp.LeftRight && row < mapRows && lno <= sv.LineCount() {
+		dl := sv.Line(lno)
+		ds, de := selSpan(dl, lno, sel)
+		g.drawLeftRight(dl, lno, vp, coff, roff+row, cols, gutter, ds, de)
+		row++
+		lno++
+	}
 	for row < mapRows && lno <= sv.LineCount() {
 		dl := sv.Line(lno)
 		cells := engine.DisplayCells(dl)
@@ -288,9 +295,12 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 		}
 		lno++
 	}
-	// Tilde filler for map rows past the end of the buffer.
+	// Tilde filler for map rows past the end of the buffer (none on a
+	// shifted leftright screen).
 	for ; row < mapRows; row++ {
-		g.set(coff, roff+row, '~', engine.StyleNormal)
+		if tildes(vp) {
+			g.set(coff, roff+row, '~', engine.StyleNormal)
+		}
 	}
 	// Blank filler below a reduced z[count] map.
 	for ; row < rows; row++ {
@@ -353,12 +363,17 @@ func (g *Grid) placeCursorPane(sv engine.ScreenView, coff, roff, statusRow, gutt
 
 	y := -vp.TopSub // rows of the top line above the screen
 	for ln := top; ln < cur.Line; ln++ {
-		y += wrapRowsOf(sv.Line(ln), cols, gutter)
+		y += wrapRowsOf(vp, sv.Line(ln), cols, gutter)
 	}
-	dx := engine.CursorDisplayColumn(sv.Line(cur.Line), cur.Col, sv.Mode())
-	sub, sx := engine.WrapCellPos(dx, cols, gutter)
-	y += sub
-	x := coff + sx
+	var x int
+	if vp.LeftRight {
+		x = coff + leftRightCursor(sv.Line(cur.Line), cur.Col, sv.Mode(), vp, cols, gutter)
+	} else {
+		dx := engine.CursorDisplayColumn(sv.Line(cur.Line), cur.Col, sv.Mode())
+		sub, sx := engine.WrapCellPos(dx, cols, gutter)
+		y += sub
+		x = coff + sx
+	}
 
 	if y < 0 || y >= mapRows {
 		g.CursorVisible = false
@@ -552,6 +567,13 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 	row := 0
 	lno := top
 	skip := vp.TopSub // rows of the top line above the screen
+	for vp.LeftRight && row < mapRows && lno <= v.LineCount() {
+		dl := v.Line(lno)
+		ds, de := selSpan(dl, lno, sel)
+		g.drawLeftRight(dl, lno, vp, 0, row, cols, gutter, ds, de)
+		row++
+		lno++
+	}
 	for row < mapRows && lno <= v.LineCount() {
 		dl := v.Line(lno)
 		cells := engine.DisplayCells(dl)
@@ -598,9 +620,12 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 		}
 		lno++
 	}
-	// Tilde filler for map rows past the end of the buffer.
+	// Tilde filler for map rows past the end of the buffer (none on a
+	// shifted leftright screen).
 	for ; row < mapRows; row++ {
-		g.set(0, row, '~', engine.StyleNormal)
+		if tildes(vp) {
+			g.set(0, row, '~', engine.StyleNormal)
+		}
 	}
 	// Blank filler below a reduced z[count] map.
 	for ; row < rows; row++ {
@@ -703,12 +728,17 @@ func (g *Grid) placeCursor(v engine.View, mapRows, statusRow, gutter, cols int) 
 
 	y := -vp.TopSub // rows of the top line above the screen
 	for ln := top; ln < cur.Line; ln++ {
-		y += wrapRowsOf(v.Line(ln), cols, gutter)
+		y += wrapRowsOf(vp, v.Line(ln), cols, gutter)
 	}
-	dx := engine.CursorDisplayColumn(v.Line(cur.Line), cur.Col, v.Mode())
-	sub, sx := engine.WrapCellPos(dx, cols, gutter)
-	y += sub
-	x := sx
+	var x int
+	if vp.LeftRight {
+		x = leftRightCursor(v.Line(cur.Line), cur.Col, v.Mode(), vp, cols, gutter)
+	} else {
+		dx := engine.CursorDisplayColumn(v.Line(cur.Line), cur.Col, v.Mode())
+		sub, sx := engine.WrapCellPos(dx, cols, gutter)
+		y += sub
+		x = sx
+	}
 
 	if y < 0 || y >= mapRows {
 		g.CursorVisible = false
@@ -772,8 +802,13 @@ func Locate(v engine.View, rows, cols, x, y int) engine.Pos {
 	lno := vp.Top
 	for lno <= v.LineCount() {
 		dl := v.Line(lno)
-		segs := wrapRowsOf(dl, cols, gutter)
+		segs := wrapRowsOf(vp, dl, cols, gutter)
 		for seg := 0; seg < segs; seg++ {
+			if row == y && vp.LeftRight {
+				x0, w := leftRightRow(vp, cols, gutter)
+				gl := engine.LeftRightLayout(dl, vp.LeftCol, vp.Tabstop, w, true)
+				return engine.Pos{Line: lno, Col: engine.LeftRightIndexAt(dl, gl, x-x0)}
+			}
 			if row == y {
 				// Continuation rows carry no gutter: their cells map from
 				// screen column 0 (nvi's once-per-line number layout).
@@ -817,6 +852,18 @@ func CellOf(v engine.View, rows, cols int, p engine.Pos) (x, y int, visible bool
 	row := -vp.TopSub // rows of the top line above the screen
 	for lno := top; lno <= v.LineCount(); lno++ {
 		dl := v.Line(lno)
+		if lno == p.Line && vp.LeftRight {
+			if row < 0 || row >= tr {
+				return 0, 0, false
+			}
+			x0, w := leftRightRow(vp, cols, gutter)
+			gl := engine.LeftRightLayout(dl, vp.LeftCol, vp.Tabstop, w, true)
+			if len(gl) > 0 && p.Col < gl[0].Index {
+				return 0, 0, false // scrolled off the left
+			}
+			x := engine.LeftRightCursorX(gl, p.Col, true)
+			return x0 + x, row, x < w
+		}
 		if lno == p.Line {
 			dcol := engine.DisplayColumn(dl, p.Col)
 			sub, sx := engine.WrapCellPos(dcol, cols, gutter)
@@ -826,7 +873,7 @@ func CellOf(v engine.View, rows, cols int, p engine.Pos) (x, y int, visible bool
 			}
 			return sx, yy, true
 		}
-		row += wrapRowsOf(dl, cols, gutter)
+		row += wrapRowsOf(vp, dl, cols, gutter)
 		if row >= tr {
 			return 0, 0, false
 		}
@@ -854,7 +901,65 @@ func caretRuneIndex(dl engine.DisplayLine, dcol int) int {
 }
 
 // wrapRowsOf returns how many screen rows a display line occupies at screen
-// width cols with a number gutter of g columns (drawn on the first row only).
-func wrapRowsOf(dl engine.DisplayLine, cols, g int) int {
+// width cols with a number gutter of g columns (drawn on the first row only):
+// one on a leftright screen.
+func wrapRowsOf(vp engine.Viewport, dl engine.DisplayLine, cols, g int) int {
+	if vp.LeftRight {
+		return 1
+	}
 	return engine.WrapRowCount(engine.DisplayLineWidth(dl), cols, g)
+}
+
+// tildes reports whether rows past the end of the file show a ~: not on a
+// shifted leftright screen (nvi vs_line draws it only when no column is
+// skipped).
+func tildes(vp engine.Viewport) bool { return !vp.LeftRight || vp.LeftCol == 0 }
+
+// leftRightRow returns where the text of a leftright row starts (after the
+// line number, which only an unshifted row has) and how wide it is.
+func leftRightRow(vp engine.Viewport, cols, gutter int) (x0, w int) {
+	if engine.LeftRightGutter(vp.LeftCol) {
+		return gutter, max(cols-gutter, 1)
+	}
+	return 0, max(cols, 1)
+}
+
+// leftRightCursor is the cursor's column on a leftright row.
+func leftRightCursor(dl engine.DisplayLine, col int, mode engine.Mode, vp engine.Viewport, cols, gutter int) int {
+	x0, w := leftRightRow(vp, cols, gutter)
+	gl := engine.LeftRightLayout(dl, vp.LeftCol, vp.Tabstop, w, true)
+	insert := mode == engine.ModeInsert || mode == engine.ModeReplace
+	return x0 + min(engine.LeftRightCursorX(gl, col, insert), w-1)
+}
+
+// drawLeftRight draws line lno's one row of a leftright screen at (coff, y):
+// the line number when the row is not shifted, then the characters
+// engine.LeftRightLayout lays out. Cells of display columns [ds, de) of the
+// whole line are selected.
+func (g *Grid) drawLeftRight(dl engine.DisplayLine, lno int64, vp engine.Viewport, coff, y, cols, gutter, ds, de int) {
+	x0, w := leftRightRow(vp, cols, gutter)
+	if gutter > 0 && engine.LeftRightGutter(vp.LeftCol) {
+		g.drawGutter(lno, coff, y, gutter)
+	}
+	for _, gg := range engine.LeftRightLayout(dl, vp.LeftCol, vp.Tabstop, w, true) {
+		dcol := -1 // the list option's $ is never selected
+		if gg.Index < len(dl.Text) {
+			dcol = engine.DisplayColumn(dl, gg.Index)
+		}
+		for k, c := range gg.Cells {
+			st := c.Style
+			if dcol >= ds && dcol < de {
+				st |= engine.StyleReverse
+			}
+			x := coff + x0 + gg.X + k
+			if c.Rune != 0 {
+				g.set(x, y, c.Rune, st)
+				for _, r := range c.Comb {
+					g.addComb(x, y, r)
+				}
+			} else if st&engine.StyleReverse != 0 {
+				g.set(x, y, ' ', st)
+			}
+		}
+	}
 }

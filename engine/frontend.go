@@ -47,6 +47,13 @@ type Viewport struct {
 	Rows    int   // full text rows available, as last set via Engine.Resize
 	MapRows int   // active map height (nvi t_rows); 0 means use Rows
 	Cols    int   // columns available, as last set via Engine.Resize
+
+	// LeftRight is the leftright option: every line takes one row, shifted
+	// LeftCol columns to the left (nvi HMAP->coff), and is laid out by
+	// LeftRightLayout with this Tabstop.
+	LeftRight bool
+	LeftCol   int
+	Tabstop   int
 }
 
 // MessageKind classifies the status/message line content, mirroring nvi's

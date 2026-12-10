@@ -34,7 +34,7 @@ func (v view) Viewport() Viewport {
 	if t := v.s.staleShown(); t != nil {
 		return t.vp
 	}
-	return Viewport{Top: v.s.top, TopSub: v.s.topSub, Rows: v.s.rows, MapRows: v.s.mapRows, Cols: v.s.cols}
+	return v.s.viewport()
 }
 
 func (v view) Message() (string, MessageKind) {
@@ -325,7 +325,7 @@ type staleText struct {
 // snapshotText copies the lines on the screen, enough to fill its map.
 func (s *screen) snapshotText() *staleText {
 	t := &staleText{
-		vp:     Viewport{Top: s.top, TopSub: s.topSub, Rows: s.rows, MapRows: s.mapRows, Cols: s.cols},
+		vp:     s.viewport(),
 		count:  s.lineCount(),
 		number: s.opts.Bool("number"),
 		top:    s.top,
@@ -341,8 +341,10 @@ func (s *screen) snapshotText() *staleText {
 // the end of the file are shown as empty ones ('~'). It is the text a new
 // split screen covers before it is painted (D471).
 func (s *screen) snapshotRowsAt(a rowAddr, skipped bool, rows int) *staleText {
+	vp := s.viewport()
+	vp.Top, vp.TopSub, vp.Rows, vp.MapRows = a.lno, a.sub, rows, rows
 	t := &staleText{
-		vp:     Viewport{Top: a.lno, TopSub: a.sub, Rows: rows, MapRows: rows, Cols: s.cols},
+		vp:     vp,
 		count:  s.lineCount(),
 		number: s.opts.Bool("number"),
 		top:    a.lno,

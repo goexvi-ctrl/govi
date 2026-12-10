@@ -277,7 +277,7 @@ auditing reads of each name outside `engine/options.go`.
 | `iclower` | yes | ⚙️ | ⚙️ | |
 | `ignorecase` | yes | ✅ | ✅ | |
 | `keytime` | yes | ⚙️ | ⚙️ | |
-| `leftright` | yes | ⚙️ | ⚙️ | left-right scroll mode not wired |
+| `leftright` | yes | ✅ | ✅ | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row |
 | `lines` | yes | ✅ | ✅ | |
 | `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
@@ -309,7 +309,7 @@ auditing reads of each name outside `engine/options.go`.
 | `shiftwidth` | yes | ✅ | ✅ | |
 | `showmatch` | yes | ✅ | ✅ | |
 | `showmode` | yes | ✅ | ✅ | |
-| `sidescroll` | yes | ⚙️ | ⚙️ | |
+| `sidescroll` | yes | ✅ | ✅ | the step of the `leftright` shift; a large value puts the cursor column at the left of the screen |
 | `slowopen` | yes | ⚙️ | ⚙️ | out of scope |
 | `sourceany` | yes | ⚙️ | ⚙️ | |
 | `tabstop` | yes | ✅ | ✅ | |

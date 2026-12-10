@@ -41,6 +41,9 @@ func (v view) statusLine() string {
 		// cursor on a tab shows the tab's last column (D419).
 		dl := v.Line(v.s.cursor.Line)
 		col := CursorDisplayColumn(dl, v.s.cursor.Col, v.s.mode) + 1
+		if v.s.leftright() && v.s.lineExists(v.s.cursor.Line) && v.s.staleShown() == nil {
+			col = v.s.vsColumn() + 1
+		}
 		ruler = strconv.FormatInt(v.s.cursor.Line, 10) + "," + strconv.Itoa(col)
 	}
 

@@ -52,8 +52,12 @@ func (s *screen) hmap() rowAddr { return rowAddr{s.top, s.topSub} }
 
 func (s *screen) setHmap(a rowAddr) { s.top, s.topSub = a.lno, a.sub }
 
-// setTop puts the first row of line lno at the top of the screen.
-func (s *screen) setTop(lno int64) { s.setHmap(rowAddr{lno, 0}) }
+// setTop puts the first row of line lno at the top of the screen, with no
+// leftright shift (vs_sm_fill(lno, P_TOP) sets HMAP->coff to 0).
+func (s *screen) setTop(lno int64) {
+	s.setHmap(rowAddr{lno, 0})
+	s.leftCol = 0
+}
 
 // mapH is the map height, at least one row.
 func (s *screen) mapH() int {
@@ -196,6 +200,7 @@ func (s *screen) smFillTopOOB() {
 // the middle row of the map, or line 1 goes at the top when lno is too near
 // the start of the file.
 func (s *screen) smFillMiddle(lno int64) {
+	s.leftCol = 0 // vs_sm_fill sets the middle row's coff to 0
 	p := rowAddr{lno, 0}
 	for i := s.mapH() / 2; i > 0; i-- {
 		var ok bool
@@ -223,6 +228,7 @@ func (s *screen) smFillBottomAt(t rowAddr) {
 // smFillBottom is vs_sm_fill(lno, P_BOTTOM): the last row of lno goes on the
 // bottom row of the map.
 func (s *screen) smFillBottom(lno int64) {
+	s.leftCol = 0 // vs_sm_fill sets TMAP->coff to 0
 	s.smFillBottomAt(rowAddr{lno, s.smScreens(lno) - 1})
 }
 
@@ -230,6 +236,7 @@ func (s *screen) smFillBottom(lno int64) {
 // at the bottom when lno is within half a map of either end, otherwise lno in
 // the middle.
 func (s *screen) smFillFill(lno int64) {
+	s.leftCol = 0 // vs_sm_fill fills from line 1 or the last line, coff 0
 	half := s.halfText()
 	if s.smNlines(rowAddr{1, 0}, lno, half) <= half {
 		s.setTop(1)
@@ -291,6 +298,13 @@ func (s *screen) smCursor(m []rowAddr) (int, bool) {
 // map row a: the first character shown on the row (nvi c_sboff).
 func (s *screen) rowCol(a rowAddr) int {
 	if !s.lineExists(a.lno) {
+		return 0
+	}
+	if s.leftright() {
+		// A line that ends left of the shift gives column 0 (c_scoff 255).
+		if c, past := s.lrRowStart(a.lno); !past {
+			return c
+		}
 		return 0
 	}
 	return s.rowStartCol(a)
@@ -437,8 +451,7 @@ func (s *screen) smUp(count int, cmd scrollCmd, smp int) (Pos, bool, bool) {
 		// The cursor was pushed off the top: keep it near its column on
 		// the new top row (vs_colpos of the row's offset plus rcm % cols).
 		a := m[smp]
-		dcol := a.sub*s.cols + s.desiredCol%max(s.cols, 1)
-		return Pos{Line: a.lno, Col: s.colAtDisplay(a.lno, dcol)}, false, true
+		return Pos{Line: a.lno, Col: s.colAtDisplay(a.lno, s.forcedRowCol(a))}, false, true
 	case scrollCtrlF:
 		if count == 0 {
 			smp = 0
@@ -561,13 +574,23 @@ func (s *screen) smDown(count int, cmd scrollCmd, smp int) (Pos, bool, bool) {
 			return Pos{}, true, true
 		}
 		a := m[smp]
-		dcol := a.sub*s.cols + s.desiredCol%max(s.cols, 1)
-		return Pos{Line: a.lno, Col: s.colAtDisplay(a.lno, dcol)}, false, true
+		return Pos{Line: a.lno, Col: s.colAtDisplay(a.lno, s.forcedRowCol(a))}, false, true
 	case scrollZCarat:
 		// z^ puts the cursor on the first new line.
 	}
 	a := m[smp]
 	return Pos{Line: a.lno, Col: s.rowCol(a)}, false, true
+}
+
+// forcedRowCol is the display column a ^E or ^Y that pushed the cursor off
+// the screen keeps it near on row a: the row's first column plus sp->rcm %
+// cols (vs_sm_up / vs_sm_down: the SMAP entry's coff with leftright, its
+// (soff - 1) * cols without).
+func (s *screen) forcedRowCol(a rowAddr) int {
+	if s.leftright() {
+		return s.leftCol + s.desiredCol%max(s.cols, 1)
+	}
+	return a.sub*s.cols + s.desiredCol%max(s.cols, 1)
 }
 
 // smPositionBottom is vs_sm_position(sp, rp, 0, P_BOTTOM): the bottom row of
@@ -681,6 +704,9 @@ func (s *screen) paintBottom(lno int64) {
 // scroll by rows until it is, or refill the map when that is more than half
 // a screen away.
 func (s *screen) paintAdjust() {
+	if s.leftright() {
+		return // nvi skips this for leftright; section 7e shifts instead
+	}
 	lno := s.cursor.Line
 	h, t := s.hmap(), s.tmap()
 	if lno != h.lno && lno != t.lno {

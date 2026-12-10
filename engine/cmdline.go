@@ -294,24 +294,73 @@ func (s *screen) resetColonEdit() {
 // colonDisplayMessage formats the in-progress colon/ex command line for the
 // status line.
 func (v view) colonDisplayMessage() string {
-	line := v.s.colon
-	if sc := v.s.subConfirm; sc != nil && sc.line {
+	if v.s.colonShifts() {
+		return v.s.colonLeftRight()
+	}
+	text := FormatColonLine(v.s.colonLineRunes(), v.s.opts.Int("tabstop"), v.s.opts.Bool("list"), v.s.statusCols())
+	if v.s.cmdLiteralNext {
+		text += "^"
+	}
+	return text
+}
+
+// colonLineRunes is the colon line being typed: the prompt and the text.
+func (s *screen) colonLineRunes() []rune {
+	line := s.colon
+	if sc := s.subConfirm; sc != nil && sc.line {
 		// An ex-mode :s///c answer, typed after the ^ line's "[ynq]".
 		line = append([]rune(sc.prompt), line...)
-	} else if v.s.exInput == nil {
-		prefix := v.s.cmdPrefix
+	} else if s.exInput == nil {
+		prefix := s.cmdPrefix
 		if prefix == 0 {
 			prefix = ':'
 		}
 		line = append([]rune{prefix}, line...)
 	}
-	if v.s.cmdHexMode {
+	if s.cmdHexMode {
 		// A pending ^X and its digits are shown (nvi keeps them in the line).
-		line = append(append(append([]rune(nil), line...), 0x18), v.s.cmdHexBuf...)
+		line = append(append(append([]rune(nil), line...), 0x18), s.cmdHexBuf...)
 	}
-	text := FormatColonLine(line, v.s.opts.Int("tabstop"), v.s.opts.Bool("list"), v.s.statusCols())
-	if v.s.cmdLiteralNext {
-		text += "^"
+	return line
+}
+
+// colonDisplayLine is the colon line laid out as one unfolded line, for a
+// leftright screen (nvi draws the line being typed on the info line as a
+// text row: list shows its tabs as ^I but adds no $). A pending literal
+// ^V shows as a ^ after it.
+func (s *screen) colonDisplayLine() DisplayLine {
+	line := s.colonLineRunes()
+	if s.cmdLiteralNext {
+		line = append(append([]rune(nil), line...), '^')
 	}
-	return text
+	return makeDisplayLine(line, s.opts.Int("tabstop"), s.opts.Bool("list"))
+}
+
+// colonShifts reports whether the line being typed on the bottom row
+// scrolls sideways: the vi colon line (and the search and ! prompts) of a
+// leftright screen, which nvi types on its info line. The ex a/i/c text
+// lines and an ex-mode :s///c answer are ex input, which does not.
+func (s *screen) colonShifts() bool {
+	if !s.leftright() || s.exInput != nil {
+		return false
+	}
+	sc := s.subConfirm
+	return sc == nil || !sc.line
+}
+
+// colonLeftRight is the colon line as a leftright screen shows it: one row,
+// shifted s.colonLeft columns (see leftright.go), which keeps the cursor at
+// its end on the screen.
+func (s *screen) colonLeftRight() string {
+	dl := s.colonDisplayLine()
+	var out []rune
+	for _, g := range LeftRightLayout(dl, s.colonLeft, s.opts.Int("tabstop"), s.statusCols(), false) {
+		for _, c := range g.Cells {
+			if c.Rune != 0 {
+				out = append(out, c.Rune)
+				out = append(out, c.Comb...)
+			}
+		}
+	}
+	return string(out)
 }

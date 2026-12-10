@@ -1256,6 +1256,7 @@ func (e *Engine) enterCmdline(prefix rune) {
 func (e *Engine) startPromptInput() {
 	s := e.scr
 	s.cmdAbState, s.cmdAbOff, s.cmdMapOff = e.abStart(), false, false
+	s.colonLeft = 0 // the line starts unshifted (v_txt.c: TMAP[1].coff = 0)
 }
 
 func (e *Engine) cmdlineKey(ev KeyEvent) {
@@ -1403,7 +1404,7 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		e.runColon(":" + line)
 		// The ex command's cursor is final, and its column becomes the
 		// sticky column (nvi vi/v_ex.c v_ex_done sets VM_RCM_SET).
-		e.scr.desiredCol = e.scr.displayCursorColOf(e.scr.cursor.Line, e.scr.cursor.Col)
+		e.scr.setRCM()
 		e.scr.desiredEOL = false
 		if !e.mappedKeysWaiting() {
 			e.settleUndo() // the vi loop after the ':' command (nvi vi/vi.c)

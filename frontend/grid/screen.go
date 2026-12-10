@@ -280,7 +280,7 @@ func editorRowKindAt(v engine.View, rows, cols, y int) editorRowKind {
 	row := -vp.TopSub // rows of the top line above the screen
 	lno := vp.Top
 	for row < mapRows && lno <= v.LineCount() {
-		segs := wrapRowsOf(v.Line(lno), cols, gutter)
+		segs := wrapRowsOf(vp, v.Line(lno), cols, gutter)
 		for seg := 0; seg < segs; seg++ {
 			if row == y {
 				return rowBuffer

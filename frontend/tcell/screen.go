@@ -863,6 +863,32 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	row := 0
 	lno := top
 	skip := vp.TopSub
+	for vp.LeftRight && row < mapRows && lno <= sv.LineCount() {
+		// leftright: one row per line, shifted vp.LeftCol columns; a
+		// shifted row has no line number (engine.LeftRightLayout).
+		x0, w := coff, cols
+		if engine.LeftRightGutter(vp.LeftCol) {
+			if gutter > 0 {
+				f.drawGutter(lno, coff, roff+row, gutter)
+			}
+			x0, w = coff+gutter, textW
+		}
+		for _, g := range engine.LeftRightLayout(sv.Line(lno), vp.LeftCol, vp.Tabstop, w, true) {
+			for k, c := range g.Cells {
+				x := x0 + g.X + k
+				if c.Rune == 0 {
+					f.setContinuation(x, roff+row)
+					continue
+				}
+				f.setCell(x, roff+row, c.Rune, styleFor(c.Style))
+				for _, r := range c.Comb {
+					f.addComb(x, roff+row, r)
+				}
+			}
+		}
+		row++
+		lno++
+	}
 	for row < mapRows && lno <= sv.LineCount() {
 		cells := engine.DisplayCells(sv.Line(lno))
 		// Emit at least one row even for an empty line. The gutter occupies
@@ -903,9 +929,13 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 		}
 		lno++
 	}
-	// Tildes for map rows past the end of the buffer.
+	// Tildes for map rows past the end of the buffer (none on a shifted
+	// leftright screen: nvi vs_line draws them only when no column is
+	// skipped).
 	for ; row < mapRows; row++ {
-		f.setCell(coff, roff+row, '~', tc.StyleDefault)
+		if !vp.LeftRight || vp.LeftCol == 0 {
+			f.setCell(coff, roff+row, '~', tc.StyleDefault)
+		}
 	}
 	// Blank filler below a reduced z[count] map.
 	for ; row < rows; row++ {
@@ -1168,6 +1198,23 @@ func (f *Frontend) placeCursor(sv engine.ScreenView, coff, roff, statusRow, gutt
 	top := vp.Top
 	if cur.Line < top {
 		f.scr.HideCursor()
+		return
+	}
+
+	if vp.LeftRight {
+		y := int(cur.Line - top)
+		if y >= mapRows {
+			f.scr.HideCursor()
+			return
+		}
+		x0, w := coff, cols
+		if engine.LeftRightGutter(vp.LeftCol) {
+			x0, w = coff+gutter, max(cols-gutter, 1)
+		}
+		gl := engine.LeftRightLayout(sv.Line(cur.Line), vp.LeftCol, vp.Tabstop, w, true)
+		insert := sv.Mode() == engine.ModeInsert || sv.Mode() == engine.ModeReplace
+		x := min(engine.LeftRightCursorX(gl, cur.Col, insert), w-1)
+		f.scr.ShowCursor(x0+x, roff+y)
 		return
 	}
 

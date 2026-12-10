@@ -43,6 +43,8 @@ type screen struct {
 	cursor     Pos   // 1-based line, 0-based rune column
 	top        int64 // first buffer line shown (1-based; nvi HMAP->lno)
 	topSub     int   // wrapped rows of line top above the screen (nvi HMAP->soff - 1)
+	leftCol    int   // leftright: text columns scrolled off the left of every row (nvi HMAP->coff)
+	colonLeft  int   // leftright: columns scrolled off the left of the colon line (the info line's coff)
 	rows       int   // full text rows (nvi t_maxrows); the status row sits just below
 	mapRows    int   // active scroll-map height (nvi t_rows)
 	minMapRows int   // minimum map height after z[count] (nvi t_minrows)
@@ -786,7 +788,7 @@ func (s *screen) maintainedCol(lno int64) int {
 // the text columns of a line's first row, after the number gutter, and the
 // full width for the rows after it.
 func (s *screen) rowFold() rowFold {
-	if s.cols < 1 {
+	if s.cols < 1 || s.leftright() {
 		return rowFold{}
 	}
 	g := min(max(s.gutterW(), 0), s.cols-1)
@@ -802,6 +804,9 @@ func (s *screen) gutterW() int {
 // (at least 1). With :set number the gutter is drawn once, on the first row,
 // and continuation rows wrap at the full screen width (nvi vs_screens).
 func (s *screen) screenLines(lno int64) int {
+	if s.leftright() {
+		return 1 // nvi vs_screens: left-right screens are always 1
+	}
 	return WrapRowCount(s.displayWidth(lno), s.cols, s.gutterW())
 }
 
@@ -871,6 +876,10 @@ func (s *screen) retreatRows(a rowAddr, n int) (rowAddr, int) {
 // rowStartCol returns the rune column of the first character shown on screen
 // row a (nvi SMAP c_sboff).
 func (s *screen) rowStartCol(a rowAddr) int {
+	if s.leftright() {
+		c, _ := s.lrRowStart(a.lno)
+		return c
+	}
 	if a.sub == 0 {
 		return 0
 	}
@@ -880,14 +889,16 @@ func (s *screen) rowStartCol(a rowAddr) int {
 // nnbFrom returns the column of the first non-blank rune at or after off on
 // line lno, or the last character when the rest of the line is blank (nvi
 // nonblank with a starting offset; H/M/L land on the next nonblank of their
-// screen row).
+// screen row). An off past the end of the line gives column 0, as in nvi:
+// on a leftright screen a line that ends left of the shift starts its row
+// there.
 func (s *screen) nnbFrom(lno int64, off int) int {
 	r := s.lineView(lno)
 	if len(r) == 0 {
 		return 0
 	}
 	if off >= len(r) {
-		return len(r) - 1
+		return 0
 	}
 	for i := off; i < len(r); i++ {
 		if r[i] != ' ' && r[i] != '\t' {
@@ -942,6 +953,9 @@ func (s *screen) scrollToCursor() {
 		s.setTop(1)
 	}
 	defer s.smRecord()
+	// nvi vs_paint 7e: after the map is placed, shift a leftright screen
+	// sideways to the cursor.
+	defer s.lrAdjust()
 	if s.topSub > 0 && s.smTopEdited() {
 		s.topSub = 0
 	}
@@ -985,6 +999,7 @@ type visMemo struct {
 	gutter     int
 	tab        int
 	list       bool
+	leftright  bool
 }
 
 // cursorVisibleFast reports whether the cursor line is certainly visible from
@@ -993,8 +1008,9 @@ type visMemo struct {
 // caller runs the full test. bottomLine includes line c (c > top) exactly when
 // lines top..c fit in the map, so the test is rows(top..c) <= mapH. The sum is
 // memoized and reused while top, the cursor line, the geometry, the tabstop,
-// list and number options and the log are unchanged and the only edits since
-// were Sets of the cursor line itself, whose new row count is substituted.
+// list, number and leftright options and the log are unchanged and the only
+// edits since were Sets of the cursor line itself, whose new row count is
+// substituted.
 // Anything else recomputes the sum.
 func (s *screen) cursorVisibleFast() bool {
 	v := &s.vis
@@ -1003,13 +1019,14 @@ func (s *screen) cursorVisibleFast() bool {
 	g := s.gutterW()
 	tab := s.opts.Int("tabstop")
 	list := s.opts.Bool("list")
+	lr := s.leftright()
 	if c < s.top || c > s.lineCount() || mapH <= 0 {
 		v.ok = false
 		return false
 	}
 	gen := s.log.Gen()
 	if v.ok && v.log == s.log && v.top == s.top && v.line == c && v.mapH == mapH &&
-		v.cols == s.cols && v.gutter == g && v.tab == tab && v.list == list {
+		v.cols == s.cols && v.gutter == g && v.tab == tab && v.list == list && v.leftright == lr {
 		if v.gen == gen {
 			return true
 		}
@@ -1033,7 +1050,7 @@ func (s *screen) cursorVisibleFast() bool {
 		return c == s.top
 	}
 	*v = visMemo{ok: true, log: s.log, gen: gen, top: s.top, line: c, used: used,
-		lineRows: s.screenLines(c), mapH: mapH, cols: s.cols, gutter: g, tab: tab, list: list}
+		lineRows: s.screenLines(c), mapH: mapH, cols: s.cols, gutter: g, tab: tab, list: list, leftright: lr}
 	return true
 }
 
