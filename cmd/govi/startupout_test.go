@@ -81,3 +81,32 @@ func TestRun_tagNotFoundStatusD430(t *testing.T) {
 		t.Errorf("message %q", msg)
 	}
 }
+
+// D478: vi -c p -t nosuch prints the tag error on the startup ex screen,
+// then the -c output, then waits for Enter. The error is not dropped.
+func TestRun_tagNotFoundWithCommandD478(t *testing.T) {
+	startupOutDir(t)
+	eng := startEngineAs(t, "govi", []string{"-n", "-c", "p", "-t", "nosuch", "f.txt"})
+	if out := eng.TakeStartupOutput(); !reflect.DeepEqual(out, []string{"nosuch: tag not found", "three"}) {
+		t.Errorf("startup output %q", out)
+	}
+	if eng.ExActive() {
+		t.Error("vi -c stayed in ex mode")
+	}
+}
+
+// D479: ex -t nosuch prints the tag error before the first prompt and waits
+// for Enter. It is startup output, not only the file's status line.
+func TestRun_exTagNotFoundStartupD479(t *testing.T) {
+	startupOutDir(t)
+	eng := startEngineAs(t, "govi", []string{"-n", "-e", "-t", "nosuch", "f.txt"})
+	if !eng.ExActive() {
+		t.Fatal("not in ex mode")
+	}
+	if out := eng.TakeStartupOutput(); !reflect.DeepEqual(out, []string{"nosuch: tag not found"}) {
+		t.Errorf("startup output %q", out)
+	}
+	if msg, _ := eng.TakeMessage(); msg != "f.txt: 3 lines, 14 characters" {
+		t.Errorf("message %q, want the file status after the tag error", msg)
+	}
+}

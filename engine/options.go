@@ -322,6 +322,16 @@ func (o options) clone() options {
 // entering a file, so the first :f still says "new file" (D335).
 func (e *Engine) SetBatchMode() {
 	e.batch = true
+	e.SetExSilent()
+}
+
+// SetExSilent sets nvi's SC_EX_SILENT options (common/main.c, "Ex batch mode
+// option values"): autoprint, prompt, verbose and warn go off. Their
+// defaults are not changed, so :set lists them as changed (D326). Unlike
+// SetBatchMode it does not mark a headless script: -s at a terminal is
+// silent only (D485), so :vi enters vi and a/i/c still autoindent.
+func (e *Engine) SetExSilent() {
+	e.silent = true
 	for _, name := range []string{"autoprint", "prompt", "verbose", "warn"} {
 		e.scr.opts.b[name] = false
 	}

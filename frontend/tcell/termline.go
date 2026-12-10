@@ -1,6 +1,7 @@
 package tcell
 
 import (
+	"bytes"
 	"io"
 	"time"
 	"unicode/utf8"
@@ -213,6 +214,44 @@ func (in *termInput) done() {
 	f.batchPos = 0
 }
 
+// captureExTypeahead drains the keys already read past the one that entered
+// ex mode (the rest of this burst, then anything queued on the events
+// channel) into exAhead. runExMode replays them as typed-ahead lines (D482).
+// It runs while the event goroutine is still alive.
+func (f *Frontend) captureExTypeahead() {
+	var buf []byte
+	for {
+		b, ok := f.readAheadBytes()
+		if !ok {
+			break
+		}
+		buf = append(buf, b...)
+	}
+	if len(buf) > 0 {
+		f.exAhead = append(f.exAhead, buf...)
+	}
+	f.batch, f.batchPos = nil, 0
+}
+
+// popAheadLine takes one finished line from keys typed ahead of Q. A line
+// ends at CR or LF; CR LF is one break. ok is false when b is empty or the
+// line is not finished yet (that tail stays for the tty to complete).
+func popAheadLine(b []byte) (line string, rest []byte, ok bool) {
+	if len(b) == 0 {
+		return "", nil, false
+	}
+	i := bytes.IndexAny(b, "\r\n")
+	if i < 0 {
+		return "", b, false
+	}
+	line = string(b[:i])
+	rest = b[i+1:]
+	if b[i] == '\r' && len(rest) > 0 && rest[0] == '\n' {
+		rest = rest[1:]
+	}
+	return line, rest, true
+}
+
 // readAheadBytes takes the next key event the frontend read before a :!
 // left the screen -- the rest of the burst being handled, then any queued
 // on the events channel -- as the bytes the terminal sent for it. The tcell
@@ -262,6 +301,11 @@ func eventBytes(ev tc.Event) []byte {
 		b = append(b, byte(k.Rune())&0x1f)
 	case key == tc.KeyRune:
 		b = utf8.AppendRune(b, k.Rune())
+	case key == tc.KeyCtrlJ:
+		// tcell reports a line feed as Ctrl-J (key code 74), not KeyLF.
+		// In ex that byte ends the line (D482). The default below would
+		// turn it into an Escape.
+		b = append(b, '\n')
 	case key < 0x20 || key == 0x7f:
 		b = append(b, byte(key))
 	default:

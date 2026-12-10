@@ -264,11 +264,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return launchGUI(opts.NoStartup, opts.GUIWait, set.Args())
 	}
 
-	// Ex silent mode (nvi -s, or ex whose stdin is not a terminal): no
-	// screen, and autoprint, prompt, verbose and warn are off. Stdin not
-	// being a terminal also makes the input a script (nvi G_SCRIPTED):
-	// errors are "script, N:" and the first failure exits 1. -s typed at
-	// a terminal is silent only. -s in vi mode is an error.
+	// Ex silent mode (nvi -s, or ex whose stdin is not a terminal) turns
+	// autoprint, prompt, verbose and warn off. Stdin not being a terminal
+	// is a script (nvi G_SCRIPTED): the ex commands run headlessly, errors
+	// are "script, N:" and the first failure exits 1. -s typed at a
+	// terminal is silent only, on the real ex screen (D485). -s in vi
+	// mode is an error. Vi with a redirected stdin is not silent, but a
+	// later Q reads that stdin as a script.
 	exMode := exProgname(progname)
 	switch lastMode {
 	case 'e':
@@ -280,7 +282,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		fmt.Fprintf(stderr, "%s: -s option is only applicable to ex.\n", progname)
 		return 1
 	}
-	batch := exMode && (opts.Silent || scripted)
+	batch := exMode && scripted
 
 	var fe editorHost
 	if batch {
@@ -323,6 +325,14 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		rows, cols := batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv)
 		eng.SetStartupSize(rows, cols)
 		eng.SetStartupCols(cols)
+		// -s at a terminal: silent options, real ex screen (D485).
+		if opts.Silent {
+			eng.SetExSilent()
+		}
+	}
+	if scripted {
+		// G_SCRIPTED even in vi: Q then reads stdin as a script (D485).
+		eng.SetScripted()
 	}
 	// :gui hands the live session (unwritten changes, undo history, marks,
 	// registers and all) to GoVi.app. Off macOS guiHandoff is nil and :gui says
@@ -354,7 +364,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		}
 	}
 
-	if !opts.NoStartup && !batch {
+	if !opts.NoStartup && !batch && !opts.Silent {
 		if err := eng.LoadStartup(); err != nil {
 			// A startup file that cannot be read ends the editor (nvi
 			// ex_exrc fails, and main exits 1). Its message, after any
@@ -450,7 +460,15 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		// waits for the first screen, ahead of the status line (D430).
 		eng.ShowStartupTagError(tagErr.Error())
 	default:
-		eng.ShowError(tagErr.Error())
+		// The screen is still ex's: -c keeps it through the tag lookup
+		// (common/main.c), and ex mode never left it. The error is
+		// printed there, before the -c output, and main then waits at
+		// "Press Enter to continue" (D478, D479).
+		for _, m := range strings.Split(tagErr.Error(), "\n") {
+			if m != "" {
+				eng.AddStartupMessage(m)
+			}
+		}
 	}
 	cmdOK := true
 	for _, cmd := range opts.Commands {
@@ -495,6 +513,9 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	stopIntr()
 	runEditor(fe)
+	if eng.ScriptFailed() {
+		return 1
+	}
 	return 0
 }
 

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"govi/engine"
 )
 
 // D356: lines and columns during EXINIT, .exrc and -c are the terminal size
@@ -77,25 +79,84 @@ func TestRun_exinitStopD428(t *testing.T) {
 	}
 }
 
-// D473: -s on a terminal (scripted false) is silent, not a script. Stdin not
-// being a terminal is what adds "script, N:" and exits 1 on the first failure.
+// D473 / D485: -s on a terminal (scripted false) is silent, on the real ex
+// screen, not a headless script. Stdin not being a terminal is what adds
+// "script, N:" and exits 1 on the first failure. :vi enters vi, and a/i/c
+// still autoindent (nvi clears TXT_AUTOINDENT only when G_SCRIPTED).
 func TestRun_exDashSOnTTYD473(t *testing.T) {
-	t.Run("global-quit", func(t *testing.T) {
-		file := writeFixture(t, "hello\nworld\n")
-		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
-			"g/h/s/h/j/|w|q\n")
-		if code != 0 {
-			t.Fatalf("exit %d, want 0 (stderr %q stdout %q)", code, stderr, stdout)
+	silent := func(t *testing.T, body string) (*engine.Engine, string) {
+		t.Helper()
+		t.Setenv("HOME", t.TempDir())
+		unsetEnv(t, "EXINIT")
+		unsetEnv(t, "NEXINIT")
+		file := writeFixture(t, body)
+		eng := startEngineAs(t, "goex", []string{"-N", "-s", file})
+		return eng, file
+	}
+
+	t.Run("silent-not-script", func(t *testing.T) {
+		eng, _ := silent(t, "hello\nworld\n")
+		if !eng.ExActive() || eng.Scripted() || !eng.SilentSession() {
+			t.Fatalf("ex %v scripted %v silent %v", eng.ExActive(), eng.Scripted(), eng.SilentSession())
 		}
-		if strings.Contains(stdout, "script,") {
-			t.Fatalf("stdout %q has a script prefix", stdout)
+		for _, q := range []string{"prompt", "autoprint", "verbose", "warn"} {
+			out := strings.Join(eng.ExFeedLine("set "+q+"?"), " ")
+			if !strings.Contains(out, "no"+q) || strings.Contains(out, "script,") {
+				t.Errorf("set %s?: %q", q, out)
+			}
+		}
+	})
+
+	t.Run("vi-enters-visual", func(t *testing.T) {
+		eng, _ := silent(t, "hello\n")
+		eng.ExFeedLine("vi")
+		if eng.ExActive() {
+			t.Fatal(":vi stayed in ex mode")
+		}
+	})
+
+	t.Run("autoindent-stays", func(t *testing.T) {
+		eng, _ := silent(t, "alpha\n\tindented\n")
+		eng.ExFeedLine("set ai")
+		eng.ExFeedLine("2a")
+		if p := eng.ExPrompt(); p != "\t" {
+			t.Fatalf("prompt %q, want a tab", p)
+		}
+	})
+
+	t.Run("failure-continues", func(t *testing.T) {
+		eng, file := silent(t, "hello\nworld\n")
+		out := eng.ExFeed("notacommand")
+		text := ""
+		for _, l := range out {
+			text += l.Text + "\n"
+		}
+		if eng.ScriptFailed() || strings.Contains(text, "script,") || !strings.Contains(text, "The notacommand command is unknown") {
+			t.Fatalf("failed %v out %+v", eng.ScriptFailed(), out)
+		}
+		eng.ExFeedLine("1s/h/j/")
+		eng.ExFeedLine("w")
+		if got, _ := os.ReadFile(file); string(got) != "jello\nworld\n" {
+			t.Fatalf("file %q", got)
+		}
+	})
+
+	t.Run("global-quit", func(t *testing.T) {
+		eng, file := silent(t, "hello\nworld\n")
+		out := eng.ExFeed("g/h/s/h/j/|w|q")
+		text := ""
+		for _, l := range out {
+			text += l.Text + "\n"
+		}
+		if strings.Contains(text, "script,") {
+			t.Fatalf("out %q", text)
 		}
 		for _, want := range []string{
 			"Global/v command running when the file/screen changed",
 			"Ex command failed: pending commands discarded",
 		} {
-			if !strings.Contains(stdout, want) {
-				t.Errorf("stdout %q, missing %q", stdout, want)
+			if !strings.Contains(text, want) {
+				t.Errorf("out %q, missing %q", text, want)
 			}
 		}
 		if got, err := os.ReadFile(file); err != nil || string(got) != "jello\nworld\n" {
@@ -103,76 +164,103 @@ func TestRun_exDashSOnTTYD473(t *testing.T) {
 		}
 	})
 
-	t.Run("failure-continues", func(t *testing.T) {
-		file := writeFixture(t, "hello\nworld\n")
-		code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false,
-			"notacommand\n1s/h/j/\nwq\n")
-		if code != 0 {
-			t.Fatalf("exit %d, stdout %q", code, stdout)
-		}
-		if strings.Contains(stdout, "script,") || !strings.Contains(stdout, "The notacommand command is unknown") {
-			t.Fatalf("stdout %q", stdout)
-		}
-		if got, _ := os.ReadFile(file); string(got) != "jello\nworld\n" {
-			t.Fatalf("file %q", got)
-		}
-	})
-
 	t.Run("quit-skips-rest", func(t *testing.T) {
-		file := writeFixture(t, "hello\nworld\n")
-		code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false, "g/h/q\n1p\n")
-		if code != 0 {
-			t.Fatalf("exit %d, stdout %q", code, stdout)
+		eng, _ := silent(t, "hello\nworld\n")
+		out := eng.ExFeed("g/h/q")
+		if !eng.ShouldQuit() {
+			t.Fatal("g/h/q did not quit")
 		}
-		if strings.Contains(stdout, "hello") || strings.Contains(stdout, "script,") {
-			t.Fatalf("stdout %q", stdout)
-		}
-	})
-
-	t.Run("prompt-off", func(t *testing.T) {
-		file := writeFixture(t, "hello\n")
-		code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false, "set prompt?\nq\n")
-		if code != 0 || !strings.Contains(stdout, "noprompt") || strings.Contains(stdout, "script,") {
-			t.Fatalf("exit %d stdout %q", code, stdout)
+		for _, l := range out {
+			if strings.Contains(l.Text, "hello") || strings.Contains(l.Text, "script,") {
+				t.Fatalf("out %+v", out)
+			}
 		}
 	})
 
 	t.Run("bang-no-prefix", func(t *testing.T) {
-		file := writeFixture(t, "hello\n")
-		code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false, "!false\n1p\nq\n")
-		if code != 0 || strings.Contains(stdout, "script,") || !strings.Contains(stdout, "false: exited with status 1") || !strings.Contains(stdout, "hello") {
-			t.Fatalf("exit %d stdout %q", code, stdout)
+		eng, _ := silent(t, "hello\n")
+		out := eng.ExFeed("!false")
+		text := ""
+		for _, l := range out {
+			text += l.Text + "\n"
 		}
-	})
-
-	t.Run("visual-still-fails", func(t *testing.T) {
-		file := writeFixture(t, "hello\n")
-		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, "vi\n")
-		if code != 1 || !strings.Contains(stderr, "must be a terminal") || strings.Contains(stderr, "script,") {
-			t.Fatalf("exit %d stdout %q stderr %q", code, stdout, stderr)
+		if eng.ScriptFailed() || strings.Contains(text, "script,") || !strings.Contains(text, "false: exited with status 1") {
+			t.Fatalf("failed %v out %q", eng.ScriptFailed(), text)
 		}
-	})
-
-	t.Run("read-error", func(t *testing.T) {
-		file := writeFixture(t, "a\n")
-		in := &errReader{"1p\n", &fs.PathError{Op: "read", Path: "/dev/stdin", Err: syscall.EIO}}
-		var stdout, stderr bytes.Buffer
-		code := runIO("goex", []string{"-s", file}, false, in, &stdout, &stderr)
-		if code != 1 || stdout.String() != "a\nError: input: Input/output error\n" {
-			t.Fatalf("exit %d stdout %q", code, stdout.String())
+		printed := strings.Join(eng.ExFeedLine("1p"), "\n")
+		if printed != "hello" {
+			t.Fatalf("1p %q", printed)
 		}
 	})
 
 	t.Run("exinit-skipped", func(t *testing.T) {
 		t.Setenv("EXINIT", "s/h/j/")
 		t.Setenv("HOME", t.TempDir())
+		unsetEnv(t, "NEXINIT")
 		file := writeFixture(t, "hello\nworld\n")
-		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, "1p\nwq\n")
-		if code != 0 || stdout != "hello\n" {
-			t.Fatalf("exit %d stdout %q stderr %q", code, stdout, stderr)
+		eng := startEngineAs(t, "goex", []string{"-N", "-s", file})
+		if got := strings.Join(eng.ExFeedLine("1p"), "\n"); got != "hello" {
+			t.Fatalf("1p %q", got)
 		}
 		if got, _ := os.ReadFile(file); string(got) != "hello\nworld\n" {
 			t.Fatalf("file %q", got)
 		}
 	})
+
+	// A read error is a batch-host concern. -s with stdin not a terminal
+	// still uses that host (scripted true).
+	t.Run("read-error", func(t *testing.T) {
+		file := writeFixture(t, "a\n")
+		in := &errReader{"1p\n", &fs.PathError{Op: "read", Path: "/dev/stdin", Err: syscall.EIO}}
+		var stdout, stderr bytes.Buffer
+		code := runIO("goex", []string{"-s", file}, true, in, &stdout, &stderr)
+		if code != 1 || stdout.String() != "a\nError: input: Input/output error\n" {
+			t.Fatalf("exit %d stdout %q stderr %q", code, stdout.String(), stderr.String())
+		}
+	})
+}
+
+// D485: vi with stdin not a terminal is not silent. A later Q reads a script.
+func TestRun_viScriptedStdinD485(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	unsetEnv(t, "EXINIT")
+	unsetEnv(t, "NEXINIT")
+	file := writeFixture(t, "one\ntwo\n")
+	var eng *engine.Engine
+	var stdout, stderr bytes.Buffer
+	code := 0
+	func() {
+		t.Setenv("TMPDIR", t.TempDir())
+		oldNew := newEditorFrontend
+		oldRun := runEditor
+		defer func() {
+			newEditorFrontend = oldNew
+			runEditor = oldRun
+		}()
+		useStubFrontend()
+		runEditor = func(fe editorHost) {
+			if s, ok := fe.(*stubFrontend); ok {
+				eng = s.eng
+			}
+		}
+		code = runIO("govi", []string{"-N", file}, true, strings.NewReader(""), &stdout, &stderr)
+	}()
+	if code != 0 || eng == nil {
+		t.Fatalf("code %d stderr %q eng %v", code, stderr.String(), eng)
+	}
+	if eng.ExActive() || !eng.Scripted() || eng.SilentSession() {
+		t.Fatalf("ex %v scripted %v silent %v", eng.ExActive(), eng.Scripted(), eng.SilentSession())
+	}
+	if eng.ExPrompt() != ":" {
+		t.Fatalf("prompt %q", eng.ExPrompt())
+	}
+	eng.EnterEx()
+	eng.SetScriptLine(2)
+	lines, err := eng.ExFeedResult("nosuch")
+	if err == nil || !eng.Scripted() {
+		t.Fatalf("err %v", err)
+	}
+	if len(lines) != 1 || !strings.Contains(lines[0].Text, "script, 2:") {
+		t.Fatalf("lines %+v", lines)
+	}
 }

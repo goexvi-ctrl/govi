@@ -235,7 +235,23 @@ type Engine struct {
 	exLineMode bool
 	exOut      []string
 	exOutInv   []bool // which exOut lines are error messages (appendMarked)
-	exSilent   bool   // batch script (nvi -s / SC_EX_SILENT): suppress autoprint etc.
+	exSilent   bool   // this ex line is a batch script line (ExBatchLine): suppress autoprint etc.
+	// silent is nvi's SC_EX_SILENT for the session: -s, or ex whose stdin
+	// is not a terminal. It turns the silent options off and drops
+	// informational messages. It is not G_SCRIPTED (see scripted): -s at
+	// a terminal still enters vi and autoindents.
+	silent bool
+	// scripted is nvi's G_SCRIPTED: stdin is not a terminal. Ex commands
+	// then come from a script (if_name "script"), a failure ends the
+	// session, and a/i/c do not autoindent. -s on a terminal is not this.
+	scripted bool
+	// scriptFailed is set when a scripted ex command failed, so the host
+	// exits 1 (nvi ex.c returns 1 when G_SCRIPTED and ex_cmd fails).
+	scriptFailed bool
+	// statusPending is nvi's SC_STATUS during an ex command line: file_init
+	// queued the file-entry line, and ex prints it after the line's other
+	// output, before the next prompt (D480). Vi shows it through exResolve.
+	statusPending bool
 	// exFnFailed is set when an ex command's own function failed, as
 	// against its parsing (unknown command, bad address, usage): nvi's
 	// ex_cmd ends a scripted session for the first (SC_EXIT_FORCE) but not
@@ -514,6 +530,41 @@ func (e *Engine) initPrevContextAt(s *screen, p Pos) {
 	s.marks.Restore(mark.PrevContext, mark.Mark{Line: p.Line, Col: p.Col})
 }
 
+// queueFileStatus records the file-entry line file_init just set on the
+// message line (nvi SC_STATUS). In ex mode it is shown after the rest of
+// the command line, not between the '|' commands (D480). A -c command and
+// a silent session leave it for the screen, or drop it (D357, SC_EX_SILENT).
+func (e *Engine) queueFileStatus() {
+	e.statusMsg = e.scr.msg
+	if e.inStartupCmd || e.exSilent || e.silent || e.batch {
+		return
+	}
+	if e.scr.mode == ModeExText {
+		e.statusPending = true
+	}
+}
+
+// SetScripted marks the session as nvi's G_SCRIPTED (stdin is not a
+// terminal): a later Q reads a script, and a/i/c do not autoindent.
+func (e *Engine) SetScripted() { e.scripted = true }
+
+// Scripted reports G_SCRIPTED (SetScripted).
+func (e *Engine) Scripted() bool { return e.scripted }
+
+// SilentSession reports nvi's SC_EX_SILENT for the session (SetExSilent or
+// the batch host), as opposed to one ExBatchLine.
+func (e *Engine) SilentSession() bool { return e.silent || e.batch }
+
+// EndScript ends a scripted ex session whose command failed (nvi ex.c
+// returns 1 when G_SCRIPTED). The host exits 1.
+func (e *Engine) EndScript() {
+	e.scriptFailed = true
+	e.quit = true
+}
+
+// ScriptFailed reports whether EndScript ran.
+func (e *Engine) ScriptFailed() bool { return e.scriptFailed }
+
 func (e *Engine) openFile(path string) error {
 	// Keep the file name exactly as given (relative or absolute), like nvi's
 	// FR_NAME: it is what the status line shows and, crucially, what later file
@@ -551,7 +602,7 @@ func (e *Engine) openFile(path string) error {
 		e.switchExf(x)
 		e.restoreFilePos(e.scr)
 		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
-		e.statusMsg = e.scr.msg
+		e.queueFileStatus()
 		return nil
 	}
 	// nvi file_init (common/exf.c) edits anything that exists but warns when
@@ -582,10 +633,10 @@ func (e *Engine) openFile(path string) error {
 			}
 			e.scr.msg = fmt.Sprintf("%s: new file: line %d", e.scr.name, e.scr.cursor.Line)
 			e.scr.msgKind = MsgInfo
-			e.statusMsg = e.scr.msg
-			// The status line says "new file" once; a batch script shows
-			// none, so its first :f does (nvi FR_NEWFILE).
-			e.scr.newFile = e.batch || e.exSilent
+			e.queueFileStatus()
+			// The status line says "new file" once; a silent ex session
+			// shows none, so its first :f does (nvi FR_NEWFILE, SC_EX_SILENT).
+			e.scr.newFile = e.batch || e.exSilent || e.silent
 			e.statusNewFile = e.statusMsg
 			e.armRecovery(e.scr.exf)
 			return nil
@@ -605,7 +656,7 @@ func (e *Engine) openFile(path string) error {
 	chars := fi.Size()
 	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars)
 	e.scr.msgKind = MsgInfo
-	e.statusMsg = e.scr.msg
+	e.queueFileStatus()
 	// A file edited before returns to where it was left (D041).
 	e.restoreFilePos(e.scr)
 	e.lockFile(e.scr, resolved)

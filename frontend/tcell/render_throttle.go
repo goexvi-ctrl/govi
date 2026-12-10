@@ -96,21 +96,30 @@ func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (cl
 	// can take the keys already read (readAheadBytes).
 	f.events = events
 	defer func() { f.events = nil }()
-	handle := func(batch []tc.Event) {
+	// stop is set when Q (or anything else) entered ex mode: the rest of
+	// the burst is typeahead for the ex line reader, not vi keys (D482).
+	handle := func(batch []tc.Event) (stop bool) {
 		f.batch, f.batchPos = batch, 0
 		for f.batchPos < len(f.batch) {
 			ev := f.batch[f.batchPos]
 			f.batchPos++
 			f.handleEvent(ev)
+			if f.eng != nil && f.eng.ExActive() {
+				f.captureExTypeahead()
+				return true
+			}
 			f.paintPending = true
 			if f.paintUrgent || f.paintDue(period) {
 				f.ensurePainted()
 			}
 		}
 		f.batch, f.batchPos = nil, 0
+		return false
 	}
 
-	handle(first)
+	if handle(first) {
+		return false
+	}
 	for {
 		if !f.paintPending {
 			// Screen is current: continue with a batch that is already
@@ -120,7 +129,9 @@ func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (cl
 				if b == nil {
 					return true
 				}
-				handle(b)
+				if handle(b) {
+					return false
+				}
 				continue
 			default:
 				return false
@@ -138,7 +149,9 @@ func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (cl
 			if b == nil {
 				return true
 			}
-			handle(b)
+			if handle(b) {
+				return false
+			}
 		case <-t.C:
 			f.ensurePainted()
 		}

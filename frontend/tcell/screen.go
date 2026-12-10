@@ -7,6 +7,7 @@ package tcell
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -65,6 +66,9 @@ type Frontend struct {
 	batchPos  int
 	events    <-chan []tc.Event
 	aheadDone bool
+	// exAhead is the keys typed ahead of Q, already read by the raw
+	// screen, replayed by the ex line reader (D482). \r separates lines.
+	exAhead []byte
 
 	inEventBurst bool
 	paintPending bool
@@ -222,6 +226,7 @@ func (f *Frontend) startupPause(sigCh <-chan os.Signal) (exit bool) {
 // runVisual is the full-screen event loop. It returns true when the host should
 // exit immediately (fatal signal).
 func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
+	f.aheadDone = false
 	events := make(chan []tc.Event)
 	quit := make(chan struct{})
 	raw := make(chan tc.Event, rawEventBuffer)
@@ -321,12 +326,18 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 
 	// A message queued before the REPL starts (the file-load line at an
 	// ex-mode startup) prints ahead of the first prompt, as nvi's ex does,
-	// after any given before the file was read (-l's lisp message).
-	for _, m := range f.eng.TakeExStartMessages() {
-		printMsgLine(out, m, f.eng.InverseErrors())
-	}
-	if m, k := f.eng.TakeMessage(); m != "" {
-		printMsgLine(out, m, k == engine.MsgError && f.eng.InverseErrors())
+	// after any given before the file was read (-l's lisp message). A
+	// silent session shows no informational line (SC_EX_SILENT).
+	if !f.eng.SilentSession() {
+		for _, m := range f.eng.TakeExStartMessages() {
+			printMsgLine(out, m, f.eng.InverseErrors())
+		}
+		if m, k := f.eng.TakeMessage(); m != "" {
+			printMsgLine(out, m, k == engine.MsgError && f.eng.InverseErrors())
+		}
+	} else {
+		f.eng.TakeExStartMessages()
+		f.eng.TakeMessage()
 	}
 
 	// One line is read at a time, by a goroutine, so that a signal can be
@@ -341,49 +352,67 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	reading := false
 	eofs := 0
 	reprompt := true
+	// Keys the raw screen already took, ahead of Q (D482). Each finished
+	// line is echoed on its own: the tty did not echo them, and a whole
+	// buffer echoed at once would show the next line before this one runs.
+	ahead := f.exAhead
+	f.exAhead = nil
+	scriptLine := 0
 	for f.eng.ExActive() && !f.eng.ShouldQuit() {
 		prompt := f.eng.ExPrompt()
 		if reprompt {
 			fmt.Fprint(out, prompt)
 		}
 		reprompt = true
-		if !reading {
-			reading = true
-			go func() {
-				defer restoreOnPanic()
-				line, err := in.ReadString('\n')
-				readCh <- readResult{line, err}
-			}()
-		}
 		var line string
 		var err error
 		interrupted := false
-	wait:
-		for {
-			select {
-			case res := <-readCh:
-				reading = false
-				line, err = res.line, res.err
-				break wait
-			case sig := <-sigCh:
-				// An interrupt while a line is read: the terminal has
-				// dropped what was typed of it. At the ":" prompt ex starts
-				// a new line and prompts again (nvi ex.c: "if
-				// (INTERRUPTED(sp)) { ex_puts("\n") ..."); an a/i/c text
-				// line ends the text input with "Interrupted".
-				if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
-					if f.eng.ExConfirming() {
-						// The message goes below the [ynq] prompt.
-						fmt.Fprintln(out)
-					}
-					m := f.eng.ExInterrupt()
-					printMsgLine(out, m, m != "" && f.eng.InverseErrors())
-					interrupted = true
+		if l, rest, ok := popAheadLine(ahead); ok {
+			ahead = rest
+			fmt.Fprintf(out, "%s\n", l)
+			line = l
+		} else {
+			if len(ahead) > 0 {
+				// A partial line, finished on the tty.
+				fmt.Fprint(out, string(ahead))
+				in = bufio.NewReader(io.MultiReader(bytes.NewReader(ahead), os.Stdin))
+				ahead = nil
+			}
+			if !reading {
+				reading = true
+				go func() {
+					defer restoreOnPanic()
+					line, err := in.ReadString('\n')
+					readCh <- readResult{line, err}
+				}()
+			}
+		wait:
+			for {
+				select {
+				case res := <-readCh:
+					reading = false
+					line, err = res.line, res.err
 					break wait
-				}
-				// Another signal handled: go on waiting for the line.
-				if f.handleSignal(sig) {
-					return
+				case sig := <-sigCh:
+					// An interrupt while a line is read: the terminal has
+					// dropped what was typed of it. At the ":" prompt ex starts
+					// a new line and prompts again (nvi ex.c: "if
+					// (INTERRUPTED(sp)) { ex_puts("\n") ..."); an a/i/c text
+					// line ends the text input with "Interrupted".
+					if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
+						if f.eng.ExConfirming() {
+							// The message goes below the [ynq] prompt.
+							fmt.Fprintln(out)
+						}
+						m := f.eng.ExInterrupt()
+						printMsgLine(out, m, m != "" && f.eng.InverseErrors())
+						interrupted = true
+						break wait
+					}
+					// Another signal handled: go on waiting for the line.
+					if f.handleSignal(sig) {
+						return
+					}
 				}
 			}
 		}
@@ -446,6 +475,10 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			continue
 		}
 
+		if f.eng.Scripted() {
+			scriptLine++
+			f.eng.SetScriptLine(scriptLine)
+		}
 		lines, held := f.exFeedInterruptible(sigCh, line)
 		for _, o := range lines {
 			printMsgLine(out, o.Text, o.Inverse)
@@ -503,10 +536,14 @@ func (f *Frontend) exFeedInterruptible(sigCh <-chan os.Signal, line string) ([]e
 			}
 		}
 	}()
-	lines := f.eng.ExFeed(line)
+	lines, err := f.eng.ExFeedResult(line)
 	close(done)
 	<-fwd
 	f.eng.ClearInterrupt()
+	// A script stops at the first command that fails (nvi ex.c, G_SCRIPTED).
+	if err != nil && f.eng.Scripted() {
+		f.eng.EndScript()
+	}
 	return lines, held
 }
 

@@ -256,7 +256,7 @@ var errVisualNoTerm = errors.New("")
 // silent mode (nvi SC_EX_SILENT, set by -s or a script on standard input)
 // does not show; the command fails all the same (D321).
 func (e *Engine) infoFail(msg string) error {
-	if e.exSilent {
+	if e.exSilent || e.silent {
 		return errQuiet
 	}
 	return &infoErr{msg}
@@ -546,9 +546,15 @@ func (e *Engine) keepBarMsg() {
 		return
 	}
 	if s.mode == ModeExText {
-		if e.inStartupCmd && s.msg == e.statusMsg {
-			// The status line of a file the -c command entered is
-			// vi's, not the startup output (D357).
+		if s.msg == e.statusMsg && (e.inStartupCmd || e.statusPending || e.silent || e.batch) {
+			// file_init only queues SC_STATUS. The -c command's file
+			// stays on the message line for vi (D357). In ex the line
+			// is printed after this command line's other output (D480).
+			// A silent session drops it (SC_EX_SILENT) and keeps the
+			// "new file" bit for the next :f.
+			if e.statusPending || e.silent || e.batch {
+				s.msg, s.msgKind = "", MsgNone
+			}
 			return
 		}
 		if !e.exSilent {

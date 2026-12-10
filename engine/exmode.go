@@ -389,6 +389,9 @@ func (e *Engine) ExPrompt() string {
 		// the line read.
 		return string(e.scr.colon)
 	}
+	if !e.scr.opts.Bool("prompt") {
+		return ""
+	}
 	return ":"
 }
 
@@ -450,10 +453,17 @@ func (e *Engine) ExFeedLine(line string) []string {
 // ExFeed is ExFeedLine with the error messages marked, for the host to show
 // in inverse video.
 func (e *Engine) ExFeed(line string) []ExLine {
-	out, _ := e.exFeed(line, false)
+	lines, _ := e.ExFeedResult(line)
+	return lines
+}
+
+// ExFeedResult is ExFeed plus the error the command line ended with. A
+// scripted session (G_SCRIPTED) uses it to stop after a failure.
+func (e *Engine) ExFeedResult(line string) ([]ExLine, error) {
+	out, err := e.exFeed(line, false)
 	lines := e.exLines(out, e.exOutInv)
 	e.exOut, e.exOutInv = nil, nil
-	return lines
+	return lines, err
 }
 
 // ExBatchLine processes one line of an ex batch script (nvi -s): informative
@@ -505,6 +515,15 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		if !ok && silent {
 			return e.exOut, errors.New(text) // a batch script stops here, like nvi's
 		}
+		// A script on a terminal (vi, stdin redirected, then Q) stops
+		// too, and the message names the script line (D485).
+		if !ok && e.scripted {
+			if e.ifName != "" {
+				text = msgAt(e.ifName, e.ifLine, text)
+			}
+			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, text, true)
+			return e.exOut, errors.New(text)
+		}
 		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, text, !ok)
 		return e.exOut, nil
 	}
@@ -516,22 +535,69 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 func (e *Engine) exFeedDone(err error, silent bool) ([]string, error) {
 	if err != nil {
 		if silent {
+			e.statusPending = false
 			return e.exOut, err
 		}
+		var se *SourceError
+		sourced := errors.As(err, &se)
 		for i, m := range strings.Split(err.Error(), "\n") {
+			if m == "" {
+				continue
+			}
+			// A script names its line (nvi msgq if_name "script"). A
+			// :source'd file already carries its own place.
+			if e.scripted && e.ifName != "" && !sourced {
+				m = msgAt(e.ifName, e.ifLine, m)
+			}
 			isErr := i > 0 || msgKindOf(err) == MsgError
 			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, isErr)
 		}
 	} else if e.scr.msg != "" && e.ExActive() {
 		// A command that put a vi screen in front (:q bringing back a
 		// background screen) leaves its message for that screen's status
-		// line.
-		if !silent {
+		// line. The queued file status is printed after everything else.
+		show := !silent
+		if e.scr.msg == e.statusMsg && (e.statusPending || e.silent || e.batch) {
+			show = false
+		}
+		if show {
 			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, e.scr.msg, e.scr.msgKind == MsgError)
 		}
 		e.scr.msg = ""
 	}
-	return e.exOut, nil
+	if silent {
+		e.statusPending = false
+		return e.exOut, nil
+	}
+	e.flushExStatus()
+	// The lines above are what a terminal prints, including the
+	// "script, N:" prefix. The error is returned as well so a scripted
+	// session can stop (nvi ex.c returns 1 when G_SCRIPTED). A silent
+	// line already returned it, unprinted, for the batch host.
+	return e.exOut, err
+}
+
+// holdsFileStatus reports whether msg is the file-entry line that ex has
+// not printed yet, or that a silent session drops.
+func (e *Engine) holdsFileStatus(msg string) bool {
+	if msg == "" || msg != e.statusMsg {
+		return false
+	}
+	return e.statusPending || e.silent || e.batch
+}
+
+// flushExStatus prints the file-entry line file_init queued (nvi SC_STATUS),
+// after the command line's other output and before the next prompt (D480).
+// The text stays govi's file-entry line (D193). A silent session shows none.
+func (e *Engine) flushExStatus() {
+	if !e.statusPending || e.exSilent || e.silent || e.batch || e.inStartupCmd {
+		return
+	}
+	e.statusPending = false
+	if e.statusMsg == "" || !e.ExActive() {
+		return
+	}
+	e.exEchoMsg(e.statusMsg, MsgInfo)
 }
 
 // BatchVisual reports whether the batch script line just run (ExBatchLine)
@@ -932,8 +998,9 @@ func (e *Engine) exStartInput(c *exCmd, kind rune) error {
 		}
 	}
 	// The ! flag turns autoindent off, and a script (nvi G_SCRIPTED) never
-	// has it (ex/ex_append.c, ex/ex_txt.c).
-	if s.opts.Bool("autoindent") && !c.force && !e.exSilent && !e.inGlobal {
+	// has it (ex/ex_append.c, ex/ex_txt.c). -s at a terminal is silent
+	// only, so autoindent stays (D485).
+	if s.opts.Bool("autoindent") && !c.force && !e.exSilent && !e.scripted && !e.inGlobal {
 		st.ai = true
 		// The first line takes its indent from the addressed line (nvi sets
 		// sp->lno to addr1): the line appended after, the line inserted
@@ -1199,12 +1266,18 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 			e.exEcho(":" + cmd)
 			if err := e.exExecute(cmd); err != nil {
 				for _, m := range strings.Split(err.Error(), "\n") {
+					if m == "" {
+						continue
+					}
 					e.exEchoMsg(m, MsgError)
 				}
-			} else if s.msg != "" {
+			} else if s.msg != "" && !e.holdsFileStatus(s.msg) {
 				e.exEchoMsg(s.msg, s.msgKind)
 				s.msg = ""
+			} else {
+				s.msg = ""
 			}
+			e.flushExStatus()
 		},
 	})
 }
