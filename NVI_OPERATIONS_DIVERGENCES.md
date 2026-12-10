@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 489 (D001-D489). D258-D489 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 491 (D001-D491). D258-D491 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -558,7 +558,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D410](#D410) -- verbose text-input messages ("No more characters to erase") are not erased by the next key
 - level 5: [D411](#D411) -- `-t tag -c cmd`: nvi shows the command's output on the status row, govi on the startup screen with Press Enter
 - level 5: [D412](#D412) -- a relative `shell` name: nvi's execl fails ("No such file or directory"), govi finds it through PATH
-- level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
+- [FIXED] level 4: [D413](#D413) -- a filter with a missing shell: nvi replaces the lines with the empty output, govi leaves them
 - [FIXED] level 3: [D414](#D414) -- `:s///c|cmd` ran the rest of the line before the answers
 - nvi-bug group (proposed): [D415](#D415) -- nvi runs a multi-line `:@` buffer in reverse order; keep govi -- decided: keep govi
 - [FIXED] level 5: [D416](#D416) -- with verbose a failed motion rings the bell as well as showing the message (nvi: message only)
@@ -613,8 +613,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D465](#D465) -- `u` with nothing to undo rings the bell under verbose; nvi says "No changes to undo"
 - [FIXED] level 4: [D466](#D466) -- `:q` (or another file/screen change) inside `:g` runs; nvi fails it ("Global/v command running when the file/screen changed")
 - [FIXED] level 4: [D467](#D467) -- a colon line taller than the screen shows its start; nvi scrolls to keep the cursor on the last row
-- level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
-- level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
+- [FIXED] level 4: [D468](#D468) -- a cscope that exits mid-query reports EOF and keeps its connection; nvi reports an I/O error and drops it
+- [FIXED] level 4: [D469](#D469) -- cscope lines before the count line are discarded; nvi shows them (endless output never returns in govi)
 - level 5: [D470](#D470) -- a tabstop larger than the screen on the colon line: govi cuts the tab and scrolls; nvi refills and leaves the cursor after `:`
 - [FIXED] level 5: [D471](#D471) -- `:E` of another file with an unusable recdir: the overlay lacks nvi's file line and status
 - level 5: [D472](#D472) -- `:k` with a non-ASCII mark name: nvi's byte-only build refuses it, govi sets the mark
@@ -635,6 +635,8 @@ numbered list when the list is next renumbered.
 - level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
 - level 5: [D488](#D488) -- nvi drops a character where it wraps long output in the vi overlay (nvi bug; proposed keep)
 - level 5: [D489](#D489) -- text behind the overlay when ex output scrolls up over a scrolled screen (nvi leaves the rows where they were)
+- level 5: [D490](#D490) -- `q` at a cscope preamble page drops the connection (nvi keeps reading and hangs; proposed keep)
+- level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "<dir>: EOF" and keeps the connection
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -668,7 +670,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D489, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D491, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -6988,7 +6990,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D413"></a>
 
-### D413 -- A filter with a missing shell [KEEP (buffer)]
+### D413 -- A filter with a missing shell [KEEP (buffer)] [FIXED]
 - Kind: behavioral
 - Operation(s): `!` filter with `shell` naming a missing program
 - Fixture: `line one`, `line two`
@@ -6997,6 +6999,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the buffer is unchanged; `%p` prints both lines; the two messages come in nvi's `:!` order.
 - Reproduced: shellsusp fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** keep govi's buffer (nvi loses the lines); follow nvi's message order.
+- Fixed (2026-12-09, user: keep govi's buffer, follow nvi's message order): a filter whose shell cannot be started reports the status-127 line before the execl line, as nvi's ex_filter does, and leaves the lines in place (nvi loses the filtered lines). `:!` and `:sh` keep execl then status ([D364](#D364)). Test: engine/shellsusp_test.go TestFilterMissingShellD413.
 - Found by: shellsusp fix agent
 
 <a id="D414"></a>
@@ -7742,7 +7745,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D468"></a>
 
-### D468 -- A cscope that exits mid-query keeps its connection
+### D468 -- A cscope that exits mid-query keeps its connection [FIXED]
 - Kind: behavioral
 - Operation(s): `:cs find` when cscope dies
 - Fixture: a mock cscope that writes `partial` and exits
@@ -7751,11 +7754,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `Error: <dir>: EOF.` and the connection stays (`connections=1`); a later `:cs kill` reaps it at once.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): a cscope that exits during parse shows the fragment already read as `<dir>: "..."`, then `Error: <dir>: Input/output error`, drops that connection, and does not query later ones. Left: [D491](#D491). Tests: engine TestCscopeDiesMidQueryD452, TestCscopeDieNewlineD468, TestCscopeDieStopsLaterConnectionsD468.
 - Found by: fixd452 agent
 
 <a id="D469"></a>
 
-### D469 -- cscope output before the count line is discarded
+### D469 -- cscope output before the count line is discarded [FIXED]
 - Kind: behavioral
 - Operation(s): `:cs find` when cscope prints lines that are not `cscope: N lines`
 - Fixture: a mock cscope that prints `noise` forever, or 300KB of `x` with no newline then `cscope: 0 lines`
@@ -7764,6 +7768,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: those lines are discarded. Endless `noise` never returns and the screen stays on `:`; for the 300KB of `x` the count shares its newline, so govi says `No matches for query`.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): lines before `cscope: N lines` are shown as `<dir>: "..."` in 2047-byte chunks (nvi's fgets); the count has to start a chunk and end with a newline. A full vi screen waits at `Press any key to continue [q to quit]`; a key reads more. Left: [D490](#D490). Tests: engine TestParseCscopeCountD469, TestCscopeNoiseBeforeCountD469, TestCscopePreambleChunksD469, TestCscopeEndlessNoisePagesD469, TestCscopePageSpaceThenQuitD469, TestCscopeGluedCountPagesD469, TestCscopeQueryStderrFloodD452.
 - Found by: fixd452 agent
 
 <a id="D470"></a>
@@ -8025,6 +8030,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixz agent (goterm), 2026-12-09
 - Notes: the screen and cursor after the overlay is dismissed are the same in both. Not specific to `:z`; compare [D071](#D071).
 - Found by: fixz agent
+
+<a id="D490"></a>
+
+### D490 -- `q` at a cscope preamble page drops the connection
+- Kind: behavioral
+- Operation(s): `:cs find` while a cscope writes lines before its count line, then `q` at the page prompt
+- Fixture: a mock cscope that prints `noise` forever
+- Keys: `:cs add <dir>`, `:cs find g zz`, at `Press any key to continue [q to quit]` press `q`
+- nvi: vs_wait sets G_INTERRUPTED, but parse does not look at it and keeps calling fgets; a child that writes forever never returns (the editor hangs).
+- govi: drops the connection, says "Interrupted", and the editor comes back.
+- Reproduced: fixshell agent (code reading, goterm up to the prompt), 2026-12-09
+- Notes: proposed keep (nvi hangs). Related: [D469](#D469).
+- Found by: fixshell agent
+
+<a id="D491"></a>
+
+### D491 -- A cscope that exits after the count line, before its `>> ` prompt
+- Kind: behavioral
+- Operation(s): `:cs find` against a cscope that exits after answering
+- Fixture: a mock cscope that prints `>> `, reads one query, prints `cscope: 0 lines`, and exits
+- Keys: batch `cscope add <dir>` ; `cscope find g zz` ; `display connections`
+- nvi: exit 1 with no cscope message: read_prompt (ex/ex_cscope.c) calls terminate and returns 1; `display connections` does not run.
+- govi: exit 1 with `script, N: <dir>: EOF`; that path does not remove the connection.
+- Reproduced: fixshell agent (batch), 2026-12-09
+- Notes: compare [D468](#D468) (exit during parse, now fixed).
+- Found by: fixshell agent
 
 ## Excluded / not counted
 
