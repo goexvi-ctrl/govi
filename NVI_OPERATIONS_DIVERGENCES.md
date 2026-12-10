@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 498 (D001-D498). D258-D498 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 512 (D001-D512). D258-D512 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -644,6 +644,20 @@ numbered list when the list is next renumbered.
 - level 5: [D496](#D496) -- `:recover <name>` in a script prints the M_INFO "No files named" message
 - level 5: [D497](#D497) -- an empty tags file: nvi adds "Error: tags: Invalid argument" (nvi bug; proposed keep)
 - level 4: [D498](#D498) -- a CR inside a tag pattern: ex-mode `:tag` and `ex -t` miss silently (nvi: "search pattern not found")
+- level 2: [D499](#D499) -- an empty insert (`i<Esc>`) does not set the dot command, so `.` repeats the change before it (`x` ... `i<Esc>` ... `.` deletes text)
+- level 5: [D500](#D500) -- `:c` and `:d|a` (a command line ending in ex text input) lose their "N lines deleted" report
+- level 4: [D501](#D501) -- the redo cursor after a filter (`!!sort` then `uu`)
+- level 4: [D502](#D502) -- `U` after an insert that typed a <CR> rewrites the new line (nvi leaves it)
+- level 4: [D503](#D503) -- `U` after a filter restores the cursor line in govi; nvi does nothing (needs a decision, like D010)
+- level 5: [D504](#D504) -- `U`'s report counts lines it did not change in nvi (proposed keep for the multi-line group)
+- level 4: [D505](#D505) -- `leftright`: a sidescroll step past the cursor crashes nvi; govi draws a window without the cursor
+- level 5: [D506](#D506) -- `:set columns=` wider than the terminal (nvi garbles the screen; proposed keep)
+- level 4: [D507](#D507) -- `:vs` with no file: the new screen keeps the cursor column (nvi: column 0)
+- level 5: [D508](#D508) -- a file switch inside a map, `@` buffer or tag jump, then motions: the screen placement
+- level 5: [D509](#D509) -- a failed command in a map rings the bell twice
+- level 4: [D510](#D510) -- `^^` and `^]` replayed from a map or `@` buffer are "not a vi command"
+- level 5: [D511](#D511) -- the file status after a split screen closes gets a trailing period
+- level 5: [D512](#D512) -- `:Ta` and `:E +cmd` report line 1 in the new screen's status
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -677,7 +691,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D498, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D512, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -1032,6 +1046,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: plain `"xxxU"`, `"xxxjU"`, `U` twice, and `U` then `u` match.
 - nvi-bug review (nb1): **likely nvi bug (the `"ccX\x1bU"` sub-case, and `S`)**, confidence high. The ccU/SU sub-case is an nvi bug: vi.ref says U restores the line "to its state before the cursor last moved to it", and `0c$X<Esc>U` does restore it. nvi's cc deletes and re-inserts the line, so U sees a new empty line. govi's restore is correct here. Other sub-cases: match nvi. Recommendation: govi keeps its current behavior for `ccU`/`SU` (it restores `"abc def"`). The other D010 sub-cases should match nvi.
 - Fixed (2026-12-07): U restores only the current line's text as it was before the newest run of changes that ended on it (nvi log_setline): ddU and yyjpU keep the line count, `oabc<Esc>U` empties the opened line, JU brings back "abc def", and the cursor goes to column 0; `wxxxU` matches, cursor included. ccU / SU keep govi's restore (nvi-bug review). Not copied (nvi bug; the user may decide otherwise): after a U that left inserted or deleted lines, nvi's u replays the whole change again (ddUu deletes a second line, yyjpUu puts twice, JUu fails with "unable to delete line 2"); govi's u undoes the U. Not done: nvi's U also restores marks recorded with the line. Test: engine/undoaddr_test.go TestULineText.
+- Also (hunt1, 2026-12-10): confirmed for `ccU`, `3ccU`, `SU`, `3SU`, `cjU`, `S<Esc>U`, `cc<Esc>U`. Related new entries: [D502](#D502) (`U` after an insert with <CR>), [D503](#D503) (`U` after a filter), [D504](#D504) (`U`'s report).
 - Found by: normedit "U -- many cases"
 
 <a id="D011"></a>
@@ -2976,6 +2991,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the screen is unchanged; only the value is stored.
 - Reproduced: 3/3
 - Fixed (2026-12-07): `:set lines=N` / `columns=N` lay the screen out at that size, as nvi's screen restart does. The rest of the terminal is blank, ^D/^U scroll (lines-1)/2, `:set` lists the values as changed, and a terminal resize sets them back. Tests: engine/vimisc_test.go TestSetLinesColumnsResizes, frontend/tcell/screen_test.go TestSetLinesColumnsResizes. Still different: with split screens nvi backgrounds the other screens; `scroll` is re-derived; startup-file values are overridden by the terminal size.
+- Also (hunt1, 2026-12-10): `:set columns=` larger than the terminal is [D506](#D506).
 - Found by: options "lines / columns -- `:set lines=N` / `:set columns=N` do not resize the screen"; exfile "set -- syntax differences"
 
 <a id="D143"></a>
@@ -2991,6 +3007,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- deferred -- do not fix without discussion:** `leftright` was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #3.
 - **Decided (user, 2026-12-09):** implement leftright and sidescroll as nvi (low importance).
 - Fixed (2026-12-09, user: implement leftright and sidescroll as nvi (low importance)): with `leftright` set every line takes one screen row and the screen shifts sideways as vs_paint 7e does: the shift steps by `sidescroll` (a large value puts the cursor column at the left), resets when the screen is filled from a line (z, G, ^F, ^B, jumps) and is kept by ^E, ^Y, ^D, ^U, j and k. Shifted rows have no line number or `~`, list's `$` shows only when the line ends on the row, and tabs are measured from the row. The ruler and remembered column use nvi's vs_column, including its 8-column shortfall with `number` (`1,112`). The colon line scrolls the same way on its row. In engine/, for both the terminal and GoVi.app. Over 64 goterm cases match at 24x80, 10x20 and 8x30. Left: a burst of keys shifts per key (nvi skips refresh while keys wait); wide characters not compared (the local nvi shows bytes); tabs when cols is not a multiple of tabstop use govi's column rule; wrapmargin does not use vs_column; incremental search does not shift the match into view; [D492](#D492), [D493](#D493). Tests: engine/leftright_test.go (TestLeftRightShift, TestLeftRightOff, TestLeftRightRuler, TestLeftRightRowStart, TestLeftRightScrollKeepsShift, TestLeftRightColonLine, TestLeftRightLayout, TestLeftRightNoTabCut, TestLeftRightShiftMath); frontend/tcell/leftright_test.go (TestLeftRightPaint, TestLeftRightColonPaint, TestLeftRightSplitPaint); frontend/grid/leftright_test.go TestLeftRightLocate.
+- Also (hunt1, 2026-12-10): the "Left" notes confirmed 3/3; a sidescroll step that overshoots the cursor is [D505](#D505).
 - Found by: options "leftright -- not implemented (long lines still wrap)"
 
 <a id="D144"></a>
@@ -3705,6 +3722,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Added from the re-check of earlier documents (section 12): the program prefix comes from argv[0]: `ex -r` with an empty recovery dir, via an `ex` symlink: nvi "ex: No files to recover", govi "govi: No files to recover" (corr, NVI_CORRECTNESS_REVIEW #37, 3/3).
 - Fixed (2026-12-08, user: follow nvi): the trailing period follows nvi's message path, not the text (engine/msgarea.go, a port of vs_msg/vs_ex_resolve). A message drops a period it ends with. The last message of a vi colon command gets one, also when the command comes from a map; a message line followed by one that needs a new line gets one; joined messages read "a; b.". No period: vi commands, `/` and `?` errors, the file status after `:e`/`:n`, the report, "Interrupted" (in a map: "Interrupted: mapped keys discarded"), ex output (`:=`, `:set x?`, `:args`, `:p`), the `!cmd` echo, `:!` messages (nvi SC_SCR_EXWROTE), and everything in ex mode, batch, `-c` and startup files. `:w !cmd` gets one, as in nvi. Kept texts: [D193](#D193) gets no period; [D194](#D194) gets one after a colon command and none after ZZ; [D205](#D205) and [D302](#D302) get none. Also: the messages of `|`-joined commands are all kept (`:w|zzz` shows both); `:args` wraps by nvi's count; the program prefix is argv[0]'s base name ("ex: No files to recover"), and getopt errors use argv[0] as given; a refused `.nexrc`/`.exrc` is reported as a startup message with no prefix (nvi exrc_isok) instead of on stderr under the screen. File messages already used the full path with "..." shortening. Checked: 204 probes against the oracle, 87 -> 166 matching; what is left is [D193](#D193), [D194](#D194) and [D205](#D205) (kept), [D323](#D323) (startup output position), entries already in the catalog (D119, D158, D165, D169, D295, D313) and deliberate govi texts (`:version`, `:set all`, usage lines); the `:!` position differences were [D307](#D307), since fixed. Found, not changed: [D319](#D319)-[D323](#D323). Tests: engine/msgperiod_test.go (TestMsgPeriodHelpers, TestMsgAreaPeriods, TestColonMessagePeriod, TestFileCommandPeriod, TestColonOutputNoPeriod, TestBarCommandsKeepMessages, TestReportAfterColonMessage, TestBangMessagesNoPeriod, TestExPathsNoPeriod), TestExrcDenialIsStartupMessage, TestRun_prognamePrefix, TestRun_getoptName.
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): the first `:s///c` prompt wrongly carries this entry's period ([D385](#D385)).
+- Also (hunt1, 2026-12-10): the period is still added to the remaining screen's status when a split closes: [D511](#D511).
 - Found by: exfile "Systematic cosmetic differences"; modesearch (systematic pattern); options Cosmetic; normmisc Cosmetic (`:e #`)
 
 <a id="D193"></a>
@@ -4145,6 +4163,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: GOTERM #51 FIXED 2026-07-01 (verified with `^F`; paging battery 0/8). parity-review #51: "window option now drives map resize".
 - Notes: `^F`, `3^F`, `L`, `z.`, `z-`, `:set window?`, `window=1`, and `window=99` match. `^B` is [D152](#D152); `z^`/`z+` is [D035](#D035).
 - Fixed (2026-12-07): the small-screen rules of vs_paint 6a and vs_sm_up / vs_sm_down apply. The map grows on ^D / ^U, ^F / ^B compress it, and far jumps compress it and refill it with P_FILL. -w sets the default ^D size, (window + 1) / 2, once at startup. Test: engine/smap_test.go TestWindowOptionScreens.
+- Also (hunt1, 2026-12-10): with `window=5`, nvi leaves stale rows after `:10z`, `:10z.`, `:20z^`; govi repaints. Same area; cosmetic.
 - Found by: gd2: GOTERM_DIVERGENCES.md #51; parity: docs/parity.md `window` row, parity-review #51
 
 <a id="D220"></a>
@@ -4716,6 +4735,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: has no such step; the rest of the mapping runs.
 - Reproduced: not run (from nvi's source); 2026-12-07: goterm, `":map Q /zzz^V^Mdd"` and `":map Q kdd"` -- nvi deletes nothing
 - Fixed (2026-12-07): a failed vi command (a bell, an error message, or <Esc> cancelling a partial command), a failed / ? search or a failed : command discards the mapped keys queued right after it (nvi v_event_flush(CH_MAPPED); ex/ex.c also flushes after a failed ex command); keys typed ahead or pushed by @ still run. The message shows only with verbose (otherwise a bell), as nvi's M_BERR. Not probed: nvi also discards mapped keys on ^C. Test: engine/mapsnvi_test.go TestMapFailedCommandFlushes.
+- Also (hunt1, 2026-12-10): govi rings the bell twice for the discarded map: [D509](#D509).
 - Found by: counts fix agent
 
 <a id="D255"></a>
@@ -5582,6 +5602,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 display fix agent (goterm), 2026-12-08
 - Notes: `r` on an empty buffer gives "Error: unable to retrieve line 1" in nvi (nvi bug, not copied).
 - Fixed (2026-12-08, user: follow nvi): the character after f F t T m ` ' [ ] Z z # is read as typed, so `f^A` finds a ^A; a `^V` before it is skipped, `<Esc>` still cancels, and `^@` is NUL (nvi vi/vi.c KEY, v_key). `[x` and `]x` say "Usage: [[" or "Usage: ]]" with no bell. `U` with nothing logged fails silently (log_setline). An input that changed nothing is still a change for u and U (v_txt.c txt_resolve), so `GA<Esc>u` rings no bell; as in nvi, it also clears the redo chain. `~` in an empty file rings, or says "The file is empty" with verbose (v_ulcase). `o` and `O` in an empty file show "Insert". `#x` already matched ([D199](#D199)). Left: `r` in an empty file rings where nvi says "Error: unable to retrieve line 1" (nvi bug, not copied). Found, not changed: [D324](#D324). Tests: engine/cmdchar_test.go TestFindControlChar, TestBracketUsageNoBell, TestUndoEmptyInput, TestTildeEmptyFile, TestOpenEmptyFileShowMode.
+- Also (hunt1, 2026-12-10): an empty insert must also set the dot command: [D499](#D499).
 - Found by: Level 5 display fix agent
 
 <a id="D317"></a>
@@ -7890,6 +7911,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixmotion agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): undo and redo of a counted insert count a change only for the line nvi db_sets (the line `o`/`O` opened, or the line `cc`/`S` left) and a delete or add for every appended line: `w3ox<Esc>u` is "1 line changed; 3 lines deleted" (silent at the default report), `w3ox<CR>y<Esc>u` "1 line changed; 6 lines deleted". Also checked against nvi: `:a`, `:s` splitting a line, `3J`, `A` with newlines, `cc`, `p`, `:co`, `O`, redo. Tests: engine/report_d476_test.go TestUndoReportCountedInsertD476, TestUndoReportEmptyFileOpenD476.
+- Also (hunt1, 2026-12-10): the `u` and `u u` reports match for 182 command forms except those that end in ex text input ([D500](#D500)); `U`'s count is [D504](#D504).
 - Found by: fixmotion agent
 
 <a id="D477"></a>
@@ -8121,6 +8143,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixleftright agent (goterm, instrumented nvi), 2026-12-09
 - Notes: proposed keep (nvi bug). Related: [D143](#D143).
 - **Decided (user, 2026-12-09, round 2):** keep govi (nvi hangs).
+- Also (hunt1, 2026-12-10): another nvi failure in the leftright code, a SIGSEGV: [D505](#D505).
 - Found by: fixleftright agent
 
 <a id="D493"></a>
@@ -8203,6 +8226,188 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt2 (batch 1/1 each; vi screen 1/1 matches), 2026-12-10
 - Notes: not an nvi bug. Not traced past tagParsePattern / tagConvPattern (engine/tags.go).
 - Found by: hunt2
+
+<a id="D499"></a>
+
+### D499 -- An empty insert does not set the dot command
+- Kind: behavioral
+- Operation(s): `.` after `i<Esc>`, `a<Esc>`, `A<Esc>`, `I<Esc>`, `R<Esc>`, `3i<Esc>`, `3a<Esc>` (no text typed)
+- Fixture: `["alpha beta gamma","one two three","\tindented line","    four spaces","seven eight","nine ten e","eleven twelve","thirteen"]`
+- Keys: `2G4|x`, `i<Esc>`, `j`, `.` (separate sends); also with `dd`, `3x` or `ix<Esc>` before the empty insert, and with nothing before it
+- nvi: `.` repeats the empty insert: nothing changes (line 3 stays `"\tindented line"`, cursor (2,7)). With no earlier command `.` is silent. A following `u` undoes the repeated (empty) insert and leaves the cursor on line 3.
+- govi: the empty insert leaves the previous dot command in place, so `.` repeats the `x` (line 3 loses its tab: `"indented line"`, cursor (2,0)); after `3x` it deletes `"\tin"`; after `dd` it deletes line 3. With no earlier command govi says "No command to repeat". A following `u` undoes the earlier change instead, putting the cursor back on line 2 (`i<Esc>j.u`: nvi (2,7), govi (1,3)).
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (49 of 80 variants diverge; the rest differ only after `u`)
+- Notes: nvi vi/vi.c:280 sets DOT after every successful command with V_DOT; `i<Esc>` succeeds even when nothing was typed (txt_resolve still logs it, which govi already copies for `u`: [D316](#D316)). Not an nvi bug. The risk for a user is real: `x` ... `i<Esc>` ... `.` deletes text in govi.
+- Found by: hunt1
+
+<a id="D500"></a>
+
+### D500 -- A command that ends in ex text input loses its report (`:c`, `:d|a`)
+- Kind: cosmetic
+- Operation(s): `:c` (and any command line whose last command reads text, such as `:2,4d|a`), in vi (from `:`) and in Q mode
+- Fixture: as [D499](#D499)
+- Keys: `:set report=0`, `2G`, `:2,4c<CR>`, `x<CR>`, `.<CR>`, `<CR>` (one line per send); `:1,7c` at the default report; Q mode `2,4c`, `x`, `.`; vi `:2,4d|a<CR>x<CR>.<CR><CR>`
+- nvi: "3 lines deleted" (vi: on the status row after the continue prompt; Q mode: a line before the `:` prompt); `:1,7c` with report=5: "7 lines deleted"; `:c` one line: "1 line deleted"; `:2,4d|a`: "3 lines deleted".
+- govi: no report in any of these.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (vi), 1/1 (Q mode, four forms)
+- Notes: nvi ex/ex_append.c ex_aci calls del() for `c`, which counts L_DELETED (common/delete.c); the text input itself counts nothing (as [D191](#D191) says). govi reports `:2,4d` alone ("3 lines deleted") but not when text input follows. Not an nvi bug.
+- Found by: hunt1
+
+<a id="D501"></a>
+
+### D501 -- The redo cursor after a filter
+- Kind: behavioral
+- Operation(s): `u` `u` (undo then redo) after `!!cmd`, `!{motion}cmd`
+- Fixture: as [D499](#D499)
+- Keys: `2G4|`, `!!sort<CR>`, `u`, `u` ; `!!true<CR>uu` ; `2!!tr a-z A-Z<CR>uu` ; `!jsort -r<CR>uu` ; `!Gsort<CR>uu`
+- nvi: the redo leaves the cursor where the filter left it: (1,0) for `!!sort`; on the first non-blank of the line that took the deleted line's place for `!!true` (1,8).
+- govi: the redo puts the cursor back on the column where the filter was typed: (1,3); for `!!true` byte column 3 of `"\tindented line"`, (1,10).
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (5 forms, at report=0 and the default)
+- Notes: nvi's redo cursor is the LOG_CURSOR_END record, written with the cursor at the start of the next command (common/log.c log_cursor; the rule [D099](#D099) adopted for `:d`). The filter's own cursor and the undo cursor already match. Not an nvi bug.
+- Found by: hunt1
+
+<a id="D502"></a>
+
+### D502 -- `U` after an insert that typed a <CR>: govi rewrites the new line
+- Kind: behavioral
+- Operation(s): `U` after `i a A I o O s c R` with <CR>s in the text, and after counted `o` / `O`
+- Fixture: as [D499](#D499)
+- Keys: `2G4|ix<CR>y<Esc>U` (also `3ix<CR>y`, `ax<CR>y`, `3ax<CR>y`, `Ax<CR>y`, `3Ax<CR>y`, `Ix<CR>y`, `3Ix<CR>y`, `3ox`, `ox<CR>y`, `3ox<CR>y`, `3Ox`, `Ox<CR>y`, `3Ox<CR>y`, `cwX<CR>Y`, `sX<CR>Y`, `RX<CR>Y`, `3RX<CR>Y`, `ccX<CR>Y`, `SX<CR>Y`, `3ccX<CR>Y`, `c2jX<CR>Y`, `3CX<CR>Y`, each then `<Esc>U`)
+- nvi: `U` leaves the cursor line (the last line typed) as it is: `"y two three"`; for `3ox<Esc>U` the last `x` line stays `"x"`; for `c2jX<CR>Y<Esc>U` the line stays `"Y"`. It reports "1 line changed" (see [D504](#D504)).
+- govi: restores that line to a text it never had as a whole line in nvi's log: `" two three"` (the tail split off by the <CR>), `""` for the opened lines, and for `c2jX<CR>Y` / `3ccX<CR>Y` / `3CX<CR>Y` the original third line (`"\tindented line"`), cursor (2,7).
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (25 forms)
+- Notes: nvi's txt_resolve (vi/v_txt.c:2682-2691) db_sets only the first line of the input and db_appends every later one, so the later lines have only LOG_LINE_APPEND_F records; log_setline (common/log.c:550) restores only LOG_LINE_RESET_B records for the cursor line and so changes nothing. Not an nvi bug by the code's model; compare [D010](#D010), whose `oabc<Esc>U` single-line case already matches, and whose `ccU` / `SU` sub-case (restore kept) is a different line.
+- Found by: hunt1
+
+<a id="D503"></a>
+
+### D503 -- `U` after a filter restores the cursor line in govi; nvi does nothing
+- Kind: behavioral
+- Operation(s): `U` after `!!` / `!{motion}` / `:range!`
+- Fixture: as [D499](#D499)
+- Keys: `2G4|2!!tr a-z A-Z<CR>U` ; `!!printf 'a\nb\nc\n'<CR>U` ; `3!!echo z<CR>U` ; `!Gsort<CR>U` ; `:%!sort<CR>U` ; `:2,4!tr a-z A-Z<CR>U` ; `:2,3!echo one<CR>U` ; `:3!printf 'p\nq\nr\n'<CR>U` (report=0)
+- nvi: no change and no message: `ONE TWO THREE` stays.
+- govi: puts back the cursor line's text from before the filter (`one two three`; the other filtered lines stay filtered) and says "1 line changed". For `:3!printf` the cursor goes to (2,7) where nvi has (2,0).
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (8 forms)
+- Notes: nvi's filter appends the output and then deletes the old lines (ex/ex_filter.c:250-266), so there is no LOG_LINE_RESET_B for log_setline to find. Same mechanism as the [D010](#D010) `ccU` sub-case, which the nvi-bug review called an nvi bug because vi.ref says U restores "the line to its state before the cursor last moved to it"; the same argument may apply here, so this needs a decision rather than a fix.
+- Found by: hunt1
+
+<a id="D504"></a>
+
+### D504 -- `U`'s report counts lines it did not change
+- Kind: cosmetic
+- Operation(s): `U` after multi-line changes (report=0)
+- Fixture: as [D499](#D499)
+- Keys: `2G4|` then `3>>U` ; `>jU` ; `5>>U` ; `3<<U` ; `<jU` ; `99~U` ; `:%s/e/E/g<CR>U` ; `:%s/e/\r/<CR>U` ; `:2,4s/$/\rX/<CR>U` ; `:%s/^/>/<CR>U` ; `:g/e/s/e/E/<CR>U` ; `:g/e/j<CR>U` ; `:g/n/s/$/\rZ/<CR>U` ; `:2,4><CR>U` ; `:> 3<CR>U` ; `:3,4<<CR>U` ; and `o<Esc>U`, `O<Esc>U`, `i<CR><Esc>U`, `a<CR><CR><Esc>U`, `o<CR><CR><Esc>U`, `s<CR><Esc>U`, `r<CR>U`, `3r<CR>U`
+- nvi: "3 lines changed", "2 lines changed", "5 lines changed", "2 lines changed" (`3<<` from an unindented line: line 2 itself is unchanged), "1 line changed", "7 lines changed", "8 lines changed", ... ; "1 line changed" for the single-line inserts.
+- govi: "1 line changed" for the first group, nothing for `3<<U`, `<jU` and the second group. The buffer is the same in both.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (24 forms)
+- Notes: nvi log_setline (common/log.c:606-615) counts every LOG_LINE_RESET_B it walks back over as a changed line, including lines other than the cursor line, which it does not touch; the case also falls through into LOG_MARK. Looks like an nvi bug (it reports lines it did not change); proposed keep govi for the multi-line group. The single-line group (`o<Esc>U` etc.) is nvi rewriting the line with the same text, a closer call.
+- Found by: hunt1
+
+<a id="D505"></a>
+
+### D505 -- `leftright`: a sidescroll step that jumps past the cursor crashes nvi; govi draws the wrong window
+- Kind: behavioral (nvi crash)
+- Operation(s): `leftright` with `sidescroll` larger than the distance the cursor moved off the screen, so one step overshoots the cursor column
+- Fixture: `["0123456789" x 30, "short"]`; also the default `sidescroll=16` with `number` on a 20-column screen
+- Keys: 24x80 `:set leftright sidescroll=100`, then `80l` (also `81l`, `$`, `81|` with sidescroll=160); 10x20 `:set leftright sidescroll=40`, then `21|` (also `150|`, `200|`); 10x20 `:set leftright number` (sidescroll 16), then `13|` or `o` and 12 typed characters
+- nvi: dies with SIGSEGV (wait status 11; the pty returns EIO); the terminal is left showing the unshifted screen.
+- govi: stays up, but the window does not contain the cursor: after `80l` / `81l` it keeps the unshifted screen and puts the cursor on column 79 (the character there is not the cursor's); after `$` with sidescroll=100 it shifts past the end of the line, so every row is blank and the cursor sits on (0,0); 10x20 `21|ia<Esc>` shows `90123...` with the cursor on (0,0).
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: nvi crash 3/3 for each listed form (pty driver; cases where the step lands at or before the cursor, such as sidescroll=79 or 159, do not crash); govi screens 3/3
+- Notes: nvi vi/vs_refresh.c 7e (lines 590-595) adds sidescroll until `off + cols >= cnt`, so `off` can end beyond the cursor column `cnt`; the cursor column later computed from `cnt - off` underflows (size_t) and nvi crashes. An nvi bug, like [D492](#D492). Since nvi gives no reference, govi needs its own rule; a natural one is to clamp the offset so the cursor stays on screen (for example `off = min(off, cnt)`), which is what D143 describes for "a large value puts the cursor column at the left". Related: [D143](#D143).
+- Found by: hunt1
+
+<a id="D506"></a>
+
+### D506 -- `:set columns=` larger than the terminal
+- Kind: behavioral
+- Operation(s): `:set columns=N` with N greater than the real terminal width
+- Fixture: lines `"line NN " + "abcdefghij" * (NN % 4)`
+- Keys: 10x20 terminal, `:set columns=30` (or 40), then nothing / `:set columns?` / `$`; with and without `leftright`
+- nvi: lays the screen out 30 (40) columns wide on the 20-column terminal, so the terminal wraps its rows and the picture is garbled (`"cdefghijabcdefghijab"`, `"line 04jab"`).
+- govi: keeps laying out at the real 20 columns; `:set columns?` still says `columns=30`.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (12 cases at 10x20; widths below the terminal match, as [D142](#D142) says)
+- Notes: [D142](#D142) tested only sizes smaller than the terminal. nvi's result is unusable; proposed keep govi (record only).
+- Found by: hunt1
+
+<a id="D507"></a>
+
+### D507 -- `:vs` with no file: the new screen keeps the cursor column
+- Kind: behavioral
+- Operation(s): `:vs` / `:vsplit` with no file argument
+- Fixture: 30 lines `"line NN some text here"`
+- Keys: `5G8|:vs<CR>` ; `20G$:vs<CR>` ; `1G8|:vs<CR>` ; `15Gw:vs<CR>`; also with `leftright` (`$:vs` on a 349-column line, `40|:vs`)
+- nvi: the new (right) screen's cursor is on the same line at column 0: (0,41), (0,41) ... With `leftright` the new screen is unshifted.
+- govi: the new screen keeps the old column: (0,48), (0,62); with `leftright` the new screen is shifted to it (`w064 w065 ...`, the other rows blank).
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (4 positions, plus 3 leftright forms). `:vs file`, `:vs %`, `:E`, `:E file` and the old screen's cursor after `^W` all match.
+- Notes: nvi vi/vs_split.c:250 vs_vsplit sets the old screen's `cno = 0`, and ex_N_edit (ex/ex_edit.c:136-137) then copies `sp->cno` into the new screen. govi already puts the old screen at column 0 but gives the new one the old column. Probably an nvi accident (`:E` keeps the column), but harmless; not nvi-bug reviewed.
+- Found by: hunt1
+
+<a id="D508"></a>
+
+### D508 -- A file switch inside a map, `@` buffer or tag jump followed by motions: the screen placement
+- Kind: behavioral (display)
+- Operation(s): `:e`, `:n`, `:tag` run from a map or `@` buffer, with motions after them in the same map
+- Fixture: a.txt (6+ lines), b.txt `b1..b40`, tags `word<Tab>b.txt<Tab>20`
+- Keys: `:map Q :e b.txt^V^Mjj<CR>` then `Q` (also `...jjx`, `:n^V^Mjj`, `:e b.txt^V^M20G`, `:tag word^V^Mjj`); an `@a` buffer holding `:e b.txt` / `jj` (two lines)
+- nvi: the new file is painted from where the switch left the cursor and the motions move within it: `b1` on the top row, cursor on row 2 (`20G`: cursor on row 19; `:tag` then `jj`: line 20 centred, top `b9`).
+- govi: the placement is computed from the cursor after the whole map: the cursor line is on the top row (`b3`, `b20`, `b4` for the `@a` case), or centred on the final line for the tag (top `b11`). The buffer and the cursor line are the same; `^L` keeps govi's placement.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (8 forms). Typed keys (even typed ahead in one burst) match, and `:so` of a file with `e b.txt` and `3` matches.
+- Notes: nvi does not repaint while mapped keys are pending, so the file switch's "fill the screen from this line" (top for a newly edited file, centred for a tag) is applied to the line the switch set, and the later motions only move the cursor on that screen. Not an nvi bug.
+- Found by: hunt1
+
+<a id="D509"></a>
+
+### D509 -- A failed command in a map rings the bell twice
+- Kind: cosmetic
+- Operation(s): a map whose expansion has a command that fails (the rest is discarded, [D254](#D254))
+- Fixture: a.txt `a1..a6`
+- Keys: `:map Q 20Gjj<CR>Q` ; `:map Q kkx<CR>Q` (from line 1) ; `:map Q 10jx<CR>Q`
+- nvi: one bell; nothing else runs.
+- govi: two bells (the failed command's, and the "mapped keys discarded" M_BERR); nothing else runs. `:map Q 20G` (nothing after the failure) rings once in both.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3
+- Notes: nvi's bell is a flag (gp G_BELLSCHED) that both errors set, rung once at the next refresh; govi rings per error. `20G` also shows "Movement past the end-of-file" in govi ([D200](#D200), kept).
+- Found by: hunt1
+
+<a id="D510"></a>
+
+### D510 -- `^^` and `^]` from a map or an `@` buffer are "not a vi command"
+- Kind: behavioral
+- Operation(s): `^^` (alternate file) and `^]` (tag) replayed from a map right-hand side or an `@` buffer
+- Fixture: a.txt with line 1 `a1 word`, line 2 a single `^^` (0x1e), line 3 a single `^]` (0x1d); b.txt `b1..b40`; tags `word<Tab>b.txt<Tab>20`
+- Keys: `:e b.txt<CR>:e #<CR>:map Q ^V^^<CR>Q` ; `w:map Q ^V^]<CR>Q` ; `:e b.txt<CR>:e #<CR>2G"ay$1G@a` ; `3G"ay$1Gw@a`
+- nvi: `^^` edits b.txt ("b.txt: unmodified: line 1"); `^]` jumps to the tag (b.txt line 20).
+- govi: "^^ isn't a vi command" / "^] isn't a vi command"; nothing happens. Typed `^^` / `^]` work, and a map whose left side is `^^` works.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (map), 1/1 (`@` buffer and the messages)
+- Notes: govi's terminal front end turns the typed keys into `'^'` / `']'` with the Ctrl modifier (frontend/tcell/keys.go:29-32), but a map or buffer replays the raw bytes 0x1e / 0x1d, which the engine's command table does not accept. The other control keys (^A..^Z except the tty ones, ^_ ) replay correctly from a map (34 of 34 match). Not tested: `^\` (0x1c) and `^@` from a map.
+- Found by: hunt1
+
+<a id="D511"></a>
+
+### D511 -- The file status after closing a split screen gets a trailing period
+- Kind: cosmetic
+- Operation(s): `:q`, `:q!`, `:wq`, `:bg` in a split screen (the remaining or foreground screen's status)
+- Fixture: args a.txt b.txt c.txt (a1..a5, b1..b3, c1..c3), cursor on a.txt line 3
+- Keys: `:E b.txt<CR>:q<CR>` (also `:E`, `:vs`, `:vs b.txt`, `:N`, `:N d.txt`, `:n` `:N`, `:Ta foo`, `:e b.txt` then `:E`/`:vs`, each followed by `:q`, `:q!`, `:wq`, `x:q`, `x:wq`, `x^W:q` or `:bg`)
+- nvi: "a.txt: unmodified: line 3" (no period); "a.txt: modified: line 3" after `x`.
+- govi: "a.txt: unmodified: line 3." / "a.txt: modified: line 3."
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (56 of 69 re-run cases: every `:q`, `:bg` and `x:wq` form that leaves a screen; 100 cases in the sweep)
+- Notes: [D192](#D192)'s fix lists "the file status after `:e`/`:n`" among the messages without a period; the status shown for the screen that remains after a split closes is the same msgq_status text in nvi, but govi treats it as the last message of the colon command. A D192 leftover.
+- Found by: hunt1
+
+<a id="D512"></a>
+
+### D512 -- `:Ta`, `:Tag` and `:E +cmd`: the new screen's status line reports line 1
+- Kind: cosmetic
+- Operation(s): `:Ta tag` / `:Tag tag` (tag in another file), `:E +3 file`
+- Fixture: a.txt (`a1 foo` ...), c.txt `c1..c5`, tags `foo<Tab>c.txt<Tab>4`
+- Keys: `:Ta foo<CR>` ; `:Tag foo<CR>` ; `:E +3 c.txt<CR>`
+- nvi: "c.txt: unmodified: line 4" ; the same ; "c.txt".
+- govi: "c.txt: unmodified: line 1" for all three, although the cursor is on line 4 (line 3); the cursor and screen match.
+- Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3
+- Notes: govi takes the status from the file load, before the tag search or the +cmd moves the cursor. (`:tag foo` and `^]` in the same screen give "c.txt: 5 lines, 15 characters", which is [D193](#D193), kept; `:E c.txt` with no +cmd matches.)
+- Found by: hunt1
 
 ## Excluded / not counted
 
