@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 559 (D001-D559). D258-D559 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 561 (D001-D561). D258-D561 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -454,7 +454,7 @@ numbered list when the list is next renumbered.
 - level 5: [D306](#D306) -- Q then `vi` rings a bell -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 3: [D307](#D307) -- `:!cmd` in vi mode does not run on the terminal: no input, no interactive programs -- fixed 2026-12-08
 - level 4: [D308](#D308) -- `:e` of an unreadable file: nvi opens an empty read-only buffer, govi refuses -- decided: keep govi
-- level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file) -- decided: keep govi, research writing in place
+- [FIXED] level 4: [D309](#D309) -- `:w!` into a read-only directory fails in govi (safe write needs a temp file) -- decided: keep govi, research writing in place
 - level 4: [D310](#D310) -- starting on an unreadable file: govi exits, nvi edits -- decided: keep govi
 - level 5: [D311](#D311) -- `!!<CR>` then `.`: message text -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 5: [D312](#D312) -- a ^V-quoted `|` in `:exusage` / `:map` arguments (unverified) -- decided: follow nvi -- [FIXED] 2026-12-08 (with D319)
@@ -705,6 +705,8 @@ numbered list when the list is next renumbered.
 - level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
 - level 3: [D558](#D558) -- :mkexrc writes `set noprint=` in govi (uncovered part of the old U33)
 - level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, silent in govi
+- level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
+- level 5: [D561](#D561) -- `:set combined` refusal message
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -738,7 +740,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D559, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D561, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -3268,6 +3270,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: options' cases tildeop-13 and -18. After `3~` or `~` alone, the prior command line stays shown in nvi only.
 - nvi-bug review (nb3): **likely nvi bug (linewise motion); possibly nvi bug (cursor)**, confidence high (linewise); medium (cursor). Additional: with tildeop, nvi's `~j`/`~k` start the change at the cursor column on the first line (v_ulcase.c:118 ignores VM_LMODE), an nvi bug. govi changes the whole lines. `"a~w` is correctly refused by nvi (tmotion has no V_OBUF). Recommendation: govi keeps whole-line case change for `~j`/`~k` (govi already uppercases both whole lines). Cursor after `~b`: needs a decision (govi's (0,0) follows the stated yank rule).
 - Fixed (2026-12-07): `"a~` (with or without tildeop) reports nvi's usage and does not run, because `~` has no V_OBUF. Test: engine/vimisc_test.go TestTildeBufferUsage. Still open, user decides: the cursor after `~<motion>`. nvi stays at the start position (`w~b` (0,6), `w~h` (0,6)) despite its "yank rules" comment; govi uses the yank rule (0,0). Kept (nvi bug): `~j`/`~k` mid-line.
+- Also (parity review, 2026-12-10): the cursor difference shows for `~~` too: `l~~` on "a1 b2": nvi cursor (0,1), govi (0,0).
 - Found by: options Coverage ("tildeop")
 
 ## 8. Maps and abbreviations
@@ -5562,7 +5565,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D309"></a>
 
-### D309 -- `:w!` into a read-only directory [KEEP]
+### D309 -- `:w!` into a read-only directory [FIXED]
 - Kind: behavioral
 - Operation(s): `:w!` where the directory is read-only and the file writable
 - Fixture: any
@@ -5573,6 +5576,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: govi's atomic save was kept on purpose ([D110](#D110)); a fallback to an in-place write would match nvi.
 - **Decided (user, 2026-12-08):** keep govi's safe write for now. Future research: whether `:w` should write directly into the file (in place, as nvi does) when the directory does not allow a temp file, or always.
 - **Decided (user, 2026-12-10):** superseded by [D522](#D522): writes go into the file itself after a safety copy, so a writable file in a read-only directory is written as nvi writes it.
+- Fixed (2026-12-10, by [D522](#D522)): writes now go into the file itself, so a writable file in a read-only directory is written as nvi writes it; `:w!` of a file without write permission in such a directory still fails in both (no temp file can be made for the [D110](#D110) case).
 - Found by: Level 5 wording fix agent
 
 <a id="D310"></a>
@@ -9127,6 +9131,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt3 (files F11, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: the same family as [D543](#D543) (backslash-newline continuation). The other half of the first report, an `a` command with text lines in a sourced file, fails in both at different points (nvi `s.ex, 1: Ex command failed: pending commands discarded`; govi `s.ex, 2: The line command is unknown` and the same pending-discarded line) and is already described in [D127](#D127). The nvi error looks like nvi treating the continuation as a literal.
 - Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D560"></a>
+
+### D560 -- `:set noprompt` typed in a running ex session
+- Kind: display
+- Operation(s): `:set noprompt` in ex mode (`Q` from vi, or `ex file`)
+- Fixture: any file
+- Keys: `Q`, then `set noprompt<CR>`, then `p<CR>`
+- nvi: keeps printing the `:` prompt before each command (its ex loop only ever sets the prompt flag; the option is read when the session starts).
+- govi: drops the `:` prompt at once.
+- Reproduced: parity review (options agent, goterm), 2026-12-10. With `-c 'set noprompt'` before the session starts, both drop the prompt.
+- Notes: nvi's behavior looks like an implementation shortcut rather than a documented rule.
+- Found by: parity review, 2026-12-10
+
+<a id="D561"></a>
+
+### D561 -- `:set combined`: the refusal message
+- Kind: cosmetic
+- Operation(s): `:set combined`
+- Fixture: any file
+- Keys: ex script `set combined`
+- nvi: "set: the combined option may never be turned on"
+- govi: "set: no combined option: 'set all' gives all option values"
+- Reproduced: parity review (options agent); main session (batch), 2026-12-10
+- Notes: govi has no `combined` option at all; nvi has it as an OPT_NOSET internal flag. Related: [D139](#D139).
+- Found by: parity review, 2026-12-10
 
 ## Excluded / not counted
 
