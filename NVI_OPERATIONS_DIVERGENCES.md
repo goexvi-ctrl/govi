@@ -8125,7 +8125,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D494"></a>
 
-### D494 -- `:*` accepts an address
+### D494 -- `:*` accepts an address [KEEP]
 - Kind: behavioral
 - Operation(s): `:*` (execute a buffer) with a line address
 - Fixture: a 3-line file
@@ -8134,6 +8134,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "No previous buffer to execute" / "Buffer a is empty" / "Buffer ! is empty". `2@a` matches nvi.
 - Reproduced: fixexcmd agent (batch), main session (batch), 2026-12-09
 - Notes: related to [D486](#D486).
+- Also (main session, 2026-12-09): plain `:*a` (no address) fails in nvi: the table entry has no address flags, so ex_at runs the buffer at line 0 (buffer `s/$/X/`, cursor on line 2: "No match found", command fails); `:@a` and govi's `:*a` run it on the current line (`bX`). POSIX gives both the same synopsis, `[2addr] @ buffer` and `[2addr] * buffer`: for each addressed line, set `.` and run the buffer (https://pubs.opengroup.org/onlinepubs/9799919799/utilities/ex.html). nvi's ex_at (shared by `@` and `*`) handles a range; only `*`'s table entry lacks E_ADDR2, which looks like an nvi bug.
+- **Decided (user, 2026-12-09):** keep govi: `*` is `@`, with an optional range, as POSIX specifies; this also covers plain `:*` running on the current line.
 - Found by: fixexcmd agent
 
 ## Excluded / not counted
