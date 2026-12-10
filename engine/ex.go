@@ -103,6 +103,7 @@ type exCmdDef struct {
 	usage     string // usage template for :exusage cmd
 	fn        func(*Engine, *exCmd) error
 	newScreen bool // capable of acting in a new screen when capitalized (nvi E_NEWSCREEN)
+	viOnly    bool // meaningful only in vi: an error on the ex screen (nvi E_VIONLY)
 	autoprint bool // print the new current line afterward in ex mode (nvi E_AUTOPRINT)
 	// wholeLine: '|' is not a command separator for this command -- it takes the
 	// rest of the line (nvi: !, global and v; read/write are this way only for
@@ -159,7 +160,7 @@ func init() {
 		{full: "append", fn: (*Engine).exAppend, addr: addr1 | addrZero | addrZeroDef},
 		{full: "abbreviate", fn: (*Engine).exAbbreviate, mapArg: true},
 		{full: "args", fn: (*Engine).exArgs},
-		{full: "bg", fn: (*Engine).exBg},
+		{full: "bg", fn: (*Engine).exBg, viOnly: true},
 		{full: "change", fn: (*Engine).exChange, addr: addr2 | addrZeroDef},
 		{full: "cd", fn: (*Engine).exCd},
 		{full: "chdir", fn: (*Engine).exCd},
@@ -171,7 +172,7 @@ func init() {
 		{full: "ex", fn: (*Engine).exEdit, newScreen: true}, // nvi: :ex is an alias of :edit (both are ex_edit)
 		{full: "exusage", fn: (*Engine).exExusage},
 		{full: "file", fn: (*Engine).exFile},
-		{full: "fg", fn: (*Engine).exFg, newScreen: true},
+		{full: "fg", fn: (*Engine).exFg, newScreen: true, viOnly: true},
 		{full: "global", fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
 		{full: "gui", nvi: "-", extMin: 3, fn: (*Engine).exGui},
 		{full: "help", fn: (*Engine).exHelp},
@@ -192,7 +193,7 @@ func init() {
 		{full: "quit", fn: (*Engine).exQuit},
 		{full: "read", fn: (*Engine).exRead, addr: addr1 | addrZero | addrZeroDef},
 		{full: "recover", fn: (*Engine).exRecover},
-		{full: "resize", fn: (*Engine).exResize},
+		{full: "resize", fn: (*Engine).exResize, viOnly: true},
 		{full: "rewind", fn: (*Engine).exRewind},
 		{full: "substitute", nvi: "s", extMin: 3, fn: (*Engine).exSubstitute, substArg: true, addr: addr2 | addrZero},
 		{full: "set", fn: (*Engine).exSet},
@@ -213,7 +214,7 @@ func init() {
 		{full: "version", fn: (*Engine).exVersion},
 		{full: "visual", fn: (*Engine).exVisual, newScreen: true, addr: addr1 | addrZeroDef},
 		{full: "viusage", fn: (*Engine).exViusage},
-		{full: "vsplit", fn: (*Engine).exVsplit},
+		{full: "vsplit", fn: (*Engine).exVsplit, viOnly: true},
 		{full: "write", fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
 		{full: "wn", fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
 		{full: "wq", fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
@@ -728,6 +729,14 @@ func (e *Engine) afterFileScreen(plus string, place plusPlace) error {
 	return e.runPlusCmd(plus, place)
 }
 
+// onExScreen reports whether ex commands run as on nvi's ex screen (SC_EX
+// set, SC_VI not): in ex mode (Q, -e, a batch script), in a -c command, which
+// runs in ex mode here, and in the startup files (EXINIT, .exrc, .nexrc),
+// which nvi reads before it picks the editor (common/main.c).
+func (e *Engine) onExScreen() bool {
+	return e.scr.mode == ModeExText || e.startup
+}
+
 // exCmdDone is the end of a command that succeeded: its report, flag offset
 // and print flags or autoprint (nvi ex/ex.c ex_cmd after the function).
 func (e *Engine) exCmdDone(c *exCmd) error {
@@ -1003,6 +1012,12 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	if err != nil {
 		return nil, err
 	}
+	// On nvi's ex screen a vi-only command, and any command asked for in a
+	// new screen, fails before its arguments are read (ex/ex.c ex_cmd,
+	// "Check for ex mode legality"; D349, D426).
+	if p.e.onExScreen() && (def.viOnly || newScreen) {
+		return nil, fmt.Errorf("%s: command not available in ex mode", def.full)
+	}
 	c.def = def
 	c.newScreen = newScreen
 
@@ -1149,7 +1164,7 @@ func (p *exParser) plusCmdCommand(c *exCmd) bool {
 	case "edit", "ex", "next", "vsplit":
 		return true
 	case "visual":
-		return !(p.e.scr.mode == ModeExText && !c.newScreen)
+		return !(p.e.onExScreen() && !c.newScreen)
 	}
 	return false
 }
@@ -1371,6 +1386,18 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 	def, err = findCmd(name)
 	if err != nil {
 		switch {
+		case p.e.onExScreen() && len(name) >= 2 && strings.HasPrefix("script", name):
+			// govi has no :script (D135), but on the ex screen nvi's
+			// fails before it would start, so its message is given
+			// (ex/ex.c the secure check and the syntax "!f1o", then
+			// ex/ex_script.c; D426).
+			switch {
+			case p.e.scr.opts.Bool("secure"):
+				return nil, false, fmt.Errorf("The script command is not supported when the secure edit option is set")
+			case c.addrCount > 0:
+				return nil, false, fmt.Errorf("Usage: sc[ript][!] [file]")
+			}
+			return nil, false, fmt.Errorf("The script command is only available in vi mode")
 		case len(name) == 2 && name[0] == 'k':
 			// Historic vi let the mark name follow the k directly:
 			// ":ka" is ":k a" (nvi ex.c, ex_cmd).
@@ -1386,6 +1413,12 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 		default:
 			return nil, false, err
 		}
+	}
+	// On the ex screen :visual is nvi's C_VISUAL_EX, which has no new-screen
+	// form: :Vi is an unknown command there (ex/ex.c ex_cmd, "Test for a
+	// newscreen associated with this command"), with the capital kept.
+	if newScreen && def.full == "visual" && p.e.onExScreen() {
+		return nil, false, fmt.Errorf("The %s command is unknown", strings.ToUpper(name[:1])+name[1:])
 	}
 	// The capitalized form resolved to a command that cannot open a new screen
 	// (e.g. :P -> print); run it normally, like nvi (which drops the new-screen

@@ -493,7 +493,9 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	trimmed := trimExBlanks(line)
 	switch trimmed {
 	case "vi", "visual", "vis":
-		if !silent { // a batch script has no terminal for vi (exVisual)
+		// A batch script has no terminal for vi, and with noopen ex
+		// may not enter it: exVisual gives the error.
+		if !silent && e.scr.opts.Bool("open") {
 			e.exitExMode()
 			return nil, nil
 		}
@@ -648,13 +650,19 @@ func (e *Engine) exitExMode() {
 // ex_edit itself -- ":vi[sual][!] [+cmd] [file]" edits another file -- so with
 // an argument this delegates to exEdit (which also handles the capital form).
 func (e *Engine) exVisual(c *exCmd) error {
-	if e.scr.mode == ModeExText && !c.newScreen {
-		// In ex mode :visual is nvi's C_VISUAL_EX entry: "[line] vi[sual]
-		// [-|.|+|^] [window_size] [flags]", which takes no file name and
-		// enters vi on the line (ex/ex_visual.c).
+	if e.onExScreen() && !c.newScreen {
+		// In ex mode, and in a startup file, :visual is nvi's
+		// C_VISUAL_EX entry: "[line] vi[sual] [-|.|+|^] [window_size]
+		// [flags]", which takes no file name and enters vi on the line
+		// (ex/ex_visual.c).
 		// The entry's syntax has no "!" (nvi ex_cmd.c C_VISUAL_EX).
 		if c.force || !exVisualArgOK(c.arg) {
 			return fmt.Errorf("Usage: [line] vi[sual] [-|.|+|^] [window_size] [flags]")
+		}
+		// With the open option off ex may not enter vi (ex_visual.c;
+		// D348). nvi's vi-mode :visual is ex_edit, which does not look.
+		if !e.scr.opts.Bool("open") {
+			return fmt.Errorf("The visual command requires that the open option be set")
 		}
 		if e.exSilent && e.inGlobal {
 			// In a :global nvi runs vi at once (ex_visual), which fails
@@ -670,6 +678,8 @@ func (e *Engine) exVisual(c *exCmd) error {
 			e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
 		}
 		switch {
+		case e.startup:
+			// A startup file: vi is where the editor goes next anyway.
 		case e.batchStartup:
 			// A batch -c command: nvi's main.c switches back to ex
 			// mode after it, so this changes nothing.
@@ -1169,9 +1179,11 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 			trimmed := trimExBlanks(cmd)
 			switch trimmed {
 			case "vi", "visual", "vis":
-				e.exEcho(":" + cmd)
-				e.exitExMode()
-				return
+				if e.scr.opts.Bool("open") { // else exVisual's error
+					e.exEcho(":" + cmd)
+					e.exitExMode()
+					return
+				}
 			}
 			if trimmed == "" {
 				if text, ok := e.ExStep(); ok {

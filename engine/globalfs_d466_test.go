@@ -243,7 +243,7 @@ func TestGlobalScreenCommands(t *testing.T) {
 		t.Fatalf("vi :vi file: name %q msg %q quit %v bells %d", e.scr.name, e.scr.msg, e.ShouldQuit(), fe.bells-b)
 	}
 
-	// :vs and :E open a screen (SC_SSWITCH). The only screen's :bg does not.
+	// :vs and :E open a screen (SC_SSWITCH). In ex :bg is vi-only (D349).
 	e, _, _ = newTestEngine(t, "hello\nworld\n")
 	e.Resize(24, 120)
 	drive(e, ":g/h/vs\r")
@@ -252,7 +252,7 @@ func TestGlobalScreenCommands(t *testing.T) {
 	}
 
 	e, _, _ = newTestEngine(t, "hello\nworld\n")
-	exBatchErr(t, e, "g/h/bg", "You may not background your only displayed screen\n"+pendingDiscardedMsg)
+	exBatchErr(t, e, "g/h/bg", "bg: command not available in ex mode\n"+pendingDiscardedMsg)
 	if len(e.screens) != 1 {
 		t.Fatalf(":bg screens %d", len(e.screens))
 	}
