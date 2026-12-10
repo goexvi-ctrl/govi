@@ -667,8 +667,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
-- level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
-- level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
+- [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
+- [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -8594,7 +8594,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D522"></a>
 
-### D522 -- `:w` replaces the file instead of writing into it
+### D522 -- `:w` replaces the file instead of writing into it [FIXED]
 - Kind: behavior
 - Operation(s): `:w`, `:w!`, `:wq`, `:x`, ZZ, autowrite: any write that replaces a file's contents
 - Fixture: `real` (one line `x`); `link`, a symlink to `real`; `hard`, a hard link to `real`
@@ -8607,11 +8607,12 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt3 (excmds F7, F8; files F5, F6; cross-checked vb, vs1), 2026-12-10; main session (symlink and hard link), 2026-12-10
 - Notes: related [D110](#D110) (a forced write of a read-only file, kept), [D309](#D309) (`:w!` into a read-only directory), [D433](#D433).
 - **Decided (user, 2026-12-10):** write into the file itself, as nvi does, but first write a full safety copy of the text elsewhere (the recovery directory) so an interrupted or failed write can be recovered; a govi-only option sets the file size above which the copy is skipped.
+- Fixed (2026-12-10, user: write into the file itself after a safety copy; a govi-only option sets the size above which the copy is skipped): a write opens the file without O_TRUNC, makes the safety copy, then truncates and writes in place, as nvi's file_write does (engine/writefile.go writeLines). A symlink stays a link, hard links see the new text, and the inode, owner, mode and lock are kept; /dev/null and /dev/stdout can be written, and a writable file in a read-only directory is written ([D309](#D309)). Before an existing regular file is truncated, the text is written and fsynced to the recovery directory in the recovery-file format: the buffer's own recovery file (made even for an unmodified buffer), or, for another file or an unnamed buffer, a recovery file of the lines written named for the target, so `vi -r TARGET` gets them back. The copy is removed after a good write; after a failure past the truncation it is kept, even across `:q!`, and the message adds "The text is in a recovery file; recover it with vi -r NAME". New option `writecopy` (MB, default 256; 0 = no copy). If the copy cannot be made the write is refused ("NAME: no safety copy (WHY), not written; use ! to override") and `w!` writes without it; nvi would truncate. A ^C before the truncation leaves the file untouched; a ^C during the write counts as a failure (nvi: success). The [D110](#D110) forced write of a file without write permission still uses temp + rename and keeps the mode. Tests: engine/writeinplace_d522_test.go TestWriteSymlinkKeptD522, TestWriteHardLinkInodeModeD522, TestWriteDevNullD522, TestWriteReadOnlyDirD522, TestWriteSafetyCopyOwnFileD522, TestWriteSafetyCopyRemovedD522, TestWriteSafetyCopyOtherFileD522, TestWriteCopyOptionD522, TestWriteCopyFailRefusesD522, TestWriteKeepsLockD522, TestWriteInterruptBeforeTruncateD522; cmd/govi TestRun_exBatchWriteInPlaceD522. Main session: batch probe of symlink, hard link, /dev/null and a read-only directory matches nvi.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D523"></a>
 
-### D523 -- After a failed write, `:q` can quit without `!`
+### D523 -- After a failed write, `:q` can quit without `!` [FIXED]
 - Kind: behavior (govi-only safety; nvi behaves the same)
 - Operation(s): `:q`, `:n`, `:e` and the other commands that refuse to leave a modified buffer, after a write that failed
 - Fixture: an unmodified buffer whose file cannot be written completely (for example a full disk)
@@ -8620,6 +8621,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the same (engine/excmds.go: a failed write leaves the modified flag as it was).
 - Reproduced: main session (code reading), 2026-12-10
 - **Decided (user, 2026-12-10):** any failed write must make the commands that leave the buffer refuse without `!`, and the refusal must say that the write failed.
+- Fixed (2026-12-10, user: any failed write must make the commands that leave the buffer refuse without `!`, saying the write failed): a write that fails while opening or writing (whole buffer or range, own file or another, append or not) sets a failed-write state. Until a later successful write of the whole buffer, `:q`, `:e`, `:n`, `:prev`, `:rew`, the tag commands, ^^ and `:recover` refuse without `!` with "The last write of NAME failed; write or use ! to override"; `:x`/ZZ and autowrite write again and stay if that fails. Refusals that leave the file alone (readonly, exists, partial, newer, backup, no safety copy) do not set it. GoVi.app's close warning covers it (GoviModified). Not covered: `:cd`'s refusal and the `:!` warning, and the "modified" display (^G, showmode). Tests: TestWriteFailedRefusesLeaveD523, TestWriteFailedAutowriteD523. Main session: goterm probe (`:w /nonexist/x`, `:q`, `:e`) shows the refusal.
 - Found by: main session, 2026-12-10
 
 ## Excluded / not counted
