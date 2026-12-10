@@ -340,7 +340,15 @@ const setUsage = "Usage: se[t] [option[=[value]]...] [nooption ...] [option? ...
 // ex/ex_argv.c argv_exp3 splits on blanks, an escape character quoting the
 // character after it and itself being dropped. So "tags=a\ b" is one word,
 // "a b", and "\\" is one backslash. An escape at the very end is dropped.
+// The escape character here is ^V; setArgsEsc takes the editor's.
 func setArgs(arg string) []string {
+	return setArgsEsc(arg, func(r rune) bool { return r == 0x16 })
+}
+
+// setArgsEsc is setArgs with esc telling the escape characters: nvi's
+// IS_ESCAPE, which is ^V or ^Q on the command line but only ^V in a startup
+// file or :source (Engine.exEscape).
+func setArgsEsc(arg string, esc func(rune) bool) []string {
 	var args []string
 	var b strings.Builder
 	in := false
@@ -348,7 +356,7 @@ func setArgs(arg string) []string {
 	for i := 0; i < len(rs); i++ {
 		r := rs[i]
 		switch {
-		case r == '\\' || r == 0x16:
+		case r == '\\' || esc(r):
 			in = true
 			if i+1 < len(rs) {
 				i++
@@ -385,7 +393,7 @@ func (e *Engine) exSet(c *exCmd) error {
 	if c.addrCount > 0 {
 		return fmt.Errorf("%s", setUsage)
 	}
-	args := setArgs(c.arg)
+	args := setArgsEsc(c.arg, e.exEscape)
 	if len(args) == 0 {
 		e.showOptions(optsChanged, nil)
 		return nil
@@ -970,11 +978,11 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 	out := optsColumns(nviOpts, colwidth, numcols)
 	out = append(out, optsColumns(extra, colwidth, numcols)...)
 	// On the screen a control character in a value shows as ^X (nvi names
-	// each character of a message); the padding above counted it as one, as
-	// nvi does.
+	// each character of a message) and a <tab> as one space (vi/vs_msg.c
+	// vs_output; D425); the padding above counted each as one, as nvi does.
 	if e.scr.mode != ModeExText {
 		for i, l := range out {
-			out[i] = FormatVisibleControls([]rune(l))
+			out[i] = FormatVisibleControls([]rune(strings.ReplaceAll(l, "\t", " ")))
 		}
 	}
 	return out

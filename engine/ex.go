@@ -1030,11 +1030,12 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	// error. :set has none either (syntax "wN"): ":set! ai" sets "!" and ai.
 	// Nor has :v (syntax "s"): in ":v!x!d" the '!' is the delimiter.
 	// :put, :@ and :* take a buffer and no force flag (syntax "b"), so in
-	// ":pu!" the '!' names buffer ! (nvi "Buffer ! is empty").
+	// ":pu!" the '!' names buffer ! (nvi "Buffer ! is empty"). So do :delete
+	// and :yank (syntax "bca1" and "bca"): ":d!" and ":ya!" cut into buffer
+	// ! (D286).
 	if p.peek() == '!' && def.full != "!" && def.full != "read" &&
 		def.full != "substitute" && def.full != "&" && def.full != "~" &&
-		def.full != "set" && def.full != "vglobal" && def.full != "put" &&
-		def.full != "@" && def.full != "*" {
+		def.full != "set" && def.full != "vglobal" && !bufferArgCmds[def.full] {
 		p.next()
 		c.force = true
 	}
@@ -1218,8 +1219,11 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 		}
 		// :set splits its words on blanks only (nvi argv_exp3 isblank), so
 		// a <carriage-return> (a CRLF .exrc line) is part of the last word.
+		// Trailing blanks stay for setArgs, which drops them, so that an
+		// escaped one is kept: ":set filec=\<Tab>" sets a tab (nvi splits
+		// the words before ex_cmd skips trailing blanks; D425).
 		if c.def.full == "set" {
-			return strings.Trim(v, " \t")
+			return strings.TrimLeft(v, " \t")
 		}
 		// A buffer name may be any character but a blank (nvi "b"
 		// syntax), ^K and ^L too.

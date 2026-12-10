@@ -452,6 +452,9 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			m.rejectCount(e, u)
 			return
 		}
+		if m.illegalBuffer(e, unicode.ToUpper(ev.Rune)-'@') {
+			return
+		}
 		if m.op != 0 && !ctrlOpMotion(ev.Rune) {
 			m.rejectMotion(e, "^"+string(unicode.ToUpper(ev.Rune)), nviCtrlCmd(ev.Rune))
 			return
@@ -481,6 +484,9 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		r := 'b'
 		if ev.Key == KeyPageDown {
 			r = 'f'
+		}
+		if m.illegalBuffer(e, unicode.ToUpper(r)-'@') {
+			return
 		}
 		if m.op != 0 {
 			m.rejectMotion(e, "^"+string(unicode.ToUpper(r)), true)
@@ -528,16 +534,16 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		return
 	}
 
-	// A buffer before a command that takes none goes to usage, and the
-	// command does not run (nvi vi/vi.c v_cmd, "Illegal buffer": no V_OBUF
-	// in the command's vikeys[] flags). ~ takes no buffer, also as the
-	// tildeop operator (tmotion).
-	if r == '~' && m.reg != 0 && m.op == 0 {
-		if s.opts.Bool("tildeop") {
-			m.rejectCount(e, opUsage('~'))
-		} else {
-			m.rejectCount(e, "[count]~")
-		}
+	// <CR> and <backspace> are the commands ^M and ^H to nvi, which names
+	// them in the usage message.
+	key := r
+	switch ev.Key {
+	case KeyEnter:
+		key = '\r'
+	case KeyBackspace:
+		key = '\b'
+	}
+	if m.illegalBuffer(e, key) {
 		return
 	}
 
@@ -818,6 +824,36 @@ func (m *vimode) rejectCount(e *Engine, usage string) {
 	m.op, m.opCount, m.opReg = 0, 0, 0
 	m.reg = 0
 	m.count, m.haveCount = 0, false
+}
+
+// viBufferCmds are the vi commands that take a buffer: the vikeys[]
+// entries with V_OBUF in nvi's vi/v_cmd.c, and C D S Y, which nvi runs as
+// their aliases c$ d$ c_ y_ (vi/vi.c v_alias). '.' takes one too: it
+// replaces the buffer of the command repeated.
+const viBufferCmds = "PXcdpsxyCDSY."
+
+// illegalBuffer implements nvi's "Illegal buffer" check (vi/vi.c v_cmd): a
+// buffer before a command that takes none goes to usage, as an illegal
+// count does (rejectCount), and the command does not run; the keys after it
+// run as new commands ("aj, "a>>, "aiX, "a^Z; D290, and ~ in D157). key is
+// the command's key as nvi's vikeys[] indexes it, a control key as its
+// control code. A key that is no vi command is not checked here: nvi says
+// it "isn't a vi command" first. Only the command key is checked, not the
+// motion of an operator. It reports whether the command was refused.
+func (m *vimode) illegalBuffer(e *Engine, key rune) bool {
+	if m.reg == 0 || m.op != 0 || key < 0 || int(key) >= len(viKeyTable) ||
+		strings.ContainsRune(viBufferCmds, key) {
+		return false
+	}
+	u := viKeyTable[key].usage
+	if u == "" {
+		return false
+	}
+	if key == '~' && e.scr.opts.Bool("tildeop") {
+		u = opUsage('~') // the tildeop operator, nvi tmotion
+	}
+	m.rejectCount(e, u)
+	return true
 }
 
 // cancelCommand implements <ESC> in vi command mode (nvi v_cmd's esc: handling).
