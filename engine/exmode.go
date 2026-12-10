@@ -557,11 +557,22 @@ func (e *Engine) exFeedDone(err error, silent bool) ([]string, error) {
 		// background screen) leaves its message for that screen's status
 		// line. The queued file status is printed after everything else.
 		show := !silent
+		m := e.scr.msg
+		if silent && e.scr.msgKind == MsgError {
+			// An error message from a command that still succeeds
+			// (":display t" with too few columns): nvi's msgq drops
+			// only M_INFO in silent mode (common/msg.c), and a script
+			// names its line.
+			show = true
+			if w := e.msgWhere(); w != "" && !strings.HasPrefix(m, w) && !strings.HasPrefix(m, "Error: "+w) {
+				m = e.placeMsg(m)
+			}
+		}
 		if e.scr.msg == e.statusMsg && (e.statusPending || e.silent || e.batch) {
 			show = false
 		}
 		if show {
-			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, e.scr.msg, e.scr.msgKind == MsgError)
+			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, e.scr.msgKind == MsgError)
 		}
 		e.scr.msg = ""
 	}

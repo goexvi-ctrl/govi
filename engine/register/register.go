@@ -46,6 +46,11 @@ type Set struct {
 	unnamed  Text
 	named    map[rune]Text
 	numbered [9]Text // index 0 == register "1"
+	// order lists the buffers that exist, named and numbered, newest first:
+	// nvi keeps its cut buffers on a list (cutq), adding a buffer at the
+	// head when a cut first creates it, and :display buffers walks that
+	// list. cb_rotate renames the numbered ones in place and drops "9".
+	order []rune
 }
 
 // New returns an empty register set.
@@ -103,12 +108,49 @@ func (s *Set) StoreCut(name rune, t Text, numbered bool) {
 	s.unnamed = t
 	if numbered {
 		copy(s.numbered[1:], s.numbered[:8]) // shift 1..8 -> 2..9 (cb_rotate)
+		s.rotateOrder()
 	}
 	s.storeNamed(name, t)
+	if name != 0 {
+		s.noteBuffer(Fold(name))
+	}
 	if numbered {
 		s.numbered[0] = t
+		s.noteBuffer('1')
 	}
 }
+
+// rotateOrder is cb_rotate's renaming on the buffer list: "1"-"8" become
+// "2"-"9" where they stand, and the old "9" is dropped.
+func (s *Set) rotateOrder() {
+	out := s.order[:0]
+	for _, r := range s.order {
+		switch {
+		case r == '9':
+			continue
+		case r >= '1' && r <= '8':
+			r++
+		}
+		out = append(out, r)
+	}
+	s.order = out
+}
+
+// noteBuffer puts buffer name at the head of the buffer list unless it is
+// there already (nvi cut: a new CB is inserted at the head of cutq).
+func (s *Set) noteBuffer(name rune) {
+	for _, r := range s.order {
+		if r == name {
+			return
+		}
+	}
+	s.order = append([]rune{name}, s.order...)
+}
+
+// Order returns the names of the existing buffers, named and numbered, in
+// nvi's cut buffer list order: the most recently created first. Upper-case
+// names are folded; a buffer may be empty.
+func (s *Set) Order() []rune { return append([]rune(nil), s.order...) }
 
 func (s *Set) storeNamed(name rune, t Text) {
 	switch {

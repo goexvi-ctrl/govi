@@ -40,6 +40,10 @@ type tagMatch struct {
 	line   int64  // cscope: source line number
 	search string // cscope: source-line text ("" => jump by line number)
 	cscope bool
+	// shown, when set, is the file :display tags names for this match: a
+	// jump made while the match was current left that file, and nvi's
+	// tagq_push points the TAG's frp at it for good. "" names file.
+	shown string
 }
 
 // gotoTagMatch switches to m's file (when different) and positions the cursor:
@@ -120,6 +124,13 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 	ns := e.scr
 	if istmp {
 		saved.file, saved.line, saved.col = ns.name, ns.cursor.Line, ns.cursor.Col
+	}
+	if saved.matchIdx < len(saved.matches) {
+		// The group being left names its current match by the saved
+		// file from now on (nvi tagq_push: rtqp->current->frp). A copy:
+		// the group may be shared with another screen's stack.
+		saved.matches = append([]tagMatch(nil), saved.matches...)
+		saved.matches[saved.matchIdx].shown = saved.file
 	}
 	ns.tagStack = append(ns.tagStack[:len(ns.tagStack):len(ns.tagStack)], saved)
 	ns.tagMatches, ns.tagMatchIdx = matches, 0

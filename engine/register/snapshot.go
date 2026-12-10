@@ -1,5 +1,7 @@
 package register
 
+import "slices"
+
 // Session snapshots. Registers survive a session handed to another editor
 // process (govi's :gui, which moves the terminal session into GoVi.app), so
 // a yank made in the terminal can still be put in the GUI. Snapshot/Restore
@@ -21,6 +23,9 @@ type Snapshot struct {
 	Unnamed  SnapText            `json:"unnamed,omitempty"`
 	Named    map[string]SnapText `json:"named,omitempty"`
 	Numbered []SnapText          `json:"numbered,omitempty"`
+	// Order is the buffer list order (Set.Order), each name a single-rune
+	// string as in Named.
+	Order []string `json:"order,omitempty"`
 }
 
 // Snapshot returns a copy of the register set.
@@ -50,6 +55,13 @@ func (s *Set) Snapshot() Snapshot {
 	for i := 0; i <= last; i++ {
 		out.Numbered = append(out.Numbered, exportText(s.numbered[i]))
 	}
+	for _, name := range s.order {
+		key := string(name)
+		if name == NulName {
+			key = "\x00"
+		}
+		out.Order = append(out.Order, key)
+	}
 	return out
 }
 
@@ -73,6 +85,32 @@ func (s *Set) Restore(snap Snapshot) {
 			break
 		}
 		s.numbered[i] = importText(t)
+	}
+	s.order = nil
+	for _, name := range snap.Order {
+		r := []rune(name)
+		if len(r) != 1 {
+			continue
+		}
+		if r[0] == 0 {
+			r[0] = NulName
+		}
+		s.order = append(s.order, r[0])
+	}
+	// A snapshot without an order (from an older govi) lists its buffers
+	// in name order, the numbered ones 1 to 9.
+	if len(snap.Order) == 0 {
+		var names []rune
+		for name := range s.named {
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		s.order = names
+		for i, t := range s.numbered {
+			if !t.Empty() {
+				s.order = append(s.order, rune('1'+i))
+			}
+		}
 	}
 }
 

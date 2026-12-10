@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"govi/engine/register"
 )
 
 // Background-screen and resize commands: :bg, :fg/:Fg, :resize, :display screens
@@ -286,59 +288,91 @@ func (e *Engine) exDisplay(c *exCmd) error {
 	}
 }
 
-// displayTags implements :display t[ags] (nvi ex_tag_display): the tag stack,
-// most recent first, numbered from 1, showing the file each tag jump landed in
-// and the tag (or cscope pattern) searched for. The current entry -- the most
-// recent jump, where the cursor sits now -- is marked with '*'.
+// displayTags implements :display t[ags] (nvi ex_tag_display): nvi's tag
+// queue, newest first, numbered from 1. Each entry is a tag group (a TAGQ):
+// every match of the tag gets a line, the number and the tag searched for
+// (or the cscope query) only on the first, and a '*' after the file name of
+// the group's current match. The last entry is the starting location, with
+// no tag. With 34 columns or fewer nvi says "Display too small.".
 //
-// govi stores the location saved *before* each jump, so the file a jump landed
-// in is the file saved by the next jump; the newest jump's target is the current
-// file.
+// govi keeps the location saved before each jump (tagStack[k]) with the
+// group that was current there; the newest group is the screen's own. A
+// match is named by its file, or by the file a later jump left while it was
+// current (tagMatch.shown).
 func (e *Engine) displayTags() error {
 	s := e.scr
-	if len(s.tagStack) == 0 {
+	n := len(s.tagStack)
+	if n == 0 {
 		s.msg, s.msgKind = tagStackEmptyMsg, MsgInfo
 		return nil
 	}
+	cols := s.statusCols()
+	if cols <= tagNameCols+4 {
+		s.msg, s.msgKind = "Display too small.", MsgError
+		return nil
+	}
 	var lines []string
-	for i := len(s.tagStack) - 1; i >= 0; i-- {
-		current := i == len(s.tagStack)-1
-		dest := s.name
-		if !current {
-			dest = s.tagStack[i+1].file
+	for k, num := n, 1; k >= 0; k, num = k-1, num+1 {
+		var group []tagMatch
+		var idx int
+		var tag string
+		switch {
+		case k == n:
+			group, idx, tag = s.tagMatches, s.tagMatchIdx, s.tagStack[n-1].tag
+		case k > 0:
+			group, idx, tag = s.tagStack[k].matches, s.tagStack[k].matchIdx, s.tagStack[k-1].tag
+		default:
+			// The starting location: nvi's placeholder TAGQ, one
+			// entry naming its file.
+			group = []tagMatch{{file: s.tagStack[0].file}}
 		}
-		if dest == "" {
-			dest = "[No file]"
+		for i, m := range group {
+			file := m.file
+			if m.shown != "" {
+				file = m.shown
+			}
+			lines = append(lines, formatTagLine(num, i == 0, file, tag, i == idx, cols))
 		}
-		num := len(s.tagStack) - i
-		lines = append(lines, formatTagLine(num, dest, s.tagStack[i].tag, current))
 	}
 	e.showOutput(lines)
 	return nil
 }
 
-// formatTagLine renders one :display tags row, mirroring nvi's column layout: a
-// right-justified file name (long names truncated to their tail after "...")
-// followed by an optional '*' current marker and the tag name.
-func formatTagLine(num int, file, tag string, current bool) string {
-	const nameW = 30
+// tagNameCols is the width nvi's :display tags gives a file name (L_NAME).
+const tagNameCols = 30
+
+// formatTagLine renders one :display tags row as nvi's ex_tag_display does:
+// the entry number (first match of a group only), the file name right
+// justified in 30 columns (a longer one cut to "..." and its last 26
+// characters), a '*' for the current match, and on a group's first row the
+// tag, when the screen has room for 25 columns after the name, cut to fit.
+func formatTagLine(num int, first bool, file, tag string, current bool, cols int) string {
+	const space, tagMin = 5, 20 // nvi L_SPACE, L_TAG
 	var b strings.Builder
-	fmt.Fprintf(&b, "%2d ", num)
-	if r := []rune(file); len(r) > nameW {
-		fmt.Fprintf(&b, "   ... %s", string(r[len(r)-(nameW-4):]))
+	if first {
+		fmt.Fprintf(&b, "%2d ", num)
 	} else {
-		fmt.Fprintf(&b, "   %*s", nameW, file)
+		b.WriteString("   ")
+	}
+	if r := []rune(file); len(r) > tagNameCols {
+		fmt.Fprintf(&b, "   ... %s", string(r[len(r)-(tagNameCols-4):]))
+	} else {
+		fmt.Fprintf(&b, "   %*s", tagNameCols, file)
 	}
 	if current {
 		b.WriteByte('*')
 	}
-	if tag != "" {
+	if first && tag != "" && cols-tagNameCols >= tagMin+space {
+		r := []rune(tag)
+		if max := cols - (tagNameCols + space); len(r) > max {
+			r = r[:max]
+		}
 		if current {
 			b.WriteString("    ")
 		} else {
 			b.WriteString("     ")
 		}
-		b.WriteString(tag)
+		b.WriteString(string(r))
 	}
 	return b.String()
 }
@@ -396,25 +430,61 @@ func wrapToWidth(s string, width int) []string {
 	return append(out, string(r))
 }
 
-// displayBuffers lists the named cut buffers and their first line (a compact
-// form of nvi's buffer display).
+// displayBuffers implements :display b[uffers] (nvi ex_display.c bdisplay):
+// the named buffers, then the numbered ones, each in the order of nvi's cut
+// buffer list (the most recently created first), and last the default
+// buffer, the text of the latest cut. Each buffer is a header line
+// ("********** a (line mode)") and its text, a control character shown as
+// ^X (db, KEY_NAME). An empty buffer is skipped; the default buffer is shown
+// once anything was cut.
 func (e *Engine) displayBuffers() error {
-	var lines []string
-	for r := 'a'; r <= 'z'; r++ {
-		t := e.scr.regs.Get(r)
-		if t.Empty() {
-			continue
-		}
-		first := ""
-		if len(t.Lines) > 0 {
-			first = string(t.Lines[0])
-		}
-		lines = append(lines, fmt.Sprintf("%c  %s", r, first))
-	}
-	if len(lines) == 0 {
+	regs := e.scr.regs
+	order := regs.Order()
+	def := regs.Get(0)
+	if len(order) == 0 && def.Empty() {
 		e.scr.msg, e.scr.msgKind = "No cut buffers to display", MsgInfo
 		return nil
 	}
+	var lines []string
+	isDigit := func(r rune) bool { return r >= '0' && r <= '9' }
+	for _, digits := range []bool{false, true} {
+		for _, name := range order {
+			if isDigit(name) != digits {
+				continue
+			}
+			if t := regs.Get(name); !t.Empty() {
+				lines = appendBufferDisplay(lines, bufferDisplayName(name), t)
+			}
+		}
+	}
+	if !def.Empty() {
+		lines = appendBufferDisplay(lines, "default buffer", def)
+	}
 	e.showOutput(lines)
 	return nil
+}
+
+// bufferDisplayName is how :display buffers names buffer r (nvi KEY_NAME).
+func bufferDisplayName(r rune) string {
+	if r == register.NulName {
+		return "^@"
+	}
+	return exCharName(r)
+}
+
+// appendBufferDisplay adds one buffer to a :display buffers listing (nvi db).
+func appendBufferDisplay(lines []string, name string, t register.Text) []string {
+	mode := " (character mode)"
+	if t.Kind == register.LineWise {
+		mode = " (line mode)"
+	}
+	lines = append(lines, "********** "+name+mode)
+	for _, ln := range t.Lines {
+		var b strings.Builder
+		for _, r := range ln {
+			b.WriteString(exCharName(r))
+		}
+		lines = append(lines, b.String())
+	}
+	return lines
 }

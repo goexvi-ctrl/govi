@@ -144,7 +144,11 @@ func (e *Engine) cscopeDrain(cont *cscopeCont) error {
 		e.scr.msg, e.scr.msgKind = "No matches for query", MsgInfo
 		return nil
 	}
-	return e.tagqPush(cont.pattern, cont.matches, cont.force, false)
+	// The group's tag is the query as nvi's create_cs_cmd stores it in
+	// tqp->tag, the type letter, a space and the pattern ("g bar"), which
+	// :display tags shows.
+	query := cscopeQueries[cont.num:cont.num+1] + " " + cont.pattern
+	return e.tagqPush(query, cont.matches, cont.force, false)
 }
 
 // readCscope reads one connection's answer (nvi parse): preamble lines, the

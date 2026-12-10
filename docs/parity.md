@@ -416,8 +416,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
   ex-screen layout, info-message pagination), not behavior gaps.
 - **Ex commands:** 72 of 74 in-scope commands done. Genuine gaps: `^D` scroll,
   `:mkexrc`. Out of scope: `:open`, `:perl`, `:perldo`, `:script`,
-  `:tcl`. `:display` answers all four subcommands but formats `buffers` and
-  `tags` differently from nvi.
+  `:tcl`. `:display` answers all four subcommands in nvi's formats.
 - **Options:** all 73 shared nvi options are settable; ~31 are functional and ~42
   are inert placeholders (several inert by design: scripting/terminal-optimization
   hints). 8 nvi options are omitted entirely (encoding, a couple
