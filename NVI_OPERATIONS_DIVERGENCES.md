@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 515 (D001-D515). D258-D515 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 517 (D001-D517). D258-D517 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -273,7 +273,7 @@ Notes on the reading:
 76. [FIXED] [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
-79. [D158](#D158) + [D169](#D169) + [D165](#D165) -- `:map` and `:ab` listings, and the map / unmap / abbreviate error messages, are missing -- `:map` and `:ab` print nothing; bad definitions fail silently
+79. [FIXED] [D158](#D158) + [D169](#D169) + [D165](#D165) -- `:map` and `:ab` listings, and the map / unmap / abbreviate error messages, are missing -- `:map` and `:ab` print nothing; bad definitions fail silently
 80. [FIXED] [D124](#D124) -- `:tag!` / `:tagpop!` / ^] do not override a modified buffer -- "No write since last change" where nvi forces; the safe direction
 81. [FIXED] [D237](#D237) -- autowrite is not honored by ^T / :tagpop -- regression; govi refuses instead of writing and popping
 82. [FIXED] [D125](#D125) -- Tags: paths relative to the tags file, `:tagp` arguments, the stack after `:Ta`, unsorted files, line past EOF -- a tags file in another directory resolves against cwd and opens a nonexistent file. Excluded: the `:display t` format ([DISCUSS FIRST])
@@ -440,7 +440,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
 - level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
 - level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display" -- [FIXED] 2026-12-08
-- level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
+- [FIXED] level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
 - level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message -- [FIXED] 2026-12-08
 - level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video -- fixed 2026-12-08
 - level 5: [D298](#D298) -- a prefix of an option name (`:set fo?`) found a govi-only option -- fixed 2026-12-08
@@ -661,6 +661,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D513](#D513) -- a file switch in a map followed by one command leaves the status row blank (nvi keeps the file status)
 - level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug; proposed keep)
 - [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
+- level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
+- level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key (govi's terminal keys are not maps; proposed keep)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -689,12 +691,12 @@ bug. They are not in the ranked list.
 - [D064](#D064) -- dT / cT / yT with the target right next to the cursor -- keep govi (nvi builds a reversed range and deletes the target)
 - [D077](#D077) -- A /RE/ address starts searching at the cursor column -- keep govi (POSIX and exref: search from the next line); nvi has done this since 1993, so the user may still want to decide
 - [D132](#D132) -- :preserve / :recover: recovered content -- keep govi (the oracle build's :preserve leaves an empty backing file; nvi 1.81.6 recovers the text like govi); also covered by [KEEP (format)], and reproduced only 1/1
-- [D159](#D159) -- noremap: a map typed in the same burst does not fire in nvi -- keep govi for this sub-case (stale pointer in nvi's key.c). The rest of the entry, recursive `remap`, was decided 2026-12-10: follow nvi
+- [D159](#D159) -- noremap: a map typed in the same burst does not fire in nvi -- keep govi for this sub-case (stale pointer in nvi's key.c). The rest of the entry, recursive `remap`, was decided 2026-12-10: follow nvi (fixed b6fcc29)
 - [D175](#D175) -- A batch script line that is only an address stops nvi's script -- keep govi (nvi aborts with SIGABRT); ideally apply the last p / l / # format to the bare address
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D515, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D517, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -3225,7 +3227,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D158"></a>
 
-### D158 -- :map and :map! with no arguments list nothing in govi
+### D158 -- :map and :map! with no arguments list nothing in govi [FIXED]
 - Kind: behavioral
 - Operation(s): `:map` `:map!` (listing)
 - Fixture: `F`
@@ -3235,11 +3237,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the function-key (`#0`-`#9`) listing is also absent.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi for user maps (see [D295](#D295)). govi has no cursor-key maps as map entries: check whether listing them is meaningful and report before inventing any.
+- Fixed (2026-12-10, user: follow nvi): `:map` and `:map!` with no argument list the maps as nvi's seq_dump does (sorted, `^X` names, the right side at the next multiple of 6 columns, the overlay when there is more than one line), or say "No command map entries" / "No input map entries" (M_INFO: silent in a script). govi's cursor keys are a fixed decode table, not maps (not removable with `:unmap`, absent in GoVi.app), so nvi's terminal cursor-key lines are not listed ([D517](#D517)); a `#N` map is not listed (nvi lists the terminal string it is bound to). Test: engine/maplist_d158_test.go TestMapListing.
 - Found by: insmap ":map -- listing"
 
 <a id="D159"></a>
 
-### D159 -- Maps are not expanded recursively (remap); noremap [KEEP (noremap burst)]
+### D159 -- Maps are not expanded recursively (remap); noremap [KEEP (noremap burst)] [FIXED]
 - Kind: behavioral
 - Operation(s): `remap`, `:map`, `:map!`
 - Fixture: `F` ; options `txt` (3 lines)
@@ -3252,6 +3255,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- deferred -- do not fix without discussion:** Recursive map expansion (`remap`) was deliberately deferred: "do NOT fix without discussion". The noremap burst sub-case is an nvi bug (see the review bullet). Decided by: earlier session. Source: qa/CORNERS.md Part C #5; engine/maps.go.
 - Re-checked (research agent r2timing, 2026-12-08): timing only: a two-key pending prefix (`:map xyz dd`, `xy`) times out after keytime in both editors; the buffers are identical and only the redraw differs ([D208](#D208)). remap was not touched.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi for `remap`, including its loop limit and message; keep govi for the `noremap` burst case.
+- Fixed (2026-12-10, user: follow nvi): with `remap` (the default) a map's right side is mapped again as it is read (common/key.c), in the mode it is read in, except where it begins with its own left side (CH_NOMAP: `map n nz.`, `map! { {^M`). nvi has NO loop limit (key.c: "the only recourse the user has in an infinite macro loop is to interrupt"; the decision text assumed one), so govi has none either: a map that never ends runs until ^C, which shows "Interrupted", or "Interrupted: mapped keys discarded" when mapped keys were still queued; `map x 2x` ends as an interrupt with no "Number larger" message (nvi then stays unresponsive: not copied). The expansion is spliced into one queue, so an X/Y loop uses no stack. The `noremap` burst case is kept. Left: a left side cannot span past the end of one map's expansion into the following keys; [D517](#D517). Tests: engine/remap_d159_test.go TestRemap, TestRemapKeepsMapRules, TestRemapInterrupt, TestRemapLoopStops.
 - Found by: insmap "map recursion (remap)"; options "remap -- chained maps not followed; noremap semantics differ"
 
 <a id="D160"></a>
@@ -3323,7 +3327,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D165"></a>
 
-### D165 -- :map / :unmap / :unab error messages are missing
+### D165 -- :map / :unmap / :unab error messages are missing [FIXED]
 - Kind: cosmetic
 - Operation(s): `:map` `:unmap` `:unab` errors
 - Fixture: `F`
@@ -3333,6 +3337,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: options also saw nvi's verbose `:unmap` message (`"x" isn't currently mapped.`) with govi silent.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: nvi's map / unmap / unab usage and error messages.
+- Fixed (2026-12-10, user: follow nvi): "Usage: map[!] [keys replace]" (also for `:map #1` and a single `:`), "The %s character may not be remapped" for a single `<escape>` or `<newline>` in command mode (`:map!` and longer left sides are allowed), "Usage: unm[ap][!] word" for zero or two words; `"x" isn't currently mapped` and the `:unab` messages unchanged. Test: engine/maplist_d158_test.go TestMapErrors.
 - Found by: insmap ":map / :unmap / :unabbreviate -- error messages missing"; options Coverage (verbose)
 
 <a id="D166"></a>
@@ -3378,7 +3383,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D169"></a>
 
-### D169 -- :ab / :unab listing and error messages are missing
+### D169 -- :ab / :unab listing and error messages are missing [FIXED]
 - Kind: cosmetic
 - Operation(s): `:ab` (listing and errors), `:unab`
 - Fixture: `G`
@@ -3387,6 +3392,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: prints nothing for all of these.
 - Reproduced: 3/3
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: `:ab` listing, nvi's abbreviation errors, and `:ab a b c d` defines `a` as `b c d`.
+- Fixed (2026-12-10, user: follow nvi): `:ab` with no argument lists the abbreviations (one line on the status row, more in the overlay) or says "No abbreviations to display"; nvi's three errors (must end with a "word" character; may not contain tabs or spaces; may not mix word/non-word characters except at the end), `:ab!` takes `!` as the word; `:ab a b c d` defines `a` as `b c d`. Word characters are govi's (Unicode letters and digits; nvi: bytes up to 255; not compared for non-ASCII). Test: engine/maplist_d158_test.go TestAbbrevListAndErrors.
 - Found by: insmap ":abbreviate and :unabbreviate -- listing and error messages 105-108"
 
 <a id="D170"></a>
@@ -5309,7 +5315,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D295"></a>
 
-### D295 -- `:map` with no arguments lists nothing
+### D295 -- `:map` with no arguments lists nothing [FIXED]
 - Kind: behavioral
 - Operation(s): `:map`
 - Fixture: any
@@ -5319,6 +5325,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi (with [D158](#D158)).
+- Fixed (2026-12-10, user: follow nvi): with [D158](#D158), in vi and in batch mode. Test: engine/maplist_d158_test.go TestMapListing.
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 <a id="D296"></a>
@@ -8489,6 +8496,32 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: govi-only behaviour. Probably the front end's pending raw-mode read swallows the line. Fix in govi (no nvi rule to follow).
 - Fixed (2026-12-10, govi only): SIGQUIT drains the raw reader while its scanner is still running and keeps those bytes for the ex line, so the first ex line typed is run. A write in the same instant as the signal can still be a vi key. Test: cmd/govi/pty_test.go TestPtySigQuitFirstExLine.
 - Found by: fixmapsplit agent
+
+<a id="D516"></a>
+
+### D516 -- `^V` before a cursor key's escape sequence on the colon line
+- Kind: behavioral
+- Operation(s): quoting a terminal escape sequence with `^V` on the colon line (for example to map it)
+- Fixture: any file
+- Keys: `:map Q ^V^[[A<CR>:map<CR>` with the bytes `\x16\x1b[A` sent together
+- nvi: the `^V` quotes the `<escape>`; the map is `Q  ^[[A` and `:map` lists it.
+- govi: the terminal front end decodes `^[[A` as the Up key before the colon line sees the `^V`, so no map is defined ("No command map entries").
+- Reproduced: fixmaps2 agent (goterm), 2026-12-10; same at HEAD before the D159 change
+- Notes: not an nvi bug. Related: [D517](#D517), [D366](#D366) (literal-next).
+- Found by: fixmaps2 agent
+
+<a id="D517"></a>
+
+### D517 -- a cursor-key string in a map's right side is not the cursor key
+- Kind: behavioral
+- Operation(s): a map whose right side contains a terminal key sequence (`^[[A`)
+- Fixture: a file of 3+ lines
+- Keys: `:map Q ^V^[[A` (bytes split so the sequence is quoted), then `jjQ`
+- nvi: `^[[A` is remapped through the terminal's cursor-up map to `k` (cursor on line 2).
+- govi: runs `<Esc>`, `[`, `A` and shows "Usage: [[".
+- Reproduced: fixmaps2 agent (goterm), 2026-12-10
+- Notes: nvi's terminal keys are ordinary maps (seq.c, listed by `:map`); govi's are a fixed decode table in the terminal front end (and do not exist in GoVi.app), so they cannot be remapped or listed. Proposed keep: making them maps is a design change for a rare case. Recorded in docs/parity.md (`remap`, `map`). Related: [D158](#D158), [D516](#D516).
+- Found by: fixmaps2 agent
 
 ## Excluded / not counted
 
