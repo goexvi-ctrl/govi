@@ -286,7 +286,8 @@ func lrEnd(dl DisplayLine, col int) int {
 // brings the column just past the cursor's character, cnt, onto the screen,
 // by steps of ss (the sidescroll option). first is the width of an unshifted
 // row (the screen less the line number), cols the width of a shifted one.
-// changed is false when the screen need not move. nvi takes an empty line's
+// changed is false when the screen need not move. A step past the cursor
+// stops with the cursor's column at the left. nvi takes an empty line's
 // cnt of 0 as a move to the left, which "moves" to shift 0 even when the
 // shift was already 0.
 func lrShift(off, cnt, first, cols, ss int) (int, bool) {
@@ -304,8 +305,12 @@ func lrShift(off, cnt, first, cols, ss int) (int, bool) {
 		if need > ss {
 			k = (need + ss - 1) / ss
 		}
-		if ss > (math.MaxInt-off)/k {
-			return math.MaxInt, true
+		// A step can overshoot the cursor: nvi then shows a window
+		// without it and crashes on the negative cursor column (vs_paint
+		// computes cnt - off as a size_t). govi stops at the cursor's
+		// column, which is put at the left of the screen (D505).
+		if ss > (math.MaxInt-off)/k || off+k*ss >= cnt {
+			return cnt - 1, true
 		}
 		return off + k*ss, true
 	}

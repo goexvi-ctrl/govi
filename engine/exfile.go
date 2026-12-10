@@ -258,6 +258,14 @@ func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 	if n := s.store.Lines(); n > 0 {
 		s.cursor = Pos{Line: n, Col: 0}
 	}
+	if place == plusNewScreen && s.msg != "" && s.msg == e.statusMsg {
+		// nvi runs the +cmd of :E in the new screen after its vi loop
+		// has switched to it and shown the status line; the +cmd is an
+		// ex command whose end repaints the mode line over it, so the
+		// file name is left, or the +cmd's own message (D512).
+		s.msg, s.msgKind, s.statusText = "", MsgNone, ""
+		e.statusMsg = ""
+	}
 	err := e.exExecute(cmd)
 	s = e.scr
 	switch place {

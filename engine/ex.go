@@ -234,7 +234,7 @@ var errSilent = errors.New("")
 // in vi mode it only rings the bell, unless the verbose option is set.
 func (e *Engine) berr(msg string) error {
 	if e.scr.mode != ModeExText && !e.scr.opts.Bool("verbose") {
-		e.fe.Bell()
+		e.berrBell()
 		return errSilent
 	}
 	return errors.New(msg)
@@ -374,7 +374,7 @@ func (e *Engine) runColon(line string) {
 				}
 			}
 			if len(kept) < len(msgs) {
-				e.fe.Bell()
+				e.berrBell()
 			}
 			msgs = kept
 		}

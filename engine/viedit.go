@@ -568,7 +568,7 @@ func (e *Engine) replaceChar(c rune, count int, split bool, m *vimode) {
 	s := e.scr
 	line := s.lineRunes(s.cursor.Line)
 	if s.cursor.Col+count > len(line) {
-		e.fe.Bell()
+		e.berrBell() // nvi v_replace: M_BERR (v_eol)
 		return
 	}
 	e.beginChange()

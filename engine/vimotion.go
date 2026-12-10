@@ -494,7 +494,7 @@ func (e *Engine) markBerr(msg string) {
 // the message.
 func (e *Engine) failMotionBell() {
 	if !e.motionBerrSet {
-		e.fe.Bell()
+		e.berrBell()
 	}
 	e.motionBerrSet = false
 }
@@ -513,7 +513,7 @@ func (e *Engine) viBerr(msg string) {
 		e.scr.msg, e.scr.msgKind = msg, MsgError
 		return
 	}
-	e.fe.Bell()
+	e.berrBell()
 }
 
 func (e *Engine) upErr(from int64) {

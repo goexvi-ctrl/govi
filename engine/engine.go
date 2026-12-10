@@ -150,6 +150,9 @@ type Engine struct {
 	// bells counts the bells rung (bellCounter), so the vi loop can tell a
 	// command that failed (nvi vi/vi.c goto err) from one that did not.
 	bells int
+	// bellSched is nvi's G_BELLSCHED: an M_BERR bell waiting to be rung
+	// (berrBell, ringScheduledBell).
+	bellSched bool
 	// host is the frontend as given to New; fe wraps it to count bells.
 	// Optional frontend interfaces are looked up on host.
 	host Frontend

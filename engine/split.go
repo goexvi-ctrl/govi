@@ -394,14 +394,16 @@ func (e *Engine) discardCurrentScreen(toBackground bool) {
 	target.scrollToCursor()
 	// The joined screen gets a fresh status line (nvi vs_join sets SC_STATUS),
 	// so it reports the current state -- e.g. a file left modified through a
-	// screen that shared it.
-	e.setStatusMsg(target)
+	// screen that shared it. It is set once the screen is the current one,
+	// so the colon command that closed the split shows it as the file
+	// status, with no period (D511).
 	for i, sc := range e.screens {
 		if sc == target {
 			e.setCur(i)
 			break
 		}
 	}
+	e.setStatusMsg(target)
 }
 
 // finishQuit ends an edit of the active screen: when other screens are

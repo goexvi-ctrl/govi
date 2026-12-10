@@ -131,7 +131,18 @@ func (e *Engine) handleCtrlBackslash() {
 		return
 	}
 	if e.scr.mode == ModeInsert || e.scr.mode == ModeReplace {
-		e.vi.finishInsert(e)
+		// Only a SIGQUIT gets here during text input (a typed ^\ is text).
+		// nvi does not catch SIGQUIT, so there is no reference: end the
+		// input as <Esc> would and finish the command, so the insert is
+		// the dot command and the next command does not inherit its
+		// changed flag (which made a motion the dot command).
+		m := e.vi
+		m.finishInsert(e)
+		if !m.replaying {
+			m.rec = append(m.rec, KeyEvent{Key: KeyEscape})
+		}
+		m.finishCommand(e)
+		e.settleUndo()
 	}
 	e.enterExMode()
 }

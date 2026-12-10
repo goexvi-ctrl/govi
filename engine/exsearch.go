@@ -748,7 +748,7 @@ func (e *Engine) substConfirmViDone(err error) {
 			switch {
 			case m == "" || quit && m == q.Error():
 			case strings.HasSuffix(m, pendingDiscardedMsg) && !s.opts.Bool("verbose"):
-				e.fe.Bell()
+				e.berrBell()
 			default:
 				msgs = append(msgs, m)
 			}

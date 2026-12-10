@@ -105,6 +105,12 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 		} else {
 			e.applyTagAddress(m.addr, tag, true)
 		}
+		// The tag is found before nvi's vi loop switches to the new
+		// screen and shows its status line, so the status reports the
+		// tag's line (D512).
+		if ns := e.scr; ns.msg != "" && ns.msg == e.statusMsg {
+			e.setStatusMsg(ns)
+		}
 		// "Display tags in the center of the screen." (ex_tag_Nswitch)
 		e.scr.topNext, e.scr.centerNext = false, true
 		e.noteFileScreen() // nvi ex_tag_Nswitch sets SC_SSWITCH

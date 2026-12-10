@@ -732,7 +732,7 @@ func (e *Engine) curWordErr() error {
 	if e.scr.opts.Bool("verbose") {
 		return fmt.Errorf("Cursor not in a word")
 	}
-	e.fe.Bell()
+	e.berrBell()
 	return nil
 }
 
@@ -849,6 +849,6 @@ func (e *Engine) searchWrapOriginErr() {
 			e.scr.msg, e.scr.msgKind = msg, MsgError
 		}
 	} else {
-		e.fe.Bell()
+		e.berrBell()
 	}
 }

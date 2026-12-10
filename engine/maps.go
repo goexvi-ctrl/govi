@@ -452,11 +452,33 @@ func (e *Engine) replay(rs []rune, mapped bool) {
 		e.mappedNext = mapped && i+1 < len(rs) || i+1 == len(rs) && outer
 		e.curMapped = mapped
 		e.dispatchRune(rs[i])
+		e.placeBetweenCommands()
 	}
 	e.mappedNext, e.curMapped = outer, outerCur
 	if !outer {
 		e.flushMapped = false // the next key is not a mapped one
 	}
+}
+
+// placeBetweenCommands places the screen map after a vi command that ends
+// with more replayed keys waiting. nvi's vi loop calls vs_refresh after every
+// command; while keys wait vs_paint does not draw, but it still moves the
+// map to the cursor (vs_paint sections 5-7, with SC_SCR_TOP or
+// SC_SCR_CENTER after a file switch) and shifts a leftright screen. So the
+// placement of ":e file" or ":tag" in a map is taken from the line the switch
+// set, and a later motion moves from that screen (D508). The last command is
+// placed by Input, as for a typed key.
+func (e *Engine) placeBetweenCommands() {
+	if e.queuedKeys == 0 || e.atAbort {
+		return
+	}
+	s := e.scr
+	if s.mode != ModeCommand || !e.vi.idle() || s.exInput != nil || s.subConfirm != nil ||
+		s.marea != nil || s.rows <= 0 {
+		return
+	}
+	s.clampCursor()
+	s.scrollToCursor()
 }
 
 // replayAtBuffer dispatches the keys of an @ buffer. nvi's v_at pushes them
@@ -499,6 +521,7 @@ func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 		e.mappedNext = src.i == len(rs) && outer
 		e.curMapped = false
 		e.dispatchRune(rs[i])
+		e.placeBetweenCommands()
 	}
 	e.mappedNext, e.curMapped = outer, outerCur
 	if !outer {
@@ -553,7 +576,7 @@ func (e *Engine) flushMappedKeys(msg string) {
 	s := e.scr
 	switch {
 	case !s.opts.Bool("verbose"):
-		e.fe.Bell()
+		e.berrBell()
 	case s.msg != "":
 		s.msg, s.msgKind = s.msg+"; "+msg, MsgError
 	default:
@@ -602,6 +625,11 @@ func (e *Engine) dispatchRune(r rune) {
 		e.dispatchKey(KeyEvent{Rune: 0x7f}) // ^? (DEL): rejected in command mode
 	case r == '\t':
 		e.dispatchKey(KeyEvent{Rune: '\t'})
+	case r == 0 || r >= 0x1c && r < 0x20:
+		// ^@ ^\ ^] ^^ ^_ : the key the terminal front end gives for the
+		// typed control key ('@' '\\' ']' '^' '_' with Ctrl), so a map or
+		// an @ buffer runs the same command as the typed key (D510).
+		e.dispatchKey(KeyEvent{Rune: r + 0x40, Mods: ModCtrl})
 	case r < 0x20:
 		e.dispatchKey(KeyEvent{Rune: r + 0x60, Mods: ModCtrl}) // ^A (1) -> 'a'+Ctrl
 	default:
@@ -792,4 +820,31 @@ type bellCounter struct {
 func (b bellCounter) Bell() {
 	b.e.bells++
 	b.Frontend.Bell()
+}
+
+// Render rings a scheduled bell before the screen is drawn (nvi vs_resolve
+// rings G_BELLSCHED ahead of the refresh).
+func (b bellCounter) Render(v View, cs ChangeSet) {
+	b.e.ringScheduledBell()
+	b.Frontend.Render(v, cs)
+}
+
+// berrBell is the bell of an nvi M_BERR message (common/msg.c msgq sets
+// G_BELLSCHED): it is counted at once, so the vi loop sees the command
+// failed, but rung only at the next resolve -- the end of a command with no
+// mapped keys waiting, or the next screen update -- so the M_BERR bells of
+// a map ring once: a failed motion and the "mapped keys discarded" that
+// follows it give one bell, as in nvi (D509). Bells nvi rings directly
+// (scr_bell) still use fe.Bell.
+func (e *Engine) berrBell() {
+	e.bells++
+	e.bellSched = true
+}
+
+// ringScheduledBell rings a bell scheduled by berrBell (nvi vs_resolve).
+func (e *Engine) ringScheduledBell() {
+	if e.bellSched {
+		e.bellSched = false
+		e.host.Bell()
+	}
 }

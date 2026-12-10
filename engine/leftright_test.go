@@ -95,6 +95,52 @@ func TestLeftRightShift(t *testing.T) {
 	}
 }
 
+// TestLeftRightOvershoot is D505: a sidescroll step that jumps past the
+// cursor makes nvi crash (vs_paint 7e leaves the offset beyond the cursor
+// column and the cursor's screen column underflows). govi stops the shift at
+// the cursor's column, which goes to the left of the screen. Steps that do
+// not overshoot are unchanged (they match nvi).
+func TestLeftRightOvershoot(t *testing.T) {
+	long := strings.Repeat("0123456789", 30) + "\nshort\n"
+	cases := []lrCase{
+		{name: "80l by 100", content: long, keys: ":set leftright sidescroll=100\r80l", line: 1, col: 80, left: 80, x: 0},
+		{name: "81l by 100", content: long, keys: ":set leftright sidescroll=100\r81l", line: 1, col: 81, left: 81, x: 0},
+		{name: "$ by 100", content: long, keys: ":set leftright sidescroll=100\r$", line: 1, col: 299, left: 299, x: 0},
+		{name: "81| by 160", content: long, keys: ":set leftright sidescroll=160\r81|", line: 1, col: 80, left: 80, x: 0},
+		{name: "$ by 159", content: long, keys: ":set leftright sidescroll=159\r$", line: 1, col: 299, left: 299, x: 0},
+		{name: "narrow 21|", content: long, rows: 9, cols: 20, keys: ":set leftright sidescroll=40\r21|", line: 1, col: 20, left: 20, x: 0},
+		{name: "narrow 150|", content: long, rows: 9, cols: 20, keys: ":set leftright sidescroll=40\r150|", line: 1, col: 149, left: 149, x: 0},
+		{name: "narrow number 13|", content: long, rows: 9, cols: 20, keys: ":set leftright number\r13|", line: 1, col: 12, left: 12, x: 0},
+		{name: "narrow number o", content: long, rows: 9, cols: 20, keys: ":set leftright number\roabcdefghijkl", line: 2, col: 12, left: 12, x: 0},
+		// No overshoot: as nvi.
+		{name: "80l by 79", content: long, keys: ":set leftright sidescroll=79\r80l", line: 1, col: 80, left: 79, x: 1},
+		{name: "$ by 79", content: long, keys: ":set leftright sidescroll=79\r$", line: 1, col: 299, left: 237, x: 62},
+		{name: "narrow 21| by 20", content: long, rows: 9, cols: 20, keys: ":set leftright sidescroll=20\r21|", line: 1, col: 20, left: 20, x: 0},
+		{name: "narrow number 12|", content: long, rows: 9, cols: 20, keys: ":set leftright number\r12|", line: 1, col: 11, left: 0, x: 19},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e, _, _ := newTestEngine(t, c.content)
+			if c.rows == 0 {
+				e.Resize(23, 80)
+			} else {
+				e.Resize(c.rows, c.cols)
+			}
+			driveCtl(e, c.keys)
+			s := e.scr
+			if s.cursor.Line != c.line || s.cursor.Col != c.col {
+				t.Errorf("cursor %+v, want line %d col %d", s.cursor, c.line, c.col)
+			}
+			if s.leftCol != c.left {
+				t.Errorf("leftCol %d, want %d", s.leftCol, c.left)
+			}
+			if got := s.lrCursorX(); got != c.x {
+				t.Errorf("cursor x %d, want %d", got, c.x)
+			}
+		})
+	}
+}
+
 // TestLeftRightOff checks that :set noleftright goes back to folding the
 // lines, with the cursor where it was in the wrapped layout.
 func TestLeftRightOff(t *testing.T) {
@@ -321,8 +367,14 @@ func TestLeftRightShiftMath(t *testing.T) {
 		{0, 0, 80, 80, 16, 0, true}, // an empty line
 		{5, 4, 80, 80, 3, 2, true},
 		{0, 1000000, 80, 80, 1, 1000000 - 80, true},
-		{0, 100, 80, 80, math.MaxInt, math.MaxInt, true},
-		{10, 100, 80, 80, math.MaxInt, math.MaxInt, true},
+		// A step past the cursor stops at its column (D505).
+		{0, 100, 80, 80, math.MaxInt, 99, true},
+		{10, 100, 80, 80, math.MaxInt, 99, true},
+		{0, 81, 80, 80, 100, 80, true},
+		{0, 300, 80, 80, 100, 299, true},
+		{0, 13, 12, 20, 16, 12, true},
+		{0, 81, 80, 80, 81, 80, true},
+		{0, 81, 80, 80, 79, 79, true}, // lands on the cursor: kept
 		{math.MaxInt, 5, 80, 80, math.MaxInt, 0, true},
 	}
 	for _, c := range cases {

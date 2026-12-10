@@ -275,6 +275,8 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		// followed by more keys of a map (vi/vi.c log_cursor): the redo
 		// cursor of a change the command made.
 		if !e.mappedKeysWaiting() {
+			// nvi vs_resolve: the M_BERR bells of the command (D509).
+			e.ringScheduledBell()
 			e.settleUndo()
 			// The report option (nvi vs_resolve, at the top of the vi
 			// loop: not between the commands of a map).
