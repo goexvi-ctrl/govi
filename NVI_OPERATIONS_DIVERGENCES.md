@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 520 (D001-D520). D258-D520 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 521 (D001-D521). D258-D521 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -462,7 +462,7 @@ numbered list when the list is next renumbered.
 - level 5: [D314](#D314) -- `:cs find` with no match: nvi hangs (nvi bug, keep govi) -- decided: keep govi
 - level 5: [D315](#D315) -- cscope buffer names, `:recover` alternate name, D251 bell timing -- decided: follow nvi (parts 1, 2); part 3 to look at -- [FIXED] parts 1, 2 (2026-12-08)
 - level 4: [D316](#D316) -- `f^A` searches for "a"; bells and messages for [x, #x, U, u, ~ and o in corner cases -- [FIXED] 2026-12-08
-- level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- deferred (needs a pborman/getopt change)
+- [FIXED] level 3: [D317](#D317) -- `-c 2,4d` (any -c / +cmd with a comma) is refused: "only one -c command may be specified" -- fixed 2026-12-10 without a getopt change
 - level 4: [D318](#D318) -- `:r !cmd`: the utility gets an empty stdin, not the terminal -- decided: follow nvi -- [FIXED] 2026-12-08
 - level 4: [D319](#D319) -- `:e file|cmd` takes "file|cmd" as the file name -- [FIXED] 2026-12-08
 - level 5: [D320](#D320) -- batch `-e -s -c zzz`: no "Press Enter to continue" after the error -- decided: no prompt, run the script -- [FIXED] 2026-12-08
@@ -647,12 +647,12 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D499](#D499) -- an empty insert (`i<Esc>`) does not set the dot command, so `.` repeats the change before it (`x` ... `i<Esc>` ... `.` deletes text)
 - [FIXED] level 5: [D500](#D500) -- `:c` and `:d|a` (a command line ending in ex text input) lose their "N lines deleted" report
 - [FIXED] level 4: [D501](#D501) -- the redo cursor after a filter (`!!sort` then `uu`)
-- level 4: [D502](#D502) -- `U` after an insert that typed a <CR> rewrites the new line (nvi leaves it)
+- [FIXED] level 4: [D502](#D502) -- `U` after an insert that typed a <CR> rewrites the new line (nvi leaves it)
 - level 4: [D503](#D503) -- `U` after a filter restores the cursor line in govi; nvi does nothing (needs a decision, like D010)
 - level 5: [D504](#D504) -- `U`'s report counts lines it did not change in nvi (proposed keep for the multi-line group)
 - [FIXED] level 4: [D505](#D505) -- `leftright`: a sidescroll step past the cursor crashes nvi; govi draws a window without the cursor
 - level 5: [D506](#D506) -- `:set columns=` wider than the terminal (nvi garbles the screen; proposed keep)
-- level 4: [D507](#D507) -- `:vs` with no file: the new screen keeps the cursor column (nvi: column 0)
+- [FIXED] level 4: [D507](#D507) -- `:vs` with no file: the new screen keeps the cursor column (nvi: column 0)
 - [FIXED] level 5: [D508](#D508) -- a file switch inside a map, `@` buffer or tag jump, then motions: the screen placement
 - [FIXED] level 5: [D509](#D509) -- a failed command in a map rings the bell twice
 - [FIXED] level 4: [D510](#D510) -- `^^` and `^]` replayed from a map or `@` buffer are "not a vi command"
@@ -661,11 +661,12 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D513](#D513) -- a file switch in a map followed by one command leaves the status row blank (nvi keeps the file status)
 - level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug; proposed keep)
 - [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
-- level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
+- [FIXED] level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
 - level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key (govi's terminal keys are not maps; proposed keep)
 - level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug; proposed keep)
-- level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
+- [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
+- level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; unconfirmed)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -699,7 +700,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D520, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D521, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5641,7 +5642,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D317"></a>
 
-### D317 -- A -c or +cmd argument with a comma
+### D317 -- A -c or +cmd argument with a comma [FIXED]
 - Kind: behavioral
 - Operation(s): `-c cmd`, `+cmd` on the command line
 - Fixture: any file
@@ -5652,6 +5653,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: any -c command with an address range, `:s` with a comma in the pattern and the like are refused.
 - **Decided (user, 2026-12-08):** leave it for now: the fix needs a change in pborman/getopt.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: `-c` takes its argument whole (an option type that does not split on commas).
+- Fixed (2026-12-10, user: follow nvi): `-c` and `+cmd` take their argument whole (an option type that does not split on commas; the getopt library is unchanged), so `-c 2,4d`, `+2,4d` and `-c %s/c/x,y/` run; a real second `-c` or `+cmd` is still "only one -c command may be specified". Test: cmd/govi/batchscript_test.go TestRun_startupCmdCommaD317.
 - Found by: Level 5 feedback fix agent
 
 <a id="D318"></a>
@@ -8310,7 +8312,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D502"></a>
 
-### D502 -- `U` after an insert that typed a <CR>: govi rewrites the new line
+### D502 -- `U` after an insert that typed a <CR>: govi rewrites the new line [FIXED]
 - Kind: behavioral
 - Operation(s): `U` after `i a A I o O s c R` with <CR>s in the text, and after counted `o` / `O`
 - Fixture: as [D499](#D499)
@@ -8320,6 +8322,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (25 forms)
 - Notes: nvi's txt_resolve (vi/v_txt.c:2682-2691) db_sets only the first line of the input and db_appends every later one, so the later lines have only LOG_LINE_APPEND_F records; log_setline (common/log.c:550) restores only LOG_LINE_RESET_B records for the cursor line and so changes nothing. Not an nvi bug by the code's model; compare [D010](#D010), whose `oabc<Esc>U` single-line case already matches, and whose `ccU` / `SU` sub-case (restore kept) is a different line.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: `U` leaves a line typed after a <CR> in the same insert as it is.
+- Fixed (2026-12-10, user: follow nvi): a line text input adds for a <CR> (or a wrapmargin break) is logged as an append with its final text, as nvi's txt_resolve does, so `U` leaves it as it is (all 25 forms match; `3CX<CR>Y` still differs on line 2 by [D253](#D253)). [D503](#D503), [D504](#D504) and the [D010](#D010) `ccU` / `SU` restore are unchanged. Test: engine/undoaddr_test.go TestULineTypedD502.
 - Found by: hunt1
 
 <a id="D503"></a>
@@ -8380,7 +8383,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D507"></a>
 
-### D507 -- `:vs` with no file: the new screen keeps the cursor column
+### D507 -- `:vs` with no file: the new screen keeps the cursor column [FIXED]
 - Kind: behavioral
 - Operation(s): `:vs` / `:vsplit` with no file argument
 - Fixture: 30 lines `"line NN some text here"`
@@ -8390,6 +8393,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (4 positions, plus 3 leftright forms). `:vs file`, `:vs %`, `:E`, `:E file` and the old screen's cursor after `^W` all match.
 - Notes: nvi vi/vs_split.c:250 vs_vsplit sets the old screen's `cno = 0`, and ex_N_edit (ex/ex_edit.c:136-137) then copies `sp->cno` into the new screen. govi already puts the old screen at column 0 but gives the new one the old column. Probably an nvi accident (`:E` keeps the column), but harmless; not nvi-bug reviewed.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: the new screen's cursor goes to column 0.
+- Fixed (2026-12-10, user: follow nvi): `:vs` with no file opens the new screen at column 0 of the same line, unshifted with leftright (nvi copies the cursor after vs_vsplit zeroed the column); `:vs file`, `:E` and the old screen unchanged. Test: engine/split_test.go TestVsplitNoFileColumnD507.
 - Found by: hunt1
 
 <a id="D508"></a>
@@ -8506,7 +8510,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D516"></a>
 
-### D516 -- `^V` before a cursor key's escape sequence on the colon line
+### D516 -- `^V` before a cursor key's escape sequence on the colon line [FIXED]
 - Kind: behavioral
 - Operation(s): quoting a terminal escape sequence with `^V` on the colon line (for example to map it)
 - Fixture: any file
@@ -8515,6 +8519,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the terminal front end decodes `^[[A` as the Up key before the colon line sees the `^V`, so no map is defined ("No command map entries").
 - Reproduced: fixmaps2 agent (goterm), 2026-12-10; same at HEAD before the D159 change
 - Notes: not an nvi bug. Related: [D517](#D517), [D366](#D366) (literal-next).
+- Fixed (2026-12-10, follow nvi): the terminal front end records the bytes it reads (frontend/tcell/rawtty.go), and a cursor, editing or function key that follows a ^V goes to the engine as those bytes: the <escape> quoted and the rest as text, on the colon line, the ex a/i/c line and in text input (`:map Q ^V<Up>` lists `Q  ^[[A`). [D517](#D517) (cursor keys are not maps) unchanged; GoVi.app has no terminal keys. Left: `A<Up>^V<Down>x` is [D223](#D223). Tests: frontend/tcell/quotekey_test.go TestEscSeqLen, TestQuoteTrackerD516, TestQuotedKeyInputD516.
 - Found by: fixmaps2 agent
 
 <a id="D517"></a>
@@ -8545,7 +8550,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D519"></a>
 
-### D519 -- the first prompt after `vi -t` lacks nvi's shorter form
+### D519 -- the first prompt after `vi -t` lacks nvi's shorter form [FIXED]
 - Kind: cosmetic
 - Operation(s): ex output in vi right after starting with `-t`
 - Fixture: tags as in [D125](#D125)
@@ -8554,6 +8559,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `Press any key to continue [: to enter more ex commands]:`
 - Reproduced: fixdisplay agent (goterm), 2026-12-10
 - Notes: not traced; not an nvi bug as far as known.
+- Fixed (2026-12-10, follow nvi): the -t lookup's SC_FSWITCH stays set until the first command is done (vi/vi.c), so when that command is a colon command its last prompt is "Press any key to continue:" (also a `-c` command after `-t`); the next one has the usual prompt. Test: engine/startupout_test.go TestStartupTagFirstPromptD519.
 - Found by: fixdisplay agent
 
 <a id="D520"></a>
@@ -8568,6 +8574,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixdisplay agent (goterm), 2026-12-10
 - Notes: likely nvi bug (a tag match should go to its tag's file). Proposed keep.
 - Found by: fixdisplay agent
+
+<a id="D521"></a>
+
+### D521 -- the first colon command's output after ex's `vi`
+- Kind: cosmetic
+- Operation(s): a colon command with output right after switching from ex to vi
+- Fixture: main.txt, 4 lines
+- Keys: `ex main.txt`, then `vi<CR>`, then `:1,2p<CR>` (also with `k` in between, or the <CR> sent separately)
+- nvi: no output and no prompt; the screen still shows the file, cursor (1,0).
+- govi: the two lines under the divider and "Press any key to continue [: to enter more ex commands]:".
+- Reproduced: fixmisc3 agent (goterm), 2026-12-10; not traced, may be a probe timing artifact
+- Notes: confirm before fixing. Related: [D519](#D519).
+- Found by: fixmisc3 agent
 
 ## Excluded / not counted
 
