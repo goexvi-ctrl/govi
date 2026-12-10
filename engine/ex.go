@@ -481,7 +481,9 @@ func (e *Engine) runColon(line string) {
 		}
 		e.afterColonMsg(MsgError, msg)
 	}
-	if !e.mappedKeysWaiting() {
+	// A command line that went on into ex text input (:c, :2,4d|a)
+	// reports when the input ends (exInputFinish).
+	if !e.mappedKeysWaiting() && e.scr.exInput == nil {
 		e.colonReport()
 	}
 	e.colonMsg = e.scr.msg

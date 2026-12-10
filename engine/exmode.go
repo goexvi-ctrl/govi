@@ -1088,7 +1088,13 @@ func (e *Engine) exInputInterrupt() {
 		s.colon = nil
 		e.exInputFinish()
 		if s.mode != ModeExText {
-			s.msg, s.msgKind = "Interrupted", MsgError
+			// The report exInputFinish left follows it: "Interrupted;
+			// 3 lines deleted" (D500).
+			msg := "Interrupted"
+			if s.msg != "" {
+				msg = joinMsg(msg, s.msg)
+			}
+			s.msg, s.msgKind = msg, MsgError
 		}
 	}
 }
@@ -1175,6 +1181,7 @@ func (e *Engine) exInputFinish() {
 		for ln := st.delL2; ln >= st.delL1; ln-- {
 			s.deleteLine(ln)
 		}
+		s.rptCount(rptDeleted, st.delL2-st.delL1+1) // nvi common/delete.c del
 		st.at = st.delL1 - 1
 	}
 	last := e.insertLinesAfter(st.at, st.lines)
@@ -1210,6 +1217,20 @@ func (e *Engine) exInputFinish() {
 		}
 		a.totalcount = len(lines)
 		a.wait(swEx)
+	}
+	// The command line ends with the input, so its report comes now: the
+	// lines :c deleted and any an earlier command of the line counted
+	// (":2,4d|a"). nvi reports them as any other command's (ex/ex.c
+	// mod_rpt in ex, vs_resolve in vi, after the continue prompt; D500).
+	// A :g body's input ends inside the :g, which reports for itself.
+	if !e.inGlobal {
+		if e.onExScreen() {
+			if !e.noPrintDefault {
+				e.exReport()
+			}
+		} else if !e.mappedKeysWaiting() {
+			e.colonReport()
+		}
 	}
 }
 

@@ -1389,11 +1389,14 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 // runCmdline dispatches a completed command line by its prompt prefix.
 func (e *Engine) runCmdline(prefix rune, line string) {
 	// An operator with a search motion (d/pat) or the ! operator ends here:
-	// report what it changed (nvi vs_resolve), unless it went on into text
-	// input (c/pat), which reports when the input ends.
+	// log the cursor, the redo cursor of the change it made (nvi vi/vi.c
+	// log_cursor after each command, D501), and report what it changed (nvi
+	// vs_resolve), unless it went on into text input (c/pat), which does
+	// both when the input ends.
 	if prefix != ':' {
 		defer func() {
 			if !e.mappedKeysWaiting() && (e.vi == nil || !e.vi.inserting) {
+				e.settleUndo()
 				e.viReport()
 			}
 		}()

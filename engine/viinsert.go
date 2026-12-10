@@ -1267,8 +1267,6 @@ func (m *vimode) finishInsert(e *Engine) {
 
 	m.repeatInsert(e)
 
-	changed := len(m.insertText) > 0 || m.insertCmd == 'o' || m.insertCmd == 'O' || m.insertCmd == 'c'
-
 	// A line left holding only its autoindent is emptied (nvi txt_ai_resolve).
 	m.aiResolve(e)
 
@@ -1292,9 +1290,11 @@ func (m *vimode) finishInsert(e *Engine) {
 	}
 	e.endChange()
 	s.clampCursor()
-	if changed {
-		m.changed = true
-	}
+	// Every input that ends sets dot, one that typed nothing too: nvi's
+	// vi loop makes any command with V_DOT that succeeded the dot command
+	// (vi/vi.c), and an empty i, a, A, I or R succeeds. Its '.' repeats
+	// the empty input, a change for u (D499).
+	m.changed = true
 }
 
 // saveInsKeys keeps the keys of the input just ended for a later ^@, even
