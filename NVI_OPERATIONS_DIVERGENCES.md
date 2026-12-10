@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 517 (D001-D517). D258-D517 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 518 (D001-D518). D258-D518 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -663,6 +663,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
 - level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
 - level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key (govi's terminal keys are not maps; proposed keep)
+- level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug; proposed keep)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -696,7 +697,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D517, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D518, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -722,7 +723,7 @@ group), with the protected part named on their line.
 #### Decided (14)
 
 - [D056](#D056) -- [KEEP] (2026-12-09) -- erased characters stay drawn in nvi
-- [D060](#D060) -- decided 2026-12-10: follow nvi -- nroff macros, paragraphs / sections options
+- [FIXED] [D060](#D060) -- decided 2026-12-10: follow nvi; implemented -- nroff macros, paragraphs / sections options
 - [FIXED] [D073](#D073) -- decided 2026-12-09: implement :z (low importance); implemented c3044ab
 - [FIXED] [D081](#D081) -- ex ^D scroll (re-checked 2026-12-09: matches nvi)
 - [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
@@ -1788,7 +1789,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D060"></a>
 
-### D060 -- { } [[ ]]: nroff macros and the paragraphs/sections options are ignored by govi
+### D060 -- { } [[ ]]: nroff macros and the paragraphs/sections options are ignored by govi [FIXED]
 - Kind: behavioral
 - Operation(s): `{` `}` `[[` `]]` (and `(` `)` per options), with their operators; options `paragraphs` `sections`
 - Fixture: `["a b",".PP","c d","","e f",".SH x","g h"]` ; options: `["a",".PP","b",".IP","c"]` ; a 20-line fixture of macro lines
@@ -1801,6 +1802,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Re-checked (research agent r3motion, 2026-12-08; not re-run at HEAD): every section macro confirmed in both directions, and for `sections` = QQ, SH, empty and `H `. nvi's default `sections` is "NHSHH HUnhsh" (common/options.c:376), so `.bp` is not a section macro (it is a paragraph macro); `.sh` and `.nh` are; `.H 1`, `.H`, `.SHx` (any text after the two letters) and `.HU` count; `. SH` and `.S` do not. A one-character name like `H ` matches `.H` alone and `.H<space>text`. The note "a form-feed section boundary was hit once" can be removed: `[[ ]] { }` agree for ^L lines ([D262](#D262)); the earlier `1G3]]` difference was the end-of-file rule ([D377](#D377)).
 - **Decided (user, 2026-12-09):** left for future discussion.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi: `{ } [[ ]]` stop at nroff paragraph and section macros, and the `paragraphs` / `sections` options change the lists.
+- Fixed (2026-12-10, user: follow nvi): `{ }` stop at the macros of the paragraphs and sections options and `[[ ]]` at those of sections; the options change the lists (vi/v_paragraph.c, vi/v_section.c). A one-letter name with a space matches `.H` and `.H text`, a line named by two pairs counts twice, a macro line keeps the scan in text (`2}` can pass `}}`), and `{` past column 0 checks the cursor line (after an operator, past column 1). 1334 generated goterm cases: every remaining difference is the kept [D061](#D061) or [D518](#D518). Tests: engine/paramacro_test.go TestParagraphMacros, TestSectionMacros, TestParagraphSectionOptions, TestMacroHits.
 - Found by: motion "{ } [[ ]] -- nroff macros (paragraphs/sections options) ignored by govi"; options "paragraphs/sections -- nroff macros ... are not boundaries"
 
 <a id="D061"></a>
@@ -8522,6 +8524,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixmaps2 agent (goterm), 2026-12-10
 - Notes: nvi's terminal keys are ordinary maps (seq.c, listed by `:map`); govi's are a fixed decode table in the terminal front end (and do not exist in GoVi.app), so they cannot be remapped or listed. Proposed keep: making them maps is a design change for a rare case. Recorded in docs/parity.md (`remap`, `map`). Related: [D158](#D158), [D516](#D516).
 - Found by: fixmaps2 agent
+
+<a id="D518"></a>
+
+### D518 -- `{ }` after `:set para= sect=`: nvi keeps using the last non-empty macro list
+- Kind: behavioral
+- Operation(s): `{` `}` after both `paragraphs` and `sections` are set empty
+- Fixture: `["a b",".PP","c d","","e f",".SH x","g h"]`
+- Keys: `:set para= sect=<CR>G{` ; `:set sect= para=<CR>}`
+- nvi: `G{` gives (5,0) and `}` gives (1,0): `{ }` still stop at the old macros, because v_buildps (vi/v_paragraph.c) returns early when both strings are empty and keeps its previous list; which list survives depends on the order.
+- govi: `G{` gives (3,0) and `}` gives (3,0): with both options empty only blank and ^L lines count.
+- Reproduced: fixpara agent (goterm), 2026-12-10
+- Notes: likely nvi bug (the early return guards the start-up case where both are NULL). Proposed keep. Related: [D060](#D060).
+- Found by: fixpara agent
 
 ## Excluded / not counted
 
