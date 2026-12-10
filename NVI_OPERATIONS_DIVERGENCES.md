@@ -689,7 +689,7 @@ bug. They are not in the ranked list.
 - [D064](#D064) -- dT / cT / yT with the target right next to the cursor -- keep govi (nvi builds a reversed range and deletes the target)
 - [D077](#D077) -- A /RE/ address starts searching at the cursor column -- keep govi (POSIX and exref: search from the next line); nvi has done this since 1993, so the user may still want to decide
 - [D132](#D132) -- :preserve / :recover: recovered content -- keep govi (the oracle build's :preserve leaves an empty backing file; nvi 1.81.6 recovers the text like govi); also covered by [KEEP (format)], and reproduced only 1/1
-- [D159](#D159) -- noremap: a map typed in the same burst does not fire in nvi -- keep govi for this sub-case (stale pointer in nvi's key.c). The rest of the entry, recursive `remap`, is [DISCUSS FIRST] and excluded
+- [D159](#D159) -- noremap: a map typed in the same burst does not fire in nvi -- keep govi for this sub-case (stale pointer in nvi's key.c). The rest of the entry, recursive `remap`, was decided 2026-12-10: follow nvi
 - [D175](#D175) -- A batch script line that is only an address stops nvi's script -- keep govi (nvi aborts with SIGABRT); ideally apply the last p / l / # format to the bare address
 
 ### Appendix: excluded entries
@@ -720,12 +720,12 @@ group), with the protected part named on their line.
 #### Decided (14)
 
 - [D056](#D056) -- [KEEP] (2026-12-09) -- erased characters stay drawn in nvi
-- [D060](#D060) -- [DISCUSS FIRST] -- nroff macros, paragraphs / sections options
+- [D060](#D060) -- decided 2026-12-10: follow nvi -- nroff macros, paragraphs / sections options
 - [FIXED] [D073](#D073) -- decided 2026-12-09: implement :z (low importance); implemented c3044ab
 - [FIXED] [D081](#D081) -- ex ^D scroll (re-checked 2026-12-09: matches nvi)
 - [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
-- [D119](#D119) -- [DISCUSS FIRST] -- :display b format
-- [D120](#D120) -- [DISCUSS FIRST] -- :display c / s
+- [D119](#D119) -- decided 2026-12-10: follow nvi -- :display b format
+- [D120](#D120) -- decided 2026-12-10: follow nvi -- :display c / s
 - [FIXED] [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance); implemented 7972816
 - [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
 - [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
@@ -819,14 +819,20 @@ the user says otherwise.
 | [D137](#D137) | OUT OF SCOPE | w300/w1200/w9600 | unclear |
 | [D240](#D240) | KEEP - ASK FIRST | was out of scope | unclear |
 | [D241](#D241) | KEEP - ASK FIRST | was out of scope | unclear |
-| [D060](#D060) | DISCUSS FIRST | whole entry | earlier session |
+| [D060](#D060) | follow nvi | whole entry | user (2026-12-10) |
 | [D143](#D143) | implement (2026-12-09) | whole entry | earlier session |
-| [D159](#D159) | DISCUSS FIRST | remap | earlier session |
+| [D159](#D159) | follow nvi (remap); KEEP (noremap burst) | remap, loop limit; the noremap burst case | user (2026-12-10) |
 | [D081](#D081) | DISCUSS FIRST (now FIXED, 2026-12-09) | whole entry | earlier session |
 | [D073](#D073) | implement (2026-12-09) | whole entry | earlier session |
-| [D119](#D119) | DISCUSS FIRST | whole entry | earlier session |
-| [D120](#D120) | DISCUSS FIRST | whole entry | earlier session |
-| [D125](#D125) | DISCUSS FIRST | :display t | earlier session |
+| [D119](#D119) | follow nvi | whole entry | user (2026-12-10) |
+| [D120](#D120) | follow nvi | whole entry | user (2026-12-10) |
+| [D125](#D125) | follow nvi | :display t | user (2026-12-10) |
+| [D077](#D077) | KEEP | /RE/ address starts at the next line (nvi bug) | user (2026-12-10) |
+| [D253](#D253) | KEEP | `2C` across lines (nvi bug) | user (2026-12-10) |
+| [D497](#D497) | KEEP | empty tags file: no EINVAL line (nvi bug) | user (2026-12-10) |
+| [D503](#D503) | KEEP | `U` after a filter restores the line (as D010) | user (2026-12-10) |
+| [D504](#D504) | KEEP | `U` reports only the line it changed (nvi bug) | user (2026-12-10) |
+| [D506](#D506) | KEEP | `:set columns=` wider than the terminal | user (2026-12-10) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-g`/`-G`, `-h`; `foreground`,
@@ -1780,7 +1786,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D060"></a>
 
-### D060 -- { } [[ ]]: nroff macros and the paragraphs/sections options are ignored by govi [DISCUSS FIRST]
+### D060 -- { } [[ ]]: nroff macros and the paragraphs/sections options are ignored by govi
 - Kind: behavioral
 - Operation(s): `{` `}` `[[` `]]` (and `(` `)` per options), with their operators; options `paragraphs` `sections`
 - Fixture: `["a b",".PP","c d","","e f",".SH x","g h"]` ; options: `["a",".PP","b",".IP","c"]` ; a 20-line fixture of macro lines
@@ -1792,6 +1798,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- deferred -- do not fix without discussion:** Custom `paragraphs=`/`sections=` values (and the nroff-macro handling they drive) were deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #2.
 - Re-checked (research agent r3motion, 2026-12-08; not re-run at HEAD): every section macro confirmed in both directions, and for `sections` = QQ, SH, empty and `H `. nvi's default `sections` is "NHSHH HUnhsh" (common/options.c:376), so `.bp` is not a section macro (it is a paragraph macro); `.sh` and `.nh` are; `.H 1`, `.H`, `.SHx` (any text after the two letters) and `.HU` count; `. SH` and `.S` do not. A one-character name like `H ` matches `.H` alone and `.H<space>text`. The note "a form-feed section boundary was hit once" can be removed: `[[ ]] { }` agree for ^L lines ([D262](#D262)); the earlier `1G3]]` difference was the end-of-file rule ([D377](#D377)).
 - **Decided (user, 2026-12-09):** left for future discussion.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `{ } [[ ]]` stop at nroff paragraph and section macros, and the `paragraphs` / `sections` options change the lists.
 - Found by: motion "{ } [[ ]] -- nroff macros (paragraphs/sections options) ignored by govi"; options "paragraphs/sections -- nroff macros ... are not boundaries"
 
 <a id="D061"></a>
@@ -2035,7 +2042,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D077"></a>
 
-### D077 -- A /RE/ address starts searching at the cursor column, so a later match on the current line counts
+### D077 -- A /RE/ address starts searching at the cursor column, so a later match on the current line counts [KEEP]
 - Kind: behavioral
 - Operation(s): `/RE/` addresses
 - Fixture: `fq` ; options: its own fixture with `FOO` on line 1
@@ -2045,6 +2052,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `?RE?` backward searches matched in every case tried.
 - nvi-bug review (nb2): **likely nvi bug**, confidence medium-high. likely nvi bug: the address search starts at the cursor column (ex.c:1916), so whether the current line matches depends on the match column ("b foo" on the current line is found, "foo b" is skipped); exref and POSIX describe the next line containing the RE. Recommendation: govi keeps its current behavior (search from the next line, as POSIX and exref say); long-standing in nvi (since at least 1993).
+- **Decided (user, 2026-12-10, parked doc):** keep govi (nvi bug): a `/RE/` address starts at the next line, as POSIX and nvi's own ex reference say.
 - Found by: exedit "ex address search -- /RE/ begins at the cursor column"; options Coverage (iclower/ignorecase note)
 
 <a id="D078"></a>
@@ -2638,7 +2646,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D119"></a>
 
-### D119 -- :display b: format, and the default and numbered buffers are missing [DISCUSS FIRST]
+### D119 -- :display b: format, and the default and numbered buffers are missing
 - Kind: behavioral
 - Operation(s): `:display b[uffers]`
 - Fixture: `M`
@@ -2648,11 +2656,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: nvi `ex/ex_display.c`.
 - **Decided -- deferred -- do not fix without discussion:** `:display` formats were deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #8.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `:display b` lists the named, numbered and default buffers in nvi's format.
 - Found by: exfile "display b -- format, and default/numbered buffers missing"
 
 <a id="D120"></a>
 
-### D120 -- :display c / s: status row vs overlay [DISCUSS FIRST]
+### D120 -- :display c / s: status row vs overlay
 - Kind: cosmetic
 - Operation(s): `:display c`, `:display s`
 - Fixture: `M`
@@ -2661,6 +2670,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: an overlay ("No cscope connections." + "Press any key"); the overlay with a prompt.
 - Reproduced: 3/3
 - **Decided -- deferred -- do not fix without discussion:** `:display` formats (see D119). Decided by: earlier session. Source: qa/CORNERS.md Part C #8.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `:display c` and `:display s` show one line on the status row when it fits.
 - Found by: exfile "display c / s -- cosmetic"
 
 <a id="D121"></a>
@@ -2717,7 +2727,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D125"></a>
 
-### D125 -- Tags: :tagp arguments, the tag stack, path resolution, unsorted files, line past EOF [DISCUSS FIRST (:display t)] [FIXED]
+### D125 -- Tags: :tagp arguments, the tag stack, path resolution, unsorted files, line past EOF [FIXED]
 - Kind: behavioral
 - Operation(s): `:tagp` `:Ta` `:display t` `:ta` `:tagnext` `^]`; the `tags` option
 - Fixture: as in [D124](#D124) ; normmisc: an unsorted tags file (`"foo"`, `"bar"`), cursor on `bar`
@@ -2737,6 +2747,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- deferred -- do not fix without discussion:** Only the `:display t` format sub-case is deferred (see D119); the tag-stack behavior sub-cases were not. Decided by: earlier session. Source: qa/CORNERS.md Part C #8.
 - Fixed (2026-12-07), except `:display t` ([DISCUSS FIRST], unchanged): `:tagp file|number` (nvi ex_tag_pop); each stack entry keeps its tag group, so `:tagnext` works after a pop; new screens copy the tag stack, group and last tag (ex_tag_copy), so `:Ta bar` then `:tagp` returns; relative paths resolve against the tags file's directory (ctag_file); the tags file is searched with nvi's binary / linear search, so unsorted files miss entries as in nvi; a line past EOF reports "X: the tag's line number is past the end of the file"; `:ta a b` is a usage error; a bare `:ta` repeats the last tag ("No previous tag entered"). Also the cursor lands on the first nonblank. Not copied (nvi bug; the user may decide otherwise): with two jumps on the stack, nvi's `:tagp 4` reads past the end of its list and does nothing; govi says "Less than 4 entries on the tags stack". `:tagp 1` pops one entry, as in nvi (its manual implies it should do nothing). Left: `^]` uses the whole word (nvi: from the cursor to the end of the word); corrupt tags lines are skipped silently (nvi reports them); nvi ignores a one-character tags file name. Tests: engine/tagstack_test.go TestTagPopArguments, TestTagStackKeepsGroups, TestTagAddresses, TestTagFileLookup, TestCtagSearchFile.
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): `tags=` with 2-3 files, missing files, entries relative to the tags file, pop / next / prev with counts, `:tagtop`, `^T`, taglength 0-4 and 10 with `:tag`, `^]` and `-t`, and the common address forms match (about 110 cases; `:display t` still differs). New residue: `:Ta bar` then `:tagp` returns, but to a different line when the tag target is in another file ([D395](#D395)); a tag jump does not set the search pattern ([D397](#D397)); exotic address forms ([D396](#D396)); `:tag` into another file is placed differently ([D393](#D393)).
+- **Decided (user, 2026-12-10, parked doc):** follow nvi for `:display t`: newest first, with nvi's `*` and the starting entry.
 - Found by: exfile "tag/tagpop/tagtop -- ... argument handling"; normmisc "^] -- tags file lookup"; modesearch ":tag! / ^] / :tagnext with a modified buffer or empty stack"
 
 <a id="D126"></a>
@@ -3223,11 +3234,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: prints nothing, even right after defining maps (silent in batch too).
 - Reproduced: 3/3
 - Notes: the function-key (`#0`-`#9`) listing is also absent.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi for user maps (see [D295](#D295)). govi has no cursor-key maps as map entries: check whether listing them is meaningful and report before inventing any.
 - Found by: insmap ":map -- listing"
 
 <a id="D159"></a>
 
-### D159 -- Maps are not expanded recursively (remap); noremap [DISCUSS FIRST (remap)]
+### D159 -- Maps are not expanded recursively (remap); noremap [KEEP (noremap burst)]
 - Kind: behavioral
 - Operation(s): `remap`, `:map`, `:map!`
 - Fixture: `F` ; options `txt` (3 lines)
@@ -3239,6 +3251,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb3): **likely nvi bug**, confidence high. The noremap CONFLICT is an nvi bug. key.c:731-735 returns a stale `evp` after pushing the rhs, so whether the map fires depends on the input queue position (burst vs typed slowly). govi's single-level expansion matches the remap doc. Recursive expansion with remap on is still a real govi gap. Recommendation: govi keeps its current noremap behavior (a single-level map fires). That is what the doc says.
 - **Decided -- deferred -- do not fix without discussion:** Recursive map expansion (`remap`) was deliberately deferred: "do NOT fix without discussion". The noremap burst sub-case is an nvi bug (see the review bullet). Decided by: earlier session. Source: qa/CORNERS.md Part C #5; engine/maps.go.
 - Re-checked (research agent r2timing, 2026-12-08): timing only: a two-key pending prefix (`:map xyz dd`, `xy`) times out after keytime in both editors; the buffers are identical and only the redraw differs ([D208](#D208)). remap was not touched.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi for `remap`, including its loop limit and message; keep govi for the `noremap` burst case.
 - Found by: insmap "map recursion (remap)"; options "remap -- chained maps not followed; noremap semantics differ"
 
 <a id="D160"></a>
@@ -3319,6 +3332,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no message, except `:unmap` -> "unmap: missing argument" and `:unab` -> "unabbreviate: missing argument".
 - Reproduced: 3/3
 - Notes: options also saw nvi's verbose `:unmap` message (`"x" isn't currently mapped.`) with govi silent.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: nvi's map / unmap / unab usage and error messages.
 - Found by: insmap ":map / :unmap / :unabbreviate -- error messages missing"; options Coverage (verbose)
 
 <a id="D166"></a>
@@ -3372,6 +3386,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "No abbreviations to display." ; a one-line listing (`"teh   the"`) or the overlay with sorted entries ; "Abbreviations must end with a \"word\" character." ; "Abbreviations may not mix word/non-word characters, except at the end." ; "Usage: ab[brev] [word replace]." ; `:ab!` gives the "must end with a word character" error. `:ab a b c d` defines `a` = `"b c d"` and lists it.
 - govi: prints nothing for all of these.
 - Reproduced: 3/3
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `:ab` listing, nvi's abbreviation errors, and `:ab a b c d` defines `a` as `b c d`.
 - Found by: insmap ":abbreviate and :unabbreviate -- listing and error messages 105-108"
 
 <a id="D170"></a>
@@ -4716,7 +4731,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D253"></a>
 
-### D253 -- c$ with a count spanning lines keeps a blank
+### D253 -- c$ with a count spanning lines keeps a blank [KEEP]
 - Kind: behavioral
 - Operation(s): `[count]C`, `c[count]$`
 - Fixture: `["abc def","xy","z"]`
@@ -4727,6 +4742,7 @@ checked; entries checked only by reading nvi's source say so.
 - Note (2026-12-07): the fix agents for D002 and D059 saw a related nvi quirk: a change that spans lines and ends on a line's last character puts the text one column early and leaves a blank at the end (`["ab","cd ef"]` `lc3wX` gives `"X "`; `w2CX` gives `"abcX "`), and `lc}X<Esc>` on `["a b","c d","","e f","g h"]` gives `"X"` in nvi and `"aX"` in govi while `ld}` matches. The D002 agent judged it an nvi bug (also seen with `ce` and `2C`); not nvi-bug reviewed.
 - Note (2026-12-07, D001 fix): the multi-line change quirk above is an nvi bug: v_change sets the cursor column to the line length to append, but the delete repaints and vs_line clamps the column to length - 1 ("the cursor position may have fallen off"), so the text goes in one column early. govi gives the intended result (`w2CZ` gives "abc Z").
 - Not fixed (2026-12-07), nvi bug per the fix agent: nvi's result is "abcX " (the blank stays, after the X), not "abcX" as recorded above. v_change deletes the range and sets TXT_APPENDEOL, but the repaint in vi/vs_line.c:198 (written for edits made in another screen) clamps sp->cno to len - 1 before v_txt reads it, so the text goes in one column early. The same shows on `$c)X` and `wwc)X`. govi gives the intended "abc X". Proposed for the nvi-bug table: keep govi.
+- **Decided (user, 2026-12-10, parked doc):** keep govi (nvi bug).
 - Found by: counts fix agent
 
 <a id="D254"></a>
@@ -5302,6 +5318,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints nothing, even after a user map, in vi and in batch mode.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi (with [D158](#D158)).
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 <a id="D296"></a>
@@ -5620,6 +5637,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 feedback fix agent, 2026-12-08
 - Notes: any -c command with an address range, `:s` with a comma in the pattern and the like are refused.
 - **Decided (user, 2026-12-08):** leave it for now: the fix needs a change in pborman/getopt.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `-c` takes its argument whole (an option type that does not split on commas).
 - Found by: Level 5 feedback fix agent
 
 <a id="D318"></a>
@@ -8208,7 +8226,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D497"></a>
 
-### D497 -- an empty tags file: nvi adds "Error: tags: Invalid argument"
+### D497 -- an empty tags file: nvi adds "Error: tags: Invalid argument" [KEEP]
 - Kind: cosmetic
 - Operation(s): `:tag` and `vi -t` / `ex -t` when the tags file exists and is zero bytes
 - Fixture: `tags` is 0 bytes
@@ -8217,6 +8235,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "foo: tag not found" only. An empty file is simply no match (engine/tags.go ctagSearchFile).
 - Reproduced: hunt2 (batch 1/1, vi screen 1/1), 2026-12-10
 - Notes: proposed keep (nvi bug: the file is readable, and the lookup result, not found, is the same). Related: [D206](#D206) (missing tags file).
+- **Decided (user, 2026-12-10, parked doc):** keep govi (nvi bug).
 - Found by: hunt2
 
 <a id="D498"></a>
@@ -8286,11 +8305,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: restores that line to a text it never had as a whole line in nvi's log: `" two three"` (the tail split off by the <CR>), `""` for the opened lines, and for `c2jX<CR>Y` / `3ccX<CR>Y` / `3CX<CR>Y` the original third line (`"\tindented line"`), cursor (2,7).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (25 forms)
 - Notes: nvi's txt_resolve (vi/v_txt.c:2682-2691) db_sets only the first line of the input and db_appends every later one, so the later lines have only LOG_LINE_APPEND_F records; log_setline (common/log.c:550) restores only LOG_LINE_RESET_B records for the cursor line and so changes nothing. Not an nvi bug by the code's model; compare [D010](#D010), whose `oabc<Esc>U` single-line case already matches, and whose `ccU` / `SU` sub-case (restore kept) is a different line.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `U` leaves a line typed after a <CR> in the same insert as it is.
 - Found by: hunt1
 
 <a id="D503"></a>
 
-### D503 -- `U` after a filter restores the cursor line in govi; nvi does nothing
+### D503 -- `U` after a filter restores the cursor line in govi; nvi does nothing [KEEP]
 - Kind: behavioral
 - Operation(s): `U` after `!!` / `!{motion}` / `:range!`
 - Fixture: as [D499](#D499)
@@ -8299,11 +8319,12 @@ checked; entries checked only by reading nvi's source say so.
 - govi: puts back the cursor line's text from before the filter (`one two three`; the other filtered lines stay filtered) and says "1 line changed". For `:3!printf` the cursor goes to (2,7) where nvi has (2,0).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (8 forms)
 - Notes: nvi's filter appends the output and then deletes the old lines (ex/ex_filter.c:250-266), so there is no LOG_LINE_RESET_B for log_setline to find. Same mechanism as the [D010](#D010) `ccU` sub-case, which the nvi-bug review called an nvi bug because vi.ref says U restores "the line to its state before the cursor last moved to it"; the same argument may apply here, so this needs a decision rather than a fix.
+- **Decided (user, 2026-12-10, parked doc):** keep govi, as [D010](#D010).
 - Found by: hunt1
 
 <a id="D504"></a>
 
-### D504 -- `U`'s report counts lines it did not change
+### D504 -- `U`'s report counts lines it did not change [KEEP]
 - Kind: cosmetic
 - Operation(s): `U` after multi-line changes (report=0)
 - Fixture: as [D499](#D499)
@@ -8312,6 +8333,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "1 line changed" for the first group, nothing for `3<<U`, `<jU` and the second group. The buffer is the same in both.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (24 forms)
 - Notes: nvi log_setline (common/log.c:606-615) counts every LOG_LINE_RESET_B it walks back over as a changed line, including lines other than the cursor line, which it does not touch; the case also falls through into LOG_MARK. Looks like an nvi bug (it reports lines it did not change); proposed keep govi for the multi-line group. The single-line group (`o<Esc>U` etc.) is nvi rewriting the line with the same text, a closer call.
+- **Decided (user, 2026-12-10, parked doc):** keep govi (nvi bug): `U` reports only the line it changed.
 - Found by: hunt1
 
 <a id="D505"></a>
@@ -8330,7 +8352,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D506"></a>
 
-### D506 -- `:set columns=` larger than the terminal
+### D506 -- `:set columns=` larger than the terminal [KEEP]
 - Kind: behavioral
 - Operation(s): `:set columns=N` with N greater than the real terminal width
 - Fixture: lines `"line NN " + "abcdefghij" * (NN % 4)`
@@ -8339,6 +8361,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: keeps laying out at the real 20 columns; `:set columns?` still says `columns=30`.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (12 cases at 10x20; widths below the terminal match, as [D142](#D142) says)
 - Notes: [D142](#D142) tested only sizes smaller than the terminal. nvi's result is unusable; proposed keep govi (record only).
+- **Decided (user, 2026-12-10, parked doc):** keep govi.
 - Found by: hunt1
 
 <a id="D507"></a>
@@ -8352,6 +8375,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the new screen keeps the old column: (0,48), (0,62); with `leftright` the new screen is shifted to it (`w064 w065 ...`, the other rows blank).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (4 positions, plus 3 leftright forms). `:vs file`, `:vs %`, `:E`, `:E file` and the old screen's cursor after `^W` all match.
 - Notes: nvi vi/vs_split.c:250 vs_vsplit sets the old screen's `cno = 0`, and ex_N_edit (ex/ex_edit.c:136-137) then copies `sp->cno` into the new screen. govi already puts the old screen at column 0 but gives the new one the old column. Probably an nvi accident (`:E` keeps the column), but harmless; not nvi-bug reviewed.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: the new screen's cursor goes to column 0.
 - Found by: hunt1
 
 <a id="D508"></a>
