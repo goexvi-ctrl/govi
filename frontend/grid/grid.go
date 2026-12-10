@@ -343,7 +343,7 @@ func (g *Grid) drawStatus(sv engine.ScreenView, coff, row, cols int) {
 func (g *Grid) placeCursorPane(sv engine.ScreenView, coff, roff, statusRow, gutter, cols, mapRows int) {
 	if sv.Mode() == engine.ModeExColon && !sv.SearchIncrCursor() {
 		msg, _ := sv.Message()
-		g.CursorX = coff + engine.DisplayStringColumns(msg, 8)
+		g.CursorX = coff + engine.DisplayStringColumns(engine.ColonCursorText(sv, msg), 8)
 		g.CursorY = statusRow
 		g.CursorVisible = true
 		return
@@ -448,8 +448,12 @@ func (g *Grid) composeOverlay(v engine.View, lines []string) {
 	}
 	g.drawTextAt(prompt, x0, last, bw, st)
 	// The cursor waits just after the prompt (nvi vs_wait), or at the end of
-	// the text line being typed.
-	cx := engine.DisplayStringColumns(prompt, 8)
+	// the text line being typed (on the '^' of a pending ^V).
+	cur := prompt
+	if input {
+		cur = engine.ColonCursorText(v, prompt)
+	}
+	cx := engine.DisplayStringColumns(cur, 8)
 	if !input && cx > bw-1 {
 		cx = bw - 1
 	}
@@ -526,6 +530,10 @@ func (g *Grid) composeExMode(v engine.View) {
 			g.set(x+1, y+row-promptSkip, 0, engine.StyleNormal)
 		}
 	})
+	if cur := engine.ColonCursorText(v, prompt); cur != prompt {
+		// On the '^' of a pending ^V, as a tty shows it.
+		cx, cy = engine.WalkDisplayString(cur, g.Cols, nil)
+	}
 	cy = y + cy - promptSkip
 	if cy >= g.Rows {
 		cy = g.Rows - 1
@@ -655,7 +663,9 @@ func (g *Grid) wrapColonLine(v engine.View) {
 		return
 	}
 	msg, _ := v.Message()
-	_, endY := engine.ColonLayout(msg, w, nil)
+	// The cursor is at the end, or on the '^' of a pending ^V, which then
+	// needs no row of its own (D487).
+	cx, endY := engine.ColonLayout(engine.ColonCursorText(v, msg), w, nil)
 	k := endY
 	if k <= 0 {
 		return
@@ -668,7 +678,7 @@ func (g *Grid) wrapColonLine(v engine.View) {
 	for i := (h - 1 - sc) * w; i < len(g.Cells); i++ {
 		g.Cells[i] = Glyph{}
 	}
-	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
+	engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
 		if cw == 0 {
 			g.addComb(x, top+y, r)
 			return
@@ -681,7 +691,7 @@ func (g *Grid) wrapColonLine(v engine.View) {
 	if v.SearchIncrCursor() {
 		return
 	}
-	cy += top
+	cy := top + endY
 	if cy > h-1 {
 		cy = h - 1
 	}
@@ -708,7 +718,7 @@ func (g *Grid) drawGutter(lno int64, coff, row, gutter int) {
 func (g *Grid) placeCursor(v engine.View, mapRows, statusRow, gutter, cols int) {
 	if v.Mode() == engine.ModeExColon && !v.SearchIncrCursor() {
 		msg, _ := v.Message()
-		g.CursorX = engine.DisplayStringColumns(msg, 8)
+		g.CursorX = engine.DisplayStringColumns(engine.ColonCursorText(v, msg), 8)
 		g.CursorY = statusRow
 		g.CursorVisible = true
 		return

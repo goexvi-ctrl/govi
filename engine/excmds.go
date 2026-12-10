@@ -269,8 +269,9 @@ func (e *Engine) exMark(c *exCmd) error {
 	name := trimExBlanks(c.arg)
 	rs := []rune(name)
 	switch {
-	case name == "":
-		// nvi ex_cmd.c syntax "w1r": the key is required.
+	case name == "" || len(splitExBlanks(name)) > 1:
+		// nvi ex_cmd.c syntax "w1r": exactly one word, the key. A
+		// leftover '!' is a word too: ":2k! x" (D486).
 		if c.def.full == "k" {
 			return fmt.Errorf("Usage: [line] k key")
 		}

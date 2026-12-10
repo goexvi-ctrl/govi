@@ -52,6 +52,7 @@ func (f *fakeView) MatchHighlight() (engine.Pos, bool) {
 	return engine.Pos{}, false
 }
 func (f *fakeView) SearchIncrCursor() bool { return false }
+func (f *fakeView) ColonLiteralNext() bool { return false }
 func (f *fakeView) Split() bool            { return false }
 func (f *fakeView) Screens() []engine.ScreenView {
 	return []engine.ScreenView{fakePane{f}}

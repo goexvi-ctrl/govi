@@ -781,8 +781,10 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 	msg, _ := v.Message()
 	// Lay the line out first: a wide character that does not fit in the
 	// last column goes on the next row, so the rows it needs and where the
-	// cursor ends are not simply its width over w.
-	_, endY := engine.ColonLayout(msg, w, nil)
+	// cursor ends are not simply its width over w. The cursor is at the
+	// end, or on the '^' of a pending ^V, which then needs no row of its
+	// own (D487).
+	cx, endY := engine.ColonLayout(engine.ColonCursorText(v, msg), w, nil)
 	if need := endY + 1; need > f.colonRows {
 		f.colonRows = need
 	}
@@ -801,7 +803,7 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 		f.frame[i] = blankFrameCell
 	}
 	top := h - 1 - k
-	cx, cy := engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
+	engine.ColonLayout(msg, w, func(x, y int, r rune, cw int) {
 		if cw == 0 {
 			f.addComb(x, top+y, r)
 			return
@@ -811,7 +813,7 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 			f.setContinuation(x+1, top+y)
 		}
 	})
-	cy += top
+	cy := top + endY
 	if cy > h-1 {
 		cy = h - 1
 	}
@@ -1007,6 +1009,10 @@ func (f *Frontend) renderExMode(v engine.View, w, h int) {
 			f.setContinuation(x+1, top+y-skip)
 		}
 	})
+	if cur := engine.ColonCursorText(v, prompt); cur != prompt {
+		// On the '^' of a pending ^V, as a tty shows it.
+		cx, cy = engine.WalkDisplayString(cur, w, nil)
+	}
 	cy = top + cy - skip
 	if cy > h-1 {
 		cy = h - 1
@@ -1083,8 +1089,12 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 	}
 	f.drawTextAt(prompt, x0, last, bw, st)
 	// The cursor waits just after the prompt (nvi vs_wait), or at the end
-	// of the text line being typed.
-	x := engine.DisplayStringColumns(prompt, 8)
+	// of the text line being typed (on the '^' of a pending ^V).
+	cur := prompt
+	if input {
+		cur = engine.ColonCursorText(v, prompt)
+	}
+	x := engine.DisplayStringColumns(cur, 8)
 	if !input && x > bw-1 {
 		x = bw - 1
 	}
@@ -1187,7 +1197,8 @@ func (f *Frontend) drawStatus(sv engine.ScreenView, coff, row, cols int, split b
 func (f *Frontend) placeCursor(sv engine.ScreenView, coff, roff, statusRow, gutter, cols, mapRows int) {
 	if sv.Mode() == engine.ModeExColon && !sv.SearchIncrCursor() {
 		msg, _ := sv.Message()
-		f.scr.ShowCursor(coff+engine.DisplayStringColumns(msg, 8), statusRow) // end of the colon line
+		// The end of the colon line, or on the '^' of a pending ^V.
+		f.scr.ShowCursor(coff+engine.DisplayStringColumns(engine.ColonCursorText(sv, msg), 8), statusRow)
 		return
 	}
 	cur := sv.Cursor()

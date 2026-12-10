@@ -85,10 +85,7 @@ func (e *Engine) exHelp(*exCmd) error {
 // with it is described; a capital first letter asks for the new-screen form.
 // Either way the result is output, not an error, even for an unknown command.
 func (e *Engine) exExusage(c *exCmd) error {
-	arg := trimExBlanks(c.arg)
-	if c.force {
-		arg = "!" + arg // the syntax has no "!": it is the argument (ex_cmd.c "w1o")
-	}
+	arg := trimExBlanks(c.arg) // the syntax has no "!": ":exu!" asks about :! (D486)
 	if arg == "" {
 		lines := make([]string, 0, len(exUsageTable))
 		for _, u := range exUsageTable {
@@ -148,9 +145,6 @@ const maxCmdNameLen = 12
 // no current meaning: so does [ or ], whose commands are [[ and ]].
 func (e *Engine) exViusage(c *exCmd) error {
 	arg := trimExBlanks(c.arg)
-	if c.force {
-		arg = "!" + arg
-	}
 	tildeop := e.scr.opts.Bool("tildeop")
 	entry := func(key int) viKeyUsage {
 		if key == '~' && tildeop {

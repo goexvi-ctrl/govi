@@ -103,6 +103,7 @@ type exCmdDef struct {
 	usage     string // usage template for :exusage cmd
 	fn        func(*Engine, *exCmd) error
 	newScreen bool // capable of acting in a new screen when capitalized (nvi E_NEWSCREEN)
+	bang      bool // takes a '!' force flag: a '!' in nvi's syntax string (ex/ex_cmd.c)
 	viOnly    bool // meaningful only in vi: an error on the ex screen (nvi E_VIONLY)
 	autoprint bool // print the new current line afterward in ex mode (nvi E_AUTOPRINT)
 	// wholeLine: '|' is not a command separator for this command -- it takes the
@@ -157,15 +158,15 @@ func init() {
 		{full: "=", fn: (*Engine).exLineNumber, addr: addr1 | addrZero | addrZeroDef},
 		{full: ">", fn: (*Engine).exShiftRight, autoprint: true, addr: addr2},
 		{full: "@", fn: (*Engine).exAt, addr: addr2},
-		{full: "append", fn: (*Engine).exAppend, addr: addr1 | addrZero | addrZeroDef},
+		{full: "append", bang: true, fn: (*Engine).exAppend, addr: addr1 | addrZero | addrZeroDef},
 		{full: "abbreviate", fn: (*Engine).exAbbreviate, mapArg: true},
 		{full: "args", fn: (*Engine).exArgs},
 		{full: "bg", fn: (*Engine).exBg, viOnly: true},
-		{full: "change", fn: (*Engine).exChange, addr: addr2 | addrZeroDef},
-		{full: "cd", fn: (*Engine).exCd},
-		{full: "chdir", fn: (*Engine).exCd},
+		{full: "change", bang: true, fn: (*Engine).exChange, addr: addr2 | addrZeroDef},
+		{full: "cd", bang: true, fn: (*Engine).exCd},
+		{full: "chdir", bang: true, fn: (*Engine).exCd},
 		{full: "copy", fn: (*Engine).exCopy, autoprint: true, addr: addr2},
-		{full: "cscope", fn: (*Engine).exCscope},
+		{full: "cscope", bang: true, fn: (*Engine).exCscope},
 		{full: "delete", fn: (*Engine).exDelete, autoprint: true, addr: addr2},
 		{full: "display", fn: (*Engine).exDisplay},
 		{full: "edit", fn: (*Engine).exEdit, newScreen: true},
@@ -173,52 +174,52 @@ func init() {
 		{full: "exusage", fn: (*Engine).exExusage},
 		{full: "file", fn: (*Engine).exFile},
 		{full: "fg", fn: (*Engine).exFg, newScreen: true, viOnly: true},
-		{full: "global", fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
+		{full: "global", bang: true, fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
 		{full: "gui", nvi: "-", extMin: 3, fn: (*Engine).exGui},
 		{full: "help", fn: (*Engine).exHelp},
-		{full: "insert", fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
-		{full: "join", fn: (*Engine).exJoin, autoprint: true, addr: addr2},
+		{full: "insert", bang: true, fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
+		{full: "join", bang: true, fn: (*Engine).exJoin, autoprint: true, addr: addr2},
 		{full: "k", fn: (*Engine).exMark, addr: addr1},
 		{full: "list", fn: (*Engine).exList, addr: addr2},
 		{full: "move", fn: (*Engine).exMove, autoprint: true, addr: addr2},
 		{full: "mark", fn: (*Engine).exMark, addr: addr1},
-		{full: "map", fn: (*Engine).exMap, mapArg: true},
-		{full: "mkexrc", fn: (*Engine).exMkexrc},
-		{full: "next", fn: (*Engine).exNext, newScreen: true},
+		{full: "map", bang: true, fn: (*Engine).exMap, mapArg: true},
+		{full: "mkexrc", bang: true, fn: (*Engine).exMkexrc},
+		{full: "next", bang: true, fn: (*Engine).exNext, newScreen: true},
 		{full: "number", fn: (*Engine).exNumber, addr: addr2},
 		{full: "print", fn: (*Engine).exPrint, addr: addr2},
 		{full: "preserve", fn: (*Engine).exPreserve},
-		{full: "previous", fn: (*Engine).exPrev, newScreen: true},
+		{full: "previous", bang: true, fn: (*Engine).exPrev, newScreen: true},
 		{full: "put", fn: (*Engine).exPut, autoprint: true, addr: addr1 | addrZero | addrZeroDef},
-		{full: "quit", fn: (*Engine).exQuit},
+		{full: "quit", bang: true, fn: (*Engine).exQuit},
 		{full: "read", fn: (*Engine).exRead, addr: addr1 | addrZero | addrZeroDef},
-		{full: "recover", fn: (*Engine).exRecover},
+		{full: "recover", bang: true, fn: (*Engine).exRecover},
 		{full: "resize", fn: (*Engine).exResize, viOnly: true},
-		{full: "rewind", fn: (*Engine).exRewind},
+		{full: "rewind", bang: true, fn: (*Engine).exRewind},
 		{full: "substitute", nvi: "s", extMin: 3, fn: (*Engine).exSubstitute, substArg: true, addr: addr2 | addrZero},
 		{full: "set", fn: (*Engine).exSet},
 		{full: "shell", fn: (*Engine).exShell},
 		{full: "source", fn: (*Engine).exSource},
-		{full: "stop", fn: (*Engine).exStop},
-		{full: "suspend", fn: (*Engine).exStop},
+		{full: "stop", bang: true, fn: (*Engine).exStop},
+		{full: "suspend", bang: true, fn: (*Engine).exStop},
 		{full: "t", fn: (*Engine).exCopy, autoprint: true, addr: addr2},
-		{full: "tag", fn: (*Engine).exTag, newScreen: true},
-		{full: "tagnext", fn: (*Engine).exTagNext},
-		{full: "tagpop", fn: (*Engine).exTagPop},
-		{full: "tagprev", fn: (*Engine).exTagPrev},
-		{full: "tagtop", fn: (*Engine).exTagTop},
+		{full: "tag", bang: true, fn: (*Engine).exTag, newScreen: true},
+		{full: "tagnext", bang: true, fn: (*Engine).exTagNext},
+		{full: "tagpop", bang: true, fn: (*Engine).exTagPop},
+		{full: "tagprev", bang: true, fn: (*Engine).exTagPrev},
+		{full: "tagtop", bang: true, fn: (*Engine).exTagTop},
 		{full: "undo", fn: (*Engine).exUndo, autoprint: true},
 		{full: "unabbreviate", fn: (*Engine).exUnabbreviate},
-		{full: "unmap", fn: (*Engine).exUnmap, mapArg: true},
+		{full: "unmap", bang: true, fn: (*Engine).exUnmap, mapArg: true},
 		{full: "vglobal", nvi: "v", extMin: 2, fn: (*Engine).exVglobal, wholeLine: true, addr: addr2All},
 		{full: "version", fn: (*Engine).exVersion},
 		{full: "visual", fn: (*Engine).exVisual, newScreen: true, addr: addr1 | addrZeroDef},
 		{full: "viusage", fn: (*Engine).exViusage},
 		{full: "vsplit", fn: (*Engine).exVsplit, viOnly: true},
-		{full: "write", fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
-		{full: "wn", fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
-		{full: "wq", fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
-		{full: "xit", fn: (*Engine).exXit, addr: addr2All | addrZeroDef},
+		{full: "write", bang: true, fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
+		{full: "wn", bang: true, fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
+		{full: "wq", bang: true, fn: (*Engine).exWriteQuit, addr: addr2All | addrZeroDef},
+		{full: "xit", bang: true, fn: (*Engine).exXit, addr: addr2All | addrZeroDef},
 		{full: "yank", fn: (*Engine).exYank, addr: addr2},
 		{full: "z", fn: (*Engine).exZ, addr: addr1},
 		{full: "~", fn: (*Engine).exTilde, addr: addr2 | addrZero},
@@ -1034,21 +1035,15 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 	c.def = def
 	c.newScreen = newScreen
 
-	// A '!' after :! is not the force flag but the start of the shell command
-	// (":!!" reruns the previous bang command via argument expansion). :read
-	// has no force flag either (its ex_cmd.c syntax is "s"): ":r!cmd" is the
-	// filter form, the same as ":r !cmd".
-	// The substitute commands have no force flag either (syntax "s" in nvi's
-	// ex_cmd.c): in ":s!a!b!" the '!' is the delimiter, and ":&!" is a usage
-	// error. :set has none either (syntax "wN"): ":set! ai" sets "!" and ai.
-	// Nor has :v (syntax "s"): in ":v!x!d" the '!' is the delimiter.
-	// :put, :@ and :* take a buffer and no force flag (syntax "b"), so in
-	// ":pu!" the '!' names buffer ! (nvi "Buffer ! is empty"). So do :delete
-	// and :yank (syntax "bca1" and "bca"): ":d!" and ":ya!" cut into buffer
-	// ! (D286).
-	if p.peek() == '!' && def.full != "!" && def.full != "read" &&
-		def.full != "substitute" && def.full != "&" && def.full != "~" &&
-		def.full != "set" && def.full != "vglobal" && !bufferArgCmds[def.full] {
+	// A '!' right after the name is the force flag only for a command whose
+	// nvi syntax string has one (ex/ex_cmd.c), and for edit, ex, next,
+	// vi-mode visual and vsplit, which nvi's ex_cmd eats it for (ex/ex.c,
+	// special case 2). For any other command it is left as the start of
+	// the argument: ":r!cmd" is the filter, in ":s!a!b!" and ":v!x!d" it
+	// is the delimiter, ":set! ai" sets "!", ":d!", ":ya!", ":pu!", ":@!"
+	// and ":*!" name buffer ! (D286), ":2co! 0" is a bad line and ":2p!"
+	// a usage error (D486).
+	if p.peek() == '!' && (def.bang || p.plusCmdCommand(c)) {
 		p.next()
 		c.force = true
 	}
@@ -1394,11 +1389,14 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 	// command act in a new split screen (nvi ex.c: "Capital letters beginning the
 	// command names ex, edit, next, previous, tag and visual indicate the command
 	// should happen in a new screen."). Lower-case it, then look it up.
+	typed := name
 	switch name[0] {
 	case 'E', 'F', 'N', 'P', 'T', 'V':
 		newScreen = true
 		name = strings.ToLower(name[:1]) + name[1:]
 	}
+	// nvi gives back the capital in its unknown-command message.
+	unknown := fmt.Errorf("The %s command is unknown", typed)
 
 	def, err = findCmd(name)
 	if err != nil {
@@ -1427,20 +1425,21 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 			// are its :script.
 			p.pos -= len(name) - 1
 			def, _ = findCmd("s")
+		case newScreen:
+			return nil, false, unknown
 		default:
 			return nil, false, err
 		}
 	}
-	// On the ex screen :visual is nvi's C_VISUAL_EX, which has no new-screen
-	// form: :Vi is an unknown command there (ex/ex.c ex_cmd, "Test for a
-	// newscreen associated with this command"), with the capital kept.
-	if newScreen && def.full == "visual" && p.e.onExScreen() {
-		return nil, false, fmt.Errorf("The %s command is unknown", strings.ToUpper(name[:1])+name[1:])
-	}
-	// The capitalized form resolved to a command that cannot open a new screen
-	// (e.g. :P -> print); run it normally, like nvi (which drops the new-screen
-	// request for print/preserve).
-	if newScreen && !def.newScreen {
+	// A capital asks for a new screen. A command with no new-screen form is
+	// unknown then (ex/ex.c ex_cmd, "Test for a newscreen associated with
+	// this command"), but for print and preserve, which historic vi let a
+	// capital P start: they run as usual. On the ex screen :visual is nvi's
+	// C_VISUAL_EX, which has no new-screen form either (D349, D483).
+	if newScreen && (!def.newScreen || def.full == "visual" && p.e.onExScreen()) {
+		if def.full != "print" && def.full != "preserve" {
+			return nil, false, unknown
+		}
 		newScreen = false
 	}
 	return def, newScreen, nil

@@ -167,6 +167,11 @@ type View interface {
 	// searchincr set, the cursor is on the text matched so far: the frontend
 	// shows it at Cursor() instead of at the end of the prompt line.
 	SearchIncrCursor() bool
+	// ColonLiteralNext reports that a ^V (or ^Q) is pending on the line
+	// being typed (Message, or PendingOutputPrompt on the ex input screen):
+	// the line ends with the '^' that shows it, and the cursor is on that
+	// '^', not after it, as in nvi. See ColonCursorText.
+	ColonLiteralNext() bool
 	// Split reports whether more than one screen is displayed. When true the
 	// frontend draws each screen's status line in reverse video as a divider.
 	Split() bool

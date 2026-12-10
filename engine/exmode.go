@@ -656,8 +656,9 @@ func (e *Engine) exVisual(c *exCmd) error {
 		// C_VISUAL_EX entry: "[line] vi[sual] [-|.|+|^] [window_size]
 		// [flags]", which takes no file name and enters vi on the line
 		// (ex/ex_visual.c).
-		// The entry's syntax has no "!" (nvi ex_cmd.c C_VISUAL_EX).
-		if c.force || !exVisualArgOK(c.arg) {
+		// The entry's syntax has no "!" (nvi ex_cmd.c C_VISUAL_EX): in
+		// ":vi!" it is left over in the argument (D486).
+		if !exVisualArgOK(c.arg) {
 			return fmt.Errorf("Usage: [line] vi[sual] [-|.|+|^] [window_size] [flags]")
 		}
 		// With the open option off ex may not enter vi (ex_visual.c;

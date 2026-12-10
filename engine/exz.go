@@ -32,10 +32,8 @@ type zArgs struct {
 // parseZArgs parses the argument of :z into z and the flags of c. The
 // pieces may be separated by blanks; anything left over is the usage error.
 func parseZArgs(c *exCmd) (z zArgs, err error) {
-	// The syntax has no "!": ":z!" is the usage error.
-	if c.force {
-		return z, fmt.Errorf("Usage: %s", zUsage)
-	}
+	// The syntax has no "!": in ":z!" it is left over, the usage error
+	// (D486).
 	a := strings.TrimLeft(c.arg, " \t")
 	// "3": - . + ^ =, any number of them.
 loop:

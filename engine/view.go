@@ -313,6 +313,21 @@ func (v view) SearchIncrCursor() bool {
 	return v.s.mode == ModeExColon && v.s.isrch != nil && v.s.isrch.shown
 }
 
+// ColonLiteralNext reports a pending ^V on the line being typed: nvi's
+// v_txt.c shows a '^' for it with the cursor on the '^' (D487), as insert
+// mode does (D050).
+func (v view) ColonLiteralNext() bool { return v.s.cmdLiteralNext }
+
+// ColonCursorText is the part of a line being typed that the cursor comes
+// after: msg (Message, or PendingOutputPrompt on the ex input screen), less
+// the '^' a pending ^V shows, which the cursor is on (D487).
+func ColonCursorText(v View, msg string) string {
+	if v.ColonLiteralNext() && strings.HasSuffix(msg, "^") {
+		return msg[:len(msg)-1]
+	}
+	return msg
+}
+
 // staleText is a copy of the text rows a screen showed (see screen.stale).
 type staleText struct {
 	vp     Viewport
