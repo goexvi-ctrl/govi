@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 491 (D001-D491). D258-D491 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 493 (D001-D493). D258-D493 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -637,6 +637,8 @@ numbered list when the list is next renumbered.
 - level 5: [D489](#D489) -- text behind the overlay when ex output scrolls up over a scrolled screen (nvi leaves the rows where they were)
 - level 5: [D490](#D490) -- `q` at a cscope preamble page drops the connection (nvi keeps reading and hangs; proposed keep)
 - level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "<dir>: EOF" and keeps the connection
+- level 5: [D492](#D492) -- `leftright` with a long line of tabs hangs nvi (govi draws it; proposed keep)
+- level 5: [D493](#D493) -- `leftright` + `number`: a shifted colon line makes nvi repaint the text without numbers (proposed keep)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -670,7 +672,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D491, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D493, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -702,7 +704,7 @@ group), with the protected part named on their line.
 - [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
 - [D119](#D119) -- [DISCUSS FIRST] -- :display b format
 - [D120](#D120) -- [DISCUSS FIRST] -- :display c / s
-- [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance)
+- [FIXED] [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance); implemented 7972816
 - [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
 - [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
 - [D236](#D236) -- [KEEP] (2026-12-09) -- ^C during a filter
@@ -2968,7 +2970,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D143"></a>
 
-### D143 -- leftright and sidescroll are not implemented
+### D143 -- leftright and sidescroll are not implemented [FIXED]
 - Kind: behavioral
 - Operation(s): `leftright` `sidescroll`
 - Fixture: line 1 = 120 chars (`"0123456789"` x 12), `"short"`, a 200-char line
@@ -2978,6 +2980,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided -- deferred -- do not fix without discussion:** `leftright` was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #3.
 - **Decided (user, 2026-12-09):** implement leftright and sidescroll as nvi (low importance).
+- Fixed (2026-12-09, user: implement leftright and sidescroll as nvi (low importance)): with `leftright` set every line takes one screen row and the screen shifts sideways as vs_paint 7e does: the shift steps by `sidescroll` (a large value puts the cursor column at the left), resets when the screen is filled from a line (z, G, ^F, ^B, jumps) and is kept by ^E, ^Y, ^D, ^U, j and k. Shifted rows have no line number or `~`, list's `$` shows only when the line ends on the row, and tabs are measured from the row. The ruler and remembered column use nvi's vs_column, including its 8-column shortfall with `number` (`1,112`). The colon line scrolls the same way on its row. In engine/, for both the terminal and GoVi.app. Over 64 goterm cases match at 24x80, 10x20 and 8x30. Left: a burst of keys shifts per key (nvi skips refresh while keys wait); wide characters not compared (the local nvi shows bytes); tabs when cols is not a multiple of tabstop use govi's column rule; wrapmargin does not use vs_column; incremental search does not shift the match into view; [D492](#D492), [D493](#D493). Tests: engine/leftright_test.go (TestLeftRightShift, TestLeftRightOff, TestLeftRightRuler, TestLeftRightRowStart, TestLeftRightScrollKeepsShift, TestLeftRightColonLine, TestLeftRightLayout, TestLeftRightNoTabCut, TestLeftRightShiftMath); frontend/tcell/leftright_test.go (TestLeftRightPaint, TestLeftRightColonPaint, TestLeftRightSplitPaint); frontend/grid/leftright_test.go TestLeftRightLocate.
 - Found by: options "leftright -- not implemented (long lines still wrap)"
 
 <a id="D144"></a>
@@ -8056,6 +8059,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixshell agent (batch), 2026-12-09
 - Notes: compare [D468](#D468) (exit during parse, now fixed).
 - Found by: fixshell agent
+
+<a id="D492"></a>
+
+### D492 -- `leftright` with tabs hangs nvi
+- Kind: behavioral
+- Operation(s): `leftright` on a long line of tabs
+- Fixture: a line such as `a<Tab>b<Tab>c<Tab>...u`, longer than the screen
+- Keys: `:set leftright sidescroll=3`, then `$`
+- nvi: vs_paint recurses forever (the map comes back empty, nvi lays it out again and repaints; 9000+ paints logged): it hangs or crashes.
+- govi: draws the shifted row and puts the cursor on the last column.
+- Reproduced: fixleftright agent (goterm, instrumented nvi), 2026-12-09
+- Notes: proposed keep (nvi bug). Related: [D143](#D143).
+- Found by: fixleftright agent
+
+<a id="D493"></a>
+
+### D493 -- `leftright` with `number`: a shifted colon line repaints the text rows without line numbers
+- Kind: cosmetic
+- Operation(s): a colon line long enough to shift, with `leftright` and `number`
+- Fixture: any file
+- Keys: `:set leftright nu`, then `:` and about 75 characters
+- nvi: repaints the text rows without line numbers (and without list's `$`), because the colon-line input flag is still set during the repaint.
+- govi: keeps the line numbers on the text rows.
+- Reproduced: fixleftright agent (goterm), 2026-12-09
+- Notes: proposed keep (nvi bug). Related: [D143](#D143).
+- Found by: fixleftright agent
 
 ## Excluded / not counted
 
