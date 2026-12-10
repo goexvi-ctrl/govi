@@ -150,8 +150,9 @@ func refMatch(n node, m *refMachine, pos int, k func(int) bool) bool {
 		if pos+length > len(m.in) {
 			return false
 		}
+		// Exact even under ic, as nvi's memcmp (D484).
 		for i := 0; i < length; i++ {
-			if !m.eq(m.in[pos+i], m.in[s+i]) {
+			if m.in[pos+i] != m.in[s+i] {
 				return false
 			}
 		}
@@ -562,17 +563,31 @@ func TestMatchDifferentialStructured(t *testing.T) {
 	}
 }
 
-// TestBackrefPrescreenIgnoreCase: under ignorecase a back-reference matches
-// through unicode.ToLower, which accepts letters a class does not (the Kelvin
-// sign lowercases to 'k' but does not uppercase back). The prescreen NFA that
-// stands in for the back-reference must not reject such lines.
+// TestBackrefPrescreenIgnoreCase: under ignorecase the group matches without
+// case but the back-reference compares the captured text exactly (nvi's
+// Spencer regex uses memcmp, D484). The prescreen NFA that stands in for the
+// back-reference (a copy of the group, compiled with ic) must still accept
+// every line the real pattern matches, including letters that only a folded
+// class accepts (the Kelvin sign lowercases to 'k').
 func TestBackrefPrescreenIgnoreCase(t *testing.T) {
-	cases := []struct{ pat, in string }{
-		{`\([K]\)\1`, "K\u212a"},
-		{`\([^K]\)\1`, "\u212aK"},
-		{`\([I]\)\1`, "i\u0130"},
-		{"\\([\u2126]\\)\\1", "\u2126\u03c9"},
-		{`x\([k-m]*\)y\1`, "xKly\u212aL"},
+	cases := []struct {
+		pat, in string
+		want    string // the matched text, "" for no match
+	}{
+		{`\(d\)\1`, "xDd", ""},
+		{`\(d\)\1`, "xdd", "dd"},
+		{`\(d\)\1`, "xDD", "DD"},
+		{`\(d\)\1`, "Dd dD DD", "DD"},
+		{`\([K]\)\1`, "K\u212a", ""},
+		{`\([K]\)\1`, "kk", "kk"},
+		{`\([k]\)\1`, "\u212a\u212a", "\u212a\u212a"},
+		{`\([^K]\)\1`, "\u212aK", ""},
+		{`\([I]\)\1`, "i\u0130", ""},
+		{"\\([\u2126]\\)\\1", "\u2126\u03c9 \u2126\u2126", "\u2126\u2126"},
+		{`x\([k-m]*\)y\1`, "xKly\u212aL", ""},
+		{`x\([k-m]*\)y\1`, "xK\u212aly-xK\u212aly\u212al", ""},
+		{`x\([k-m]*\)y\1`, "xK\u212aly-xK\u212alyK\u212al", "xK\u212alyK\u212al"},
+		{`\(a\)\(\1b\)\2`, "AAbAB AAbAb", "AAbAb"},
 	}
 	for _, tc := range cases {
 		re, err := Compile(tc.pat, Options{Magic: true, IgnoreCase: true})
@@ -581,8 +596,8 @@ func TestBackrefPrescreenIgnoreCase(t *testing.T) {
 		}
 		in := []rune(tc.in)
 		want, wok := refMatchAt(re, in, 0)
-		if !wok {
-			t.Fatalf("%q on %q: the reference finds no match; the case does not test anything", tc.pat, tc.in)
+		if wok != (tc.want != "") || wok && string(in[want.Start:want.End]) != tc.want {
+			t.Errorf("reference %q on %q: got %+v %v, want %q", tc.pat, tc.in, want, wok, tc.want)
 		}
 		got, gok := re.MatchAt(in, 0)
 		if !sameMatch(got, gok, want, wok) {

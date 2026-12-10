@@ -926,7 +926,7 @@ func (p *nfaProg) computeEps0(start int32) uint64 {
 func compilePrescreenNFA(root node, ic bool) *nfaProg {
 	groups := make(map[int]node)
 	collectGroups(root, groups)
-	approx := replaceBackrefs(root, groups, 0, ic)
+	approx := replaceBackrefs(root, groups, 0)
 	p, ok := compileNFA(approx, ic)
 	if !ok {
 		return nil
@@ -954,13 +954,11 @@ func collectGroups(n node, groups map[int]node) {
 	}
 }
 
-// Under ic a back-reference compares through unicode.ToLower, which matches
-// text a bracket class does not: the Kelvin sign U+212A lowercases to 'k' but
-// does not uppercase back to 'K', so \([K]\)\1 matches "K\u212a" while [K][K]
-// would not.  Classes inside a substituted copy therefore become '.', which
-// keeps the prescreen an over-approximation.  Literals compare the same way
-// as the back-reference and stay.
-func replaceBackrefs(n node, groups map[int]node, depth int, ic bool) node {
+// A back-reference matches exactly the text its group captured (even under
+// ic, see btBackref), and that text matched the group's own sub-pattern, so a
+// copy of the sub-pattern with its anchors and captures stripped, compiled
+// with the same ic, accepts at least every string the back-reference does.
+func replaceBackrefs(n node, groups map[int]node, depth int) node {
 	switch n := n.(type) {
 	case *backrefNode:
 		if depth >= 3 {
@@ -970,60 +968,54 @@ func replaceBackrefs(n node, groups map[int]node, depth int, ic bool) node {
 		if !ok {
 			return &starNode{sub: anyNode{}}
 		}
-		return stripAnchorsAndGroups(replaceBackrefs(sub, groups, depth+1, ic), ic)
+		return stripAnchorsAndGroups(replaceBackrefs(sub, groups, depth+1))
 	case *groupNode:
-		return replaceBackrefs(n.sub, groups, depth, ic)
+		return replaceBackrefs(n.sub, groups, depth)
 	case *concatNode:
 		out := make([]node, len(n.nodes))
 		for i, c := range n.nodes {
-			out[i] = replaceBackrefs(c, groups, depth, ic)
+			out[i] = replaceBackrefs(c, groups, depth)
 		}
 		return &concatNode{nodes: out}
 	case *altNode:
 		out := make([]node, len(n.alts))
 		for i, a := range n.alts {
-			out[i] = replaceBackrefs(a, groups, depth, ic)
+			out[i] = replaceBackrefs(a, groups, depth)
 		}
 		return &altNode{alts: out}
 	case *starNode:
-		return &starNode{sub: replaceBackrefs(n.sub, groups, depth, ic)}
+		return &starNode{sub: replaceBackrefs(n.sub, groups, depth)}
 	case *intervalNode:
-		return &intervalNode{sub: replaceBackrefs(n.sub, groups, depth, ic), lo: n.lo, hi: n.hi}
+		return &intervalNode{sub: replaceBackrefs(n.sub, groups, depth), lo: n.lo, hi: n.hi}
 	default:
 		return n
 	}
 }
 
 // stripAnchorsAndGroups turns the copy of a group substituted for a
-// back-reference into a plain over-approximation: no anchors, no captures,
-// and under ic no classes (see replaceBackrefs).
-func stripAnchorsAndGroups(n node, ic bool) node {
+// back-reference into a plain over-approximation: no anchors, no captures.
+func stripAnchorsAndGroups(n node) node {
 	switch n := n.(type) {
 	case bolNode, eolNode, wordStartNode, wordEndNode:
 		return emptyNode{}
-	case *classNode:
-		if ic {
-			return anyNode{}
-		}
-		return n
 	case *groupNode:
-		return stripAnchorsAndGroups(n.sub, ic)
+		return stripAnchorsAndGroups(n.sub)
 	case *concatNode:
 		out := make([]node, len(n.nodes))
 		for i, c := range n.nodes {
-			out[i] = stripAnchorsAndGroups(c, ic)
+			out[i] = stripAnchorsAndGroups(c)
 		}
 		return &concatNode{nodes: out}
 	case *altNode:
 		out := make([]node, len(n.alts))
 		for i, a := range n.alts {
-			out[i] = stripAnchorsAndGroups(a, ic)
+			out[i] = stripAnchorsAndGroups(a)
 		}
 		return &altNode{alts: out}
 	case *starNode:
-		return &starNode{sub: stripAnchorsAndGroups(n.sub, ic)}
+		return &starNode{sub: stripAnchorsAndGroups(n.sub)}
 	case *intervalNode:
-		return &intervalNode{sub: stripAnchorsAndGroups(n.sub, ic), lo: n.lo, hi: n.hi}
+		return &intervalNode{sub: stripAnchorsAndGroups(n.sub), lo: n.lo, hi: n.hi}
 	default:
 		return n
 	}

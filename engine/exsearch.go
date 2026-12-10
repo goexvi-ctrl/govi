@@ -831,6 +831,15 @@ func substituteLine(re *regex.Regex, in, repl []rune, global, magic bool) ([]run
 // character (nvi regsub) -- \n is the letter n, not a newline (that is
 // sed/vim).  A literal (^V-quoted) CR or NL character in the replacement
 // breaks the line, per nvi's OUTCH nltrans.
+//
+// The case escapes follow the split rule (D090): nvi's re_sub keeps one
+// conversion state that each escape overwrites; govi differs in one place.
+//   - A mode (\U \L) after a pending one-shot (\u \l) keeps both, so
+//     \u\Lbar gives Bar and the capitalize idiom \u\L& works (nvi: bar).
+//   - A one-shot after a mode ends the mode, as nvi: \Ubar\ubaz gives BARBaz
+//     and \L\uXX\E! gives XX!.
+//   - \e and \E end both a mode and a pending one-shot, as nvi.
+//   - A one-shot after a one-shot, or a mode after a mode, replaces it.
 func buildReplacement(repl, in []rune, m regex.Match, magic bool) []rune {
 	var out []rune
 	// case mode: 0 none, 'U' upper-until-E, 'L' lower-until-E; oneShot 'u'/'l'.
@@ -904,10 +913,12 @@ func buildReplacement(repl, in []rune, m regex.Match, magic bool) []rune {
 				emitGroup(0)
 			case n == 'u', n == 'l':
 				oneShot = n
+				caseMode = 0
 			case n == 'U', n == 'L':
 				caseMode = n
 			case n == 'E', n == 'e':
 				caseMode = 0
+				oneShot = 0
 			default:
 				emitRepl(n) // \& \\ \/ \n etc -> that literal character
 			}

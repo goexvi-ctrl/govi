@@ -270,20 +270,15 @@ func (p *btProg) execAt(m *machine, s int, ngroups int) (Match, bool) {
 			if pos+length > n {
 				goto backtrack
 			}
+			// The captured text is compared exactly, even under ic: nvi's
+			// Spencer regex compares a back-reference with memcmp
+			// (regex/engine.c backref, OBACK_), so with ignorecase
+			// \(d\)\1 matches "dd" and "DD" but not "Dd" (D484).
 			ok := true
-			if ic {
-				for i := 0; i < length; i++ {
-					if foldLower(in[pos+i]) != foldLower(in[gs+i]) {
-						ok = false
-						break
-					}
-				}
-			} else {
-				for i := 0; i < length; i++ {
-					if in[pos+i] != in[gs+i] {
-						ok = false
-						break
-					}
+			for i := 0; i < length; i++ {
+				if in[pos+i] != in[gs+i] {
+					ok = false
+					break
 				}
 			}
 			if !ok {

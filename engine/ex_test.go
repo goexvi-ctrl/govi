@@ -189,6 +189,63 @@ func TestSubstReplacementEscapes(t *testing.T) {
 	exCase(t, "repl-literal-cr-escaped", "one two three\n", []string{"s/two/X\\\rY/"}, "one X\nY three")
 }
 
+// TestSubstCaseEscapes: the D090 split rule for \u \l \U \L \e \E. nvi's
+// re_sub keeps one conversion state that each escape overwrites; govi keeps a
+// pending one-shot when a mode follows it (the capitalize idiom \u\L&), and
+// otherwise follows nvi: a one-shot after a mode ends the mode, and \e \E
+// end a pending one-shot too.
+func TestSubstCaseEscapes(t *testing.T) {
+	cases := []struct{ name, in, cmd, want string }{
+		// A mode after a one-shot keeps both (govi; nvi drops the one-shot).
+		{"u-L", "foo", `s/foo/\u\Lbar/`, "Bar"},
+		{"u-L-amp", "hELLO", `s/hELLO/\u\L&/`, "Hello"},
+		{"l-U", "foo", `s/foo/\l\UBAR/`, "bAR"},
+		{"u-U", "foo", `s/foo/\u\Ubar/`, "BAR"},
+		{"U-u-L", "foo", `s/foo/\U\u\LBAR/`, "Bar"},
+		{"u-L-mid", "foo", `s/foo/x\uyz\Lab/`, "xYzab"},
+		// A one-shot after a mode ends the mode (nvi).
+		{"U-u", "foo", `s/foo/\Ubar\ubaz/`, "BARBaz"},
+		{"L-u-E", "Hello World", `s/Hello World/\L\uXX\E!/`, "XX!"},
+		{"U-l", "foo", `s/foo/\U\lBAR/`, "bAR"},
+		{"L-u-amp", "hELLO", `s/hELLO/\L\u&/`, "HELLO"},
+		{"U-l-mid", "foo", `s/foo/\Uab\lCDe/`, "ABcDe"},
+		// \e and \E end a pending one-shot as well as a mode (nvi).
+		{"u-E", "foo", `s/foo/\u\Ebar/`, "bar"},
+		{"l-e", "foo", `s/foo/\l\eBAR/`, "BAR"},
+		{"u-L-E", "foo", `s/foo/\u\L\EbAr/`, "bAr"},
+		{"U-E", "foo", `s/foo/\Uab\Ecd/`, "ABcd"},
+		// One-shot after one-shot, mode after mode: the later one wins.
+		{"u-l", "foo", `s/foo/\u\lBAR/`, "bAR"},
+		{"l-u", "foo", `s/foo/\l\ubar/`, "Bar"},
+		{"U-L", "foo", `s/foo/\U\LBar/`, "bar"},
+		{"L-U", "foo", `s/foo/\L\UBar/`, "BAR"},
+	}
+	for _, tc := range cases {
+		exCase(t, tc.name, tc.in+"\n", []string{tc.cmd}, tc.want)
+	}
+}
+
+// TestSubstIgnoreCaseBackref (D484): with ignorecase the group matches
+// without case, but a back-reference compares the captured text exactly, as
+// nvi's Spencer regex does (memcmp in regex/engine.c backref).
+func TestSubstIgnoreCaseBackref(t *testing.T) {
+	exCase(t, "s", "xDd\nxdd\nxDD\n", []string{"set ic", `%s/\(d\)\1/Z/`}, "xDd\nxZ\nxZ")
+	exCase(t, "group-folds", "xDd\nxdd\nxdD\n", []string{"set ic", `%s/\(D\)\1/Z/`}, "xDd\nxZ\nxdD")
+	exCase(t, "g", "xDd\nxdd\nyy\n", []string{"set ic", `g/\(d\)\1/d`}, "xDd\nyy")
+	exCase(t, "s-global", "aA AA aa Aa\n", []string{"set ic", `s/\(a\)\1/Z/g`}, "aA Z Z Aa")
+	exCase(t, "noic", "xDd\nxdd\nxDD\n", []string{`%s/\(d\)\1/Z/`}, "xDd\nxZ\nxDD")
+
+	// A search skips the mixed-case pair.
+	e, _, _ := newTestEngine(t, "Dd dD dd\n")
+	if err := e.exExecute("set ic"); err != nil {
+		t.Fatal(err)
+	}
+	drive(e, "/\\(d\\)\\1\r")
+	if e.scr.cursor != (Pos{Line: 1, Col: 6}) {
+		t.Fatalf("search: cursor %+v, want 1,6", e.scr.cursor)
+	}
+}
+
 // nvi's :s cursor rule (ex_subst.c slno/scno): after a substitution the
 // cursor goes to the first nonblank of the last substituted line, UNLESS the
 // last replaced match started exactly at the pre-command cursor position, in

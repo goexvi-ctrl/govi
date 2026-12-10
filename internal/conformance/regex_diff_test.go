@@ -90,12 +90,31 @@ var regexCases = []struct {
 	{"repl-upper-one", "john\n", []string{`%s/\(j\)/\u\1/`}},
 	{"repl-upper-all", "hello world\n", []string{`%s/.*/\U&/`}},
 	{"repl-lower-all", "HELLO\n", []string{`%s/.*/\L&/`}},
+	// D090 split rule, the halves where govi follows nvi (one shared state):
+	// a one-shot after a mode ends the mode; \e/\E end a pending one-shot.
+	{"repl-mode-then-oneshot", "foo\n", []string{`%s/foo/\Ubar\ubaz/`}},
+	{"repl-lower-then-upper-one", "Hello World\n", []string{`%s/Hello World/\L\uXX\E!/`}},
+	{"repl-upper-then-lower-one", "foo\n", []string{`%s/foo/\U\lBAR/`}},
+	{"repl-lower-then-upper-one-amp", "Hello\n", []string{`%s/Hello/\L\u&x/`}},
+	{"repl-oneshot-then-E", "foo\n", []string{`%s/foo/\u\Ebar/`}},
+	{"repl-oneshot-then-e", "foo\n", []string{`%s/foo/\l\eBAR/`}},
+	{"repl-oneshot-oneshot", "foo\n", []string{`%s/foo/\u\lBAR \l\ubar/`}},
+	{"repl-mode-mode", "foo\n", []string{`%s/foo/\U\LBar \L\UBar/`}},
 	{"repl-upper-until-E", "hello world\n", []string{`%s/\([a-z]*\) \([a-z]*\)/\U\1\E \2/`}},
 	{"repl-newline", "a,b,c\n", []string{`%s/,/\r/g`}},
 
 	// case folding
 	{"ignorecase", "Foo foo FOO\n", []string{`set ic`, `%s/foo/x/g`}},
 	{"noignorecase", "Foo foo FOO\n", []string{`%s/foo/x/g`}},
+	// D484: under ic the group folds case but \1 compares the captured text
+	// exactly (Spencer memcmp).
+	{"ic-backref-exact", "xDd\nxdd\nxDD\nxdD\n", []string{`set ic`, `%s/\(d\)\1/Z/`}},
+	{"ic-backref-group-folds", "xDd\nxdd\nxDD\n", []string{`set ic`, `%s/\(D\)\1/Z/`}},
+	{"ic-backref-global", "aA AA aa Aa\n", []string{`set ic`, `%s/\(a\)\1/Z/g`}},
+	{"ic-backref-g-cmd", "xDd\nxdd\nyy\n", []string{`set ic`, `g/\(d\)\1/d`}},
+	{"ic-backref-word", "The the cat CAT cat\n", []string{`set ic`, `%s/\([a-z]*\) \1/X/g`}},
+	{"ic-backref-class", "kK Kk KK kk\n", []string{`set ic`, `%s/\([k]\)\1/Z/g`}},
+	{"ic-ere-no-backref", "aA\na1\nA1\n", []string{`set ic`, `set extended`, `%s/(a)\1/X/g`}},
 
 	// combinations / trickier
 	{"alternation-ish-class", "cat bat rat\n", []string{`%s/[cbr]at/X/g`}},

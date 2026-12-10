@@ -44,7 +44,7 @@ import (
 
 // Options controls compilation.
 type Options struct {
-	IgnoreCase bool // the 'ignorecase' option; folds case, including in [classes]
+	IgnoreCase bool // the 'ignorecase' option; folds case, including in [classes], but a back-reference still compares its captured text exactly (nvi memcmp, D484)
 	// Magic is the 'magic' option (vi default true). When false it is nvi
 	// nomagic -- '.', '*' and '[' are literal unless backslash-escaped (\. \* \[
 	// take on their special meaning) -- NOT Spencer's REG_NOSPEC ("all literal").

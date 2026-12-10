@@ -212,7 +212,7 @@ parity row can be checked against the source description quickly.
 | `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept) |
 | `resize` | yes | ✅ | ✅ | grow/shrink current split |
 | `rewind` | yes | ✅ | ✅ | |
-| `s` (substitute) | yes | ✅ | ✅ | |
+| `s` (substitute) | yes | ✅ | ✅ | Deliberate difference in the replacement's case escapes (catalog D090): a mode `\U` / `\L` after a pending one-shot `\u` / `\l` keeps the one-shot, so `\u\L&` capitalizes (`hELLO` -> `Hello`) and `\l\UBAR` gives `bAR`; nvi keeps one case state, so the mode drops the one-shot (`hello`, `BAR`). The rest is nvi's: a one-shot after a mode ends the mode (`\Ubar\ubaz` -> `BARBaz`, `\L\uXX\E!` -> `XX!`), `\e` / `\E` end a mode and a pending one-shot alike, and a later one-shot or mode replaces an earlier one of the same kind |
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
 | `set` | yes | ✅ | ✅ | |
 | `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell) |
