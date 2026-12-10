@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 521 (D001-D521). D258-D521 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 523 (D001-D523). D258-D523 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -667,6 +667,8 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
+- level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
+- level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -700,7 +702,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D521, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D523, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -2539,6 +2541,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: nvi sets O_READONLY in file_init when the open for writing fails (common/exf.c). govi writes via a temp file + rename, which bypasses the file mode.
 - **Decided -- keep govi's behavior (user, 2026-12-07):** only the forced `:w!` (likewise `:wq!`, `:x!`, `:w! other`) writes a read-only file; `:w`, `:wq`, `:x` and `ZZ` refuse. Where nvi says "Permission denied" for `:w!` on a file without write permission, govi replaces it, keeping its mode. Keep the atomic save (temp file, then rename); `readonly` is set at open. Decided by: user (the atomic-save constraint: earlier session).
 - Fixed (2026-12-07): a file with no write bits, or that access(2) says cannot be written, opens with `readonly` set (also for `:e`, `:n`, splits); opening a writable file clears only a readonly that this check set. A forced write replaces the file through the temp-file rename and keeps its mode (see the decision below; nvi gives "Permission denied" instead). **The atomic temp+rename save is kept**, as decided. The unforced cases match nvi; the forced ones differ as decided; ^G still lacks nvi's "UNLOCKED". Not tested on iOS (the access(2) check now runs there too). Test: engine/writequit_test.go.
+- **Decided (user, 2026-12-10):** [D522](#D522) moves writes into the file itself; the outcome decided here (a forced write of a file without write permission succeeds and keeps the mode) stays.
 - Found by: normmisc "ZZ / :w -- read-only (mode 0444) file is overwritten by govi"; exfile "w -- file without write permission is overwritten; readonly not set at startup"
 
 <a id="D111"></a>
@@ -5533,6 +5536,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: Level 5 wording fix agent, 2026-12-08
 - Notes: govi's atomic save was kept on purpose ([D110](#D110)); a fallback to an in-place write would match nvi.
 - **Decided (user, 2026-12-08):** keep govi's safe write for now. Future research: whether `:w` should write directly into the file (in place, as nvi does) when the directory does not allow a temp file, or always.
+- **Decided (user, 2026-12-10):** superseded by [D522](#D522): writes go into the file itself after a safety copy, so a writable file in a read-only directory is written as nvi writes it.
 - Found by: Level 5 wording fix agent
 
 <a id="D310"></a>
@@ -8587,6 +8591,36 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixmisc3 agent (goterm), 2026-12-10; main session (goterm, 300 ms and 1500 ms between `vi` and the command: the same), 2026-12-10
 - Notes: not traced. nvi loses the output of a command that ran (the cursor moved to line 2), so this looks like an nvi bug. Proposed keep. Related: [D519](#D519).
 - Found by: fixmisc3 agent
+
+<a id="D522"></a>
+
+### D522 -- `:w` replaces the file instead of writing into it
+- Kind: behavior
+- Operation(s): `:w`, `:w!`, `:wq`, `:x`, ZZ, autowrite: any write that replaces a file's contents
+- Fixture: `real` (one line `x`); `link`, a symlink to `real`; `hard`, a hard link to `real`
+- Keys: `ex -s link` with `s/x/y/`, `w`, `q`
+- nvi: writes into the existing file (open with O_TRUNC, common/exf.c file_write): `link` is still a symlink, and `real` and `hard` both read `y`.
+- govi: writes a temp file beside the target and renames it over it: `link` becomes a plain file reading `y`; `real` and `hard` still read `x`. The same temp+rename also:
+  - refuses `:w! /dev/null`, `/dev/stdout` and `/dev/stderr` (Permission denied: it tries to make a temp file in /dev);
+  - cannot write a writable file in a read-only directory (nvi writes it in place);
+  - gives the file a new inode: owner, group, ACLs and extended attributes of the old file are not kept.
+- Reproduced: hunt3 (excmds F7, F8; files F5, F6; cross-checked vb, vs1), 2026-12-10; main session (symlink and hard link), 2026-12-10
+- Notes: related [D110](#D110) (a forced write of a read-only file, kept), [D309](#D309) (`:w!` into a read-only directory), [D433](#D433).
+- **Decided (user, 2026-12-10):** write into the file itself, as nvi does, but first write a full safety copy of the text elsewhere (the recovery directory) so an interrupted or failed write can be recovered; a govi-only option sets the file size above which the copy is skipped.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D523"></a>
+
+### D523 -- After a failed write, `:q` can quit without `!`
+- Kind: behavior (govi-only safety; nvi behaves the same)
+- Operation(s): `:q`, `:n`, `:e` and the other commands that refuse to leave a modified buffer, after a write that failed
+- Fixture: an unmodified buffer whose file cannot be written completely (for example a full disk)
+- Keys: `:w<CR>` (fails), then `:q<CR>`
+- nvi: the failed write reports "Error: name: reason" and "name: WARNING: FILE TRUNCATED" (common/exf.c:939-943) but does not mark the buffer modified, so `:q` quits and the file's text is lost.
+- govi: the same (engine/excmds.go: a failed write leaves the modified flag as it was).
+- Reproduced: main session (code reading), 2026-12-10
+- **Decided (user, 2026-12-10):** any failed write must make the commands that leave the buffer refuse without `!`, and the refusal must say that the write failed.
+- Found by: main session, 2026-12-10
 
 ## Excluded / not counted
 
