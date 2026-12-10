@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 523 (D001-D523). D258-D523 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 559 (D001-D559). D258-D559 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -669,6 +669,42 @@ numbered list when the list is next renumbered.
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
 - [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
+- level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi drops it; nvi on purpose)
+- level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes)
+- level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
+- level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
+- level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
+- level 3: [D529](#D529) -- :set window=0 stored as 1 in govi
+- level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
+- level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
+- level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
+- level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug)
+- level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
+- level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count)
+- level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug)
+- level 4: [D537](#D537) -- abbreviation expansion overflow: stale char and message lifetime
+- level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
+- level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi)
+- level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
+- level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
+- level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
+- level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
+- level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
+- level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
+- level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
+- level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058)
+- level 2: [D548](#D548) -- <Esc>O / <Esc>[ in one burst swallowed by govi (variant of D373; timing)
+- level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expands caret notation (variant of D161)
+- level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 (variant of D203)
+- level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
+- level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
+- level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
+- level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
+- level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100)
+- level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
+- level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
+- level 3: [D558](#D558) -- :mkexrc writes `set noprint=` in govi (uncovered part of the old U33)
+- level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, silent in govi
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -702,7 +738,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D523, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D559, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -8623,6 +8659,474 @@ checked; entries checked only by reading nvi's source say so.
 - **Decided (user, 2026-12-10):** any failed write must make the commands that leave the buffer refuse without `!`, and the refusal must say that the write failed.
 - Fixed (2026-12-10, user: any failed write must make the commands that leave the buffer refuse without `!`, saying the write failed): a write that fails while opening or writing (whole buffer or range, own file or another, append or not) sets a failed-write state. Until a later successful write of the whole buffer, `:q`, `:e`, `:n`, `:prev`, `:rew`, the tag commands, ^^ and `:recover` refuse without `!` with "The last write of NAME failed; write or use ! to override"; `:x`/ZZ and autowrite write again and stay if that fails. Refusals that leave the file alone (readonly, exists, partial, newer, backup, no safety copy) do not set it. GoVi.app's close warning covers it (GoviModified). Not covered: `:cd`'s refusal and the `:!` warning, and the "modified" display (^G, showmode). Tests: TestWriteFailedRefusesLeaveD523, TestWriteFailedAutowriteD523. Main session: goterm probe (`:w /nonexist/x`, `:q`, `:e`) shows the refusal.
 - Found by: main session, 2026-12-10
+
+<a id="D524"></a>
+
+### D524 -- A mark follows a line moved by `:m` in nvi; govi says the line was deleted
+- Kind: behavior
+- Operation(s): `:k`/`ma`, `:m`, then a mark address or `'a` motion
+- Fixture: `f`, 10 lines `one` .. `ten`
+- Keys: `ex -s f` with the script `3ka`, `3m$`, `'a=`, `q!` (also `'ap`)
+- nvi: `'a=` prints `10` (the mark moved with the line); `'ap` prints `three`; exit 0.
+- govi: `script, 3: Mark a: the line was deleted`; exit 1.
+- Reproduced: hunt3 (excmds F4, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: nvi does this on purpose (ex/ex_move.c logs the move and repositions marks on the moved lines), so govi is the one that differs. Not a nvi bug. Related: [D031](#D031) (marks and undo), [D075](#D075) (unset marks), [D209](#D209), [D249](#D249) (`:m` messages only).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D525"></a>
+
+### D525 -- `:w ./f` onto the current file by another spelling: nvi refuses, govi writes
+- Kind: behavior
+- Operation(s): `:w NAME` where NAME is the edited file spelled differently
+- Fixture: `f`, 10 lines
+- Keys: `ex -s f` with the script `2d`, `w ./f`, `q!`
+- nvi: `script, 2: ./f exists, not written; use ! to override`; exit 1; `f` unchanged.
+- govi: writes the file (9 lines); exit 0, no message.
+- Reproduced: hunt3 (excmds F9, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: `w f` (the same spelling) is a plain write in both. nvi compares the name as spelled, so this is a safety check, not clearly a bug. Related: [D109](#D109) (a partial range to the own name), [D322](#D322) (the lock message).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D526"></a>
+
+### D526 -- Output of `!cmd` and `w !cmd` is passed through raw by nvi; govi re-lines it
+- Kind: behavior
+- Operation(s): `:!cmd`, `:w !cmd` (batch mode `ex -s`)
+- Fixture: `f`, 10 lines
+- Keys: script `!echo`, `!printf "a\n\n\n"`, `!printf "a\rb\n"`, `w !printf "a\n\n"`, `!printf a`, `p`, `q!`
+- nvi: stdout is `` (blank line), `a`, ``, ``, `a^Mb` (the CR kept), `a`, ``, then `aten` (no newline is added after `a`, so the `p` output follows on the same line).
+- govi: `a`, `a`, `b`, `a`, `a`, `ten`: blank-only output is dropped, trailing blank lines are dropped, a CR becomes a line break, and a final newline is added.
+- Reproduced: hunt3 (excmds F14, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: `!echo hi`, `r !cmd` and `1,2!filter` match. Related: [D129](#D129), [D149](#D149), [D205](#D205). Only the batch stdout was compared; the vi-mode overlay was not.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D527"></a>
+
+### D527 -- `> >` and `< <` (with a space) are a usage error in nvi, a double shift in govi
+- Kind: behavior
+- Operation(s): `:>`, `:<` with a space between the shift characters
+- Fixture: `f`, 10 lines
+- Keys: script `2> >`, `%p`, `q!`; and `2< <`, `q!`
+- nvi: `script, 1: Usage: [line [,line]] >[>...] [count] [flags]` (for `< <`: `... <[<...] ...`); exit 1; nothing shifted.
+- govi: `2> >` shifts line 2 by two shiftwidths (`%p` shows it indented 16 columns); `2< <` shifts line 2 left; exit 0, no message.
+- Reproduced: hunt3 (excmds F15, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: related [D086](#D086) (shift cursor, flags and counts). `>>` without a space matches.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D528"></a>
+
+### D528 -- `\/` and `\?` addresses are not recognized by govi
+- Kind: behavior
+- Operation(s): the ex addresses `\/RE/` and `\?RE?`
+- Fixture: `f`, 10 lines
+- Keys: script `1`, `\/three/p`, `\?two?p`, `\&p`, `q!`
+- nvi: `\/three/p` prints `three` and `\?two?p` prints `two` (the same as `/three/` and `?two?`); `\&p` gives `script, 4: \ not followed by / or ?`.
+- govi: `script, 2: Unknown command name` for the first, and the script stops.
+- Reproduced: hunt3 (excmds F17, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: vi.ref (Ex Addressing) lists `\/` and `\?` as accepted for historic reasons, and nvi's ex.c says it cannot find any difference from `//` and `??`. Not a nvi bug; govi lacks a documented form. Related: [D079](#D079) (adjacent and combined addresses).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D529"></a>
+
+### D529 -- `:set window=0` is stored as 1 in govi
+- Kind: behavior
+- Operation(s): `:set window=0`, `:set window?`
+- Fixture: any file
+- Keys: script `set window=0`, `set window?`, `q!`
+- nvi: `window=0`.
+- govi: `window=1`.
+- Reproduced: hunt3 (display F7, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: nvi accepts 0 without complaint; govi clamps it. No documented minimum was found. Related: [D139](#D139) (rejected numbers such as -1), [D152](#D152), [D219](#D219) (the effect of `window`).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D530"></a>
+
+### D530 -- The `backup` option value is shell-expanded in nvi (quotes removed); govi uses it literally
+- Kind: behavior
+- Operation(s): `:set backup=...` then `:w`
+- Fixture: `f`, 10 lines
+- Keys: `ex -s f` with the script `set backup='%.bak'`, `d`, `w`, `q`
+- nvi: creates `f.bak` (mode 600) holding the old text; the quotes are removed by the expansion.
+- govi: creates a file literally named `'f.bak'` (with the quotes), mode 600.
+- Reproduced: hunt3 (files F23, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: set.opt.texi (backup) says only `#`, `%` and `!` are expanded, so nvi's quote removal goes beyond the documentation, but it is not clearly wrong. Related: [D433](#D433), [D454](#D454) (backup file creation).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D531"></a>
+
+### D531 -- `:!pwd` after `:cd` prints the physical path in nvi, the logical path in govi
+- Kind: cosmetic
+- Operation(s): `:cd`, then `:!pwd`
+- Fixture: `/tmp/cwpwd` containing `f`, `sub/` and `home/`, started from the directory `/tmp/cwpwd` reached through the macOS `/tmp` symlink; HOME is `/tmp/cwpwd/home`
+- Keys: `cd /tmp/cwpwd && ex -s f` with the script `cd sub`, `!pwd`, `cd`, `!pwd`, `q!`
+- nvi: `/private/tmp/cwpwd/sub` and `/private/tmp/cwpwd/home`.
+- govi: `/tmp/cwpwd/sub` and `/tmp/cwpwd/home`.
+- Reproduced: hunt3 (files F24, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: only when the editor is started through a symlinked path; started from `/private/tmp/...` both print `/private/tmp/...`. Both paths are valid, so this is benign. Related: [D118](#D118) (`:cd` expansion), [D447](#D447) (`:sh` directory).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D532"></a>
+
+### D532 -- Back in vi from ex mode (`Q`), the cursor column after `-` and after a search address
+- Kind: behavior
+- Operation(s): `Q`, then an ex command that moves the line (`-`, `/RE/`), then `vi`
+- Fixture: 12 lines; line 1 `the quick brown fox`, line 2 `  jumps over (the) lazy dog.`, line 3 `foo.bar baz_qux  quux`, line 4 `(a b) {c d} [e f]`
+- Keys: `jjQ`, then `-<CR>`, then `vi<CR>`, each sent as its own write (nvi flushes type-ahead after `Q`). Second case: `jjQ`, `/e/<CR>`, `vi<CR>`.
+- nvi: after `-` the cursor is on row 1 col 2 (the first non-blank of line 2); after `/e/` it is on row 3 col 13 (the match).
+- govi: row 1 col 0; row 3 col 0.
+- Reproduced: hunt3 (vicmds F17, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: also with a `p` between the commands. Related: [D174](#D174) (start line), [D245](#D245), [D306](#D306), [D521](#D521) (output after `vi`).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D533"></a>
+
+### D533 -- `R` crossing the wraplen margin loses one original character in nvi
+- Kind: behavior
+- Operation(s): `R` with `wraplen`
+- Fixture: one line `the quick brown fox jumps over the lazy dog and keeps running far away`; `:set wl=20`
+- Keys: `RXXXXXXXXXXXXXXXXXXXXXXXX YYY ZZZ<Esc>` (24 X)
+- nvi: line 2 is `YYY ZZZthe lazy dog and keeps running far awa` (the final `y` is gone).
+- govi: line 2 is `YYY ZZZhe lazy dog and keeps running far away`.
+- Reproduced: hunt3 (input F8, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: nvi looks buggy: it loses a character of the original text. The two also differ in how much of the original is replaced on the wrapped line (nvi replaced one more character, `t`, than govi). Non-R wraps (`i a o cw A`) match. Related: [D055](#D055), [D225](#D225), [D043](#D043). Proposed keep.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D534"></a>
+
+### D534 -- `wrapmargin` larger than the screen width: nvi never wraps, govi wraps at every word
+- Kind: behavior
+- Operation(s): `:set wm=N` with N >= the number of columns, then typing
+- Fixture: empty buffer, 80 columns
+- Keys: `:set wm=100<CR>`, then `iaaa bbb<Esc>`; also `iaaa bbb ccc<CR>ddd eee<Esc>`
+- nvi: one line `aaa bbb` (file `aaa bbb`), cursor 0,6; the second case is 2 lines.
+- govi: `aaa` and `bbb` on two lines, cursor 1,2; the second case is 5 lines.
+- Reproduced: hunt3 (input F9, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: `wm=79` matches. In nvi (v_txt.c) the margin is columns minus wm, which goes negative, so nvi never wraps; that looks accidental but harmless. Related: [D055](#D055).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D535"></a>
+
+### D535 -- A failed `:s` with `\|` rings the bell in nvi, not in govi
+- Kind: behavior
+- Operation(s): `:s` with a pattern that does not match
+- Fixture: three lines `abc`, `a+c`, `aac`
+- Keys: `:%s/\(a\|b\)c/X/<CR>` (also `:%s/a\|b/X/<CR>`)
+- nvi: `No match found.` and 1 bell.
+- govi: `No match found.` and no bell.
+- Reproduced: hunt3 (display F19, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: a plain non-matching `:%s/zzz/X/` gives no bell in either. The bell comes from nvi's failed-regex path (`\|` is not special in a basic RE). Related: [D198](#D198) (wording), [D509](#D509).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D536"></a>
+
+### D536 -- Counted `R` from the last character leaves a NUL after the text in nvi
+- Kind: display
+- Operation(s): `R` with a count, started on the last character
+- Fixture: one line `abc`
+- Keys: `$2RXY<Esc>` (also `$3RXY<Esc>`)
+- nvi: the line shows `abXYXY^@` and `:w` writes 8 characters including a NUL byte; the cursor is at 0,5.
+- govi: the line is `abXYXY` (7 characters); cursor 0,5.
+- Reproduced: hunt3 (vicmds F6, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: nvi looks buggy (a stray NUL is written to the buffer). `l2RXY` matches. The first report also named `$3C` and `wc2$`; the cross-check found those are a different effect (see [D004](#D004), [D281](#D281), [D043](#D043)): `$3CXY` on `abc` matches. Proposed keep.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D537"></a>
+
+### D537 -- Abbreviation expansion overflow (`:ab aa aa x`): stale character and message lifetime
+- Kind: display
+- Operation(s): an abbreviation whose expansion contains its own lhs, then the trigger key
+- Fixture: one line `x`; `:ab aa aa x`
+- Keys: `Aaa ` (no Esc); and `Aaa <Esc>`; also `:ab q quick q` then `Aq <Esc>`
+- nvi: without Esc the first row shows `xaa`; after Esc the message row is empty.
+- govi: without Esc the first row shows `xa` (same cursor 0,2, same message text); after Esc the message row still shows `Abbreviation exceeded expansion limit: characters discarded`.
+- Reproduced: hunt3 (input F19, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: related [D166](#D166), [D167](#D167), [D225](#D225) (abbreviations).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D538"></a>
+
+### D538 -- Typing exactly to the right margin: the wrapped row is blank in nvi, `~` in govi
+- Kind: display
+- Operation(s): insert text so the line is exactly the screen width (or a tab fills the row)
+- Fixture: empty buffer, 80 columns
+- Keys: `i` and 80 `a` (no Esc); also 160 `a`; `i`, 72 `a`, `<Tab>`; `i`, 81 `a`, `<BS>`
+- nvi: the row below the text (where the cursor is, 1,0) is blank; after the `<BS>` over the wrapped character that row still shows `a`.
+- govi: that row shows `~`; after the `<BS>` it shows `~`. Cursor positions are the same.
+- Reproduced: hunt3 (input F20, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: 79 `a` matches. Related: [D216](#D216), [D217](#D217) (a tab cut at the margin), [D394](#D394) (a message exactly the screen width).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D539"></a>
+
+### D539 -- `^S` in command mode: govi shows `^S isn't a vi command`, nvi shows nothing
+- Kind: display
+- Operation(s): typing `^S` in vi command mode
+- Fixture: 5 lines `one` .. `five`
+- Keys: `^S` (0x13)
+- nvi: the status row stays `f: unmodified: line 1`; no bell.
+- govi: `^S isn't a vi command`.
+- Reproduced: hunt3 (display F15, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: under the PTY the tty driver's IXON swallows `^S` before nvi reads it, as in insert mode ([D222](#D222), kept); govi puts the terminal in raw mode and sees the key. `^Q` also differs: nvi leaves the status row, govi shows the file info line `f: 5 lines, 24 characters` (the load-message difference, not new). Related: [D203](#D203), [D409](#D409).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D540"></a>
+
+### D540 -- `:f` after `:n`: govi repeats `N files to edit:` on the first `:f` after every `:n`
+- Kind: display
+- Operation(s): `:f` (file info) with several files in the argument list
+- Fixture: `f`, `g`, `h` (10 lines each)
+- Keys: `ex -s f g h` with the script `f`, `f`, `n`, `f`, `f`, `n`, `f`, `q!`
+- nvi: `f: 3 files to edit: unmodified: line 10 of 10 [100%]` only for the first `:f` after startup; every later `:f` is `NAME: unmodified: line 10 of 10 [100%]`.
+- govi: `3 files to edit` also on the first `:f` after each `:n` (`g: 3 files to edit: ...`, `h: 3 files to edit: ...`); not on a second `:f` in a row.
+- Reproduced: hunt3 (excmds F33 and files F2, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: the first report said "every `:f`"; the cross-check corrected it to the first `:f` after each `:n`. Related: [D193](#D193) (kept: the load message), [D117](#D117).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D541"></a>
+
+### D541 -- A huge line number: nvi `Address value overflow`, govi `Illegal address: only 10 lines in the file`
+- Kind: cosmetic
+- Operation(s): an address too large for a number
+- Fixture: `f`, 10 lines
+- Keys: script `99999999999p`, `q!` (also `1,99999999999p`)
+- nvi: `script, 1: Address value overflow`; exit 1.
+- govi: `script, 1: Illegal address: only 10 lines in the file`; exit 1.
+- Reproduced: hunt3 (excmds F31, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: both refuse; only the wording differs. Related: [D030](#D030) (vi counts), [D080](#D080) (addresses past the end).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D542"></a>
+
+### D542 -- In `ex -s`, a `set` error is printed after the output of later commands in govi
+- Kind: behavior
+- Operation(s): batch script with an error in the middle, then more output
+- Fixture: any file
+- Keys: script `set nu?`, `set ts=3;set nu?`, `set nu?`, `q!` (stdout and stderr to separate files)
+- nvi: stdout is `nonumber`, then `script, 2: set: ts option: 3;set is an illegal number`, then `nonumber` (command order); exit 1.
+- govi: `nonumber`, `nonumber`, then the error line; exit 1.
+- Reproduced: hunt3 (display F18, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: both messages go to stdout and stderr is empty in both, so this is not a stream-merge artifact. nvi keeps command order; govi defers the error. Related: [D282](#D282), [D326](#D326).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D543"></a>
+
+### D543 -- Backslash-newline continuation inside an ex command is not honored by govi
+- Kind: behavior
+- Operation(s): `:s` with `\<NL>` in the replacement, `:g` with `a`/`i`/`c` and a `\` line, in a script read from stdin
+- Fixture: `f`, 10 lines
+- Keys: `ex -s f` with scripts: (1) `s/e/\`, `/`, `%nu`, `q!`; (2) `g/one/a\`, `inserted`, `.`, `%nu`, `q!`; (3) `g/o/s/o/0/\`, `s/e/E/`, `%p`, `q!`; (4) `2a\`, `foo`, `.`, `q!`
+- nvi: (1) splits line 10 `ten` into `t` and `n`; (2) appends `inserted` after `one`; (3) runs both substitutes on each line holding an `o` (`0nE`, `tw0`, `f0ur`); (4) `Usage: [line] a[ppend][!]` then `Ex command failed: pending commands discarded`.
+- govi: reads the `\` line as a complete command and the next line as a separate one: (1) line 10 becomes the three characters `t\n` and the `/` line runs as a search; (2) and (3) `Usage: ...` (the s or a usage line) then `Ex command failed: pending commands discarded`; (4) the usage line without the `pending commands discarded` line.
+- Reproduced: hunt3 (excmds F10 and input F3, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: extends [D095](#D095) (fixed: `:g` a/i/c text taken from after `|`) and [D106](#D106) (fixed: `^V^J` in the replacement), which did not cover a `\` at the end of an input line continued on the next line. vi.ref documents `\<newline>` in replacement text. A bare `2a\` fails in both. The first report's `g/./a|X` sub-case is a different cause (nvi fails with `Illegal address`, govi appends X after every line); not examined here. Related: [D346](#D346).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D544"></a>
+
+### D544 -- The initial previous-context mark `''` in ex batch mode: the last line in nvi, line 1 in govi
+- Kind: behavior
+- Operation(s): `''` as the first command of a session
+- Fixture: `f`, 10 lines
+- Keys: `ex -s f` with the script `''p`, `''=`, `q!`
+- nvi: prints `ten` and `10`.
+- govi: prints `one`; the `''=` line prints `10` (only the first command differs because `''p` moves the cursor).
+- Reproduced: hunt3 (excmds F18, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: extends [D068](#D068) (fixed in vi mode: a loaded file gets the previous-context mark at the cursor, so `d''` right after startup deletes line 1). In ex mode the cursor starts on the last line ([D174](#D174)) but govi's mark is still line 1. After any real motion both agree. Run `''=` alone as the first command to see 10 vs 1.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D545"></a>
+
+### D545 -- `vi -v f` with stdin a pipe: nvi refuses with exit 1, govi tries /dev/tty and exits 0
+- Kind: behavior
+- Operation(s): starting vi mode when stdin is not a terminal
+- Fixture: `f`
+- Keys: `printf 'q\n' | vi -v f`
+- nvi: `ex/vi: Vi's standard input and output must be a terminal`; exit 1.
+- govi: opens /dev/tty; with no controlling terminal it prints `govi: cannot initialize terminal: open /dev/tty: device not configured` and exits 0.
+- Reproduced: hunt3 (files F19, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: extends [D337](#D337) and [D485](#D485) (fixed: `:vi` from a script gives the nvi message and exit 1), which did not cover starting in vi mode. The case needs a harness without a controlling tty; with one, govi would run on /dev/tty while nvi still refuses. The exit status 0 after a failed terminal setup looks like the govi bug.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D546"></a>
+
+### D546 -- `"aX` failing at column 0 leaves the buffer prefix pending in govi
+- Kind: behavior
+- Operation(s): `"a` before `X` (or another command) that fails
+- Fixture: one line `one`
+- Keys: `"aX"ap`; also `"aXp`
+- nvi: `"aX"ap`: bell, `Buffer a is empty`, text unchanged, cursor 0,0. `"aXp`: bell, `The default buffer is empty`.
+- govi: `"aX"ap`: bell, the line becomes `opne` and the cursor is at 0,2 (the `"` is dropped, then `a` starts an append and `p` is typed). `"aXp`: bell, `Buffer a is empty` (the failed command keeps the buffer name).
+- Reproduced: hunt3 (vicmds F9, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: `"ax"ap` matches. Extends [D290](#D290), [D019](#D019) and [D020](#D020) (fixed: register-prefix parsing, counts before the register, a failed counted put dropping its count), which did not cover a buffer-taking command that fails at column 0. nvi's behavior is sane; govi leaks the pending buffer prefix.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D547"></a>
+
+### D547 -- `d)` `>)` `c)` `y)` when the motion runs to the last line without a sentence end
+- Kind: behavior
+- Operation(s): `)` as an operator target near the end of the file
+- Fixture: three lines `a`, `b`, `xyz`
+- Keys: `d)`; `>)`; `jd)`; `c)Q<Esc>`
+- nvi: `d)` leaves `xyz`; `>)` indents `a` and `b` only; `jd)` leaves `a` and `xyz`; `c)Q<Esc>` gives `Q` and `xyz` (the region stops at column 0 of the last line).
+- govi: `d)` empties the buffer; `>)` also indents `xyz`; `jd)` leaves `a`; `c)Q<Esc>` gives `Q` only.
+- Reproduced: hunt3 (vicmds F10, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: plain `)` matches. Extends [D058](#D058) (fixed: `)` as a target ends on a line boundary or column 0; kept: the backward `(` column-0 forms), [D061](#D061) and [D376](#D376); the end-of-file case with no sentence end was not listed. Dot repeats of `>)`, `d)`, `c)` near the end of a 12-line file differ for the same reason. nvi's rule (stop at column 0 of the last line) is unclear but deliberate.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D548"></a>
+
+### D548 -- `<Esc>` followed by `O` or `[` in the same input burst is swallowed by govi
+- Kind: behavior
+- Operation(s): leaving insert mode and typing `O` (or `[`) with no pause
+- Fixture: `one two three`, `four five six`, `seven`
+- Keys: `iab<Esc>Onew line<Esc>` sent as ONE write
+- nvi: `new line` is opened above and the first line is `abone two three`; cursor 0,7.
+- govi: one line `abew lineone two three`; cursor 0,8 (`<Esc>On` was read as an SS3 key sequence, insert continued, the `n` was lost).
+- Reproduced: hunt3 (input F14, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: with `<Esc>` and `Onew line<Esc>` as separate writes both match nvi. More: `iab<Esc>[2` in one burst: nvi leaves insert and shows `Usage: [[`, govi stays in insert (cursor 0,2); `iab<Esc><Esc>x`: nvi bells once for the second `<Esc>`, govi does not. `:set esckeytime=0` changes neither. Extends [D373](#D373) (fixed: a split `<Esc>[A` is one key; escapetime) and [D163](#D163) (left: tcell decodes known sequences itself, so `<Esc>On` is eaten as a key), [D293](#D293). Matters for pasted text and fast typists; may depend on write timing in the harness.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D549"></a>
+
+### D549 -- `:map ^A x` typed as caret and `A`: nvi takes only ^V-quoted bytes as control characters
+- Kind: behavior
+- Operation(s): `:map` with `^A` typed as two characters, and the listing
+- Fixture: one line `abc def`
+- Keys: (1) `:map ^A x<CR>`, then a real 0x01; (2) `:map ^A x<CR>`, then the two characters `^` `A`; (3) `:map ^A x`, `:map ^V^A y`, `:map`
+- nvi: (1) the map does not fire; `^A` runs the search-word command: `Search wrapped`, text unchanged. (2) the map fires: `bc def`, cursor 0,0. (3) lists two separate `^A` entries (`^A y` and `^A x`).
+- govi: (1) the map fires: `bc def`. (2) it does not fire: `^` moves, `A` appends: text unchanged, cursor 0,7. (3) lists one `^A` entry (the second replaces the first).
+- Reproduced: hunt3 (input F4, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: govi expands caret notation in the lhs. nvi stores the literal characters; control characters need `^V` (vi.ref). Extends [D161](#D161) and [D158](#D158) (fixed: maps with ^V-quoted control lhs, map listing), which did not cover caret notation.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D550"></a>
+
+### D550 -- `rx` on an empty file: 2 bells in govi, 1 in nvi
+- Kind: behavior
+- Operation(s): `r` on an empty buffer
+- Fixture: an empty file (0 bytes)
+- Keys: `rx`
+- nvi: 1 bell; the screen is unchanged.
+- govi: 2 bells; the screen is unchanged.
+- Reproduced: hunt3 (display F14, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: also in one write, in chunks and key by key. `5rx` that fails on a non-empty file gives 1 bell in both. In the same file `rZ` differs the other way: nvi shows `Error: unable to retrieve line 1` and does not bell, govi bells and shows nothing (see [D316](#D316), an nvi bug). Extends [D203](#D203) (fixed: matching boundary bells on an empty buffer for `x dd yy >> << Y`), which did not list `r`.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D551"></a>
+
+### D551 -- `:map` listing: nvi shows terminfo default maps, `map #N` maps and a prompt; govi only user maps
+- Kind: display
+- Operation(s): `:map`, `:map!`, `map #N`
+- Fixture: 10 lines; TERM=xterm in batch, goterm's TERM on the screen
+- Keys: batch: `map #1 dd`, `map`, `map x dd`, `map`, `q!`. Screen: `:map x dd<CR>`, `:map<CR>`; also `:map<CR>` and `:map!<CR>` alone.
+- nvi: batch: the first `map` lists `^[OP  dd    function key 1`, the second lists that and `x     dd`. Screen: `:map` lists the seeded keypad maps (`^[[2~ i insert at cursor`, `^[[3~ x delete character`, `^[[5~ ^B page up`, ... ) and `x dd`, then `Press any key to continue [: to enter more ex commands]:`; `:map!` lists `^[[A ^[ka cursor up` and the other cursor maps with the prompt.
+- govi: batch: the first `map` prints nothing, the second lists `x     dd` only. Screen: only `x     dd` and no prompt; an empty `:map` gives `No command map entries.` and `:map!` gives `No input map entries.`.
+- Reproduced: hunt3 (excmds F24, input F5, display F12, files F21, vicmds F19, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: the seeded entries depend on the terminfo of TERM. The function-key map itself works in govi; only the listing differs. Extends [D158](#D158) and [D295](#D295) (fixed: listing of user maps; D158 asks to check the cursor-key maps) and [D163](#D163) (`#N` maps). nvi is not buggy here.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D552"></a>
+
+### D552 -- `Interrupted` shown after `q` at the more prompt of `:g/line/p`
+- Kind: display
+- Operation(s): answering `q` at the more prompt of a long `:g` listing
+- Fixture: 40 lines `line`
+- Keys: `:g/line/p<CR>`, then `q` (a second write)
+- nvi: no message; 1 bell.
+- govi: the status row shows `Interrupted`; no bell. A further key clears it.
+- Reproduced: hunt3 (excmds F37, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: `:1,40p` then `q` matches in both. Extends [D204](#D204) and [D215](#D215) (fixed: `^C` or `q` at the more prompt ends the listing and shows Interrupted, tested for `:%p`), which did not cover the `:g` path.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D553"></a>
+
+### D553 -- Scrolling when typing a long wrapped line pushes the cursor row off the bottom
+- Kind: display
+- Operation(s): `o` or `O` with a long text line, then Enter and more text
+- Fixture: 8 lines `line N text`; screen 8 rows by 40 columns
+- Keys: `G`, `o`, 300 `x`, `<CR>`, 80 `y` (no Esc), in one write or key by key
+- nvi: rows 0-2 are full `x` rows, row 3 is the last 20 `x`, rows 4 and 5 are `y` rows, row 6 is blank; cursor 6,0.
+- govi: rows 0-3 are full `x` rows, row 4 is 20 `x`, rows 5 and 6 are `y` rows; cursor 7,39 (on the status row).
+- Reproduced: hunt3 (input F17, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: nvi keeps a row for the cursor after the last `y`; govi scrolls only as far as the text. The first report's short-line cases (12 `x<CR>` after `GO`, `3Gox...` on a 4-row screen) differ only when the keys arrive in one write and are type-ahead artifacts. Extends [D216](#D216) (fixed: viewport placement for wrapped and tall lines, not O/P above a cut top line) and [D467](#D467) to the typing-time case.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D554"></a>
+
+### D554 -- When one command produces two messages, govi shows one; nvi shows both with a prompt
+- Kind: display
+- Operation(s): autowrite with `:n`, `:tag`; `:wq` on an unnamed buffer; `:e DIR`
+- Fixture: files `f` (3 lines) and `g` (2 lines); `EXINIT='set aw'`; a `tags` file with `foo`; a directory `d`
+- Keys: (1) `x:n<CR>`; (2) `x:tag foo<CR>`; (3) started with no file: `ix<Esc>:wq<CR>`; (4) `:e d<CR>`
+- nvi: (1) `f: 3 lines, 5 characters.` and `g: unmodified: line 1` over a divider and `Press any key to continue:` (cursor 23,27); (2) the same with `g: unmodified: line 2`; (3) `<tmp>: 1 lines, 2 characters.`, `File is a temporary; exit will discard modifications.` and `Press any key to continue [: to enter more ex commands]:`; (4) `Warning: d is not a regular file.`, `d: unmodified, UNLOCKED: line 1` and the prompt. The next key typed is eaten by the prompt.
+- govi: one status line each: (1) `g: 2 lines, 6 characters`; (2) the same; (3) `File is a temporary; exit will discard modifications.`; (4) `Warning: d is not a regular file.`.
+- Reproduced: hunt3 (files F4, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: extends [D196](#D196) (fixed: ex output and messages share nvi's vs_msg path; `:wn` shows both messages), which tested only `:wn`. Related: [D194](#D194) (temporary file `:wq`). Not a nvi bug (a documented two-message prompt). The load-line wording (`unmodified: line 1` vs `2 lines, 6 characters`) is a separate known difference.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D555"></a>
+
+### D555 -- A default-address command on an emptied buffer: nvi `doesn't permit an address of 0`, govi `Illegal address: the file is empty`
+- Kind: cosmetic
+- Operation(s): `:p`, `:d` and similar after the buffer was emptied in the session
+- Fixture: `f`, 10 lines
+- Keys: script `%d`, `p`, `q!`; and `1,10d`, `d`, `q!`
+- nvi: `script, 2: The print command doesn't permit an address of 0` (and `The delete command ...`); exit 1.
+- govi: `script, 2: Illegal address: the file is empty`; exit 1.
+- Reproduced: hunt3 (excmds F26, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: a file that is empty from the start gives `the file is empty` in both. Extends [D100](#D100) (fixed: a central check gives `the file is empty` or `doesn't permit an address of 0` where nvi does) and [D080](#D080); a buffer emptied during the session was not covered.
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D556"></a>
+
+### D556 -- `-l` in batch mode: nvi prints `The lisp option is not implemented`, govi nothing
+- Kind: cosmetic
+- Operation(s): starting with `-l`
+- Fixture: `f`
+- Keys: `printf 'q!\n' | ex -e -l f`
+- nvi: prints `The lisp option is not implemented`; exit 0.
+- govi: prints nothing; exit 0.
+- Reproduced: hunt3 (files F13, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: extends [D398](#D398) (fixed: ex `-l` prints the message; its test uses the program name `goex` and `-n`) and [D247](#D247). The `-e -l` start with a piped stdin still prints nothing, so the fix does not reach it (a gap or a regression on this path).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D557"></a>
+
+### D557 -- `already locked, session is read-only`: the message and its prompt differ
+- Kind: display
+- Operation(s): starting a second editor on a file the first one holds
+- Fixture: `f` (3 lines) and `g`, opened by a first editor; a second editor started on the same file
+- Keys: second editor `vi f`; and `vi f g`
+- nvi: `f already locked, session is read-only; f: unmodified, readonly: line 1`. With two files: `f already locked, session is read-only.`, then `f: 2 files to edit: unmodified, readonly: line 1`, then `Press any key to continue:`.
+- govi: `f: already locked, session is read-only` (one line, no prompt in either case).
+- Reproduced: hunt3 (files F14, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: with `set nolock` both open the file normally (only the load-line wording differs). Extends [D196](#D196) (its re-check list names this case, but the fix names only `:wn` and long messages), related [D443](#D443) (govi's own lock race) and [D322](#D322).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D558"></a>
+
+### D558 -- `:mkexrc` writes `set noprint=` for the empty `print` option in govi
+- Kind: cosmetic
+- Operation(s): `:mkexrc FILE`
+- Fixture: `f`, 10 lines
+- Keys: `ex -s f` with the script `set ai nu ts=4`, `map Z dd`, `mkexrc x.rc`, `q!`
+- nvi: `x.rc` has no `print` line.
+- govi: `x.rc` has an extra line `set noprint=` (between `set msgcat=./` and `set number`).
+- Reproduced: hunt3 (files F20 and excmds F25, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: `print` is a string option; its empty value is shown as `noprint=""` by `:set print?` in both, and sourcing `set noprint=` is harmless in both. govi writes the line, nvi skips an empty string. The other two differences in the file, nvi's `set nomodeline` and `set nosecure`, are known: [D128](#D128) (nvi writes `set nosecure`, which its own `:set` refuses; not copied), [D139](#D139), [D141](#D141). Related: [D140](#D140).
+- Found by: hunt3 (fresh pass, 2026-12-10)
+
+<a id="D559"></a>
+
+### D559 -- A trailing backslash in a sourced `set` line is an error in nvi, accepted in govi
+- Kind: behavior
+- Operation(s): `:so FILE` where a line ends in a backslash
+- Fixture: `t.ex` containing the single line `set ai\`
+- Keys: `ex -s f` with the script `so t.ex`, `q`
+- nvi: `t.ex, 1: set: no ai^J option: 'set all' gives all option values`, then `t.ex, 1: Ex command failed: pending commands discarded`; exit 1 (the backslash-newline is read as part of the option name).
+- govi: silent; exit 0 (the option is set).
+- Reproduced: hunt3 (files F11, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
+- Notes: the same family as [D543](#D543) (backslash-newline continuation). The other half of the first report, an `a` command with text lines in a sourced file, fails in both at different points (nvi `s.ex, 1: Ex command failed: pending commands discarded`; govi `s.ex, 2: The line command is unknown` and the same pending-discarded line) and is already described in [D127](#D127). The nvi error looks like nvi treating the continuation as a literal.
+- Found by: hunt3 (fresh pass, 2026-12-10)
 
 ## Excluded / not counted
 
