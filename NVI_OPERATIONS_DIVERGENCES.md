@@ -147,7 +147,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 485 (D001-D485). D258-D485 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 487 (D001-D487). D258-D487 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -431,11 +431,11 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D283](#D283) -- `u` after a map undoes only the map's last change -- nvi undoes everything the map did and puts the cursor where the map was typed
 - [FIXED] level 4: [D284](#D284) -- a register named after an operator (`d"aw`) is accepted -- nvi fails with "Buffers should be specified before the command"
 - nvi-bug group (proposed): [D285](#D285) -- `A^Tx^W^W` under ai erases text from before the insert in nvi; keep govi
-- level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
+- [FIXED] level 4: [D286](#D286) -- buffer names other than a-z and 1-9 are dropped -- `:1ya *` then `:2pu *` works in nvi, fails in govi; `:ya!` / `:d!` take `!` as a force flag
 - level 5: [D287](#D287) -- `""p` puts the default buffer -- nvi says 'Buffer " is empty' -- [FIXED] 2026-12-08
 - level 5: [D288](#D288) -- ^D at the `:` prompt in terminal Q mode goes back to vi -- nvi scrolls -- fixed 2026-12-08
 - [FIXED] level 4: [D289](#D289) -- the cursor column after `:a` / `:i` / `:c` -- nvi keeps the column, govi goes to column 0 (related to [D275](#D275))
-- level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
+- [FIXED] level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it -- fixed 2026-12-08
 - [FIXED] level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
 - level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
@@ -570,7 +570,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 1: [D422](#D422) -- the crash handler replaced the Go runtime's fault handling; no build without cgo (Gemini G-15; not an nvi divergence)
 - [FIXED] level 5: [D423](#D423) -- TestPtyBangOnTerminal failed with SHELL=ksh (Gemini G-29; test only)
 - [FIXED] level 5: [D424](#D424) -- a tab on the colon line is not cut at the right margin
-- level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
+- [FIXED] level 4: [D425](#D425) -- a ^V-quoted tab in a `:set` value is not stored (seen once)
 - [FIXED] level 5: [D426](#D426) -- ex-only and screen commands in startup scripts give other messages ("command not available in ex mode" in nvi)
 - [FIXED] level 5: [D427](#D427) -- output and informational messages from startup commands are not shown (nvi shows them and Press Enter)
 - [FIXED] level 4: [D428](#D428) -- `stop` in EXINIT: nvi suspends, govi says "no suitable screen available"
@@ -631,6 +631,8 @@ numbered list when the list is next renumbered.
 - level 5: [D483](#D483) -- a capitalized name for a command without a new-screen form (`:F`, `:T x`) is accepted
 - level 4: [D484](#D484) -- with `ignorecase`, a back-reference matches text of the other case (nvi compares it exactly)
 - level 5: [D485](#D485) -- `vi -e -s` at a terminal runs headless: `:vi` fails and text input does not autoindent
+- level 4: [D486](#D486) -- `!` is taken as a force flag on ex commands that have none (`:2p!`, `:2co! 0`, `:2k! x` run in govi; nvi gives usage errors)
+- level 5: [D487](#D487) -- cursor after a pending ^V on the colon line (nvi puts it on the `^`)
 
 ### Possibly fixed already (flagged, not tested)
 
@@ -664,7 +666,7 @@ bug. They are not in the ranked list.
 
 ### Appendix: excluded entries
 
-Every D001-D257 (and D258-D485, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
+Every D001-D257 (and D258-D487, in "Added after the ranking") is linked exactly once in this file: in the ranked list, in the nvi-bug
 group, or here. Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
@@ -5110,7 +5112,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D286"></a>
 
-### D286 -- Buffer names other than a-z and 1-9 are dropped
+### D286 -- Buffer names other than a-z and 1-9 are dropped [FIXED]
 - Kind: behavioral
 - Operation(s): `:ya` / `:pu` / `:d` with a buffer such as `*` or `!`
 - Fixture: `["a","b","c"]`
@@ -5120,6 +5122,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: puts fix agent (not re-checked by the main session)
 - Notes: not nvi-bug reviewed.
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): `:delete` and `:yank` have no force flag (nvi ex_cmd.c syntax "bca1" / "bca"), so the `!` in `:d!` and `:ya!` names buffer `!`, as `:pu!` already did. `:1ya *` then `:2pu *` already worked: any non-digit names a buffer. Left: [D486](#D486). Test: engine/bufusage_test.go TestExBufferBang.
 - Found by: D214/D083/D084/D102/D101/D274/D278 fix agent
 
 <a id="D287"></a>
@@ -5168,7 +5171,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D290"></a>
 
-### D290 -- A buffer name before a command that takes none is ignored
+### D290 -- A buffer name before a command that takes none is ignored [FIXED]
 - Kind: behavioral
 - Operation(s): `"a` before j, w, >>, J, r, i, #, and the other commands without V_OBUF
 - Fixture: `["alpha beta gamma","line two","three"]`
@@ -5179,6 +5182,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: not nvi-bug reviewed.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): `"a^Z` is one more case: nvi says "Usage: ^Z" and does not suspend; govi ignores the buffer and suspends (2/2). `"^Z` (^Z taken as the buffer name) matches in both.
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): a buffer before a vi command without V_OBUF (anything but P X c d p s x y, C D S Y and `.`) reports that command's usage and the command does not run; the keys after it run as new commands (nvi vi/vi.c v_cmd "Illegal buffer"). Control keys too: `"a^Z` says "Usage: ^Z" and does not suspend; <CR> and <BS> are named ^M and ^H. A key that is no command still says "isn't a vi command". Replaces the `~` special case of [D157](#D157). Tests: engine/bufusage_test.go TestViBufferUsage, TestViBufferUsageCtrl.
 - Found by: D026/D067/D262/D157/D275/D142 fix agent
 
 <a id="D291"></a>
@@ -7143,7 +7147,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D425"></a>
 
-### D425 -- A ^V-quoted tab in a `:set` value is not stored
+### D425 -- A ^V-quoted tab in a `:set` value is not stored [FIXED]
 - Kind: behavioral
 - Operation(s): `:set` with a quoted control character in a string value
 - Fixture: any file
@@ -7152,6 +7156,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `filec=""`.
 - Reproduced: gcrash fix agent, 2026-12-08 (seen once, not investigated)
 - **Decided (user, 2026-12-09):** follow nvi.
+- Fixed (2026-12-09, user: follow nvi): the `:set` argument keeps its trailing blanks until the word split, so a blank quoted by `\`, ^V or ^Q (not ^Q in a startup file) is stored: typing `\ ^V <Tab>` sets filec to a tab. On the vi screen a tab in an option value shows as one space, as nvi's vs_output does (so `:set all` shows govi's default filec as `filec=" "`). Test: engine/bufusage_test.go TestSetQuotedTrailingBlank.
 - Found by: gcrash fix agent
 
 <a id="D426"></a>
@@ -7965,6 +7970,32 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixstartenv agent (code reading after the D473 fix), 2026-12-09
 - Notes: [D473](#D473) fixed the message prefix and exit status for this case. Also: vi with redirected stdin does not make a later `Q` a script, where nvi does.
 - Found by: fixstartenv agent
+
+<a id="D486"></a>
+
+### D486 -- `!` is taken as a force flag on ex commands that have none
+- Kind: behavioral
+- Operation(s): `!` after print, number, `>`, `<`, copy, move, k, mark and other commands whose nvi syntax string has no `!`
+- Fixture: a 3-line file (`a`, `b`, `c`)
+- Keys: `:2p!` ; `:2nu!` ; `:2>!` ; `:2co! 0` ; `:2k! x`
+- nvi: the `!` is left over as an argument: "Usage: [line [,line]] p[rint] [count] [#l]." (likewise nu and `>`), "! 0: bad line specification." for `:co`, "Usage: [line] k key." for `:k`; nothing changes.
+- govi: ignores the `!` and runs the command (prints `b`, shifts line 2, copies line 2 to the top, sets the mark).
+- Reproduced: fixbuffers agent (goterm), 2026-12-09
+- Notes: govi keeps a list of exceptions in parseEx; a rule from nvi's syntax strings (ex/ex_cmd.c) would cover #, <, =, args, display, file, list, move, mark, open, preserve, resize, shell, source, t, undo, unabbreviate, version, z and the usage commands too. edit, ex, next, vi-mode visual and vsplit take `!` through a special case in ex/ex.c. Related: [D286](#D286).
+- Found by: fixbuffers agent
+
+<a id="D487"></a>
+
+### D487 -- Cursor after a pending ^V on the colon line
+- Kind: cosmetic
+- Operation(s): ^V on the `:` command line
+- Fixture: any file
+- Keys: `:ab^V`
+- nvi: shows `:ab^` with the cursor on the `^` (column 3).
+- govi: shows `:ab^` with the cursor after it (column 4).
+- Reproduced: fixbuffers agent (goterm), 2026-12-09
+- Notes: [D050](#D050) fixed the same thing in insert mode.
+- Found by: fixbuffers agent
 
 ## Excluded / not counted
 
