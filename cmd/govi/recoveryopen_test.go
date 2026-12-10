@@ -91,7 +91,7 @@ func TestRun_recoveryOpenStartupD455(t *testing.T) {
 
 func TestRun_exBatchRecdirD455(t *testing.T) {
 	file, rec := d455Rec(t)
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, "1p\nq\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, "1p\nq\n")
 	if code != 0 {
 		t.Fatalf("goex -s = %d, stderr %q\n%s", code, stderr, stdout)
 	}

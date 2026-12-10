@@ -44,7 +44,7 @@ func TestRun_batchStartupCmdFails(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			file := writeFixture(t, "a\nb\n")
-			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-c", c.cmd, file}, false, c.script)
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-c", c.cmd, file}, true, c.script)
 			if code != c.code {
 				t.Errorf("exit %d, want %d (stderr %q)", code, c.code, stderr)
 			}
@@ -84,7 +84,7 @@ func TestRun_batchVisual(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			file := writeFixture(t, "a\nb\n")
-			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, c.script)
 			if code != 1 {
 				t.Errorf("exit %d, want 1", code)
 			}
@@ -98,7 +98,7 @@ func TestRun_batchVisual(t *testing.T) {
 	}
 	// In a -c command it changes nothing: the script runs.
 	file := writeFixture(t, "a\nb\n")
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-c", "vi|2p", file}, false, "1p\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-c", "vi|2p", file}, true, "1p\n")
 	if code != 0 || stdout != "b\na\n" || stderr != "" {
 		t.Errorf("-c vi|2p: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
@@ -126,7 +126,7 @@ func TestRun_batchCtrlD(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("LINES", "10")
 			file := writeFixture(t, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n")
-			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, c.script)
 			if code != c.code {
 				t.Errorf("exit %d, want %d (stderr %q)", code, c.code, stderr)
 			}
@@ -143,7 +143,7 @@ func TestRun_batchCtrlD(t *testing.T) {
 func TestRun_batchOptions(t *testing.T) {
 	t.Setenv("TERM", "xterm")
 	file := writeFixture(t, "abc\ndef\n")
-	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"set\nset ap\n1s/a/A/\n2d\nq!\n")
 	want := "noautoprint     noprompt        term=\"xterm\"    nowarn\nAbc\nAbc\n"
 	if code != 0 || stdout != want {

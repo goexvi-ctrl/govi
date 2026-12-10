@@ -21,7 +21,7 @@ func TestRun_exBatchLongLine(t *testing.T) {
 	file := writeFixture(t, "start\n")
 	long := strings.Repeat("X", 70000)
 	script := "set recdir=" + t.TempDir() + "\na\n" + long + "\n.\nwq\n"
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, script)
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, script)
 	if code != 0 {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
@@ -51,7 +51,7 @@ func TestRun_exBatchReadError(t *testing.T) {
 	file := writeFixture(t, "a\n")
 	in := &errReader{"1p\n", &fs.PathError{Op: "read", Path: "/dev/stdin", Err: syscall.EIO}}
 	var stdout, stderr bytes.Buffer
-	code := runIO("goex", []string{"-s", file}, false, in, &stdout, &stderr)
+	code := runIO("goex", []string{"-s", file}, true, in, &stdout, &stderr)
 	if code != 1 {
 		t.Errorf("exit %d, want 1", code)
 	}
@@ -113,7 +113,7 @@ func TestRun_exBatchWriteFailHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout bytes.Buffer
-	code := runIO("goex", []string{"-s", file}, false, strings.NewReader("1s/A/B/\nwq\n"), &stdout, io.Discard)
+	code := runIO("goex", []string{"-s", file}, true, strings.NewReader("1s/A/B/\nwq\n"), &stdout, io.Discard)
 	syscall.Setrlimit(syscall.RLIMIT_FSIZE, &old)
 	// The parent checks this line.
 	fmt.Printf("code=%d stdout=%q\n", code, stdout.String())

@@ -252,7 +252,7 @@ func TestRun_commandPastEOF(t *testing.T) {
 	if out := eng.TakeStartupOutput(); len(out) != 1 || out[0] != "-c option, 1: Illegal address: only 3 lines in the file" {
 		t.Errorf("-c 99: startup output %q", out)
 	}
-	code, stdout, _ := runBatchIO(t, "ex", []string{"-s", "+99", file}, false, "p\n")
+	code, stdout, _ := runBatchIO(t, "ex", []string{"-s", "+99", file}, true, "p\n")
 	if code != 0 || stdout != "-c option, 1: Illegal address: only 3 lines in the file\nthree\n" {
 		t.Errorf("ex -s +99: code %d stdout %q", code, stdout)
 	}
@@ -291,7 +291,7 @@ func runBatchIO(t *testing.T, progname string, args []string, scripted bool, scr
 // ex batch mode) and edits the file.
 func TestRun_exBatchMode(t *testing.T) {
 	file := writeFixture(t, "one\ntwo\n")
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"%s/one/ONE/\n1p\nwq\n")
 	if code != 0 {
 		t.Fatalf("goex -s = %d, stderr %q", code, stderr)
@@ -312,7 +312,7 @@ func TestRun_exBatchMode(t *testing.T) {
 // running the rest of the script.
 func TestRun_exBatchAbortsOnError(t *testing.T) {
 	file := writeFixture(t, "a\n")
-	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"notacommand\ns/a/X/\nwq\n")
 	if code != 1 {
 		t.Fatalf("bad script exit = %d, want 1", code)
@@ -337,7 +337,7 @@ func TestRun_exBatchBangNoRange(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 			"2,3!tr a-z A-Z\n!!\n!echo hi\n%p\n")
 		done <- result{code, stdout, stderr}
 	}()
@@ -364,7 +364,7 @@ func TestRun_exBatchBangStatusPrefix(t *testing.T) {
 	if err := os.WriteFile(src, []byte("1p\n!false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"1\n!false\nso "+src+"\n!false\n")
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
@@ -387,7 +387,7 @@ func TestRun_exBatchSourceError(t *testing.T) {
 	if err := os.WriteFile(src, []byte("1d\nbogus\n1d\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"so "+src+"\n%p\n")
 	if code != 1 {
 		t.Fatalf("exit %d, want 1", code)
@@ -446,7 +446,7 @@ func TestRun_noFileOpensTempBuffer(t *testing.T) {
 // address acts there, not on line 1.
 func TestRun_exBatchStartsOnLastLine(t *testing.T) {
 	file := writeFixture(t, "one\ntwo\nthree\n")
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 		".=\np\ns/three/3/\nwq\n")
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
@@ -459,7 +459,7 @@ func TestRun_exBatchStartsOnLastLine(t *testing.T) {
 	}
 	// A bare <enter> past the end is an error that stops the script.
 	file = writeFixture(t, "one\n")
-	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", file}, false, "\n1d\nwq\n")
+	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", file}, true, "\n1d\nwq\n")
 	if code != 1 || stdout != "script, 1: Illegal address: only 1 lines in the file\n" {
 		t.Errorf("enter at EOF: code %d stdout %q", code, stdout)
 	}
@@ -475,14 +475,14 @@ func TestRun_exBatchStartsOnLastLine(t *testing.T) {
 // 2026-12-07).
 func TestRun_commandFlagRunsOnLastLine(t *testing.T) {
 	file := writeFixture(t, "one\ntwo\nthree\n")
-	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", "-c", "s/one/ONE/", file}, false, "wq\n")
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", "-c", "s/one/ONE/", file}, true, "wq\n")
 	if code != 1 || !strings.HasPrefix(stdout, "-c option, 1: ") {
 		t.Errorf("-c s/one/ONE/: code %d stdout %q; want a -c option, 1: error", code, stdout)
 	}
 	if got, _ := os.ReadFile(file); string(got) != "one\ntwo\nthree\n" {
 		t.Errorf("file = %q; want it untouched", got)
 	}
-	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", "-c", "2d", file}, false, ".=\n1d\nwq\n")
+	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", "-c", "2d", file}, true, ".=\n1d\nwq\n")
 	if code != 0 || stdout != "2\n" {
 		t.Errorf("-c 2d: code %d stdout %q", code, stdout)
 	}
@@ -516,7 +516,7 @@ func TestRun_commandFlagRunsOnLastLine(t *testing.T) {
 // ends in one splits the line (bufio.ScanLines would drop it).
 func TestRun_exBatchKeepsCR(t *testing.T) {
 	file := writeFixture(t, "beta two\nzeta six\n")
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"g/e/s/e/\r\n.=\nwq\n")
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
@@ -533,7 +533,7 @@ func TestRun_exBatchKeepsCR(t *testing.T) {
 // position, as nvi's M_SYSERR does: "Error: script, 1: f: Not a directory".
 func TestRun_exBatchSysErrPrefix(t *testing.T) {
 	file := writeFixture(t, "a\n")
-	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, false, "cd %\n")
+	code, stdout, _ := runBatchIO(t, "goex", []string{"-s", file}, true, "cd %\n")
 	if code != 1 {
 		t.Fatalf("exit %d, want 1", code)
 	}

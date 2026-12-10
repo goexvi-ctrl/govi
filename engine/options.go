@@ -737,15 +737,23 @@ func (e *Engine) afterOptSet(d *optDef) {
 			e.resizeToOptions()
 		}
 	case "window":
-		// nvi f_window clamps to the text rows, then the vi map (and hence
-		// ^F/^B paging) uses the new size immediately, growing like a z[count]
-		// small screen.
+		// nvi f_window clamps to O_LINES-1 (at least 1). Before the first
+		// Resize the screen's row count is still 0; the lines option is
+		// the size opts_init read (SetStartupSize).
 		s := e.scr
-		if w := s.opts.i["window"]; w > s.rows {
-			s.opts.i["window"] = s.rows
+		limit := s.rows
+		if limit < 1 {
+			limit = s.opts.Int("lines") - 1
+			if limit < 1 {
+				limit = 1
+			}
+		}
+		if w := s.opts.i["window"]; w > limit {
+			s.opts.i["window"] = limit
 		} else if w < 1 {
 			s.opts.i["window"] = 1
 		}
+		// The vi map (and hence ^F/^B) uses the new size immediately.
 		s.winUserSet = true
 		s.mapRows = s.windowVal()
 		s.minMapRows = s.mapRows

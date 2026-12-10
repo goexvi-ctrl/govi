@@ -10,7 +10,7 @@ import (
 // in the body has already happened. The next script line does not run.
 func TestRun_exBatchGlobalFileScreen(t *testing.T) {
 	file := writeFixture(t, "hello\nworld\n")
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"g/h/s/h/j/|w|q\n")
 	if code != 1 {
 		t.Fatalf("exit %d, want 1 (stderr %q stdout %q)", code, stderr, stdout)
@@ -28,7 +28,7 @@ func TestRun_exBatchGlobalFileScreen(t *testing.T) {
 	}
 
 	file = writeFixture(t, "hello\nworld\n")
-	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", file}, false, "g/h/q\n1p\n")
+	code, stdout, _ = runBatchIO(t, "goex", []string{"-s", file}, true, "g/h/q\n1p\n")
 	if code != 1 {
 		t.Fatalf("g/h/q exit %d, want 1 (%q)", code, stdout)
 	}

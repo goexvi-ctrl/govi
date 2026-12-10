@@ -41,7 +41,7 @@ func TestRun_exBatchStopGoesOn(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			stops := stubBatchStop(t)
 			file := writeFixture(t, "a\nb\n")
-			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, c.script)
 			if code != c.code || stdout != c.stdout {
 				t.Errorf("exit %d stdout %q, want %d %q (stderr %q)", code, stdout, c.code, c.stdout, stderr)
 			}
@@ -83,7 +83,7 @@ func TestRun_exBatchShell(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			file := writeFixture(t, "a\nb\n")
-			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, c.script)
 			if code != c.code || stdout != c.stdout {
 				t.Errorf("exit %d stdout %q, want %d %q (stderr %q)", code, stdout, c.code, c.stdout, stderr)
 			}
@@ -112,7 +112,7 @@ func TestRun_exBatchShellCwd(t *testing.T) {
 	}
 	file := writeFixture(t, "a\nb\n")
 	script := "set shell=" + wrap + "\ncd " + sub + "\nsh\n1p\n"
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, script)
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, script)
 	if code != 0 {
 		t.Fatalf("exit %d stdout %q stderr %q", code, stdout, stderr)
 	}
@@ -142,7 +142,7 @@ func TestRun_exBatchShellReadsRestOfScript(t *testing.T) {
 	defer in.Close()
 	file := writeFixture(t, "a\nb\n")
 	var stdout, stderr strings.Builder
-	code := runIO("goex", []string{"-s", file}, false, in, &stdout, &stderr)
+	code := runIO("goex", []string{"-s", file}, true, in, &stdout, &stderr)
 	if code != 1 || stdout.String() != "\nscript, 2: /bin/sh -i: exited with status 127\n" {
 		t.Errorf("exit %d stdout %q", code, stdout.String())
 	}

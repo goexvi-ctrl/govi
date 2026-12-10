@@ -62,7 +62,7 @@ func TestRun_batchSubstConfirm(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			file := writeFixture(t, fix)
-			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false, c.script)
+			code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, c.script)
 			if code != c.code {
 				t.Errorf("exit %d, want %d (stderr %q)", code, c.code, stderr)
 			}

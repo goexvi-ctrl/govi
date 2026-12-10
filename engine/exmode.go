@@ -587,8 +587,9 @@ func (e *Engine) ExScroll() ([]string, error) {
 // SetScriptLine records that the next batch command is line n of the script
 // on standard input, so an error message it shows without failing (a :!
 // utility's exit status) starts with "script, n: " as in nvi (ex/ex.c sets
-// if_name to "script" when G_SCRIPTED; common/msg.c msgq adds the prefix).
-// The commands that fail are prefixed by the batch runner itself.
+// if_name to "script" when G_SCRIPTED, which is !isatty(stdin), not -s;
+// common/msg.c msgq adds the prefix). The host calls it only then. The
+// commands that fail are prefixed by the batch runner itself.
 func (e *Engine) SetScriptLine(n int) {
 	e.ifName, e.ifLine = "script", n
 }
@@ -1287,6 +1288,28 @@ func (e *Engine) SetExSize(lines, cols int) {
 	s.opts.setGeomDefault("columns", cols)
 	s.opts.setGeomDefault("scroll", max((lines-1)/2, 1))
 	s.defScroll = max((lines-1)/2, 1) // nvi f_lines
+}
+
+// SetStartupSize records the terminal size for EXINIT, .exrc and -c, before
+// the screen exists. nvi's opts_init copies cl_ssize into the lines and
+// columns options (the value and the default) and derives scroll and window
+// from lines, and main then copies those into sp->rows and sp->cols, all
+// before the startup files (common/options.c, common/main.c) (D356). It does
+// not start the screen: the first Resize still shows a recovery report and
+// runs a colon command queued for vi. A -w size already stored is kept; its
+// default becomes lines-1, as opts_init's window default does.
+func (e *Engine) SetStartupSize(lines, cols int) {
+	lines, cols = max(lines, 1), max(cols, 1)
+	s := e.scr
+	s.opts.setGeomDefault("lines", lines)
+	s.opts.setGeomDefault("columns", cols)
+	s.opts.setGeomDefault("scroll", max((lines-1)/2, 1))
+	win := max(lines-1, 1)
+	if s.winUserSet {
+		s.opts.di["window"] = win
+	} else {
+		s.opts.setGeomDefault("window", win)
+	}
 }
 
 // SetStartupCols records the terminal's width at startup, for messages made

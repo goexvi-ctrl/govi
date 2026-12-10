@@ -64,6 +64,27 @@ func TestExSuspend(t *testing.T) {
 	}
 }
 
+// TestStartupStopD428: stop in a startup script suspends and does not fail
+// the source. The screen is not up yet; the host just stops the process
+// (nvi cl_suspend's ex branch).
+func TestStartupStopD428(t *testing.T) {
+	fe := &suspendStubFrontend{}
+	e := New(fe, Options{})
+	cleanupEngine(t, e)
+	if err := e.runStartupScript("EXINIT", "stop\nset number"); err != nil {
+		t.Fatal(err)
+	}
+	if !fe.suspended {
+		t.Fatal("EXINIT stop did not suspend")
+	}
+	if !e.scr.opts.Bool("number") {
+		t.Fatal("the command after stop did not run")
+	}
+	if out := e.TakeStartupOutput(); len(out) != 0 {
+		t.Fatalf("startup output %q, want none", out)
+	}
+}
+
 func TestExStop(t *testing.T) {
 	fe := &suspendStubFrontend{}
 	e := New(fe, Options{})

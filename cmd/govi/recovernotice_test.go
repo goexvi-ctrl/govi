@@ -53,7 +53,7 @@ func TestRun_recoverNoticesD351(t *testing.T) {
 		}
 	}
 
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-r", f}, false, "1p\nq!\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", "-r", f}, true, "1p\nq!\n")
 	if code != 0 {
 		t.Fatalf("goex -s -r = %d, stderr %q", code, stderr)
 	}

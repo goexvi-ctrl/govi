@@ -248,10 +248,11 @@ type Engine struct {
 	batchVisualAt int
 
 	// ifName and ifLine are where the running ex command came from when the
-	// user did not type it: "script" and its line in batch mode, or a
-	// :source'd file and its line (nvi wp->excmd.if_name / if_lno). nvi's
-	// msgq puts "name, line: " in front of an error message from such a
-	// command. ifName is empty for a command the user typed.
+	// user did not type it: "script" and its line when stdin is not a
+	// terminal (nvi G_SCRIPTED; -s on a terminal is not), or a :source'd
+	// file and its line (nvi wp->excmd.if_name / if_lno). nvi's msgq puts
+	// "name, line: " in front of an error message from such a command.
+	// ifName is empty for a command the user typed.
 	ifName string
 	ifLine int
 

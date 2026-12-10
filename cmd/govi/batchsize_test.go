@@ -60,7 +60,7 @@ func TestRun_exBatchScreenSize(t *testing.T) {
 	t.Setenv("COLUMNS", "20")
 	t.Setenv("LINES", "10")
 	file := writeFixture(t, "aaaa bbbb cccc dddd eeee ffff\n")
-	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, false,
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true,
 		"set lines? columns? scroll? window?\n1p\nq\n")
 	if code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr)

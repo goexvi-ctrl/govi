@@ -5,8 +5,9 @@
 // Invoked as ex, nex, or goex, the session starts in ex mode instead of vi
 // mode, following nvi's program-name convention; -e and -v choose the mode
 // too, the last one given winning. view/nview/goview start with the readonly
-// option set. In ex mode, -s (or a redirected stdin) selects nvi's batch
-// mode: the ex script on stdin runs headlessly with no terminal.
+// option set. In ex mode, -s (or a redirected stdin) selects nvi's silent
+// batch mode: the ex commands on stdin run headlessly. Redirected stdin is
+// also a script (G_SCRIPTED); -s on a terminal is silent only.
 //
 // With -g (or -G, which also waits for the files to be closed), govi instead
 // opens the named files in the GoVi.app macOS GUI (see launch_darwin.go) and
@@ -94,6 +95,7 @@ func main() {
 
 // run is the real entry point; it returns an exit code for main (and tests).
 func run(args []string) int {
+	// nvi G_SCRIPTED is !isatty(stdin) (cl/cl_main.c), independent of -s.
 	scripted := !term.IsTerminal(int(os.Stdin.Fd()))
 	getoptName = os.Args[0]
 	// The program name in messages is argv[0]'s base name, as nvi's
@@ -262,9 +264,11 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return launchGUI(opts.NoStartup, opts.GUIWait, set.Args())
 	}
 
-	// Ex batch mode (nvi -s): the session is an ex script on stdin, run with
-	// no terminal at all. As in nvi, redirected stdin implies it in ex mode,
-	// and asking for it in vi mode is an error.
+	// Ex silent mode (nvi -s, or ex whose stdin is not a terminal): no
+	// screen, and autoprint, prompt, verbose and warn are off. Stdin not
+	// being a terminal also makes the input a script (nvi G_SCRIPTED):
+	// errors are "script, N:" and the first failure exits 1. -s typed at
+	// a terminal is silent only. -s in vi mode is an error.
 	exMode := exProgname(progname)
 	switch lastMode {
 	case 'e':
@@ -313,10 +317,11 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		eng.SetExSize(batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv))
 		eng.SetBatchMode()
 	} else {
-		// The screen starts later; what the startup commands write (-c
-		// wq's "file: N lines, M characters") is cut to the width nvi's
-		// cl_ssize finds now (D344).
-		_, cols := batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv)
+		// The screen starts later. lines and columns are the terminal's
+		// size now, as nvi's opts_init reads it before EXINIT and -c
+		// (D356). What those commands write is cut to that width (D344).
+		rows, cols := batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv)
+		eng.SetStartupSize(rows, cols)
 		eng.SetStartupCols(cols)
 	}
 	// :gui hands the live session (unwritten changes, undo history, marks,
@@ -485,7 +490,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		eng.EnterEx()
 	}
 	if batch {
-		return runBatch(eng, stdin, stdout, stderr)
+		return runBatch(eng, stdin, stdout, stderr, scripted)
 	}
 
 	stopIntr()
@@ -594,11 +599,13 @@ func (nullHost) Suspend() error {
 	return nil
 }
 
-// runBatch drives ex mode from a script: each stdin line is an ex command (or
-// a/i/c input text), explicit output goes to stdout with no prompts and no
-// informative messages, and the first failing command aborts the script with
-// exit 1 -- nvi's -s batch mode. EOF without :q simply ends the session.
-func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int {
+// runBatch drives ex silent mode from stdin. scripted is nvi's G_SCRIPTED
+// (stdin is not a terminal): errors are reported as "script, N:" and the
+// first failing command exits 1 (ex/ex.c). Without it (-s on a terminal) a
+// failure is printed and the session goes on, and a quit exits 0. EOF
+// without :q ends the session. A read error and an unfinished :s///c still
+// exit 1 either way (ex_txt's end of file).
+func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer, scripted bool) int {
 	// Lines are read whole, however long: nvi's ex reads a script line of
 	// any length (a bufio.Scanner would stop at 64 KiB). Split on newlines
 	// only: a CR before the newline is part of the command, as in nvi
@@ -622,7 +629,7 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 			// as it reads a/i/c text; it is not a command line, so an
 			// error it leads to is reported at the command's line (D383).
 			cmd, _, _ := scriptLine(text, true)
-			if !runScriptLine(eng, cmd, lineno, stdout, stderr) {
+			if !runScriptLine(eng, cmd, lineno, stdout, stderr, scripted) {
 				return 1
 			}
 			confirmPrompt(eng, stdout)
@@ -636,7 +643,7 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 				// the command fails" (ex/ex_txt.c).
 				fmt.Fprintln(stdout)
 			}
-			if !runScriptLine(eng, cmd, lineno, stdout, stderr) {
+			if !runScriptLine(eng, cmd, lineno, stdout, stderr, scripted) {
 				return 1
 			}
 			confirmPrompt(eng, stdout)
@@ -656,7 +663,7 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer) int
 			fmt.Fprintln(stdout, o)
 		}
 		if err != nil {
-			for _, m := range scriptErrors(err, lineno) {
+			for _, m := range batchErrors(err, lineno, scripted) {
 				fmt.Fprintln(stdout, m)
 			}
 		}
@@ -705,11 +712,15 @@ func scriptLine(text string, input bool) (cmd, rest string, scroll bool) {
 	return strings.ReplaceAll(text, "\x04", ""), "", false
 }
 
-// runScriptLine runs one command line of the script and writes what it
-// printed. It reports false when the script stops (exit 1): the command
-// failed, or it was :visual, which needs a terminal.
-func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io.Writer) bool {
-	eng.SetScriptLine(lineno)
+// runScriptLine runs one command line and writes what it printed. It
+// reports false when the session stops with exit 1: a script's command
+// failed (nvi G_SCRIPTED), or it was :visual, which this headless host
+// cannot enter. On a terminal a failure is printed and the session goes
+// on (the caller then exits 0 if the command quit).
+func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io.Writer, scripted bool) bool {
+	if scripted {
+		eng.SetScriptLine(lineno)
+	}
 	out, err := eng.ExBatchLine(cmd)
 	before, visual := eng.BatchVisual()
 	if !visual {
@@ -720,22 +731,23 @@ func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io
 	}
 	if !visual {
 		if err != nil {
-			for _, m := range scriptErrors(err, lineno) {
+			for _, m := range batchErrors(err, lineno, scripted) {
 				fmt.Fprintln(stdout, m)
 			}
-			return false
+			return !scripted
 		}
 		return true
 	}
 	// :visual: nvi leaves ex at the end of the line, so what the rest of
 	// the line printed went to vi's message queue; with no terminal vi
 	// fails, and the queue is written to standard error, an error with
-	// "ex/vi: " in front (vi/vs_msg.c, common/gs.c gs_end) (D337).
+	// "ex/vi: " in front (vi/vs_msg.c, common/gs.c gs_end) (D337). This
+	// host has no screen to enter, on a terminal or not.
 	for _, o := range out[before:] {
 		fmt.Fprintln(stderr, o)
 	}
 	if err != nil {
-		for _, m := range scriptErrors(err, lineno) {
+		for _, m := range batchErrors(err, lineno, scripted) {
 			if !strings.HasPrefix(m, "Error: ") { // M_SYSERR has none
 				m = "ex/vi: " + m
 			}
@@ -745,6 +757,27 @@ func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io
 	}
 	fmt.Fprintln(stderr, "ex/vi: Vi's standard input and output must be a terminal")
 	return false
+}
+
+// batchErrors reports err. scripted is nvi's G_SCRIPTED: the lines then
+// start with "script, N: ". On a terminal (-s only) they do not. A failure
+// inside a :source'd file already names that file.
+func batchErrors(err error, lineno int, scripted bool) []string {
+	if scripted {
+		return scriptErrors(err, lineno)
+	}
+	var se *engine.SourceError
+	if errors.As(err, &se) {
+		return []string{err.Error()}
+	}
+	var lines []string
+	for _, m := range strings.Split(err.Error(), "\n") {
+		if m == "" {
+			continue
+		}
+		lines = append(lines, m)
+	}
+	return lines
 }
 
 // scriptErrors returns the lines that report err, a failure at the script's
