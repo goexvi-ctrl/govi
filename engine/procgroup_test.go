@@ -47,14 +47,13 @@ func waitPid(t *testing.T, pidf string) int {
 	return 0
 }
 
-// alive reports whether pid is still running (a zombie counts as gone).
+// alive reports whether pid still exists. It never reaps: a utility the
+// shell started is not the test's child (its zombie is left to its parent,
+// or to init), and the shell itself is the child of an exec.Cmd whose Wait
+// must be the one to collect it -- a wait4 here would steal its status and
+// leave that Wait with ECHILD ("wait: no child processes"). The shell's
+// zombie therefore counts as alive until the engine has waited for it.
 func alive(pid int) bool {
-	if syscall.Kill(pid, 0) != nil {
-		return false
-	}
-	var ws syscall.WaitStatus
-	// Not our child: Wait4 fails; the zombie case is left to init.
-	_, _ = syscall.Wait4(pid, &ws, syscall.WNOHANG, nil)
 	return syscall.Kill(pid, 0) == nil
 }
 

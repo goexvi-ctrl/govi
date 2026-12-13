@@ -199,11 +199,14 @@ func (e *Engine) awaitCmd(c *exec.Cmd, finish func() (string, error)) (string, e
 	case <-e.interruptCh:
 		kill := interruptCmd(c, !e.intrBySignal.Load())
 		ci := &cmdInterrupted{end: make(chan struct{})}
+		// Read the delay here, not in the goroutine, which can outlive the
+		// caller (tests change cmdKillDelay and restore it when they end).
+		delay := cmdKillDelay
 		go func() {
 			var r cmdResult
 			select {
 			case r = <-done:
-			case <-time.After(cmdKillDelay):
+			case <-time.After(delay):
 				kill()
 				r = <-done
 			}
