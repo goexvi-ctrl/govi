@@ -62,7 +62,9 @@ const (
 // absClass classifies a command's "previous context" behavior, mirroring the
 // V_ABS / V_ABS_L / V_ABS_C flags on nvi's vikeys[] entries (vi/vi.c). After an
 // absolute command runs, nvi records where the cursor was beforehand under the
-// previous-context mark ('/`) so '' and `` return to it.
+// previous-context mark (' or `), which these commands return to:
+//
+//	''  ``
 type absClass int
 
 const (

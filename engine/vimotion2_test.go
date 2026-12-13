@@ -274,8 +274,8 @@ func TestInsertCtrlW(t *testing.T) {
 func TestInsertCtrlWModes(t *testing.T) {
 	const W = "\x17" // ^W
 	cases := []struct{ name, opts, keys, want string }{
-		{"default", "", "i/a/b/c" + W + "\x1b", "/a/b/"},          // erases "c"
-		{"ttywerase", "set ttywerase", "i/a/b/c" + W + "\x1b", ""}, // erases all
+		{"default", "", "i/a/b/c" + W + "\x1b", "/a/b/"},               // erases "c"
+		{"ttywerase", "set ttywerase", "i/a/b/c" + W + "\x1b", ""},     // erases all
 		{"altwerase", "set altwerase", "i/a/b/c" + W + "\x1b", "/a/b"}, // erases "/c"
 		{"default-words", "", "ifoo bar baz" + W + "\x1b", "foo bar "},
 		{"bound-at-insert", "", "A xy" + W + W + "\x1b", "pre"}, // cannot erase "pre"

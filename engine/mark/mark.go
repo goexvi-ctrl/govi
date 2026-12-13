@@ -24,9 +24,13 @@ type Mark struct {
 }
 
 // PrevContext is the previous-context mark name. nvi keeps a single "absolute"
-// mark that '' and `` return to; common/mark.c (ABSMARK1 '\'', ABSMARK2 '`')
-// translates a ` reference to ' on every set and get, so "m'", "m`", '' and ``
-// all name the same position. normName replicates that translation.
+// mark; common/mark.c (ABSMARK1 is the single quote, ABSMARK2 the backquote)
+// translates a backquote reference to a single quote on every set and get, so
+// all of these name the same position:
+//
+//	m'  m`  ''  ``
+//
+// normName replicates that translation.
 const PrevContext = '\''
 
 func normName(name rune) rune {

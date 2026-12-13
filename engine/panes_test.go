@@ -284,9 +284,9 @@ func TestResizeKeepsVsplit(t *testing.T) {
 // A resize scales an hsplit's divider proportionally, keeping the panes
 // contiguous (each pane's status row is its bottom border).
 func TestResizeScalesHsplit(t *testing.T) {
-	e, _, _ := twoFileSplit(t)   // top rows 11 @0, bottom rows 11 @12 (24 rows)
-	e.DragDividerRows(0, 3)      // top 14 rows, bottom 8 rows @15
-	e.Resize(47, 80)             // double the height: borders 15/24 -> 30/48
+	e, _, _ := twoFileSplit(t) // top rows 11 @0, bottom rows 11 @12 (24 rows)
+	e.DragDividerRows(0, 3)    // top 14 rows, bottom 8 rows @15
+	e.Resize(47, 80)           // double the height: borders 15/24 -> 30/48
 	top, bot := e.screens[0], e.screens[1]
 	if top.roff != 0 || top.rows != 29 {
 		t.Fatalf("top after resize: roff=%d rows=%d, want 0/29", top.roff, top.rows)
