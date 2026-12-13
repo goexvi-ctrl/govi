@@ -304,8 +304,10 @@ func TestRecoverResizeVersionMessages(t *testing.T) {
 	if e.scr.msg != "The screen can only shrink to 1 rows." {
 		t.Errorf("verbose :resize -99: %q", e.scr.msg)
 	}
+	// govi does not come from the CSRG at Berkeley, so :version does not
+	// carry nvi's attribution.
 	if v := VersionString(); !strings.HasPrefix(v, "Version govi-") ||
-		!strings.HasSuffix(v, " The CSRG, University of California, Berkeley") {
+		strings.Contains(v, "CSRG") || strings.Contains(v, "Berkeley") {
 		t.Errorf("version %q", v)
 	}
 }

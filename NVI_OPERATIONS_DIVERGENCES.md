@@ -2961,6 +2961,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Added from the re-check of earlier documents (section 12): a cscope query with no result (`:cs find g zzzz`, `:cs find d foo`, `:cs find i stdio`; also a `cscope -b -q` database): nvi `<dir>: "Unable to search database"`, govi "No matches for query" (gd1, GOTERM #48, 3/3; parity, 3/3).
 - **Decided -- out of scope -- do not implement without asking:** The commands themselves are out of scope; matching nvi's messages for them is fine. `:help`, `:version`, `:preserve`, `:recover`, `:resize`, `:cscope` messages were not part of the decision. Decided by: unclear ("per project scope"; `:script` added by an agent). Source: commit b571974; README.md.
 - Fixed (2026-12-08): `Usage: recover[!] file`, `Count may not be zero`, :resize errors only ring the bell unless `verbose` is set, the `:cs add` errors, and nvi's "The CSRG, University of California, Berkeley" in :version; :help, `:pre x` and the :cs messages already matched. Left: [D313](#D313) (`:pre` on an unchanged buffer) and [D314](#D314) (`:cs find` with no match, an nvi bug). Tests: engine/l5msgs_test.go TestRecoverResizeVersionMessages.
+- **Decided (user, 2026-12-13):** `:version` must not name the CSRG or the University of California, Berkeley: govi does not come from there. Changed (2026-12-13): `:version` is "Version govi-X.Y.Z (date) [hash] [build state]" with no attribution (engine/version.go); the test now checks that neither name appears. This reverses the :version part of the 2026-12-08 fix.
 - Found by: exfile "help / version / pre / recover / resize / open / perl / tcl / script -- messages"; modesearch ":preserve / :recover"
 
 ## 7. Options
@@ -8066,7 +8067,7 @@ checked; entries checked only by reading nvi's source say so.
 - Fixture: any file
 - Keys: `Q`, `ve` ; `EXINIT=ve vi f.txt`
 - nvi: "... University of California, Berkeley." (ex/ex_version.c has the period; vi mode drops and re-adds it).
-- govi: "... Berkeley" with no period (engine/version.go); govi's version text is its own.
+- govi: no final period (engine/version.go); govi's version text is its own. Since 2026-12-13 it also has no CSRG/Berkeley attribution at all ([D135](#D135)).
 - Reproduced: fixstartout agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09, round 2):** keep govi: govi's version text is its own.
 - Found by: fixstartout agent
