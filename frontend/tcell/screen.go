@@ -318,6 +318,10 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			return
 		}
 		f.suspended = true
+		// Keys that reached the terminal after the screen's reader
+		// stopped but before cooked mode was back: on Linux they keep
+		// their raw CR, so they are taken as typed-ahead lines (D515).
+		f.exAhead = append(f.exAhead, rawLeftover(os.Stdin)...)
 	}
 	// Resume the full-screen display only when going back to vi mode. On quit
 	// (or a fatal signal) the screen has been finalized -- Fini is once-only,
