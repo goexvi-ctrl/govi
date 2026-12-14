@@ -95,7 +95,7 @@ Entries refer to these names.
 Crashes, hangs, data loss, and unsafe writes. Each item links to its full entry.
 
 All of these were fixed on 2026-12-07 (D279 was found and fixed later that day); the entries' "Fixed" bullets say what still
-differs. D065 is partial (H and L are unchanged, as decided). D126's final message,
+differs. D065's `H` and `L`, first left as they were, follow nvi too since 2026-12-09. D126's final message,
 which differed because of [D100](#D100), matches since the D100 fix the same day.
 
 - [D248](#D248): a `:g` body with its own address **acts on the wrong line**:

@@ -38,8 +38,9 @@ I've been impressed with how well it worked. Make of that what you will.
 - tags and cscope — `:tag`, `^]`, `:cscope`
 - crash recovery (`govi -r`)
 - `.nexrc` / `.exrc` startup files, following nvi's security model
-- 73 `:set` options — `autoindent`, `tabstop`, `shiftwidth`, `number`, `list`, and
-  the rest (a lot of them exist purely for compatibility, same as in nvi)
+- 87 `:set` options (76 of nvi's and 11 of govi's own) — `autoindent`,
+  `tabstop`, `shiftwidth`, `number`, `list`, and the rest (a lot of them exist
+  purely for compatibility, same as in nvi)
 - built-in help: `:help`, `:viusage`, `:exusage`, `:version`
 
 The macOS app adds tabbed windows, spell checking, international input, color,
@@ -319,7 +320,7 @@ These are the authoritative references; the summaries below match them.
 | **Esc** | End insert |
 | **`^H`** erase | Delete previous character |
 | **`^W`** | Delete previous word |
-| **`^U`** | Erase input line (nvi); not implemented in govi insert mode |
+| **`^U`** | Erase the input typed on this line; at the start of a typed line, back up onto the previous one (never past where the insert began) |
 | **`^V`** | Quote next character |
 | **`^D` `^T`** | Shift left / right (with autoindent) |
 | **`^X`** *hex* | Insert a Unicode code point — up to 6 hex digits (2/4/6 for Latin-1 / BMP / astral); ends at 6 digits or a non-hex key. With **`nounicode`**, nvi's form: up to 2 digits, entering that byte |
@@ -489,7 +490,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **wrapscan** | ws | on | Searches wrap around the file |
 | **tabstop** | ts | 8 | Tab width (display and indent) |
 | **shiftwidth** | sw | 8 | Indent step for **`<` `>`** and **`^T`/`^D`** |
-| **tildeop** | to | off | **`~`** takes a motion |
+| **tildeop** | | off | **`~`** takes a motion |
 | **number** | nu | off | Line number gutter |
 | **list** | | off | Show tabs as **`^I`**, ends with **`$`**, controls visible |
 | **showmatch** | sm | off | Briefly flash matching bracket (see **matchtime**) |
