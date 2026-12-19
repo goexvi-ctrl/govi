@@ -48,6 +48,9 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // distance not yet consumed as whole cells.
     private var panPane: Int32 = 0
     private var panResidual: CGFloat = 0
+    // A flick keeps scrolling after the finger lifts, slowing to a stop (as
+    // in iPadSSH); a touch, a key or the pane closing stops it.
+    private var momentum: MomentumScroller?
 
     var onTitleChange: ((String) -> Void)?
     var onQuit: (() -> Void)?
@@ -129,6 +132,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // The tab controller calls it only between commands (whenIdle); called
     // mid-command anyway, the bridge closes the engine when the command ends.
     func shutdown() {
+        stopMomentum()
         timer?.invalidate()
         timer = nil
         GoviClose(handle)
@@ -339,6 +343,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     var hasText: Bool { true }
 
     func insertText(_ text: String) {
+        stopMomentum()
         if ctrlArmed {
             ctrlArmed = false
             if let scalar = text.unicodeScalars.first {
@@ -369,6 +374,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // selection that captures input it deletes it; a copy-only selection is
     // just cleared.
     func deleteBackward() {
+        stopMomentum()
         if selActive && !engineBusy {
             if selectionCapturesInput() {
                 deleteSelection()
@@ -404,11 +410,13 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // sendSpecial / sendRune feed a key after cancelling any selection, the
     // shared path for special keys and the accessory-bar keys.
     private func sendSpecial(_ key: Int32) {
+        stopMomentum()
         clearSelection()
         engineInput { [self] in GoviKeySpecial(handle, key, 0) }
     }
 
     private func sendRune(_ r: Int32) {
+        stopMomentum()
         clearSelection()
         engineInput { [self] in GoviKeyRune(handle, r, 0) }
     }
@@ -420,6 +428,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // UIKeyCommand ever fires (the simulator is more permissive). Consuming
     // the press here (not calling super) keeps the text system out of it.
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        stopMomentum() // any key stops a flick
         var handled = false
         for press in presses {
             if let key = press.key, handleHardwareKey(key) {
@@ -599,6 +608,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         guard !engineBusy else { return }
         switch g.state {
         case .began:
+            stopMomentum()
             let (x, y) = cellAt(g.location(in: self))
             var region: Int32 = 0
             panPane = GoviPaneAt(handle, x, y, &region)
@@ -613,9 +623,42 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
                 let pane = panPane
                 engineInput { [self] in GoviPaneScrollBy(handle, pane, -lines) }
             }
+        case .ended:
+            startMomentum(velocityInLines: -g.velocity(in: self).y / cellH)
         default:
             break
         }
+    }
+
+    // startMomentum carries a flick on in the pane it scrolled, velocity in
+    // lines a second; one slower than a line a second is no flick. It stops
+    // at either end of the buffer.
+    private func startMomentum(velocityInLines v: CGFloat) {
+        stopMomentum()
+        guard abs(v) > 1 else { return }
+        let pane = panPane
+        momentum = MomentumScroller(velocity: v) { [weak self] lines in
+            guard let self = self, self.handle != 0, !self.engineBusy else { return false }
+            guard let before = self.paneTop(pane) else { return false }
+            self.engineInput { [self] in GoviPaneScrollBy(self.handle, pane, Int32(lines)) }
+            return self.paneTop(pane) != before
+        }
+    }
+
+    private func stopMomentum() {
+        momentum?.stop()
+        momentum = nil
+    }
+
+    private func paneTop(_ pane: Int32) -> Int64? {
+        var top: Int64 = 0, lines: Int64 = 0, viewRows: Int32 = 0, scrollable: Int32 = 0
+        guard GoviPaneScrollInfo(handle, pane, &top, &lines, &viewRows, &scrollable) != 0 else { return nil }
+        return top
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { stopMomentum() } // tab switched away or closed
     }
 
     // pinched adjusts the font size (there is no Settings window on iPad yet).
@@ -732,6 +775,20 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             selectAll(nil)
             NSLog("GOVI-SELFTEST-SEL all: lines=%d",
                   selectedText().components(separatedBy: "\n").count)
+        case "momentum":
+            // A 40 lines/s flick down: it should carry the view on and stop
+            // by itself; then one back up should stop at line 1.
+            panPane = activePane()?.index ?? 0
+            let t0 = paneTop(panPane) ?? 0
+            startMomentum(velocityInLines: 40)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+                let t1 = paneTop(panPane) ?? 0
+                NSLog("GOVI-SELFTEST-MOMENTUM: down top %lld -> %lld", t0, t1)
+                startMomentum(velocityInLines: -400)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+                    NSLog("GOVI-SELFTEST-MOMENTUM: up top %lld", paneTop(panPane) ?? 0)
+                }
+            }
         case "spell":
             step()
             let words = misspellings.map { m -> String in
@@ -1508,7 +1565,9 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // touchesBegan notes where a trackpad or mouse button goes down: touches
     // reach the view before any recognizer has decided anything, so this is
     // the true press point, which the select pan cannot report for itself.
+    // Any touch also stops a flick, as it does in a scroll view.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        stopMomentum()
         if let touch = touches.first(where: { $0.type == .indirectPointer }) {
             pointerDownLocation = touch.location(in: self)
         }
@@ -1905,5 +1964,57 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         guard let s = rowText(row) else { return nil }
         let arr = Array(s)
         return col < arr.count ? arr[col] : " "
+    }
+}
+
+// DisplayLinkProxy is a display link's target. A CADisplayLink retains its
+// target, so the target must not be the view: a link that outlived its tab
+// would keep the view and its engine alive. (TerminalKitUI's, as is
+// MomentumScroller.)
+private final class DisplayLinkProxy: NSObject {
+    private let action: () -> Void
+    init(action: @escaping () -> Void) { self.action = action }
+    @objc func fire() { action() }
+}
+
+// MomentumScroller is flick-to-scroll, decaying to a stop: each frame the
+// velocity (lines a second) loses 6% and the whole lines it has built up are
+// handed to step, which returns false when the view could not move (an end
+// of the buffer) to stop early.
+private final class MomentumScroller {
+    private var link: CADisplayLink?
+    private var proxy: DisplayLinkProxy?
+    private var velocity: CGFloat
+    private var carry: CGFloat = 0
+    private let step: (Int) -> Bool
+
+    init(velocity: CGFloat, step: @escaping (Int) -> Bool) {
+        self.velocity = velocity
+        self.step = step
+        let proxy = DisplayLinkProxy { [weak self] in self?.tick() }
+        self.proxy = proxy
+        let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.fire))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    private func tick() {
+        velocity *= 0.94
+        carry += velocity / 60
+        let lines = Int(carry)
+        carry -= CGFloat(lines)
+        if lines != 0, !step(lines) {
+            stop()
+            return
+        }
+        if abs(velocity) < 0.5 {
+            stop()
+        }
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        proxy = nil
     }
 }

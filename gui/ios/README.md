@@ -82,7 +82,8 @@ returns to the browser).
 - **Touch**: tap focuses the pane under the finger and moves the caret
   (click-to-position); a one- or two-finger vertical pan scrolls the pane
   terminal-style (the cursor stays put until the next motion, like the macOS
-  app); pinch adjusts the font size.
+  app), and a flick carries on scrolling, slowing to a stop as in iPadSSH
+  (a touch or a key stops it); pinch adjusts the font size.
 - **Trackpad / mouse**: a button drag selects (as on a desktop; see below),
   two-finger scroll and the wheel scroll the pane under the pointer,
   trackpad pinch adjusts the font size, and clicks act as taps (the app
