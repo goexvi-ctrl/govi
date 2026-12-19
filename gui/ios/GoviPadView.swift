@@ -83,27 +83,43 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         backgroundColor = bgColor
         updateMetrics()
 
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
-        pan.maximumNumberOfTouches = 2
-        // Trackpad two-finger scroll and mouse wheels arrive as scroll events,
-        // which a pan recognizer ignores unless it opts in.
-        pan.allowedScrollTypesMask = .all
-        addGestureRecognizer(pan)
-        addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
-
-        // Selection gestures, mirroring the macOS mouse model: long-press then
-        // drag selects by character, double-tap selects the word, triple-tap
-        // the row. Taps stack like mac click counts (the single-tap caret move
-        // fires on the way to a double), so no require(toFail:) delays.
-        let press = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
-        addGestureRecognizer(press)
+        // The gestures are iPadSSH's (TerminalKitUI's TerminalView): tap,
+        // double tap for a word, triple tap for a line, long press and drag,
+        // trackpad/mouse button drag; shift extends, Option makes a block.
+        //
+        // A single tap waits for a double to fail, and a double for a
+        // triple: otherwise the second tap of a double also arrives as a
+        // single tap, whose caret move clears the word just selected.
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+        addGestureRecognizer(tap)
         let double = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
         double.numberOfTapsRequired = 2
         addGestureRecognizer(double)
+        tap.require(toFail: double)
         let triple = UITapGestureRecognizer(target: self, action: #selector(tripleTapped(_:)))
         triple.numberOfTapsRequired = 3
         addGestureRecognizer(triple)
+        double.require(toFail: triple)
+
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
+        press.minimumPressDuration = 0.35
+        addGestureRecognizer(press)
+
+        // A finger scrolls. A trackpad or mouse button drag selects instead,
+        // which is what the same gesture does on a desktop; two-finger
+        // trackpad scrolls and the wheel arrive as scroll events, which the
+        // scroll pan opts into.
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
+        pan.maximumNumberOfTouches = 2
+        pan.allowedScrollTypesMask = .all
+        pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue),
+                                 NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        addGestureRecognizer(pan)
+        let selectPan = UIPanGestureRecognizer(target: self, action: #selector(pointerDragged(_:)))
+        selectPan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        addGestureRecognizer(selectPan)
+
+        addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
         addInteraction(editMenu)
     }
 
@@ -549,9 +565,15 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         if !isFirstResponder {
             becomeFirstResponder()
         }
+        let point = g.location(in: self)
+        // Shift-tap, as a shift-click on a desktop: grow or trim the
+        // selection to here, by whatever unit it was made in.
+        if g.modifierFlags.contains(.shift) {
+            shiftExtend(to: point, granularity: .character)
+            return
+        }
         let hadSelection = selActive
         clearSelection()
-        let point = g.location(in: self)
         let (x, y) = cellAt(point)
         let atCursor = x == GoviCursorX(handle) && y == GoviCursorY(handle)
         engineInput { [self] in
@@ -644,6 +666,72 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             UIPasteboard.general.string = "ZULU"
             paste(nil)
             feedKeys("\u{1b}:wq\r")
+        case "selext":
+            // The iPadSSH selection model, driven below the gestures. Wants
+            // a file whose line 1 is "one two three four five", line 2
+            // "see https://example.com/a?b=c. now", and lines 3 on
+            // "line N", far more than fit on screen.
+            func copied(_ label: String) {
+                copy(nil)
+                let s = (UIPasteboard.general.string ?? "nil")
+                    .replacingOccurrences(of: "\n", with: "\\n")
+                NSLog("GOVI-SELFTEST-SEL %@: [%@]", label, s)
+            }
+            func at(_ line: Int64, _ col: Int) -> CGPoint { pointOf(posCell(line, col)) }
+            // Shift-tap from the cursor (1:0) with nothing selected.
+            shiftExtend(to: at(3, 2), granularity: .character)
+            copied("fromcursor")
+            // Double tap "three", then shift-tap one, five, two.
+            selectWord(at: at(1, 9))
+            copied("word")
+            shiftExtend(to: at(1, 1), granularity: .character)
+            copied("shift-one")
+            shiftExtend(to: at(1, 21), granularity: .character)
+            copied("shift-five")
+            shiftExtend(to: at(1, 5), granularity: .character)
+            copied("shift-two")
+            shiftExtend(to: at(1, 10), granularity: .character)
+            copied("shift-origin")
+            // A double tap on a link takes all of it, and offers Open URL.
+            selectWord(at: at(2, 12))
+            copied("link")
+            NSLog("GOVI-SELFTEST-SEL openurl: [%@]", selectedLink()?.absoluteString ?? "nil")
+            // A triple tap takes the line and its newline; an edit, the text.
+            selectLine(at: at(1, 3))
+            copied("line")
+            if let r = editRange() {
+                NSLog("GOVI-SELFTEST-SEL lineedit: [%lld:%d-%lld:%d]", r.0, r.1, r.2, r.3)
+            }
+            // A drag, forwards, then back past where it began.
+            beginDrag(at: posCell(3, 0), block: false)
+            dragPoint = at(4, 3)
+            extendDrag()
+            copied("drag")
+            dragPoint = at(2, 33)
+            extendDrag()
+            copied("dragback")
+            endDrag(at: dragPoint, showMenu: false)
+            // A drag held on the pane's last row scrolls, and the selection
+            // runs on past the screen.
+            beginDrag(at: posCell(5, 0), block: false)
+            dragPoint = pointOf((0, Int32(rows - 2)))
+            for _ in 0..<40 { autoscrollTick() }
+            let top = activePane()?.top ?? 0
+            endDrag(at: dragPoint, showMenu: false)
+            copy(nil)
+            let got = (UIPasteboard.general.string ?? "").components(separatedBy: "\n")
+            NSLog("GOVI-SELFTEST-SEL autoscroll: top=%lld lines=%d first=[%@] last=[%@]",
+                  top, got.count, got.first ?? "", got.last ?? "")
+            // Scrolled back to the start, the selection is still all there.
+            engineInput { [self] in GoviPaneScrollBy(handle, 0, -1000) }
+            copy(nil)
+            NSLog("GOVI-SELFTEST-SEL afterscroll: lines=%d",
+                  (UIPasteboard.general.string ?? "").components(separatedBy: "\n").count)
+            // Escape, then Select All still copies everything.
+            clearSelection()
+            selectAll(nil)
+            NSLog("GOVI-SELFTEST-SEL all: lines=%d",
+                  selectedText().components(separatedBy: "\n").count)
         case "spell":
             step()
             let words = misspellings.map { m -> String in
@@ -709,27 +797,63 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     // MARK: - Selection
 
-    // The selection model is the macOS view's, minus block (Option-drag)
-    // selections: one screen-cell selection drives highlight and copy in
-    // every mode. It is buffer-anchored whenever it lies wholly on buffer
-    // text, so the highlight follows the text when the viewport scrolls, and
-    // an edit (cut, paste-over, replace-on-type, delete) applies only then.
+    // Selection works as it does in iPadSSH (TerminalKitUI's TerminalView),
+    // over two kinds of selection:
+    //
+    //  - On buffer text it is a buffer caret range [selA, selB), drawn by the
+    //    engine (GoviSetSelection), so it follows the text through scrolling
+    //    and wrapping and can run past the edges of the screen: a drag that
+    //    reaches the top or bottom of its pane scrolls it. Select All is one.
+    //    Edits (cut, paste-over, replace-on-type, delete) apply to it.
+    //  - Anywhere else (status line, ~ filler, line-number gutter, overlay,
+    //    ex transcript), and for an Option-drag block, it is a screen-cell
+    //    selection, copy-only. setScreenSel still buffer-anchors one that
+    //    lies wholly on buffer text (reanchorSelection).
+    //
+    // selGranularity is how it was made -- a drag (character), a double tap
+    // (word) or a triple tap (the whole logical line, newline included); a
+    // shift-tap extends by that unit, or by a coarser one.
     private typealias ScreenCell = (x: Int32, y: Int32)
     private typealias Caret = (line: Int64, col: Int)
+    private typealias Span = (a: Caret, b: Caret) // half-open buffer range
+
+    private enum SelGranularity: Int { case character, word, line }
 
     private var selActive = false
-    private var selLineGran = false // triple-tap: copy includes the newline
-    private var selWholeBuffer = false
+    private var selGranularity: SelGranularity = .character
+    private var selBuffer = false // the selection is the buffer range [selA, selB)
+    private var selA: Caret = (1, 0)
+    private var selB: Caret = (1, 0)
+    // selOrigin is what was selected before the first shift-tap -- the
+    // double-tapped word, the dragged range -- which every later shift-tap
+    // keeps selected. nil until a shift-tap needs it.
+    private var selOrigin: Span?
+    private var selBlock = false
     private var selBufBacked = false
     private var selEdit: (a: Caret, b: Caret) = ((0, 0), (0, 0))
     private var selDrawA: Caret = (0, 0)
     private var selDrawB: Caret = (0, 0)
     private var screenSelStart: ScreenCell = (0, 0)
     private var screenSelEnd: ScreenCell = (0, 0)
-    private var bufA: Caret = (0, 0)
-    private var bufB: Caret = (0, 0)
+
+    // A drag (long press, or a trackpad or mouse button drag) keeps the cell
+    // it began on selected whichever way it goes: dragSpan is that cell's
+    // buffer range, nil when it began off buffer text (or makes a block),
+    // when the drag is a screen selection from dragAnchor.
     private var dragging = false
     private var dragAnchor: ScreenCell = (0, 0)
+    private var dragSpan: Span?
+    private var dragBlock = false
+    private var dragPoint: CGPoint = .zero
+    private var autoscrollTimer: Timer?
+    // A long press that began on a link selected all of it; moving off the
+    // link turns the press into an ordinary drag from where it began.
+    private var pressLink: Span?
+    private var pressOrigin: CGPoint = .zero
+    // Where a trackpad or mouse button last went down. A pan is recognised
+    // only once the pointer has moved some way, too late to tell.
+    private var pointerDownLocation: CGPoint?
+
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
     private var editMenuCell: ScreenCell = (0, 0)
 
@@ -738,46 +862,64 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
     }
 
-    // The edit menu delegate prepends spelling suggestions when the menu is
-    // opened on a misspelled word (tap at the cursor, or a selection ending
-    // there), ahead of the standard Copy/Cut/Paste/Select All items.
+    // The edit menu delegate puts Open URL first whenever what is selected is
+    // a link, however it came to be selected (as iPadSSH does), then any
+    // spelling suggestions for a misspelled word the menu was opened on (tap
+    // at the cursor, or a selection ending there), then the standard
+    // Copy/Cut/Paste/Select All items.
     func editMenuInteraction(_ interaction: UIEditMenuInteraction,
                              menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
-        let suggestions = spellingSuggestions()
-        if suggestions.isEmpty {
+        var items: [UIMenuElement] = []
+        if let url = selectedLink() {
+            items.append(UIAction(title: "Open URL", image: UIImage(systemName: "safari")) { _ in
+                UIApplication.shared.open(url)
+            })
+        }
+        items += spellingSuggestions()
+        if items.isEmpty {
             return UIMenu(children: suggestedActions)
         }
-        return UIMenu(children: suggestions + [UIMenu(options: .displayInline, children: suggestedActions)])
+        return UIMenu(children: items + [UIMenu(options: .displayInline, children: suggestedActions)])
     }
 
     private func editBeep() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
+    // clearSelection drops the selection and everything remembered about it
+    // (its unit, the shift-tap origin).
     private func clearSelection() {
-        if !selActive { return }
+        let was = selActive
         selActive = false
-        selLineGran = false
-        selWholeBuffer = false
+        selGranularity = .character
+        selBuffer = false
+        selBlock = false
         selBufBacked = false
-        GoviSetSelection(handle, 0, 0, 0, 0, 0)
-        GoviSetScreenSelection(handle, 0, 0, 0, 0, 0, 0)
+        selOrigin = nil
+        if was {
+            GoviSetSelection(handle, 0, 0, 0, 0, 0)
+            GoviSetScreenSelection(handle, 0, 0, 0, 0, 0, 0)
+        }
     }
 
-    // setScreenSel stores and highlights a reading-order screen selection from
-    // a to b; a == b is a valid one-cell selection.
-    private func setScreenSel(_ a: ScreenCell, _ b: ScreenCell) {
+    // setScreenSel stores and highlights a screen selection from a to b
+    // (block: the rectangle they span; otherwise reading order); a == b is a
+    // valid one-cell selection.
+    private func setScreenSel(_ a: ScreenCell, _ b: ScreenCell, block: Bool = false,
+                              granularity: SelGranularity = .character) {
         selActive = true
-        selWholeBuffer = false
+        selGranularity = granularity
+        selBuffer = false
+        selBlock = block
         selBufBacked = false // recomputed below; keep editRange on the engine path
         screenSelStart = a
         screenSelEnd = b
-        GoviSetScreenSelection(handle, 1, 1, a.x, a.y, b.x, b.y)
+        GoviSetScreenSelection(handle, 1, block ? 0 : 1, a.x, a.y, b.x, b.y)
         // Anchor in buffer coordinates so the highlight tracks the text on
         // scroll; editRange is non-nil exactly when the selection lies
         // entirely on buffer rows.
-        if let r = editRange() {
+        if !block, let r = editRange() {
             selBufBacked = true
             selEdit = ((r.0, r.1), (r.2, r.3))
             selDrawA = cellToPos(a)
@@ -785,19 +927,23 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         }
     }
 
-    // setBufferAll stores and highlights the Select All range in buffer
-    // coordinates so it can cover text scrolled off screen.
-    private func setBufferAll(_ a: Caret, _ b: Caret) {
+    // setBufferSel stores and highlights the buffer range between a and b
+    // (either order). An empty range clears the selection. The shift-tap
+    // origin is kept: a new selection clears the old one first.
+    private func setBufferSel(_ a: Caret, _ b: Caret, granularity: SelGranularity = .character) {
+        var a = a, b = b
+        if caretBefore(b, a) { swap(&a, &b) }
         if a.line == b.line && a.col == b.col {
             clearSelection()
             return
         }
         selActive = true
-        selLineGran = false
-        selWholeBuffer = true
+        selGranularity = granularity
+        selBuffer = true
+        selBlock = false
         selBufBacked = false
-        bufA = a
-        bufB = b
+        selA = a
+        selB = b
         GoviSetSelection(handle, 1, a.line, Int32(a.col), b.line, Int32(b.col))
     }
 
@@ -805,15 +951,40 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         a.line < b.line || (a.line == b.line && a.col < b.col)
     }
 
+    private func cellBefore(_ a: ScreenCell, _ b: ScreenCell) -> Bool {
+        a.y < b.y || (a.y == b.y && a.x < b.x)
+    }
+
+    private func runeCount(_ line: Int64) -> Int {
+        lineText(line).unicodeScalars.count
+    }
+
+    // advance returns the caret one rune after p: the next column, or the
+    // start of the next line at the end of one, clamped at the end of the
+    // buffer (frontend/grid's advanceRune, which ends a screen selection's
+    // edit range the same way).
+    private func advance(_ p: Caret) -> Caret {
+        if p.col < runeCount(p.line) { return (p.line, p.col + 1) }
+        if p.line < GoviLineCount(handle) { return (p.line + 1, 0) }
+        return p
+    }
+
     // editRange returns the buffer caret range [a, b) for the current
-    // selection when it is editable: the whole-buffer Select All, or a screen
+    // selection when it is editable: a buffer selection, or a screen
     // selection lying entirely on buffer text. nil when it touches a
-    // non-buffer cell (status, ~, gutter, overlay, ex transcript).
+    // non-buffer cell (status, ~, gutter, overlay, ex transcript) or is a
+    // block.
     private func editRange() -> (Int64, Int, Int64, Int)? {
         guard selActive else { return nil }
-        if selWholeBuffer {
-            if caretBefore(bufB, bufA) { return (bufB.line, bufB.col, bufA.line, bufA.col) }
-            return (bufA.line, bufA.col, bufB.line, bufB.col)
+        if selBuffer {
+            // A triple-tapped line edits as its text: typing or pasting over
+            // it replaces what is on the line and keeps the line; only copy
+            // and cut take the newline too (bufferCopyRange).
+            if selGranularity == .line && selB.col == 0 && selB.line > selA.line {
+                let last = selB.line - 1
+                return (selA.line, selA.col, last, runeCount(last))
+            }
+            return (selA.line, selA.col, selB.line, selB.col)
         }
         // Buffer-anchored: return the stored range, since the on-screen cells
         // may have been clamped to the visible region after scrolling.
@@ -827,14 +998,42 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return nil
     }
 
-    // bufferCopyRange is editRange, extended through the newline for a
-    // triple-tap line selection.
+    // bufferCopyRange is the buffer text copy and cut take: a buffer
+    // selection whole (a line selection with its newline), otherwise
+    // editRange, extended through the newline for a line selection.
     private func bufferCopyRange() -> (Int64, Int, Int64, Int)? {
         guard let r = editRange() else { return nil }
-        if selLineGran && r.2 < GoviLineCount(handle) {
+        if selBuffer {
+            return (selA.line, selA.col, selB.line, selB.col)
+        }
+        if selGranularity == .line && r.2 < GoviLineCount(handle) {
             return (r.0, r.1, r.2 + 1, 0)
         }
         return r
+    }
+
+    // selectedText is what Copy puts on the pasteboard: buffer text when the
+    // selection is editable (no line-number gutter), otherwise exactly what
+    // is on screen.
+    private func selectedText() -> String {
+        if let r = bufferCopyRange() {
+            return bridgeString(GoviRangeText(handle, r.0, Int32(r.1), r.2, Int32(r.3)))
+        }
+        if selBlock {
+            return bridgeString(GoviScreenRangeText(handle, screenSelStart.x, screenSelStart.y,
+                                                    screenSelEnd.x, screenSelEnd.y))
+        }
+        return bridgeString(GoviScreenLinearRangeText(handle, screenSelStart.x, screenSelStart.y,
+                                                      screenSelEnd.x, screenSelEnd.y))
+    }
+
+    // selectedLink is the URL the selection is, if it is a link and nothing
+    // else (LinkDetector.link). A buffer link sits on one line, so a buffer
+    // selection over more than that (a Select All) is not looked at.
+    private func selectedLink() -> URL? {
+        guard selActive, !engineBusy else { return nil }
+        if selBuffer && selB.line > selA.line + 1 { return nil }
+        return LinkDetector.link(in: selectedText())
     }
 
     // selectionCapturesInput reports whether an editing input (typed text,
@@ -905,6 +1104,11 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         posCellVis((line, col)).cell
     }
 
+    // pointOf is the middle of a cell, in view coordinates.
+    private func pointOf(_ c: ScreenCell) -> CGPoint {
+        CGPoint(x: padding + (CGFloat(c.x) + 0.5) * cellW, y: padding + (CGFloat(c.y) + 0.5) * cellH)
+    }
+
     // firstBufferX is the first column on row y that maps to buffer text
     // (just past the line-number gutter), or nil if the row has none.
     private func firstBufferX(onRow y: Int32) -> Int32? {
@@ -916,7 +1120,13 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return nil
     }
 
-    private func activePaneGeom() -> (roff: Int32, coff: Int32, rows: Int32, cols: Int32, top: Int64)? {
+    private struct PaneGeom {
+        var index: Int32
+        var roff: Int32, coff: Int32, rows: Int32, cols: Int32
+        var top: Int64
+    }
+
+    private func activePane() -> PaneGeom? {
         let n = GoviPaneCount(handle)
         for i in 0..<n {
             var roff: Int32 = 0, coff: Int32 = 0, prows: Int32 = 0, pcols: Int32 = 0, active: Int32 = 0
@@ -925,19 +1135,20 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             }
             var top: Int64 = 0, lines: Int64 = 0, viewRows: Int32 = 0, scrollable: Int32 = 0
             GoviPaneScrollInfo(handle, i, &top, &lines, &viewRows, &scrollable)
-            return (roff, coff, prows, pcols, top)
+            return PaneGeom(index: i, roff: roff, coff: coff, rows: prows, cols: pcols, top: top)
         }
         return nil
     }
 
-    // reanchorSelection recomputes a buffer-anchored selection's screen cells
+    // reanchorSelection recomputes a buffer-anchored screen selection's cells
     // from its buffer endpoints, so the highlight follows the text when the
     // view scrolls (endpoints past an edge are clamped; a selection scrolled
     // entirely off-screen keeps its anchors but shows no highlight). Called
-    // before every compose; a no-op when nothing has moved.
+    // before every compose; a no-op when nothing has moved. A buffer
+    // selection needs none of this: the engine draws it where its text is.
     private func reanchorSelection() {
-        guard selActive, selBufBacked, !selWholeBuffer, !dragging,
-              GoviExActive(handle) == 0, let pane = activePaneGeom() else { return }
+        guard selActive, selBufBacked, !selBuffer, !dragging,
+              GoviExActive(handle) == 0, let pane = activePane() else { return }
         var lo = selDrawA, hi = selDrawB
         if caretBefore(hi, lo) { swap(&lo, &hi) }
         let loR = posCellVis(lo), hiR = posCellVis(hi)
@@ -961,7 +1172,71 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         GoviSetScreenSelection(handle, 1, 1, loCell.x, loCell.y, hiCell.x, hiCell.y)
     }
 
-    // MARK: - Word / line spans (double / triple tap)
+    // MARK: - Word / line / link spans
+
+    // bufferSpan is the buffer range a selection made at cell c by unit g
+    // covers: the character (on an empty line or past a line's end, its
+    // newline), the vi word (GoviWordRange; nil where there is none), or the
+    // whole logical line with its newline (GoviLineRange), however many rows
+    // it wraps onto. nil off buffer text.
+    private func bufferSpan(at c: ScreenCell, _ g: SelGranularity) -> Span? {
+        guard cellMapsToBuffer(c) else { return nil }
+        var l1: Int64 = 0, c1: Int32 = 0, l2: Int64 = 0, c2: Int32 = 0
+        switch g {
+        case .character:
+            let p = cellToPos(c)
+            return (p, advance(p))
+        case .word:
+            GoviWordRange(handle, c.x, c.y, &l1, &c1, &l2, &c2)
+            if l1 == l2 && c2 <= c1 { return nil }
+        case .line:
+            GoviLineRange(handle, c.x, c.y, &l1, &c1, &l2, &c2)
+        }
+        return ((l1, Int(c1)), (l2, Int(c2)))
+    }
+
+    // bufferTarget is where a buffer drag or shift-tap at cell c reaches by
+    // unit g: the caret tapped and the span to take in. The cell is first
+    // pulled into the active pane's text, so a drag past the pane's edge,
+    // onto its status line or into the line-number gutter keeps extending
+    // from the nearest text; a spot with no text of its own (the ~ rows
+    // past the end of the buffer) is an empty span at the nearest caret.
+    private func bufferTarget(_ c: ScreenCell, _ g: SelGranularity) -> (at: Caret, span: Span) {
+        var c = c
+        if let pane = activePane(), pane.rows > 0, pane.cols > 0 {
+            c.y = min(max(c.y, pane.roff), pane.roff + pane.rows - 1)
+            c.x = min(max(c.x, pane.coff), pane.coff + pane.cols - 1)
+        }
+        if !cellMapsToBuffer(c), let fx = firstBufferX(onRow: c.y), c.x < fx {
+            c.x = fx
+        }
+        let p = cellToPos(c)
+        if let s = bufferSpan(at: c, g) ?? bufferSpan(at: c, .character) {
+            return (p, s)
+        }
+        return (p, (p, p))
+    }
+
+    // linkSpan is the URL covering buffer cell c, if one does, as the range
+    // of its line it occupies. LinkDetector's rules are iPadSSH's: a scheme
+    // and ://, a mailto: address, or a www. host, without the punctuation
+    // that ends a sentence or a bracket that closes around the link.
+    private func linkSpan(at c: ScreenCell) -> Span? {
+        guard cellMapsToBuffer(c) else { return nil }
+        let p = cellToPos(c)
+        // One Character per rune, so indices are engine columns.
+        let chars = lineText(p.line).unicodeScalars.map(Character.init)
+        for m in LinkDetector.matches(in: chars) where m.range.contains(p.col) {
+            return ((p.line, m.range.lowerBound), (p.line, m.range.upperBound))
+        }
+        return nil
+    }
+
+    private func spanContains(_ s: Span, _ c: ScreenCell) -> Bool {
+        guard cellMapsToBuffer(c) else { return false }
+        let p = cellToPos(c)
+        return !caretBefore(p, s.a) && caretBefore(p, s.b)
+    }
 
     private enum ClickClass { case blank, word, punct }
 
@@ -1009,28 +1284,260 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return ((startX, c.y), (endX, c.y))
     }
 
+    // MARK: - Making and extending selections
+
+    // focusPane makes the pane under point the active one, as a tap does, so
+    // a selection begun in another pane lands there (the bridge maps cells
+    // to buffer text in the active pane).
+    private func focusPane(at point: CGPoint) {
+        let (x, y) = cellAt(point)
+        var region: Int32 = 0
+        let pane = GoviPaneAt(handle, x, y, &region)
+        guard region == 1, pane >= 0, pane != activePane()?.index else { return }
+        engineInput { [self] in GoviPaneFocus(handle, pane) }
+    }
+
+    // selectWord is a double tap: the link under point, whole (a word would
+    // stop at its first "?" or "="), or else the word.
+    private func selectWord(at point: CGPoint) {
+        let c = cellAt(point)
+        clearSelection()
+        if let link = linkSpan(at: c) {
+            setBufferSel(link.a, link.b)
+        } else if let s = bufferSpan(at: c, .word) {
+            setBufferSel(s.a, s.b, granularity: .word)
+        } else if !cellMapsToBuffer(c), let (a, b) = wordCells(at: c) {
+            setScreenSel(a, b, granularity: .word)
+        }
+        step()
+    }
+
+    // selectLine is a triple tap: the whole logical line under point,
+    // following a wrapped line, or off buffer text the screen row.
+    private func selectLine(at point: CGPoint) {
+        let c = cellAt(point)
+        clearSelection()
+        if let s = bufferSpan(at: c, .line) {
+            setBufferSel(s.a, s.b, granularity: .line)
+        } else {
+            let (a, b) = lineCells(at: c)
+            setScreenSel(a, b, granularity: .line)
+        }
+        step()
+    }
+
+    // shiftExtend is a shift-tap (shift-double for words, shift-triple for
+    // lines), the way iPadSSH does it: the selection as it stood before the
+    // first shift-tap always stays selected; a tap before it moves the start
+    // there, a tap after it moves the end, and the other end stays where
+    // earlier taps left it; a tap on it goes back to just that. So with
+    // "three" double-tapped in "one two three four five", shift-taps on
+    // one, five and then two give "one two three", the whole line, and "two
+    // three four five". The unit is the one the selection was made with, or
+    // the tap's if coarser. With nothing selected, the selection starts from
+    // the cursor, as a shift-click does in the Mac app.
+    private func shiftExtend(to point: CGPoint, granularity g: SelGranularity) {
+        let c = cellAt(point)
+        if selActive && !selBuffer {
+            // A screen selection: from its far end to here.
+            if selBlock || !cellBefore(c, screenSelStart) {
+                setScreenSel(screenSelStart, c, block: selBlock, granularity: selGranularity)
+            } else {
+                setScreenSel(c, screenSelEnd, granularity: selGranularity)
+            }
+            step()
+            showEditMenu(at: point)
+            return
+        }
+        if !selActive {
+            let cur: ScreenCell = (GoviCursorX(handle), GoviCursorY(handle))
+            guard let s = bufferSpan(at: cur, g) ?? bufferSpan(at: cur, .character) else { return }
+            setBufferSel(s.a, s.b, granularity: g)
+            guard selActive else { return }
+        }
+        let unit = SelGranularity(rawValue: max(selGranularity.rawValue, g.rawValue)) ?? g
+        let origin = selOrigin ?? (selA, selB)
+        let t = bufferTarget(c, unit)
+        let a: Caret, b: Caret
+        if caretBefore(t.at, origin.a) {
+            (a, b) = (t.span.a, selB)
+        } else if !caretBefore(t.at, origin.b) {
+            (a, b) = (selA, t.span.b)
+        } else {
+            (a, b) = origin
+        }
+        setBufferSel(a, b, granularity: unit)
+        selOrigin = selActive ? origin : nil
+        step()
+        if selActive { showEditMenu(at: point) }
+    }
+
+    // beginDrag starts a drag selection on cell c, selecting that one cell.
+    private func beginDrag(at c: ScreenCell, block: Bool) {
+        clearSelection()
+        dragging = true
+        dragAnchor = c
+        dragBlock = block
+        dragSpan = block ? nil : bufferSpan(at: c, .character)
+        if let s = dragSpan {
+            setBufferSel(s.a, s.b)
+        } else {
+            setScreenSel(c, c, block: block)
+        }
+        step()
+    }
+
+    // dragTo moves the free end of the drag to the cell under point, then
+    // scrolls if that is the edge of the pane.
+    private func dragTo(_ point: CGPoint) {
+        guard dragging else { return }
+        dragPoint = point
+        extendDrag()
+        updateAutoscroll()
+    }
+
+    private func extendDrag() {
+        let c = cellAt(dragPoint)
+        if let s = dragSpan {
+            let t = bufferTarget(c, .character).span
+            if caretBefore(t.a, s.a) {
+                setBufferSel(t.a, s.b)
+            } else {
+                setBufferSel(s.a, caretBefore(t.b, s.b) ? s.b : t.b)
+            }
+        } else {
+            setScreenSel(dragAnchor, c, block: dragBlock)
+        }
+        step()
+    }
+
+    // endDrag finishes a drag and, if anything is selected, offers Copy.
+    private func endDrag(at point: CGPoint, showMenu: Bool = true) {
+        guard dragging else { return }
+        dragging = false
+        stopAutoscroll()
+        if showMenu && selActive {
+            showEditMenu(at: point)
+        }
+    }
+
+    // A buffer drag that reaches its pane's first or last text row (or goes
+    // past it) scrolls the pane a line every 50ms while it stays there, and
+    // the selection follows, so it can run on beyond what is on screen.
+    private func autoscrollDirection() -> Int32? {
+        guard dragging, dragSpan != nil, GoviExActive(handle) == 0,
+              let pane = activePane() else { return nil }
+        let top = padding + CGFloat(pane.roff) * cellH
+        let bottom = padding + CGFloat(pane.roff + pane.rows) * cellH
+        if dragPoint.y < top + cellH { return -1 }
+        if dragPoint.y >= bottom - cellH { return 1 }
+        return nil
+    }
+
+    private func updateAutoscroll() {
+        guard autoscrollDirection() != nil else {
+            stopAutoscroll()
+            return
+        }
+        guard autoscrollTimer == nil else { return }
+        autoscrollTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            self?.autoscrollTick()
+        }
+    }
+
+    private func autoscrollTick() {
+        guard !engineBusy, handle != 0, let dir = autoscrollDirection(),
+              let pane = activePane() else {
+            stopAutoscroll()
+            return
+        }
+        engineInput { [self] in GoviPaneScrollBy(handle, pane.index, dir) }
+        extendDrag()
+    }
+
+    private func stopAutoscroll() {
+        autoscrollTimer?.invalidate()
+        autoscrollTimer = nil
+    }
+
     // MARK: - Selection gestures
 
     @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
-        guard !engineBusy else { return }
+        // The end of a drag is taken even mid-command, or it would stay on.
+        guard !engineBusy || [.ended, .cancelled, .failed].contains(g.state) else { return }
         let point = g.location(in: self)
         switch g.state {
         case .began:
             if !isFirstResponder { becomeFirstResponder() }
-            dragging = true
-            dragAnchor = cellAt(point)
-            selLineGran = false
-            setScreenSel(dragAnchor, dragAnchor)
-            step()
-        case .changed:
-            guard dragging else { return }
-            setScreenSel(dragAnchor, cellAt(point))
-            step()
-        case .ended, .cancelled, .failed:
-            dragging = false
-            if selActive {
+            focusPane(at: point)
+            pressOrigin = point
+            // Holding on a link selects all of it and offers to open it at
+            // once, as holding on a link does everywhere else; moving off it
+            // turns into the usual drag.
+            if let link = linkSpan(at: cellAt(point)) {
+                clearSelection()
+                setBufferSel(link.a, link.b)
+                pressLink = link
+                step()
                 showEditMenu(at: point)
+            } else {
+                pressLink = nil
+                beginDrag(at: cellAt(point), block: false)
             }
+        case .changed:
+            if let link = pressLink {
+                guard !spanContains(link, cellAt(point)) else { return }
+                pressLink = nil
+                editMenu.dismissMenu()
+                beginDrag(at: cellAt(pressOrigin), block: false)
+            }
+            dragTo(point)
+        case .ended:
+            // A link's menu is already up; presenting it again would move it
+            // to where the finger lifted.
+            endDrag(at: point)
+            pressLink = nil
+        case .cancelled, .failed:
+            endDrag(at: point, showMenu: false)
+            pressLink = nil
+        default:
+            break
+        }
+    }
+
+    // touchesBegan notes where a trackpad or mouse button goes down: touches
+    // reach the view before any recognizer has decided anything, so this is
+    // the true press point, which the select pan cannot report for itself.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let touch = touches.first(where: { $0.type == .indirectPointer }) {
+            pointerDownLocation = touch.location(in: self)
+        }
+        super.touchesBegan(touches, with: event)
+    }
+
+    // pointerDragged is a trackpad or mouse button drag, which selects
+    // (Option-drag a block, as in Terminal.app); a finger drag scrolls.
+    @objc private func pointerDragged(_ g: UIPanGestureRecognizer) {
+        // The end of a drag is taken even mid-command, or it would stay on.
+        guard !engineBusy || [.ended, .cancelled, .failed].contains(g.state) else { return }
+        let point = g.location(in: self)
+        switch g.state {
+        case .began:
+            // At .began the pointer is already some way along the drag;
+            // starting there would put the anchor a cell or a row past the
+            // one the button went down on.
+            let t = g.translation(in: self)
+            let origin = pointerDownLocation ?? CGPoint(x: point.x - t.x, y: point.y - t.y)
+            if !isFirstResponder { becomeFirstResponder() }
+            focusPane(at: origin)
+            beginDrag(at: cellAt(origin), block: g.modifierFlags.contains(.alternate))
+            dragTo(point)
+        case .changed:
+            dragTo(point)
+        case .ended:
+            endDrag(at: point)
+        case .cancelled, .failed:
+            endDrag(at: point, showMenu: false)
         default:
             break
         }
@@ -1038,22 +1545,28 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     @objc private func doubleTapped(_ g: UITapGestureRecognizer) {
         guard !engineBusy else { return }
+        if !isFirstResponder { becomeFirstResponder() }
         let point = g.location(in: self)
-        guard let (a, b) = wordCells(at: cellAt(point)) else { return }
-        selLineGran = false
-        setScreenSel(a, b)
-        step()
-        showEditMenu(at: point)
+        if g.modifierFlags.contains(.shift) {
+            shiftExtend(to: point, granularity: .word)
+            return
+        }
+        focusPane(at: point)
+        selectWord(at: point)
+        if selActive { showEditMenu(at: point) }
     }
 
     @objc private func tripleTapped(_ g: UITapGestureRecognizer) {
         guard !engineBusy else { return }
+        if !isFirstResponder { becomeFirstResponder() }
         let point = g.location(in: self)
-        let (a, b) = lineCells(at: cellAt(point))
-        setScreenSel(a, b)
-        selLineGran = true
-        step()
-        showEditMenu(at: point)
+        if g.modifierFlags.contains(.shift) {
+            shiftExtend(to: point, granularity: .line)
+            return
+        }
+        focusPane(at: point)
+        selectLine(at: point)
+        if selActive { showEditMenu(at: point) }
     }
 
     // MARK: - Clipboard (edit menu and hardware Cmd-C/X/V/A)
@@ -1073,18 +1586,13 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         }
     }
 
+    // Cmd-C, Cmd-X and Cmd-V arrive here as well as the menu's own buttons,
+    // and nothing else takes the menu down for them: it would stay up over
+    // the text it offered to copy, or over what the paste put there.
     override func copy(_ sender: Any?) {
+        editMenu.dismissMenu()
         guard selActive, !engineBusy else { return }
-        let s: String
-        if let r = bufferCopyRange() {
-            // Editable buffer selection: copy buffer text (no line-number gutter).
-            s = bridgeString(GoviRangeText(handle, r.0, Int32(r.1), r.2, Int32(r.3)))
-        } else {
-            // Non-buffer selection (status/overlay/ex/~): copy what is on screen.
-            s = bridgeString(GoviScreenLinearRangeText(handle, screenSelStart.x, screenSelStart.y,
-                                                       screenSelEnd.x, screenSelEnd.y))
-        }
-        UIPasteboard.general.string = s
+        UIPasteboard.general.string = selectedText()
     }
 
     override func cut(_ sender: Any?) {
@@ -1098,6 +1606,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     override func paste(_ sender: Any?) {
+        editMenu.dismissMenu()
         guard !engineBusy else { return }
         guard let s = UIPasteboard.general.string else { return }
         if selActive && selectionCapturesInput() {
@@ -1130,12 +1639,13 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         guard !engineBusy else { return }
         if GoviOverlayActive(handle) != 0 || GoviExActive(handle) != 0 {
             let n = Int32(GoviRows(handle)), c = Int32(GoviCols(handle))
-            selLineGran = false
+            clearSelection()
             setScreenSel((0, 0), (max(0, c - 1), max(0, n - 1)))
         } else {
             var line: Int64 = 0, col: Int32 = 0
             GoviEndPos(handle, &line, &col)
-            setBufferAll((1, 0), (line, Int(col)))
+            clearSelection()
+            setBufferSel((1, 0), (line, Int(col)))
         }
         step()
     }

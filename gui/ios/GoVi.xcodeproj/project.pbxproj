@@ -11,6 +11,7 @@
 		300000000000000000000002 /* DocumentBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002 /* DocumentBrowser.swift */; };
 		300000000000000000000003 /* EditorTabsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003 /* EditorTabsViewController.swift */; };
 		300000000000000000000004 /* GoviPadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000004 /* GoviPadView.swift */; };
+		300000000000000000000009 /* LinkDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000C /* LinkDetector.swift */; };
 		300000000000000000000005 /* ColorParserIOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000005 /* ColorParserIOS.swift */; };
 		300000000000000000000008 /* ShellViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* ShellViewController.swift */; };
 		300000000000000000000006 /* ColorCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* ColorCatalog.swift */; };
@@ -22,6 +23,7 @@
 		200000000000000000000002 /* DocumentBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentBrowser.swift; sourceTree = "<group>"; };
 		200000000000000000000003 /* EditorTabsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorTabsViewController.swift; sourceTree = "<group>"; };
 		200000000000000000000004 /* GoviPadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoviPadView.swift; sourceTree = "<group>"; };
+		20000000000000000000000C /* LinkDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkDetector.swift; sourceTree = "<group>"; };
 		200000000000000000000005 /* ColorParserIOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorParserIOS.swift; sourceTree = "<group>"; };
 		20000000000000000000000B /* ShellViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellViewController.swift; sourceTree = "<group>"; };
 		200000000000000000000006 /* ColorCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorCatalog.swift; path = ../macos/ColorCatalog.swift; sourceTree = "<group>"; };
@@ -49,6 +51,7 @@
 				200000000000000000000002 /* DocumentBrowser.swift */,
 				200000000000000000000003 /* EditorTabsViewController.swift */,
 				200000000000000000000004 /* GoviPadView.swift */,
+				20000000000000000000000C /* LinkDetector.swift */,
 				20000000000000000000000B /* ShellViewController.swift */,
 				200000000000000000000005 /* ColorParserIOS.swift */,
 				200000000000000000000006 /* ColorCatalog.swift */,
@@ -159,6 +162,7 @@
 				300000000000000000000002 /* DocumentBrowser.swift in Sources */,
 				300000000000000000000003 /* EditorTabsViewController.swift in Sources */,
 				300000000000000000000004 /* GoviPadView.swift in Sources */,
+				300000000000000000000009 /* LinkDetector.swift in Sources */,
 				300000000000000000000008 /* ShellViewController.swift in Sources */,
 				300000000000000000000005 /* ColorParserIOS.swift in Sources */,
 				300000000000000000000006 /* ColorCatalog.swift in Sources */,

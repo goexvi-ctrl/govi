@@ -83,10 +83,11 @@ returns to the browser).
   (click-to-position); a one- or two-finger vertical pan scrolls the pane
   terminal-style (the cursor stays put until the next motion, like the macOS
   app); pinch adjusts the font size.
-- **Trackpad / mouse**: two-finger scroll and the wheel scroll the pane
-  under the pointer, trackpad pinch adjusts the font size, and clicks act as
-  taps (the app declares `UIApplicationSupportsIndirectInputEvents` and the
-  scroll pan opts into pointer scroll events).
+- **Trackpad / mouse**: a button drag selects (as on a desktop; see below),
+  two-finger scroll and the wheel scroll the pane under the pointer,
+  trackpad pinch adjusts the font size, and clicks act as taps (the app
+  declares `UIApplicationSupportsIndirectInputEvents` and the scroll pan
+  opts into pointer scroll events).
 - **`^C` aborts a running command**: a long `:g`, `:s`, or search can be
   interrupted with Ctrl-C (hardware keyboard, or the accessory bar's `Ctrl`
   then `c`), keeping any partial results, like nvi. Engine input runs on the
@@ -98,12 +99,30 @@ returns to the browser).
 
 ## Selection, copy and paste
 
-The macOS app's selection model, driven by touch: **long-press then drag**
-selects by character, **double-tap** selects the word under the finger
-(engine vi word rules on buffer text), **triple-tap** selects the row. The
-selection can span anything visible — buffer text, the status line, `~`
-filler, the ex transcript — and is buffer-anchored when it lies wholly on
-buffer text, so the highlight follows the text when the view scrolls.
+Selection works as it does in iPadSSH (its TerminalKitUI terminal view):
+
+- **Long press and drag** selects by character. Reaching the top or bottom
+  row of the pane scrolls it, so a selection can run on past the screen.
+- **Double tap** selects the word (engine vi word rules on buffer text),
+  **triple tap** the whole line (all of a wrapped line, with its newline).
+- **Trackpad / mouse button drag** selects too; **Option-drag** selects a
+  rectangular block.
+- **Shift-tap** (shift-click) extends the selection: the selection as it was
+  before the first shift-tap stays selected, a tap before it moves the start,
+  a tap after it the end, a tap on it goes back to just that. It extends by
+  whole words or lines when the selection was made that way (or with
+  shift-double / shift-triple tap). With nothing selected it starts from the
+  cursor, as a shift-click does in the Mac app.
+- **Links**: double tap a URL, or hold on one, to select all of it (query
+  string and all) and get **Open URL** in the edit menu, which is also offered
+  whenever what is selected is a URL. The rules are iPadSSH's
+  (`LinkDetector.swift`): a scheme and `://`, a `mailto:` address, or a
+  `www.` host; a sentence's closing punctuation or bracket is left out.
+
+On buffer text the selection is kept as a buffer range, so the highlight
+follows the text through scrolling and wrapping. It can also span anything
+else visible -- the status line, `~` filler, the ex transcript -- as a
+copy-only screen selection.
 
 Finishing a selection shows the system edit menu (Copy / Cut / Paste /
 Select All); tapping the cell the cursor already occupies shows it too (the
@@ -239,8 +258,7 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 The honest list:
 
-- no block (Option-drag rectangle) selection or shift-extend; no tooltips or
-  Settings window (pinch-to-zoom stands in for font settings; spell checking
+- no tooltips or Settings window (pinch-to-zoom stands in for font settings; spell checking
   has no off switch)
 - engine input runs on the main thread: the screen does not repaint during a
   long `:g`/`:s` (but `^C` aborts it, see above)
