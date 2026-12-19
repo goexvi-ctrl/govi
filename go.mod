@@ -12,6 +12,8 @@ require (
 
 require github.com/rivo/uniseg v0.4.7
 
+require github.com/pborman/cfmt v1.0.0
+
 require (
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/gdamore/tcell/v2 v2.13.10

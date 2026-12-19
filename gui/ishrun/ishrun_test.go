@@ -42,6 +42,21 @@ func TestRunFilterStdin(t *testing.T) {
 	}
 }
 
+// "!}cfmt": the comment paragraph arrives on cfmt's stdin, comes back
+// filled to 80 columns, and the code after it is untouched.
+func TestRunCfmtFilter(t *testing.T) {
+	r := New()
+	in := "// one two three four five six seven eight nine ten eleven twelve thirteen fourteen\n// fifteen\nx := 1\n"
+	out, errOut, status, err := r.Run("cfmt", in, "", 80, 24)
+	if err != nil || status != 0 || errOut != "" {
+		t.Fatalf("cfmt: status %d err %v stderr %q", status, err, errOut)
+	}
+	want := "// one two three four five six seven eight nine ten eleven twelve thirteen\n// fourteen fifteen\nx := 1\n"
+	if out != want {
+		t.Fatalf("cfmt filter:\n got %q\nwant %q", out, want)
+	}
+}
+
 // "!Gsh": the buffer script arrives on sh's stdin and its output replaces it.
 func TestShBuiltinRunsStdinScript(t *testing.T) {
 	r := New()
