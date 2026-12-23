@@ -64,16 +64,17 @@ its UIColor twin.
   GoVi may list, which includes everything below the start folder, is edited
   in that folder; any other is edited in the start folder. The folder button
   beside **Files** changes it.
-- **Share sheet**: GoVi is offered for text files, selected text and links
-  (`share/`, the GoViShare extension). A file is copied; a link is downloaded,
-  because Safari shares only the address of the page it shows, even for a
-  plain text file. The download does not have Safari's cookies, and GoVi is
-  offered for any link, since the share sheet cannot tell what one leads to;
-  anything that is not text is refused. The extension leaves the file in the
-  app group `group.org.govi.editor.ios` and opens the app, which moves it to
-  **On My iPad > GoVi > Shared** and opens it there: `:w` changes that copy,
-  not the original. iPadOS may ask "Open in GoVi?"; after Cancel the file
-  opens the next time GoVi comes forward.
+- **Share sheet**: the GoViShare extension (`share/`) offers GoVi for links
+  and selected text. It leaves out files: the document types open one shared
+  from Files in place, so `:w` writes the original, and the share sheet lists
+  only the extension when both apply. A link is downloaded, because Safari
+  shares only the address of the page it shows, even for a plain text file.
+  The download does not have Safari's cookies, and GoVi is offered for any
+  link, since the share sheet cannot tell what one leads to; anything that is
+  not text is refused. The extension leaves the text in the app group
+  `group.org.govi.editor.ios` and opens the app, which moves it to
+  **On My iPad > GoVi > Shared** and opens it there. iPadOS may ask "Open in
+  GoVi?"; after Cancel it opens the next time GoVi comes forward.
 - `UIFileSharingEnabled`: the app's Documents folder appears in Files, so
   files can be dropped into GoVi from anywhere.
 

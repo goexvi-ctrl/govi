@@ -4,10 +4,10 @@ import UniformTypeIdentifiers
 // ShareViewController is GoVi's entry in the share sheet. It saves what was
 // shared into the app group (SharedInbox) and opens the app on it.
 //
-// A file, or selected text, is copied as it is. A link is fetched: Safari
-// shares only the address of what it shows, even for a plain text file, so
-// the text has to be downloaded again (without Safari's cookies, so a page
-// behind a login gives what a stranger would see).
+// Selected text is saved as a file. A link is fetched: Safari shares only the
+// address of what it shows, even for a plain text file, so the text has to be
+// downloaded again (without Safari's cookies, so a page behind a login gives
+// what a stranger would see).
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
     private struct Failure: LocalizedError {
@@ -98,15 +98,23 @@ final class ShareViewController: UIViewController {
     }
 
     private func saveText(_ p: NSItemProvider, type: String) async throws {
-        // Selected text has no name; a file does.
-        let isFile = p.suggestedName != nil
-            || p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+        // Selected text comes as a string, which only loadItem gives as it is:
+        // Safari's cannot be had as a String object, and its file
+        // representation is an archive.
+        if p.suggestedName == nil,
+           let text = try await p.loadItem(forTypeIdentifier: type) as? String {
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: tmp) }
+            try Data((text.hasSuffix("\n") ? text : text + "\n").utf8).write(to: tmp)
+            try Self.put(tmp, name: "Shared text.txt")
+            return
+        }
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             // The file exists only until this handler returns.
             p.loadFileRepresentation(forTypeIdentifier: type) { url, error in
                 do {
                     guard let url = url else { throw error ?? Failure("The file could not be read.") }
-                    try Self.put(url, name: isFile ? url.lastPathComponent : "Shared text.txt")
+                    try Self.put(url, name: url.lastPathComponent)
                     c.resume()
                 } catch {
                     c.resume(throwing: error)

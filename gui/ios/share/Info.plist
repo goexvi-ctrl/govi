@@ -34,10 +34,13 @@
 		<string>ShareViewController</string>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<!-- Offer GoVi for anything textual, and for links (Safari shares
-			     a web page as its URL, not as an .html file). -->
+			<!-- Offer the extension for links (Safari shares even a plain
+			     text page as its URL) and for selected text. Files are left
+			     out on purpose: the app's document types open those in
+			     place, so :w writes the original, and the share sheet lists
+			     only the extension when both apply. -->
 			<key>NSExtensionActivationRule</key>
-			<string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.text" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url").@count &gt;= 1).@count &gt;= 1</string>
+			<string>SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $a, (ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.text" OR ANY $a.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url") AND SUBQUERY($a.registeredTypeIdentifiers, $t, $t UTI-CONFORMS-TO "public.file-url").@count == 0).@count &gt;= 1).@count &gt;= 1</string>
 		</dict>
 	</dict>
 </dict>
