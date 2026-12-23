@@ -343,6 +343,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     var hasText: Bool { true }
 
     func insertText(_ text: String) {
+        noteHardwareInput { [weak self] in self?.insertText(text) }
         stopMomentum()
         if ctrlArmed {
             ctrlArmed = false
@@ -374,6 +375,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // selection that captures input it deletes it; a copy-only selection is
     // just cleared.
     func deleteBackward() {
+        noteHardwareInput { [weak self] in self?.deleteBackward() }
         stopMomentum()
         if selActive && !engineBusy {
             if selectionCapturesInput() {
@@ -421,7 +423,79 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         engineInput { [self] in GoviKeyRune(handle, r, 0) }
     }
 
-    // MARK: - Hardware keys the text-input system does not deliver
+    // MARK: - Hardware keys and key repeat
+
+    // Hardware key repeat: on iPadOS, pressesBegan fires only once per key
+    // down, and UIKeyInput does not repeat letter keys (j/k/h/l, etc.) on a
+    // Magic Keyboard. We track the held key and drive a repeat timer when
+    // UIKit does not repeat it itself; if UIKit delivers a native repeat
+    // (e.g. Backspace or arrows), noteHardwareInput cancels our timer so
+    // native repeat takes over without doubling.
+    private var keyRepeatTimer: Timer?
+    private var activeKeyCode: UIKeyboardHIDUsage?
+    private var repeatAction: (() -> Void)?
+    private var firingKeyRepeat = false
+    private let keyRepeatInitialDelay: TimeInterval = 0.45
+    private let keyRepeatInterval: TimeInterval = 0.05
+
+    private static func isModifierKey(_ code: UIKeyboardHIDUsage) -> Bool {
+        switch code {
+        case .keyboardLeftControl, .keyboardRightControl,
+             .keyboardLeftShift, .keyboardRightShift,
+             .keyboardLeftAlt, .keyboardRightAlt,
+             .keyboardLeftGUI, .keyboardRightGUI,
+             .keyboardCapsLock:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func startKeyRepeat(keyCode: UIKeyboardHIDUsage, delay: TimeInterval, action: @escaping () -> Void) {
+        stopKeyRepeat()
+        activeKeyCode = keyCode
+        repeatAction = action
+        keyRepeatTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.fireKeyRepeat()
+            guard self.activeKeyCode == keyCode else { return }
+            self.keyRepeatTimer = Timer.scheduledTimer(withTimeInterval: self.keyRepeatInterval, repeats: true) { [weak self] _ in
+                self?.fireKeyRepeat()
+            }
+        }
+    }
+
+    private func fireKeyRepeat() {
+        guard handle != 0, window != nil, isFirstResponder, let action = repeatAction else {
+            stopKeyRepeat()
+            return
+        }
+        guard !engineBusy else { return }
+        firingKeyRepeat = true
+        action()
+        firingKeyRepeat = false
+    }
+
+    private func stopKeyRepeat() {
+        keyRepeatTimer?.invalidate()
+        keyRepeatTimer = nil
+        activeKeyCode = nil
+        repeatAction = nil
+    }
+
+    private func noteHardwareInput(_ action: @escaping () -> Void) {
+        guard !firingKeyRepeat, let code = activeKeyCode else { return }
+        if repeatAction != nil {
+            stopKeyRepeat()
+            return
+        }
+        startKeyRepeat(keyCode: code, delay: keyRepeatInitialDelay, action: action)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        stopKeyRepeat()
+        return super.resignFirstResponder()
+    }
 
     // Escape and Control chords are handled from the raw press events: on
     // real iPadOS hardware the text-input system consumes them before a
@@ -431,13 +505,34 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         stopMomentum() // any key stops a flick
         var handled = false
         for press in presses {
-            if let key = press.key, handleHardwareKey(key) {
+            guard let key = press.key else { continue }
+            if Self.isModifierKey(key.keyCode) { continue }
+            stopKeyRepeat()
+            if handleHardwareKey(key) {
                 handled = true
+            } else if !key.modifierFlags.contains(.command) {
+                activeKeyCode = key.keyCode
             }
         }
         if !handled {
             super.pressesBegan(presses, with: event)
         }
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses {
+            guard let code = press.key?.keyCode else { continue }
+            if code == activeKeyCode || Self.isModifierKey(code) {
+                stopKeyRepeat()
+                break
+            }
+        }
+        super.pressesEnded(presses, with: event)
+    }
+
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        stopKeyRepeat()
+        super.pressesCancelled(presses, with: event)
     }
 
     // handleHardwareKey consumes Escape and Control chords (^A..^Z and the
@@ -454,6 +549,9 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
            let scalar = key.charactersIgnoringModifiers.unicodeScalars.first,
            scalar.isASCII {
             sendControl(scalar)
+            startKeyRepeat(keyCode: key.keyCode, delay: keyRepeatInitialDelay) { [weak self] in
+                self?.sendControl(scalar)
+            }
             return true
         }
         return false
@@ -481,15 +579,20 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return cmds
     }
 
+    private func sendKeyCommand(_ key: Int32) {
+        noteHardwareInput { [weak self] in self?.sendSpecial(key) }
+        sendSpecial(key)
+    }
+
     @objc private func kcEscape() { sendSpecial(SK.escape) }
-    @objc private func kcUp() { sendSpecial(SK.up) }
-    @objc private func kcDown() { sendSpecial(SK.down) }
-    @objc private func kcLeft() { sendSpecial(SK.left) }
-    @objc private func kcRight() { sendSpecial(SK.right) }
-    @objc private func kcPageUp() { sendSpecial(SK.pageUp) }
-    @objc private func kcPageDown() { sendSpecial(SK.pageDown) }
-    @objc private func kcHome() { sendSpecial(SK.home) }
-    @objc private func kcEnd() { sendSpecial(SK.end) }
+    @objc private func kcUp() { sendKeyCommand(SK.up) }
+    @objc private func kcDown() { sendKeyCommand(SK.down) }
+    @objc private func kcLeft() { sendKeyCommand(SK.left) }
+    @objc private func kcRight() { sendKeyCommand(SK.right) }
+    @objc private func kcPageUp() { sendKeyCommand(SK.pageUp) }
+    @objc private func kcPageDown() { sendKeyCommand(SK.pageDown) }
+    @objc private func kcHome() { sendKeyCommand(SK.home) }
+    @objc private func kcEnd() { sendKeyCommand(SK.end) }
 
     // MARK: - Accessory bar (above the on-screen keyboard)
 
@@ -658,7 +761,10 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { stopMomentum() } // tab switched away or closed
+        if window == nil {
+            stopMomentum() // tab switched away or closed
+            stopKeyRepeat()
+        }
     }
 
     // pinched adjusts the font size (there is no Settings window on iPad yet).
