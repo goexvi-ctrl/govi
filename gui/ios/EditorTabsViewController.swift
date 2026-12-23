@@ -122,8 +122,15 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            title: "Files", style: .plain, target: self, action: #selector(filesPressed))
+        let folder = UIBarButtonItem(
+            image: UIImage(systemName: "folder.badge.gearshape"), style: .plain,
+            target: self, action: #selector(startFolderPressed))
+        folder.accessibilityLabel = "Start Folder"
+        navigationItem.leftBarButtonItems = [
+            UIBarButtonItem(title: "Files", style: .plain,
+                            target: self, action: #selector(filesPressed)),
+            folder,
+        ]
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             barButtonSystemItem: .add, target: self, action: #selector(addPressed))
 
@@ -246,6 +253,29 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         select(tabs.count - 1)
         if let keys = keys { queueKeys(path: path, keys: keys) }
         return true
+    }
+
+    private let folderPicker = StartFolderPicker()
+
+    // startFolderPressed picks another start folder (see StartFolder).
+    @objc private func startFolderPressed() {
+        whenIdle { [weak self] in
+            guard let self = self else { return }
+            self.folderPicker.present(from: self) { [weak self] in
+                self?.startFolderChanged()
+            }
+        }
+    }
+
+    // startFolderChanged moves the tabs whose working directory GoVi cannot
+    // list to the newly chosen start folder.
+    func startFolderChanged() {
+        whenIdle { [weak self] in
+            for tab in self?.tabs ?? [] where !StartFolder.canList(tab.view.workingDirectory) {
+                tab.view.setWorkingDirectory(
+                    StartFolder.workingDirectory(forDocument: tab.url.path))
+            }
+        }
     }
 
     // queueKeys feeds an automation key sequence now, or after the controller
@@ -391,6 +421,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
             forOpeningContentTypes: [.text, .plainText, .sourceCode, .data])
         picker.delegate = self
         picker.allowsMultipleSelection = false
+        picker.directoryURL = StartFolder.url
         present(picker, animated: true)
     }
 

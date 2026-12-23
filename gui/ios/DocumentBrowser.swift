@@ -18,6 +18,39 @@ class DocumentBrowser: UIDocumentBrowserViewController, UIDocumentBrowserViewCon
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    // MARK: - Start folder
+
+    private var askedForStartFolder = false
+    private let folderPicker = StartFolderPicker()
+
+    // The first launch asks for the start folder: only the user can grant one
+    // (see StartFolder), and without it GoVi can reach nothing but the
+    // documents picked here.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard StartFolder.url == nil, !StartFolder.declined, !askedForStartFolder,
+              presentedViewController == nil, editorNav == nil,
+              !ProcessInfo.processInfo.arguments.contains("-open") else { return }
+        askedForStartFolder = true
+        let alert = UIAlertController(
+            title: "Choose a start folder",
+            message: "GoVi can list and write files only in a folder you choose, "
+                + "such as GoVi in iCloud Drive. The folder button in the editor changes it.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Not Now", style: .cancel) { _ in
+            StartFolder.declined = true
+        })
+        let choose = UIAlertAction(title: "Choose Folder", style: .default) { [weak self] _ in
+            guard let self = self else { return }
+            self.folderPicker.present(from: self) { [weak self] in
+                self?.editorTabs?.startFolderChanged()
+            }
+        }
+        alert.addAction(choose)
+        alert.preferredAction = choose
+        present(alert, animated: true)
+    }
+
     // MARK: - UIDocumentBrowserViewControllerDelegate
 
     func documentBrowser(_ controller: UIDocumentBrowserViewController,

@@ -22,6 +22,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             RunLoop.current.run(mode: .default, before: Date())
         }
         GoviSetPollFunc(unsafeBitCast(poll, to: UnsafeMutableRawPointer.self))
+        StartFolder.restore()
+        // Automation hook: -startfolder stands in for the folder picker.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-startfolder"), i + 1 < args.count {
+            do {
+                try StartFolder.choose(URL(fileURLWithPath: args[i + 1], isDirectory: true))
+            } catch {
+                NSLog("GOVI-STARTFOLDER: %@", error.localizedDescription)
+            }
+        }
         return true
     }
 

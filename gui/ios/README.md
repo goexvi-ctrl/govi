@@ -57,6 +57,13 @@ its UIColor twin.
   the scope for the document's whole session and releases it on close.
 - The engine performs its own file I/O on the scoped path, exactly as on
   macOS: `:w`, `:w!`, `:e!`, and crash recovery all behave like nvi.
+- **Start folder**: picking a document grants access to that one file, not to
+  its folder, so relative `:e`, `:w new`, `:!ls` and `:shell` would fail
+  there. GoVi asks once for a start folder (the picker opens at GoVi in
+  iCloud Drive) and keeps the grant as a bookmark. A document whose own folder
+  GoVi may list, which includes everything below the start folder, is edited
+  in that folder; any other is edited in the start folder. The folder button
+  beside **Files** changes it.
 - `UIFileSharingEnabled`: the app's Documents folder appears in Files, so
   files can be dropped into GoVi from anywhere.
 
@@ -183,7 +190,7 @@ With it the usual vi shell escapes work with no external process:
 - Shell filename expansion (`:e *.go`, `:r ~/...`) also resolves in-process.
 - **`:shell`** — opens an interactive shell pane over the editor (see below).
 
-The shell runs in GoVi's working directory (the open document's folder) and is
+The shell runs in GoVi's working directory (the open document's folder, or the start folder) and is
 stateless per command, exactly like spawning a fresh `/bin/sh`. Because the
 command runs in-process rather than as a killable child, a runaway in-process
 command cannot be stopped with `^C` the way a spawned one can — the builtins
@@ -259,6 +266,8 @@ xcrun simctl launch booted org.govi.editor.ios \
 `-open` bypasses the browser and opens a path directly (repeat it to open
 several tabs); `-keys` feeds a key sequence to the last opened tab after the
 editor appears (`\033` is Escape, `\r` is Enter).
+
+`-startfolder path` sets the start folder without the picker.
 
 ## Not (yet) ported from the macOS app
 

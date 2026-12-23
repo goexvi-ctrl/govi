@@ -65,10 +65,16 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return String(cString: c)
     }
 
+    // setWorkingDirectory moves the editor to dir, as :cd would.
+    func setWorkingDirectory(_ dir: String) {
+        guard handle != 0 else { return }
+        dir.withCString { GoviSetCwd(handle, UnsafeMutablePointer(mutating: $0)) }
+    }
+
     // MARK: - Lifecycle
 
     init?(path: String) {
-        let cwd = (path as NSString).deletingLastPathComponent
+        let cwd = StartFolder.workingDirectory(forDocument: path)
         let h = path.withCString { pathPtr in
             "".withCString { emptyPtr in
                 cwd.withCString { cwdPtr in
@@ -914,6 +920,12 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
                 replaceMisspelling(m, with: "This")
             }
             feedKeys(":wq\r")
+        case "cwd":
+            // Where the editor started, and that a relative :w lands there.
+            NSLog("GOVI-SELFTEST-CWD: start=[%@] cwd=[%@]",
+                  StartFolder.url?.path ?? "", workingDirectory)
+            feedKeys(":w selftest-cwd.txt\r")
+            NSLog("GOVI-SELFTEST-CWD: status=[%@]", rowText(rows - 1) ?? "")
         case "shell":
             // Drive an interactive shell session through the same bridge calls
             // the shell view uses, verifying the in-process REPL end to end:
