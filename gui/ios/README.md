@@ -64,6 +64,16 @@ its UIColor twin.
   GoVi may list, which includes everything below the start folder, is edited
   in that folder; any other is edited in the start folder. The folder button
   beside **Files** changes it.
+- **Share sheet**: GoVi is offered for text files, selected text and links
+  (`share/`, the GoViShare extension). A file is copied; a link is downloaded,
+  because Safari shares only the address of the page it shows, even for a
+  plain text file. The download does not have Safari's cookies, and GoVi is
+  offered for any link, since the share sheet cannot tell what one leads to;
+  anything that is not text is refused. The extension leaves the file in the
+  app group `group.org.govi.editor.ios` and opens the app, which moves it to
+  **On My iPad > GoVi > Shared** and opens it there: `:w` changes that copy,
+  not the original. iPadOS may ask "Open in GoVi?"; after Cancel the file
+  opens the next time GoVi comes forward.
 - `UIFileSharingEnabled`: the app's Documents folder appears in Files, so
   files can be dropped into GoVi from anywhere.
 
@@ -223,7 +233,9 @@ Command Line Tools alone are not enough):
 2. In the target's **Signing & Capabilities** tab, select your **Team**
    (a free personal team works; apps signed with one expire after 7 days).
    If the bundle identifier collides with another team's, change
-   `org.govi.editor.ios` to something of your own.
+   `org.govi.editor.ios` to something of your own, in both targets (GoViShare
+   is the same with `.share` added), and the app group to match in
+   `GoVi.entitlements` and `share/SharedInbox.swift`.
 3. Plug in the iPad, select it as the run destination, and **Run**. On first
    install, trust the developer profile on the iPad under
    Settings > General > VPN & Device Management.

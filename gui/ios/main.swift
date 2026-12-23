@@ -86,10 +86,23 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    // Files from the share extension are opened whenever the app comes
+    // forward, so one is not lost if the extension could not open the app.
+    func sceneDidBecomeActive(_ scene: UIScene) { openShared() }
+
+    private func openShared() {
+        for url in SharedInbox.take() {
+            openEditor(url: url, securityScoped: false)
+        }
+    }
+
     // openURL handles a file handed to the app from outside the browser
     // ("Open in GoVi" from Files or another app).
     private func openURL(_ context: UIOpenURLContext) {
-        guard context.url.isFileURL else { return }
+        guard context.url.isFileURL else {
+            openShared() // SharedInbox.openURL; the app may be active already
+            return
+        }
         openEditor(url: context.url, securityScoped: context.options.openInPlace)
     }
 

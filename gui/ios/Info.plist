@@ -41,6 +41,19 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<!-- The share extension opens the app with this scheme; the URL carries
+	     nothing, the files are in the app group (SharedInbox.swift). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.govi.editor.ios.share</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>govi-share</string>
+			</array>
+		</dict>
+	</array>
 	<key>UISupportsDocumentBrowser</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

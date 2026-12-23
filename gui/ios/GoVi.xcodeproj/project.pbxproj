@@ -17,7 +17,35 @@
 		300000000000000000000008 /* ShellViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* ShellViewController.swift */; };
 		300000000000000000000006 /* ColorCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* ColorCatalog.swift */; };
 		300000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000009 /* Assets.xcassets */; };
+		400000000000000000000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400000000000000000000002 /* ShareViewController.swift */; };
+		400000000000000000000003 /* GoViShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 400000000000000000000004 /* GoViShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		400000000000000000000010 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400000000000000000000012 /* SharedInbox.swift */; };
+		400000000000000000000011 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400000000000000000000012 /* SharedInbox.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		40000000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 100000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 40000000000000000000000A;
+			remoteInfo = GoViShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		400000000000000000000008 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				400000000000000000000003 /* GoViShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		200000000000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
@@ -33,6 +61,11 @@
 		200000000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		20000000000000000000000A /* GoVi.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoVi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		400000000000000000000002 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		400000000000000000000004 /* GoViShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GoViShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		400000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		400000000000000000000006 /* GoVi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GoVi.entitlements; sourceTree = "<group>"; };
+		400000000000000000000012 /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -61,6 +94,8 @@
 				200000000000000000000007 /* Bridging.h */,
 				200000000000000000000008 /* Info.plist */,
 				200000000000000000000009 /* Assets.xcassets */,
+				400000000000000000000006 /* GoVi.entitlements */,
+				400000000000000000000007 /* share */,
 				100000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -69,8 +104,19 @@
 			isa = PBXGroup;
 			children = (
 				20000000000000000000000A /* GoVi.app */,
+				400000000000000000000004 /* GoViShare.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		400000000000000000000007 /* share */ = {
+			isa = PBXGroup;
+			children = (
+				400000000000000000000002 /* ShareViewController.swift */,
+				400000000000000000000012 /* SharedInbox.swift */,
+				400000000000000000000005 /* Info.plist */,
+			);
+			path = share;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -84,15 +130,32 @@
 				100000000000000000000006 /* Sources */,
 				10000000000000000000000F /* Frameworks */,
 				100000000000000000000007 /* Resources */,
+				400000000000000000000008 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				400000000000000000000009 /* PBXTargetDependency */,
 			);
 			name = GoVi;
 			productName = GoVi;
 			productReference = 20000000000000000000000A /* GoVi.app */;
 			productType = "com.apple.product-type.application";
+		};
+		40000000000000000000000A /* GoViShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 40000000000000000000000B /* Build configuration list for PBXNativeTarget "GoViShare" */;
+			buildPhases = (
+				40000000000000000000000C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GoViShare;
+			productName = GoViShare;
+			productReference = 400000000000000000000004 /* GoViShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -117,6 +180,7 @@
 			projectRoot = "";
 			targets = (
 				100000000000000000000004 /* GoVi */,
+				40000000000000000000000A /* GoViShare */,
 			);
 		};
 /* End PBXProject section */
@@ -167,13 +231,31 @@
 				300000000000000000000004 /* GoviPadView.swift in Sources */,
 				300000000000000000000009 /* LinkDetector.swift in Sources */,
 				3000000000000000000000F1 /* StartFolder.swift in Sources */,
+				400000000000000000000011 /* SharedInbox.swift in Sources */,
 				300000000000000000000008 /* ShellViewController.swift in Sources */,
 				300000000000000000000005 /* ColorParserIOS.swift in Sources */,
 				300000000000000000000006 /* ColorCatalog.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		40000000000000000000000C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				400000000000000000000001 /* ShareViewController.swift in Sources */,
+				400000000000000000000010 /* SharedInbox.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		400000000000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 40000000000000000000000A /* GoViShare */;
+			targetProxy = 40000000000000000000000D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		10000000000000000000000B /* Debug */ = {
@@ -284,6 +366,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = GoVi.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -312,6 +395,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = GoVi.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -336,6 +420,52 @@
 			};
 			name = Release;
 		};
+		40000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = GoVi.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.govi.editor.ios.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		40000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = GoVi.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.7.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.govi.editor.ios.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -353,6 +483,15 @@
 			buildConfigurations = (
 				10000000000000000000000D /* Debug */,
 				10000000000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		40000000000000000000000B /* Build configuration list for PBXNativeTarget "GoViShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				40000000000000000000000E /* Debug */,
+				40000000000000000000000F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

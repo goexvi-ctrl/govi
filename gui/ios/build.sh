@@ -53,15 +53,31 @@ echo ">> libgovi ($target)"
 	-buildmode=c-archive -o "$out/libgovi.a" ./gui/bridge)
 cp "$out/libgovi.h" "$build/libgovi.h"
 
+# The simulator takes entitlements (the app group) from a section of the
+# binary; on a device they come with the signature. (No spaces allowed in the
+# path: the options are split into words.)
+entitle=""
+if [ "$target" = sim ]; then
+	cp "$here/GoVi.entitlements" "$out/GoVi.entitlements"
+	entitle="-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker $out/GoVi.entitlements"
+fi
+
 echo ">> GoVi ($target)"
 swiftc -O -target "$triple" -sdk "$sdkpath" \
 	-module-name GoVi \
 	-import-objc-header "$here/Bridging.h" \
 	-I "$build" \
-	"$here"/*.swift "$root/gui/macos/ColorCatalog.swift" \
+	"$here"/*.swift "$here/share/SharedInbox.swift" "$root/gui/macos/ColorCatalog.swift" \
 	"$out/libgovi.a" \
 	-framework UIKit -framework CoreFoundation -framework Security \
-	-o "$out/GoVi"
+	$entitle -o "$out/GoVi"
+
+echo ">> GoViShare ($target)"
+swiftc -O -target "$triple" -sdk "$sdkpath" \
+	-module-name GoViShare -parse-as-library -application-extension \
+	"$here"/share/*.swift \
+	-framework UIKit -Xlinker -e -Xlinker _NSExtensionMain \
+	$entitle -o "$out/GoViShare"
 
 echo ">> GoVi.app ($target)"
 rm -rf "$app"
@@ -86,6 +102,24 @@ pb "Add :CFBundleSupportedPlatforms:0 string $platform" 2>/dev/null \
 	|| pb "Set :CFBundleSupportedPlatforms:0 $platform"
 pb "Add :DTPlatformName string $sdk" 2>/dev/null || pb "Set :DTPlatformName $sdk"
 
+# The share extension, with the same version and platform keys.
+appex="$app/PlugIns/GoViShare.appex"
+mkdir -p "$appex"
+cp "$out/GoViShare" "$appex/GoViShare"
+cp "$here/share/Info.plist" "$appex/Info.plist"
+xpb() { /usr/libexec/PlistBuddy -c "$1" "$appex/Info.plist"; }
+xpb "Set :CFBundleExecutable GoViShare"
+xpb "Set :CFBundleIdentifier org.govi.editor.ios.share"
+xpb "Set :CFBundleName GoViShare"
+xpb "Set :CFBundleShortVersionString $version"
+xpb "Set :CFBundleVersion $version"
+xpb "Add :UIDeviceFamily array"
+xpb "Add :UIDeviceFamily:0 integer 2"
+xpb "Add :MinimumOSVersion string $IOS_MIN"
+xpb "Add :CFBundleSupportedPlatforms array"
+xpb "Add :CFBundleSupportedPlatforms:0 string $platform"
+xpb "Add :DTPlatformName string $sdk"
+
 # App icons: legacy CFBundleIconFiles entries resized from the repo icon.
 if command -v sips >/dev/null 2>&1; then
 	sips -z 152 152 "$root/icon.png" --out "$app/AppIcon76x76@2x.png" >/dev/null
@@ -98,10 +132,12 @@ if command -v sips >/dev/null 2>&1; then
 fi
 
 if [ "$target" = sim ]; then
+	codesign --force --sign - "$appex"
 	codesign --force --sign - "$app"
 else
 	if [ -n "${CODESIGN_ID:-}" ]; then
-		codesign --force --sign "$CODESIGN_ID" "$app"
+		codesign --force --sign "$CODESIGN_ID" --entitlements "$here/GoVi.entitlements" "$appex"
+		codesign --force --sign "$CODESIGN_ID" --entitlements "$here/GoVi.entitlements" "$app"
 	else
 		echo "note: device app left unsigned; set CODESIGN_ID to sign" >&2
 	fi
