@@ -51,3 +51,26 @@ func TestInputKeySplitsMergedControl(t *testing.T) {
 		t.Fatalf("no comedit split after merged <esc><cr>; screen:\n%s", strings.Join(rows, "\n"))
 	}
 }
+
+// An <Esc> merged with one of the control keys past ^Z is that key again:
+// tcell's merge (r += 0x60) turns ^^ into '~' with Ctrl, which is no command.
+func TestInputKeySplitsMergedControlPunct(t *testing.T) {
+	for r, want := range map[rune]string{
+		'~': "No previous file to edit", // ^^
+		'}': "tag not found",            // ^]
+	} {
+		eng, sim := setup(t, "one\n", 80, 24)
+		fe, err := NewWithScreen(sim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fe.Attach(eng)
+		eng.Input(engine.KeyEvent{Rune: 'i'})
+		fe.inputKey(engine.KeyEvent{Rune: r, Mods: engine.ModCtrl | engine.ModAlt})
+		msg := ""
+		eng.WithView(func(v engine.View) { msg, _ = v.Message() })
+		if !strings.Contains(msg, want) {
+			t.Errorf("i<Esc> with %q: message %q, want %q", r, msg, want)
+		}
+	}
+}

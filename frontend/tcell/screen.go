@@ -731,6 +731,10 @@ func (f *Frontend) inputKey(ev engine.Event) {
 				rest = engine.KeyEvent{Rune: '\t', Mods: rest.Mods &^ engine.ModCtrl}
 			case 'h':
 				rest = engine.KeyEvent{Key: engine.KeyBackspace, Mods: rest.Mods &^ engine.ModCtrl}
+			case '`', '|', '}', '~', 0x7f:
+				// ^@ ^\ ^] ^^ ^_ : r += 0x60 names them by the wrong
+				// letter, so <esc>^^ did not switch files.
+				rest.Rune -= 0x20
 			}
 		}
 		f.eng.Input(rest)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"time"
 
 	"govi/engine"
 )
@@ -42,7 +43,20 @@ func (f *Frontend) handleSignal(sig os.Signal) (exit bool) {
 	return false
 }
 
+// closeTimeout is how long the screen gets to shut down before govi exits
+// without it, and closeExit how it exits; tests replace them.
+var (
+	closeTimeout = 3 * time.Second
+	closeExit    = os.Exit
+)
+
 // shutdown restores the terminal to cooked mode and prints a signal exit message.
+//
+// Closing the screen waits for tcell's goroutines, so one that never ends
+// would keep govi running with its terminal gone: a loop in tcell's input
+// decoding once did, and neither SIGHUP nor SIGTERM ended it. The text has
+// been preserved by now (Engine.OnSignal), so after closeTimeout the terminal
+// is restored directly and govi exits.
 func (f *Frontend) shutdown(msg string) {
 	if f.eng != nil {
 		if m := f.eng.ExitMessage(); m != "" {
@@ -50,7 +64,15 @@ func (f *Frontend) shutdown(msg string) {
 		}
 		_ = f.eng.Close()
 	}
+	stuck := time.AfterFunc(closeTimeout, func() {
+		emergencyRestore()
+		if msg != "" {
+			fmt.Fprintln(os.Stderr, msg)
+		}
+		closeExit(1)
+	})
 	f.Close()
+	stuck.Stop()
 	if msg != "" {
 		fmt.Fprintln(os.Stderr, msg)
 	}
