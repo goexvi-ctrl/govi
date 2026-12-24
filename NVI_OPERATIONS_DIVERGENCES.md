@@ -9325,6 +9325,19 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-24): the put looks for the `^C` after each copy (engine/viedit.go put). The copies made stay, `u` removes them all, and `.` still repeats the command before the put. Test: engine/interrupt_stage2_test.go TestInterruptStopsCountedPut.
 - Found by: stress test (S8), 2026-12-24
 
+<a id="D575"></a>
+
+### D575 -- the locale's character set [FIXED, KEEP]
+- Kind: behavior
+- Operation(s): typing and showing non-ASCII text with `LC_ALL` (or `LC_CTYPE`, `LANG`) `C`, `POSIX`, or naming a character set other than UTF-8
+- Fixture: any file; a UTF-8 terminal
+- Keys: `LC_ALL=C govi f`, `iü<Esc>:w<CR>`
+- nvi: writes the bytes typed, and shows each as `\xNN` in the C locale.
+- govi: wrote U+FFFD twice for each byte and showed non-ASCII text as `?`. With `LC_ALL=en_US.ISO8859-1` it did not start ("character set not supported").
+- Fixed (2026-12-24): govi reads and writes the terminal as UTF-8 in every locale (frontend/tcell/charset.go), so the bytes typed go into the file, as in nvi; one that is not UTF-8 is a raw byte ([D243](#D243)). Test: cmd/govi/ptylocale_test.go.
+- KEEP: valid UTF-8 text is shown as text whatever the locale, where nvi shows `\xNN` in the C locale and converts from the locale's character set in others: govi edits UTF-8 only.
+- Found by: stress test (S5), 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.

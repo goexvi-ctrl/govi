@@ -130,6 +130,7 @@ func (f *Frontend) ensureScreen() error {
 		saveEmergencyTermios()
 		installEmergencyHandlers()
 	}
+	useUTF8()
 	if err := f.scr.Init(); err != nil {
 		return err
 	}

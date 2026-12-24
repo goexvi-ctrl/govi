@@ -6,6 +6,7 @@ import (
 	"os"
 	"syscall"
 	"testing"
+	"time"
 
 	tc "github.com/gdamore/tcell/v2"
 	"golang.org/x/sys/unix"
@@ -74,16 +75,42 @@ func TestTermHoldNoTerminal(t *testing.T) {
 func TestTakeHeldSignals(t *testing.T) {
 	eng := engine.New(&nullFrontend{}, engine.Options{})
 	defer eng.Close()
-	f := &Frontend{eng: eng, sigCh: make(chan os.Signal, 4)}
+	sigs := make(chan os.Signal, 4)
+	f := &Frontend{eng: eng, sigIn: sigs}
 	stop := f.takeHeldSignals()
-	f.sigCh <- syscall.SIGWINCH
-	f.sigCh <- syscall.SIGINT
+	sigs <- syscall.SIGWINCH
+	sigs <- syscall.SIGINT
 	later := stop()
 	if !eng.Interrupted() {
 		t.Fatal("the SIGINT did not interrupt the engine")
 	}
 	if len(later) != 1 || later[0] != syscall.SIGWINCH {
 		t.Fatalf("kept %v, want SIGWINCH", later)
+	}
+}
+
+// A fatal signal is reported to the engine as it arrives, before the main
+// loop takes it; the others are only passed on.
+func TestRelaySignals(t *testing.T) {
+	eng := engine.New(&nullFrontend{}, engine.Options{})
+	defer eng.Close()
+	f := &Frontend{eng: eng}
+	in := make(chan os.Signal, 4)
+	out, stop := f.relaySignals(in)
+	defer stop()
+	in <- syscall.SIGWINCH
+	if s := <-out; s != syscall.SIGWINCH || eng.Interrupted() {
+		t.Fatalf("got %v, interrupted %v", s, eng.Interrupted())
+	}
+	in <- syscall.SIGHUP
+	for end := time.Now().Add(5 * time.Second); !eng.Interrupted(); {
+		if time.Now().After(end) {
+			t.Fatal("the SIGHUP did not stop the engine")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if s := <-out; s != syscall.SIGHUP {
+		t.Fatalf("got %v, want SIGHUP", s)
 	}
 }
 
