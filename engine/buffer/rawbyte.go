@@ -40,7 +40,7 @@ func RawByte(r rune) (byte, bool) {
 // not valid UTF-8 (and every byte of a sequence that decodes into the reserved
 // range) to its raw-byte rune. EncodeRunes(DecodeBytes(b)) == b for any b.
 func DecodeBytes(b []byte) []rune {
-	out := make([]rune, 0, len(b))
+	out := make([]rune, 0, utf8.RuneCount(b)) // lines are kept: no slack
 	for i := 0; i < len(b); {
 		c := b[i]
 		if c < utf8.RuneSelf {

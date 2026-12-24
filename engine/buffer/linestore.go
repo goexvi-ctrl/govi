@@ -60,6 +60,11 @@ type LineStore interface {
 	// Insert at Lines()+1 is equivalent to Append after the last line.
 	Insert(lno int64, line []rune) []rune
 
+	// InsertShared is Insert without the copy: the store keeps line itself,
+	// which must never be modified from then on, like a slice from View.
+	// A put, a copy and an undo insert such slices.
+	InsertShared(lno int64, line []rune) []rune
+
 	// Append inserts a copy of line after line lno and returns that stored copy
 	// (same ownership rules as Set). Append(0, ...) inserts at the very
 	// beginning.

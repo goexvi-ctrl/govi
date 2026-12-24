@@ -233,9 +233,7 @@ func (e *Engine) exPut(c *exCmd) error {
 		// of line 1, and into an empty file the text becomes the file, as p
 		// does there.
 		if s.store.Lines() == 0 {
-			for i, ln := range txt.Lines {
-				s.appendLine(int64(i), cloneR(ln))
-			}
+			s.appendShared(0, txt.Lines)
 			s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 			s.cursor = Pos{Line: 1}
 			e.endChange()
@@ -252,9 +250,7 @@ func (e *Engine) exPut(c *exCmd) error {
 		e.endChange()
 		return nil
 	}
-	for i, ln := range txt.Lines {
-		s.appendLine(at+int64(i), cloneR(ln))
-	}
+	s.appendShared(at, txt.Lines)
 	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	e.endChange()
 	// POSIX and govi: the last line put; nvi the first (catalog D083).
@@ -365,15 +361,13 @@ func (e *Engine) exMove(c *exCmd) error {
 		return fmt.Errorf("Destination line is inside move range") // ex_move.c
 	}
 	s := e.scr
-	lines := e.collectLinesRaw(l1, l2)
+	lines := e.collectLines(l1, l2).Lines
 	n := l2 - l1 + 1
 	e.beginChange()
 	// nvi appends the copy at the destination first and deletes the shifted
 	// source after; the order is observable through a running global's
 	// last-edit line (ex_g_insdel), so keep it.
-	for i, ln := range lines {
-		s.appendLine(dest+int64(i), ln)
-	}
+	s.appendShared(dest, lines)
 	cur := dest // moving down: the block settles at dest-n+1..dest
 	src1, src2 := l1, l2
 	if dest < l1 {
@@ -401,11 +395,9 @@ func (e *Engine) exCopy(c *exCmd) error {
 		return err
 	}
 	s := e.scr
-	lines := e.collectLinesRaw(l1, l2)
+	lines := e.collectLines(l1, l2).Lines
 	e.beginChange()
-	for i, ln := range lines {
-		s.appendLine(dest+int64(i), ln)
-	}
+	s.appendShared(dest, lines)
 	s.rptCount(rptAdded, int64(len(lines))) // nvi ex_copy: common/put.c
 	e.endChange()
 	s.cursor = Pos{Line: clampLine(s, dest+int64(len(lines))), Col: 0}
@@ -1314,9 +1306,7 @@ func (e *Engine) exRead(c *exCmd) error {
 		}
 	}
 	e.beginChange()
-	for i, ln := range data {
-		s.appendLine(at+int64(i), ln)
-	}
+	s.appendShared(at, data) // ours alone: just read
 	if filter {
 		s.rptCount(rptAdded, int64(len(data))) // nvi ex/ex_filter.c
 	}
@@ -1351,15 +1341,6 @@ func (e *Engine) exRead(c *exCmd) error {
 		s.msg, s.msgKind = readMsg, MsgInfo
 	}
 	return nil
-}
-
-// collectLinesRaw returns deep copies of lines [l1, l2] as rune slices.
-func (e *Engine) collectLinesRaw(l1, l2 int64) [][]rune {
-	out := make([][]rune, 0, l2-l1+1)
-	for i := l1; i <= l2; i++ {
-		out = append(out, cloneR(e.scr.lineRunes(i)))
-	}
-	return out
 }
 
 // exDestAddr parses the destination line of :co, :t and :m: nvi's "l"

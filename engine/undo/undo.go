@@ -6,7 +6,11 @@
 // with an explicit redo stack.
 package undo
 
-import "govi/engine/buffer"
+import (
+	"slices"
+
+	"govi/engine/buffer"
+)
 
 // Pos is a cursor position recorded with a change set so undo/redo can restore
 // where the user was. Line is 1-based; Col is a 0-based rune index.
@@ -402,6 +406,12 @@ func (r *rec) fold() {
 // the store's own immutable copy (Insert's return).
 func (l *Log) Insert(lno int64, line []rune) { l.insert(lno, line, false) }
 
+// InsertShared is Insert of a line that is never modified, such as a line of
+// the store or of a register, which the store then keeps without a copy.
+func (l *Log) InsertShared(lno int64, line []rune) {
+	l.insertStored(lno, line, false, l.store.InsertShared)
+}
+
 // InsertResolved is Insert for a line nvi's text input will db_set: the line
 // o/O opened, and the replacement line cc/S leaves. Undo and redo count it
 // as changed as well as deleted or added (see rec.rpt).
@@ -417,6 +427,10 @@ func (l *Log) AppendTyped(lno int64, line []rune) {
 }
 
 func (l *Log) insert(lno int64, line []rune, resolved bool) {
+	l.insertStored(lno, line, resolved, l.store.Insert)
+}
+
+func (l *Log) insertStored(lno int64, line []rune, resolved bool, insert func(int64, []rune) []rune) {
 	// The store clamps an out-of-range lno (e.g. Append(1) on an empty
 	// buffer); clamp here too so the undo record and the change journal name
 	// the line the store actually wrote.
@@ -425,7 +439,7 @@ func (l *Log) insert(lno int64, line []rune, resolved bool) {
 	} else if lno < 1 {
 		lno = 1
 	}
-	stored := l.store.Insert(lno, line)
+	stored := insert(lno, line)
 	l.record(rec{kind: recInsert, lno: lno, after: stored, rpt: resolved})
 	l.note(LineInserted, lno)
 }
@@ -467,6 +481,14 @@ func (l *Log) Mark(name rune, lno int64, col int) {
 		return
 	}
 	l.cur = append(l.cur, rec{kind: recMark, name: name, lno: lno, col: col})
+}
+
+// Grow makes room for n more records in the open change set, for a command
+// that knows how many lines it changes.
+func (l *Log) Grow(n int) {
+	if l.open > 0 && n > 0 {
+		l.cur = slices.Grow(l.cur, n)
+	}
 }
 
 func (l *Log) record(r rec) {
@@ -515,7 +537,7 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 			l.note(LineDeleted, r.lno)
 			l.lineChanged(r.lno, -1)
 		case recDelete:
-			l.store.Insert(r.lno, r.before)
+			l.store.InsertShared(r.lno, r.before)
 			l.note(LineInserted, r.lno)
 			l.lineChanged(r.lno, 1)
 		case recMark:
@@ -592,7 +614,7 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 			l.note(LineChanged, r.lno)
 			l.lineSet(r.lno)
 		case recInsert:
-			l.store.Insert(r.lno, r.after)
+			l.store.InsertShared(r.lno, r.after)
 			l.note(LineInserted, r.lno)
 			l.lineChanged(r.lno, 1)
 			if r.rpt {

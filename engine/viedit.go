@@ -353,14 +353,12 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 	}
 }
 
-// collectLines returns a copy of buffer lines [l1, l2] as register text.
+// collectLines returns buffer lines [l1, l2] as register text. The lines are
+// the store's own, never to be modified (buffer.LineStore.View).
 func (e *Engine) collectLines(l1, l2 int64) register.Text {
-	var lines [][]rune
+	lines := make([][]rune, 0, max(l2-l1+1, 0))
 	for i := l1; i <= l2; i++ {
-		src := e.scr.lineView(i)
-		cp := make([]rune, len(src))
-		copy(cp, src)
-		lines = append(lines, cp)
+		lines = append(lines, e.scr.lineView(i))
 	}
 	return register.Text{Kind: register.LineWise, Lines: lines}
 }
@@ -413,6 +411,7 @@ func (e *Engine) deleteChars(p1, p2 Pos) {
 // spurious "\n" (QA-23).
 func (e *Engine) deleteLines(l1, l2 int64) {
 	s := e.scr
+	s.log.Grow(int(l2 - l1 + 1))
 	for i := l2; i >= l1; i-- {
 		s.deleteLine(i)
 	}
@@ -467,9 +466,7 @@ func (e *Engine) put(m *vimode, after bool) {
 			// A put into an empty file: the buffer's lines become the
 			// file and the cursor goes to (1,0), for p and P, linewise or
 			// not (common/put.c special case).
-			for j, ln := range txt.Lines {
-				s.appendLine(int64(j), cloneR(ln))
-			}
+			s.appendShared(0, txt.Lines)
 			s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 			s.cursor = Pos{Line: 1}
 			if txt.Kind != register.LineWise && !firstSet {
@@ -521,9 +518,7 @@ func (e *Engine) putLines(after bool, txt register.Text) {
 	if !after {
 		at--
 	}
-	for i, ln := range txt.Lines {
-		s.appendLine(at+int64(i), cloneR(ln))
-	}
+	s.appendShared(at, txt.Lines)
 	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	first := at + 1
 	// nvi common/put.c: nonblank(), the last blank of an all-blank line.

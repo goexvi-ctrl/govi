@@ -8,6 +8,8 @@
 // reproduce vi's p/P behavior exactly.
 package register
 
+import "slices"
+
 // Kind distinguishes a linewise register (whole lines, put above/below) from a
 // characterwise one (inline text, put before/after the cursor).
 type Kind int
@@ -26,16 +28,11 @@ type Text struct {
 	Lines [][]rune
 }
 
-// Clone returns a deep copy so stored register data is never aliased with the
-// buffer.
+// Clone returns a copy with a list of lines of its own. The lines themselves
+// are shared: a register's lines, like the buffer's (buffer.LineStore.View),
+// are never modified, only replaced, so a large cut costs no copy of its text.
 func (t Text) Clone() Text {
-	out := Text{Kind: t.Kind, Lines: make([][]rune, len(t.Lines))}
-	for i, ln := range t.Lines {
-		c := make([]rune, len(ln))
-		copy(c, ln)
-		out.Lines[i] = c
-	}
-	return out
+	return Text{Kind: t.Kind, Lines: slices.Clone(t.Lines)}
 }
 
 // Empty reports whether the register holds nothing.
@@ -102,7 +99,8 @@ func (s *Set) StoreYank(name rune, t Text) {
 // whether or not a buffer was named. A named buffer is replaced (nvi
 // treats an explicitly named numeric buffer like any other), an upper-case
 // one appended to. The unnamed register always holds just the cut text, not the
-// whole of a buffer appended to.
+// whole of a buffer appended to. The set keeps t's lines, which must not be
+// modified afterwards (Text.Clone).
 func (s *Set) StoreCut(name rune, t Text, numbered bool) {
 	t = t.Clone()
 	s.unnamed = t
@@ -176,7 +174,7 @@ func appendText(a, b Text) Text {
 		return a
 	}
 	out := a.Clone()
-	out.Lines = append(out.Lines, b.Clone().Lines...)
+	out.Lines = append(out.Lines, b.Lines...)
 	if b.Kind == LineWise {
 		out.Kind = LineWise
 	}

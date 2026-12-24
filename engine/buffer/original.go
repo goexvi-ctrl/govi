@@ -48,12 +48,38 @@ type original struct {
 	blockPos int64
 	blockLen int
 
-	// seqValid/seqLine/seqPos form a one-entry sequential cursor: seqPos is the
-	// byte offset at which line seqLine begins, set after each read so a
-	// subsequent forward read can resume without rescanning from a checkpoint.
-	seqValid bool
-	seqLine  int64
-	seqPos   int64
+	// lineBuf holds the bytes of the line being read.
+	lineBuf []byte
+
+	// tabs holds the line starts of the stride blocks read last, nextTab the
+	// one to replace next.
+	tabs    [4]lineTab
+	nextTab int
+}
+
+// lineTab lists where the lines of one stride block begin, as far as they
+// have been needed: off[i] is the byte offset of line block*stride+i. With
+// it a line is found without scanning, whichever way the reads go; from the
+// checkpoint alone every line read on the way backward through a file costs
+// a scan of half a block.
+type lineTab struct {
+	block int64
+	off   []int64 // empty: the table is not used
+}
+
+// tab returns the table of block, starting it at the block's checkpoint when
+// there is none yet.
+func (o *original) tab(block int64) *lineTab {
+	for i := range o.tabs {
+		if t := &o.tabs[i]; t.block == block && len(t.off) > 0 {
+			return t
+		}
+	}
+	t := &o.tabs[o.nextTab]
+	o.nextTab = (o.nextTab + 1) % len(o.tabs)
+	t.block = block
+	t.off = append(t.off[:0], o.checkpoints[block])
+	return t
 }
 
 // blockAt returns the cached bytes starting at file offset pos, loading a fresh
@@ -72,11 +98,14 @@ func (o *original) blockAt(pos int64) ([]byte, error) {
 	if pos >= o.size {
 		return nil, nil // the end of the snapshot
 	}
-	n, err := o.src.ReadAt(o.blockBuf, pos)
+	// Blocks start at multiples of their size, so that reads going backward
+	// find the lines before pos in the block too.
+	start := pos - pos%scanChunk
+	n, err := o.src.ReadAt(o.blockBuf, start)
 	if err == io.EOF {
 		err = nil
 	}
-	if err == nil && n == 0 {
+	if err == nil && int64(n) <= pos-start {
 		// The source is shorter than the size the index was built from:
 		// it changed under the store. Never read as an empty line.
 		err = io.ErrUnexpectedEOF
@@ -85,9 +114,9 @@ func (o *original) blockAt(pos int64) ([]byte, error) {
 		o.blockLen = 0
 		return nil, err
 	}
-	o.blockPos = pos
+	o.blockPos = start
 	o.blockLen = n
-	return o.blockBuf[:n], nil
+	return o.blockBuf[pos-start : n], nil
 }
 
 // teeError marks a failure to write the copy newOriginal makes while it
@@ -166,9 +195,7 @@ func newOriginal(src sourceAt, tee io.Writer) (*original, error) {
 }
 
 // line returns a copy of the runes of 0-based original line oln (without the
-// trailing newline). See view for how the line is found: it seeks via the
-// nearest checkpoint and scans forward, reading at most indexStride lines
-// worth of bytes.
+// trailing newline).
 func (o *original) line(oln int64) ([]rune, error) {
 	r, err := o.view(oln)
 	if err != nil {
@@ -192,71 +219,61 @@ func (o *original) view(oln int64) ([]rune, error) {
 		return r, nil
 	}
 
-	// Pick the closest known line start at or before oln: the sparse checkpoint,
-	// or the sequential cursor left by the previous read. The cursor makes a
-	// forward scan O(1) skips for sequential access (the common :g/:%s and
-	// initial-paint pattern), instead of re-scanning from the checkpoint -- which
-	// is O(stride) per line, i.e. quadratic across a stride block. Byte offsets
-	// into the immutable original never go stale, so the cursor needs no
-	// invalidation.
-	startLine := (oln / o.stride) * o.stride
-	pos := o.checkpoints[oln/o.stride]
-	if o.seqValid && o.seqLine <= oln && o.seqLine > startLine {
-		startLine = o.seqLine
-		pos = o.seqPos
-	}
-	skip := oln - startLine
-
-	// Skip forward over `skip` newlines to reach the start of line oln, reading
-	// through the block cache so a run of nearby lines shares one syscall.
-	for skip > 0 {
-		chunk, err := o.blockAt(pos)
+	// Extend the table of oln's stride block to the start of line oln. Byte
+	// offsets into the immutable original never go stale. A read that fails
+	// leaves what the table has, which is right.
+	t := o.tab(oln / o.stride)
+	k := int(oln % o.stride)
+	for len(t.off) <= k {
+		next, err := o.scanLine(t.off[len(t.off)-1], nil)
 		if err != nil {
-			o.seqValid = false
 			return nil, err
 		}
-		if len(chunk) == 0 {
-			break // EOF
-		}
-		consumed := 0
-		for consumed < len(chunk) && skip > 0 {
-			if chunk[consumed] == '\n' {
-				skip--
-			}
-			consumed++
-		}
-		pos += int64(consumed)
+		t.off = append(t.off, next)
 	}
-
-	// Read from pos to the next newline or EOF, advancing pos so it ends at the
-	// first byte of the next line.
-	var content []byte
-	for {
-		chunk, err := o.blockAt(pos)
-		if err != nil {
-			o.seqValid = false
-			return nil, err
-		}
-		if len(chunk) == 0 {
-			break // EOF
-		}
-		if idx := bytes.IndexByte(chunk, '\n'); idx >= 0 {
-			content = append(content, chunk[:idx]...)
-			pos += int64(idx) + 1
-			break
-		}
-		content = append(content, chunk...)
-		pos += int64(len(chunk))
+	content := o.lineBuf[:0]
+	next, err := o.scanLine(t.off[k], &content)
+	if err != nil {
+		return nil, err
 	}
-
-	// Leave a sequential cursor at the start of the next line.
-	o.seqValid = true
-	o.seqLine = oln + 1
-	o.seqPos = pos
+	// The next line, unless it begins the next block (a checkpoint).
+	if len(t.off) == k+1 && int64(k+1) < o.stride {
+		t.off = append(t.off, next)
+	}
+	if cap(content) <= scanChunk {
+		o.lineBuf = content // for the next line
+	}
 
 	// Undecodable bytes become raw-byte runes so a write puts them back
 	// unchanged (rawbyte.go).
 	decoded := DecodeBytes(content)
 	o.cache.put(oln, decoded)
 	return decoded, nil
+}
+
+// scanLine returns the offset of the line after the one that begins at pos,
+// or the end of the source, appending the line's bytes to content when it is
+// not nil.
+func (o *original) scanLine(pos int64, content *[]byte) (int64, error) {
+	for {
+		chunk, err := o.blockAt(pos)
+		if err != nil {
+			return 0, err
+		}
+		if len(chunk) == 0 {
+			return pos, nil // EOF
+		}
+		idx := bytes.IndexByte(chunk, '\n')
+		end := idx
+		if idx < 0 {
+			end = len(chunk)
+		}
+		if content != nil {
+			*content = append(*content, chunk[:end]...)
+		}
+		if idx >= 0 {
+			return pos + int64(idx) + 1, nil
+		}
+		pos += int64(len(chunk))
+	}
 }

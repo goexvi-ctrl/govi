@@ -61,27 +61,53 @@ func (e *Engine) matchMotion() (motion, bool) {
 	}
 	want := isBracket(ch)
 	forward := isOpenBracket(ch)
-	p := Pos{Line: s.cursor.Line, Col: start}
+	p, ok := s.matchBracket(Pos{Line: s.cursor.Line, Col: start}, ch, want, forward)
+	if !ok {
+		return motion{}, false
+	}
+	return motion{to: p, inclusive: true, wholeLines: true}, true
+}
+
+// matchBracket finds the bracket want that matches the bracket ch at p,
+// scanning forward or backward with nesting. It works a line at a time: the
+// match can be the whole file away.
+func (s *screen) matchBracket(p Pos, ch, want rune, forward bool) (Pos, bool) {
 	depth := 0
-	for {
-		r := s.runeAtPos(p)
-		if r == ch {
+	found := func(r rune) bool {
+		switch r {
+		case ch:
 			depth++
-		} else if r == want {
+		case want:
 			depth--
-			if depth == 0 {
-				return motion{to: p, inclusive: true, wholeLines: true}, true
+			return depth == 0
+		}
+		return false
+	}
+	line := s.lineView(p.Line)
+	if forward {
+		n := s.lineCount()
+		for col := p.Col; ; col = 0 {
+			for i := col; i < len(line); i++ {
+				if found(line[i]) {
+					return Pos{Line: p.Line, Col: i}, true
+				}
+			}
+			if p.Line++; p.Line > n {
+				return Pos{}, false
+			}
+			line = s.lineView(p.Line)
+		}
+	}
+	for col := p.Col; ; col = len(line) - 1 {
+		for i := col; i >= 0; i-- {
+			if found(line[i]) {
+				return Pos{Line: p.Line, Col: i}, true
 			}
 		}
-		var ok bool
-		if forward {
-			p, ok = s.stepFwd(p)
-		} else {
-			p, ok = s.stepBack(p)
+		if p.Line--; p.Line < 1 {
+			return Pos{}, false
 		}
-		if !ok {
-			return motion{}, false
-		}
+		line = s.lineView(p.Line)
 	}
 }
 
@@ -95,23 +121,7 @@ func (e *Engine) findOpenMatch(p Pos) (Pos, bool) {
 	if want == 0 || isOpenBracket(ch) {
 		return Pos{}, false
 	}
-	depth := 0
-	for {
-		r := s.runeAtPos(p)
-		if r == ch {
-			depth++
-		} else if r == want {
-			depth--
-			if depth == 0 {
-				return p, true
-			}
-		}
-		np, ok := s.stepBack(p)
-		if !ok {
-			return Pos{}, false
-		}
-		p = np
-	}
+	return s.matchBracket(p, ch, want, false)
 }
 
 // isBlankLine reports whether a line ends a paragraph: empty, or holding only

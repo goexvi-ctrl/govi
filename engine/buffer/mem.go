@@ -60,6 +60,10 @@ func (m *Mem) Extend(lno int64, suffix []rune) []rune {
 }
 
 func (m *Mem) Insert(lno int64, line []rune) []rune {
+	return m.InsertShared(lno, cloneRunes(line))
+}
+
+func (m *Mem) InsertShared(lno int64, line []rune) []rune {
 	if lno < 1 {
 		lno = 1
 	}
@@ -69,7 +73,7 @@ func (m *Mem) Insert(lno int64, line []rune) []rune {
 	idx := lno - 1
 	m.lines = append(m.lines, nil)
 	copy(m.lines[idx+1:], m.lines[idx:])
-	c := cloneRunes(line)
+	c := clip(line)
 	m.lines[idx] = c
 	return c
 }

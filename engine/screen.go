@@ -474,6 +474,16 @@ func (s *screen) appendLine(lno int64, runes []rune) {
 	s.appendLineAt(lno, runes, false)
 }
 
+// appendShared appends lines, which are never modified afterwards (lines of
+// the buffer or of a register), after line at.
+func (s *screen) appendShared(at int64, lines [][]rune) {
+	s.log.Grow(len(lines))
+	for i, ln := range lines {
+		s.log.InsertShared(at+int64(i)+1, ln)
+		s.appendLineDone(at + int64(i))
+	}
+}
+
 // appendLineResolved is appendLine for a line nvi's text input will db_set
 // (see insertLineResolved).
 func (s *screen) appendLineResolved(lno int64, runes []rune) {
@@ -509,8 +519,10 @@ func (s *screen) appendLineDone(lno int64) {
 func (s *screen) deleteLine(lno int64) {
 	// A line inside the map is removed with vs_deleteln, which discards
 	// the status row (vs_sm_delete). A line above or below the map only
-	// renumbers it.
-	if s.rows > 0 && lno >= s.top && lno <= s.tmap().lno {
+	// renumbers it. The map has at most one line per row, so a line further
+	// down needs no look at the map, which costs a line's layout per row:
+	// far more than the delete itself, for each line of a large one.
+	if s.rows > 0 && !s.lineSwept && lno >= s.top && lno < s.top+int64(s.mapH()) && lno <= s.tmap().lno {
 		s.lineSwept = true
 	}
 	// Log the marks the delete is about to invalidate, so an undo can put

@@ -451,3 +451,23 @@ func TestNumberWrapRows(t *testing.T) {
 		t.Fatalf("cursorRowAddr = %+v, want {1 1}", a)
 	}
 }
+
+// % finds a match lines away, past brackets of the same and other kinds, and
+// from a bracket within its line, in both directions.
+func TestMatchBracketAcrossLines(t *testing.T) {
+	e, _, _ := newTestEngine(t, "a { b {\n\n} [ ( } ) ]\n} c }\nx { y\n")
+	for _, c := range []struct {
+		keys string
+		want Pos
+	}{
+		{"1G0%", Pos{3, 6}}, {"3G06l%", Pos{1, 2}},
+		{"1G06l%", Pos{3, 0}}, {"3G0%", Pos{1, 6}},
+		{"3G02l%", Pos{3, 10}}, {"3G04l%", Pos{3, 8}},
+		{"4G0%", Pos{4, 0}}, {"5G0%", Pos{5, 0}}, // no match: the cursor stays
+	} {
+		drive(e, c.keys)
+		if e.scr.cursor != c.want {
+			t.Errorf("%s: cursor %v, want %v", c.keys, e.scr.cursor, c.want)
+		}
+	}
+}

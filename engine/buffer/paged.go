@@ -20,8 +20,9 @@ type Paged struct {
 	orig *original
 	// add holds every line written by Set/Insert. It only grows, so span
 	// indices into it stay valid forever. Each index is referenced by at most
-	// one span: addSpan makes a fresh single-line span per stored line, split
-	// never divides a single-line span, and nothing copies a span. So when a
+	// one span: a stored line gets a new slot, in a span of its own or at the
+	// end of one that ran up to it (growLast), split divides a span's slots
+	// between its parts, and nothing copies a span. So when a
 	// line comes from add, its slot is private to that line, and Set may point
 	// the slot at a new slice (and Delete may clear it) without affecting any
 	// other line. The slices themselves are never modified in place, so a
@@ -85,25 +86,23 @@ func split(t *node, k int64) (a, b *node) {
 	switch {
 	case k <= ls:
 		la, lb := split(t.left, k)
-		t.left = lb
+		t.left = nil
 		update(t)
-		return la, t
+		return la, merge(lb, t)
 	case k >= ls+t.sp.count:
 		ra, rb := split(t.right, k-ls-t.sp.count)
-		t.right = ra
+		t.right = nil
 		update(t)
-		return t, rb
+		return merge(t, ra), rb
 	default:
 		// Split falls inside this node's span.
 		within := k - ls
 		lsp, rsp := t.sp.splitAt(within)
-		ln := newNode(lsp)
-		ln.left = t.left
-		update(ln)
-		rn := newNode(rsp)
-		rn.right = t.right
-		update(rn)
-		return ln, rn
+		// The parts are new nodes with priorities of their own, so they are
+		// merged in, here and in the callers: hung over t's children as
+		// they are they would break the heap order that keeps the tree
+		// shallow.
+		return merge(t.left, newNode(lsp)), merge(newNode(rsp), t.right)
 	}
 }
 
@@ -214,14 +213,38 @@ func (p *Paged) origView(lno, oln int64) ([]rune, error) {
 	return r, err
 }
 
-// addSpan appends a copy of line to the add buffer and returns a single-line
-// span referring to it along with the stored copy. Stored slices are never
-// mutated, so the returned slice is safe to retain read-only (the undo log
-// keeps it as the record's after-image).
-func (p *Paged) addSpan(line []rune) (span, []rune) {
-	c := cloneRunes(line)
-	p.add = append(p.add, c)
-	return span{fromAdd: true, start: int64(len(p.add) - 1), count: 1}, c
+// addAfter stores line, which the store now owns, in the add buffer and
+// returns left with the line after its last. Stored slices are never
+// mutated, so the line is safe to retain read-only (the undo log keeps it as
+// the record's after-image).
+func (p *Paged) addAfter(left *node, line []rune) *node {
+	slot := int64(len(p.add))
+	p.add = append(p.add, line)
+	if growLast(left, slot) {
+		return left
+	}
+	return merge(left, newNode(span{fromAdd: true, start: slot, count: 1}))
+}
+
+// growLast adds the add buffer's line slot to the last span of t, when that
+// span holds the slots just before it. Lines stored one after another, by a
+// put or a substitution of many lines, then share one node.
+func growLast(t *node, slot int64) bool {
+	if t == nil {
+		return false
+	}
+	last := t
+	for last.right != nil {
+		last = last.right
+	}
+	if !last.sp.fromAdd || last.sp.start+last.sp.count != slot {
+		return false
+	}
+	last.sp.count++
+	for n := t; n != nil; n = n.right {
+		n.lcount++
+	}
+	return true
 }
 
 func (p *Paged) Lines() int64 { return lc(p.root) }
@@ -275,9 +298,9 @@ func (p *Paged) Set(lno int64, line []rune) []rune {
 	}
 	left, rest := split(p.root, lno-1)
 	_, right := split(rest, 1) // drop the old single line
-	sp, stored := p.addSpan(line)
-	p.root = merge(merge(left, newNode(sp)), right)
-	return stored
+	c := cloneRunes(line)
+	p.root = merge(p.addAfter(left, c), right)
+	return c
 }
 
 // Extend appends suffix to line lno. A line living in the add buffer grows in
@@ -307,6 +330,10 @@ func (p *Paged) Extend(lno int64, suffix []rune) []rune {
 }
 
 func (p *Paged) Insert(lno int64, line []rune) []rune {
+	return p.InsertShared(lno, cloneRunes(line))
+}
+
+func (p *Paged) InsertShared(lno int64, line []rune) []rune {
 	k := lno - 1
 	if k < 0 {
 		k = 0
@@ -314,10 +341,10 @@ func (p *Paged) Insert(lno int64, line []rune) []rune {
 	if k > p.Lines() {
 		k = p.Lines()
 	}
+	line = clip(line)
 	left, right := split(p.root, k)
-	sp, stored := p.addSpan(line)
-	p.root = merge(merge(left, newNode(sp)), right)
-	return stored
+	p.root = merge(p.addAfter(left, line), right)
+	return line
 }
 
 func (p *Paged) Append(lno int64, line []rune) []rune { return p.Insert(lno+1, line) }
