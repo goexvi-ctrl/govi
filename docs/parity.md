@@ -85,7 +85,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `%` | yes | ✅ | ✅ | move to match |
 | `&` | yes | ✅ | ✅ | repeat last substitution |
 | `'` | yes | 🟡 | 🟡 | move to mark (first non-blank). Open: D524 a mark does not follow a line moved by `:m` (govi: "the line was deleted") |
-| `(` | yes | ✅ | ✅ | move back sentence. Deliberate difference (D058, D378): as an operator target from column 0, govi does not copy nvi's `d(` `y(` `c(` underflow, which crashes nvi on an indented line |
+| `(` | yes | ✅ | ✅ | move back sentence. Deliberate difference (D058, D378): as an operator target from column 0 that ends inside a line, govi does not copy nvi's `d(` `y(` `c(` underflow, which crashes nvi on an indented line |
 | `)` | yes | 🟡 | 🟡 | move forward sentence. Open: D547 `d)` `>)` `c)` `y)` when the motion runs to the last line with no sentence end. Deliberate difference (D418): nvi crashes on `d)` from a blank-only last line |
 | `+` | yes | ✅ | ✅ | move down to first non-blank |
 | `,` | yes | ✅ | ✅ | reverse last F/f/T/t. Deliberate difference (D063): after a failed t/T, govi repeats in the right direction and type |
@@ -155,7 +155,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `r` | yes | 🟡 | 🟡 | replace one char. Open: D550 `rx` on an empty file rings 2 bells (nvi 1). Deliberate difference (D316): `rZ` on an empty file rings where nvi shows "Error: unable to retrieve line 1" |
 | `s` | yes | 🟡 | 🟡 | substitute char. Input mode: see the note below the tables. |
 | `t` | yes | ✅ | ✅ | forward to-char search in line. Deliberate difference (D063): see `,` |
-| `u` | yes | ✅ | ✅ | undo (toggles undo/redo like nvi) |
+| `u` | yes | ✅ | ✅ | undo (toggles undo/redo like nvi). Deliberate difference (D579): undoing an insert into a file that a command emptied leaves no line; nvi leaves an empty one, which stays at the end when the rest is undone |
 | `w` | yes | ✅ | ✅ | move to next word |
 | `x` | yes | ✅ | ✅ | delete char |
 | `y` | yes | 🟡 | 🟡 | yank to motion (operator). Open: D547 `y)`. Deliberate differences: D057, D058, D064 |

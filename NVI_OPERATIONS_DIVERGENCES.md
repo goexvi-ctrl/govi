@@ -1820,6 +1820,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07): ) as an operator target follows nvi's v_sentencef range rule: from column 0, a ) that ends on a line boundary or in column 0 is linewise, and an end in column 0 moves to the line before; from another column the range is exclusive and keeps the line break. So `$d)` joins across the empty line, `d3)` over the blank line deletes line 1 only, and `d)` on `["abc. def","x"]` deletes line 1 (the end of file falls in column 0 there, and vi.ref says to stop at the line before). Not copied (nvi bugs): an end of file in mid-line moving back a line (`d3)` to EOF; `d)` on `["abc. def","xy"]` keeps "xy" in nvi, govi deletes both lines), the last line lost by `ld)` at EOF, and the whole end line in the cut buffer. Backward d( / y( unchanged ([KEEP - ASK FIRST]). Test: engine/viops_test.go TestOpSentenceForward.
 - Re-checked (research agent r3motion, 2026-12-08): all three nvi defects reproduce; `(` from column > 0 matches in every case tried (0 of 1000+). It also applies to `y(` / `c(` and in an EMPTY file (nvi: `c(X` inserts, `!(` filters; govi bells; 10 cases, not re-run at HEAD). Part (b) is worse than data loss: nvi CRASHES with SIGBUS on `d(` `y(` `c(` from column 0 of an indented line ([D378](#D378); re-run at HEAD, 3/3). Fable's view: the "ask first" can be dropped for the backward column-0 forms and the entry made a plain KEEP.
 - **Decided (user, 2026-12-08):** plain KEEP for the backward column-0 forms (`d(` `y(` `c(` from column 0): nvi crashes there ([D378](#D378)); the "ask first" is dropped.
+- **Changed (user, 2026-12-24):** when a backward `(` from column 0 ends on an empty line or at the start of the file, `d` `c` `y` now leave out the cursor's own line, as in nvi, which has no underflow there (`3Gd(` above matches). Test: engine/s9_test.go TestOpSentenceBackLines. The KEEP is for a motion that ends inside a line.
 - Found by: motion "( and ) as operator targets / beginning-of-file quirk"; normedit Coverage (sentence-motion operator cases)
 
 <a id="D059"></a>
@@ -9349,7 +9350,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: shifts line 1 (vi/v_sentence.c v_sentenceb: the range ends on the line before the cursor's).
 - govi: shifted lines 1 and 2.
 - Fixed (2026-12-24): engine/viedit.go operate. Test: engine/s9_test.go TestShiftSentenceBack.
-- Not changed: when the motion ends inside a line, nvi's column underflow makes the range take in the cursor's line (`j>(`); govi leaves it out. `d` `c` `y` from column 0 are [D058](#D058), [KEEP].
+- Not changed: when the motion ends inside a line, nvi's column underflow makes the range take in the cursor's line (`j>(`); govi leaves it out, for `d` `c` `y` too ([D058](#D058), [KEEP]).
 - Found by: stress test (S9), 2026-12-24
 
 <a id="D577"></a>
@@ -9376,6 +9377,18 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-24): when it is the directory govi was started in, the command runs, as in nvi (engine/cwd.go commandDir). Test: engine/s9_test.go TestCommandInRemovedDirectory.
 - KEEP: when it is the directory of a `:cd`, the command still fails. govi keeps `:cd`'s directory for itself (GoVi.app has one for each window) and never moves the process there, so the command could only be run somewhere else, which might do harm.
 - Found by: stress test (S9), 2026-12-24
+
+<a id="D579"></a>
+
+### D579 -- undo after emptying a file left an extra empty line [KEEP]
+- Kind: behavior
+- Operation(s): `u` after text input into a file that a command emptied
+- Fixture: `["one","two"]`
+- Keys: `:%d<CR>`, `ihi<Esc>`, `u`, `.`
+- nvi: `one`, `two` and an empty line that was never in the file; `:w` writes it. Undoing the insert leaves line 1 (common/log.c log_line; [D324](#D324)), and undoing the delete puts the old lines before it.
+- govi: did the same; now gives `one`, `two`. Undoing the insert leaves the file with no lines, as it was before it.
+- KEEP (user, 2026-12-24). A file that was empty when it was opened still keeps line 1 ([D324](#D324)). Test: engine/s9_test.go TestUndoIntoEmptiedFile (engine/undo/undo.go SetFirst).
+- Found by: undo fuzz, 2026-12-24
 
 ## Excluded / not counted
 

@@ -89,3 +89,41 @@ func TestExBufferRunsItself(t *testing.T) {
 		}
 	}
 }
+
+// TestOpSentenceBackLines covers D058: d c y with ( from column 0 leave the
+// cursor's own line out when the motion ends on a line boundary, as nvi's do.
+func TestOpSentenceBackLines(t *testing.T) {
+	const text = "One.\ntwo three.\n\nfour\nfive\n"
+	viCase(t, "d2( to the start of the file", text, "2Gd2(", "two three.\n\nfour\nfive")
+	viCase(t, "d( to an empty line", text, "4Gd(", "One.\ntwo three.\nfour\nfive")
+	viCase(t, "d( and undo", text, "4Gd(u", "One.\ntwo three.\n\nfour\nfive")
+	viCase(t, "y( to an empty line", text, "4Gy(P", "One.\ntwo three.\n\n\nfour\nfive")
+	viCase(t, "c2( to the start of the file", text, "2Gc2(X\x1b", "X\ntwo three.\n\nfour\nfive")
+	viCase(t, "d( from an empty line", "One.\n\nfour\n", "2Gd(", "\nfour")
+}
+
+// TestUndoIntoEmptiedFile covers D579: undoing an insert into a file that was
+// emptied takes line 1 away again, so undoing the rest gives the file back.
+func TestUndoIntoEmptiedFile(t *testing.T) {
+	const text = "one\ntwo\n"
+	for _, c := range []struct{ empty, input string }{
+		{":%d\r", "ihi\x1b"}, {"dG", "3ohi\x1b"}, {":%d\r", "cchi\x1b"},
+		{":%!true\r", "ihi\rho\x1b"}, {"dd:d\r", "Ahi\x1b"}, {":%d\r", "i\x1b"},
+	} {
+		e, _, _ := newTestEngine(t, text)
+		drive(e, c.empty+c.input)
+		want := bufText(e)
+		drive(e, "u")
+		if n := e.scr.store.Lines(); n != 0 {
+			t.Errorf("%q: %d lines after u, want none", c.empty+c.input, n)
+		}
+		drive(e, "....")
+		if got := bufText(e); got != "one\ntwo" {
+			t.Errorf("%q: %q after undoing everything", c.empty+c.input, got)
+		}
+		drive(e, "u....")
+		if got := bufText(e); got != want {
+			t.Errorf("%q: %q after redoing everything, want %q", c.empty+c.input, got, want)
+		}
+	}
+}

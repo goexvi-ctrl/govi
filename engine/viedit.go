@@ -50,10 +50,10 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 		// nvi VM_LMODE (v_sentence.c): a sentence motion cuts whole lines
 		// when the cursor starts in column 0 and the motion ended on a line
 		// boundary. The column-0-target case is handled below. Only ( gets
-		// here, and nvi ends its range on the line before the cursor's. The
-		// shifts and ! do so too; d c y keep the cursor's line (D058, D576).
+		// here, and nvi ends its range on the line before the cursor's
+		// (D058, D576).
 		lines = true
-		if (op == '<' || op == '>' || op == '!') && p2.Line > p1.Line {
+		if p2.Line > p1.Line {
 			p2.Line--
 		}
 	case mot.inclusive:

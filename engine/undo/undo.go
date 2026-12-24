@@ -447,8 +447,14 @@ func (l *Log) insertStored(lno int64, line []rune, resolved bool, insert func(in
 // SetFirst writes line 1 of an empty file as nvi's db_set does: log_line
 // takes an empty line for the before-image when the file is empty
 // (common/log.c), so undoing the change leaves line 1 in the file, empty,
-// rather than taking it away (D324).
+// rather than taking it away (D324). In a file that a change emptied, undo
+// does take it away: nvi leaves it there too, and undoing the rest then puts
+// the old lines before an empty one that was never in the file (D579).
 func (l *Log) SetFirst(line []rune) {
+	if len(l.undo) > 0 || slices.ContainsFunc(l.cur, func(r rec) bool { return r.kind == recDelete }) {
+		l.InsertResolved(1, line)
+		return
+	}
 	stored := l.store.Insert(1, line)
 	l.record(rec{kind: recSet, lno: 1, before: []rune{}, after: stored})
 	l.note(LineInserted, 1)
