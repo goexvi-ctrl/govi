@@ -96,7 +96,7 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 		if err != nil {
 			return 0, 0, false, err
 		}
-		lines, bytes, err = e.writeLinesOn(f, e.Interrupted, r.l1, r.l2)
+		lines, bytes, err = e.writeLinesOn(f, e.stopWaiting, r.l1, r.l2)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -212,19 +212,24 @@ func (e *Engine) wantCopy(l1, l2 int64) (bool, error) {
 		return false, nil
 	}
 	limit <<= 20
-	var size int64
-	var buf []byte
-	for i := l1; i <= l2; i++ {
-		line, err := e.scr.store.View(i)
-		if err != nil {
-			return false, err
-		}
-		buf = buffer.AppendEncoded(buf[:0], line)
-		if size += int64(len(buf)) + 1; size > limit {
-			return false, nil
-		}
+	_, _, err := buffer.WriteLines(e.scr.store, &sizeLimit{limit}, l1, l2, nil)
+	if err == errOverLimit {
+		return false, nil
 	}
-	return true, nil
+	return err == nil, err
+}
+
+var errOverLimit = errors.New("over the limit")
+
+// sizeLimit is a writer that keeps nothing and fails once more than left
+// bytes have been written.
+type sizeLimit struct{ left int64 }
+
+func (s *sizeLimit) Write(p []byte) (int, error) {
+	if s.left -= int64(len(p)); s.left < 0 {
+		return 0, errOverLimit
+	}
+	return len(p), nil
 }
 
 // safetyCopy writes the safety copy of a write (see the top of this file)

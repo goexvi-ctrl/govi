@@ -219,24 +219,17 @@ func (o *original) view(oln int64) ([]rune, error) {
 		return r, nil
 	}
 
-	// Extend the table of oln's stride block to the start of line oln. Byte
-	// offsets into the immutable original never go stale. A read that fails
-	// leaves what the table has, which is right.
-	t := o.tab(oln / o.stride)
-	k := int(oln % o.stride)
-	for len(t.off) <= k {
-		next, err := o.scanLine(t.off[len(t.off)-1], nil)
-		if err != nil {
-			return nil, err
-		}
-		t.off = append(t.off, next)
+	pos, err := o.start(oln)
+	if err != nil {
+		return nil, err
 	}
 	content := o.lineBuf[:0]
-	next, err := o.scanLine(t.off[k], &content)
+	next, err := o.scanLine(pos, &content)
 	if err != nil {
 		return nil, err
 	}
 	// The next line, unless it begins the next block (a checkpoint).
+	t, k := o.tab(oln/o.stride), int(oln%o.stride)
 	if len(t.off) == k+1 && int64(k+1) < o.stride {
 		t.off = append(t.off, next)
 	}
@@ -249,6 +242,22 @@ func (o *original) view(oln int64) ([]rune, error) {
 	decoded := DecodeBytes(content)
 	o.cache.put(oln, decoded)
 	return decoded, nil
+}
+
+// start returns the byte offset at which line oln begins, extending the table
+// of its stride block as far as that. Offsets into the immutable original
+// never go stale. A read that fails leaves what the table has, which is right.
+func (o *original) start(oln int64) (int64, error) {
+	t := o.tab(oln / o.stride)
+	k := int(oln % o.stride)
+	for len(t.off) <= k {
+		next, err := o.scanLine(t.off[len(t.off)-1], nil)
+		if err != nil {
+			return 0, err
+		}
+		t.off = append(t.off, next)
+	}
+	return t.off[k], nil
 }
 
 // scanLine returns the offset of the line after the one that begins at pos,

@@ -99,7 +99,7 @@ func (e *Engine) Interrupted() bool {
 // user's ^C stops it. A fatal signal lets it end, as stopping would leave the
 // file cut short.
 func (e *Engine) writeInterrupted() bool {
-	return e.Interrupted() && e.interrupted.Load()
+	return e.stopWaiting() && e.interrupted.Load()
 }
 
 // stopWaiting is Interrupted for a wait that looks for the interrupt only now

@@ -465,9 +465,6 @@ var testRecoveryFault func(tmp string) error
 // file name, to f.
 func writeRecoveryTo(f *os.File, name string, store buffer.LineStore, l1, l2 int64) error {
 	f.Chmod(0o600)
-	// A large buffer keeps the per-line writes from turning into many small
-	// write(2)s when snapshotting a big buffer.
-	w := bufio.NewWriterSize(f, 64<<10)
 	// The File header is the name as edited, not an absolute path: nvi's
 	// X-vi-recover-file header holds sp->frp->name (common/recover.c
 	// rcv_mailfile), and rcv_read matches it with strcmp (findRecovery).
@@ -475,17 +472,25 @@ func writeRecoveryTo(f *os.File, name string, store buffer.LineStore, l1, l2 int
 	if n < 0 {
 		n = 0
 	}
-	var lineBuf []byte
-	fmt.Fprintf(w, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, name, time.Now().Unix(), n)
-	for i := l1; i <= l2; i++ {
-		line, _ := store.View(i)
-		// Write the line's file bytes: raw-byte runes go back to the bytes
-		// they came from (rawbyte.go), so a recovered file keeps them.
-		lineBuf = buffer.AppendEncoded(lineBuf[:0], line)
-		w.Write(lineBuf)
-		w.WriteByte('\n')
+	if _, err := fmt.Fprintf(f, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, name, time.Now().Unix(), n); err != nil {
+		return err
 	}
-	return w.Flush()
+	for i := max(l1, 1); i <= l2; i++ {
+		lines, _, err := buffer.WriteLines(store, f, i, l2, nil)
+		i += lines
+		var re *buffer.ReadError
+		switch {
+		case err == nil:
+			return nil
+		case !errors.As(err, &re) && err != buffer.ErrNoSuchLine:
+			return err
+		}
+		// A line that cannot be read is an empty one there.
+		if _, err := f.WriteString("\n"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // fsyncDir syncs the directory dir, so a file just renamed in it keeps its

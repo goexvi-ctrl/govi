@@ -132,3 +132,59 @@ func TestInsertShared(t *testing.T) {
 		}
 	}
 }
+
+// WriteLines writes what the lines hold, whatever the mix of edited lines and
+// lines of the file, and stops where it is told to.
+func TestWriteLines(t *testing.T) {
+	var b strings.Builder
+	for i := range 5000 {
+		fmt.Fprintf(&b, "l%d \xe9 é %s\n", i, strings.Repeat("y", i%50))
+		if i == 3000 {
+			b.WriteString(strings.Repeat("long", writeRunMax/3) + "\n")
+		}
+	}
+	b.WriteString("no newline")
+	edits := map[string]func(p *Paged){
+		"none": func(p *Paged) {},
+		"some": func(p *Paged) {
+			for i := int64(1); i <= p.Lines(); i += 1 + i%7 {
+				p.Set(i, DecodeString(fmt.Sprintf("new %d \xff", i)))
+			}
+			p.Delete(100)
+			p.Delete(1)
+			p.Insert(2000, nil)
+			p.Append(p.Lines(), []rune("end"))
+		},
+		"all": func(p *Paged) {
+			for i := int64(1); i <= p.Lines(); i++ {
+				p.Set(i, []rune("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"))
+			}
+		},
+	}
+	for name, edit := range edits {
+		p := NewPagedBytes([]byte(b.String()))
+		edit(p)
+		n := p.Lines()
+		for _, r := range [][2]int64{{1, n}, {1, 1}, {n, n}, {1000, 1100}, {1024, 1025}, {2990, 3010}, {5, 4}} {
+			var want []byte
+			for i := r[0]; i <= r[1]; i++ {
+				line, err := p.View(i)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want = append(AppendEncoded(want, line), '\n')
+			}
+			var got strings.Builder
+			lines, size, err := WriteLines(p, &got, r[0], r[1], nil)
+			if err != nil || got.String() != string(want) || lines != r[1]-r[0]+1 || size != int64(len(want)) {
+				t.Errorf("%s %v: %d lines, %d bytes, %v; same text: %v", name, r, lines, size, err, got.String() == string(want))
+			}
+		}
+		calls := 0
+		var got strings.Builder
+		lines, size, err := WriteLines(p, &got, 1, n, func() bool { calls++; return calls > 2 })
+		if err != ErrStopped || lines == 0 || lines == n || size != int64(got.Len()) || int64(strings.Count(got.String(), "\n")) != lines {
+			t.Errorf("%s stopped: %d lines, %d bytes of %d, %v", name, lines, size, got.Len(), err)
+		}
+	}
+}
