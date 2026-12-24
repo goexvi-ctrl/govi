@@ -62,6 +62,8 @@ type Frontend struct {
 	// sigCh is the channel the editor's signals arrive on (installSignals),
 	// set aside while a :! command runs on the terminal (TermRun).
 	sigCh chan os.Signal
+	// sigIn is where they are read: sigCh as passed on by relaySignals.
+	sigIn <-chan os.Signal
 	// batch is the burst of events being handled and batchPos the next one;
 	// events is the channel more come on (processEvents). aheadDone is set
 	// once a :! run on the terminal has taken every event read ahead of it
@@ -166,9 +168,11 @@ const recoverFlushDelay = 2 * time.Second
 func (f *Frontend) Run() {
 	// The signals are caught from the start: a ^C at the startup prompt
 	// ends the wait, it does not kill the editor (D342).
-	sigCh := f.installSignals()
-	f.sigCh = sigCh
-	defer signalStop(sigCh)
+	f.sigCh = f.installSignals()
+	defer signalStop(f.sigCh)
+	sigCh, stopRelay := f.relaySignals(f.sigCh)
+	f.sigIn = sigCh
+	defer stopRelay()
 
 	if f.startupPause(sigCh) {
 		return
@@ -197,6 +201,34 @@ func (f *Frontend) Run() {
 			return
 		}
 	}
+}
+
+// relaySignals passes the signals of in on to the channel it returns, until
+// stop is called. A fatal one is also reported to the engine at once
+// (Engine.Terminate): the loop that handles it does not run while a command
+// does, and a command that waits, or takes long, stops for it.
+func (f *Frontend) relaySignals(in <-chan os.Signal) (out <-chan os.Signal, stop func()) {
+	ch := make(chan os.Signal, cap(in))
+	done := make(chan struct{})
+	go func() {
+		defer restoreOnPanic()
+		for {
+			select {
+			case s := <-in:
+				if engine.SignalInfoFor(s).Action == engine.SigActFatal {
+					f.eng.Terminate()
+				}
+				select {
+				case ch <- s:
+				case <-done:
+					return
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+	return ch, func() { close(done) }
 }
 
 // startupPause shows what the -c/+cmd command printed, before any screen

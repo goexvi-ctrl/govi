@@ -9289,6 +9289,30 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-24): each line the insert changes marks the recovery file as out of date, so the text is written two seconds after typing stops, every 30 seconds of typing without a pause, and on a fatal signal. Test: engine/recovery_test.go TestRecoveryHoldsUnfinishedInsert.
 - Found by: stress test (S6), 2026-12-24
 
+<a id="D572"></a>
+
+### D572 -- a FIFO froze govi [FIXED]
+- Kind: behavior
+- Operation(s): `govi fifo`, `:e fifo`, `:so fifo`, `:r fifo`, `:w fifo`
+- Fixture: a FIFO with no process at its other end, or one that does nothing
+- Keys: the command, then `^C`; or SIGHUP or SIGTERM from outside
+- nvi: `vi fifo` and `:e` do not wait and warn "is not a regular file". `:r`, `:so` and `:w` wait for the other end; `^C` and the signals end the wait, but not once a process that does nothing has the other end open.
+- govi: every one of them waited in open(2) for ever; `^C`, SIGHUP and SIGTERM did nothing.
+- Fixed (2026-12-24): files are opened with O_NONBLOCK, as in nvi, and `:r` and `:w` of a FIFO wait so that a `^C` or a fatal signal ends it at any time (engine/fifo_unix.go). `:so fifo` does not wait at all (a FIFO is an empty script in both). A fatal signal now also stops any other command that looks for `^C`, such as a long `:g`; a write into a regular file is left to finish. Test: cmd/govi/ptyfifo_test.go TestPtyFIFO.
+- Found by: stress test (S7), 2026-12-24
+
+<a id="D573"></a>
+
+### D573 -- `:sh`: govi was deaf after its shell was killed [FIXED]
+- Kind: behavior
+- Operation(s): `:sh`, and a `:!` that runs an interactive shell
+- Fixture: any file
+- Keys: `:sh<CR>`, then `kill -9 $$<CR>` in the shell
+- nvi: exits with an I/O error.
+- govi: the screen came back, but no key was read: the dead shell's process group still had the terminal.
+- Fixed (2026-12-24): govi takes the terminal back, with the modes it had (frontend/tcell/foreground_unix.go). Test: cmd/govi/ptyfifo_test.go TestPtyKilledShell.
+- Found by: fuzz run after the stress test, 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.

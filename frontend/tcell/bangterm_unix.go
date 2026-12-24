@@ -136,7 +136,9 @@ func (f *Frontend) runOnTerminal(c *exec.Cmd) (bool, error) {
 	if f.sigCh != nil {
 		signal.Stop(f.sigCh)
 	}
+	takeBack := keepForeground(os.Stdin)
 	err := c.Run()
+	takeBack()
 
 	interrupted := false
 	var later []os.Signal

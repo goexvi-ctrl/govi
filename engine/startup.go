@@ -251,7 +251,8 @@ func readExScript(path, shown string) (string, error) {
 	sysErr := func(err error) error {
 		return fmt.Errorf("Error: %s: %s", shown, sysErrText(err))
 	}
-	f, err := os.Open(path)
+	// Without waiting for a FIFO's writer: its size is 0 either way.
+	f, err := buffer.OpenNonblock(path)
 	if err != nil {
 		return "", fileSysErr(shown, err)
 	}

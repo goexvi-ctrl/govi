@@ -1186,23 +1186,22 @@ func splitRunes(r []rune, sep rune) [][]rune {
 	return out
 }
 
-// readFileLines reads path and splits it into lines, dropping a single trailing
-// newline (matching how files load into the buffer).
-func readFileLines(path string) ([][]rune, error) {
-	lines, _, err := readFileLinesN(path)
-	return lines, err
-}
-
-// readFileLinesN is readFileLines that also returns the number of bytes
-// read, newlines left out (nvi ex_readfp's character count).
-func readFileLinesN(path string) ([][]rune, int, error) {
+// readFileLinesN reads path and splits it into lines, dropping a single
+// trailing newline (matching how files load into the buffer). It also returns
+// the number of bytes read, newlines left out (nvi ex_readfp's character
+// count). A ^C stops the read of a named pipe, which can wait for ever.
+func (e *Engine) readFileLinesN(path string) ([][]rune, int, error) {
 	// nvi ex_read (ex/ex_read.c): "Historically, vi did not permit reads from
 	// non-regular files, nor did it distinguish between "read !" and "read!",
 	// so there was no way to "force" it."
-	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() && fi.Mode()&os.ModeNamedPipe == 0 {
-		return nil, 0, fmt.Errorf("Only regular files and named pipes may be read")
+	read := os.ReadFile
+	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() {
+		if fi.Mode()&os.ModeNamedPipe == 0 {
+			return nil, 0, fmt.Errorf("Only regular files and named pipes may be read")
+		}
+		read = e.readFIFO
 	}
-	b, err := os.ReadFile(path)
+	b, err := read(path)
 	if err != nil {
 		return nil, 0, err
 	}

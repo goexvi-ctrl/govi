@@ -1244,7 +1244,10 @@ func (e *Engine) exRead(c *exCmd) error {
 	// one).
 	readMsg := ""
 	readFile := func(name string) error {
-		lines, chars, err := readFileLinesN(e.resolvePath(name))
+		lines, chars, err := e.readFileLinesN(e.resolvePath(name))
+		if errors.Is(err, errInterrupted) {
+			return err
+		}
 		if err != nil {
 			return fileSysErr(name, err) // ex_read.c: msgq_str M_SYSERR
 		}

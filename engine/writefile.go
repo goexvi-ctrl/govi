@@ -82,11 +82,25 @@ var testWriteFault func(path string) error
 // rename (the D110 case), which gives it a new inode.
 func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err error) {
 	s := e.scr
+	fi, statErr := os.Stat(r.path)
+	existed := statErr == nil
 	// The range is addressed against lineCount(), which reports a phantom
 	// blank line for an emptied store; clamp to the real line count so
 	// writing an emptied buffer produces 0 bytes, not a spurious "\n".
 	if n := s.store.Lines(); r.l2 > n {
 		r.l2 = n
+	}
+	if existed && fi.Mode()&os.ModeNamedPipe != 0 {
+		// Nothing to truncate, and a wait for the reader that a ^C ends.
+		f, err := e.openFIFO(r.path, os.O_WRONLY)
+		if err != nil {
+			return 0, 0, false, err
+		}
+		lines, bytes, err = e.writeLinesOn(f, e.Interrupted, r.l1, r.l2)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return lines, bytes, false, err
 	}
 	if r.append {
 		// 0666: a missing file gets 0666 less the umask, as nvi's open(2)
@@ -99,8 +113,6 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 		lines, bytes, err = e.writeLinesTo(f, r.l1, r.l2)
 		return lines, bytes, false, err
 	}
-	fi, statErr := os.Stat(r.path)
-	existed := statErr == nil
 	// The file is opened without O_TRUNC: it is truncated only once the
 	// safety copy is made. O_CREAT with 0666 gives a new file 0666 less
 	// the umask, as nvi's open(2).
@@ -149,7 +161,7 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 	}
 	// A ^C that came before the file was touched stops the write there,
 	// and leaves the file as it was.
-	if e.Interrupted() {
+	if e.writeInterrupted() {
 		f.Close()
 		e.dropCopy(cp)
 		return 0, 0, false, errInterrupted

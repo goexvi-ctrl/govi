@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"syscall"
 
@@ -19,41 +20,40 @@ import (
 // was buffered and returns errInterrupted, so an interrupted append keeps the
 // lines before it, as nvi's loop breaks and still flushes.
 func (e *Engine) writeLinesTo(f *os.File, l1, l2 int64) (lines, bytes int64, err error) {
+	lines, bytes, err = e.writeLinesOn(f, e.writeInterrupted, l1, l2)
+	if err == nil {
+		err = fsyncRegular(f)
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return lines, bytes, err
+}
+
+// writeLinesOn writes the lines to f, until stop returns true.
+func (e *Engine) writeLinesOn(f io.Writer, stop func() bool, l1, l2 int64) (lines, bytes int64, err error) {
 	s := e.scr
 	w := bufio.NewWriterSize(f, 64<<10)
 	var lineBuf []byte
-	fail := func(err error) (int64, int64, error) {
-		f.Close()
-		return lines, bytes, err
-	}
 	for i := l1; i <= l2; i++ {
-		if e.Interrupted() {
+		if stop() {
 			w.Flush()
-			return fail(errInterrupted)
+			return lines, bytes, errInterrupted
 		}
 		line, gerr := s.store.Get(i)
 		if gerr != nil {
-			return fail(gerr)
+			return lines, bytes, gerr
 		}
 		// Raw-byte runes go back to the bytes they came from.
 		lineBuf = buffer.AppendEncoded(lineBuf[:0], line)
 		lineBuf = append(lineBuf, '\n')
 		if _, werr := w.Write(lineBuf); werr != nil {
-			return fail(werr)
+			return lines, bytes, werr
 		}
 		bytes += int64(len(lineBuf))
 		lines++
 	}
-	if err := w.Flush(); err != nil {
-		return fail(err)
-	}
-	if err := fsyncRegular(f); err != nil {
-		return fail(err)
-	}
-	if err := f.Close(); err != nil {
-		return lines, bytes, err
-	}
-	return lines, bytes, nil
+	return lines, bytes, w.Flush()
 }
 
 // fsyncRegular fsyncs f when it is a regular file, as nvi's ex_writefp does

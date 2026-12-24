@@ -193,6 +193,8 @@ type Engine struct {
 	// intrBySignal is set when the interrupt came as the terminal's SIGINT
 	// (InterruptSignal), which the commands sharing the terminal have had.
 	intrBySignal atomic.Bool
+	// terminating is set when a fatal signal has arrived (Terminate).
+	terminating atomic.Bool
 
 	// startIntr is a ^C typed at the startup "Press Enter to continue"
 	// prompt (StartupInterrupted), not yet reported; intrSeen records that
@@ -842,7 +844,7 @@ func (e *Engine) lockFile(s *screen, resolved string) {
 // result is returned so the caller can fall back to read-only.
 func (x *exf) acquireLock(resolved string) lockResult {
 	x.releaseLock()
-	f, err := os.Open(resolved)
+	f, err := buffer.OpenNonblock(resolved)
 	if err != nil {
 		x.lockPath = ""
 		return lockFailed

@@ -31,5 +31,6 @@ func (f *Frontend) RunShell(shell, cwd string, inExMode bool) error {
 	cmd.Stderr = os.Stderr
 	// A failure is returned as it is: the engine reports it in nvi's words
 	// ("/bin/sh -i: exited with status N").
+	defer keepForeground(os.Stdin)()
 	return cmd.Run()
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // A file being edited is read through a private snapshot of it, taken when it
@@ -59,13 +60,20 @@ type nopCloser struct{}
 
 func (nopCloser) Close() error { return nil }
 
+// OpenNonblock opens path for reading as nvi opens the file it edits
+// (common/vi_db1.c, O_NONBLOCK): a FIFO with no writer, or a serial line with
+// no carrier, does not make the open wait.
+func OpenNonblock(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+}
+
 // openSnapshot opens path and makes its private snapshot, trying the
 // directories in dirs in order (see above). The file's status is taken before
 // its bytes are copied, so a change made while the copy is taken makes the
 // file newer than the status, and nvi's write test then refuses an unforced
 // write over it.
 func openSnapshot(path string, dirs []string) (*snapshot, error) {
-	f, err := os.Open(path)
+	f, err := OpenNonblock(path)
 	if err != nil {
 		return nil, err
 	}
@@ -75,9 +83,10 @@ func openSnapshot(path string, dirs []string) (*snapshot, error) {
 		return nil, err
 	}
 	if !fi.Mode().IsRegular() {
-		// A device or FIFO has no contents to copy and reports size 0 (nvi
-		// reads none either); keep the handle for the store as before.
-		o, err := newOriginal(&fileAt{f: f, size: fi.Size()}, nil)
+		// A device or FIFO has no contents to copy, whatever its status
+		// says of what waits in it (nvi reads none either); keep the handle
+		// for the store as before.
+		o, err := newOriginal(&fileAt{f: f, size: 0}, nil)
 		if err != nil {
 			f.Close()
 			return nil, err

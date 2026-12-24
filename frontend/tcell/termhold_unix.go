@@ -80,7 +80,7 @@ func (f *Frontend) TermHold() (*os.File, func()) {
 // is the engine's interrupt at once; the others are kept, and stop returns
 // them for the main loop.
 func (f *Frontend) takeHeldSignals() (stop func() []os.Signal) {
-	if f.sigCh == nil || f.eng == nil {
+	if f.sigIn == nil || f.eng == nil {
 		return func() []os.Signal { return nil }
 	}
 	var later []os.Signal
@@ -98,12 +98,12 @@ func (f *Frontend) takeHeldSignals() (stop func() []os.Signal) {
 		defer close(finished)
 		for {
 			select {
-			case s := <-f.sigCh:
+			case s := <-f.sigIn:
 				take(s)
 			case <-done:
 				for {
 					select {
-					case s := <-f.sigCh:
+					case s := <-f.sigIn:
 						take(s)
 					default:
 						return

@@ -92,8 +92,28 @@ func (e *Engine) Interrupted() bool {
 		e.intrSeen = true
 		return true
 	}
-	return false
+	return e.terminating.Load()
 }
+
+// writeInterrupted is Interrupted for a write into a regular file: only the
+// user's ^C stops it. A fatal signal lets it end, as stopping would leave the
+// file cut short.
+func (e *Engine) writeInterrupted() bool {
+	return e.Interrupted() && e.interrupted.Load()
+}
+
+// stopWaiting is Interrupted for a wait that looks for the interrupt only now
+// and then, so that a polled host (InterruptPoller) is asked each time.
+func (e *Engine) stopWaiting() bool {
+	e.pollCount = 256
+	return e.Interrupted()
+}
+
+// Terminate tells the command in progress, if any, to stop because a fatal
+// signal has arrived: the host's event loop, which handles the signal
+// (OnSignal), runs again only when the command is done. Like Interrupt it may
+// be called concurrently with Input. It cannot be taken back.
+func (e *Engine) Terminate() { e.terminating.Store(true) }
 
 // StartupInterrupted records a ^C typed at the startup "Press Enter to
 // continue" prompt (D342). nvi's wait loop ends on it and leaves the
