@@ -9240,6 +9240,30 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: parity review (option checks, goterm), 2026-12-10
 - Found by: parity review, 2026-12-10
 
+<a id="D568"></a>
+
+### D568 -- `.` with a count and nothing to repeat: the count stayed, and could crash govi [FIXED]
+- Kind: behavior
+- Operation(s): `[count].` as the first change of a session, then another command
+- Fixture: five lines `1a` to `5e`
+- Keys: `2.`, `dd`, `.`; also `2.` `x`; `100.` `rb`
+- nvi: `2.` says "No command to repeat" and is forgotten: `dd` and `.` delete a line each, `x` one character, `rb` replaces one.
+- govi: `x` deleted two characters and `rb` failed. `dd` was recorded as `2.dd`, a dot command that ran itself: the next `.` ended govi with "fatal error: stack overflow".
+- Fixed (2026-12-24): the failed `.` clears its count and buffer (engine/vi.go repeatDot), and a `.` inside a replayed command does nothing. Tests: engine/dotrepeat_test.go TestDotWithNothingToRepeatForgetsCount, TestDotDoesNotNest.
+- Found by: stress test (S3), 2026-12-24
+
+<a id="D569"></a>
+
+### D569 -- undo of a change of all the lines adds an empty line [FIXED]
+- Kind: behavior
+- Operation(s): `u` after `cc`, `S`, `cj`, `cG` over the whole file
+- Fixture: one line `one`
+- Keys: `ccx<Esc>u`
+- nvi: `one`.
+- govi: `one` and an empty line, which `:w` wrote.
+- Fixed (2026-12-24): only a file that was empty before the change keeps its line 1 on undo ([D324](#D324)), not one the change itself emptied (engine/viedit.go insertEmptyLineAt). `ccx<Esc>U` now restores the line in a one-line file too, as in longer ones ([D010](#D010), kept). Test: engine/undochangeall_test.go.
+- Found by: stress test (S4), 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.

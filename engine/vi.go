@@ -1763,6 +1763,19 @@ func (m *vimode) repeatDot(e *Engine) {
 	s := e.scr
 	if len(s.dot) == 0 {
 		s.msg, s.msgKind = "No command to repeat", MsgError // nvi vi/vi.c v_cmd
+		// The count and buffer go with the failed command. A count left
+		// behind kept the command pending: "2." then x deleted two
+		// characters, and "2." then dd was recorded as "2.dd", a dot
+		// command that ran itself until the stack overflowed.
+		m.count, m.haveCount = 0, false
+		m.reg = 0
+		return
+	}
+	if m.replaying {
+		// A dot command never holds a '.' command; if one got in, running
+		// it would nest without end, and a stack overflow is fatal.
+		m.count, m.haveCount = 0, false
+		m.reg = 0
 		return
 	}
 	// A buffer on '.' replaces the dot command's buffer and is kept for later

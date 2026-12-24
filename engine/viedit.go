@@ -227,7 +227,7 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 			s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
 		}
 		// Leave one line (the kept indent, if any) to type into.
-		e.insertEmptyLineAt(l1)
+		e.insertEmptyLineAt(l1, emptyFile)
 		if len(indent) > 0 {
 			s.setLine(l1, cloneR(indent))
 		}
@@ -418,9 +418,12 @@ func (e *Engine) deleteLines(l1, l2 int64) {
 	}
 }
 
-func (e *Engine) insertEmptyLineAt(lno int64) {
+// insertEmptyLineAt opens the line a linewise change types into. emptyFile
+// says the file had no lines before the change; a change of all its lines also
+// leaves the store empty, but there undo takes the new line away again.
+func (e *Engine) insertEmptyLineAt(lno int64, emptyFile bool) {
 	s := e.scr
-	if s.store.Lines() == 0 {
+	if emptyFile {
 		// The input makes line 1 of an empty file (nvi txt_resolve's
 		// db_set), which undo leaves in place.
 		s.setFirstLine([]rune{})

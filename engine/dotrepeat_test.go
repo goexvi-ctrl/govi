@@ -145,3 +145,35 @@ func TestDotRepeatsSearchMotion(t *testing.T) {
 		t.Errorf("after c/ then .: mode %v, want command mode (no / prompt)", e.scr.mode)
 	}
 }
+
+// A '.' with nothing to repeat fails and is forgotten, its count and buffer
+// too (nvi). The count used to stay: the next command ran with it, and one
+// that changed the buffer was recorded as "2.dd", a dot command that ran
+// itself until the stack overflowed (S3 of the 2026-12-24 stress test).
+func TestDotWithNothingToRepeatForgetsCount(t *testing.T) {
+	five := "1a\n2b\n3c\n4d\n5e\n"
+	dotCases(t, []struct{ initial, keys, want string }{
+		{five, "2.dd.", "3c\n4d\n5e"},
+		{five, "2.dd..", "4d\n5e"},
+		{five, "2.x", "a\n2b\n3c\n4d\n5e"},
+		{five, "2.x.", "\n2b\n3c\n4d\n5e"},
+		{five, "100.rb", "ba\n2b\n3c\n4d\n5e"},
+		{five, "2.ix\x1b.", "xx1a\n2b\n3c\n4d\n5e"},
+		{five, "2..3dd", "4d\n5e"},
+	})
+	e, _, _ := newTestEngine(t, five)
+	drive(e, "\"a.dd\"ap")
+	if e.scr.msg != "Buffer a is empty" {
+		t.Errorf("\"a. then dd filled buffer a; message %q", e.scr.msg)
+	}
+}
+
+// A dot command that holds a '.' command must not run itself for ever.
+func TestDotDoesNotNest(t *testing.T) {
+	e, _, _ := newTestEngine(t, "1a\n2b\n3c\n")
+	e.scr.dot = []KeyEvent{{Rune: '.'}, {Rune: 'd'}, {Rune: 'd'}}
+	drive(e, ".x")
+	if e.vi.haveCount || e.vi.replaying {
+		t.Error("the refused '.' left state behind")
+	}
+}
