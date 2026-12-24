@@ -693,7 +693,7 @@ numbered list when the list is next renumbered.
 - level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
 - level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
 - level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058)
-- level 2: [D548](#D548) -- <Esc>O / <Esc>[ in one burst swallowed by govi (variant of D373; timing)
+- [FIXED] level 2: [D548](#D548) -- <Esc>O / <Esc>[ in one burst swallowed by govi (variant of D373; timing)
 - level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expands caret notation (variant of D161)
 - level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 (variant of D203)
 - level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
@@ -8986,7 +8986,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D548"></a>
 
-### D548 -- `<Esc>` followed by `O` or `[` in the same input burst is swallowed by govi
+### D548 -- `<Esc>` followed by `O` or `[` in the same input burst is swallowed by govi [FIXED]
 - Kind: behavior
 - Operation(s): leaving insert mode and typing `O` (or `[`) with no pause
 - Fixture: `one two three`, `four five six`, `seven`
@@ -8995,6 +8995,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: one line `abew lineone two three`; cursor 0,8 (`<Esc>On` was read as an SS3 key sequence, insert continued, the `n` was lost).
 - Reproduced: hunt3 (input F14, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: with `<Esc>` and `Onew line<Esc>` as separate writes both match nvi. More: `iab<Esc>[2` in one burst: nvi leaves insert and shows `Usage: [[`, govi stays in insert (cursor 0,2); `iab<Esc><Esc>x`: nvi bells once for the second `<Esc>`, govi does not. `:set esckeytime=0` changes neither. Extends [D373](#D373) (fixed: a split `<Esc>[A` is one key; escapetime) and [D163](#D163) (left: tcell decodes known sequences itself, so `<Esc>On` is eaten as a key), [D293](#D293). Matters for pasted text and fast typists; may depend on write timing in the harness.
+- Fixed (2026-12-24, tcell v2.13.17): the decoder takes only real sequences, waits 50 ms for the rest of one (500 ms once a parameter has been read), and gives back as keys what is not one. The stress test of that day (S2) had found worse cases: `<Esc>` and `X`, `]`, `^` or `_` began a control string without an end, and govi ignored every later key; `N` and `\` were lost, `^V<Esc><Esc>:` typed the command into the text, and `<Esc>^^` or `<Esc>^]` said "isn't a vi command". Left: `<Esc>OA` to `OD`, `OF`, `OH`, `OP` to `OS` and `<Esc>[A` in one read are the terminal's cursor and function keys, as in nvi with such a terminal; `<Esc>O` and one of `E M j`-`y` with nothing after it in the read is taken for a keypad key and dropped. Tests: cmd/govi/ptyrawinput_test.go TestPtyEscThenText, frontend/tcell/inputkey_test.go, and input_test.go in the tcell fork.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D549"></a>
@@ -9263,6 +9264,18 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `one` and an empty line, which `:w` wrote.
 - Fixed (2026-12-24): only a file that was empty before the change keeps its line 1 on undo ([D324](#D324)), not one the change itself emptied (engine/viedit.go insertEmptyLineAt). `ccx<Esc>U` now restores the line in a one-line file too, as in longer ones ([D010](#D010), kept). Test: engine/undochangeall_test.go.
 - Found by: stress test (S4), 2026-12-24
+
+<a id="D570"></a>
+
+### D570 -- a typed byte that is not valid UTF-8 hung govi [FIXED]
+- Kind: behavior
+- Operation(s): any key input
+- Fixture: any file
+- Keys: `i`, byte 0xe9, `x<Esc>`; byte 0x80 in command mode
+- nvi: the byte goes into the text (or is no command).
+- govi: 100% CPU for ever, no key read, and SIGHUP and SIGTERM did not end it: closing the screen waited for the looping goroutine.
+- Fixed (2026-12-24, tcell v2.13.17): the byte is entered as a raw byte ([D243](#D243)) and written unchanged. A fatal signal ends govi after three seconds even if the screen cannot be closed (frontend/tcell/signals_unix.go shutdown). Tests: cmd/govi/ptyrawinput_test.go, frontend/tcell/shutdown_unix_test.go, tscreen_input_test.go in the tcell fork.
+- Found by: stress test (S1), 2026-12-24
 
 ## Excluded / not counted
 

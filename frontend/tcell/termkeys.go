@@ -10,7 +10,7 @@ import (
 
 // escDecodeDelay is how long the tcell decoder holds a lone <escape> before
 // it gives up on a key sequence and reports the key (tcell input.go: the
-// escTimeout timer). The engine's escapetime wait for the rest of a split
+// seqTimeout timer). The engine's escapetime wait for the rest of a split
 // sequence starts that much later, so it is taken off (D373).
 const escDecodeDelay = 60 * time.Millisecond
 

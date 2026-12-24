@@ -68,7 +68,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `^W` | yes | ✅ | ✅ | switch to next split screen |
 | `^Y` | yes | ✅ | ✅ | scroll up by lines |
 | `^Z` | yes | ✅ | — | suspend; GUI has no job control (Suspender unimplemented) |
-| `^[` | yes | 🟡 | ✅ | escape / cancel partial command (clears a pending operator, register, or count; bells for a count-only or idle `^[`). Open: D548 in the terminal `<Esc>` followed by `O` or `[` in the same input burst is swallowed (tcell reads it as a key sequence) |
+| `^[` | yes | ✅ | ✅ | escape / cancel partial command (clears a pending operator, register, or count; bells for a count-only or idle `^[`). |
 | `^\` | yes | 🟡 | 🟡 | switch to ex mode; same as `Q`. Open: D532 cursor column after `vi` back from ex mode |
 | `^]` | yes | ✅ | ✅ | tag push for cursor word |
 | `^^` | yes | ✅ | ✅ | switch to alternate file. Deliberate difference (D193, D194): file-entry status text and the refusal message for a modified buffer are govi's wording |
@@ -126,7 +126,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `L` | yes | ✅ | ✅ | move to bottom of screen. Deliberate difference (D475): `L` with a count on a screen the file does not fill counts back from the last real line |
 | `M` | yes | ✅ | ✅ | move to middle of screen |
 | `N` | yes | ✅ | ✅ | reverse last search. Deliberate differences: see `/` |
-| `O` | yes | 🟡 | 🟡 | open line above. Open: D216 an insert above a partly shown top line shows that line from its first row (nvi keeps it cut); D548 `<Esc>O` in one input burst (see `^[`). Input mode: see the note below the tables. |
+| `O` | yes | 🟡 | 🟡 | open line above. Open: D216 an insert above a partly shown top line shows that line from its first row (nvi keeps it cut). Input mode: see the note below the tables. |
 | `P` | yes | 🟡 | 🟡 | paste before cursor. Open: D216 see `O` |
 | `Q` | yes | 🟡 | 🟡 | switch to ex mode. Open: D532 cursor column after `-` or a search address, then `vi`. Deliberate difference (D178): keys typed after `Q` in the same burst run in govi, nvi drops them |
 | `R` | yes | 🟡 | 🟡 | replace characters. Deliberate differences: D043 counted `R` with erased text; D533 and D536 (nvi bugs: a lost character at the wrap margin, a NUL after `$2R`). Input mode: see the note below the tables. |
@@ -168,8 +168,8 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 Open: D538 typing exactly to the right margin leaves `~` on the wrapped row
 (blank in nvi); D553 typing a long wrapped line near the bottom scrolls only as
 far as the text (nvi keeps a row for the cursor); D226 with `list`, nvi leaves a
-blank cell before `$` while typing at the end of a line (kept for now); D548
-`<Esc>` then `O` or `[` in one burst is swallowed. Deliberate differences:
+blank cell before `$` while typing at the end of a line (kept for now).
+Deliberate differences:
 D056 erased characters are redrawn at once (nvi leaves them drawn); D222 `^S`
 is inserted (nvi's tty takes it); D223 in insert mode Del, Insert, PgUp, PgDn,
 Home and End act as cursor keys or are ignored (nvi ends the insert); D285
@@ -313,7 +313,7 @@ auditing reads of each name outside `engine/options.go`.
 | `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |
 | `edcompatible` | yes | ✅ | ✅ | `:&` and `:s` without a pattern remember the `c` and `g` flags (a given flag toggles it); a new pattern unsets them |
 | `errorbells` | yes | ⚙️ | ⚙️ | nvi never reads it either |
-| `escapetime` | yes | 🟡 | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there. Open: D548 in the terminal an `<Esc>` followed at once by `O` or `[` in the same burst is read as a key sequence (the tcell decoder) |
+| `escapetime` | yes | ✅ | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there. |
 | `exrc` | yes | ✅ | ✅ | |
 | `extended` | yes | ✅ | ✅ | extended regular expressions for search and `:s` |
 | `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate difference (D141): govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty |
