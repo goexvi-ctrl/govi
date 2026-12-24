@@ -88,6 +88,12 @@ type Frontend struct {
 	// each cell to tcell exactly once. See flushFrame.
 	frame          []frameCell
 	frameW, frameH int
+
+	// shown is the frame before it, which scrollShown compares it with. flushed
+	// is set once frame has been handed to tcell and may take shown's place.
+	shown          []frameCell
+	shownW, shownH int
+	flushed        bool
 }
 
 // New returns a Frontend over the terminal. Call Attach with the engine, then

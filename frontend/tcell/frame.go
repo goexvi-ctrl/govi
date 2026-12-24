@@ -42,6 +42,11 @@ func (f *Frontend) beginFrame(w, h int) {
 	if h < 0 {
 		h = 0
 	}
+	if f.flushed {
+		f.frame, f.shown = f.shown, f.frame
+		f.shownW, f.shownH = f.frameW, f.frameH
+		f.flushed = false
+	}
 	n := w * h
 	if cap(f.frame) < n {
 		f.frame = make([]frameCell, n)
@@ -91,6 +96,8 @@ func (f *Frontend) setContinuation(x, y int) {
 // was when paintNow cleared the screen first.
 func (f *Frontend) flushFrame() {
 	w := f.frameW
+	f.scrollShown()
+	f.flushed = true
 	for y := 0; y < f.frameH; y++ {
 		row := f.frame[y*w : (y+1)*w]
 		wide := false // tcell stored the previous column's glyph as two cells
@@ -109,4 +116,113 @@ func (f *Frontend) flushFrame() {
 			wide = cw > 1
 		}
 	}
+}
+
+// minScrollGain is how many cells a scroll must save to be worth sending: the
+// escape sequences for it are about 25 bytes, and a frame that saves little
+// more than that is better drawn in place.
+const minScrollGain = 64
+
+// scrollShown looks for text that the frame about to be flushed shows some rows
+// above or below where the last frame had it, and has the terminal move it, so
+// that a one-line scroll or a deleted line does not send the whole screen
+// again. It need not be right: flushFrame writes every cell afterwards, and
+// tcell sends the ones that differ from what the terminal then shows.
+func (f *Frontend) scrollShown() {
+	if f.forceSync || f.shownW != f.frameW || f.shownH != f.frameH || len(f.shown) != len(f.frame) {
+		return
+	}
+	scr, ok := f.scr.(interface{ Scroll(top, bottom, n int) bool })
+	if !ok {
+		return
+	}
+	w, h := f.frameW, f.frameH
+	inPlace, onBlank := rowCosts(f.shown, f.frame, w, h)
+	total := 0
+	for _, c := range inPlace {
+		total += c
+	}
+	if total <= minScrollGain {
+		return // typing, or moving the cursor: nothing to gain
+	}
+	if top, bottom, n := findScroll(rowSums(f.shown, w, h), rowSums(f.frame, w, h), inPlace, onBlank); n != 0 {
+		scr.Scroll(top, bottom, n)
+	}
+}
+
+// rowSums returns a hash of the text of each row of a frame.
+func rowSums(frame []frameCell, w, h int) []uint64 {
+	sums := make([]uint64, h)
+	for y := range sums {
+		sum := uint64(14695981039346656037) // FNV-1a, a rune at a time
+		for i := y * w; i < (y+1)*w; i++ {
+			sum = (sum ^ uint64(frame[i].r)) * 1099511628211
+		}
+		sums[y] = sum
+	}
+	return sums
+}
+
+// rowCosts returns, for each row of frame now, how many cells have to be sent
+// to draw it over the same row of was, and over a blank row. Blanks are not
+// counted: most are at the end of a row and are erased all at once.
+func rowCosts(was, now []frameCell, w, h int) (inPlace, onBlank []int) {
+	inPlace, onBlank = make([]int, h), make([]int, h)
+	for i := range now {
+		if now[i].r != ' ' {
+			onBlank[i/w]++
+			if now[i].r != was[i].r {
+				inPlace[i/w]++
+			}
+		}
+	}
+	return inPlace, onBlank
+}
+
+// findScroll finds the move of rows that saves the most drawing when a frame
+// follows another: rows top through bottom up by n, or down by -n. n is 0 when
+// no move saves enough. was and now are the rows' sums in the two frames, and
+// inPlace and onBlank the costs of drawing them.
+//
+// A row that moves into place saves what it costs to draw in place, which is
+// little if the rows are alike. A row in the region that is not the one wanted
+// has to be drawn anew, taken here to cost as much as drawing it on a blank
+// row, and so does a row left empty.
+func findScroll(was, now []uint64, inPlace, onBlank []int) (top, bottom, n int) {
+	h := len(now)
+	best := minScrollGain
+	for d := 1 - h; d < h; d++ {
+		if d == 0 {
+			continue
+		}
+		// Row y of the new frame is row y+d of the old one. Find the run of rows
+		// with the greatest total saving.
+		gain, start := 0, 0
+		for y := max(0, -d); y < min(h, h-d); y++ {
+			if gain <= 0 {
+				gain, start = 0, y
+			}
+			gain += inPlace[y]
+			if now[y] != was[y+d] {
+				gain -= onBlank[y]
+			}
+			if gain <= best {
+				continue
+			}
+			t, b := start, y+d // the region
+			lo, hi := y+1, y+d // the rows left empty
+			if d < 0 {
+				t, b = start+d, y
+				lo, hi = start+d, start-1
+			}
+			total := gain
+			for e := lo; e <= hi; e++ {
+				total += inPlace[e] - onBlank[e]
+			}
+			if total > best {
+				top, bottom, n, best = t, b, d, total
+			}
+		}
+	}
+	return top, bottom, n
 }
