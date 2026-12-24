@@ -99,9 +99,9 @@ func (e *Engine) runBangNoRange(cmd string) error {
 		// presentBangOutput shows in the overlay just like the pty transcript.
 		out, err = e.runShellCmd(cmd, "", cols, rows)
 	} else if runner, ok := e.host.(BangRunner); ok {
-		out, err = runner.RunBang(e.shellProg(), cmd, e.cwd, cols, rows)
+		out, err = runner.RunBang(e.shellProg(), cmd, e.commandDir(), cols, rows)
 	} else {
-		out, err = e.runBangPTY(e.shellProg(), cmd, e.cwd, cols, rows)
+		out, err = e.runBangPTY(e.shellProg(), cmd, e.commandDir(), cols, rows)
 	}
 	if errors.Is(err, errInterrupted) {
 		// ^C: no partial transcript, report "Interrupted"; ex says first

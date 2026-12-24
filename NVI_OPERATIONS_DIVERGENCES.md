@@ -9338,6 +9338,44 @@ checked; entries checked only by reading nvi's source say so.
 - KEEP: valid UTF-8 text is shown as text whatever the locale, where nvi shows `\xNN` in the C locale and converts from the locale's character set in others: govi edits UTF-8 only.
 - Found by: stress test (S5), 2026-12-24
 
+<a id="D576"></a>
+
+### D576 -- `>(` from column 0 shifted the cursor's line too [FIXED]
+- Kind: behavior
+- Operation(s): `>` `<` `!` with `(`, from column 0, when the motion ends at the start of the file or on an empty line
+- Fixture: `["One.","two three.","","four","five"]`
+- Keys: `2G>2(`
+- nvi: shifts line 1 (vi/v_sentence.c v_sentenceb: the range ends on the line before the cursor's).
+- govi: shifted lines 1 and 2.
+- Fixed (2026-12-24): engine/viedit.go operate. Test: engine/s9_test.go TestShiftSentenceBack.
+- Not changed: when the motion ends inside a line, nvi's column underflow makes the range take in the cursor's line (`j>(`); govi leaves it out. `d` `c` `y` from column 0 are [D058](#D058), [KEEP].
+- Found by: stress test (S9), 2026-12-24
+
+<a id="D577"></a>
+
+### D577 -- `:s` with `%` as the whole replacement [FIXED]
+- Kind: behavior
+- Operation(s): `:s/pat/%/`
+- Fixture: `["a a","b b"]`
+- Keys: `:s/a/x/<CR>`, `j`, `:s/b/%/<CR>`
+- nvi: `%` alone is the last replacement (ex/ex_subst.c ex_s; documented): line 2 becomes `x b`.
+- govi: put in a percent sign.
+- Fixed (2026-12-24): engine/exsearch.go exSubstitute. `\%` is a percent sign. Test: engine/s9_test.go TestSubstPercentReplacement.
+- Found by: stress test (S9), 2026-12-24
+
+<a id="D578"></a>
+
+### D578 -- shell commands after the working directory was removed [FIXED, KEEP]
+- Kind: behavior
+- Operation(s): `:!`, `:sh`, `!`, `:r !`, `:w !`
+- Fixture: any file, in a directory that another program then removes
+- Keys: `:!echo hi<CR>`
+- nvi: runs the command in the removed directory, where it finds no files.
+- govi: "chdir ...: no such file or directory", and the command did not run.
+- Fixed (2026-12-24): when it is the directory govi was started in, the command runs, as in nvi (engine/cwd.go commandDir). Test: engine/s9_test.go TestCommandInRemovedDirectory.
+- KEEP: when it is the directory of a `:cd`, the command still fails. govi keeps `:cd`'s directory for itself (GoVi.app has one for each window) and never moves the process there, so the command could only be run somewhere else, which might do harm.
+- Found by: stress test (S9), 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.

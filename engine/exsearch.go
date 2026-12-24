@@ -57,6 +57,9 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 		return err
 	}
 	s := e.scr
+	// A replacement that is just % is the last replacement (nvi ex_s, from
+	// System V). \% is a percent sign, and so is an escaped % delimiter.
+	again := repl == "%" && []rune(arg)[0] != '%'
 	// The full substitute command resets the remembered c and g suffixes,
 	// even under edcompatible (nvi ex_s).
 	s.lastSubstFlags = ""
@@ -81,7 +84,9 @@ func (e *Engine) exSubstitute(c *exCmd) error {
 	// (historic vi; under nomagic the sense flips and \~ expands). Expand it
 	// textually against the prior replacement before it becomes the new
 	// "previous"; a literal tilde is left for the per-match stage.
-	s.lastSubstRepl = expandReplTilde(repl, s.lastSubstRepl, s.opts.Bool("magic"))
+	if !again {
+		s.lastSubstRepl = expandReplTilde(repl, s.lastSubstRepl, s.opts.Bool("magic"))
+	}
 	var fl uint
 	if first {
 		fl = subFirst

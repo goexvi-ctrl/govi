@@ -43,6 +43,24 @@ func (e *Engine) ensureCwd() {
 	}
 }
 
+// processDir is the directory the process was started in; it never changes.
+var processDir, _ = os.Getwd()
+
+// commandDir is the directory to start a shell command in. When the directory
+// govi was started in has been removed, the command is left to inherit it, as
+// nvi's are: it runs, and finds nothing there. When the directory of a :cd has,
+// the command fails: govi never moved into it, and to run a command such as
+// "rm *" in some other directory would be worse than not to run it (D578).
+func (e *Engine) commandDir() string {
+	e.ensureCwd()
+	if e.cwd == processDir {
+		if _, err := os.Stat(e.cwd); errors.Is(err, os.ErrNotExist) {
+			return ""
+		}
+	}
+	return e.cwd
+}
+
 // resolvePath maps a user-supplied path through this editor's cwd. Absolute
 // paths and empty strings are returned unchanged.
 func (e *Engine) resolvePath(path string) string {

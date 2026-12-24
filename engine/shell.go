@@ -44,10 +44,7 @@ func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) 
 	}
 	shell := e.shellProg()
 	c := ShellCommand(shell, cmd)
-	e.ensureCwd()
-	if e.cwd != "" {
-		c.Dir = e.cwd
-	}
+	c.Dir = e.commandDir()
 	c.Env = shellEnv(cols, rows)
 	if input != "" {
 		c.Stdin = strings.NewReader(input)
@@ -88,10 +85,7 @@ func (e *Engine) runShellStdout(cmd string) (string, error) {
 	}
 	shell := e.shellProg()
 	c := ShellCommand(shell, cmd)
-	e.ensureCwd()
-	if e.cwd != "" {
-		c.Dir = e.cwd
-	}
+	c.Dir = e.commandDir()
 	c.Env = shellEnv(e.bangCols(), e.bangRows())
 	ownGroup(c)
 	// Interruptible, as nvi's argv_sexp is: a ^C there is a SIGINT to the
@@ -263,7 +257,7 @@ func (e *Engine) exShell(*exCmd) error {
 	// own). -c does, and runShellTerminal sets Cmd.Dir. Pass the same
 	// directory here, or this child inherits the launch directory (D447).
 	e.ensureCwd()
-	if err := runner.RunShell(shell, e.cwd, e.ExActive()); err != nil {
+	if err := runner.RunShell(shell, e.commandDir(), e.ExActive()); err != nil {
 		if !launchFailed(err) && !utilityFailed(err) {
 			return err // the host's own refusal
 		}
@@ -318,11 +312,8 @@ func (e *Engine) runShellTerminal(tr TerminalRunner, shell, cmd string) error {
 	default:
 		e.termNewline(tr) // typed at the terminal prompt: below its ':' line
 	}
-	e.ensureCwd()
 	c := ShellCommand(shell, cmd)
-	if e.cwd != "" {
-		c.Dir = e.cwd
-	}
+	c.Dir = e.commandDir()
 	// A ^C typed to the shell is the shell's: nvi's proc_wait waits on,
 	// "ignoring interruptions".
 	interrupted, err := tr.TermRun(c)

@@ -95,11 +95,8 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	if warn != "" {
 		tr.TermWrite(warn + "\n")
 	}
-	e.ensureCwd()
 	c := ShellCommand(e.shellProg(), cmd)
-	if e.cwd != "" {
-		c.Dir = e.cwd
-	}
+	c.Dir = e.commandDir()
 	interrupted, err := tr.TermRun(c)
 	if interrupted {
 		e.termIntr = e.termOut // vi: termResolve goes back without the wait
@@ -132,11 +129,8 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 // utility that fails is reported with the startup messages (nvi proc_wait's
 // msgq, with the source's place), ahead of ex's closing "!" (D389).
 func (e *Engine) runBangStartup(tr TerminalRunner, cmd string) error {
-	e.ensureCwd()
 	c := ShellCommand(e.shellProg(), cmd)
-	if e.cwd != "" {
-		c.Dir = e.cwd
-	}
+	c.Dir = e.commandDir()
 	interrupted, err := tr.TermRun(c)
 	if interrupted {
 		return errInterrupted
@@ -184,11 +178,8 @@ func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (
 		// that wrote nothing.
 		tr.TermWrite("\r")
 	}
-	e.ensureCwd()
 	c := ShellCommand(e.shellProg(), cmd)
-	if e.cwd != "" {
-		c.Dir = e.cwd
-	}
+	c.Dir = e.commandDir()
 	c.Env = shellEnv(e.bangCols(), e.bangRows())
 	var buf bytes.Buffer
 	c.Stdout, c.Stderr = &buf, &buf

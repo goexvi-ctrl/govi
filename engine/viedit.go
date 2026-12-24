@@ -49,8 +49,13 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	case mot.promote && mot.endFlag && s.cursor.Col == 0:
 		// nvi VM_LMODE (v_sentence.c): a sentence motion cuts whole lines
 		// when the cursor starts in column 0 and the motion ended on a line
-		// boundary. The column-0-target case is handled below.
+		// boundary. The column-0-target case is handled below. Only ( gets
+		// here, and nvi ends its range on the line before the cursor's. The
+		// shifts and ! do so too; d c y keep the cursor's line (D058, D576).
 		lines = true
+		if (op == '<' || op == '>' || op == '!') && p2.Line > p1.Line {
+			p2.Line--
+		}
 	case mot.inclusive:
 		p2.Col++
 		// nvi vi/v_match.c: % across lines is linewise when the earlier end
