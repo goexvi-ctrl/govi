@@ -1109,6 +1109,13 @@ func (e *Engine) exAt(c *exCmd) error {
 // line lno of the range on. A line that waits for :s///c answers stops the
 // run, which goes on when the session is over.
 func (e *Engine) atRun(addressed bool, lines [][]rune, lno, l2 int64, j int) error {
+	// A buffer that runs itself would nest until the Go stack overflowed; vi's
+	// @ has the same limit (D279).
+	if e.exAtDepth >= maxAtDepth {
+		return withDiscard(errors.New("@ buffers nested too deeply; execution stopped"))
+	}
+	e.exAtDepth++
+	defer func() { e.exAtDepth-- }()
 	// An addressed :@ is on nvi's command queue as AGV_AT. A file or screen
 	// change while it runs fails the same way a :g/:v does.
 	if addressed {
@@ -1123,6 +1130,9 @@ func (e *Engine) atRun(addressed bool, lines [][]rune, lno, l2 int64, j int) err
 			e.scr.cursor.Line = lno
 		}
 		for ; j < len(lines); j++ {
+			if e.Interrupted() {
+				return withDiscard(errInterrupted)
+			}
 			err := e.exExecute(string(lines[j]))
 			if sc := e.scr.subConfirm; sc != nil {
 				nl, nj := lno, j+1

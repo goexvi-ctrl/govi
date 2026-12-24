@@ -5150,6 +5150,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: misc fix agent (goterm)
 - Notes: copying nvi's hang is not wanted. Options: a depth limit that fails the `@` with an error, or queue the keys as nvi does (v_at pushes them onto the input queue rather than recursing) and let ^C throw the queue away. Needs a decision. Found while fixing [D039](#D039).
 - Fixed (2026-12-07), user decision: not an nvi feature, so neither the crash nor nvi's endless loop. @ buffers may nest 10000 deep (real use nests a few levels; the deepest case peaks near 9 MB of stack); past that the @ fails with "@ buffers nested too deeply; execution stopped" and the keys every enclosing @ still had queued are dropped, so the editor returns to the user. Test: engine/atdepth_test.go TestExecBufferNestingLimit.
+- Fixed (2026-12-24): the same for `:@` (`:@a` with `a` holding `@`, `@a` or `g/./@a`), which still overflowed the stack; there nvi loops until `^C`. Test: engine/s9_test.go TestExBufferRunsItself. Found by: fuzz run.
 - Found by: D041/D025/D233/D021/D187/D261/D039 fix agent
 
 <a id="D280"></a>

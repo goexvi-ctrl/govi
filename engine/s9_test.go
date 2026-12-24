@@ -66,3 +66,26 @@ func TestCommandInRemovedDirectory(t *testing.T) {
 		t.Errorf("in the removed :cd directory: ran, with output %q", out)
 	}
 }
+
+// TestExBufferRunsItself covers D279 for :@: a buffer that runs itself, alone
+// or through a :g or another buffer, ends with an error and not a stack overflow.
+func TestExBufferRunsItself(t *testing.T) {
+	for _, c := range []struct{ text, keys string }{
+		{"@\n", "\"ayy:@a\r"},
+		{"@a\n", "\"ayy:@a\r"},
+		{"g/./@a\n", "\"ayy:@a\r"},
+		{"@b\n@a\n", "\"ayyj\"byy:@a\r"},
+		{"1,1@a\n", "\"ayy:@a\r"},
+	} {
+		e, _, _ := newTestEngine(t, c.text)
+		drive(e, c.keys)
+		if e.exAtDepth != 0 || e.atRangeDepth != 0 {
+			t.Errorf("%q: depth %d, %d afterwards", c.text, e.exAtDepth, e.atRangeDepth)
+		}
+		drive(e, "\r:2,$d\r") // dismiss the message; the editor still works
+		drive(e, ":1s/.*/ok/\r")
+		if got := bufText(e); !strings.HasPrefix(got, "ok") {
+			t.Errorf("%q: text %q after the run", c.text, got)
+		}
+	}
+}

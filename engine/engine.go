@@ -344,6 +344,8 @@ type Engine struct {
 	// atRangeDepth counts addressed :@ runs (nvi AGV_AT). A file or screen
 	// change while it is non-zero fails the command, as it does inside :g/:v.
 	atRangeDepth int
+	// exAtDepth counts :@ buffers running inside one another.
+	exAtDepth int
 	// fileScreenChanged is nvi's SC_EXIT, SC_EXIT_FORCE, SC_FSWITCH or
 	// SC_SSWITCH after the ex command that just ran. exExecuteOne clears it
 	// at the start of each command.
