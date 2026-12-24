@@ -1250,6 +1250,7 @@ func (e *Engine) Input(ev Event) {
 	// A recovery file that could not be written is reported ahead of the
 	// command's own message, when the command leaves the screen in command
 	// mode with nothing waiting for a key (noteRecovery, SyncRecovery).
+	e.noteInsertRecovery()
 	e.showRecoveryMsgs()
 	if e.scr.msg != before.msg || e.statusMsg != "" || len(e.msgQueue) > 0 {
 		e.viResolve()

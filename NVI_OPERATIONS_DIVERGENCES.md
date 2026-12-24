@@ -9277,6 +9277,18 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-24, tcell v2.13.17): the byte is entered as a raw byte ([D243](#D243)) and written unchanged. A fatal signal ends govi after three seconds even if the screen cannot be closed (frontend/tcell/signals_unix.go shutdown). Tests: cmd/govi/ptyrawinput_test.go, frontend/tcell/shutdown_unix_test.go, tscreen_input_test.go in the tcell fork.
 - Found by: stress test (S1), 2026-12-24
 
+<a id="D571"></a>
+
+### D571 -- the text of an unfinished insert was not in the recovery file [FIXED]
+- Kind: behavior (lost text)
+- Operation(s): any insert or replace that has not ended when govi is killed or gets SIGHUP or SIGTERM
+- Fixture: `hello`, `world`
+- Keys: `onew line<CR>more text`, then `kill -9` after a few seconds, or SIGHUP at once
+- nvi: not compared: the recovery file of the bundled oracle is empty ([D132](#D132)).
+- govi: the recovery file had only what the last finished change left; there was none if the insert was the first change. A dropped connection lost everything typed since insert mode was entered.
+- Fixed (2026-12-24): each line the insert changes marks the recovery file as out of date, so the text is written two seconds after typing stops, every 30 seconds of typing without a pause, and on a fatal signal. Test: engine/recovery_test.go TestRecoveryHoldsUnfinishedInsert.
+- Found by: stress test (S6), 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.

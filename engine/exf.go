@@ -56,6 +56,7 @@ type exf struct {
 	recoverPath  string    // this file's recovery file, "" if none yet
 	recoverSync  time.Time // last time the recovery file was written
 	recoverDirty bool      // changes exist that the recovery file lacks
+	recoverEarly bool      // the recovery file was made before the first change was done
 	lockF        *os.File  // dedicated fd holding the advisory edit lock (nvi ep->fd)
 	lockPath     string    // path lockF was taken on, so a failed :gui can retake it
 

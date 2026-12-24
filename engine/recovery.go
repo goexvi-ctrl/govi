@@ -86,13 +86,32 @@ func (e *Engine) noteRecovery() {
 	// LASTLINE and BUSY_OFF then clears that line, because vs_resolve
 	// has already set totalcount back to 0 (vs_busy). Later changes
 	// sync quietly and leave the status row alone.
-	first := x.recoverPath == ""
+	first := x.recoverPath == "" || x.recoverEarly
 	x.recoverDirty = true
 	if err := e.syncRecovery(x, first); err != nil {
 		e.recoveryFailed(err)
 	}
+	x.recoverEarly = false
 	if first && e.scr.mode == ModeCommand && e.scr.marea == nil {
 		e.scr.rcvSwept = true
+	}
+}
+
+// noteInsertRecovery keeps the recovery file current while text is typed: an
+// insert is one change however long it gets, and noteRecovery sees only its
+// end. A pause in the typing is the host's to notice (NeedsRecoverySync);
+// this is for typing without one.
+func (e *Engine) noteInsertRecovery() {
+	x := e.scr.exf
+	if m := e.scr.mode; (m != ModeInsert && m != ModeReplace) || x == nil || !x.recoverDirty {
+		return
+	}
+	if x.recoverSync.IsZero() {
+		x.recoverSync = time.Now() // the interval starts at the first key
+		return
+	}
+	if err := e.syncRecovery(x, false); err != nil {
+		e.recoveryFailed(err)
 	}
 }
 
@@ -101,7 +120,7 @@ func (e *Engine) noteRecovery() {
 func (e *Engine) NeedsRecoverySync() bool {
 	need := false
 	e.eachExf(func(x *exf) {
-		if x.recoverDirty && x.modified && !x.recoverOff {
+		if x.recoverDirty && x.modified && !x.recoverOff && x.name != "" {
 			need = true
 		}
 	})
@@ -179,6 +198,7 @@ func (e *Engine) syncRecovery(x *exf, force bool) error {
 			return fmt.Errorf("Error: %s: %s\n%s", e.recdirShown(dir), sysErrString(err), notRecoverableMsg)
 		}
 		x.recoverPath = path
+		x.recoverEarly = true // noteRecovery clears it
 		return nil
 	}
 	dir := filepath.Dir(x.recoverPath)

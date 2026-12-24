@@ -382,8 +382,13 @@ func (s *screen) showDirty() bool {
 // whenever a line-edit primitive writes to the buffer, matching nvi's
 // db_set/db_append/db_insert/db_delete (common/vi_db.c) and log_line
 // (common/log.c).
+//
+// The recovery file is behind from here on, not only once the change is done
+// (noteRecovery): a long insert is one change, and what has been typed of it
+// is what a dropped connection would lose.
 func (s *screen) noteLineChange() {
 	s.modified = true
+	s.recoverDirty = true
 	s.mutSeq++
 }
 

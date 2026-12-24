@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -529,4 +530,79 @@ func TestRecoverRelativeToEditorCwd(t *testing.T) {
 	if e2.scr.name != "f.txt" || !e2.scr.modified {
 		t.Errorf("recovered as %q (modified %v), want f.txt", e2.scr.name, e2.scr.modified)
 	}
+}
+
+// The text of an insert that has not ended is in the recovery file too: after
+// a pause (the host calls SyncRecovery), on a fatal signal, and every
+// recoverInterval of typing without a pause. It used to have only what the
+// last finished change left (S6 of the 2026-12-24 stress test).
+func TestRecoveryHoldsUnfinishedInsert(t *testing.T) {
+	check := func(t *testing.T, e *Engine, want string) {
+		t.Helper()
+		if e.scr.recoverPath == "" {
+			t.Fatal("no recovery file")
+		}
+		rec, err := parseRecovery(e.scr.recoverPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, l := range rec.lines {
+			got = append(got, string(l))
+		}
+		if s := strings.Join(got, "|"); s != want {
+			t.Errorf("recovery file holds %q, want %q", s, want)
+		}
+	}
+	for _, keys := range []string{"onew\rmore", "xonew\rmore"} {
+		want := "hello|new|more|world"
+		if keys[0] == 'x' {
+			want = "ello|new|more|world"
+		}
+		t.Run("pause "+keys, func(t *testing.T) {
+			e, _, _ := newRecEngine(t, "hello\nworld\n")
+			drive(e, keys)
+			if !e.NeedsRecoverySync() {
+				t.Fatal("NeedsRecoverySync is false during an insert")
+			}
+			e.SyncRecovery()
+			check(t, e, want)
+			if e.NeedsRecoverySync() {
+				t.Error("NeedsRecoverySync stays true after the sync")
+			}
+			drive(e, "!")
+			if !e.NeedsRecoverySync() {
+				t.Error("NeedsRecoverySync is false after more text")
+			}
+			drive(e, "\x1bZZ") // written and left: nothing remains
+			if e.scr.recoverPath != "" {
+				t.Error("the recovery file is still there after ZZ")
+			}
+		})
+		t.Run("signal "+keys, func(t *testing.T) {
+			e, _, _ := newRecEngine(t, "hello\nworld\n")
+			drive(e, keys)
+			e.OnSignal(syscall.SIGHUP)
+			check(t, e, want)
+		})
+	}
+	t.Run("no pause", func(t *testing.T) {
+		e, _, _ := newRecEngine(t, "hello\nworld\n")
+		drive(e, "onew")
+		if e.scr.recoverPath != "" {
+			t.Error("a recovery file at the first key of an insert")
+		}
+		e.scr.recoverSync = e.scr.recoverSync.Add(-2 * recoverInterval)
+		drive(e, "er")
+		check(t, e, "hello|newe|world")
+	})
+	t.Run("unnamed", func(t *testing.T) {
+		e := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, e)
+		e.Resize(10, 40)
+		drive(e, "itext")
+		if e.scr.name == "" && e.NeedsRecoverySync() {
+			t.Error("a buffer with no name asks for a sync it cannot have")
+		}
+	})
 }
