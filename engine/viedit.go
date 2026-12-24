@@ -461,7 +461,7 @@ func (e *Engine) put(m *vimode, after bool) {
 
 	e.beginChange()
 	var firstStart Pos
-	firstSet := false
+	firstSet, interrupted := false, false
 	for i := 0; i < count; i++ {
 		if s.store.Lines() == 0 {
 			// A put into an empty file: the buffer's lines become the
@@ -476,6 +476,13 @@ func (e *Engine) put(m *vimode, after bool) {
 				firstStart, firstSet = s.cursor, true
 			}
 			continue
+		}
+		if i > 0 && e.Interrupted() {
+			// A ^C keeps the copies put so far (vi/v_put.c), and the
+			// command, which failed, is not the dot command.
+			s.msg, s.msgKind = errInterrupted.Error(), MsgError
+			interrupted = true
+			break
 		}
 		if txt.Kind == register.LineWise {
 			e.putLines(after, txt)
@@ -505,7 +512,7 @@ func (e *Engine) put(m *vimode, after bool) {
 		s.cursor = firstStart
 	}
 	e.endChange()
-	m.changed = true
+	m.changed = !interrupted
 }
 
 func (e *Engine) putLines(after bool, txt register.Text) {

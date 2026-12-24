@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -74,5 +75,39 @@ func TestInterruptAbortsSearch(t *testing.T) {
 	err = e2.startSearch("zzz", searchFwd)
 	if err == nil || errors.Is(err, errInterrupted) {
 		t.Fatalf("miss err = %v, want a not-found error", err)
+	}
+}
+
+// A ^C stops a put with a count after the copy in progress (nvi v_put.c): the
+// copies made stay, as one undo step, and the put is not the dot command (S8
+// of the 2026-12-24 stress test).
+func TestInterruptStopsCountedPut(t *testing.T) {
+	for _, c := range []struct{ yank, put, want string }{
+		{"\"ayy", "p", "one\nzone\ntwo"},
+		{"\"ayy", "P", "zone\none\ntwo"},
+		{"\"ayl", "p", "ozne\ntwo"},
+	} {
+		e, _, _ := newTestEngine(t, "zone\ntwo\n")
+		drive(e, c.yank+"x\"a5")
+		e.Interrupt()
+		drive(e, c.put)
+		if got := bufText(e); got != c.want {
+			t.Errorf("%s5%s with a ^C: %q, want %q", c.yank, c.put, got, c.want)
+		}
+		if e.scr.msg != "Interrupted" {
+			t.Errorf("%s: message %q", c.put, e.scr.msg)
+		}
+		drive(e, "u")
+		if got := bufText(e); got != "one\ntwo" {
+			t.Errorf("%s, then u: %q", c.put, got)
+		}
+
+		e, _, _ = newTestEngine(t, "zone\ntwo\n")
+		drive(e, c.yank+"x\"a5")
+		e.Interrupt()
+		drive(e, c.put+"G0.") // the x again
+		if got, want := bufText(e), strings.TrimSuffix(c.want, "two")+"wo"; got != want {
+			t.Errorf("%s, then G0.: %q, want %q: the x repeated", c.put, got, want)
+		}
 	}
 }

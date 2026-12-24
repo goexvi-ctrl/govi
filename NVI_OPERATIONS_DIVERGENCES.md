@@ -9313,6 +9313,18 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-24): govi takes the terminal back, with the modes it had (frontend/tcell/foreground_unix.go). Test: cmd/govi/ptyfifo_test.go TestPtyKilledShell.
 - Found by: fuzz run after the stress test, 2026-12-24
 
+<a id="D574"></a>
+
+### D574 -- `^C` did not stop a put with a count [FIXED]
+- Kind: behavior
+- Operation(s): `[count]p`, `[count]P`
+- Fixture: any file
+- Keys: `yy400000000p`, then `^C`
+- nvi: stops at once: "Interrupted; 5017503 lines added".
+- govi: went on, using more and more memory (7 GB after 18 s).
+- Fixed (2026-12-24): the put looks for the `^C` after each copy (engine/viedit.go put). The copies made stay, `u` removes them all, and `.` still repeats the command before the put. Test: engine/interrupt_stage2_test.go TestInterruptStopsCountedPut.
+- Found by: stress test (S8), 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.
