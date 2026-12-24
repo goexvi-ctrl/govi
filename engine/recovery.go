@@ -48,8 +48,25 @@ func (e *Engine) recdir() string {
 		dir = filepath.Join(os.TempDir(), "vi.recover")
 	}
 	dir = e.resolvePath(dir)
-	os.MkdirAll(dir, 0o700)
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		os.MkdirAll(filepath.Dir(dir), 0o700)
+		makeRecdir(dir)
+	}
 	return dir
+}
+
+// makeRecdir creates the recovery directory dir, not its parents, for every
+// user of the system: they share the default one. The recovery files are
+// readable and writable by their owner only, and the sticky bit keeps other
+// users from removing them (nvi rcv_tmp, common/recover.c). The chmod is
+// there because the umask cuts down the mode given to mkdir. A directory
+// that exists already keeps its mode.
+func makeRecdir(dir string) error {
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return err
+	}
+	os.Chmod(dir, 0o777|os.ModeSticky)
+	return nil
 }
 
 // noteRecovery is called after each change to keep the current file's
@@ -280,7 +297,7 @@ func (e *Engine) recoveryDirReady() error {
 		}
 		// mkdir of the final component only. A missing parent is
 		// "No such file or directory", as nvi's mkdir reports it.
-		if mkErr := os.Mkdir(dir, 0o700); mkErr != nil {
+		if mkErr := makeRecdir(dir); mkErr != nil {
 			return recoveryDirMsg(shown, mkErr)
 		}
 		return nil

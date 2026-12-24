@@ -339,9 +339,6 @@ func TestRecoveryOpenDirFormsD455(t *testing.T) {
 		if err != nil || !fi.IsDir() {
 			t.Fatalf("missing recdir stat = %v, %v", fi, err)
 		}
-		if fi.Mode().Perm() != 0o700 {
-			t.Fatalf("created mode = %o, want 0700", fi.Mode().Perm())
-		}
 		if n := recdirNames(t, rec); len(n) != 0 {
 			t.Fatalf("open created %v", n)
 		}
@@ -476,5 +473,55 @@ func TestRecoveryOpenSplitOverlayD471(t *testing.T) {
 	drive(e, " ")
 	if !strings.Contains(below.msg, "unmodified: line 15") {
 		t.Errorf("parent status after the key = %q", below.msg)
+	}
+}
+
+// D455: a missing recovery directory is made for every user, with the sticky
+// bit, whatever the umask (nvi rcv_tmp), and the recovery file in it is its
+// owner's alone. A directory that exists keeps its mode.
+func TestRecdirIsShared(t *testing.T) {
+	mode := func(path string) os.FileMode {
+		t.Helper()
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Mode() & (os.ModePerm | os.ModeSticky)
+	}
+	const shared = 0o777 | os.ModeSticky
+
+	dir := d455Dir(t)
+	file := d455File(t, dir, "f.txt", "alpha\n")
+	rec := filepath.Join(dir, "rec")
+	e := d455Engine(t, file, rec)
+	if got := mode(rec); got != shared {
+		t.Errorf("made at open: mode %v, want %v", got, os.FileMode(shared))
+	}
+	keys(e, "x")
+	files, err := filepath.Glob(filepath.Join(rec, "recover.*"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("recovery files: %v, %v", files, err)
+	}
+	if got := mode(files[0]); got != 0o600 {
+		t.Errorf("recovery file: mode %v, want 0600", got)
+	}
+
+	// The other way it is made: when it is first used.
+	if err := e.exExecute("set recdir=" + filepath.Join(dir, "rec2")); err != nil {
+		t.Fatal(err)
+	}
+	if got := mode(e.recdir()); got != shared {
+		t.Errorf("made on use: mode %v, want %v", got, os.FileMode(shared))
+	}
+
+	own := filepath.Join(dir, "own")
+	if err := os.Mkdir(own, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.exExecute("set recdir=" + own); err != nil {
+		t.Fatal(err)
+	}
+	if got := mode(e.recdir()); got != 0o700 {
+		t.Errorf("an existing directory: mode %v, want 0700", got)
 	}
 }
