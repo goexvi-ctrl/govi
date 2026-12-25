@@ -1,6 +1,10 @@
 package conformance
 
-import "testing"
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
 
 // regexCases is a broad battery of substitute/global commands that exercise the
 // BRE features (and nvi extensions) the regex engine must reproduce. Each is run
@@ -142,6 +146,9 @@ var regexCases = []struct {
 	{"ere-drop-caret", "abc\n", []string{`set extended`, `%s/.{0}^/X/g`}},
 }
 
+// collName matches a collating element given by a name, not a character.
+var collName = regexp.MustCompile(`\[\.\w\w+\.\]`)
+
 func TestRegexConformance(t *testing.T) {
 	oracle := FindOracle()
 	if oracle == "" {
@@ -153,8 +160,16 @@ func TestRegexConformance(t *testing.T) {
 	}
 	// Binary-to-binary so RE errors / "No match found" (non-zero exit) still
 	// compare buffer content, not just successful compiles.
+	// An nvi built with wide characters, such as Debian's, compares the name
+	// in [[.tab.]] as bytes with text that is not, and so knows no names
+	// (regcomp.c p_b_coll_elem). govi knows them, as the other nvi does.
+	probe := RunBatchBinaryFull(oracle, ExSession{Input: "\t\n", Commands: []string{`%s/[[.tab.]]/X/`}}, 0)
+	names := normalizeBuf(probe.Content) == normalizeBuf("X\n")
 	for _, tc := range regexCases {
 		t.Run(tc.name, func(t *testing.T) {
+			if !names && collName.MatchString(strings.Join(tc.cmds, "\n")) {
+				t.Skip("this nvi knows no collating names")
+			}
 			sess := ExSession{Input: tc.input, Commands: tc.cmds}
 			want := RunBatchBinaryFull(oracle, sess, 0)
 			got := RunBatchBinaryFull(govi, sess, 0)

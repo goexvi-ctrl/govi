@@ -191,8 +191,9 @@ func TestExStopWriteMessageBeforeStop(t *testing.T) {
 func TestShellOnTerminal(t *testing.T) {
 	e, fe, _ := newTermStubEngine(t, "abc\n")
 	drive(e, ":sh\r")
-	// The shell's own output (its prompt, "exit") comes between.
-	if got := fe.tr.String(); !strings.HasPrefix(got, "<leave>\n") || !strings.HasSuffix(got, "exit\n<return>") {
+	// The shell's own output comes between: its prompt, and at the end of
+	// its input "exit" (bash) or a newline (dash).
+	if got := fe.tr.String(); !strings.HasPrefix(got, "<leave>\n") || !strings.HasSuffix(got, "\n<return>") {
 		t.Errorf(":sh (exit 0) terminal %q, want the newline, the shell, the return", got)
 	}
 	if e.scr.msg != "" {

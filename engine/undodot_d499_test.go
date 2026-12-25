@@ -65,6 +65,7 @@ func TestEmptyInsertSetsDotD499(t *testing.T) {
 // undo cursor (where the filter was typed) are unchanged. Checked against
 // the nvi oracle.
 func TestFilterRedoCursorD501(t *testing.T) {
+	t.Setenv("LC_ALL", "C") // the order sort puts the lines in
 	for _, c := range []struct {
 		keys string
 		cur  Pos

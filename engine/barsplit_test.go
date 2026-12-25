@@ -161,8 +161,12 @@ func TestEditBarRunsRest(t *testing.T) {
 	}
 	e = barFixture(t)
 	drive(e, ":w x\\|y\r")
+	// The shell that expands the name makes x of x\ on macOS and leaves it
+	// alone on Linux, for nvi too.
 	if _, err := os.Stat("x"); err != nil {
-		t.Errorf(`:w x\|y did not write "x": %v`, err)
+		if _, err := os.Stat(`x\`); err != nil {
+			t.Errorf(`:w x\|y wrote neither "x" nor "x\": %v`, err)
+		}
 	}
 }
 
