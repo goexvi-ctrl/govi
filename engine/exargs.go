@@ -38,12 +38,26 @@ var exArgSyntax = map[string]struct{ syntax, usage string }{
 // nil. It only checks: the command's handler parses the arguments again
 // when it runs. The force flag was already taken off by the command parser.
 func (e *Engine) exArgErr(c *exCmd) error {
+	_, err := e.exArgParse(c)
+	return err
+}
+
+// countReplacesAddr reports whether c's argument has a count that is an
+// offset from the second address, which then stands for the first too.
+func (e *Engine) countReplacesAddr(c *exCmd) bool {
+	counted, err := e.exArgParse(c)
+	return counted && err == nil
+}
+
+// exArgParse is exArgErr's parse; counted reports a count that replaces the
+// addresses (nvi's syntax "ca": addr1 = addr2, addr2 = addr1 + count - 1).
+func (e *Engine) exArgParse(c *exCmd) (counted bool, err error) {
 	if c.def == nil {
-		return nil
+		return counted, nil
 	}
 	syn, ok := exArgSyntax[c.def.full]
 	if !ok {
-		return nil
+		return counted, nil
 	}
 	np := syn.syntax
 	if c.def.full == "delete" && c.leadFlags {
@@ -105,35 +119,36 @@ func (e *Engine) exArgErr(c *exCmd) error {
 			for ; j < len(a) && isDigit(a[j]); j++ {
 				var ok bool
 				if n, ok = appendDigit(n, int64(a[j]-'0')); !ok {
-					return errAddrOverflow
+					return counted, errAddrOverflow
 				}
 			}
 			if n == 0 && np[i] != '0' {
-				return fmt.Errorf("Count may not be zero")
+				return counted, fmt.Errorf("Count may not be zero")
 			}
+			counted = np[i] == 'a'
 			a = a[j:]
 		case 'l': // line
 			arg := string(a)
 			p := &exParser{e: e, s: a, curCol: e.scr.cursor.Col}
 			lno, isAddr := p.parseAddr(e.scr.cursor.Line)
 			if p.err != nil {
-				return p.err
+				return counted, p.err
 			}
 			if !isAddr {
-				return fmt.Errorf("%s: bad line specification", arg)
+				return counted, fmt.Errorf("%s: bad line specification", arg)
 			}
 			if n := e.scr.store.Lines(); lno != 0 && lno > n {
 				if n == 0 {
-					return fmt.Errorf("Illegal address: the file is empty")
+					return counted, fmt.Errorf("Illegal address: the file is empty")
 				}
-				return fmt.Errorf("Illegal address: only %d lines in the file", n)
+				return counted, fmt.Errorf("Illegal address: only %d lines in the file", n)
 			}
 			a = p.s[p.pos:]
 		case 'w': // words; "w1r": exactly one
 			if len(splitExBlanks(string(a))) != 1 {
-				return usage
+				return counted, usage
 			}
-			return nil
+			return counted, nil
 		}
 	}
 	for len(a) > 0 && isBlank(a[0]) {
@@ -141,7 +156,7 @@ func (e *Engine) exArgErr(c *exCmd) error {
 	}
 	// Nothing may be left, and no required field ('l' or 'r') unread.
 	if len(a) != 0 || strings.ContainsAny(np[min(i, len(np)):], "lr") {
-		return usage
+		return counted, usage
 	}
-	return nil
+	return counted, nil
 }

@@ -1340,6 +1340,10 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 	}
 	// The number option numbers the lines of every print command (nvi ex.c
 	// sets E_C_HASH in the command's flags when O_NUMBER is set).
+	col := c.col2
+	if c.addrCount == 0 {
+		col = e.scr.cursor.Col
+	}
 	number = number || c.flags.hash || e.scr.opts.Bool("number")
 	list = list || c.flags.list
 	c.flags.hash, c.flags.list, c.flags.print = false, false, false
@@ -1347,7 +1351,10 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 	for ln := l1; ln <= l2; ln++ {
 		out = append(out, e.exLineText(ln, number, list))
 	}
-	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: 0}
+	// The cursor keeps the last address's column: the match's for a search,
+	// the cursor's for "." or no address, 0 for a number (nvi ex_pr; D583).
+	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: col}
+	e.scr.clampCursor()
 	e.presentExLines(out)
 	return nil
 }

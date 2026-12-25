@@ -80,7 +80,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `<space>` | yes | ✅ | ✅ | move right by columns |
 | `!` | yes | 🟡 | 🟡 | filter lines through a command (operator). Open: D014 `!n` / `!N` prompt for a command where nvi reruns the last one; D547 `!)` runs to the last line when no sentence ends. Deliberate differences: D205 govi echoes the expanded command; D236 `^C` aborts the filter and keeps the range (nvi deletes it) |
 | `"` | yes | 🟡 | 🟡 | select a buffer for the next yank, delete or put. Open: D546 `"aX` failing at column 0 leaves the buffer prefix pending |
-| `#` | yes | ✅ | ✅ | increment/decrement number under cursor |
+| `#` | yes | ✅ | ✅ | increment/decrement number under cursor. Deliberate difference (D589): when it fails after skipping blanks, nvi leaves the cursor on the character after them; govi does not move it |
 | `$` | yes | ✅ | ✅ | move to last column |
 | `%` | yes | ✅ | ✅ | move to match |
 | `&` | yes | ✅ | ✅ | repeat last substitution |
@@ -129,7 +129,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `O` | yes | 🟡 | 🟡 | open line above. Open: D216 an insert above a partly shown top line shows that line from its first row (nvi keeps it cut). Input mode: see the note below the tables. |
 | `P` | yes | 🟡 | 🟡 | paste before cursor. Open: D216 see `O` |
 | `Q` | yes | 🟡 | 🟡 | switch to ex mode. Open: D532 cursor column after `-` or a search address, then `vi`. Deliberate difference (D178): keys typed after `Q` in the same burst run in govi, nvi drops them |
-| `R` | yes | 🟡 | 🟡 | replace characters. Deliberate differences: D043 counted `R` with erased text; D533 and D536 (nvi bugs: a lost character at the wrap margin, a NUL after `$2R`). Input mode: see the note below the tables. |
+| `R` | yes | 🟡 | 🟡 | replace characters. Deliberate differences: D043 counted `R` with erased text; D533 and D536 (nvi bugs: a lost character at the wrap margin, a NUL after `$2R`); D590 (nvi bug: `^T` loses text at the end of the line). Input mode: see the note below the tables. |
 | `S` | yes | 🟡 | 🟡 | substitute line(s). Input mode: see the note below the tables. |
 | `T` | yes | ✅ | ✅ | backward to-char search in line. Deliberate differences: D063 see `,`; D064 `dT` `cT` `yT` with the target next to the cursor |
 | `U` | yes | ✅ | ✅ | restore current line. Deliberate differences: D503 `U` after a filter restores the cursor line; D504 the report counts only the line it changed |
@@ -463,6 +463,7 @@ Differences that belong to no single command or option above.
 | Regular expressions | Deliberate difference (D359): `[\<]` and `[\>]` inside a bracket expression -- nvi rewrites `\<` there and fails with "RE error: invalid character class" (an nvi bug); govi takes `\` and `<` as members of the bracket | ✅ |
 | Regular expressions | Deliberate difference (D460): `\>$`, `\<^` and `\<\<` -- nvi (Spencer's engine) steps the assertions one at a time and finds no match where the position satisfies both; govi matches (an nvi bug) | ✅ |
 | File contents | Deliberate difference (D243): bytes that are not valid UTF-8 survive editing and `:w` unchanged, as in nvi, but govi draws each as `\xNN` (4 columns), so after `j` the cursor can land on another character than in nvi | ✅ |
+| Ex addresses | Deliberate difference (D591): after a failed command with an address past the end of the file before `;` (`:9;1p`), nvi goes to line 1 and takes the next key to dismiss its messages; govi goes to the last line and takes the key as a command | ✅ |
 | Locale | Deliberate difference (D575): the terminal and the file are UTF-8 whatever character set `LC_ALL`, `LC_CTYPE` or `LANG` names. Bytes typed reach the file unchanged, as in nvi; nvi shows non-ASCII text as `\xNN` in the C locale and converts in others | ✅ |
 | Startup files | Open: D323 with `EXINIT='set lines=6|...'` nvi starts on row 5, govi on the terminal's last row; D356 an `EXINIT` `set lines=` does not survive the first screen (`:set lines?` says 24 in govi, the set value in nvi) | 🟡 |
 | Startup prompt | Deliberate differences: a `:` or `/` line as the first command at the "Press Enter to continue" prompt shows "Interrupted" alone where nvi shows a two-line page, and nvi blanks the status text after `^G` (D342, as D291); keys typed ahead at that prompt echo `:1p` on its own row where nvi overwrites the prompt (D482, D178) | ✅ |

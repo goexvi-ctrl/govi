@@ -167,6 +167,9 @@ func (e *Engine) searchFrom(re *regex.Regex, from Pos, dir searchDir) (pos Pos, 
 				wrapped = true
 			}
 			line := s.lineView(lno)
+			if startCol > 0 && startCol >= len(line) {
+				continue // on the last character: the next line (nvi f_search)
+			}
 			if m, ok := re.MatchAt(line, startCol); ok {
 				return Pos{Line: lno, Col: m.Start}, wrapped, true
 			}
@@ -196,6 +199,14 @@ func (e *Engine) searchFrom(re *regex.Regex, from Pos, dir searchDir) (pos Pos, 
 		}
 		if limit >= 0 {
 			if m, ok := re.MatchLast(line, limit); ok {
+				// The end of the line is taken only when nothing in the
+				// line matches: ?x* finds the last character, ?$ the end
+				// (nvi b_search).
+				if n := len(line); n > 0 && m.Start == n {
+					if m2, ok := re.MatchLast(line, n-1); ok {
+						m = m2
+					}
+				}
 				return Pos{Line: lno, Col: m.Start}, wrapped, true
 			}
 		}
@@ -668,7 +679,21 @@ func (e *Engine) searchLineSearch(rs []rune, i int, from Pos) (Pos, int, error) 
 		return Pos{}, 0, e.searchFailErr(dir)
 	}
 	e.noteSearchWrap(wrapped)
+	// A match at the end of the line ("$", "x*") counts as one on the last
+	// character, also for an operator: d/$ leaves that character. A motion
+	// repeated with '.', like dn, takes the end of the line itself (nvi
+	// f_search and b_search: SEARCH_EOL, which only v_search sets; D582).
+	if e.vi == nil || !e.vi.replaying {
+		pos = s.onLastChar(pos)
+	}
 	return pos, i, nil
+}
+
+// onLastChar moves a position at or past the end of its line to the last
+// character.
+func (s *screen) onLastChar(p Pos) Pos {
+	p.Col = max(min(p.Col, s.lineLen(p.Line)-1), 0)
+	return p
 }
 
 // fileInfo implements ^G: show the file status (same text as :f).

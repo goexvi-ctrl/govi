@@ -9390,6 +9390,150 @@ checked; entries checked only by reading nvi's source say so.
 - KEEP (user, 2026-12-24). A file that was empty when it was opened still keeps line 1 ([D324](#D324)). Test: engine/s9_test.go TestUndoIntoEmptiedFile (engine/undo/undo.go SetFirst).
 - Found by: undo fuzz, 2026-12-24
 
+<a id="D580"></a>
+
+### D580 -- a failed `"ax` left its buffer for the next command [FIXED]
+- Kind: behavior
+- Operation(s): `x` `X` `D` with a buffer name, on an empty line
+- Fixture: `["","ab cd"]`
+- Keys: `"axix<Esc>` ; `"axjx`
+- nvi: `x` fails and its buffer goes with it: `["x","ab cd"]` ; `["","b cd"]`.
+- govi: kept `"a` for the next command, and `i` and `j`, which take no buffer, were refused: `["","ab cd"]` both times.
+- Fixed (2026-12-24): synthOperator takes the buffer before the motion is worked out. Test: engine/diffrun_test.go TestFailedCommandDropsBuffer.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D581"></a>
+
+### D581 -- `~` on an empty line did not become the `.` command [FIXED]
+- Kind: behavior
+- Operation(s): `~` on an empty line, then `.`
+- Fixture: `["","foo bar"]`
+- Keys: `~j.`
+- nvi: `Foo bar`: v_ulcase succeeds on an empty line, so `.` repeats it.
+- govi: nothing to repeat (or the change before it).
+- Fixed (2026-12-24): engine/viedit.go toggleCase. Test: engine/diffrun_test.go TestTildeOnEmptyLineSetsDot.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D582"></a>
+
+### D582 -- searches that match at the end of a line [FIXED]
+- Kind: behavior
+- Operation(s): `/` `?` `n` `N`, alone and after an operator, with `$` or a pattern that can match nothing (`x*`)
+- Fixture: `["abc def"]`
+- Keys: `d/$<CR>` ; `d?x*<CR>` ; `$d/b*<CR>`
+- nvi: all three leave `f`. A typed search takes a match at the end of the line as one on its last character, also for an operator; `.` and `dn` take the end itself (common/search.c SEARCH_EOL). `?x*` finds the last character before the end, and a search from the last character starts on the next line.
+- govi: `d/$` and `d?x*` deleted the whole line, and `$d/b*` failed.
+- Fixed (2026-12-24): engine/search.go searchLineSearch, searchFrom. Tests: engine/diffrun_test.go TestSearchMotionToLineEnd, TestSearchMatchingNothingAtLineEnd.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D583"></a>
+
+### D583 -- `:p` moved the cursor to column 0 [FIXED]
+- Kind: behavior
+- Operation(s): `:p` `:nu` `:#` `:l`
+- Fixture: `["foo bar baz","  two three","xyz"]`
+- Keys: `w:p<CR>` ; `G:/two/p<CR>`
+- nvi: the cursor takes the last address's column: it stays on `bar` ; it goes to `two`. A line number gives column 0 (ex/ex_print.c ex_pr).
+- govi: always column 0.
+- Fixed (2026-12-24): engine/exmode.go printRange. Test: engine/diffrun_test.go TestPrintKeepsColumn.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D584"></a>
+
+### D584 -- `:0,1d2`: a count replaces a first address of 0 [FIXED]
+- Kind: behavior
+- Operation(s): `:d` `:ya` `:p` `:#` `:l` `:j` `:>` `:<` with two addresses and a count
+- Fixture: `["a","b","c","d"]`
+- Keys: `:0,1d2<CR>`
+- nvi: `["c","d"]`: the count starts at the second address, before the addresses are checked (ex/ex.c, syntax "ca").
+- govi: "The delete command doesn't permit an address of 0".
+- Fixed (2026-12-24): engine/ex.go checkAddrs. Test: engine/diffrun_test.go TestCountReplacesZeroAddress.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D585"></a>
+
+### D585 -- `:g` did not always set the previous context mark [FIXED]
+- Kind: behavior
+- Operation(s): `:g` `:v`, then `''`
+- Fixture: `["a",".b","c."]`
+- Keys: `3G:g/a/p<CR>''`
+- nvi: back to line 3: "The global commands always set the previous context mark" (ex/ex_global.c).
+- govi: only an address like `1,3` or `/x/` set it, so `''` went to an older place.
+- Fixed (2026-12-24): engine/exsearch.go global. Test: engine/diffrun_test.go TestGlobalSetsContextMark.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D586"></a>
+
+### D586 -- `H` typed right behind an `<Esc>` used the old screen [FIXED]
+- Kind: behavior
+- Operation(s): `H` `L` `M` `^F` `^D` read together with the `<Esc>` that ends an insert which scrolls the screen
+- Fixture: 40 lines, 24-row terminal
+- Keys: `20G10oxx<Esc>H` in one write
+- nvi: line 8, the top of the screen after the insert.
+- govi: line 1. The `<Esc>` is held in case it begins a terminal key ([D373](#D373)) and then ran together with the `H`, with no screen placement between them.
+- Fixed (2026-12-24): engine/maps.go placeBetweenCommands also runs between held keys. Test: engine/diffrun_test.go TestHeldEscapePlacesScreen.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D587"></a>
+
+### D587 -- the cursor's column after `:g/x/d` [FIXED]
+- Kind: behavior
+- Operation(s): `:g` with a body that leaves the column alone (`d`, `>`)
+- Fixture: `["one two three","foo bar baz qux","five six","foo x y z abc"]`
+- Keys: `$:g/five/d<CR>`
+- nvi: column 12: the cursor's column is not cut to the matched line's length on the way.
+- govi: column 7, the last one of `five six`.
+- Fixed (2026-12-24): engine/exsearch.go globalRun. Test: engine/diffrun_test.go TestGlobalKeepsColumn.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D588"></a>
+
+### D588 -- `^T` and `^D` after control and wide characters [FIXED]
+- Kind: behavior
+- Operation(s): `^T` `^D` in text input
+- Fixture: `[""]`, `sw=4`
+- Keys: `i日本^Tx<Esc>`
+- nvi: `日本<tab>x`: a control or wide character counts as the two columns it is drawn in (vi/v_txt.c txt_dent, KEY_COL).
+- govi: counted one column, so the text went to column 4.
+- Fixed (2026-12-24): engine/viinsert.go dentColumn. Test: engine/diffrun_test.go TestInsertIndentWidth.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D589"></a>
+
+### D589 -- a `#` that fails after skipping blanks moves nvi's cursor [KEEP]
+- Kind: behavior
+- Operation(s): `##` `#+` `#-` on a blank before something that is no number
+- Fixture: `["a b"]`
+- Keys: `l##x`
+- nvi: "Cursor not in a number", and the cursor is now on the `b`, so `x` deletes that. When the command succeeds the cursor stays on the blank.
+- govi: the cursor does not move in either case.
+- KEEP (proposed 2026-12-24): a failed command should not move the cursor; v_increment.c sets sp->cno for its refresh and does not set it back.
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D590"></a>
+
+### D590 -- `^T` in `R` loses text at the end of the line in nvi [KEEP]
+- Kind: behavior
+- Operation(s): `R` with `^T`
+- Fixture: `["abcdefghijklmnop qrst"]`
+- Keys: `Rxy^T<Esc>`
+- nvi: `xy<tab>defghijklmnop`: ` qrst`, which was never typed over, is lost.
+- govi: `xy<tab>defghijklmnop qrst`.
+- KEEP (proposed 2026-12-24): nvi bug, it loses text. Related: [D285](#D285).
+- Found by: diff fuzz, 2026-12-24
+
+<a id="D591"></a>
+
+### D591 -- an address past the end of the file before `;` [KEEP]
+- Kind: behavior
+- Operation(s): `:9;1p` in a shorter file
+- Fixture: `["ab cd","ef gh","ij kl"]`
+- Keys: `:9;1p<CR>`
+- nvi: the `;` makes line 9 the current line; the command fails, the cursor goes to line 1, column 0, and the next key only dismisses the messages.
+- govi: "Illegal address: only 3 lines in the file"; the cursor goes to the last line, and the next key is a command.
+- KEEP (proposed 2026-12-24): line 1 is only where nvi's vi/v_ex.c goes when the current line does not exist. With an address that exists (`:3;9p`) both leave the cursor there.
+- Found by: diff fuzz, 2026-12-24
+
 ## Excluded / not counted
 
 These are left out of the entries above.

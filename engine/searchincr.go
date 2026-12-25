@@ -97,6 +97,7 @@ func (e *Engine) incSearchStep(prev string) {
 		is.restart = true
 		return
 	}
+	pos = s.onLastChar(pos)
 	is.final, is.restart, is.shown, is.found = pos, false, true, text
 	s.cursor = pos
 }

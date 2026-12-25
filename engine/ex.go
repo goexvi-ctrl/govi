@@ -960,6 +960,9 @@ func (e *Engine) checkAddrs(c *exCmd) error {
 	default:
 		return nil // takes no address; the command reports a misuse itself
 	}
+	if n == 2 && a1 == 0 && a2 != 0 && e.countReplacesAddr(c) {
+		a1 = a2 // ":0,1d2": the count starts at the second address
+	}
 	check := func(a int64) error {
 		switch {
 		case a == 0:

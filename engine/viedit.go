@@ -746,6 +746,7 @@ func (e *Engine) toggleCase(m *vimode) {
 		return
 	}
 	if len(s.lineRunes(s.cursor.Line)) == 0 {
+		m.changed = true // it succeeds, so it is the dot command (nvi V_DOT)
 		return
 	}
 	e.beginChange()
@@ -871,6 +872,9 @@ func (e *Engine) synthOperator(m *vimode, op, motionKey rune) {
 	m.op = op
 	mot, ok := e.computeMotion(motionKey, total, true, 0)
 	m.op = 0
+	// The buffer goes with the command even when it fails: "ax on an empty
+	// line must not leave "a pending for the next command.
+	reg := m.consumeReg()
 	// D and C are d$ and c$ (nvi vi/vi.c v_alias): the $ is the operator's
 	// motion, so it does not make the sticky column end-of-line (v_motion
 	// drops the motion's VM_RCM flags for the operator's VM_RCM_SET).
@@ -879,7 +883,6 @@ func (e *Engine) synthOperator(m *vimode, op, motionKey rune) {
 		e.failMotionBell()
 		return
 	}
-	reg := m.consumeReg()
 	m.operate(e, op, reg, mot)
 }
 

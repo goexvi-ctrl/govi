@@ -1007,6 +1007,10 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 		return err
 	}
 
+	// "The global commands always set the previous context mark" (nvi
+	// ex_g_setup), whatever their addresses.
+	e.setPrevContext(s.cursor, Pos{}, absAlways)
+
 	// Collect matching lines first (by current number), then run the command on
 	// each. The matches are tracked in s.gMarks so the line-edit primitives keep
 	// them in sync no matter where a body command (delete, copy, move) adds or
@@ -1039,6 +1043,10 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 // :s, does.
 func (e *Engine) globalRun(cmd string, i int) error {
 	s := e.scr
+	// keepCol is the cursor's column while the matched line is too short for
+	// it: nvi leaves sp->cno alone from line to line, so ":g/x/d" from column
+	// 12 ends in column 12 even if a matched line has 8 characters (D587).
+	keepCol := s.cursor.Col
 	for ; i < s.gMarks.Len(); i++ {
 		if e.Interrupted() {
 			return e.globalEnd(s, errInterrupted) // keep the body commands already run (nvi)
@@ -1053,9 +1061,13 @@ func (e *Engine) globalRun(cmd string, i int) error {
 		// cursor on the line it failed on. The body runs as written: an
 		// address-less command defaults to the current line, and one with an
 		// address uses it (":g/x/1d" deletes line 1, not line "<n>1").
-		s.cursor.Line = target
+		s.cursor = Pos{Line: target, Col: keepCol}
 		s.clampCursor()
+		col := s.cursor.Col
 		err := e.exExecute(cmd)
+		if c := s.cursor.Col; c > col || c < col && c != max(s.lineLen(s.cursor.Line)-1, 0) {
+			keepCol = c // the body moved it, not just onto a shorter line
+		}
 		if sc := s.subConfirm; sc != nil {
 			next := i + 1
 			sc.then = append(sc.then, func(err error) error {
@@ -1079,7 +1091,7 @@ func (e *Engine) globalRun(cmd string, i int) error {
 		if n := s.lineCount(); ln > n {
 			ln = n
 		}
-		s.cursor.Line = ln
+		s.cursor = Pos{Line: ln, Col: keepCol}
 		s.clampCursor()
 	}
 	return e.globalEnd(s, nil)

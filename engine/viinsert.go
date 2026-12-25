@@ -1043,18 +1043,15 @@ func (m *vimode) insertIndent(e *Engine) {
 }
 
 // dentColumn is the screen column of col on the cursor line as txt_dent
-// counts it: <tab>s to the next tabstop, everything else one column.
+// counts it: <tab>s to the next tabstop, everything else as wide as it is
+// drawn, so ^D takes two columns (nvi KEY_COL; D588).
 func (m *vimode) dentColumn(e *Engine, col int) int {
 	s := e.scr
 	line := s.lineView(s.cursor.Line)
 	ts := s.opts.Int("tabstop")
 	c := 0
 	for i := 0; i < col && i < len(line); i++ {
-		if line[i] == '\t' {
-			c += ts - c%ts
-		} else {
-			c++
-		}
+		c += runeWidth(line[i], c, ts, false)
 	}
 	return c
 }

@@ -429,6 +429,7 @@ func (e *Engine) resolveMap(forced bool) {
 		first := e.mapPending[0]
 		e.mapPending = e.mapPending[1:]
 		e.dispatchTyped(first)
+		e.placeBetweenCommands()
 		forced = false
 	}
 }
@@ -529,6 +530,7 @@ func (e *Engine) flushMapPending() {
 	for _, ev := range pend {
 		e.queuedKeys--
 		e.dispatchTyped(ev)
+		e.placeBetweenCommands()
 	}
 }
 
@@ -642,15 +644,17 @@ func (e *Engine) remapKey(src *replaySrc, outer bool) bool {
 }
 
 // placeBetweenCommands places the screen map after a vi command that ends
-// with more replayed keys waiting. nvi's vi loop calls vs_refresh after every
-// command; while keys wait vs_paint does not draw, but it still moves the
-// map to the cursor (vs_paint sections 5-7, with SC_SCR_TOP or
-// SC_SCR_CENTER after a file switch) and shifts a leftright screen. So the
-// placement of ":e file" or ":tag" in a map is taken from the line the switch
-// set, and a later motion moves from that screen (D508). The last command is
-// placed by Input, as for a typed key.
+// with more keys waiting: replayed ones, or typed ones held for a map or a
+// terminal key ("20G10oxx<Esc>H" read at once holds the <Esc> until the H,
+// which must see the screen the insert left; D586). nvi's vi loop calls
+// vs_refresh after every command; while keys wait vs_paint does not draw, but
+// it still moves the map to the cursor (vs_paint sections 5-7, with
+// SC_SCR_TOP or SC_SCR_CENTER after a file switch) and shifts a leftright
+// screen. So the placement of ":e file" or ":tag" in a map is taken from the
+// line the switch set, and a later motion moves from that screen (D508). The
+// last command is placed by Input, as for a typed key.
 func (e *Engine) placeBetweenCommands() {
-	if e.queuedKeys == 0 || e.atAbort {
+	if !e.keysWaiting() || e.atAbort {
 		return
 	}
 	s := e.scr
