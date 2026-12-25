@@ -39,36 +39,47 @@ type LineStore interface {
 	// modify. Returns ErrNoSuchLine if lno is not in [1, Lines()].
 	View(lno int64) ([]rune, error)
 
-	// Set replaces line lno with a copy of line and returns that stored copy.
-	// The returned slice is owned by the store and is immutable: later edits
-	// never mutate it in place, so the caller may retain it read-only (the undo
-	// log does this to record the after-image without an extra copy). It must
-	// not be modified.
-	Set(lno int64, line []rune) []rune
+	// Image returns the content of line lno in the compact form the undo log
+	// keeps: the empty Image if lno is not in [1, Lines()]. It does not read
+	// the file, so it cannot fail.
+	Image(lno int64) Image
 
-	// Extend appends a copy of suffix to line lno and returns the stored
-	// result (same ownership rules as Set). It is Set(lno, line+suffix)
-	// without the caller having to build the whole new line: a store may grow
-	// the line in place, into spare capacity that it has never handed out, so
-	// typing at the end of a long line costs amortized O(len(suffix)), not
-	// O(len(line)). Slices handed out earlier are unaffected: they end before
-	// the appended runes. Returns nil if lno is not in [1, Lines()].
-	Extend(lno int64, suffix []rune) []rune
+	// Own is Image for a use outside the store, such as a register: the text
+	// is in the Image itself, never a line to be read from the file later. It
+	// fails when the line cannot be read.
+	Own(lno int64) (Image, error)
+
+	// Runes returns the text of an Image this store returned, or of one made
+	// by Pack. The slice is immutable, like View's. It fails when the text
+	// has to be read from the file and cannot be.
+	Runes(im Image) ([]rune, error)
+
+	// Set replaces line lno with a copy of line.
+	Set(lno int64, line []rune)
+
+	// SetImage is Set with a line given as an Image.
+	SetImage(lno int64, im Image)
+
+	// Extend appends a copy of suffix to line lno. It is Set(lno,
+	// line+suffix) without the caller having to build the whole new line: a
+	// store may grow the line in place, into spare capacity that it has never
+	// handed out, so typing at the end of a long line costs amortized
+	// O(len(suffix)), not O(len(line)). Slices handed out earlier are
+	// unaffected: they end before the appended runes. It does nothing to a
+	// line that cannot be read.
+	Extend(lno int64, suffix []rune)
 
 	// Insert inserts a copy of line before line lno (so it becomes the new
-	// line lno) and returns that stored copy (same ownership rules as Set).
-	// Insert at Lines()+1 is equivalent to Append after the last line.
-	Insert(lno int64, line []rune) []rune
+	// line lno). Insert at Lines()+1 is equivalent to Append after the last
+	// line.
+	Insert(lno int64, line []rune)
 
-	// InsertShared is Insert without the copy: the store keeps line itself,
-	// which must never be modified from then on, like a slice from View.
-	// A put, a copy and an undo insert such slices.
-	InsertShared(lno int64, line []rune) []rune
+	// InsertImage is Insert with a line given as an Image.
+	InsertImage(lno int64, im Image)
 
-	// Append inserts a copy of line after line lno and returns that stored copy
-	// (same ownership rules as Set). Append(0, ...) inserts at the very
-	// beginning.
-	Append(lno int64, line []rune) []rune
+	// Append inserts a copy of line after line lno. Append(0, ...) inserts at
+	// the very beginning.
+	Append(lno int64, line []rune)
 
 	// Delete removes line lno.
 	Delete(lno int64)

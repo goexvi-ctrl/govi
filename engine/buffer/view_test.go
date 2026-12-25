@@ -3,6 +3,7 @@ package buffer
 import (
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"testing"
 )
 
@@ -53,23 +54,43 @@ func TestViewExtendImmutable(t *testing.T) {
 					kept = kept[len(kept)-300:]
 				}
 			}
+			var images []Image
+			var imageWant []string
+			keepLine := func(lno int64, what string) {
+				r, err := ls.View(lno)
+				if err != nil {
+					t.Fatalf("%s: View(%d): %v", what, lno, err)
+				}
+				keep(r, what)
+				if rng.IntN(3) == 0 && len(images) < 40 {
+					images = append(images, ls.Image(lno))
+					imageWant = append(imageWant, string(r))
+				}
+			}
 			payload := func() []rune {
-				return []rune(fmt.Sprintf("p%d", rng.IntN(1000)))
+				tail := []string{"", "", "é", "日本", "😀\xff"}[rng.IntN(5)]
+				line := []rune(fmt.Sprintf("p%d%s", rng.IntN(1000), tail))
+				if rng.IntN(100) == 0 {
+					line = append(line, []rune(strings.Repeat("long", hotMin/4))...)
+				}
+				return line
 			}
 			for step := 0; step < 6000; step++ {
 				n := int64(len(model))
 				what := ""
-				switch op := rng.IntN(10); {
+				switch op := rng.IntN(12); {
 				case n == 0 || op == 0:
 					lno := int64(rng.IntN(int(n)+1)) + 1
 					line := payload()
-					keep(ls.Insert(lno, line), "Insert")
+					ls.Insert(lno, line)
+					keepLine(lno, "Insert")
 					model = append(model[:lno-1], append([][]rune{line}, model[lno-1:]...)...)
 					what = fmt.Sprintf("Insert(%d)", lno)
 				case op == 1:
 					lno := int64(rng.IntN(int(n))) + 1
 					line := payload()
-					keep(ls.Set(lno, line), "Set")
+					ls.Set(lno, line)
+					keepLine(lno, "Set")
 					model[lno-1] = line
 					what = fmt.Sprintf("Set(%d)", lno)
 				case op <= 5: // Extend, mostly one rune: insert-mode typing
@@ -81,7 +102,8 @@ func TestViewExtendImmutable(t *testing.T) {
 					if rng.IntN(5) == 0 {
 						suffix = payload()
 					}
-					keep(ls.Extend(lno, suffix), "Extend")
+					ls.Extend(lno, suffix)
+					keepLine(lno, "Extend")
 					model[lno-1] = append(append([]rune(nil), model[lno-1]...), suffix...)
 					what = fmt.Sprintf("Extend(%d)", lno)
 				case op == 6:
@@ -92,6 +114,18 @@ func TestViewExtendImmutable(t *testing.T) {
 					ls.Delete(lno)
 					model = append(model[:lno-1], model[lno:]...)
 					what = fmt.Sprintf("Delete(%d)", lno)
+				case op >= 10 && len(images) > 0: // as undo does
+					k := rng.IntN(len(images))
+					lno := int64(rng.IntN(int(n))) + 1
+					what = fmt.Sprintf("SetImage(%d)", lno)
+					if op == 10 {
+						ls.SetImage(lno, images[k])
+					} else {
+						what = fmt.Sprintf("InsertImage(%d)", lno)
+						ls.InsertImage(lno, images[k])
+						model = append(model[:lno-1], append([][]rune{nil}, model[lno-1:]...)...)
+					}
+					model[lno-1] = []rune(imageWant[k])
 				case op <= 8:
 					lno := int64(rng.IntN(int(n))) + 1
 					v, err := ls.View(lno)
@@ -121,6 +155,11 @@ func TestViewExtendImmutable(t *testing.T) {
 						t.Fatalf("step %d %s: line %d view %q get %q, want %q", step, what, i+1, string(v), string(g), string(want))
 					}
 				}
+				for i, im := range images {
+					if r, err := ls.Runes(im); err != nil || string(r) != imageWant[i] {
+						t.Fatalf("step %d %s: an image changed from %q to %q, %v", step, what, imageWant[i], string(r), err)
+					}
+				}
 				for _, h := range kept {
 					if string(h.r) != h.want {
 						t.Fatalf("step %d %s: a slice from %s changed from %q to %q", step, what, h.what, h.want, string(h.r))
@@ -137,18 +176,19 @@ func TestViewExtendImmutable(t *testing.T) {
 func TestPagedSetKeepsOneCopy(t *testing.T) {
 	p := NewPagedBytes([]byte("a\nb\n"))
 	p.Set(1, []rune("x"))
-	slots := len(p.add)
+	slots := p.add.Len()
 	for i := 0; i < 1000; i++ {
 		p.Extend(1, []rune{'y'})
 		p.Set(1, []rune(fmt.Sprintf("z%d", i)))
 	}
-	if len(p.add) != slots {
-		t.Fatalf("add buffer grew from %d to %d slots for edits of one line", slots, len(p.add))
+	if p.add.Len() != slots {
+		t.Fatalf("add buffer grew from %d to %d slots for edits of one line", slots, p.add.Len())
 	}
 	p.Delete(1)
-	for i, l := range p.add {
-		if l != nil {
-			t.Fatalf("slot %d still references deleted line %q", i, string(l))
+	for i := range p.add.Len() {
+		l := *p.add.At(i)
+		if l != (Image{}) {
+			t.Fatalf("slot %d still references deleted line %+v", i, l)
 		}
 	}
 	if got, _ := p.Get(1); string(got) != "b" {

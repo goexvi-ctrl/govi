@@ -53,7 +53,7 @@ func TestCtrlQLiteralNext(t *testing.T) {
 	if got := bufText(e); got != "gh" {
 		t.Errorf("\"^Qax: %q, want %q", got, "gh")
 	}
-	if got := e.scr.regs.Get('a'); len(got.Lines) != 1 || string(got.Lines[0]) != "F" {
+	if got := e.scr.regs.Get('a'); len(got.Lines) != 1 || string(got.Lines[0].Unpack()) != "F" {
 		t.Errorf("\"^Qax: buffer a %q, want [F]", got.Lines)
 	}
 

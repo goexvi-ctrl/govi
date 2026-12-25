@@ -142,9 +142,9 @@ func TestSplitSharesRegisters(t *testing.T) {
 	e, _, _ := twoFileSplit(t)
 	// Yank a line in the bottom screen, switch to the top, and confirm the same
 	// register content is visible (cut buffers are shared across split screens).
-	e.scr.regs.StoreYank('a', register.Text{Lines: [][]rune{[]rune("shared")}})
+	e.scr.regs.StoreYank('a', register.Chars([]rune("shared")))
 	got := e.screens[0].regs.Get('a')
-	if got.Empty() || string(got.Lines[0]) != "shared" {
+	if got.Empty() || string(got.Lines[0].Unpack()) != "shared" {
 		t.Fatalf("register not shared across screens: %+v", got)
 	}
 }

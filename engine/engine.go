@@ -450,7 +450,7 @@ func New(fe Frontend, _ Options) *Engine {
 	}
 	e.fe = bellCounter{Frontend: fe, e: e}
 	e.poller, _ = fe.(InterruptPoller)
-	e.setBuffer(buffer.NewMem(), "")
+	e.setBuffer(buffer.New(), "")
 	e.initBangCapture()
 	return e
 }
@@ -657,7 +657,7 @@ func (e *Engine) openFile(path string) error {
 	if fi, err := os.Stat(resolved); err == nil && !fi.Mode().IsRegular() {
 		notRegular = fmt.Sprintf("Warning: %s is not a regular file", name)
 		if fi.IsDir() {
-			e.replaceBuffer(buffer.NewMem(), name)
+			e.replaceBuffer(buffer.New(), name)
 			setOpenReadonly(e.scr, resolved, false)
 			if len(e.scr.argv) > 1 {
 				e.scr.showFileCount = true
@@ -670,7 +670,7 @@ func (e *Engine) openFile(path string) error {
 	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(e.scr)...)
 	if err != nil {
 		if os.IsNotExist(err) {
-			e.replaceBuffer(buffer.NewMem(), name)
+			e.replaceBuffer(buffer.New(), name)
 			setOpenReadonly(e.scr, resolved, false)
 			if len(e.scr.argv) > 1 {
 				e.scr.showFileCount = true

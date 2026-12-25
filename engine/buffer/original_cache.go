@@ -6,7 +6,9 @@ package buffer
 // the add buffer and the treap only ever remaps which original line numbers are
 // visible -- it never changes what original line N contains. That makes a cache
 // keyed by the 0-based original line number correct by construction, with no
-// invalidation ever required. It collapses the dominant editing hot path, where
+// invalidation ever required. Edited lines, which the store keeps packed
+// (Image), share the cache under negative keys; the store drops one when it
+// changes the line (slotKey, Paged.setSlot). The cache collapses the dominant editing hot path, where
 // (*original).line otherwise re-pread+re-decodes the same lines on every redraw
 // and on every :g/:%s scan pass.
 //
@@ -15,17 +17,17 @@ package buffer
 // table exists precisely to edit files too large to hold in RAM, so the cache
 // must stay bounded too.
 
-// origCacheRuneBudget caps the decoded runes held in the cache (~64 MiB at 4
-// bytes/rune). Comfortably holds whole working files; for multi-GB originals it
-// keeps a large sliding window (every redraw/scan working set fits) while
-// bounding memory.
-const origCacheRuneBudget = 16 << 20
+// origCacheRuneBudget caps the decoded runes held in the cache (32 MiB at 4
+// bytes/rune). It holds whole working files; for larger originals it keeps a
+// window that every redraw fits, and a pass over the file reads and decodes
+// each line again, which takes no longer than it did with a larger cache.
+const origCacheRuneBudget = 8 << 20
 
 // origCacheEntryLimit caps how many lines the cache holds. The rune budget
 // alone does not: an empty line adds nothing to the rune count, so a
 // whole-file pass over millions of blank lines used to keep every entry
 // (D436). A normal source line is long enough that the rune budget fills
-// first -- 16 Mi runes across 16-rune lines is exactly this many entries --
+// first -- 8 Mi runes across 8-rune lines is exactly this many entries --
 // so the cap does not shrink the window those files get. It only stops
 // empty and very short lines.
 const origCacheEntryLimit = 1 << 20
@@ -80,6 +82,15 @@ func (c *origCache) put(oln int64, runes []rune) {
 	c.runes += len(runes)
 	c.pushFront(e)
 	c.evict()
+}
+
+// drop forgets oln, if it is there.
+func (c *origCache) drop(oln int64) {
+	if e, ok := c.m[oln]; ok {
+		c.unlink(e)
+		delete(c.m, oln)
+		c.runes -= len(e.runes)
+	}
 }
 
 // evict drops least-recently-used entries until both the rune budget and the

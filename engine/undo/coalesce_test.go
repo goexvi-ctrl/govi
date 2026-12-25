@@ -58,9 +58,9 @@ func TestCoalescedUndoRedoStates(t *testing.T) {
 								lno = store.Lines()
 							}
 						}
-					default: // SetKnown, as the substitute loop uses it
+					default: // as the substitute loop uses it
 						cur, _ := store.Get(lno)
-						l.SetKnown(lno, cur, append(cur, 'K'))
+						l.Set(lno, append(cur, 'K'))
 					}
 				}
 				l.End(Pos{Line: int64(cs), Col: 2})

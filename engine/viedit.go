@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"slices"
 	"unicode"
 
+	"govi/engine/buffer"
 	"govi/engine/register"
 )
 
@@ -358,14 +360,23 @@ func (m *vimode) operateChars(e *Engine, op, reg rune, p1, p2 Pos) {
 	}
 }
 
-// collectLines returns buffer lines [l1, l2] as register text. The lines are
-// the store's own, never to be modified (buffer.LineStore.View).
+// collectLines returns buffer lines [l1, l2] as register text.
 func (e *Engine) collectLines(l1, l2 int64) register.Text {
-	lines := make([][]rune, 0, max(l2-l1+1, 0))
+	lines := make([]buffer.Image, 0, max(l2-l1+1, 0))
 	for i := l1; i <= l2; i++ {
-		lines = append(lines, e.scr.lineView(i))
+		im, _ := e.scr.store.Own(i) // a failure is reported (TakeReadErr)
+		lines = append(lines, im)
 	}
 	return register.Text{Kind: register.LineWise, Lines: lines}
+}
+
+// lineImages returns buffer lines [l1, l2] to be put into the same buffer.
+func (e *Engine) lineImages(l1, l2 int64) []buffer.Image {
+	lines := make([]buffer.Image, 0, max(l2-l1+1, 0))
+	for i := l1; i <= l2; i++ {
+		lines = append(lines, e.scr.store.Image(i))
+	}
+	return lines
 }
 
 // collectChars returns the characterwise text in [p1, p2) (p2 exclusive).
@@ -374,18 +385,18 @@ func (e *Engine) collectChars(p1, p2 Pos) register.Text {
 	if p1.Line == p2.Line {
 		line := s.lineView(p1.Line)
 		a, b := clampRange(p1.Col, p2.Col, len(line))
-		return register.Text{Kind: register.CharWise, Lines: [][]rune{cloneR(line[a:b])}}
+		return register.Chars(line[a:b])
 	}
 	first := s.lineView(p1.Line)
 	a := clampIdx(p1.Col, len(first))
-	lines := [][]rune{cloneR(first[a:])}
+	lines := [][]rune{first[a:]}
 	for i := p1.Line + 1; i < p2.Line; i++ {
-		lines = append(lines, cloneR(s.lineView(i)))
+		lines = append(lines, s.lineView(i))
 	}
 	last := s.lineView(p2.Line)
 	b := clampIdx(p2.Col, len(last))
-	lines = append(lines, cloneR(last[:b]))
-	return register.Text{Kind: register.CharWise, Lines: lines}
+	lines = append(lines, last[:b])
+	return register.Chars(lines...)
 }
 
 // deleteChars removes the characterwise span [p1, p2).
@@ -416,7 +427,6 @@ func (e *Engine) deleteChars(p1, p2 Pos) {
 // spurious "\n" (QA-23).
 func (e *Engine) deleteLines(l1, l2 int64) {
 	s := e.scr
-	s.log.Grow(int(l2 - l1 + 1))
 	for i := l2; i >= l1; i-- {
 		s.deleteLine(i)
 	}
@@ -471,7 +481,7 @@ func (e *Engine) put(m *vimode, after bool) {
 			// A put into an empty file: the buffer's lines become the
 			// file and the cursor goes to (1,0), for p and P, linewise or
 			// not (common/put.c special case).
-			s.appendShared(0, txt.Lines)
+			s.appendLines(0, txt.Lines)
 			s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 			s.cursor = Pos{Line: 1}
 			if txt.Kind != register.LineWise && !firstSet {
@@ -523,7 +533,7 @@ func (e *Engine) putLines(after bool, txt register.Text) {
 	if !after {
 		at--
 	}
-	s.appendShared(at, txt.Lines)
+	s.appendLines(at, txt.Lines)
 	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	first := at + 1
 	// nvi common/put.c: nonblank(), the last blank of an all-blank line.
@@ -545,8 +555,8 @@ func (e *Engine) putChars(after bool, txt register.Text) Pos {
 	start := Pos{Line: s.cursor.Line, Col: col}
 
 	if len(txt.Lines) == 1 {
-		ins := txt.Lines[0]
-		nl := append(append(head, cloneR(ins)...), tail...)
+		ins := txt.Lines[0].Unpack()
+		nl := append(append(head, ins...), tail...)
 		s.setLine(s.cursor.Line, nl)
 		s.rptChange(s.cursor.Line) // nvi common/put.c
 		s.cursor.Col = col + len(ins) - 1
@@ -557,18 +567,16 @@ func (e *Engine) putChars(after bool, txt register.Text) Pos {
 	}
 
 	// Multi-line characterwise put.
-	s.setLine(s.cursor.Line, append(head, cloneR(txt.Lines[0])...))
+	s.setLine(s.cursor.Line, append(head, txt.Lines[0].Unpack()...))
 	s.rptChange(s.cursor.Line) // nvi common/put.c
 	s.rptCount(rptAdded, int64(len(txt.Lines)-1))
 	insLine := s.cursor.Line
-	for i := 1; i < len(txt.Lines)-1; i++ {
-		s.appendLine(insLine, cloneR(txt.Lines[i]))
-		insLine++
-	}
+	s.appendLines(insLine, txt.Lines[1:len(txt.Lines)-1])
+	insLine += int64(len(txt.Lines) - 2)
 	lastIdx := len(txt.Lines) - 1
-	lastContent := append(cloneR(txt.Lines[lastIdx]), tail...)
-	s.appendLine(insLine, lastContent)
-	s.cursor = Pos{Line: insLine + 1, Col: len(txt.Lines[lastIdx])}
+	last := txt.Lines[lastIdx].Unpack()
+	s.appendLine(insLine, append(slices.Clip(last), tail...))
+	s.cursor = Pos{Line: insLine + 1, Col: len(last)}
 	return start
 }
 

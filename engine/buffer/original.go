@@ -218,7 +218,29 @@ func (o *original) view(oln int64) ([]rune, error) {
 	if r, ok := o.cache.get(oln); ok {
 		return r, nil
 	}
+	content, err := o.bytes(oln)
+	if err != nil {
+		return nil, err
+	}
+	// Undecodable bytes become raw-byte runes so a write puts them back
+	// unchanged (rawbyte.go).
+	decoded := DecodeBytes(content)
+	o.cache.put(oln, decoded)
+	return decoded, nil
+}
 
+// image returns original line oln packed, without touching the cache.
+func (o *original) image(oln int64) (Image, error) {
+	content, err := o.bytes(oln)
+	if err != nil {
+		return Image{}, err
+	}
+	return PackBytes(content), nil
+}
+
+// bytes reads the file bytes of original line oln, which must exist. The
+// slice is good until the next call.
+func (o *original) bytes(oln int64) ([]byte, error) {
 	pos, err := o.start(oln)
 	if err != nil {
 		return nil, err
@@ -236,12 +258,7 @@ func (o *original) view(oln int64) ([]rune, error) {
 	if cap(content) <= scanChunk {
 		o.lineBuf = content // for the next line
 	}
-
-	// Undecodable bytes become raw-byte runes so a write puts them back
-	// unchanged (rawbyte.go).
-	decoded := DecodeBytes(content)
-	o.cache.put(oln, decoded)
-	return decoded, nil
+	return content, nil
 }
 
 // start returns the byte offset at which line oln begins, extending the table

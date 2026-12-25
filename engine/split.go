@@ -51,7 +51,7 @@ func (e *Engine) newSiblingScreen() *screen {
 		tagMatchIdx: parent.tagMatchIdx,
 		lastTag:     parent.lastTag,
 	}
-	attachExf(ns, newExf(buffer.NewMem(), ""))
+	attachExf(ns, newExf(buffer.New(), ""))
 	return ns
 }
 

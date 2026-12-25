@@ -53,7 +53,7 @@ func TestChangeWordRegister(t *testing.T) {
 		e, _, _ := newTestEngine(t, c.initial)
 		drive(e, c.keys)
 		got := e.scr.regs.Get(0)
-		if len(got.Lines) != 1 || string(got.Lines[0]) != c.want {
+		if len(got.Lines) != 1 || string(got.Lines[0].Unpack()) != c.want {
 			t.Errorf("keys %q on %q: register %q, want %q", c.keys, c.initial, got.Lines, c.want)
 		}
 	}
@@ -94,7 +94,7 @@ func TestWordOpEmptyLine(t *testing.T) {
 		drive(e, keys)
 		got := e.scr.regs.Get(0)
 		if got.Kind != register.CharWise || len(got.Lines) != 2 ||
-			len(got.Lines[0]) != 0 || len(got.Lines[1]) != 0 {
+			len(got.Lines[0].Unpack()) != 0 || len(got.Lines[1].Unpack()) != 0 {
 			t.Errorf("%s on an empty line: register %v %q, want a charwise line break", keys, got.Kind, got.Lines)
 		}
 	}

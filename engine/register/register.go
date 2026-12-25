@@ -8,7 +8,11 @@
 // reproduce vi's p/P behavior exactly.
 package register
 
-import "slices"
+import (
+	"slices"
+
+	"govi/engine/buffer"
+)
 
 // Kind distinguishes a linewise register (whole lines, put above/below) from a
 // characterwise one (inline text, put before/after the cursor).
@@ -23,16 +27,22 @@ const (
 // linewise register these are whole buffer lines; for a characterwise register
 // Lines[0] is the text after the start column and Lines[len-1] the text before
 // the end column, with any full lines between.
+//
+// The lines hold their own text (buffer.LineStore.Own): a register outlives
+// the buffer it was cut from. The list is never modified, only replaced, so
+// registers share it.
 type Text struct {
 	Kind  Kind
-	Lines [][]rune
+	Lines []buffer.Image
 }
 
-// Clone returns a copy with a list of lines of its own. The lines themselves
-// are shared: a register's lines, like the buffer's (buffer.LineStore.View),
-// are never modified, only replaced, so a large cut costs no copy of its text.
-func (t Text) Clone() Text {
-	return Text{Kind: t.Kind, Lines: slices.Clone(t.Lines)}
+// Chars returns characterwise text.
+func Chars(lines ...[]rune) Text {
+	t := Text{Kind: CharWise, Lines: make([]buffer.Image, len(lines))}
+	for i, ln := range lines {
+		t.Lines[i] = buffer.Pack(ln)
+	}
+	return t
 }
 
 // Empty reports whether the register holds nothing.
@@ -99,10 +109,8 @@ func (s *Set) StoreYank(name rune, t Text) {
 // whether or not a buffer was named. A named buffer is replaced (nvi
 // treats an explicitly named numeric buffer like any other), an upper-case
 // one appended to. The unnamed register always holds just the cut text, not the
-// whole of a buffer appended to. The set keeps t's lines, which must not be
-// modified afterwards (Text.Clone).
+// whole of a buffer appended to. The set keeps t's list of lines.
 func (s *Set) StoreCut(name rune, t Text, numbered bool) {
-	t = t.Clone()
 	s.unnamed = t
 	if numbered {
 		copy(s.numbered[1:], s.numbered[:8]) // shift 1..8 -> 2..9 (cb_rotate)
@@ -173,8 +181,7 @@ func appendText(a, b Text) Text {
 	if b.Empty() {
 		return a
 	}
-	out := a.Clone()
-	out.Lines = append(out.Lines, b.Lines...)
+	out := Text{Kind: a.Kind, Lines: slices.Concat(a.Lines, b.Lines)}
 	if b.Kind == LineWise {
 		out.Kind = LineWise
 	}

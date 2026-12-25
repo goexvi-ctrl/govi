@@ -18,7 +18,7 @@ import (
 // already ignores (no file name).
 func (e *Engine) ceditHistoryInit() {
 	if e.cclStore == nil {
-		e.cclStore = buffer.NewMem()
+		e.cclStore = buffer.New()
 		e.cclLog = undo.New(e.cclStore)
 	}
 }

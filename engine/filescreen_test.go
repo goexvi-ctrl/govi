@@ -97,7 +97,7 @@ func TestExDeleteFlagsAfterName(t *testing.T) {
 			r := e.scr.regs.Get('a')
 			got := ""
 			for _, l := range r.Lines {
-				got += string(l) + "\n"
+				got += string(l.Unpack()) + "\n"
 			}
 			if got != c.reg {
 				t.Errorf("%q: buffer a %q, want %q", c.cmd, got, c.reg)

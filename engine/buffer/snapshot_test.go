@@ -182,8 +182,19 @@ func TestReadErrorIsNotAnEmptyLine(t *testing.T) {
 		t.Fatalf("line 2 = %q, %v", got, err)
 	}
 	// Extending an unreadable line does not make it from an empty one.
-	if r := p.Extend(900, []rune("!")); r != nil {
-		t.Fatalf("Extend of an unreadable line = %q, want nil", r)
+	p.Extend(900, []rune("!"))
+	if !p.isOrig(900) {
+		t.Fatal("Extend of an unreadable line replaced it")
+	}
+	// Nor does undoing a change to one: it is unreadable again, not empty.
+	im := p.Image(900)
+	p.Set(900, []rune("x"))
+	p.SetImage(900, im)
+	if got, err := p.View(900); err == nil {
+		t.Fatalf("the restored line 900 = %q, want an error", string(got))
+	}
+	if _, err := p.Runes(im); err == nil {
+		t.Fatal("Runes of an unreadable line did not fail")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"govi/engine/buffer"
 	"govi/engine/mark"
 	"govi/engine/register"
 	"govi/engine/undo"
@@ -423,21 +424,6 @@ func (s *screen) extendLine(lno int64, suffix []rune) {
 	s.noteLineChange()
 }
 
-// setLineKnown is setLine for callers that already hold the current content of
-// lno (before), letting the undo log skip a redundant store read. before must
-// be the live content of lno; the caller may keep using it afterward.
-func (s *screen) setLineKnown(lno int64, before, runes []rune) {
-	if lno < 1 {
-		return
-	}
-	if s.store.Lines() == 0 {
-		s.setFirstLine(runes)
-		return
-	}
-	s.log.SetKnown(lno, before, runes)
-	s.noteLineChange()
-}
-
 func (s *screen) setFirstLine(runes []rune) {
 	s.log.SetFirst(runes)
 	s.noteLineChange()
@@ -474,12 +460,11 @@ func (s *screen) appendLine(lno int64, runes []rune) {
 	s.appendLineAt(lno, runes, false)
 }
 
-// appendShared appends lines, which are never modified afterwards (lines of
-// the buffer or of a register), after line at.
-func (s *screen) appendShared(at int64, lines [][]rune) {
-	s.log.Grow(len(lines))
+// appendLines appends lines, which hold their own text or come from this
+// buffer, after line at.
+func (s *screen) appendLines(at int64, lines []buffer.Image) {
 	for i, ln := range lines {
-		s.log.InsertShared(at+int64(i)+1, ln)
+		s.log.InsertImage(at+int64(i)+1, ln)
 		s.appendLineDone(at + int64(i))
 	}
 }

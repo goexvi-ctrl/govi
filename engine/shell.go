@@ -702,13 +702,12 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	}
 	// Only real lines are deleted: the vi ! operator on an empty file filters
 	// its one phantom line, which is not in the store.
-	s.log.Grow(int(min(l2, s.store.Lines()) - l1 + 1))
 	for i := min(l2, s.store.Lines()); i >= l1; i-- {
 		s.deleteLine(i)
 		s.rpt[rptDeleted]++ // nvi common/delete.c del
 	}
 	at := l1 - 1
-	s.appendShared(at, outLines)
+	s.appendLines(at, outLines)
 	s.rptCount(rptAdded, int64(len(outLines))) // nvi ex/ex_filter.c
 	// No output leaves the file empty (0 lines), as in nvi, so a later :w
 	// writes 0 bytes rather than a phantom "\n".
@@ -817,7 +816,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 // utility reading the terminal was interrupted. In the terminal the utility
 // reads the terminal (runReadTerminal); elsewhere its standard input is
 // empty.
-func (e *Engine) readFromCommand(cmd string) (lines [][]rune, failed, err error) {
+func (e *Engine) readFromCommand(cmd string) (lines []buffer.Image, failed, err error) {
 	if e.scr.opts.Bool("secure") {
 		return nil, nil, errors.New(secureReadMsg)
 	}
@@ -922,7 +921,7 @@ func (e *Engine) filterAbandoned() {
 	}
 }
 
-func splitOutputLines(s string) [][]rune {
+func splitOutputLines(s string) []buffer.Image {
 	if s == "" {
 		return nil
 	}
@@ -930,9 +929,9 @@ func splitOutputLines(s string) [][]rune {
 	if strings.HasSuffix(s, "\n") {
 		parts = parts[:len(parts)-1]
 	}
-	out := make([][]rune, len(parts))
+	out := make([]buffer.Image, len(parts))
 	for i, p := range parts {
-		out[i] = buffer.DecodeString(p) // keep undecodable bytes (rawbyte.go)
+		out[i] = buffer.PackString(p) // keep undecodable bytes (rawbyte.go)
 	}
 	return out
 }

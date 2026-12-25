@@ -37,50 +37,47 @@ func (m *Mem) View(lno int64) ([]rune, error) {
 	return clip(m.lines[lno-1]), nil
 }
 
-func (m *Mem) Set(lno int64, line []rune) []rune {
+func (m *Mem) Image(lno int64) Image {
 	if lno < 1 || lno > int64(len(m.lines)) {
-		return nil
+		return Image{}
 	}
-	c := cloneRunes(line)
-	m.lines[lno-1] = c
-	return c
+	return Pack(m.lines[lno-1])
 }
+
+func (m *Mem) Own(lno int64) (Image, error) { return m.Image(lno), nil }
+
+func (m *Mem) Runes(im Image) ([]rune, error) { return im.Unpack(), nil }
+
+func (m *Mem) Set(lno int64, line []rune) {
+	if lno < 1 || lno > int64(len(m.lines)) {
+		return
+	}
+	m.lines[lno-1] = cloneRunes(line)
+}
+
+func (m *Mem) SetImage(lno int64, im Image) { m.Set(lno, im.Unpack()) }
 
 // Extend grows line lno in place when its backing array has room. Mem never
 // hands out its stored slice with spare capacity (Set/Insert store exact-size
-// copies, View and Extend clip what they return), so the runes past a stored
-// line's length have never been visible to anyone and may be written.
-func (m *Mem) Extend(lno int64, suffix []rune) []rune {
+// copies, View clips what it returns), so the runes past a stored line's
+// length have never been visible to anyone and may be written.
+func (m *Mem) Extend(lno int64, suffix []rune) {
 	if lno < 1 || lno > int64(len(m.lines)) {
-		return nil
+		return
 	}
-	l := append(m.lines[lno-1], suffix...)
-	m.lines[lno-1] = l
-	return clip(l)
+	m.lines[lno-1] = append(m.lines[lno-1], suffix...)
 }
 
-func (m *Mem) Insert(lno int64, line []rune) []rune {
-	return m.InsertShared(lno, cloneRunes(line))
-}
-
-func (m *Mem) InsertShared(lno int64, line []rune) []rune {
-	if lno < 1 {
-		lno = 1
-	}
-	if lno > int64(len(m.lines))+1 {
-		lno = int64(len(m.lines)) + 1
-	}
-	idx := lno - 1
+func (m *Mem) Insert(lno int64, line []rune) {
+	idx := min(max(lno-1, 0), int64(len(m.lines)))
 	m.lines = append(m.lines, nil)
 	copy(m.lines[idx+1:], m.lines[idx:])
-	c := clip(line)
-	m.lines[idx] = c
-	return c
+	m.lines[idx] = cloneRunes(line)
 }
 
-func (m *Mem) Append(lno int64, line []rune) []rune {
-	return m.Insert(lno+1, line)
-}
+func (m *Mem) InsertImage(lno int64, im Image) { m.Insert(lno, im.Unpack()) }
+
+func (m *Mem) Append(lno int64, line []rune) { m.Insert(lno+1, line) }
 
 func (m *Mem) Delete(lno int64) {
 	if lno < 1 || lno > int64(len(m.lines)) {

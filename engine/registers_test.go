@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 // regCase runs keys on initial and checks the buffer text and the cursor
 // (1-based line, 0-based column; line 0 skips the cursor check). The expected
@@ -189,4 +192,18 @@ func TestCountedPutLinewise(t *testing.T) {
 		{"empty 3P", "  ab cd\nef\n", ":%d\r3P", "  ab cd\nef\n  ab cd\nef\n  ab cd\nef", 1, 2},
 		{"empty 2pu", "  ab cd\nef\n", "yj:%d\r2pu", "", 1, 0},
 	})
+}
+
+// TestRegisterOutlivesBuffer: a line cut from a file is put as it was after
+// the file is left for another, whose buffer has a line of that number too.
+func TestRegisterOutlivesBuffer(t *testing.T) {
+	e, _, path := newTestEngine(t, "one\ntwo\n")
+	other := path + ".other"
+	if err := os.WriteFile(other, []byte("ONE\nTWO\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	drive(e, "yy:e "+other+"\rp")
+	if got := bufText(e); got != "ONE\none\nTWO" {
+		t.Errorf("after yy, :e and p: %q", got)
+	}
 }

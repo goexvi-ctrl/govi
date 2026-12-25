@@ -34,7 +34,7 @@ func TestOpWordLineEnd(t *testing.T) {
 	e, _, _ := newTestEngine(t, a)
 	drive(e, "wdw")
 	curAt(t, e, 1, 1, "cursor after wdw")
-	if got := e.scr.regs.Get(0); len(got.Lines) != 1 || string(got.Lines[0]) != "b" {
+	if got := e.scr.regs.Get(0); len(got.Lines) != 1 || string(got.Lines[0].Unpack()) != "b" {
 		t.Errorf("wdw register %q, want just \"b\"", got.Lines)
 	}
 }

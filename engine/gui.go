@@ -381,7 +381,7 @@ func (e *Engine) RangeText(a, b Pos) string {
 	txt := e.collectChars(a, b)
 	parts := make([]string, len(txt.Lines))
 	for i, ln := range txt.Lines {
-		parts[i] = string(ln)
+		parts[i] = string(ln.Unpack())
 	}
 	return strings.Join(parts, "\n")
 }

@@ -1461,7 +1461,7 @@ func (e *Engine) execBuffer(name rune) bool {
 		if i > 0 {
 			rs = append(rs, '\n')
 		}
-		rs = append(rs, ln...)
+		rs = append(rs, ln.Unpack()...)
 	}
 	// A linewise buffer ends every line with a <newline>, including the last
 	// (nvi v_at.c, CB_LMODE). A charwise buffer joins lines without a trailer.

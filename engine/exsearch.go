@@ -274,7 +274,7 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 			// out may contain newlines (from a literal ^V-quoted CR in the
 			// replacement): split it into one or more buffer lines.
 			segs := splitRunes(out, '\n')
-			s.storeSplitLine(lno, in, segs)
+			s.storeSplitLine(lno, segs)
 			added := int64(len(segs) - 1)
 			end += added
 			lno += added
@@ -620,7 +620,7 @@ func (e *Engine) substConfirmApply() {
 	// A literal newline in the replacement splits the line, as in the
 	// unconfirmed path.
 	segs := splitRunes(full, '\n')
-	s.storeSplitLine(sc.lno, in, segs)
+	s.storeSplitLine(sc.lno, segs)
 	added := int64(len(segs) - 1)
 	sc.end += added
 	sc.lno += added
@@ -1168,18 +1168,18 @@ func splitDelim(r []rune, delim rune, max int) []string {
 	return parts
 }
 
-// storeSplitLine replaces line lno (whose current content is in) with the
+// storeSplitLine replaces line lno with the
 // pieces of a substitution result split at its newlines. As nvi does
 // (ex_subst.c: db_insert of each piece before lno, then db_set of the last),
 // every piece but the last is inserted before lno and the original line keeps
 // the last piece, so its marks move to the last piece and a running :g ends
 // on the last inserted line.
-func (s *screen) storeSplitLine(lno int64, in []rune, segs [][]rune) {
+func (s *screen) storeSplitLine(lno int64, segs [][]rune) {
 	n := int64(len(segs) - 1)
 	for i := int64(0); i < n; i++ {
 		s.insertLine(lno+i, segs[i])
 	}
-	s.setLineKnown(lno+n, in, segs[n])
+	s.setLine(lno+n, segs[n])
 }
 
 func splitRunes(r []rune, sep rune) [][]rune {
@@ -1207,7 +1207,7 @@ func splitRunes(r []rune, sep rune) [][]rune {
 // trailing newline (matching how files load into the buffer). It also returns
 // the number of bytes read, newlines left out (nvi ex_readfp's character
 // count). A ^C stops the read of a named pipe, which can wait for ever.
-func (e *Engine) readFileLinesN(path string) ([][]rune, int, error) {
+func (e *Engine) readFileLinesN(path string) ([]buffer.Image, int, error) {
 	// nvi ex_read (ex/ex_read.c): "Historically, vi did not permit reads from
 	// non-regular files, nor did it distinguish between "read !" and "read!",
 	// so there was no way to "force" it."
@@ -1223,16 +1223,5 @@ func (e *Engine) readFileLinesN(path string) ([][]rune, int, error) {
 		return nil, 0, err
 	}
 	str := string(b)
-	if str == "" {
-		return nil, 0, nil
-	}
-	parts := strings.Split(str, "\n")
-	if strings.HasSuffix(str, "\n") {
-		parts = parts[:len(parts)-1]
-	}
-	out := make([][]rune, len(parts))
-	for i, p := range parts {
-		out[i] = buffer.DecodeString(p) // keep undecodable bytes (rawbyte.go)
-	}
-	return out, len(b) - strings.Count(str, "\n"), nil
+	return splitOutputLines(str), len(str) - strings.Count(str, "\n"), nil
 }

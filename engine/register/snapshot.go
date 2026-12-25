@@ -1,6 +1,10 @@
 package register
 
-import "slices"
+import (
+	"slices"
+
+	"govi/engine/buffer"
+)
 
 // Session snapshots. Registers survive a session handed to another editor
 // process (govi's :gui, which moves the terminal session into GoVi.app), so
@@ -117,7 +121,7 @@ func (s *Set) Restore(snap Snapshot) {
 func exportText(t Text) SnapText {
 	out := SnapText{Kind: t.Kind}
 	for _, ln := range t.Lines {
-		out.Lines = append(out.Lines, string(ln))
+		out.Lines = append(out.Lines, string(ln.Unpack()))
 	}
 	return out
 }
@@ -125,7 +129,7 @@ func exportText(t Text) SnapText {
 func importText(t SnapText) Text {
 	out := Text{Kind: t.Kind}
 	for _, ln := range t.Lines {
-		out.Lines = append(out.Lines, []rune(ln))
+		out.Lines = append(out.Lines, buffer.Pack([]rune(ln)))
 	}
 	return out
 }

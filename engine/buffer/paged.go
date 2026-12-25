@@ -22,17 +22,25 @@ type Paged struct {
 	// indices into it stay valid forever. Each index is referenced by at most
 	// one span: a stored line gets a new slot, in a span of its own or at the
 	// end of one that ran up to it (growLast), split divides a span's slots
-	// between its parts, and nothing copies a span. So when a
-	// line comes from add, its slot is private to that line, and Set may point
-	// the slot at a new slice (and Delete may clear it) without affecting any
-	// other line. The slices themselves are never modified in place, so a
-	// slice handed out by Set/Insert/View stays valid and unchanged.
-	//
-	// A slot's slice may have spare capacity (Extend grows lines in place).
-	// The slot is the only full-capacity reference to it: Set/Insert return
-	// exact-size copies and View/Extend clip what they hand out, so the runes
-	// past a slot's length have never been visible outside the store.
-	add  [][]rune
+	// between its parts, and nothing copies a span. So when a line comes from
+	// add, its slot is private to that line, and Set may point the slot at a
+	// new Image (and Delete may clear it) without affecting any other line.
+	// Undo can put an original line back into a slot; its Image then names
+	// that line instead of holding text.
+	add Chunks[Image]
+
+	// hot is the line being edited, kept as runes: typing in a long line
+	// would otherwise pack and unpack all of it for every character. slot is
+	// its index in add (-1: none). dirty means that add[slot] is out of date
+	// and runes is the line. runes may have spare capacity, which Extend
+	// grows into; View clips what it hands out, so the runes past its length
+	// have never been visible outside the store.
+	hot struct {
+		slot  int64
+		runes []rune
+		dirty bool
+	}
+
 	root *node
 
 	// rerr is the first failure to read the original since TakeReadErr.
@@ -159,7 +167,7 @@ func NewPagedFile(path string, tmpDirs ...string) (p *Paged, c io.Closer, fi os.
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return &Paged{orig: snap.orig, root: rootFor(snap.orig)}, snap.closer, snap.fi, nil
+	return pagedOver(snap.orig), snap.closer, snap.fi, nil
 }
 
 func newPaged(src sourceAt, tee io.Writer) (*Paged, error) {
@@ -167,7 +175,26 @@ func newPaged(src sourceAt, tee io.Writer) (*Paged, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Paged{orig: o, root: rootFor(o)}, nil
+	return pagedOver(o), nil
+}
+
+// pagedOver is a store showing every line of o, unedited.
+func pagedOver(o *original) *Paged {
+	p := &Paged{orig: o, root: rootFor(o)}
+	p.hot.slot = -1
+	return p
+}
+
+// New returns an empty store for a buffer that is not made from a file.
+func New() *Paged { return NewPagedBytes(nil) }
+
+// NewFromLines returns a store holding the given lines.
+func NewFromLines(lines [][]rune) *Paged {
+	p := New()
+	for _, line := range lines {
+		p.root = p.addAfter(p.root, Pack(line))
+	}
+	return p
 }
 
 // rootFor is the tree of a store showing every line of o, unedited.
@@ -204,22 +231,25 @@ func (p *Paged) TakeReadErr() *ReadError {
 func (p *Paged) origView(lno, oln int64) ([]rune, error) {
 	r, err := p.orig.view(oln)
 	if err != nil && err != ErrNoSuchLine {
-		re := &ReadError{Line: lno, Err: err}
-		if p.rerr == nil {
-			p.rerr = re
-		}
-		return nil, re
+		return nil, p.readError(lno, err)
 	}
 	return r, err
 }
 
-// addAfter stores line, which the store now owns, in the add buffer and
-// returns left with the line after its last. Stored slices are never
-// mutated, so the line is safe to retain read-only (the undo log keeps it as
-// the record's after-image).
-func (p *Paged) addAfter(left *node, line []rune) *node {
-	slot := int64(len(p.add))
-	p.add = append(p.add, line)
+// readError is the failure err to read line lno, noted for TakeReadErr.
+func (p *Paged) readError(lno int64, err error) error {
+	re := &ReadError{Line: lno, Err: err}
+	if p.rerr == nil {
+		p.rerr = re
+	}
+	return re
+}
+
+// addAfter stores im in the add buffer and returns left with that line after
+// its last.
+func (p *Paged) addAfter(left *node, im Image) *node {
+	slot := int64(p.add.Len())
+	p.add.Append(im)
 	if growLast(left, slot) {
 		return left
 	}
@@ -250,104 +280,193 @@ func growLast(t *node, slot int64) bool {
 func (p *Paged) Lines() int64 { return lc(p.root) }
 
 func (p *Paged) Get(lno int64) ([]rune, error) {
-	if lno < 1 || lno > p.Lines() {
-		return nil, ErrNoSuchLine
-	}
-	sp, off := locate(p.root, lno-1)
-	if sp.fromAdd {
-		return cloneRunes(p.add[sp.start+off]), nil
-	}
-	r, err := p.origView(lno, sp.start+off)
+	// A private copy: the caller may modify it, and the slice View returns
+	// must not change.
+	r, err := p.View(lno)
 	if err != nil {
 		return nil, err
 	}
-	// A private copy: the caller may modify it, and the cached decode must
-	// not change.
 	return cloneRunes(r), nil
 }
 
-// View returns the stored line without copying it (see LineStore.View). An
-// edited line is the add buffer's own slice; an unedited one is the original's
-// cached decode, which is likewise never modified.
+// View returns the line without copying it (see LineStore.View): the cached
+// decode of an unedited or an edited line, or the hot line's runes. None of
+// them is ever modified.
 func (p *Paged) View(lno int64) ([]rune, error) {
 	if lno < 1 || lno > p.Lines() {
 		return nil, ErrNoSuchLine
 	}
 	sp, off := locate(p.root, lno-1)
+	at := sp.start + off
 	if sp.fromAdd {
-		return clip(p.add[sp.start+off]), nil
+		if at == p.hot.slot {
+			return clip(p.hot.runes), nil
+		}
+		oln, ok := p.slot(at).original()
+		if !ok {
+			return clip(p.slotRunes(at)), nil
+		}
+		at = oln
 	}
-	r, err := p.origView(lno, sp.start+off)
+	r, err := p.origView(lno, at)
 	return clip(r), err
 }
 
-// Set replaces line lno. A line that already lives in the add buffer has a
-// slot of its own (see Paged), so the slot is simply pointed at the new copy:
-// no tree surgery, and the superseded copy is no longer referenced by the
-// store. Repeated edits of one line (typing in insert mode) therefore keep one
-// stored copy, not one per edit. An original line is split out of its span and
-// replaced by a new add-buffer span.
-func (p *Paged) Set(lno int64, line []rune) []rune {
-	if lno < 1 || lno > p.Lines() {
-		return nil
+// slotRunes returns the runes of an add slot that holds its own text. They
+// are kept in the cache of decoded lines, under a key no original line has.
+func (p *Paged) slotRunes(slot int64) []rune {
+	if r, ok := p.orig.cache.get(slotKey(slot)); ok {
+		return r
 	}
-	if sp, off := locate(p.root, lno-1); sp.fromAdd {
-		c := cloneRunes(line)
-		p.add[sp.start+off] = c
-		return c
-	}
-	left, rest := split(p.root, lno-1)
-	_, right := split(rest, 1) // drop the old single line
-	c := cloneRunes(line)
-	p.root = merge(p.addAfter(left, c), right)
-	return c
+	r := p.slot(slot).Unpack()
+	p.orig.cache.put(slotKey(slot), r)
+	return r
 }
 
-// Extend appends suffix to line lno. A line living in the add buffer grows in
-// its own slot: the slot's slice is the only full-capacity reference to its
-// backing array (everything handed out is clipped to the length at the time),
-// so runes past its length have never been seen and appending there cannot
-// change any slice handed out earlier. append's geometric growth makes a run
-// of single-rune extensions amortized O(1) each. An original line goes through
-// Set, which moves it into the add buffer.
-func (p *Paged) Extend(lno int64, suffix []rune) []rune {
+// slot is the content of an add slot.
+func (p *Paged) slot(slot int64) *Image { return p.add.At(int(slot)) }
+
+func slotKey(slot int64) int64 { return -1 - slot }
+
+// Image returns the content of line lno without reading the file.
+func (p *Paged) Image(lno int64) Image {
 	if lno < 1 || lno > p.Lines() {
-		return nil
+		return Image{}
 	}
 	sp, off := locate(p.root, lno-1)
+	at := sp.start + off
 	if !sp.fromAdd {
-		cur, err := p.origView(lno, sp.start+off)
-		if err != nil {
-			return nil
-		}
-		nl := make([]rune, 0, len(cur)+len(suffix))
-		nl = append(append(nl, cur...), suffix...)
-		return p.Set(lno, nl)
+		return originalImage(at)
 	}
-	l := append(p.add[sp.start+off], suffix...)
-	p.add[sp.start+off] = l
-	return clip(l)
+	if at == p.hot.slot {
+		p.packHot()
+	}
+	return *p.slot(at)
 }
 
-func (p *Paged) Insert(lno int64, line []rune) []rune {
-	return p.InsertShared(lno, cloneRunes(line))
+// Own returns the content of line lno as an Image holding its own text. An
+// unedited line is read from the file without going through the cache.
+func (p *Paged) Own(lno int64) (Image, error) {
+	im := p.Image(lno)
+	oln, ok := im.original()
+	if !ok {
+		return im, nil
+	}
+	im, err := p.orig.image(oln)
+	if err != nil {
+		return Image{}, p.readError(lno, err)
+	}
+	return im, nil
 }
 
-func (p *Paged) InsertShared(lno int64, line []rune) []rune {
-	k := lno - 1
-	if k < 0 {
-		k = 0
+func (p *Paged) Runes(im Image) ([]rune, error) {
+	if oln, ok := im.original(); ok {
+		r, err := p.origView(oln+1, oln)
+		return clip(r), err
 	}
-	if k > p.Lines() {
-		k = p.Lines()
+	return im.Unpack(), nil
+}
+
+// packHot brings the hot line's slot up to date.
+func (p *Paged) packHot() {
+	if p.hot.dirty {
+		*p.slot(p.hot.slot) = Pack(p.hot.runes)
+		p.hot.dirty = false
 	}
-	line = clip(line)
+}
+
+// setHot makes slot the hot line, holding runes, which the store now owns.
+func (p *Paged) setHot(slot int64, runes []rune) {
+	if slot != p.hot.slot {
+		p.packHot()
+		p.orig.cache.drop(slotKey(slot))
+	}
+	p.hot.slot, p.hot.runes, p.hot.dirty = slot, runes, true
+	*p.slot(slot) = Image{}
+}
+
+// setSlot replaces the content of an add slot.
+func (p *Paged) setSlot(slot int64, im Image) {
+	if slot == p.hot.slot {
+		p.hot.slot, p.hot.runes, p.hot.dirty = -1, nil, false
+	} else {
+		p.orig.cache.drop(slotKey(slot))
+	}
+	*p.slot(slot) = im
+}
+
+// ownSlot returns the add slot of line lno. An original line has none: it is
+// split out of its span and replaced by an add-buffer span with a new slot.
+func (p *Paged) ownSlot(lno int64) int64 {
+	if sp, off := locate(p.root, lno-1); sp.fromAdd {
+		return sp.start + off
+	}
+	slot := int64(p.add.Len())
+	left, rest := split(p.root, lno-1)
+	_, right := split(rest, 1) // drop the old single line
+	p.root = merge(p.addAfter(left, Image{}), right)
+	return slot
+}
+
+// hotMin is the length from which a line that is set becomes the hot line at
+// once. A shorter one is cheap to pack.
+const hotMin = 4096
+
+// Set replaces line lno. An edited line keeps its slot (see Paged), so there
+// is no tree surgery, and the superseded content is no longer referenced by
+// the store. Repeated edits of one line (typing in insert mode) therefore
+// keep one stored copy, not one per edit.
+func (p *Paged) Set(lno int64, line []rune) {
+	if lno < 1 || lno > p.Lines() {
+		return
+	}
+	slot := p.ownSlot(lno)
+	if slot == p.hot.slot || len(line) >= hotMin {
+		p.setHot(slot, cloneRunes(line))
+		return
+	}
+	p.setSlot(slot, Pack(line))
+}
+
+func (p *Paged) SetImage(lno int64, im Image) {
+	if lno < 1 || lno > p.Lines() {
+		return
+	}
+	p.setSlot(p.ownSlot(lno), im)
+}
+
+// Extend appends suffix to line lno. The hot line grows in its own backing
+// array: hot.runes is the only full-capacity reference to it (everything
+// handed out is clipped to the length at the time), so runes past its length
+// have never been seen and appending there cannot change any slice handed out
+// earlier. append's geometric growth makes a run of single-rune extensions
+// amortized O(1) each. Any other line becomes the hot line first.
+func (p *Paged) Extend(lno int64, suffix []rune) {
+	if lno < 1 || lno > p.Lines() {
+		return
+	}
+	if sp, off := locate(p.root, lno-1); sp.fromAdd && sp.start+off == p.hot.slot {
+		p.setHot(p.hot.slot, append(p.hot.runes, suffix...))
+		return
+	}
+	cur, err := p.View(lno)
+	if err != nil {
+		return
+	}
+	line := make([]rune, 0, len(cur)+len(suffix))
+	line = append(append(line, cur...), suffix...)
+	p.setHot(p.ownSlot(lno), line)
+}
+
+func (p *Paged) Insert(lno int64, line []rune) { p.InsertImage(lno, Pack(line)) }
+
+func (p *Paged) InsertImage(lno int64, im Image) {
+	k := min(max(lno-1, 0), p.Lines())
 	left, right := split(p.root, k)
-	p.root = merge(p.addAfter(left, line), right)
-	return line
+	p.root = merge(p.addAfter(left, im), right)
 }
 
-func (p *Paged) Append(lno int64, line []rune) []rune { return p.Insert(lno+1, line) }
+func (p *Paged) Append(lno int64, line []rune) { p.Insert(lno+1, line) }
 
 func (p *Paged) Delete(lno int64) {
 	if lno < 1 || lno > p.Lines() {
@@ -357,7 +476,7 @@ func (p *Paged) Delete(lno int64) {
 	// drop the store's reference to its content. An undo re-inserts the line
 	// into a fresh slot.
 	if sp, off := locate(p.root, lno-1); sp.fromAdd {
-		p.add[sp.start+off] = nil
+		p.setSlot(sp.start+off, Image{})
 	}
 	left, rest := split(p.root, lno-1)
 	_, right := split(rest, 1)

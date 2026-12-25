@@ -240,7 +240,7 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 		// replaceBuffer drops the file handle, marks, undo log and recovery
 		// state of whatever the host opened; everything below installs the
 		// session's own.
-		e.replaceBuffer(buffer.NewMemFromLines(lines), name)
+		e.replaceBuffer(buffer.NewFromLines(lines), name)
 		sc.modified = true
 	}
 	sc.tempFile = b.Temporary || wasTemp

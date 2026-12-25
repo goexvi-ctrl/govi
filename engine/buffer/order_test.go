@@ -111,19 +111,19 @@ func TestTreeDepth(t *testing.T) {
 	}
 }
 
-// A line given to InsertShared is kept as it is, and no later edit of the
-// buffer writes into it, or into the lines next to it in the same node.
-func TestInsertShared(t *testing.T) {
+// An image put into the buffer more than once is one line for each: no edit
+// of one shows in the others, or in the image.
+func TestInsertImage(t *testing.T) {
 	for name, s := range map[string]LineStore{"paged": NewPagedBytes([]byte("a\nb\n")), "mem": NewMem()} {
-		line := append(make([]rune, 0, 64), []rune("shared")...)
+		im := Pack([]rune("shared"))
 		for i := int64(1); i <= 3; i++ {
-			s.InsertShared(i, line)
+			s.InsertImage(i, im)
 		}
 		s.Extend(2, []rune("!!"))
 		s.Set(3, []rune("other"))
 		s.Delete(1)
-		if got := string(line[:cap(line)][:8]); got != "shared\x00\x00" {
-			t.Errorf("%s: the shared line became %q", name, got)
+		if got, err := s.Runes(im); err != nil || string(got) != "shared" {
+			t.Errorf("%s: the image became %q, %v", name, string(got), err)
 		}
 		for i, want := range []string{"shared!!", "other"} {
 			if got, err := s.Get(int64(i + 1)); err != nil || string(got) != want {

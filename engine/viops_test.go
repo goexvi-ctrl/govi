@@ -32,7 +32,7 @@ func TestOpSentenceForward(t *testing.T) {
 
 	e, _, _ := newTestEngine(t, "One.\nTwo\nx\n")
 	drive(e, "ld)")
-	if got := e.scr.regs.Get(0); len(got.Lines) != 2 || string(got.Lines[0]) != "ne." || len(got.Lines[1]) != 0 {
+	if got := e.scr.regs.Get(0); len(got.Lines) != 2 || string(got.Lines[0].Unpack()) != "ne." || len(got.Lines[1].Unpack()) != 0 {
 		t.Errorf("ld) register %q, want \"ne.\" and the line break", got.Lines)
 	}
 }

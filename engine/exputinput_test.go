@@ -108,7 +108,7 @@ func TestShiftAndChangeCutDefaultBuffer(t *testing.T) {
 	// The numbered buffers are not rotated.
 	e, _, _ := newTestEngine(t, "a1\nb2\nc3\n")
 	drive(e, "dd>>")
-	if got := e.scr.regs.Get('1'); len(got.Lines) != 1 || string(got.Lines[0]) != "a1" {
+	if got := e.scr.regs.Get('1'); len(got.Lines) != 1 || string(got.Lines[0].Unpack()) != "a1" {
 		t.Errorf(">> changed \"1 to %q", got.Lines)
 	}
 }

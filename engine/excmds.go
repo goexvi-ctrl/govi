@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"govi/engine/buffer"
 	"govi/engine/mark"
 	"govi/engine/register"
 )
@@ -233,7 +234,7 @@ func (e *Engine) exPut(c *exCmd) error {
 		// of line 1, and into an empty file the text becomes the file, as p
 		// does there.
 		if s.store.Lines() == 0 {
-			s.appendShared(0, txt.Lines)
+			s.appendLines(0, txt.Lines)
 			s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 			s.cursor = Pos{Line: 1}
 			e.endChange()
@@ -250,7 +251,7 @@ func (e *Engine) exPut(c *exCmd) error {
 		e.endChange()
 		return nil
 	}
-	s.appendShared(at, txt.Lines)
+	s.appendLines(at, txt.Lines)
 	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	e.endChange()
 	// POSIX and govi: the last line put; nvi the first (catalog D083).
@@ -361,13 +362,13 @@ func (e *Engine) exMove(c *exCmd) error {
 		return fmt.Errorf("Destination line is inside move range") // ex_move.c
 	}
 	s := e.scr
-	lines := e.collectLines(l1, l2).Lines
+	lines := e.lineImages(l1, l2)
 	n := l2 - l1 + 1
 	e.beginChange()
 	// nvi appends the copy at the destination first and deletes the shifted
 	// source after; the order is observable through a running global's
 	// last-edit line (ex_g_insdel), so keep it.
-	s.appendShared(dest, lines)
+	s.appendLines(dest, lines)
 	cur := dest // moving down: the block settles at dest-n+1..dest
 	src1, src2 := l1, l2
 	if dest < l1 {
@@ -395,9 +396,9 @@ func (e *Engine) exCopy(c *exCmd) error {
 		return err
 	}
 	s := e.scr
-	lines := e.collectLines(l1, l2).Lines
+	lines := e.lineImages(l1, l2)
 	e.beginChange()
-	s.appendShared(dest, lines)
+	s.appendLines(dest, lines)
 	s.rptCount(rptAdded, int64(len(lines))) // nvi ex_copy: common/put.c
 	e.endChange()
 	s.cursor = Pos{Line: clampLine(s, dest+int64(len(lines))), Col: 0}
@@ -1108,7 +1109,7 @@ func (e *Engine) exAt(c *exCmd) error {
 // atRun runs the buffer's lines as :@ does, from line j of the buffer for
 // line lno of the range on. A line that waits for :s///c answers stops the
 // run, which goes on when the session is over.
-func (e *Engine) atRun(addressed bool, lines [][]rune, lno, l2 int64, j int) error {
+func (e *Engine) atRun(addressed bool, lines []buffer.Image, lno, l2 int64, j int) error {
 	// A buffer that runs itself would nest until the Go stack overflowed; vi's
 	// @ has the same limit (D279).
 	if e.exAtDepth >= maxAtDepth {
@@ -1133,7 +1134,7 @@ func (e *Engine) atRun(addressed bool, lines [][]rune, lno, l2 int64, j int) err
 			if e.Interrupted() {
 				return withDiscard(errInterrupted)
 			}
-			err := e.exExecute(string(lines[j]))
+			err := e.exExecute(string(lines[j].Unpack()))
 			if sc := e.scr.subConfirm; sc != nil {
 				nl, nj := lno, j+1
 				sc.then = append(sc.then, func(err error) error {
@@ -1240,7 +1241,7 @@ func (e *Engine) exQuit(c *exCmd) error {
 func (e *Engine) exRead(c *exCmd) error {
 	arg := trimExBlanks(c.arg)
 	// :[line]r !cmd inserts a shell command's output instead of a file.
-	var data [][]rune
+	var data []buffer.Image
 	// readMsg is nvi's ex_readfp message for a file read: "name: N lines,
 	// M characters" (the count of bytes, newlines left out; "lines" even for
 	// one).
@@ -1316,7 +1317,7 @@ func (e *Engine) exRead(c *exCmd) error {
 		}
 	}
 	e.beginChange()
-	s.appendShared(at, data) // ours alone: just read
+	s.appendLines(at, data)
 	if filter {
 		s.rptCount(rptAdded, int64(len(data))) // nvi ex/ex_filter.c
 	}

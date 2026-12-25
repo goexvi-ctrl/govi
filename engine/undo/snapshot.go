@@ -1,5 +1,7 @@
 package undo
 
+import "govi/engine/buffer"
+
 // Session snapshots. A host that hands an edit session to another editor
 // process (govi's :gui, which moves the terminal session into GoVi.app) has to
 // carry the undo/redo stacks with the buffer text, or the user loses the
@@ -51,9 +53,19 @@ type Snapshot struct {
 	Redo []ChangeSet `json:"redo,omitempty"`
 }
 
-// Snapshot returns a copy of the committed undo and redo stacks.
+// Snapshot returns a copy of the committed undo and redo stacks. It is empty
+// when a line in them has to be read from the file and cannot be: undoing the
+// changes around a missing one would put wrong text in the buffer.
 func (l *Log) Snapshot() Snapshot {
-	return Snapshot{Undo: exportSets(l.undo), Redo: exportSets(l.redo)}
+	undo, err := l.exportSets(l.undo)
+	if err != nil {
+		return Snapshot{}
+	}
+	redo, err := l.exportSets(l.redo)
+	if err != nil {
+		return Snapshot{}
+	}
+	return Snapshot{Undo: undo, Redo: redo}
 }
 
 // Restore replaces the undo and redo stacks with the snapshot's. The log's
@@ -62,26 +74,35 @@ func (l *Log) Snapshot() Snapshot {
 func (l *Log) Restore(s Snapshot) {
 	l.undo = importSets(s.Undo)
 	l.redo = importSets(s.Redo)
-	l.cur = nil
+	l.cur, l.pend = buffer.Chunks[rec]{}, false
 	l.open = 0
 	// The store is untouched, but a restored history is a new log as far as
 	// any generation-keyed cache can tell: make every consumer start over.
 	l.resetJournal()
 }
 
-func exportSets(sets []changeset) []ChangeSet {
+func (l *Log) exportSets(sets []changeset) ([]ChangeSet, error) {
 	if len(sets) == 0 {
-		return nil
+		return nil, nil
 	}
 	out := make([]ChangeSet, len(sets))
 	for i, cs := range sets {
-		recs := make([]Record, len(cs.recs))
-		for j, r := range cs.recs {
+		recs := make([]Record, cs.recs.Len())
+		for j := range recs {
+			r := cs.recs.At(j)
+			before, err := l.store.Runes(r.before)
+			if err != nil {
+				return nil, err
+			}
+			after, err := l.store.Runes(r.after)
+			if err != nil {
+				return nil, err
+			}
 			recs[j] = Record{
 				Kind:   Kind(r.kind),
 				Line:   r.lno,
-				Before: string(r.before),
-				After:  string(r.after),
+				Before: string(before),
+				After:  string(after),
 			}
 			if r.kind == recMark {
 				recs[j].Mark, recs[j].Col = string(r.name), r.col
@@ -89,7 +110,7 @@ func exportSets(sets []changeset) []ChangeSet {
 		}
 		out[i] = ChangeSet{Records: recs, Before: cs.before, After: cs.after}
 	}
-	return out
+	return out, nil
 }
 
 func importSets(sets []ChangeSet) []changeset {
@@ -98,20 +119,21 @@ func importSets(sets []ChangeSet) []changeset {
 	}
 	out := make([]changeset, len(sets))
 	for i, cs := range sets {
-		recs := make([]rec, len(cs.Records))
-		for j, r := range cs.Records {
-			recs[j] = rec{
+		var recs buffer.Chunks[rec]
+		for _, r := range cs.Records {
+			nr := rec{
 				kind:   recKind(r.Kind),
 				lno:    r.Line,
-				before: []rune(r.Before),
-				after:  []rune(r.After),
+				before: buffer.Pack([]rune(r.Before)),
+				after:  buffer.Pack([]rune(r.After)),
 			}
 			if r.Kind == KindMark {
 				if name := []rune(r.Mark); len(name) > 0 {
-					recs[j].name = name[0]
+					nr.name = name[0]
 				}
-				recs[j].col = r.Col
+				nr.col = r.Col
 			}
+			recs.Append(nr)
 		}
 		out[i] = changeset{recs: recs, before: cs.Before, after: cs.After}
 	}

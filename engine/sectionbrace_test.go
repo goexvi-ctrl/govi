@@ -53,7 +53,7 @@ func TestSectionBraceStopsOperator(t *testing.T) {
 	r := e.scr.regs.Get(0)
 	var got []string
 	for _, ln := range r.Lines {
-		got = append(got, string(ln))
+		got = append(got, string(ln.Unpack()))
 	}
 	if r.Kind != register.CharWise || strings.Join(got, "|") != "b|bc|}" {
 		t.Errorf("ly]]: register %v %q, want characterwise b|bc|}", r.Kind, got)

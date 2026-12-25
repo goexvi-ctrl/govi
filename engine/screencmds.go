@@ -481,7 +481,7 @@ func appendBufferDisplay(lines []string, name string, t register.Text) []string 
 	lines = append(lines, "********** "+name+mode)
 	for _, ln := range t.Lines {
 		var b strings.Builder
-		for _, r := range ln {
+		for _, r := range ln.Unpack() {
 			b.WriteString(exCharName(r))
 		}
 		lines = append(lines, b.String())

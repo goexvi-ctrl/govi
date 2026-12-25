@@ -3,9 +3,11 @@ package register
 import (
 	"reflect"
 	"testing"
+
+	"govi/engine/buffer"
 )
 
-func line(s string) Text { return Text{Kind: LineWise, Lines: [][]rune{[]rune(s)}} }
+func line(s string) Text { return Text{Kind: LineWise, Lines: []buffer.Image{buffer.Pack([]rune(s))}} }
 
 // TestOrder: the buffer list is in nvi's cutq order: a buffer is added at the
 // head when a cut first creates it, upper-case names fold, the numbered
@@ -35,7 +37,7 @@ func TestOrder(t *testing.T) {
 		t.Fatalf("after six deletes: %q, want %q", string(got), string(want))
 	}
 	if got := s.Get('9'); !reflect.DeepEqual(got, line("three")) {
-		t.Fatalf(`"9 = %q, want three`, got.Lines)
+		t.Fatalf(`"9 = %q, want three`, got.Lines[0].Unpack())
 	}
 	s.StoreCut(0, line("d"), true) // "9 falls off
 	if got, want := s.Order(), []rune("1234567ab"); !reflect.DeepEqual(got, want) {
