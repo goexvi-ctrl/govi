@@ -9507,7 +9507,7 @@ checked; entries checked only by reading nvi's source say so.
 - Keys: `l##x`
 - nvi: "Cursor not in a number", and the cursor is now on the `b`, so `x` deletes that. When the command succeeds the cursor stays on the blank.
 - govi: the cursor does not move in either case.
-- KEEP (proposed 2026-12-24): a failed command should not move the cursor; v_increment.c sets sp->cno for its refresh and does not set it back.
+- KEEP (user, 2026-12-24): a failed command should not move the cursor; v_increment.c sets sp->cno for its refresh and does not set it back.
 - Found by: diff fuzz, 2026-12-24
 
 <a id="D590"></a>
@@ -9519,7 +9519,7 @@ checked; entries checked only by reading nvi's source say so.
 - Keys: `Rxy^T<Esc>`
 - nvi: `xy<tab>defghijklmnop`: ` qrst`, which was never typed over, is lost.
 - govi: `xy<tab>defghijklmnop qrst`.
-- KEEP (proposed 2026-12-24): nvi bug, it loses text. Related: [D285](#D285).
+- KEEP (user, 2026-12-24): nvi bug, it loses text. Related: [D285](#D285).
 - Found by: diff fuzz, 2026-12-24
 
 <a id="D591"></a>
@@ -9531,7 +9531,7 @@ checked; entries checked only by reading nvi's source say so.
 - Keys: `:9;1p<CR>`
 - nvi: the `;` makes line 9 the current line; the command fails, the cursor goes to line 1, column 0, and the next key only dismisses the messages.
 - govi: "Illegal address: only 3 lines in the file"; the cursor goes to the last line, and the next key is a command.
-- KEEP (proposed 2026-12-24): line 1 is only where nvi's vi/v_ex.c goes when the current line does not exist. With an address that exists (`:3;9p`) both leave the cursor there.
+- KEEP (user, 2026-12-24): line 1 is only where nvi's vi/v_ex.c goes when the current line does not exist. With an address that exists (`:3;9p`) both leave the cursor there.
 - Found by: diff fuzz, 2026-12-24
 
 ## Excluded / not counted
