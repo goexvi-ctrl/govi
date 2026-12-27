@@ -348,6 +348,18 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     var hasText: Bool { true }
 
+    // Every key must arrive as typed: vi commands are plain characters, and
+    // the text is as often code as prose. With the defaults the system turns
+    // "..." into an ellipsis (so u... undid too little), "--" into a dash and
+    // straight quotes into curly ones, by sending deletes and new text. GoVi
+    // does its own spell checking.
+    var autocorrectionType: UITextAutocorrectionType = .no
+    var autocapitalizationType: UITextAutocapitalizationType = .none
+    var spellCheckingType: UITextSpellCheckingType = .no
+    var smartQuotesType: UITextSmartQuotesType = .no
+    var smartDashesType: UITextSmartDashesType = .no
+    var smartInsertDeleteType: UITextSmartInsertDeleteType = .no
+
     func insertText(_ text: String) {
         noteHardwareInput { [weak self] in self?.insertText(text) }
         stopMomentum()
