@@ -101,3 +101,59 @@ func TestChangeMemory(t *testing.T) {
 		t.Errorf("after undo: %q, %v", string(got), err)
 	}
 }
+
+// TestShortLivedText: the text a line has for a moment, between two commands
+// of a :g or in a register that the next line replaces, does not stay in
+// memory with the text undo keeps. The two were packed into the same chunks,
+// and :g/x/d kept every line it deleted.
+func TestShortLivedText(t *testing.T) {
+	const lines, width = 20_000, 1000
+	line := make([]rune, width-1)
+	for _, tc := range []struct {
+		name string
+		max  uint64 // bytes for each line
+		do   func(l *Log, store buffer.LineStore, i int64)
+	}{
+		{"delete", 100, func(l *Log, store buffer.LineStore, i int64) {
+			store.Own(1)
+			l.Begin(Pos{})
+			l.Delete(1)
+			l.End(Pos{})
+		}},
+		{"changes", width + 300, func(l *Log, store buffer.LineStore, i int64) {
+			for k := range 5 {
+				store.Own(i)
+				for j := range line {
+					line[j] = rune('a' + k)
+				}
+				l.Begin(Pos{})
+				l.Set(i, line)
+				l.End(Pos{})
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := buffer.NewPagedBytes([]byte(strings.Repeat(strings.Repeat("x", width-1)+"\n", lines)))
+			heap := func() uint64 {
+				var m runtime.MemStats
+				runtime.GC()
+				runtime.ReadMemStats(&m)
+				return m.HeapAlloc
+			}
+			l := New(store)
+			before := heap()
+			l.Begin(Pos{})
+			for i := int64(1); i <= lines; i++ {
+				tc.do(l, store, i)
+			}
+			l.End(Pos{})
+			if per := (heap() - before) / lines; per > tc.max {
+				t.Errorf("a line takes %d bytes, more than %d", per, tc.max)
+			}
+			l.Undo()
+			if got, err := store.Get(lines); err != nil || string(got) != strings.Repeat("x", width-1) {
+				t.Errorf("after undo: %.20q, %v", string(got), err)
+			}
+		})
+	}
+}

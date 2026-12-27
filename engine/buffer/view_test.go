@@ -57,6 +57,17 @@ func TestViewExtendImmutable(t *testing.T) {
 			var images []Image
 			var imageWant []string
 			keepLine := func(lno int64, what string) {
+				if rng.IntN(3) == 0 { // the store may write over a line nobody saw
+					if rng.IntN(2) == 0 && len(images) < 40 {
+						im, err := ls.Own(lno)
+						if err != nil {
+							t.Fatalf("%s: Own(%d): %v", what, lno, err)
+						}
+						images = append(images, im)
+						imageWant = append(imageWant, string(im.Unpack()))
+					}
+					return
+				}
 				r, err := ls.View(lno)
 				if err != nil {
 					t.Fatalf("%s: View(%d): %v", what, lno, err)
@@ -71,7 +82,7 @@ func TestViewExtendImmutable(t *testing.T) {
 				tail := []string{"", "", "é", "日本", "😀\xff"}[rng.IntN(5)]
 				line := []rune(fmt.Sprintf("p%d%s", rng.IntN(1000), tail))
 				if rng.IntN(100) == 0 {
-					line = append(line, []rune(strings.Repeat("long", hotMin/4))...)
+					line = append(line, []rune(strings.Repeat("long", slabRunes))...)
 				}
 				return line
 			}
@@ -149,6 +160,9 @@ func TestViewExtendImmutable(t *testing.T) {
 					t.Fatalf("step %d %s: Lines %d, model %d", step, what, ls.Lines(), len(model))
 				}
 				for i, want := range model {
+					if rng.IntN(4) != 0 {
+						continue // this shows the line, too
+					}
 					v, _ := ls.View(int64(i + 1))
 					g, _ := ls.Get(int64(i + 1))
 					if string(v) != string(want) || string(g) != string(want) {

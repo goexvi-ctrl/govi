@@ -29,23 +29,26 @@ type Paged struct {
 	// that line instead of holding text.
 	add Chunks[Image]
 
-	// pk makes the Images of the lines written to the store.
-	pk Packer
+	// pk makes the Images of the lines written to the store, and cut those Own
+	// makes for the registers. An Image keeps all of its chunk, so the two must
+	// not share one: a :g/x/d cuts each line into the default buffer, where the
+	// next one replaces it, and undo keeps what the store gave it for each.
+	// For the same reason a line is not packed by pk before something wants to
+	// keep it (hot): the text it had for a moment would stay with it.
+	pk, cut Packer
 
-	// last is the add slot Set wrote last (-1: none). A second Set of it in a
-	// row makes it the hot line.
-	last int64
-
-	// hot is the line being edited, kept as runes: typing in a long line
-	// would otherwise pack and unpack all of it for every character. slot is
-	// its index in add (-1: none). dirty means that add[slot] is out of date
-	// and runes is the line. runes may have spare capacity, which Extend
-	// grows into; View clips what it hands out, so the runes past its length
-	// have never been visible outside the store.
+	// hot is the line changed last, kept as runes: typing in a long line, or a
+	// :g with several commands for each line, would otherwise pack all of it
+	// for every change. slot is its index in add (-1: none). dirty means that
+	// add[slot] is out of date and runes is the line. runes may have spare
+	// capacity, which Extend grows into; View clips what it hands out, so the
+	// runes past its length have never been visible outside the store. seen
+	// means that View has handed out runes: Set may write over it only if not.
 	hot struct {
 		slot  int64
 		runes []rune
 		dirty bool
+		seen  bool
 	}
 
 	root *node
@@ -192,7 +195,7 @@ func newPaged(src sourceAt, tee io.Writer) (*Paged, error) {
 // pagedOver is a store showing every line of o, unedited.
 func pagedOver(o *original) *Paged {
 	p := &Paged{orig: o, root: rootFor(o)}
-	p.hot.slot, p.last = -1, -1
+	p.hot.slot = -1
 	return p
 }
 
@@ -311,6 +314,7 @@ func (p *Paged) View(lno int64) ([]rune, error) {
 	at := sp.start + off
 	if sp.fromAdd {
 		if at == p.hot.slot {
+			p.hot.seen = true
 			return clip(p.hot.runes), nil
 		}
 		oln, ok := p.slot(at).original()
@@ -358,7 +362,9 @@ func (p *Paged) Image(lno int64) Image {
 }
 
 // Own returns the content of line lno as an Image holding its own text. An
-// unedited line is read from the file without going through the cache.
+// unedited line is read from the file without going through the cache. One
+// that Set has just changed is packed apart from the store, which does so
+// itself when it needs to: it may be changed again.
 func (p *Paged) Own(lno int64) (Image, error) {
 	if lno < 1 || lno > p.Lines() {
 		return Image{}, nil
@@ -366,15 +372,15 @@ func (p *Paged) Own(lno int64) (Image, error) {
 	sp, off := locate(p.root, lno-1)
 	oln := sp.start + off
 	if sp.fromAdd {
-		if oln == p.hot.slot {
-			p.packHot()
+		if oln == p.hot.slot && p.hot.dirty {
+			return p.cut.Pack(p.hot.runes), nil
 		}
 		im, ok := *p.slot(oln), false
 		if oln, ok = im.original(); !ok {
 			return im, nil
 		}
 	}
-	im, err := p.orig.image(&p.pk, oln)
+	im, err := p.orig.image(&p.cut, oln)
 	if err != nil {
 		return Image{}, p.readError(lno, err)
 	}
@@ -397,7 +403,8 @@ func (p *Paged) packHot() {
 	}
 }
 
-// setHot makes slot the hot line, holding runes, which the store now owns.
+// setHot makes slot the hot line, holding runes, which the store now owns. The
+// caller sets seen, unless runes is a part of the array hot.runes has.
 func (p *Paged) setHot(slot int64, runes []rune) {
 	if slot != p.hot.slot {
 		p.packHot()
@@ -430,10 +437,6 @@ func (p *Paged) ownSlot(lno int64) int64 {
 	return slot
 }
 
-// hotMin is the length from which a line that is set becomes the hot line at
-// once. A shorter one is cheap to pack, and becomes it when it is set again.
-const hotMin = 4096
-
 // Set replaces line lno. An edited line keeps its slot (see Paged), so there
 // is no tree surgery, and the superseded content is no longer referenced by
 // the store. Repeated edits of one line (typing in insert mode) therefore
@@ -443,19 +446,24 @@ func (p *Paged) Set(lno int64, line []rune) {
 		return
 	}
 	slot := p.ownSlot(lno)
-	if slot == p.hot.slot || slot == p.last || len(line) >= hotMin {
-		p.setHot(slot, cloneRunes(line))
-		return
+	if slot != p.hot.slot {
+		p.packHot() // before its runes are written over
 	}
-	p.last = slot
-	p.setSlot(slot, p.pk.Pack(line))
+	// A command that changes many lines needs one array for them all, unless
+	// it is much too long for this one.
+	if c := cap(p.hot.runes); p.hot.seen || c < len(line) || c > max(4*len(line), slabRunes) {
+		p.hot.runes = make([]rune, len(line))
+	}
+	r := p.hot.runes[:len(line)]
+	copy(r, line)
+	p.setHot(slot, r)
+	p.hot.seen = false
 }
 
 func (p *Paged) SetImage(lno int64, im Image) {
 	if lno < 1 || lno > p.Lines() {
 		return
 	}
-	p.last = -1
 	p.setSlot(p.ownSlot(lno), im)
 }
 
@@ -480,6 +488,7 @@ func (p *Paged) Extend(lno int64, suffix []rune) {
 	line := make([]rune, 0, len(cur)+len(suffix))
 	line = append(append(line, cur...), suffix...)
 	p.setHot(p.ownSlot(lno), line)
+	p.hot.seen = false
 }
 
 func (p *Paged) Insert(lno int64, line []rune) { p.InsertImage(lno, p.pk.Pack(line)) }

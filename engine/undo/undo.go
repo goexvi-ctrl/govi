@@ -252,11 +252,10 @@ func (l *Log) End(cursor Pos) {
 	if l.open == 0 {
 		return
 	}
-	l.takeAfter()
-	l.open--
-	if l.open > 0 {
-		return
+	if l.open--; l.open > 0 {
+		return // the next command of a :g may change the same line again
 	}
+	l.takeAfter()
 	join := l.join
 	l.join = false
 	if l.cur.Len() > 0 {
