@@ -136,6 +136,7 @@ func TestExScrollCommand(t *testing.T) {
 // :set with no arguments is unchanged.
 func TestSetAllGoviOptionsLast(t *testing.T) {
 	t.Setenv("CDPATH", "")
+	t.Setenv("TERM", "vt100") // a long term= leaves the columns and moves the rest
 	e, _, _ := newTestEngine(t, "x\n")
 	e.Resize(23, 80)
 	out := e.optsDump(optsAll, nil)
