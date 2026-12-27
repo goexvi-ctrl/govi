@@ -77,6 +77,8 @@ its UIColor twin.
   GoVi?"; after Cancel it opens the next time GoVi comes forward.
 - `UIFileSharingEnabled`: the app's Documents folder appears in Files, so
   files can be dropped into GoVi from anywhere.
+- **Licenses**: the info button in the browser shows the licenses of GoVi, nvi
+  and the Go packages in the app, copied from the top of the source tree.
 
 Closing an editor with unsaved changes (the **Done** button) prompts
 Save-and-Close / Discard / Cancel; `:q` and `:wq` follow nvi rules (the engine

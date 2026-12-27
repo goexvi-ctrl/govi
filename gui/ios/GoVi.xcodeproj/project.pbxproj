@@ -21,6 +21,10 @@
 		400000000000000000000003 /* GoViShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 400000000000000000000004 /* GoViShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		400000000000000000000010 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400000000000000000000012 /* SharedInbox.swift */; };
 		400000000000000000000011 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400000000000000000000012 /* SharedInbox.swift */; };
+		3000000000000000000000F2 /* LicensesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F2 /* LicensesViewController.swift */; };
+		3000000000000000000000F3 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F3 /* LICENSE */; };
+		3000000000000000000000F4 /* LICENSE.nvi in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F4 /* LICENSE.nvi */; };
+		3000000000000000000000F5 /* THIRD_PARTY_LICENSES in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F5 /* THIRD_PARTY_LICENSES */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +70,10 @@
 		400000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		400000000000000000000006 /* GoVi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GoVi.entitlements; sourceTree = "<group>"; };
 		400000000000000000000012 /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
+		2000000000000000000000F2 /* LicensesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicensesViewController.swift; sourceTree = "<group>"; };
+		2000000000000000000000F3 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE; path = ../../LICENSE; sourceTree = "<group>"; };
+		2000000000000000000000F4 /* LICENSE.nvi */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE.nvi; path = ../../LICENSE.nvi; sourceTree = "<group>"; };
+		2000000000000000000000F5 /* THIRD_PARTY_LICENSES */ = {isa = PBXFileReference; lastKnownFileType = text; name = THIRD_PARTY_LICENSES; path = ../../THIRD_PARTY_LICENSES; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,12 +96,16 @@
 				200000000000000000000004 /* GoviPadView.swift */,
 				20000000000000000000000C /* LinkDetector.swift */,
 				2000000000000000000000F1 /* StartFolder.swift */,
+				2000000000000000000000F2 /* LicensesViewController.swift */,
 				20000000000000000000000B /* ShellViewController.swift */,
 				200000000000000000000005 /* ColorParserIOS.swift */,
 				200000000000000000000006 /* ColorCatalog.swift */,
 				200000000000000000000007 /* Bridging.h */,
 				200000000000000000000008 /* Info.plist */,
 				200000000000000000000009 /* Assets.xcassets */,
+				2000000000000000000000F3 /* LICENSE */,
+				2000000000000000000000F4 /* LICENSE.nvi */,
+				2000000000000000000000F5 /* THIRD_PARTY_LICENSES */,
 				400000000000000000000006 /* GoVi.entitlements */,
 				400000000000000000000007 /* share */,
 				100000000000000000000003 /* Products */,
@@ -191,6 +203,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				300000000000000000000007 /* Assets.xcassets in Resources */,
+				3000000000000000000000F3 /* LICENSE in Resources */,
+				3000000000000000000000F4 /* LICENSE.nvi in Resources */,
+				3000000000000000000000F5 /* THIRD_PARTY_LICENSES in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,6 +246,7 @@
 				300000000000000000000004 /* GoviPadView.swift in Sources */,
 				300000000000000000000009 /* LinkDetector.swift in Sources */,
 				3000000000000000000000F1 /* StartFolder.swift in Sources */,
+				3000000000000000000000F2 /* LicensesViewController.swift in Sources */,
 				400000000000000000000011 /* SharedInbox.swift in Sources */,
 				300000000000000000000008 /* ShellViewController.swift in Sources */,
 				300000000000000000000005 /* ColorParserIOS.swift in Sources */,

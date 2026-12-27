@@ -84,6 +84,8 @@ rm -rf "$app"
 mkdir -p "$app"
 cp "$out/GoVi" "$app/GoVi"
 cp "$here/Info.plist" "$app/Info.plist"
+# Shown by the Licenses screen (LicensesViewController.swift).
+cp "$root/LICENSE" "$root/LICENSE.nvi" "$root/THIRD_PARTY_LICENSES" "$app/"
 
 version=$(cat "$root/Version")
 pb() { /usr/libexec/PlistBuddy -c "$1" "$app/Info.plist"; }

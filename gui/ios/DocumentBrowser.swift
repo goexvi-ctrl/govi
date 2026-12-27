@@ -14,9 +14,19 @@ class DocumentBrowser: UIDocumentBrowserViewController, UIDocumentBrowserViewCon
         allowsDocumentCreation = true
         allowsPickingMultipleItems = false
         localizedCreateDocumentActionTitle = "New Text File"
+        let licenses = UIBarButtonItem(
+            image: UIImage(systemName: "info.circle"), style: .plain,
+            target: self, action: #selector(licensesPressed))
+        licenses.accessibilityLabel = "Licenses"
+        additionalTrailingNavigationBarButtonItems = [licenses]
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func licensesPressed() {
+        guard presentedViewController == nil else { return }
+        present(UINavigationController(rootViewController: LicensesViewController()), animated: true)
+    }
 
     // MARK: - Start folder
 

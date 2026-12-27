@@ -1,7 +1,7 @@
 #!/bin/sh
 # Regenerate THIRD_PARTY_LICENSES: the license of Go itself (its runtime and
 # standard library are linked into every binary) and of each module linked into
-# the govi CLI or GoVi.app. Run it after changing a dependency:
+# the govi CLI (macOS or Linux) or GoVi.app (macOS or iPad). Run it after changing a dependency:
 #
 #   scripts/third-party-licenses.sh
 #
@@ -23,8 +23,13 @@ section() {
 
 # One "path<TAB>directory" line per module. A replaced module is listed under
 # the module that is really used, with the one it stands in for.
-GOOS=darwin CGO_ENABLED=1 go list -deps -f '{{with .Module}}{{if not .Main}}{{with .Replace}}{{.Path}} {{.Version}} (a modified copy of {{end}}{{.Path}}{{if .Replace}}){{else}} {{.Version}}{{end}}{{"\t"}}{{.Dir}}{{end}}{{end}}' \
-	./cmd/govi ./gui/bridge > "$mods"
+format='{{with .Module}}{{if not .Main}}{{with .Replace}}{{.Path}} {{.Version}} (a modified copy of {{end}}{{.Path}}{{if .Replace}}){{else}} {{.Version}}{{end}}{{"\t"}}{{.Dir}}{{end}}{{end}}'
+{
+	GOOS=darwin CGO_ENABLED=1 go list -deps -f "$format" ./cmd/govi ./gui/bridge
+	GOOS=linux CGO_ENABLED=0 go list -deps -f "$format" ./cmd/govi
+	# The iPad app has a built-in shell, with packages of its own.
+	GOOS=ios GOARCH=arm64 CGO_ENABLED=1 go list -deps -f "$format" ./gui/bridge
+} > "$mods"
 
 {
 	cat <<'HEAD'
