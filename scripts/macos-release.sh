@@ -67,10 +67,18 @@ tiffutil -cathidpicheck \
 	"$DMG_ASSETS/dmg-background.png" "$DMG_ASSETS/dmg-background@2x.png" \
 	-out "$BG_TIFF" >/dev/null
 
+# The license texts, which must go along with the binaries.
+ROOT="$SCRIPT_DIR/.."
+LICENSES="$BUILD_DIR/Licenses"
+rm -rf "$LICENSES"
+mkdir -p "$LICENSES"
+cp "$ROOT/LICENSE" "$ROOT/LICENSE.nvi" "$ROOT/THIRD_PARTY_LICENSES" "$LICENSES"
+
 rm -f "$DMG"
-APP="$APP" CLI="$CLI" BG="$BG_TIFF" \
+APP="$APP" CLI="$CLI" BG="$BG_TIFF" LICENSES="$LICENSES" \
 	"$DMGBUILD" -s "$DMG_ASSETS/settings.py" "$VOLNAME" "$DMG"
 rm -f "$BG_TIFF"
+rm -rf "$LICENSES"
 
 # 3. Sign the disk image itself.
 codesign --force $timestamp --sign "$IDENTITY" "$DMG"

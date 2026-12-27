@@ -2,10 +2,10 @@
 
 # GoVi
 
-GoVi is a from-scratch reimplementation of Keith Bostic's nvi, written in Go. Not
-vim, not a "vi-like" — nvi specifically, down to the ex semantics and the `.exrc`
-security rules. The same editor core drives two front ends: a terminal editor
-(`govi`) and a native macOS app (`GoVi.app`).
+GoVi is a reimplementation of Keith Bostic's nvi, written in Go, with parts ported
+directly from nvi's C source. Not vim, not a "vi-like" — nvi specifically, down
+to the ex semantics and the `.exrc` security rules. The same editor core drives
+two front ends: a terminal editor (`govi`) and a native macOS app (`GoVi.app`).
 
 If you already know vi, you already know GoVi. That's the whole point. `h j k l`,
 operators and motions, `:` for ex commands, `Q` to drop into the ex line editor.
@@ -925,3 +925,16 @@ the historic **ex**/**vi** line and **nvi** itself, including **Bruce Englar**,
 The **govi** program has been written mainly by
 [Claude Code](https://claude.com/product/claude-code) and
 [Grok Build](https://x.ai).
+
+---
+
+## License
+
+GoVi is distributed under the 3-clause BSD license; see [`LICENSE`](LICENSE).
+
+Parts of GoVi are ported from **nvi**, and [`docs/nvi.md`](docs/nvi.md) is nvi's
+own manual. Those are covered by nvi's license, in [`LICENSE.nvi`](LICENSE.nvi).
+
+The binaries also include Go and several Go packages. Their licenses are in
+[`THIRD_PARTY_LICENSES`](THIRD_PARTY_LICENSES), which
+`scripts/third-party-licenses.sh` regenerates when a dependency changes.
