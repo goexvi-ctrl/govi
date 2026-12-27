@@ -2587,6 +2587,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided -- keep govi's behavior (user, 2026-12-07):** only the forced `:w!` (likewise `:wq!`, `:x!`, `:w! other`) writes a read-only file; `:w`, `:wq`, `:x` and `ZZ` refuse. Where nvi says "Permission denied" for `:w!` on a file without write permission, govi replaces it, keeping its mode. Keep the atomic save (temp file, then rename); `readonly` is set at open. Decided by: user (the atomic-save constraint: earlier session).
 - Fixed (2026-12-07): a file with no write bits, or that access(2) says cannot be written, opens with `readonly` set (also for `:e`, `:n`, splits); opening a writable file clears only a readonly that this check set. A forced write replaces the file through the temp-file rename and keeps its mode (see the decision below; nvi gives "Permission denied" instead). **The atomic temp+rename save is kept**, as decided. The unforced cases match nvi; the forced ones differ as decided; ^G still lacks nvi's "UNLOCKED". Not tested on iOS (the access(2) check now runs there too). Test: engine/writequit_test.go.
 - **Decided (user, 2026-12-10):** [D522](#D522) moves writes into the file itself; the outcome decided here (a forced write of a file without write permission succeeds and keeps the mode) stays.
+- Fixed (2026-12-26): a forced write through a symbolic link to such a file replaced the link with a regular file and left the file it led to alone. It now replaces that file and the link stays. Test: engine/writeinplace_d522_test.go TestForcedWriteThroughLinkD110.
 - Found by: normmisc "ZZ / :w -- read-only (mode 0444) file is overwritten by govi"; exfile "w -- file without write permission is overwritten; readonly not set at startup"
 
 <a id="D111"></a>
@@ -5541,6 +5542,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: ex-output fix agent, 2026-12-08
 - **Decided (user, 2026-12-08):** follow nvi (no bell). Cause: the tcell wake-up event posted when Q leaves the screen loop stays queued and is read as a typed ^C when the screen comes back.
 - Fixed (2026-12-08, user: follow nvi): the wake-up event runVisual posts when it leaves the screen loop (Q) carries its own marker and is dropped when read, so it is no longer taken for a typed ^C when vi comes back; a real ^C still rings. `:sh`, `:!` on the terminal and ^Z/fg never leave the loop and had no bell; `:gui` quits. Tests: frontend/tcell TestWakeUpIsNotInterrupt, TestForwardInterruptsDropsWakeUp; cmd/govi TestPtyQThenViNoBell.
+- Follow-up (2026-12-26): the fix of this entry sent an empty batch when the left-over wake-up came alone, which the screen loop took for the end of input. After `Q` then `vi`, govi repainted without pause at 100% CPU until the next key and sometimes lost that key. Fixed in frontend/tcell forwardInterrupts. Test: TestForwardInterruptsWakeUpAlone.
 - Found by: Level 5 ex-output fix agent
 
 <a id="D307"></a>

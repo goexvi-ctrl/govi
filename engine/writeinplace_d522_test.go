@@ -518,6 +518,36 @@ func TestWriteKeepsLockD522(t *testing.T) {
 	}
 }
 
+// D110: a :w! through a symbolic link to a file without write permission
+// replaces that file, not the link.
+func TestForcedWriteThroughLinkD110(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can write any file")
+	}
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(sub, "real")
+	if err := os.WriteFile(target, []byte("old\n"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink("sub/real", link); err != nil {
+		t.Fatal(err)
+	}
+	e, _, _ := writeFixture(t, "new\n")
+	mustEx(t, e, "w! "+link)
+	if to, err := os.Readlink(link); err != nil || to != "sub/real" {
+		t.Errorf("the link was replaced: %q, %v", to, err)
+	}
+	fileIs(t, target, "new\n")
+	if fi, _ := os.Stat(target); fi.Mode().Perm() != 0o444 {
+		t.Errorf("mode %04o, want 0444", fi.Mode().Perm())
+	}
+}
+
 // D522: a ^C before the file is truncated leaves it whole.
 func TestWriteInterruptBeforeTruncateD522(t *testing.T) {
 	e, path, rd := writeFixture(t, "one\n")

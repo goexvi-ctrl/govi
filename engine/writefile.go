@@ -397,8 +397,13 @@ func (x *exf) dropKeptCopies(target string) {
 // replaceFile writes lines [l1,l2] to a temporary file beside path and
 // renames it over path, giving it path's mode: the forced write of a file
 // without write permission (D110). The temporary file is 0600 until it is
-// written, so a private file's text is never readable through it.
+// written, so a private file's text is never readable through it. When path is
+// a symbolic link the file it leads to is replaced, and the link stays.
 func (e *Engine) replaceFile(path string, l1, l2 int64) (lines, bytes int64, err error) {
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return 0, 0, err
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return 0, 0, err
