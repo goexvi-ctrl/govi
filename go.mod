@@ -7,7 +7,7 @@ require (
 	github.com/pborman/getopt/v2 v2.0.0-20200816005738-fd0d075bf4de
 	github.com/pborman/options v1.5.0
 	golang.org/x/sys v0.46.0
-	golang.org/x/text v0.38.0
+	golang.org/x/text v0.39.0
 )
 
 require github.com/rivo/uniseg v0.4.7
