@@ -22,10 +22,10 @@ GOVI_EXE     := $(GOVI_APP)/Contents/MacOS/GoVi
 # universal (fat) binary:
 #   make GOVI_ARCHS="arm64 x86_64"
 GOVI_ARCHS     ?= $(shell uname -m)
-# Minimum macOS the release targets. 11 (Big Sur) is Go 1.26's supported floor
-# and the lowest the Swift sources compile against cleanly; it reaches Intel
-# Macs back to ~2013. Applied to both the Swift slices and the Go (cgo) builds.
-GOVI_MACOS_MIN ?= 11
+# Minimum macOS the release targets. 13 (Ventura) is the oldest that Go 1.27
+# supports. Applied to both the Swift slices and the Go (cgo) builds; keep
+# LSMinimumSystemVersion in macos/Info.plist the same.
+GOVI_MACOS_MIN ?= 13
 
 GOVI_SWIFT_SRC := $(wildcard $(GOVI_GUI_DIR)/macos/*.swift)
 GOVI_BRIDGE_GO := $(wildcard $(GOVI_GUI_DIR)/bridge/*.go)

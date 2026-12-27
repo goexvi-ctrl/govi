@@ -11,7 +11,7 @@
 	<!-- Both versions are filled in from the Version file (gui/govi.mk). -->
 	<key>CFBundleVersion</key>         <string>0</string>
 	<key>CFBundleShortVersionString</key><string>0</string>
-	<key>LSMinimumSystemVersion</key>  <string>11.0</string>
+	<key>LSMinimumSystemVersion</key>  <string>13.0</string>
 	<key>CFBundleIconFile</key>        <string>AppIcon</string>
 	<key>NSHighResolutionCapable</key> <true/>
 	<key>NSPrincipalClass</key>        <string>NSApplication</string>

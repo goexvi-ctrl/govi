@@ -93,7 +93,7 @@ $(IDIR)/GoVi.app: gui/build/GoVi.app $(GOVI_ICNS)
 # Version is the single source of truth (the same file drives engine/version.go
 # and scripts/version-ldflags.sh); tag the tree with that value prefixed by 'v'.
 RELEASE_VERSION   ?= $(shell cat Version)
-# Architectures in the release. Universal (Intel + Apple Silicon, macOS 11+) by
+# Architectures in the release. Universal (Intel + Apple Silicon, macOS 13+) by
 # default; set RELEASE_ARCHS=arm64 for a native-only build.
 RELEASE_ARCHS     ?= arm64 x86_64
 # "universal" for a fat binary, otherwise the lone arch name.
