@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"slices"
@@ -1016,7 +1017,7 @@ func (e *Engine) global(c *exCmd, invert bool) error {
 	// them in sync no matter where a body command (delete, copy, move) adds or
 	// removes lines -- nvi flags each matched line and follows the flag, so a
 	// command that inserts elsewhere (e.g. t$) does not mistrack later matches.
-	var matches []int64
+	var matches []int64 // becomes the list
 	for ln := l1; ln <= l2 && ln <= s.lineCount(); ln++ {
 		if e.Interrupted() {
 			return errInterrupted
@@ -1207,21 +1208,30 @@ func splitRunes(r []rune, sep rune) [][]rune {
 // trailing newline (matching how files load into the buffer). It also returns
 // the number of bytes read, newlines left out (nvi ex_readfp's character
 // count). A ^C stops the read of a named pipe, which can wait for ever.
-func (e *Engine) readFileLinesN(path string) ([]buffer.Image, int, error) {
+func (e *Engine) readFileLinesN(path string) ([]buffer.Image, int64, error) {
 	// nvi ex_read (ex/ex_read.c): "Historically, vi did not permit reads from
 	// non-regular files, nor did it distinguish between "read !" and "read!",
 	// so there was no way to "force" it."
-	read := os.ReadFile
+	var w buffer.LineWriter
 	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() {
 		if fi.Mode()&os.ModeNamedPipe == 0 {
 			return nil, 0, fmt.Errorf("Only regular files and named pipes may be read")
 		}
-		read = e.readFIFO
+		b, err := e.readFIFO(path)
+		if err != nil {
+			return nil, 0, err
+		}
+		w.Write(b)
+	} else {
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer f.Close()
+		if _, err := io.Copy(&w, f); err != nil {
+			return nil, 0, err
+		}
 	}
-	b, err := read(path)
-	if err != nil {
-		return nil, 0, err
-	}
-	str := string(b)
-	return splitOutputLines(str), len(str) - strings.Count(str, "\n"), nil
+	lines, chars := w.Lines()
+	return lines, chars, nil
 }

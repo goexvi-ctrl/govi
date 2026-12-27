@@ -37,7 +37,7 @@ type original struct {
 
 	// cache memoizes decoded lines by original line number. The original is
 	// immutable, so cached entries never go stale.
-	cache *origCache
+	cache *lineCache
 
 	// blockBuf caches the most recently read scanChunk-sized block of the
 	// original. blockPos is its byte offset and blockLen its valid length. A run
@@ -133,7 +133,7 @@ func (e teeError) Unwrap() error { return e.err }
 // read is not edited as a shorter one. The index covers the bytes read, which
 // is src.Size() unless the source ended early.
 func newOriginal(src sourceAt, tee io.Writer) (*original, error) {
-	o := &original{src: src, size: src.Size(), stride: indexStride, cache: newOrigCache()}
+	o := &original{src: src, size: src.Size(), stride: indexStride, cache: newLineCache()}
 	o.checkpoints = append(o.checkpoints, 0) // line 0 starts at byte 0
 	if o.size == 0 {
 		return o, nil
@@ -224,39 +224,48 @@ func (o *original) view(oln int64) ([]rune, error) {
 	}
 	// Undecodable bytes become raw-byte runes so a write puts them back
 	// unchanged (rawbyte.go).
-	decoded := DecodeBytes(content)
+	decoded := decode(&o.cache.slab, content)
 	o.cache.put(oln, decoded)
 	return decoded, nil
 }
 
-// image returns original line oln packed, without touching the cache.
-func (o *original) image(oln int64) (Image, error) {
+// image returns original line oln packed by pk, without touching the cache.
+func (o *original) image(pk *Packer, oln int64) (Image, error) {
 	content, err := o.bytes(oln)
 	if err != nil {
 		return Image{}, err
 	}
-	return PackBytes(content), nil
+	return pk.PackBytes(content), nil
 }
 
 // bytes reads the file bytes of original line oln, which must exist. The
-// slice is good until the next call.
+// slice is good until the next call, and must not be written to.
 func (o *original) bytes(oln int64) ([]byte, error) {
 	pos, err := o.start(oln)
 	if err != nil {
 		return nil, err
 	}
-	content := o.lineBuf[:0]
-	next, err := o.scanLine(pos, &content)
+	chunk, err := o.blockAt(pos)
 	if err != nil {
 		return nil, err
+	}
+	// Most lines lie in the one block; the others are put together.
+	content, next := chunk, pos
+	if i := bytes.IndexByte(chunk, '\n'); i >= 0 {
+		content, next = chunk[:i], pos+int64(i)+1
+	} else {
+		content = o.lineBuf[:0]
+		if next, err = o.scanLine(pos, &content); err != nil {
+			return nil, err
+		}
+		if cap(content) <= scanChunk {
+			o.lineBuf = content // for the next line
+		}
 	}
 	// The next line, unless it begins the next block (a checkpoint).
 	t, k := o.tab(oln/o.stride), int(oln%o.stride)
 	if len(t.off) == k+1 && int64(k+1) < o.stride {
 		t.off = append(t.off, next)
-	}
-	if cap(content) <= scanChunk {
-		o.lineBuf = content // for the next line
 	}
 	return content, nil
 }

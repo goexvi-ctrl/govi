@@ -59,12 +59,17 @@ func WriteLines(s LineStore, w io.Writer, l1, l2 int64, stop func() bool) (lines
 		var rerr error
 		buf = buf[:0]
 		for ; i <= l2 && len(buf) < scanChunk; i++ {
-			line, err := s.View(i)
-			if err != nil {
-				rerr = err
+			if p != nil {
+				buf, rerr = p.appendLine(buf, i)
+			} else {
+				var line []rune
+				line, rerr = s.View(i)
+				buf = AppendEncoded(buf, line)
+			}
+			if rerr != nil {
 				break
 			}
-			buf = append(AppendEncoded(buf, line), '\n')
+			buf = append(buf, '\n')
 			if n++; p != nil && i < l2 && p.isOrig(i+1) {
 				i++
 				break
@@ -80,6 +85,30 @@ func WriteLines(s LineStore, w io.Writer, l1, l2 int64, stop func() bool) (lines
 		}
 	}
 	return lines, bytes, nil
+}
+
+// appendLine appends the file bytes of line lno to buf, without decoding the
+// line or putting it in the cache.
+func (p *Paged) appendLine(buf []byte, lno int64) ([]byte, error) {
+	if lno < 1 || lno > p.Lines() {
+		return buf, ErrNoSuchLine
+	}
+	sp, off := locate(p.root, lno-1)
+	at := sp.start + off
+	if sp.fromAdd {
+		if at == p.hot.slot {
+			return AppendEncoded(buf, p.hot.runes), nil
+		}
+		im, ok := *p.slot(at), false
+		if at, ok = im.original(); !ok {
+			return im.AppendTo(buf), nil
+		}
+	}
+	b, err := p.orig.bytes(at)
+	if err != nil {
+		return buf, p.readError(lno, err)
+	}
+	return append(buf, b...), nil
 }
 
 // isOrig reports whether line lno is an unedited line of the file.

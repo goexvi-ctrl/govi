@@ -29,6 +29,13 @@ type Paged struct {
 	// that line instead of holding text.
 	add Chunks[Image]
 
+	// pk makes the Images of the lines written to the store.
+	pk Packer
+
+	// last is the add slot Set wrote last (-1: none). A second Set of it in a
+	// row makes it the hot line.
+	last int64
+
 	// hot is the line being edited, kept as runes: typing in a long line
 	// would otherwise pack and unpack all of it for every character. slot is
 	// its index in add (-1: none). dirty means that add[slot] is out of date
@@ -60,12 +67,17 @@ func (s span) splitAt(d int64) (span, span) {
 	return span{s.fromAdd, s.start, d}, span{s.fromAdd, s.start + d, s.count - d}
 }
 
+// node is a span in the tree, its fields laid out so that a node takes 48
+// bytes: a :g/x/d makes one for every run of lines it leaves.
 type node struct {
-	sp          span
-	prio        uint64
-	left, right *node
-	lcount      int64 // total lines in this subtree
+	start, count int64
+	lcount       int64 // total lines in this subtree
+	left, right  *node
+	prio         uint32
+	fromAdd      bool
 }
+
+func (n *node) sp() span { return span{n.fromAdd, n.start, n.count} }
 
 func lc(n *node) int64 {
 	if n == nil {
@@ -76,13 +88,12 @@ func lc(n *node) int64 {
 
 func update(n *node) {
 	if n != nil {
-		n.lcount = n.sp.count + lc(n.left) + lc(n.right)
+		n.lcount = n.count + lc(n.left) + lc(n.right)
 	}
 }
 
 func newNode(sp span) *node {
-	n := &node{sp: sp, prio: rand.Uint64(), lcount: sp.count}
-	return n
+	return &node{start: sp.start, count: sp.count, lcount: sp.count, prio: rand.Uint32(), fromAdd: sp.fromAdd}
 }
 
 // split divides t into a (first k lines) and b (the rest).
@@ -97,15 +108,15 @@ func split(t *node, k int64) (a, b *node) {
 		t.left = nil
 		update(t)
 		return la, merge(lb, t)
-	case k >= ls+t.sp.count:
-		ra, rb := split(t.right, k-ls-t.sp.count)
+	case k >= ls+t.count:
+		ra, rb := split(t.right, k-ls-t.count)
 		t.right = nil
 		update(t)
 		return merge(t, ra), rb
 	default:
 		// Split falls inside this node's span.
 		within := k - ls
-		lsp, rsp := t.sp.splitAt(within)
+		lsp, rsp := t.sp().splitAt(within)
 		// The parts are new nodes with priorities of their own, so they are
 		// merged in, here and in the callers: hung over t's children as
 		// they are they would break the heap order that keeps the tree
@@ -140,10 +151,10 @@ func locate(t *node, k int64) (span, int64) {
 			t = t.left
 			continue
 		}
-		if k < ls+t.sp.count {
-			return t.sp, k - ls
+		if k < ls+t.count {
+			return t.sp(), k - ls
 		}
-		k -= ls + t.sp.count
+		k -= ls + t.count
 		t = t.right
 	}
 }
@@ -181,7 +192,7 @@ func newPaged(src sourceAt, tee io.Writer) (*Paged, error) {
 // pagedOver is a store showing every line of o, unedited.
 func pagedOver(o *original) *Paged {
 	p := &Paged{orig: o, root: rootFor(o)}
-	p.hot.slot = -1
+	p.hot.slot, p.last = -1, -1
 	return p
 }
 
@@ -192,7 +203,7 @@ func New() *Paged { return NewPagedBytes(nil) }
 func NewFromLines(lines [][]rune) *Paged {
 	p := New()
 	for _, line := range lines {
-		p.root = p.addAfter(p.root, Pack(line))
+		p.root = p.addAfter(p.root, p.pk.Pack(line))
 	}
 	return p
 }
@@ -267,10 +278,10 @@ func growLast(t *node, slot int64) bool {
 	for last.right != nil {
 		last = last.right
 	}
-	if !last.sp.fromAdd || last.sp.start+last.sp.count != slot {
+	if !last.fromAdd || last.start+last.count != slot {
 		return false
 	}
-	last.sp.count++
+	last.count++
 	for n := t; n != nil; n = n.right {
 		n.lcount++
 	}
@@ -318,7 +329,9 @@ func (p *Paged) slotRunes(slot int64) []rune {
 	if r, ok := p.orig.cache.get(slotKey(slot)); ok {
 		return r
 	}
-	r := p.slot(slot).Unpack()
+	im := p.slot(slot)
+	r := p.orig.cache.slab.room(im.Len())
+	im.unpackInto(r)
 	p.orig.cache.put(slotKey(slot), r)
 	return r
 }
@@ -336,7 +349,7 @@ func (p *Paged) Image(lno int64) Image {
 	sp, off := locate(p.root, lno-1)
 	at := sp.start + off
 	if !sp.fromAdd {
-		return originalImage(at)
+		return p.pk.line(at)
 	}
 	if at == p.hot.slot {
 		p.packHot()
@@ -347,12 +360,21 @@ func (p *Paged) Image(lno int64) Image {
 // Own returns the content of line lno as an Image holding its own text. An
 // unedited line is read from the file without going through the cache.
 func (p *Paged) Own(lno int64) (Image, error) {
-	im := p.Image(lno)
-	oln, ok := im.original()
-	if !ok {
-		return im, nil
+	if lno < 1 || lno > p.Lines() {
+		return Image{}, nil
 	}
-	im, err := p.orig.image(oln)
+	sp, off := locate(p.root, lno-1)
+	oln := sp.start + off
+	if sp.fromAdd {
+		if oln == p.hot.slot {
+			p.packHot()
+		}
+		im, ok := *p.slot(oln), false
+		if oln, ok = im.original(); !ok {
+			return im, nil
+		}
+	}
+	im, err := p.orig.image(&p.pk, oln)
 	if err != nil {
 		return Image{}, p.readError(lno, err)
 	}
@@ -370,7 +392,7 @@ func (p *Paged) Runes(im Image) ([]rune, error) {
 // packHot brings the hot line's slot up to date.
 func (p *Paged) packHot() {
 	if p.hot.dirty {
-		*p.slot(p.hot.slot) = Pack(p.hot.runes)
+		*p.slot(p.hot.slot) = p.pk.Pack(p.hot.runes)
 		p.hot.dirty = false
 	}
 }
@@ -409,7 +431,7 @@ func (p *Paged) ownSlot(lno int64) int64 {
 }
 
 // hotMin is the length from which a line that is set becomes the hot line at
-// once. A shorter one is cheap to pack.
+// once. A shorter one is cheap to pack, and becomes it when it is set again.
 const hotMin = 4096
 
 // Set replaces line lno. An edited line keeps its slot (see Paged), so there
@@ -421,17 +443,19 @@ func (p *Paged) Set(lno int64, line []rune) {
 		return
 	}
 	slot := p.ownSlot(lno)
-	if slot == p.hot.slot || len(line) >= hotMin {
+	if slot == p.hot.slot || slot == p.last || len(line) >= hotMin {
 		p.setHot(slot, cloneRunes(line))
 		return
 	}
-	p.setSlot(slot, Pack(line))
+	p.last = slot
+	p.setSlot(slot, p.pk.Pack(line))
 }
 
 func (p *Paged) SetImage(lno int64, im Image) {
 	if lno < 1 || lno > p.Lines() {
 		return
 	}
+	p.last = -1
 	p.setSlot(p.ownSlot(lno), im)
 }
 
@@ -458,7 +482,7 @@ func (p *Paged) Extend(lno int64, suffix []rune) {
 	p.setHot(p.ownSlot(lno), line)
 }
 
-func (p *Paged) Insert(lno int64, line []rune) { p.InsertImage(lno, Pack(line)) }
+func (p *Paged) Insert(lno int64, line []rune) { p.InsertImage(lno, p.pk.Pack(line)) }
 
 func (p *Paged) InsertImage(lno int64, im Image) {
 	k := min(max(lno-1, 0), p.Lines())

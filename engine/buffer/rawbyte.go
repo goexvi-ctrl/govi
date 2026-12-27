@@ -40,7 +40,20 @@ func RawByte(r rune) (byte, bool) {
 // not valid UTF-8 (and every byte of a sequence that decodes into the reserved
 // range) to its raw-byte rune. EncodeRunes(DecodeBytes(b)) == b for any b.
 func DecodeBytes(b []byte) []rune {
-	out := make([]rune, 0, utf8.RuneCount(b)) // lines are kept: no slack
+	return decode(nil, b)
+}
+
+// decode is DecodeBytes with the memory for the runes from slab.
+func decode(slab *runeSlab, b []byte) []rune {
+	if isASCII(b) {
+		out := slab.room(len(b))
+		for i, c := range b[:len(out)] {
+			out[i] = rune(c)
+		}
+		return out
+	}
+	// The room is what a line takes that has no reserved rune in it.
+	out := slab.room(utf8.RuneCount(b))[:0]
 	for i := 0; i < len(b); {
 		c := b[i]
 		if c < utf8.RuneSelf {
@@ -73,17 +86,19 @@ func DecodeString(s string) []rune {
 // raw-byte rune becomes its single byte.
 func AppendEncoded(dst []byte, runes []rune) []byte {
 	for _, r := range runes {
-		if r < utf8.RuneSelf {
-			dst = append(dst, byte(r))
-			continue
-		}
-		if c, ok := RawByte(r); ok {
-			dst = append(dst, c)
-			continue
-		}
-		dst = utf8.AppendRune(dst, r)
+		dst = appendRune(dst, r)
 	}
 	return dst
+}
+
+func appendRune(dst []byte, r rune) []byte {
+	if r < utf8.RuneSelf {
+		return append(dst, byte(r))
+	}
+	if c, ok := RawByte(r); ok {
+		return append(dst, c)
+	}
+	return utf8.AppendRune(dst, r)
 }
 
 // EncodeRunes returns the file bytes for runes (see AppendEncoded).

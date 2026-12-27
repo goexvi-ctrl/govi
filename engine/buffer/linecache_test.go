@@ -58,44 +58,6 @@ func TestOrigCacheStableAcrossEdits(t *testing.T) {
 	}
 }
 
-// TestOrigCacheLRUBounded drives the LRU directly past its rune budget and
-// confirms it stays bounded, evicts least-recently-used entries, and keeps the
-// most-recently-used ones.
-func TestOrigCacheLRUBounded(t *testing.T) {
-	c := newOrigCache()
-	const lineLen = 1000
-	// Insert well past the budget.
-	nlines := int64(origCacheRuneBudget/lineLen) * 3
-	mk := func(i int64) []rune { return make([]rune, lineLen) }
-	for i := int64(0); i < nlines; i++ {
-		c.put(i, mk(i))
-	}
-	if c.runes > origCacheRuneBudget {
-		t.Fatalf("cache rune count %d exceeds budget %d", c.runes, origCacheRuneBudget)
-	}
-	if int64(len(c.m)) != int64(c.runes/lineLen) {
-		t.Fatalf("map size %d inconsistent with runes %d", len(c.m), c.runes)
-	}
-	// The most-recently-inserted line must still be present; the oldest evicted.
-	if _, ok := c.get(nlines - 1); !ok {
-		t.Fatal("most-recently-used entry was evicted")
-	}
-	if _, ok := c.get(0); ok {
-		t.Fatal("least-recently-used entry was not evicted")
-	}
-
-	// Re-touch an entry, then push more: the touched one should survive longer
-	// than untouched neighbours.
-	keep := nlines - 2
-	c.get(keep) // move to front
-	for i := nlines; i < nlines+10; i++ {
-		c.put(i, mk(i))
-	}
-	if _, ok := c.get(keep); !ok {
-		t.Fatal("recently-touched entry was evicted before colder ones")
-	}
-}
-
 // TestOrigSeqCursorOrders exercises the sequential read cursor under forward,
 // backward, strided, and random access orders, confirming every original line
 // still decodes to the right content regardless of access pattern.
@@ -136,71 +98,12 @@ func TestOrigSeqCursorOrders(t *testing.T) {
 	_ = p
 }
 
-// TestOrigCacheEntryLimitBoundsShortLines is D436: an empty line adds no
-// runes, so the rune budget never evicted, and a whole-file pass kept one
-// entry per line. The entry limit must stop that, for empty lines and for
-// one-rune lines (which also fill the map long before the rune budget),
-// while still keeping the most recently used line and dropping the oldest.
-func TestOrigCacheEntryLimitBoundsShortLines(t *testing.T) {
-	check := func(t *testing.T, line []rune) {
-		t.Helper()
-		c := newOrigCache()
-		n := origCacheEntryLimit + 1000
-		for i := 0; i < n; i++ {
-			c.put(int64(i), line)
-		}
-		if len(c.m) > origCacheEntryLimit {
-			t.Fatalf("cached %d lines, limit %d", len(c.m), origCacheEntryLimit)
-		}
-		if len(c.m) < origCacheEntryLimit {
-			t.Fatalf("cached %d lines, want the full limit %d", len(c.m), origCacheEntryLimit)
-		}
-		if c.runes != len(c.m)*len(line) {
-			t.Fatalf("rune count %d, want %d", c.runes, len(c.m)*len(line))
-		}
-		if c.runes > origCacheRuneBudget {
-			t.Fatalf("rune count %d exceeds budget %d", c.runes, origCacheRuneBudget)
-		}
-		if _, ok := c.get(int64(n - 1)); !ok {
-			t.Fatal("most-recently-used entry was evicted")
-		}
-		if _, ok := c.get(0); ok {
-			t.Fatal("least-recently-used entry was not evicted")
-		}
-	}
-	t.Run("empty", func(t *testing.T) { check(t, nil) })
-	t.Run("one", func(t *testing.T) { check(t, []rune{'a'}) })
-}
-
-// TestOrigCacheEntryLimitLeavesRuneWindow checks that a normal source line
-// still fills the cache by the rune budget, not by the entry cap, so the
-// window those files get is unchanged.
-func TestOrigCacheEntryLimitLeavesRuneWindow(t *testing.T) {
-	c := newOrigCache()
-	const lineLen = 64
-	line := make([]rune, lineLen)
-	n := origCacheRuneBudget/lineLen + 10
-	for i := 0; i < n; i++ {
-		c.put(int64(i), line)
-	}
-	if c.runes > origCacheRuneBudget {
-		t.Fatalf("cache rune count %d exceeds budget %d", c.runes, origCacheRuneBudget)
-	}
-	want := origCacheRuneBudget / lineLen
-	if len(c.m) != want {
-		t.Fatalf("cached %d lines, want %d (the rune budget)", len(c.m), want)
-	}
-	if len(c.m) >= origCacheEntryLimit {
-		t.Fatalf("entry cap %d bound a %d-rune line", origCacheEntryLimit, lineLen)
-	}
-}
-
-// TestOrigCacheShortLinesRereadAfterEviction reads a file of empty lines and
-// short lines through a cache whose entry limit is a handful, then re-reads
-// the lines the limit evicted. The source, not the cache, has to supply them,
-// and they must still be the original text.
+// TestOrigCacheShortLinesRereadAfterEviction reads a file of empty and short lines,
+// more than the cache has places for, and then reads them again. The source,
+// not the cache, has to supply them, and they must still be the original
+// text.
 func TestOrigCacheShortLinesRereadAfterEviction(t *testing.T) {
-	const nlines = 40
+	const nlines = 3*cacheLines + 40
 	var b strings.Builder
 	want := make([]string, nlines)
 	for i := 0; i < nlines; i++ {
@@ -216,7 +119,6 @@ func TestOrigCacheShortLinesRereadAfterEviction(t *testing.T) {
 		b.WriteByte('\n')
 	}
 	p := NewPagedBytes([]byte(b.String()))
-	p.orig.cache.entryLimit = 4
 
 	for pass := 0; pass < 2; pass++ {
 		for i := 0; i < nlines; i++ {
@@ -228,9 +130,6 @@ func TestOrigCacheShortLinesRereadAfterEviction(t *testing.T) {
 				t.Fatalf("pass %d Get(%d) = %q, want %q", pass, i+1, string(got), want[i])
 			}
 		}
-	}
-	if len(p.orig.cache.m) > p.orig.cache.entryLimit {
-		t.Fatalf("cache holds %d entries, limit %d", len(p.orig.cache.m), p.orig.cache.entryLimit)
 	}
 }
 
@@ -252,6 +151,53 @@ func TestOrigCacheReReadsAfterEviction(t *testing.T) {
 			if got, _ := p.Get(ln); string(got) != want {
 				t.Fatalf("Get(%d) pass %d mismatch", ln, pass)
 			}
+		}
+	}
+}
+
+// TestLineCacheBounded puts lines of several lengths, past the cap on runes,
+// and checks that the count of them is right and within it, that the line put
+// last is there even when it is longer than the cap, and that a key is never
+// given another's line. Empty lines count no runes; the table bounds them.
+func TestLineCacheBounded(t *testing.T) {
+	for _, n := range []int{0, 1, 64, 5000, cacheRunes, cacheRunes + 1} {
+		c := newLineCache()
+		var slab runeSlab
+		for i := range int64(3 * cacheLines) {
+			key := i
+			if i%3 == 0 {
+				key = slotKey(i)
+			}
+			line := slab.room(n)
+			if n < 100 && n > 0 {
+				line[0] = rune(i)
+			}
+			c.put(key, line)
+			if got, ok := c.get(key); !ok || len(got) != n || n > 0 && n < 100 && got[0] != rune(i) {
+				t.Fatalf("length %d: the line put last is not there", n)
+			}
+			if c.runes > max(cacheRunes, n) {
+				t.Fatalf("length %d: %d runes held", n, c.runes)
+			}
+			if n > 100_000 && i > 20 {
+				break
+			}
+		}
+		held := 0
+		for _, e := range c.e {
+			held += len(e.runes)
+			if got, ok := c.get(e.key); e.runes != nil && (!ok || len(got) != n) {
+				t.Fatalf("length %d: key %d lost its line", n, e.key)
+			}
+		}
+		if held != c.runes {
+			t.Fatalf("length %d: %d runes counted, %d held", n, c.runes, held)
+		}
+		for _, e := range c.e {
+			c.drop(e.key)
+		}
+		if c.runes != 0 {
+			t.Fatalf("length %d: %d runes left after dropping every line", n, c.runes)
 		}
 	}
 }

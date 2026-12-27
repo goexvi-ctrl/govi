@@ -1,9 +1,10 @@
 package engine
 
 import (
-	"bytes"
 	"errors"
 	"strings"
+
+	"govi/engine/buffer"
 )
 
 // The terminal path of :!cmd (nvi ex/ex_shell.c ex_exec_proc, called by
@@ -162,7 +163,7 @@ func (e *Engine) readTerminal() (TerminalRunner, TermReader, bool) {
 // before the utility runs. On a ^C the output read so far is returned with
 // errInterrupted: nvi reads in what the utility wrote before it was killed,
 // and the command then fails.
-func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (string, error) {
+func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) ([]buffer.Image, error) {
 	if e.scr.mode == ModeExText && !e.inStartupCmd {
 		// A -c command's lines stay with the startup output, which the
 		// host writes on nvi's ex screen once the command is done
@@ -181,16 +182,17 @@ func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (
 	c := ShellCommand(e.shellProg(), cmd)
 	c.Dir = e.commandDir()
 	c.Env = shellEnv(e.bangCols(), e.bangRows())
-	var buf bytes.Buffer
-	c.Stdout, c.Stderr = &buf, &buf
+	var w buffer.LineWriter
+	c.Stdout, c.Stderr = &w, &w
 	if e.scr.mode != ModeExText && !e.termOut {
 		e.readHeld = true // runColon gives the display back
 	}
 	interrupted, err := rd.TermRead(c)
+	lines, _ := w.Lines()
 	if interrupted {
-		return buf.String(), interruptedWith(buf.String(), err)
+		return lines, interruptedWith("", err)
 	}
-	return buf.String(), err
+	return lines, err
 }
 
 // termWriteMsg writes a message line on the terminal: an error message in

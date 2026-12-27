@@ -51,7 +51,6 @@ func TestReadOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		o.cache.entryLimit = 1 // every line is read from the source
 		src.n = 0
 		for i := range lines {
 			n := order(i)

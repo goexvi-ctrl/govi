@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -42,29 +43,61 @@ func (e *Engine) runShellCmd(cmd, input string, cols, rows int) (string, error) 
 	if e.cmdRunner != nil {
 		return e.runViaRunner(cmd, input, cols, rows)
 	}
+	var in io.Reader
+	if input != "" {
+		in = strings.NewReader(input)
+	}
+	var buf bytes.Buffer
+	return e.runShellTo(&buf, buf.String, cmd, in, cols, rows)
+}
+
+// runShellLines is runShellCmd for the commands whose output goes into the
+// buffer, and is returned as lines. input may be nil.
+func (e *Engine) runShellLines(cmd string, input *buffer.Bytes, cols, rows int) ([]buffer.Image, error) {
+	if e.cmdRunner != nil {
+		text := ""
+		if input != nil {
+			text = input.String()
+		}
+		out, err := e.runViaRunner(cmd, text, cols, rows)
+		return splitOutputLines(out), err
+	}
+	var in io.Reader
+	if input != nil {
+		in = input
+	}
+	var w buffer.LineWriter
+	_, err := e.runShellTo(&w, func() string { return "" }, cmd, in, cols, rows)
+	if errors.Is(err, errInterrupted) {
+		return nil, err // the command may still be writing to w
+	}
+	lines, _ := w.Lines()
+	return lines, err
+}
+
+// runShellTo runs cmd with its output going to w. When it has ended,
+// output is called for what runShellTo returns.
+func (e *Engine) runShellTo(w io.Writer, output func() string, cmd string, input io.Reader, cols, rows int) (string, error) {
 	shell := e.shellProg()
 	c := ShellCommand(shell, cmd)
 	c.Dir = e.commandDir()
 	c.Env = shellEnv(cols, rows)
-	if input != "" {
-		c.Stdin = strings.NewReader(input)
-	}
+	c.Stdin = input
 	ownGroup(c) // so that a ^C stops the utilities it starts too (D445)
 	// Split CombinedOutput into Start + Wait so the process exists (c.Process set)
 	// before we begin selecting on the interrupt: a ^C then reliably kills it.
-	var buf bytes.Buffer
-	c.Stdout = &buf
-	c.Stderr = &buf
+	c.Stdout = w
+	c.Stderr = w
 	_, release := e.holdTerminal()
 	defer release()
 	if err := c.Start(); err != nil {
 		return "", err
 	}
-	// buf is read only inside finish, after Wait returns (which waits for the
-	// output copiers), so there is no race with the child's writes.
+	// The output is read only inside finish, after Wait returns (which waits
+	// for the output copiers), so there is no race with the child's writes.
 	return e.awaitCmd(c, func() (string, error) {
 		err := c.Wait()
-		return buf.String(), err
+		return output(), err
 	})
 }
 
@@ -669,12 +702,7 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	if l1 < 1 || l2 > s.lineCount() || l1 > l2 {
 		return fmt.Errorf("Invalid address")
 	}
-	var in strings.Builder
-	for i := l1; i <= l2; i++ {
-		in.Write(buffer.EncodeRunes(s.lineRunes(i))) // raw-byte runes as their bytes
-		in.WriteByte('\n')
-	}
-	out, err := e.runShellCmd(cmd, in.String(), e.bangCols(), e.bangRows())
+	outLines, err := e.runShellLines(cmd, s.fileBytes(l1, l2), e.bangCols(), e.bangRows())
 	if errors.Is(err, errInterrupted) {
 		// ^C: leave the buffer unchanged (D449), report "Interrupted"; ex
 		// says first how the utility ended (D458).
@@ -691,7 +719,6 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 			return nil
 		}
 	}
-	outLines := splitOutputLines(out)
 
 	e.beginChange()
 	// The replaced lines are cut into the default buffer first (nvi
@@ -750,12 +777,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 		}
 		return errors.New(noShellMsg)
 	}
-	var in strings.Builder
-	for i := l1; i <= l2; i++ {
-		in.Write(buffer.EncodeRunes(s.lineRunes(i))) // raw-byte runes as their bytes
-		in.WriteByte('\n')
-	}
-	out, err := e.runShellCmd(cmd, in.String(), e.bangCols(), e.bangRows())
+	out, err := e.runShellCmd(cmd, s.fileBytes(l1, l2).String(), e.bangCols(), e.bangRows())
 	if errors.Is(err, errInterrupted) {
 		// ^C: report "Interrupted". In ex mode, as nvi's filter_ldisplay
 		// shows each line as it comes, what the utility wrote is shown,
@@ -841,19 +863,18 @@ func (e *Engine) readFromCommand(cmd string) (lines []buffer.Image, failed, err 
 	if e.noShell() {
 		return nil, nil, errors.New(noShellMsg) // ex_filter (D365)
 	}
-	var out string
 	if tr, rd, ok := e.readTerminal(); ok {
 		// The terminal is the utility's input (D318). A ^C there may
 		// leave output read before it: nvi reads that in, and the
 		// command then fails "Interrupted" (exRead).
-		out, err = e.runReadTerminal(tr, rd, cmd)
+		lines, err = e.runReadTerminal(tr, rd, cmd)
 		if errors.Is(err, errInterrupted) {
 			e.reportIntr(cmd, err) // ex: how it ended (D458)
 			e.intrUnseen = true
-			return splitOutputLines(out), errInterrupted, nil
+			return lines, errInterrupted, nil
 		}
 	} else {
-		out, err = e.runShellCmd(cmd, "", e.bangCols(), e.bangRows())
+		lines, err = e.runShellLines(cmd, nil, e.bangCols(), e.bangRows())
 	}
 	if errors.Is(err, errInterrupted) {
 		e.reportIntr(cmd, err) // ex: how it ended (D458)
@@ -874,7 +895,7 @@ func (e *Engine) readFromCommand(cmd string) (lines []buffer.Image, failed, err 
 			failed = errQuiet
 		}
 	}
-	return splitOutputLines(out), failed, nil
+	return lines, failed, nil
 }
 
 // bangUsage is the usage of the ! command (nvi ex/ex_cmd.c).
@@ -921,17 +942,25 @@ func (e *Engine) filterAbandoned() {
 	}
 }
 
+// fileBytes returns lines [l1,l2] as a file would hold them, for a command to
+// read. A line that is not there, the one line of an empty file, is an empty
+// one, and so is one that cannot be read, which is reported (TakeReadErr).
+func (s *screen) fileBytes(l1, l2 int64) *buffer.Bytes {
+	t := new(buffer.Bytes)
+	for l1 <= l2 {
+		n, _, err := buffer.WriteLines(s.store, t, l1, l2, nil)
+		if l1 += n; err != nil {
+			t.Write([]byte{'\n'})
+			l1++
+		}
+	}
+	return t
+}
+
+// splitOutputLines returns the lines of a command's output.
 func splitOutputLines(s string) []buffer.Image {
-	if s == "" {
-		return nil
-	}
-	parts := strings.Split(s, "\n")
-	if strings.HasSuffix(s, "\n") {
-		parts = parts[:len(parts)-1]
-	}
-	out := make([]buffer.Image, len(parts))
-	for i, p := range parts {
-		out[i] = buffer.PackString(p) // keep undecodable bytes (rawbyte.go)
-	}
-	return out
+	var w buffer.LineWriter
+	io.WriteString(&w, s)
+	lines, _ := w.Lines()
+	return lines
 }

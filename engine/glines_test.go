@@ -44,8 +44,8 @@ func TestGLinesMatchesSliceModel(t *testing.T) {
 				start = append(start, ln)
 			}
 		}
-		g := newGLines(start)
 		m := sliceGLines(slices.Clone(start))
+		g := newGLines(start)
 		for step := range 60 {
 			if nlines > 0 && rng.IntN(2) == 0 {
 				at := 1 + rng.Int64N(nlines)

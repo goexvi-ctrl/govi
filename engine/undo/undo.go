@@ -48,19 +48,13 @@ const (
 // (log_setline) leaves it as it is (D502). A Set folded into a typed insert
 // does not make it reset, and LineUndo passes over it.
 type rec struct {
-	kind   recKind
-	reset  bool
-	rpt    bool
-	typed  bool
-	name   rune
-	lno    int64
-	col    int
+	what   uint64 // kind | flags | lno<<recLineShift
 	before buffer.Image
 	after  buffer.Image
 }
 
 type changeset struct {
-	recs   buffer.Chunks[rec]
+	recs   recList
 	before Pos // cursor before the change (undo lands here)
 	after  Pos // cursor after the change (redo lands here); see Settle
 }
@@ -69,8 +63,8 @@ type changeset struct {
 type Log struct {
 	store buffer.LineStore
 
-	open    int                // nesting depth; Begin/End nest so a command made of sub-commands
-	cur     buffer.Chunks[rec] // (e.g. :g) records one undo group
+	open    int     // nesting depth; Begin/End nest so a command made of sub-commands
+	cur     recList // (e.g. :g) records one undo group
 	curFrom Pos
 
 	undo []changeset
@@ -134,7 +128,8 @@ func (l *Log) lineSet(lno int64) {
 
 func (l *Log) markRestored(r rec) {
 	if l.OnMark != nil {
-		l.OnMark(r.name, r.lno, r.col)
+		name, col := r.markAt()
+		l.OnMark(name, r.lno(), col)
 	}
 }
 
@@ -214,7 +209,7 @@ func (l *Log) resetJournal() {
 // outermost Begin sets the starting cursor.
 func (l *Log) Begin(cursor Pos) {
 	if l.open == 0 {
-		l.cur = buffer.Chunks[rec]{}
+		l.cur = recList{}
 		l.curFrom = cursor
 	}
 	l.open++
@@ -266,8 +261,8 @@ func (l *Log) End(cursor Pos) {
 	l.join = false
 	if l.cur.Len() > 0 {
 		if n := len(l.undo); join && l.settle && n > 0 {
-			for i := range l.cur.Len() {
-				l.undo[n-1].recs.Append(*l.cur.At(i))
+			for r := range l.cur.All() {
+				l.undo[n-1].recs.Append(r)
 			}
 			l.undo[n-1].after = cursor
 		} else {
@@ -276,7 +271,7 @@ func (l *Log) End(cursor Pos) {
 		l.redo = l.redo[:0]
 		l.settle = true
 	}
-	l.cur = buffer.Chunks[rec]{}
+	l.cur = recList{}
 }
 
 // Settle records cursor as the after cursor (where a redo lands, and the line
@@ -303,8 +298,8 @@ func (l *Log) Settle(cursor Pos) {
 // changes the store or reads the records calls it first.
 func (l *Log) takeAfter() {
 	if l.pend {
-		last := l.cur.At(l.cur.Len() - 1)
-		last.after = l.store.Image(last.lno)
+		last := l.cur.Last()
+		last.after = l.store.Image(last.lno())
 		l.pend = false
 	}
 }
@@ -317,10 +312,11 @@ func (l *Log) Set(lno int64, line []rune) {
 // set records a change of line lno's content, which write makes.
 func (l *Log) set(lno int64, write func()) {
 	if last := l.coalescible(lno); last != nil {
-		if last.kind == recInsert && !last.reset && !last.typed {
+		if last.kind() == recInsert && !last.is(recReset|recTyped) {
 			// Keep the line as inserted (see rec).
 			l.takeAfter()
-			last.reset, last.before = true, last.after
+			last.mark(recReset)
+			last.before = last.after
 		}
 		write()
 		l.pend = true
@@ -328,7 +324,9 @@ func (l *Log) set(lno int64, write func()) {
 		l.takeAfter()
 		before := l.store.Image(lno)
 		write()
-		l.record(rec{kind: recSet, lno: lno, before: before})
+		r := newRec(recSet, lno)
+		r.before = before
+		l.record(r)
 	}
 	l.note(LineChanged, lno)
 }
@@ -344,7 +342,9 @@ func (l *Log) Touch(lno int64) {
 		return
 	}
 	l.takeAfter()
-	l.record(rec{kind: recSet, lno: lno, before: l.store.Image(lno)})
+	r := newRec(recSet, lno)
+	r.before = l.store.Image(lno)
+	l.record(r)
 }
 
 // Extend appends suffix to line lno, recording the change exactly as
@@ -372,15 +372,15 @@ func (l *Log) coalescible(lno int64) *rec {
 	if l.open == 0 || l.cur.Len() == 0 {
 		return nil
 	}
-	last := l.cur.At(l.cur.Len() - 1)
-	if last.lno != lno || (last.kind != recSet && last.kind != recInsert) {
+	last := l.cur.Last()
+	if k := last.kind(); last.lno() != lno || (k != recSet && k != recInsert) {
 		return nil
 	}
 	return last
 }
 
 // Insert inserts line before lno, recording the change.
-func (l *Log) Insert(lno int64, line []rune) { l.insert(lno, buffer.Pack(line), false) }
+func (l *Log) Insert(lno int64, line []rune) { l.insertLine(lno, line, false) }
 
 // InsertImage is Insert with a line given as an Image: one with its own text,
 // or one of this log's store.
@@ -389,25 +389,37 @@ func (l *Log) InsertImage(lno int64, im buffer.Image) { l.insert(lno, im, false)
 // InsertResolved is Insert for a line nvi's text input will db_set: the line
 // o/O opened, and the replacement line cc/S leaves. Undo and redo count it
 // as changed as well as deleted or added (see rec.rpt).
-func (l *Log) InsertResolved(lno int64, line []rune) { l.insert(lno, buffer.Pack(line), true) }
+func (l *Log) InsertResolved(lno int64, line []rune) { l.insertLine(lno, line, true) }
 
 // AppendTyped is Append for a line text input adds after line lno for a
 // <CR> (see rec.typed): U does not restore it.
 func (l *Log) AppendTyped(lno int64, line []rune) {
 	l.Insert(lno+1, line)
-	if n := l.cur.Len(); l.open > 0 && n > 0 {
-		l.cur.At(n - 1).typed = true
+	if l.open > 0 && l.cur.Len() > 0 {
+		l.cur.Last().mark(recTyped)
 	}
 }
 
+func (l *Log) insertLine(lno int64, line []rune, resolved bool) {
+	l.insertBy(lno, resolved, func(lno int64) { l.store.Insert(lno, line) })
+}
+
 func (l *Log) insert(lno int64, im buffer.Image, resolved bool) {
+	l.insertBy(lno, resolved, func(lno int64) { l.store.InsertImage(lno, im) })
+}
+
+func (l *Log) insertBy(lno int64, resolved bool, write func(lno int64)) {
 	// The store clamps an out-of-range lno (e.g. Append(1) on an empty
 	// buffer); clamp here too so the undo record and the change journal name
 	// the line the store actually wrote.
 	lno = min(max(lno, 1), l.store.Lines()+1)
 	l.takeAfter()
-	l.store.InsertImage(lno, im)
-	l.record(rec{kind: recInsert, lno: lno, rpt: resolved})
+	write(lno)
+	r := newRec(recInsert, lno)
+	if resolved {
+		r.mark(recRpt)
+	}
+	l.record(r)
 	l.note(LineInserted, lno)
 }
 
@@ -419,8 +431,8 @@ func (l *Log) insert(lno int64, im buffer.Image, resolved bool) {
 // the old lines before an empty one that was never in the file (D579).
 func (l *Log) SetFirst(line []rune) {
 	emptied := len(l.undo) > 0
-	for i := range l.cur.Len() {
-		emptied = emptied || l.cur.At(i).kind == recDelete
+	for r := range l.cur.All() {
+		emptied = emptied || r.kind() == recDelete
 	}
 	if emptied {
 		l.InsertResolved(1, line)
@@ -428,7 +440,7 @@ func (l *Log) SetFirst(line []rune) {
 	}
 	l.takeAfter()
 	l.store.Insert(1, line)
-	l.record(rec{kind: recSet, lno: 1})
+	l.record(newRec(recSet, 1))
 	l.note(LineInserted, 1)
 }
 
@@ -442,7 +454,9 @@ func (l *Log) AppendResolved(lno int64, line []rune) { l.InsertResolved(lno+1, l
 // Delete removes line lno, recording the change.
 func (l *Log) Delete(lno int64) {
 	l.takeAfter()
-	l.record(rec{kind: recDelete, lno: lno, before: l.store.Image(lno)})
+	r := newRec(recDelete, lno)
+	r.before = l.store.Image(lno)
+	l.record(r)
 	l.store.Delete(lno)
 	l.note(LineDeleted, lno)
 }
@@ -458,18 +472,18 @@ func (l *Log) Mark(name rune, lno int64, col int) {
 		return
 	}
 	l.takeAfter()
-	l.cur.Append(rec{kind: recMark, name: name, lno: lno, col: col})
+	l.cur.Append(newMarkRec(name, lno, col))
 }
 
 // record adds r to the open change set. A set or an insert is recorded after
 // the store was changed, and gets its after-image later (takeAfter).
 func (l *Log) record(r rec) {
-	pend := r.kind == recSet || r.kind == recInsert
+	pend := r.kind() == recSet || r.kind() == recInsert
 	if l.open == 0 {
 		// Defensive: an unbracketed edit becomes its own change set so it can
 		// still be undone.
 		if pend {
-			r.after = l.store.Image(r.lno)
+			r.after = l.store.Image(r.lno())
 		}
 		cs := changeset{}
 		cs.recs.Append(r)
@@ -498,26 +512,25 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 	l.settle = false
 	cs := l.undo[len(l.undo)-1]
 	l.undo = l.undo[:len(l.undo)-1]
-	for i := cs.recs.Len() - 1; i >= 0; i-- {
-		r := *cs.recs.At(i)
-		switch r.kind {
+	for r := range cs.recs.Backward() {
+		switch r.kind() {
 		case recSet:
-			l.store.SetImage(r.lno, r.before)
-			l.note(LineChanged, r.lno)
-			l.lineSet(r.lno)
+			l.store.SetImage(r.lno(), r.before)
+			l.note(LineChanged, r.lno())
+			l.lineSet(r.lno())
 		case recInsert:
 			// nvi counts the db_set of this line (rpt) even when the
 			// undo then deletes it (LOG_LINE_RESET_B, then the append).
-			if r.rpt {
-				l.lineSet(r.lno)
+			if r.is(recRpt) {
+				l.lineSet(r.lno())
 			}
-			l.store.Delete(r.lno)
-			l.note(LineDeleted, r.lno)
-			l.lineChanged(r.lno, -1)
+			l.store.Delete(r.lno())
+			l.note(LineDeleted, r.lno())
+			l.lineChanged(r.lno(), -1)
 		case recDelete:
-			l.store.InsertImage(r.lno, r.before)
-			l.note(LineInserted, r.lno)
-			l.lineChanged(r.lno, 1)
+			l.store.InsertImage(r.lno(), r.before)
+			l.note(LineInserted, r.lno())
+			l.lineChanged(r.lno(), 1)
 		case recMark:
 			l.markRestored(r)
 		}
@@ -552,22 +565,21 @@ func (l *Log) LineUndo(lno int64) (n int, line []rune, found, pure bool) {
 		}
 		n++
 		inserted := false // passed (backward) an insert of lno in this set
-		for j := cs.recs.Len() - 1; j >= 0; j-- {
-			r := cs.recs.At(j)
+		for r := range cs.recs.Backward() {
 			switch {
-			case r.kind == recSet && r.lno == lno:
+			case r.kind() == recSet && r.lno() == lno:
 				image, found = r.before, true
-			case r.kind == recInsert && r.lno == lno && r.typed:
+			case r.kind() == recInsert && r.lno() == lno && r.is(recTyped):
 				// nvi logs only the append of the line (rec.typed).
 				pure = false
-			case r.kind == recInsert && r.lno == lno:
-				if r.reset {
+			case r.kind() == recInsert && r.lno() == lno:
+				if r.is(recReset) {
 					image, found = r.before, true
 				}
 				inserted, pure = true, false
-			case r.kind == recDelete && r.lno == lno && inserted:
+			case r.kind() == recDelete && r.lno() == lno && inserted:
 				image, found, inserted = r.before, true, false
-			case r.kind != recMark:
+			case r.kind() != recMark:
 				pure = false
 			}
 		}
@@ -594,24 +606,23 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 	l.settle = false
 	cs := l.redo[len(l.redo)-1]
 	l.redo = l.redo[:len(l.redo)-1]
-	for i := range cs.recs.Len() {
-		r := *cs.recs.At(i)
-		switch r.kind {
+	for r := range cs.recs.All() {
+		switch r.kind() {
 		case recSet:
-			l.store.SetImage(r.lno, r.after)
-			l.note(LineChanged, r.lno)
-			l.lineSet(r.lno)
+			l.store.SetImage(r.lno(), r.after)
+			l.note(LineChanged, r.lno())
+			l.lineSet(r.lno())
 		case recInsert:
-			l.store.InsertImage(r.lno, r.after)
-			l.note(LineInserted, r.lno)
-			l.lineChanged(r.lno, 1)
-			if r.rpt {
-				l.lineSet(r.lno)
+			l.store.InsertImage(r.lno(), r.after)
+			l.note(LineInserted, r.lno())
+			l.lineChanged(r.lno(), 1)
+			if r.is(recRpt) {
+				l.lineSet(r.lno())
 			}
 		case recDelete:
-			l.store.Delete(r.lno)
-			l.note(LineDeleted, r.lno)
-			l.lineChanged(r.lno, -1)
+			l.store.Delete(r.lno())
+			l.note(LineDeleted, r.lno())
+			l.lineChanged(r.lno(), -1)
 		case recMark:
 			l.markRestored(r)
 		}

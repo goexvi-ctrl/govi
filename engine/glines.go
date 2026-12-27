@@ -22,16 +22,16 @@ package engine
 // deleted line never has to step over earlier deleted entries.
 type gLines struct {
 	base []int64 // the doubled starting values, strictly increasing
-	tree []int64 // Fenwick tree of suffix adjustments, 1-based
+	tree []int64 // Fenwick tree of suffix adjustments, 1-based; nil: none yet
 }
 
-// newGLines tracks lines, which must be strictly increasing.
+// newGLines tracks lines, which must be strictly increasing. It keeps the
+// slice, and changes it.
 func newGLines(lines []int64) *gLines {
-	g := &gLines{base: make([]int64, len(lines)), tree: make([]int64, len(lines)+1)}
-	for i, ln := range lines {
-		g.base[i] = 2 * ln
+	for i := range lines {
+		lines[i] *= 2
 	}
-	return g
+	return &gLines{base: lines}
 }
 
 // Len is the number of entries, visited or not.
@@ -81,6 +81,9 @@ func (g *gLines) deleted(at int64) {
 // raw is entry i's current doubled value.
 func (g *gLines) raw(i int) int64 {
 	v := g.base[i]
+	if g.tree == nil {
+		return v
+	}
 	for j := i + 1; j > 0; j -= j & -j {
 		v += g.tree[j]
 	}
@@ -89,6 +92,12 @@ func (g *gLines) raw(i int) int64 {
 
 // addFrom adds d to every entry with index >= i.
 func (g *gLines) addFrom(i int, d int64) {
+	if i >= len(g.base) {
+		return
+	}
+	if g.tree == nil {
+		g.tree = make([]int64, len(g.base)+1)
+	}
 	for j := i + 1; j < len(g.tree); j += j & -j {
 		g.tree[j] += d
 	}

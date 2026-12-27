@@ -74,7 +74,7 @@ func (l *Log) Snapshot() Snapshot {
 func (l *Log) Restore(s Snapshot) {
 	l.undo = importSets(s.Undo)
 	l.redo = importSets(s.Redo)
-	l.cur, l.pend = buffer.Chunks[rec]{}, false
+	l.cur, l.pend = recList{}, false
 	l.open = 0
 	// The store is untouched, but a restored history is a new log as far as
 	// any generation-keyed cache can tell: make every consumer start over.
@@ -88,8 +88,14 @@ func (l *Log) exportSets(sets []changeset) ([]ChangeSet, error) {
 	out := make([]ChangeSet, len(sets))
 	for i, cs := range sets {
 		recs := make([]Record, cs.recs.Len())
-		for j := range recs {
-			r := cs.recs.At(j)
+		j := -1
+		for r := range cs.recs.All() {
+			j++
+			if r.kind() == recMark {
+				name, col := r.markAt()
+				recs[j] = Record{Kind: KindMark, Line: r.lno(), Mark: string(name), Col: col}
+				continue
+			}
 			before, err := l.store.Runes(r.before)
 			if err != nil {
 				return nil, err
@@ -99,13 +105,10 @@ func (l *Log) exportSets(sets []changeset) ([]ChangeSet, error) {
 				return nil, err
 			}
 			recs[j] = Record{
-				Kind:   Kind(r.kind),
-				Line:   r.lno,
+				Kind:   Kind(r.kind()),
+				Line:   r.lno(),
 				Before: string(before),
 				After:  string(after),
-			}
-			if r.kind == recMark {
-				recs[j].Mark, recs[j].Col = string(r.name), r.col
 			}
 		}
 		out[i] = ChangeSet{Records: recs, Before: cs.before, After: cs.after}
@@ -117,21 +120,19 @@ func importSets(sets []ChangeSet) []changeset {
 	if len(sets) == 0 {
 		return nil
 	}
+	var pk buffer.Packer
 	out := make([]changeset, len(sets))
 	for i, cs := range sets {
-		var recs buffer.Chunks[rec]
+		var recs recList
 		for _, r := range cs.Records {
-			nr := rec{
-				kind:   recKind(r.Kind),
-				lno:    r.Line,
-				before: buffer.Pack([]rune(r.Before)),
-				after:  buffer.Pack([]rune(r.After)),
-			}
+			nr := newRec(recKind(r.Kind), r.Line)
+			nr.before, nr.after = pk.Pack([]rune(r.Before)), pk.Pack([]rune(r.After))
 			if r.Kind == KindMark {
-				if name := []rune(r.Mark); len(name) > 0 {
-					nr.name = name[0]
+				var name rune
+				if m := []rune(r.Mark); len(m) > 0 {
+					name = m[0]
 				}
-				nr.col = r.Col
+				nr = newMarkRec(name, r.Line, r.Col)
 			}
 			recs.Append(nr)
 		}
