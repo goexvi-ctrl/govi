@@ -30,9 +30,9 @@ type cachedLine struct {
 const (
 	// cacheLines is how many lines the cache has places for, a power of 2.
 	cacheLines = 1024
-	// cacheRunes caps the runes held (8 MB at 4 bytes a rune), except that
+	// cacheRunes caps the runes held (16 MB at 4 bytes a rune), except that
 	// the line put last is always kept. Only files of long lines reach it.
-	cacheRunes = 2 << 20
+	cacheRunes = 4 << 20
 )
 
 func newLineCache() *lineCache { return &lineCache{} }
