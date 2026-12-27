@@ -421,8 +421,8 @@ func WrapRowStart(row, cols, g int) int {
 // its style. Tabs and control characters expand into multiple Cells. Comb
 // holds combining marks drawn on this cell; they take no column of their own.
 type Cell struct {
-	Rune  rune
 	Comb  []rune
+	Rune  rune
 	Style Style
 }
 
@@ -441,11 +441,51 @@ func lastGlyph(cells []Cell) int {
 // DisplayCells expands a DisplayLine into the flat sequence of cells a frontend
 // paints left to right, applying tab expansion and control-character
 // representation. List mode shows tabs as ^I and appends a trailing $.
-func DisplayCells(dl DisplayLine) []Cell {
-	cells := make([]Cell, 0, len(dl.Text)+1)
+func DisplayCells(dl DisplayLine) []Cell { return displayCells(dl, 0, len(dl.Text), math.MaxInt) }
+
+// DisplayCellsRange returns the cells of dl that cover columns [from, to): the
+// cells of a very long line take many times the memory of its text, and only
+// those on the screen are drawn. cells[0] is column base, which is from or, when
+// a character straddles it, a little less; there may be cells after to as well.
+// base+len(cells) is at most to only when the line ends there.
+func DisplayCellsRange(dl DisplayLine, from, to int) (cells []Cell, base int) {
+	i := 0
+	for ; i < len(dl.Text); i++ {
+		w := int(dl.Widths[i])
+		if base+w > from {
+			break
+		}
+		base += w
+	}
+	if base == 0 {
+		i = 0 // with the marks at the start of the line, which wait for a base
+	}
+	return displayCells(dl, i, len(dl.Text), to-base), base
+}
+
+// VisibleCells is DisplayCellsRange for a line drawn on at most rows rows after
+// the first skip, which are above the screen. The first row of the line has
+// firstW columns of text and the others cols.
+func VisibleCells(dl DisplayLine, skip, rows, firstW, cols int) (cells []Cell, base int) {
+	from := 0
+	if skip > 0 {
+		from = firstW + (skip-1)*cols
+	}
+	return DisplayCellsRange(dl, from, from+rows*max(firstW, cols))
+}
+
+// displayCells returns the cells of runes [i1, i2) of dl, and the $ of list
+// mode when i2 is its end. It stops after a character when it has limit cells.
+// Rune i1 is not a combining mark, unless it is the first of the line.
+func displayCells(dl DisplayLine, i1, i2, limit int) []Cell {
+	cells := make([]Cell, 0, min(i2-i1, max(limit, 0))+1)
 	var pending []rune // combining marks waiting for a base character
 	col := 0
-	for i, r := range dl.Text {
+	for i := i1; i < i2; i++ {
+		r := dl.Text[i]
+		if len(cells) >= limit && dl.Widths[i] > 0 {
+			return cells
+		}
 		st := styleAt(dl.Spans, i)
 		if nm, ok := dl.Print.name(r); ok {
 			for _, c := range nm {
@@ -525,7 +565,7 @@ func DisplayCells(dl DisplayLine) []Cell {
 			}
 		}
 	}
-	if dl.List {
+	if dl.List && i2 == len(dl.Text) {
 		cells = append(cells, Cell{Rune: '$', Style: StyleNormal})
 	}
 	return cells

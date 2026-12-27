@@ -2,6 +2,8 @@ package tcell
 
 import (
 	tc "github.com/gdamore/tcell/v2"
+
+	"govi/engine"
 )
 
 // Frame composition. paintNow draws the whole screen into f.frame and present
@@ -14,15 +16,16 @@ import (
 
 // frameCell is one composed cell. cont marks the right half of a wide glyph
 // (the engine's DisplayCells continuation cell, Rune == 0). comb holds
-// combining marks drawn on r; they take no column of their own.
+// combining marks drawn on r; they take no column of their own. st is the
+// style as the engine has it: tcell's takes 80 bytes, most of a frame.
 type frameCell struct {
+	comb string
 	r    rune
-	comb []rune
-	st   tc.Style
+	st   engine.Style
 	cont bool
 }
 
-var blankFrameCell = frameCell{r: ' ', st: tc.StyleDefault}
+var blankFrameCell = frameCell{r: ' '}
 
 // continuationFill is what flushFrame stores in the column covered by the right
 // half of a wide glyph. tcell does not draw that column while the glyph to its
@@ -61,7 +64,7 @@ func (f *Frontend) beginFrame(w, h int) {
 // setCell composes rune r with style st at (x, y). Later writes to the same
 // cell replace earlier ones (an overlay drawn over the buffer); coordinates
 // outside the frame are ignored.
-func (f *Frontend) setCell(x, y int, r rune, st tc.Style) {
+func (f *Frontend) setCell(x, y int, r rune, st engine.Style) {
 	if x < 0 || y < 0 || x >= f.frameW || y >= f.frameH {
 		return
 	}
@@ -77,7 +80,7 @@ func (f *Frontend) addComb(x, y int, r rune) {
 		return
 	}
 	c := &f.frame[y*f.frameW+x]
-	c.comb = append(c.comb, r)
+	c.comb += string(r)
 }
 
 // setContinuation marks (x, y) as the right half of the wide glyph composed at
@@ -86,7 +89,7 @@ func (f *Frontend) setContinuation(x, y int) {
 	if x < 0 || y < 0 || x >= f.frameW || y >= f.frameH {
 		return
 	}
-	f.frame[y*f.frameW+x] = frameCell{r: ' ', st: tc.StyleDefault, cont: true}
+	f.frame[y*f.frameW+x] = frameCell{r: ' ', cont: true}
 }
 
 // flushFrame copies the composed frame into tcell's back buffer, one Put per
@@ -110,9 +113,9 @@ func (f *Frontend) flushFrame() {
 			}
 			s := string(c.r)
 			if len(c.comb) > 0 {
-				s = string(append([]rune{c.r}, c.comb...))
+				s += c.comb
 			}
-			_, cw := f.scr.Put(x, y, s, c.st)
+			_, cw := f.scr.Put(x, y, s, styleFor(c.st))
 			wide = cw > 1
 		}
 	}

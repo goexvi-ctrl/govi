@@ -63,12 +63,6 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 		}
 		return nil
 	}
-	cells := DisplayCells(DisplayLine{Text: dl.Text, Widths: dl.Widths, Spans: dl.Spans, List: dl.List, Print: dl.Print})
-	start := make([]int, n+1) // start[i]: the first cell of rune i in cells
-	for i, w := range dl.Widths {
-		start[i+1] = start[i] + int(w)
-	}
-
 	// Skip the columns scrolled off the left (vs_line "the hard way, for
 	// leftright scrolling screens").
 	i, inChar := 0, 0
@@ -89,8 +83,29 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 		}
 	}
 
+	// The characters that may be on the row, a column each at the least, and
+	// their cells. A mark here belongs to a character that is not shown, but
+	// the marks at the start of the line are drawn on the first one.
+	first := 0
+	for k := 0; k < i; k++ {
+		if dl.Widths[k] > 0 {
+			for ; i < n && dl.Widths[i] == 0; i++ {
+			}
+			first = i
+			break
+		}
+	}
+	end := i
+	for left := width; end < n && (left > 0 || dl.Widths[end] == 0); end++ {
+		if dl.Widths[end] > 0 {
+			left--
+		}
+	}
+	cells := displayCells(dl, first, end, math.MaxInt)
+
 	var out []LRGlyph
 	x := 0
+	next := 0 // the first cell of rune i in cells
 	for ; i < n; i, inChar = i+1, 0 {
 		r := dl.Text[i]
 		w := int(dl.Widths[i])
@@ -99,6 +114,8 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 			// (DisplayCells put it there), and it takes no column.
 			continue
 		}
+		start := next
+		next += w
 		isTab := r == '\t' && !dl.List
 		var cw int
 		if isTab {
@@ -131,7 +148,7 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 				g.Cells[k] = Cell{Rune: ' ', Style: st}
 			}
 		default:
-			g.Cells = cells[start[i]+inChar : start[i]+inChar+cw]
+			g.Cells = cells[start+inChar : start+inChar+cw]
 		}
 		out = append(out, g)
 		x += cw

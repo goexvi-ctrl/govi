@@ -20,8 +20,8 @@ import (
 // marks drawn on it, and its style. A zero Rune is an empty cell (painted
 // as background). Comb is empty when the cell has no combining marks.
 type Glyph struct {
-	Rune  rune
 	Comb  []rune
+	Rune  rune
 	Style engine.Style
 }
 
@@ -252,12 +252,12 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 	}
 	for row < mapRows && lno <= sv.LineCount() {
 		dl := sv.Line(lno)
-		cells := engine.DisplayCells(dl)
+		cells, base := engine.VisibleCells(dl, skip, mapRows-row, textW, cols)
 		ds, de := selSpan(dl, lno, sel) // selected display-column interval
 		// The gutter occupies the first row only; continuation rows start at
 		// column 0 and span the full width (nvi draws the number once).
 		i, first := 0, true
-		for (i < len(cells) || first) && row < mapRows {
+		for (i < base+len(cells) || first) && row < mapRows {
 			w, x := textW, coff+gutter
 			if !first {
 				w, x = cols, coff
@@ -271,17 +271,18 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 			if gutter > 0 && first {
 				g.drawGutter(lno, coff, roff+row, gutter)
 			}
-			for j := i; j < i+w && j < len(cells); j++ {
-				st := cells[j].Style
+			for j := i; j < i+w && j < base+len(cells); j++ {
+				c := &cells[j-base]
+				st := c.Style
 				if j >= ds && j < de {
 					st |= engine.StyleReverse
 				}
 				// Continuation cells (Rune == 0) follow a wide glyph; leave them
 				// blank but advance the column so wrap math stays aligned.
 				// Combining marks draw on the glyph's cell.
-				if cells[j].Rune != 0 {
-					g.set(x, roff+row, cells[j].Rune, st)
-					for _, r := range cells[j].Comb {
+				if c.Rune != 0 {
+					g.set(x, roff+row, c.Rune, st)
+					for _, r := range c.Comb {
 						g.addComb(x, roff+row, r)
 					}
 				} else if st&engine.StyleReverse != 0 {
@@ -584,12 +585,12 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 	}
 	for row < mapRows && lno <= v.LineCount() {
 		dl := v.Line(lno)
-		cells := engine.DisplayCells(dl)
+		cells, base := engine.VisibleCells(dl, skip, mapRows-row, textW, cols)
 		ds, de := selSpan(dl, lno, sel) // selected display-column interval
 		// The gutter occupies the first row only; continuation rows start at
 		// column 0 and span the full width (nvi draws the number once).
 		i, first := 0, true
-		for (i < len(cells) || first) && row < mapRows {
+		for (i < base+len(cells) || first) && row < mapRows {
 			w, x := textW, gutter
 			if !first {
 				w, x = cols, 0
@@ -603,8 +604,9 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 			if gutter > 0 && first {
 				g.drawGutter(lno, 0, row, gutter)
 			}
-			for j := i; j < i+w && j < len(cells); j++ {
-				st := cells[j].Style
+			for j := i; j < i+w && j < base+len(cells); j++ {
+				c := &cells[j-base]
+				st := c.Style
 				if j >= ds && j < de {
 					st |= engine.StyleReverse
 				}
@@ -612,9 +614,9 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 				// rune is drawn at the leading cell, so leave these blank but keep
 				// the column advancing so wrap math stays aligned.
 				// Combining marks draw on the glyph's cell.
-				if cells[j].Rune != 0 {
-					g.set(x, row, cells[j].Rune, st)
-					for _, r := range cells[j].Comb {
+				if c.Rune != 0 {
+					g.set(x, row, c.Rune, st)
+					for _, r := range c.Comb {
 						g.addComb(x, row, r)
 					}
 				} else if st&engine.StyleReverse != 0 {

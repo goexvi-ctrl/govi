@@ -18,7 +18,7 @@ const (
 
 // SpecialKey names a non-text key. KeyNone means the event carries a rune in
 // KeyEvent.Rune instead.
-type SpecialKey int
+type SpecialKey uint8
 
 const (
 	KeyNone SpecialKey = iota

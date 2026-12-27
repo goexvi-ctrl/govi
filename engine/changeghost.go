@@ -82,10 +82,10 @@ func (s *screen) changeGhostText(lno int64, c1, c2 int) []rune {
 	if c1 < 0 || c2 > len(dl.Text) || c1 >= c2 {
 		return nil
 	}
-	cells := DisplayCells(dl)
 	lo, hi := DisplayColumn(dl, c1), DisplayColumn(dl, c2)
+	cells, base := DisplayCellsRange(dl, lo, hi)
 	var text []rune
-	for _, c := range cells[lo:min(hi, len(cells))] {
+	for _, c := range cells[lo-base : min(hi-base, len(cells))] {
 		if c.Rune != 0 { // not the second cell of a wide character
 			text = append(text, c.Rune)
 		}

@@ -924,7 +924,7 @@ func (f *Frontend) wrapColonLine(v engine.View, w, h int) {
 			f.addComb(x, top+y, r)
 			return
 		}
-		f.setCell(x, top+y, r, tc.StyleDefault)
+		f.setCell(x, top+y, r, engine.StyleNormal)
 		if cw == 2 {
 			f.setContinuation(x+1, top+y)
 		}
@@ -998,7 +998,7 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 					f.setContinuation(x, roff+row)
 					continue
 				}
-				f.setCell(x, roff+row, c.Rune, styleFor(c.Style))
+				f.setCell(x, roff+row, c.Rune, c.Style)
 				for _, r := range c.Comb {
 					f.addComb(x, roff+row, r)
 				}
@@ -1008,12 +1008,12 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 		lno++
 	}
 	for row < mapRows && lno <= sv.LineCount() {
-		cells := engine.DisplayCells(sv.Line(lno))
+		cells, base := engine.VisibleCells(sv.Line(lno), skip, mapRows-row, textW, cols)
 		// Emit at least one row even for an empty line. The gutter occupies
 		// the first row only; continuation rows start at column 0 and span
 		// the full width (nvi vs_line: the number is drawn once per line).
 		i, first := 0, true
-		for (i < len(cells) || first) && row < mapRows {
+		for (i < base+len(cells) || first) && row < mapRows {
 			w, x := textW, coff+gutter
 			if !first {
 				w, x = cols, coff
@@ -1027,15 +1027,16 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 			if gutter > 0 && first {
 				f.drawGutter(lno, coff, roff+row, gutter)
 			}
-			for j := i; j < i+w && j < len(cells); j++ {
+			for j := i; j < i+w && j < base+len(cells); j++ {
+				c := &cells[j-base]
 				// Continuation cells (Rune == 0) belong to a preceding wide
 				// glyph; tcell draws the wide rune spanning both columns.
 				// Mark them so flushFrame leaves the glyph intact.
-				if cells[j].Rune == 0 {
+				if c.Rune == 0 {
 					f.setContinuation(x, roff+row)
 				} else {
-					f.setCell(x, roff+row, cells[j].Rune, styleFor(cells[j].Style))
-					for _, r := range cells[j].Comb {
+					f.setCell(x, roff+row, c.Rune, c.Style)
+					for _, r := range c.Comb {
 						f.addComb(x, roff+row, r)
 					}
 				}
@@ -1052,13 +1053,13 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	// skipped).
 	for ; row < mapRows; row++ {
 		if !vp.LeftRight || vp.LeftCol == 0 {
-			f.setCell(coff, roff+row, '~', tc.StyleDefault)
+			f.setCell(coff, roff+row, '~', engine.StyleNormal)
 		}
 	}
 	// Blank filler below a reduced z[count] map.
 	for ; row < rows; row++ {
 		for x := 0; x < cols; x++ {
-			f.setCell(coff+x, roff+row, ' ', tc.StyleDefault)
+			f.setCell(coff+x, roff+row, ' ', engine.StyleNormal)
 		}
 	}
 
@@ -1069,7 +1070,7 @@ func (f *Frontend) paintScreen(sv engine.ScreenView, split bool, termW int) {
 	// terminal edge and gets none.
 	if coff+cols < termW {
 		for r := roff; r < statusRow; r++ {
-			f.setCell(coff+cols, r, '|', tc.StyleDefault)
+			f.setCell(coff+cols, r, '|', engine.StyleNormal)
 		}
 	}
 
@@ -1120,7 +1121,7 @@ func (f *Frontend) renderExMode(v engine.View, w, h int) {
 			f.addComb(x, top+y-skip, r)
 			return
 		}
-		f.setCell(x, top+y-skip, r, tc.StyleDefault)
+		f.setCell(x, top+y-skip, r, engine.StyleNormal)
 		if cw == 2 {
 			f.setContinuation(x+1, top+y-skip)
 		}
@@ -1172,10 +1173,10 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 	// Clear the block rows, then draw divider / lines / prompt.
 	for r := top; r <= bottom; r++ {
 		for x := 0; x < bw; x++ {
-			f.setCell(x0+x, r, ' ', tc.StyleDefault)
+			f.setCell(x0+x, r, ' ', engine.StyleNormal)
 		}
 	}
-	inverse := tc.StyleDefault.Reverse(true)
+	inverse := engine.StyleReverse
 	row := top
 	if first && row <= bottom {
 		f.drawTextAt(divideStr, x0, row, bw, inverse)
@@ -1197,9 +1198,9 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 		return // the colon line and its cursor are drawn as usual
 	}
 	for x := 0; x < bw; x++ {
-		f.setCell(x0+x, last, ' ', tc.StyleDefault)
+		f.setCell(x0+x, last, ' ', engine.StyleNormal)
 	}
-	st := tc.StyleDefault
+	st := engine.StyleNormal
 	if split && !input {
 		st = inverse
 	}
@@ -1220,21 +1221,21 @@ func (f *Frontend) renderOutput(v engine.View, lines []string, w, h int) {
 // drawSpansAt draws s on row from column x0, at most w columns, the runes in
 // spans in inverse video (an error message, nvi vs_output SA_INVERSE).
 func (f *Frontend) drawSpansAt(s string, x0, row, w int, spans []engine.Span) {
-	f.drawRow(s, x0, row, w, func(i int) tc.Style {
+	f.drawRow(s, x0, row, w, func(i int) engine.Style {
 		if engine.InSpans(spans, i) {
-			return tc.StyleDefault.Reverse(true)
+			return engine.StyleReverse
 		}
-		return tc.StyleDefault
+		return engine.StyleNormal
 	})
 }
 
 // drawTextAt draws s on row from column x0, at most w columns, in style st.
-func (f *Frontend) drawTextAt(s string, x0, row, w int, st tc.Style) {
-	f.drawRow(s, x0, row, w, func(int) tc.Style { return st })
+func (f *Frontend) drawTextAt(s string, x0, row, w int, st engine.Style) {
+	f.drawRow(s, x0, row, w, func(int) engine.Style { return st })
 }
 
 func (f *Frontend) drawText(s string, row, w int) {
-	f.drawTextAt(s, 0, row, w, tc.StyleDefault)
+	f.drawTextAt(s, 0, row, w, engine.StyleNormal)
 }
 
 // drawRow draws s, text in display form (the colon line, a message, ex
@@ -1242,7 +1243,7 @@ func (f *Frontend) drawText(s string, row, w int) {
 // style(i), and returns the column after the last rune drawn. A wide
 // character takes two columns, the second marked as its continuation, as
 // in the text rows; one that would cross the right edge is not drawn.
-func (f *Frontend) drawRow(s string, x0, row, w int, style func(i int) tc.Style) int {
+func (f *Frontend) drawRow(s string, x0, row, w int, style func(i int) engine.Style) int {
 	x, i := 0, 0
 	base := -1
 	for _, r := range s {
@@ -1280,14 +1281,14 @@ func (f *Frontend) drawGutter(lno int64, coff, row, gutter int) {
 	pad := gutter - 1 - len(label)
 	x := coff
 	for i := 0; i < pad; i++ {
-		f.setCell(x, row, ' ', tc.StyleDefault)
+		f.setCell(x, row, ' ', engine.StyleNormal)
 		x++
 	}
 	for _, r := range label {
-		f.setCell(x, row, r, tc.StyleDefault)
+		f.setCell(x, row, r, engine.StyleNormal)
 		x++
 	}
-	f.setCell(x, row, ' ', tc.StyleDefault)
+	f.setCell(x, row, ' ', engine.StyleNormal)
 }
 
 // drawStatus draws a screen's status/colon/message line at (coff, row), cols
@@ -1299,14 +1300,14 @@ func (f *Frontend) drawGutter(lno int64, coff, row, gutter int) {
 func (f *Frontend) drawStatus(sv engine.ScreenView, coff, row, cols int, split bool) {
 	msg, _ := sv.Message()
 	inv := sv.MessageInverse()
-	end := f.drawRow(msg, coff, row, cols, func(i int) tc.Style {
+	end := f.drawRow(msg, coff, row, cols, func(i int) engine.Style {
 		if split || engine.InSpans(inv, i) {
-			return tc.StyleDefault.Reverse(true)
+			return engine.StyleReverse
 		}
-		return tc.StyleDefault
+		return engine.StyleNormal
 	})
 	for x := end; x < cols; x++ {
-		f.setCell(coff+x, row, ' ', tc.StyleDefault)
+		f.setCell(coff+x, row, ' ', engine.StyleNormal)
 	}
 }
 
