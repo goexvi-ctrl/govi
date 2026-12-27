@@ -125,6 +125,9 @@ func importSets(sets []ChangeSet) []changeset {
 	for i, cs := range sets {
 		var recs recList
 		for _, r := range cs.Records {
+			if r.Kind < KindSet || r.Kind > KindMark {
+				continue // not of govi's making
+			}
 			nr := newRec(recKind(r.Kind), r.Line)
 			nr.before, nr.after = pk.Pack([]rune(r.Before)), pk.Pack([]rune(r.After))
 			if r.Kind == KindMark {

@@ -79,3 +79,17 @@ func TestRecListRuns(t *testing.T) {
 		}
 	}
 }
+
+// A session file with a record of a kind there is not, which only a damaged
+// one has, is read without it.
+func TestRestoreUnknownKind(t *testing.T) {
+	l := New(buffer.NewPagedBytes([]byte("a\n")))
+	l.OnMark = func(rune, int64, int) {}
+	l.Restore(Snapshot{Undo: []ChangeSet{{Records: []Record{
+		{Kind: 7, Line: 1}, {Kind: -1, Line: 1}, {Kind: KindSet, Line: 1, Before: "b", After: "a"},
+	}}}})
+	l.Undo()
+	if got, _ := l.store.Get(1); string(got) != "b" {
+		t.Errorf("after undo: %q", string(got))
+	}
+}
