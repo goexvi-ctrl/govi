@@ -681,6 +681,11 @@ func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event)
 				break drain
 			}
 		}
+		if len(queue) == 0 {
+			// Only a wake-up came. An empty batch must not be sent: the
+			// receiver takes it for the channel's close.
+			continue
+		}
 		select {
 		case out <- queue:
 			queue = nil // the receiver owns the sent slice

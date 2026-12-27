@@ -229,6 +229,37 @@ func TestWakeUpIsNotInterrupt(t *testing.T) {
 	}
 }
 
+// A wake-up on its own sends no batch. An empty one looks like the channel's
+// close, so after Q and vi the screen loop ended and began again without
+// pause, using all of a CPU and now and then losing a key.
+func TestForwardInterruptsWakeUpAlone(t *testing.T) {
+	fe, err := NewWithScreen(tc.NewSimulationScreen(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fe.Attach(newTestEngine(t, fe))
+
+	raw := make(chan tc.Event) // unbuffered: the wake-up is read on its own
+	out := make(chan []tc.Event)
+	go fe.forwardInterrupts(raw, out)
+	defer close(raw)
+	raw <- tc.NewEventInterrupt(wakeUp{})
+	select {
+	case batch := <-out:
+		t.Fatalf("a wake-up alone sent the batch %v", batch)
+	case <-time.After(100 * time.Millisecond):
+	}
+	raw <- tc.NewEventKey(tc.KeyRune, 'a', 0)
+	select {
+	case batch := <-out:
+		if len(batch) != 1 {
+			t.Fatalf("passed on %v, want the key", batch)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the key after the wake-up was not passed on")
+	}
+}
+
 // The event forwarder drops the wake-up: it neither sets the interrupt flag
 // nor flushes the keys typed ahead of it, and is not passed on.
 func TestForwardInterruptsDropsWakeUp(t *testing.T) {
