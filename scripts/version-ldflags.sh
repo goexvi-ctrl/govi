@@ -10,10 +10,12 @@ hash=$(git rev-parse --short HEAD 2>/dev/null || echo "")
 state=""
 buildTime=""
 # Tracked edits only; untracked files do not mark the build modified.
-# diff-index exits 1 when dirty, 0 when clean, 128+ on error (treat as clean).
+# git diff exits 1 when dirty, 0 when clean, 128+ on error (treat as clean).
+# Not diff-index: it also counts a file rewritten with the same contents, as
+# make does to engine/version.go.
 rc=0
 if git rev-parse -q --verify HEAD >/dev/null 2>&1; then
-	git diff-index --quiet HEAD -- 2>/dev/null || rc=$?
+	git diff --quiet HEAD -- 2>/dev/null || rc=$?
 fi
 if [ "$rc" -eq 1 ]; then
 	state=modified

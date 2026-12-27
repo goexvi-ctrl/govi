@@ -50,7 +50,7 @@ GOVI_VERSION_FLAGS := $(GOVI_BUILD)/version.flags
 # timestamp reflects this build, not an earlier cached artifact. Forces a full
 # cgo re-archive each iteration while developing with local edits.
 GOVI_TREE_DIRTY := $(shell cd $(GOVI_ROOT) && rc=0; \
-	git rev-parse -q --verify HEAD >/dev/null 2>&1 && { git diff-index --quiet HEAD -- 2>/dev/null || rc=$$?; }; \
+	git rev-parse -q --verify HEAD >/dev/null 2>&1 && { git diff --quiet HEAD -- 2>/dev/null || rc=$$?; }; \
 	test $$rc -eq 1 && echo 1)
 ifneq ($(GOVI_TREE_DIRTY),)
 .PHONY: $(GOVI_BIN)
