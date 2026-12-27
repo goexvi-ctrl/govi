@@ -270,6 +270,8 @@ func get(h C.longlong) *instance {
 
 func main() {} // required for c-archive builds
 
+func init() { engine.TuneGC() }
+
 // GoviStart creates an editor and opens path (empty path starts a scratch
 // buffer). foreground and background are host defaults for new tabs (#RGB,
 // #RRGGBB, or a color name; empty means system default). Startup files and

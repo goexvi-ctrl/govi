@@ -101,6 +101,7 @@ var (
 )
 
 func main() {
+	engine.TuneGC()
 	os.Exit(run(os.Args[1:]))
 }
 
