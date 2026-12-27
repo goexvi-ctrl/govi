@@ -102,9 +102,12 @@ $(GOVI_EXE): $(GOVI_BIN) | $(GOVI_APP)/Contents/MacOS
 $(GOVI_APP)/Contents/MacOS:
 	@mkdir -p $@
 
-$(GOVI_PLIST): $(GOVI_PLIST_SRC) | $(GOVI_APP)/Contents
+# The bundle's versions come from the Version file, as the engine's does.
+$(GOVI_PLIST): $(GOVI_PLIST_SRC) $(GOVI_ROOT)/Version $(GOVI_GUI_DIR)/govi.mk | $(GOVI_APP)/Contents
 	@mkdir -p $(dir $@)
 	cp $(GOVI_PLIST_SRC) $@
+	plutil -replace CFBundleVersion -string "$$(cat $(GOVI_ROOT)/Version)" $@
+	plutil -replace CFBundleShortVersionString -string "$$(cat $(GOVI_ROOT)/Version)" $@
 
 $(GOVI_APP)/Contents:
 	@mkdir -p $@

@@ -8,8 +8,9 @@
 	<key>CFBundleIdentifier</key>      <string>org.govi.editor</string>
 	<key>CFBundleExecutable</key>      <string>GoVi</string>
 	<key>CFBundlePackageType</key>     <string>APPL</string>
-	<key>CFBundleVersion</key>         <string>0.1.1</string>
-	<key>CFBundleShortVersionString</key><string>0.1.1</string>
+	<!-- Both versions are filled in from the Version file (gui/govi.mk). -->
+	<key>CFBundleVersion</key>         <string>0</string>
+	<key>CFBundleShortVersionString</key><string>0</string>
 	<key>LSMinimumSystemVersion</key>  <string>11.0</string>
 	<key>CFBundleIconFile</key>        <string>AppIcon</string>
 	<key>NSHighResolutionCapable</key> <true/>
