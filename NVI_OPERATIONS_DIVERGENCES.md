@@ -7451,6 +7451,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
 - Notes: Fix idea: charge each entry a fixed cost, or cap the entry count.
 - Fixed (2026-12-09, user: lean on Grok): the decoded-line cache also caps its entry count at 1,048,576 (the rune budget divided by a 16-rune line), so a whole-file pass no longer keeps one entry per blank line. 5M empty lines: 373 MB live heap before, 84 MB after; 5M one-character lines: 449 MB before, 100 MB after (those passes are somewhat slower: lines past the cap are re-read). A 100 MB source file is unchanged (103 MB, :%s and :w no slower), because its lines fill the rune budget first. Tests: engine/buffer/original_cache_test.go TestOrigCacheEntryLimitBoundsShortLines, TestOrigCacheEntryLimitLeavesRuneWindow, TestOrigCacheShortLinesRereadAfterEviction.
+- Replaced (2026-12-27, dd30c5f): the cache is now a table of 1024 lines and at most 4M runes (engine/buffer/linecache.go, tests in linecache_test.go; original_cache.go is gone). `:g/x/p` on 5M empty lines: the whole process peaks at 4 MB, 172 MB before.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-35); verified 2026-12-08
 
 <a id="D437"></a>
