@@ -316,7 +316,7 @@ auditing reads of each name outside `engine/options.go`.
 | `escapetime` | yes | ✅ | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there. |
 | `exrc` | yes | ✅ | ✅ | |
 | `extended` | yes | ✅ | ✅ | extended regular expressions for search and `:s` |
-| `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate difference (D141): govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty. Deliberate difference (D594): a pasted tab does not complete |
+| `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate differences: govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty (D141); it completes only where a command takes a file name, or `:fg` a screen's, and is an ordinary character elsewhere, where nvi completes any word on the `:` and `!` lines (D595). Deliberate difference (D594): a pasted tab does not complete |
 | `fileencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion. nvi built without wide-character support omits it (D138) |
 | `flash` | yes | ⚙️ | ⚙️ | visual bell not wired |
 | `hardtabs` | yes | ⚙️ | ⚙️ | nvi never reads it either |

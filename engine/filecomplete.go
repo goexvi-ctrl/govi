@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -21,48 +22,110 @@ func colonWordStart(colon []rune) int {
 	return i
 }
 
-// exFilePathCmds lists ex commands whose argument is a file or directory path.
+// exFilePathCmds lists the ex commands every argument of which is a file or
+// directory name. Of the other commands colonCompleteAt knows, ! takes a shell
+// command, cscope a subcommand first, fg a screen, and visual a file only from
+// vi.
 var exFilePathCmds = map[string]bool{
 	"edit":    true,
+	"ex":      true,
+	"next":    true,
+	"vsplit":  true,
 	"write":   true,
+	"wn":      true,
+	"wq":      true,
+	"xit":     true,
 	"read":    true,
 	"file":    true,
 	"source":  true,
 	"recover": true,
+	"mkexrc":  true,
 	"cd":      true,
 	"chdir":   true,
 }
 
-// colonExpectsPathArg reports whether the blank-delimited word before the end
-// of the colon line is a file-path argument (e.g. ":w path", ":r path").
-func colonExpectsPathArg(colon []rune) bool {
-	p := &exParser{s: colon}
-	p.skipBlanks()
-	if p.eof() {
-		return false
+// completeKind is what the word before the cursor names.
+type completeKind uint8
+
+const (
+	completeNone   completeKind = iota
+	completeFile                // a file or directory
+	completeScreen              // a background screen (:fg)
+)
+
+// colonCompleteAt tells what the filec character completes on the line being
+// typed, and where on it the word to complete can start at the earliest. nvi
+// completes any word (vi/v_txt.c); govi's filec is <tab> by default, so it
+// completes only where a name can be and leaves a <tab> elsewhere, as in
+// ":s/a/<tab>/", alone.
+func (e *Engine) colonCompleteAt() (kind completeKind, from int) {
+	s := e.scr
+	if s.mode == ModeExColon && s.cmdPrefix == '!' {
+		return completeFile, 0 // the filter prompt: a shell command
 	}
-	// Step over the addresses by their syntax only. Evaluating them needs an
-	// editor (the parser here has none, so `:$r f<Tab>` used to panic) and
-	// could have side effects, such as a search address setting the last
-	// search pattern, which a Tab must not cause.
+	p := &exParser{e: e, s: s.colon}
+	p.skipBlanks()
+	// Step over the addresses by their syntax only. Evaluating them could
+	// have side effects, such as a search address setting the last search
+	// pattern, which a <tab> must not cause.
 	skipAddrSyntax(p)
 	p.skipBlanks()
-	cmdStart := p.pos
 	name := p.parseName()
 	if name == "" {
-		return false
+		return completeNone, 0
 	}
-	def, err := findCmd(name)
-	if err != nil || !exFilePathCmds[def.full] {
-		return false
+	def, _, err := p.lookupName(name, &exCmd{})
+	if err != nil {
+		return completeNone, 0
 	}
-	if p.peek() == '!' {
+	if def.full == "!" {
+		return completeFile, p.pos
+	}
+	nameEnd := p.pos
+	if p.peek() == '!' && def.full != "read" {
 		p.next()
+		nameEnd = p.pos
 	}
 	p.skipBlanks()
-	argStart := p.pos
-	wordStart := colonWordStart(colon)
-	return wordStart >= argStart && wordStart > cmdStart
+
+	switch {
+	case def.full == "fg":
+		// The whole argument is one name, blanks and all.
+		if p.pos > nameEnd {
+			return completeScreen, p.pos
+		}
+		return completeNone, 0
+	case def.full == "cscope":
+		sub := p.pos
+		for !p.eof() && p.peek() != ' ' && p.peek() != '\t' {
+			p.next()
+		}
+		cs := lookupCscopeCmd(string(p.s[sub:p.pos]))
+		if p.pos == sub || cs == nil || cs.name != "add" {
+			return completeNone, 0
+		}
+		nameEnd = p.pos
+		p.skipBlanks()
+	case def.full == "visual":
+		if e.onExScreen() {
+			return completeNone, 0 // it takes a window size there
+		}
+	case !exFilePathCmds[def.full]:
+		return completeNone, 0
+	}
+
+	// The name can follow the ! of ":r !cmd" and ":w !cmd", and the >> of
+	// ":w >>file", with no blank between.
+	switch rest := string(p.s[p.pos:]); {
+	case strings.HasPrefix(rest, "!") && (def.full == "read" || def.full == "write"):
+		return completeFile, p.pos + 1
+	case strings.HasPrefix(rest, ">>") && (def.full == "write" || def.full == "wn" || def.full == "wq"):
+		return completeFile, p.pos + 2
+	}
+	if p.pos == nameEnd {
+		return completeNone, 0 // still on the command name, or ":e!file"
+	}
+	return completeFile, p.pos
 }
 
 // skipAddrSyntax moves p past a leading ex address range without evaluating
@@ -107,19 +170,33 @@ func (e *Engine) colonFilecKey(ev KeyEvent) bool {
 	return ch == '\t' && ev.Key == KeyTab
 }
 
-// colonDoFileComplete performs file name completion on the colon command line
-// (nvi txt_fc / argv_lexp).
-func (e *Engine) colonDoFileComplete() {
+// colonComplete completes the word before the cursor on the colon line, which
+// starts no earlier than from (nvi txt_fc / argv_lexp).
+func (e *Engine) colonComplete(kind completeKind, from int) {
 	e.ensureCwd()
+	isDir := func(name string) bool {
+		if kind == completeScreen {
+			return false
+		}
+		info, err := os.Stat(e.resolvePath(strings.TrimSuffix(name, "/")))
+		return err == nil && info.IsDir()
+	}
 	trydir := false
 	for {
-		start := colonWordStart(e.scr.colon)
-		word := string(e.scr.colon[start:])
-		matches, err := globFileNames(word, e.cwd)
+		var matches []string
+		var err error
+		start := from
+		if kind == completeScreen {
+			matches = e.bgNames(string(e.scr.colon[start:]))
+		} else {
+			start = max(from, colonWordStart(e.scr.colon))
+			matches, err = globFileNames(string(e.scr.colon[start:]), e.cwd)
+		}
 		if err != nil {
 			e.fe.Bell()
 			return
 		}
+		word := string(e.scr.colon[start:])
 		switch len(matches) {
 		case 0:
 			if !trydir {
@@ -129,8 +206,7 @@ func (e *Engine) colonDoFileComplete() {
 		case 1:
 			repl := matches[0]
 			if repl == word {
-				full := e.resolvePath(strings.TrimSuffix(repl, "/"))
-				if info, err := os.Stat(full); err == nil && info.IsDir() {
+				if isDir(repl) {
 					if !trydir {
 						e.replaceColonWord(start, strings.TrimSuffix(repl, "/")+"/")
 						trydir = true
@@ -145,8 +221,7 @@ func (e *Engine) colonDoFileComplete() {
 				return
 			}
 			e.replaceColonWord(start, repl)
-			full := e.resolvePath(strings.TrimSuffix(repl, "/"))
-			if info, err := os.Stat(full); err == nil && info.IsDir() {
+			if isDir(repl) {
 				e.scr.colon = append(e.scr.colon, '/')
 				trydir = true
 				continue
@@ -170,6 +245,32 @@ func (e *Engine) colonDoFileComplete() {
 			return
 		}
 	}
+}
+
+// bgNames returns the names :fg takes that start with word: a background
+// screen's file name, or its last component where only that matches and one
+// screen alone has it (see takeBg).
+func (e *Engine) bgNames(word string) []string {
+	bases := map[string]int{}
+	for _, s := range e.bg {
+		bases[filepath.Base(s.name)]++
+	}
+	var names []string
+	for _, s := range e.bg {
+		base := filepath.Base(s.name)
+		switch {
+		case s.name == "":
+		case fileNameHasPrefix(s.name, word) || word == "":
+			names = append(names, s.name)
+		case !fileNameHasPrefix(base, word):
+		case bases[base] > 1:
+			names = append(names, s.name)
+		default:
+			names = append(names, base)
+		}
+	}
+	sort.Strings(names)
+	return slices.Compact(names)
 }
 
 // filecList shows the file names that match on the screen above the colon

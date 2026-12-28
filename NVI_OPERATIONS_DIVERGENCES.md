@@ -9584,6 +9584,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: what a paste does is settled by the mode it starts in: a paste of `ofoo<Esc>` in command mode is commands to its end, and autoindent acts on the text input in it. The text of an ex `:a`, `:i` or `:c` is not insert mode, and autoindent acts there as before. If the terminal never sends the end of a paste, an `<Esc>` or `^C` typed at least a second after the last input ends it. Tests: engine/paste_test.go, frontend/tcell/paste_test.go; also checked in the terminal program through tmux.
 - Found by: review of feature suggestions, 2026-12-27
 
+<a id="D595"></a>
+
+### D595 -- filec completes file names in some commands only, and in a search and `:a` text [FIXED] [KEEP (only where a name goes)]
+- Kind: behavior
+- Operation(s): `filec` on the `:` and `!` lines
+- Fixture: a file `hello.txt`; `filec` a `<Tab>`
+- Keys: `:E he<Tab>`, `:n he<Tab>`, `:!cat he<Tab>`, `!!sort he<Tab>`, `/e he<Tab>`, `:a<CR>e he<Tab>`
+- nvi: completes any word of a `:` line and of the `!` filter prompt (vi/v_txt.c, TXT_FILEC), whatever the command; a search and the text of `:a` have no completion.
+- govi: completes only after `:edit :write :read :file :source :recover :cd :chdir`, and puts a tab in elsewhere, at the `!` prompt too. A search or a line of `:a` text that looks like one of those commands is completed as well (`/e he<Tab>` becomes `/e hello.txt`).
+- Fixed (2026-12-27, user): completes in every command that takes a file name: also `:ex :next :vsplit :visual :wn :wq :xit :mkexrc`, `:cscope add`, the new-screen forms (`:E :N :Vi`), `:!` and the `!` prompt. The word may follow the `!` of `:!cmd`, `:r !cmd` and `:w !cmd`, or the `>>` of `:w >>file`, which nvi takes as part of the name and does not find. `:fg` and `:Fg` complete the names of the background screens, where nvi completes file names. Searches and `:a` text are left alone. Tests: engine/filecomplete_test.go TestColonFileCompleteCommands, TestColonFileCompleteExText, TestColonScreenComplete.
+- KEEP: elsewhere the filec character is an ordinary one, because it is a `<Tab>` by default ([D141](#D141)) and `:s/a/<Tab>/` must work.
+- Found by: review of feature suggestions, 2026-12-27
+
 ## Excluded / not counted
 
 These are left out of the entries above.

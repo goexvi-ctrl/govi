@@ -17,7 +17,7 @@ type colonEditOpts struct {
 	// nil, <escape> cancels the line through onEscape.
 	onEscapeLine func(line string)
 	// filec reports that the prompt does file-name completion (nvi
-	// TXT_FILEC: the : and ! prompts). With filec set to <escape>, the key
+	// TXT_FILEC: the : and ! prompts; govi's own ex screen does too). With filec set to <escape>, the key
 	// completes and never ends the line (nvi v_txt.c txt_fc).
 	filec bool
 
@@ -123,9 +123,11 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		return
 	}
 
-	if !pastedTab && e.colonFilecKey(ev) && colonExpectsPathArg(s.colon) {
-		e.colonDoFileComplete()
-		return
+	if opts.filec && !pastedTab && e.colonFilecKey(ev) {
+		if kind, from := e.colonCompleteAt(); kind != completeNone {
+			e.colonComplete(kind, from)
+			return
+		}
 	}
 
 	// A non-word character, <CR>, <NL> or <Esc> ends a word that may be
@@ -141,7 +143,7 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		opts.onEnter(line)
 	case ev.Key == KeyEscape && opts.onEscapeLine != nil:
 		if fc := s.opts.Str("filec"); opts.filec && fc != "" && fc[0] == 0x1b {
-			e.colonDoFileComplete()
+			e.colonComplete(completeFile, 0)
 			return
 		}
 		line := string(s.colon)

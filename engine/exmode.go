@@ -1311,6 +1311,7 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 			}
 			e.flushExStatus()
 		},
+		filec: true,
 	})
 }
 

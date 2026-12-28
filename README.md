@@ -357,9 +357,14 @@ Ex commands are entered on the **`:`** line or in **ex (Q)** mode. Many accept a
 | **`.,$`** | Current line through end |
 
 On the colon line, press **Tab** (the **`filec`** character) to complete the file
-name before the cursor — for commands like **`:edit`**, **`:write`**, and
-**`:read`**. A unique match fills in (a directory gains a trailing **`/`**); an
-ambiguous prefix rings the bell so you can type more.
+name before the cursor, in every command that takes one: **`:edit`**,
+**`:next`**, **`:vsplit`** and the rest, their new-screen forms such as
+**`:E`**, the writes, **`:read`**, **`:source`**, **`:cd`**, **`:cscope add`**,
+and shell commands after **`!`**. **`:fg`** completes the names of background
+screens. A unique match fills in (a directory gains a trailing **`/`**); several
+are listed, and the name grows as far as they agree. Anywhere else, as in
+**`:s/a/<Tab>/`** or a search, Tab is a tab; type **`^V`** before it to put one in
+a file name or a shell command.
 
 ### Buffer and file
 

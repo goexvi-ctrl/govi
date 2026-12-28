@@ -417,3 +417,158 @@ func TestColonFileCompleteNFDSingle(t *testing.T) {
 		t.Fatalf("colon = %q, want the stored name %q", got, "e "+stored)
 	}
 }
+
+// TestColonFileCompleteCommands: <Tab> completes wherever a command takes a
+// file name, and is a tab everywhere else.
+func TestColonFileCompleteCommands(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "hello.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "in.c"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const he = "hello.txt"
+	for _, c := range []struct{ typed, want string }{
+		// The screen commands, and their new-screen forms.
+		{":e he", he}, {":edit he", he}, {":E he", he}, {":Edit! he", he},
+		{":ex he", he}, {":Ex he", he}, {":vi he", he}, {":Vi he", he}, {":visual! he", he},
+		{":vs he", he}, {":vsplit he", he},
+		{":n he", he}, {":N he", he}, {":n! he", he}, {":n one he", he}, {":Next +5 he", he},
+		// The writes.
+		{":w he", he}, {":wn he", he}, {":wq he", he}, {":wq! he", he}, {":x he", he}, {":xit he", he},
+		{":1,1w >> he", he}, {":w >>he", he}, {":wq >>he", he}, {":wn>>he", he},
+		{":f he", he}, {":so he", he}, {":recover he", he}, {":mk he", he}, {":mkexrc! he", he},
+		{":cd su", "sub/in.c"},
+		// Shell commands, the command word too.
+		{":!he", he}, {":!cat he", he}, {":!./su", "./sub/in.c"}, {":1!he", he}, {":%!sort he", he},
+		{":r he", he}, {":r !he", he}, {":r!he", he}, {":r !cat he", he}, {":r!cat he", he},
+		{":w !he", he}, {":w !cat he", he}, {":w! !cat he", he},
+		{"!!he", he}, {"!!sort he", he},
+		// cscope add.
+		{":cs add he", he}, {":cscope a he", he}, {":cs! add he", he},
+
+		// No file name here.
+		{":cs find g he", ""}, {":cs kill he", ""}, {":cs he", ""}, {":cs add", ""},
+		{":s/x/he", ""}, {":g/x/he", ""}, {":s he", ""}, {":set he", ""}, {":map x he", ""},
+		{":ta he", ""}, {":ab he", ""}, {":p he", ""}, {":k he", ""}, {":prev he", ""}, {":rew he", ""},
+		{":he", ""}, {":e", ""}, {":n", ""}, {":E", ""}, {":w!", ""}, {":vs", ""}, {":W he", ""}, {":zz he", ""},
+		{":fg he", "bell"},
+		{"/e he", ""}, {"/!he", ""}, {"?r he", ""},
+	} {
+		e, fe, _ := newTestEngine(t, "x\n")
+		e.SetCwd(dir)
+		e.Resize(10, 60)
+		drive(e, c.typed)
+		if e.scr.mode != ModeExColon {
+			t.Fatalf("%q: mode %v", c.typed, e.scr.mode)
+		}
+		typed, bells := string(e.scr.colon), fe.bells
+		e.Input(KeyEvent{Rune: '\t'})
+		word := "he"
+		if strings.HasSuffix(typed, "./su") {
+			word = "./su"
+		} else if strings.HasSuffix(typed, "su") {
+			word = "su"
+		}
+		want, wantBells := strings.TrimSuffix(typed, word)+c.want, bells
+		switch c.want {
+		case "":
+			want = typed + "\t"
+		case "bell":
+			want, wantBells = typed, bells+1
+		}
+		if got := string(e.scr.colon); got != want || fe.bells != wantBells {
+			t.Errorf("%q<Tab>: colon %q, want %q (%d bells, want %d)", c.typed, got, want, fe.bells-bells, wantBells-bells)
+		}
+	}
+}
+
+// TestColonFileCompleteExText: the text of an ex :a, and the answer to an
+// ex-mode :s///c, are not command lines. ":visual" takes no file on the ex
+// screen.
+func TestColonFileCompleteExText(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "hello.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ typed, want string }{
+		{":a\re he", "e he\t"},
+		{"Qe he", "e hello.txt"},
+		{"Qvi he", "vi he\t"},
+	} {
+		e, _, _ := newTestEngine(t, "x\n")
+		e.SetCwd(dir)
+		drive(e, c.typed)
+		e.Input(KeyEvent{Rune: '\t'})
+		if got := string(e.scr.colon); got != c.want {
+			t.Errorf("%q<Tab>: %q, want %q", c.typed, got, c.want)
+		}
+	}
+}
+
+// TestColonScreenComplete: :fg and :Fg complete the names of the background
+// screens, never file names, and what they give is a name :fg takes.
+func TestColonScreenComplete(t *testing.T) {
+	dir := t.TempDir()
+	for _, d := range []string{"d1", "d2"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := []string{"alpha", "d1/beta one", "d1/same", "d2/same"}
+	for _, n := range append(names, "alps") {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setup := func(t *testing.T) (*Engine, *captureFrontend) {
+		e, fe, _ := newTestEngine(t, "x\n")
+		e.SetCwd(dir)
+		e.Resize(40, 60)
+		for _, n := range names {
+			drive(e, ":E "+strings.ReplaceAll(n, " ", "_")+"\r")
+			drive(e, ":bg\r")
+		}
+		if len(e.bg) != len(names) {
+			t.Fatalf("%d background screens", len(e.bg))
+		}
+		e.bg[1].name = names[1] // :E would split it at the blank
+		return e, fe
+	}
+	for _, c := range []struct {
+		typed, want string
+		list        string
+		bells       int
+	}{
+		{"fg al", "fg alpha", "", 0}, // not alps, a file
+		{"Fg al", "Fg alpha", "", 0},
+		{"fg be", "fg beta one", "", 0},
+		{"fg beta o", "fg beta one", "", 0},
+		{"fg d1/b", "fg d1/beta one", "", 0},
+		{"fg sa", "fg sa", "d1/same     d2/same", 0},
+		{"fg d", "fg d", "d1/beta one d1/same     d2/same", 0},
+		{"fg ", "fg ", "alpha       d1/beta one d1/same     d2/same", 0},
+		{"fg alpha", "fg alpha", "", 1},
+		{"fg no", "fg no", "", 1},
+		{"fg", "fg\t", "", 0},
+	} {
+		e, fe := setup(t)
+		drive(e, ":"+c.typed)
+		bells := fe.bells
+		e.Input(KeyEvent{Rune: '\t'})
+		list := strings.TrimSpace(strings.Join(view{e.scr}.PendingOutput(), "\n"))
+		if got := string(e.scr.colon); got != c.want || list != c.list || fe.bells-bells != c.bells {
+			t.Errorf("%q<Tab>: colon %q, want %q; list %q, want %q; %d bells", c.typed, got, c.want, list, c.list, fe.bells-bells)
+		}
+		if c.list == "" && c.bells == 0 && c.typed != "fg" {
+			drive(e, "\r")
+			if b := filepath.Base(e.scr.name); b != filepath.Base(c.want[3:]) {
+				t.Errorf("%q: the screen is %q (%s)", c.want, e.scr.name, e.scr.msg)
+			}
+		}
+	}
+}
