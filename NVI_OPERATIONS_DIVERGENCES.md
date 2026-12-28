@@ -9559,7 +9559,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D593"></a>
 
-### D593 -- `''` as an ex address after its line was deleted: govi uses the current line
+### D593 -- `''` as an ex address after its line was deleted: govi uses the current line [FIXED]
 - Kind: behavior
 - Operation(s): `''` in an ex address
 - Fixture: 10 lines
@@ -9568,6 +9568,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: uses the current line (prints 5), so `''d` deletes a line that was not named.
 - Reproduced: ex batch, 2026-12-27; 41 of 1,500 random scripts
 - Notes: engine/ex.go falls back to the current line for a `''` mark that is not set; it does so for a deleted one too. The other marks report the error ([D075](#D075)).
+- Fixed (2026-12-27, user): a deleted `''` is the same error as for the other marks, and the command does not run. Checked with 1,500 random scripts against nvi, of which 217 use a deleted `''`; 4 differ. Those undo a `:m` of several lines (`6;5,7m9;u;''d`): nvi moves the lines one by one, so its undo puts back an older `''`; govi moves them together and gives the error (left as it is). Test: engine/movemarks_test.go TestExPrevContextDeleted.
 - Found by: D592 fix, 2026-12-27
 
 ## Excluded / not counted

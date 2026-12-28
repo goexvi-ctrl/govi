@@ -101,3 +101,30 @@ func TestExUndoSetsPrevContext(t *testing.T) {
 		}
 	}
 }
+
+// The previous context mark as an ex address after its line was deleted is an error, as for any
+// other mark, and the command does not run (nvi mark_get, D593).
+func TestExPrevContextDeleted(t *testing.T) {
+	const ten = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n"
+	for _, tc := range []struct{ setup, cmd string }{
+		{"5;5d", "''d"},
+		{"5;5d", "'`d"},
+		{"5;4,6d", "1,''d"},
+		{"4;4m9;u", "''d"},
+	} {
+		e, _, _ := newTestEngine(t, ten)
+		for _, c := range strings.Split(tc.setup, ";") {
+			if err := e.exExecute(c); err != nil {
+				t.Fatalf("%s: %v", c, err)
+			}
+		}
+		before := bufText(e)
+		err := e.exExecute(tc.cmd)
+		if err == nil || !strings.HasSuffix(err.Error(), ": the line was deleted") {
+			t.Errorf("%s;%s: error %v, want the line was deleted", tc.setup, tc.cmd, err)
+		}
+		if got := bufText(e); got != before {
+			t.Errorf("%s;%s changed the text to %q", tc.setup, tc.cmd, got)
+		}
+	}
+}

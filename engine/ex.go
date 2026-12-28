@@ -1653,7 +1653,7 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 			p.col = mk.Col
 			return mk.Line, true
 		}
-		if name == '\'' || name == '`' {
+		if (name == '\'' || name == '`') && !p.e.scr.marks.Deleted(name) {
 			// nvi sets the context mark when a file is loaded (exf.c:621), so
 			// it is never "not set" there; an unset one here resolves to the
 			// current line.

@@ -276,8 +276,7 @@ scope by design; nvi answers "not yet implemented" or "Vi was not loaded with
 ...", govi "The NAME command is unknown": D135).
 
 **Ex addressing, scripts and output (all commands).**
-Open: D528 (the `\/` and `\?` addresses are not recognized); D593 (`''` whose
-line was deleted is an error in nvi, the current line in govi); D541 (a huge line
+Open: D528 (the `\/` and `\?` addresses are not recognized); D541 (a huge line
 number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D544 (the initial `''` mark in ex batch mode is line 1, the last
 line in nvi); D555 (a default-address command on an emptied buffer says
