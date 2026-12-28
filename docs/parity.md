@@ -54,7 +54,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `^D` | yes | ✅ | ✅ | scroll down half screen (sets count) |
 | `^E` | yes | ✅ | ✅ | scroll down by lines |
 | `^F` | yes | ✅ | ✅ | scroll down by screens |
-| `^G` | yes | ✅ | ✅ | file status. Deliberate difference (D193): govi has no "N files to edit" on file entry, so the first `^G` with several files adds it |
+| `^G` | yes | ✅ | ✅ | file status. Deliberate difference (D193): govi has no "N files to edit" on file entry, so the first `^G` with several files adds it. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
 | `^H` | yes | ✅ | ✅ | move left; arrives as Backspace (normalizeKey->`h`). A raw Ctrl-`h` rune is unbound |
 | `^J` | yes | ✅ | ✅ | move down by lines |
 | `^L` | yes | ✅ | — | force full redraw (tcell `Sync()`), recovering a tty another program corrupted. GUI has no tty to corrupt |
@@ -215,7 +215,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `edit` | yes | 🟡 | 🟡 | after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
-| `file` | yes | 🟡 | 🟡 | Open: D540 (the "N files to edit" text is repeated on the first `:f` after every `:n`; nvi shows it only on the first `:f` after startup). Deliberate difference (D193): `^G` and `:f` with several arguments differ in the "N files to edit" text |
+| `file` | yes | 🟡 | 🟡 | Open: D540 (the "N files to edit" text is repeated on the first `:f` after every `:n`; nvi shows it only on the first `:f` after startup). Deliberate difference (D193): `^G` and `:f` with several arguments differ in the "N files to edit" text. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
 | `fg` | yes | ✅ | ✅ | foreground a backgrounded screen |
 | `global` | yes | 🟡 | 🟡 | Open: D552 (`q` at the more prompt of `:g/line/p` shows "Interrupted" in govi, nvi rings the bell); D543 (a backslash-newline continuation inside the command is not honored); D466 (a vi-mode file switch inside `:g` shows the global message without its period) |
 | `help` | yes | ✅ | ✅ | |

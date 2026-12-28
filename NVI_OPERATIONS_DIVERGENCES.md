@@ -9611,6 +9611,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: a terminal with no title stack keeps the file name after exit, as the nvi manual says xterm does. Tests: engine/windowname_test.go, frontend/tcell/title_test.go; both editors also compared in tmux.
 - Found by: review of feature suggestions, 2026-12-27
 
+<a id="D597"></a>
+
+### D597 -- the first edit says when the file changed on disk; nvi waits for `:w` [KEEP]
+- Kind: message
+- Operation(s): the first edit of an unmodified buffer, `^G`, `:f`
+- Fixture: `f.txt`, changed by another program after it was read
+- Keys: `x`, or `i`; `^G`
+- nvi: says nothing until `:w`, which it refuses with "f.txt: file modified more recently than this copy; use ! to override" ([D432](#D432)).
+- govi: when text input begins, or a command changes a buffer with no unwritten changes, the file is looked at once, and "File changed on disk since it was read" is shown if `:w` would refuse. A message of the command itself follows it ("...; 7 lines deleted"). `^G` and `:f` add "changed on disk" after "modified" or "unmodified". The buffer is never read again without `:e`.
+- KEEP (user, 2026-12-27): it is said before there is much to lose. There is no option: nothing shows unless another program changed the file.
+- Notes: each change of the file is told once, a refused `:w` included. A change made while the buffer already has unwritten changes shows only in `^G`, `:f` and `:w`. It is not shown in ex mode (`Q`, `-e`), for a file that was removed (`:w` makes it again), or after `:f name`. Text input is never stopped for it: on a screen too narrow for the message it waits for the `<Esc>`. Tests: engine/diskchange_test.go; also checked in the terminal program through tmux.
+- Found by: review of feature suggestions, 2026-12-27
+
 ## Excluded / not counted
 
 These are left out of the entries above.

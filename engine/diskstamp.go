@@ -67,7 +67,63 @@ func (e *Engine) checkNewer(x *exf, resolved, shown, hint string) error {
 		return nil // a new file: nothing to overwrite
 	}
 	if x.disk.changedSince(fi) {
+		x.diskNoted = stampOf(fi)
 		return fmt.Errorf("%s: file modified more recently than this copy%s", shown, hint)
 	}
 	return nil
+}
+
+// diskChangedMsg tells the user, as they start to edit, what the next write
+// would refuse with checkNewer's message.
+const diskChangedMsg = "File changed on disk since it was read"
+
+// diskChange returns the status of s's file on disk, and whether an unforced
+// write would be refused because of it (checkNewer). There is nothing to
+// compare for a buffer with no file of its own, or one renamed by :f.
+func (e *Engine) diskChange(s *screen) (diskStamp, bool) {
+	if s.name == "" || s.tempFile || s.comedit || s.nameChanged {
+		return diskStamp{}, false
+	}
+	fi, err := os.Stat(e.resolvePath(s.name))
+	if err != nil || !s.disk.changedSince(fi) {
+		return diskStamp{}, false
+	}
+	return stampOf(fi), true
+}
+
+// noteDiskChange warns, once for each change, that another program changed the
+// file since it was read (D597, govi only: nvi says so when :w is refused).
+// Input calls it after every event. It looks at the disk once for each run of
+// edits, when text input begins or a command changes an unmodified buffer, so
+// the user can still :e the file before there is much to lose. While the
+// message has no place to go (output waiting for a key, a prompt, a status row
+// too short during text input) the check is left for a later event.
+func (e *Engine) noteDiskChange() {
+	s := e.scr
+	x := s.exf
+	input := s.mode == ModeInsert || s.mode == ModeReplace
+	if !x.modified && !input {
+		x.diskChecked = false
+		return
+	}
+	switch {
+	case x.diskChecked, e.quit, s.marea != nil, s.exInput != nil, s.subConfirm != nil:
+		return
+	case input && (s.msg != "" || !e.msgFits(diskChangedMsg)):
+		return
+	case !input && s.mode != ModeCommand:
+		return
+	}
+	x.diskChecked = true
+	now, changed := e.diskChange(s)
+	if !changed || now == x.diskNoted {
+		return
+	}
+	x.diskNoted = now
+	if input {
+		s.msg, s.msgKind = diskChangedMsg, MsgError
+		return
+	}
+	// The command's own message, if any, follows it.
+	e.msgQueue = append(e.msgQueue, queuedMsg{diskChangedMsg, MsgError})
 }

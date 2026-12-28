@@ -645,6 +645,16 @@ shows no informative messages. A file another editor has locked is not looked
 up either: the message says it is already locked and read-only. **`govi -N`**
 turns the look off.
 
+### When another program changes the file
+
+As in nvi, **`:w`** refuses to write over a file that another program changed
+since it was read or last written: "file modified more recently than this copy;
+use ! to override". govi also tells you sooner (a govi extension): when you start
+to edit a buffer with no unwritten changes, it looks at the file once, and says
+"File changed on disk since it was read" if it changed. **`^G`** and **`:f`** say
+"changed on disk" at any time. govi never reads the file again by itself; use
+**`:e`** for that, or **`:e!`** once you have made changes you do not want.
+
 ---
 
 ## GoVi.app (macOS GUI)

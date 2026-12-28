@@ -47,6 +47,11 @@ type exf struct {
 	// modified more recently than this copy" test of a write (nvi EXF
 	// mtime, mdev, minode).
 	disk diskStamp
+	// diskChecked is set once the file on disk has been compared with disk
+	// for the edit under way, and diskNoted is the changed file the user has
+	// been told of (noteDiskChange).
+	diskChecked bool
+	diskNoted   diskStamp
 
 	// Recovery and lock state belong to the file, as in nvi's EXF
 	// (ep->rcv_path, F_RCV_ON, ep->fd): each file open in some screen has

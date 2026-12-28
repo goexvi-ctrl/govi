@@ -77,6 +77,9 @@ func (e *Engine) fileStatus() string {
 			needSep = true
 		}
 	}
+	if _, changed := e.diskChange(s); changed {
+		b.WriteString(", changed on disk") // govi only, D597
+	}
 	if s.opts.Bool("readonly") {
 		if needSep {
 			b.WriteString(", ")
