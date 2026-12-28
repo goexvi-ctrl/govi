@@ -9694,6 +9694,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: a terminal whose type claims a flash it does not have shows nothing, as with nvi; `:set noflash` helps. The flash is ended before ^Z, `:!`, Q, exit and a fatal signal. Tests: frontend/tcell/flash_test.go, engine/flash_test.go, gui/bridge TestTakeBell.
 - Found by: review of feature suggestions, 2026-12-28
 
+<a id="D603"></a>
+
+### D603 -- `-r` and `:recover` took a recovery file another user had put in `recdir` [FIXED] [KEEP]
+- Kind: behavioral (security)
+- Operation(s): `govi -r`, `govi -r name`, `:recover`, and the look for a recovery file when a file is opened
+- Fixture: `recdir` holds the user's recovery file for `f`, and another one for `f` made by somebody else, with a `Time:` in the future. The default `recdir`, /var/tmp/vi.recover, can be written by every user.
+- Keys: `:recover! f`
+- nvi: takes the newest file it can open for writing, by the file's own date; it does not look at the owner either, so a file made writable by everyone and dated ahead wins.
+- govi: took any file it could read, by the `Time:` line inside, so the other user's text was recovered. The user's own recovery file was left alone.
+- Fixed (2026-12-28, user: yes): a recovery file found in `recdir` is used, counted and listed only if it belongs to the user (the owner of the directory entry, so a symbolic link must be the user's own). `Time:` still says which is newest, as only the user's files are compared.
+- KEEP: the owner test is govi's own. A recovery file named by its path ([D353](#D353)) is recovered whoever owns it, which is also how root recovers another user's file. Tests: engine/recovery_owner_test.go.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-21), the part [D408](#D408) left
+
 ## Excluded / not counted
 
 These are left out of the entries above.

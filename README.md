@@ -637,6 +637,10 @@ govi additions).
 Recovery files use govi's own format (not binary nvi recovery). The GUI flushes
 recovery data automatically after a short idle period.
 
+Every user of the system shares the default `recdir`, so govi only looks at the
+recovery files in it that you own; nvi takes any file it can write to. To recover
+from another user's file, as root may want to, give **`:recover`** its path.
+
 When govi opens a file, in the current screen or a new one, it also looks in
 `recdir` for a recovery file for it and, if there is one, says "*file*:
 recovery file exists; use :recover % to restore it" (a govi extension; nvi

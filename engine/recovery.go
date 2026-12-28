@@ -638,6 +638,39 @@ func readRecoveryBody(rec *recoveredFile) error {
 	return nil
 }
 
+// recoveryOwned reports whether the editor's user owns the file info
+// describes: the effective user, which is the one new files belong to. A
+// variable for the tests, which cannot make a file of another user's.
+var recoveryOwned = func(info os.FileInfo) bool { return ownedBy(info, os.Geteuid()) }
+
+// readRecdirHeader reads the header of ent, a file found in the recovery
+// directory dir, if it is one a scan may use.
+//
+// The directory is shared by every user of the system (makeRecdir), so a file
+// that belongs to somebody else is not used: it could hold any text and any
+// Time under the name of a file edited here (D603). nvi has no such test, only
+// that the file can be opened for writing. The owner looked at is that of the
+// directory entry itself. In a sticky directory nobody else can then replace
+// it between this and the reading, and a symbolic link the user made is
+// followed wherever it goes. A recovery file named by its path (D353) does
+// not come through here.
+//
+// A FIFO or device is skipped unread.
+func readRecdirHeader(dir string, ent fs.DirEntry) (*recoveredFile, error) {
+	path := filepath.Join(dir, ent.Name())
+	if t := ent.Type(); !t.IsRegular() && t&fs.ModeSymlink == 0 {
+		return nil, fmt.Errorf("%s: not a recovery file", path)
+	}
+	info, err := ent.Info() // of the link, not of what it points to
+	if err != nil {
+		return nil, err
+	}
+	if !recoveryOwned(info) {
+		return nil, fmt.Errorf("%s: not owned by you", path)
+	}
+	return readRecoveryHeader(path)
+}
+
 // parseRecovery reads and parses a whole recovery file, header and text.
 func parseRecovery(path string) (*recoveredFile, error) {
 	rec, err := readRecoveryHeader(path)
@@ -668,7 +701,8 @@ type RecoveryEntry struct {
 }
 
 // ListRecoverable scans recdir for recover.* files and returns those that parse
-// as govi recovery files. This corresponds to nvi's rcv_list (common/recover.c).
+// as govi recovery files and belong to the user (readRecdirHeader). This
+// corresponds to nvi's rcv_list (common/recover.c).
 // Only the headers are read.
 func (e *Engine) ListRecoverable() ([]RecoveryEntry, error) {
 	dir := e.recdir()
@@ -682,7 +716,7 @@ func (e *Engine) ListRecoverable() ([]RecoveryEntry, error) {
 			continue
 		}
 		m := filepath.Join(dir, ent.Name())
-		rec, err := readRecoveryHeader(m)
+		rec, err := readRecdirHeader(dir, ent)
 		if err != nil {
 			continue
 		}
@@ -715,8 +749,8 @@ var defaultRecoveryCheck = true
 // :recover and the writing of recovery files are not affected.
 func (e *Engine) SetRecoveryCheck(on bool) { e.noRecoveryCheck = !on }
 
-// scanRecovery returns the header of the newest recovery file for name, or of
-// the recovery file name itself names; nil if there is none.
+// scanRecovery returns the header of the user's newest recovery file for name,
+// or of the recovery file name itself names; nil if there is none.
 //
 // As in nvi's rcv_read (common/recover.c), a recovery file is for name when
 // its recorded name -- the name the file was edited by -- is the same string
@@ -777,15 +811,10 @@ func (e *Engine) scanRecovery(name string, watch bool) (best *recoveredFile, int
 			if n := ent.Name(); !strings.HasPrefix(n, prefix) && n != exact {
 				continue
 			}
-			// A FIFO or device is skipped unread; a symbolic link is
-			// followed (readRecoveryHeader opens only a regular file).
-			if t := ent.Type(); !t.IsRegular() && t&fs.ModeSymlink == 0 {
-				continue
-			}
 			if check() {
 				return nil, true
 			}
-			rec, err := readRecoveryHeader(filepath.Join(dir, ent.Name()))
+			rec, err := readRecdirHeader(dir, ent)
 			if err != nil || rec.orig != name {
 				continue
 			}
@@ -954,8 +983,8 @@ func (e *Engine) recoveryNotices(name string, rec *recoveredFile) {
 }
 
 // countRecovery counts the recovery files in the recovery directory: found
-// is every one that reads as a recovery file, requested the ones for name
-// (rcv_read's found and requested).
+// is every one of the user's that reads as a recovery file, requested the
+// ones for name (rcv_read's found and requested).
 func (e *Engine) countRecovery(name string) (found, requested int) {
 	dir := e.recdir()
 	ents, err := os.ReadDir(dir)
@@ -966,10 +995,7 @@ func (e *Engine) countRecovery(name string) (found, requested int) {
 		if !strings.HasPrefix(ent.Name(), "recover.") {
 			continue
 		}
-		if t := ent.Type(); !t.IsRegular() && t&fs.ModeSymlink == 0 {
-			continue
-		}
-		rec, err := readRecoveryHeader(filepath.Join(dir, ent.Name()))
+		rec, err := readRecdirHeader(dir, ent)
 		if err != nil {
 			continue
 		}
