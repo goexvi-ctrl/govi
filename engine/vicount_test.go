@@ -282,3 +282,35 @@ func TestDotStopsWhenReplayFails(t *testing.T) {
 		t.Fatalf("1.: buffer %q, want %q", got, "abxx\nxx")
 	}
 }
+
+// TestUnknownKeyDropsPrefix (D604): a key that is no vi command ends the
+// command, so the count and the buffer typed before it are not left for the
+// next one (nvi vi/vi.c v_cmd). Checked against the nvi oracle.
+func TestUnknownKeyDropsPrefix(t *testing.T) {
+	const text = "1\n2\n3\n4\n5\n6"
+	for _, c := range []struct{ keys, want string }{
+		{"3gjx", "1\n\n3\n4\n5\n6"},
+		{"3=jx", "1\n\n3\n4\n5\n6"},
+		{"3\x0bjx", "1\n\n3\n4\n5\n6"},
+		{"3g2jx", "1\n2\n\n4\n5\n6"},
+		{"\"agddj\"ap", "2\n3\n4\n5\n6"}, // buffer a is empty
+		{"\"a\x0bddj\"ap", "2\n3\n4\n5\n6"},
+		{"\"a3gddjp", "2\n3\n1\n4\n5\n6"},
+	} {
+		e, _, _ := newTestEngine(t, text+"\n")
+		driveTerm(e, c.keys)
+		if got := bufText(e); got != c.want {
+			t.Errorf("%q: text %q, want %q", c.keys, got, c.want)
+		}
+	}
+	// It fails a map, as it does with no count: the mapped keys after it
+	// are discarded.
+	e, _, _ := newTestEngine(t, text+"\n")
+	if err := e.RunEx("map ; 3gj"); err != nil {
+		t.Fatal(err)
+	}
+	driveTerm(e, ";x")
+	if got, want := bufText(e), "\n2\n3\n4\n5\n6"; got != want {
+		t.Errorf("mapped 3gj: text %q, want %q", got, want)
+	}
+}

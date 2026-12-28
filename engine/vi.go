@@ -1011,6 +1011,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		// says so, with no bell. (^V and ^Q are skipped in commandKey.)
 		if !nviCtrlCmd(r) {
 			s.msg, s.msgKind = keyDisplay(r&0x1f)+" isn't a vi command", MsgError
+			m.reg = 0 // the buffer goes too (D604)
 		}
 	}
 	// Control commands consume any preceding count.
@@ -1697,8 +1698,11 @@ func (m *vimode) editKey(e *Engine, r rune) {
 		e.enterInsert(m, s.cursor, true, 'R')
 	default:
 		// An unbound command key, e.g. ^? (the DEL/delete key). nvi reports
-		// this, with no bell (an M_ERR message, vi/vi.c v_cmd).
+		// this, with no bell (an M_ERR message, vi/vi.c v_cmd), and drops
+		// the count and the buffer: 3gj moves one line (D604).
 		s.msg, s.msgKind = keyDisplay(r)+" isn't a vi command", MsgError
+		m.count, m.haveCount = 0, false
+		m.reg = 0
 	}
 }
 

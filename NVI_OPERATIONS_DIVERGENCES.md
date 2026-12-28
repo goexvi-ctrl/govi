@@ -9707,6 +9707,19 @@ checked; entries checked only by reading nvi's source say so.
 - KEEP: the owner test is govi's own. A recovery file named by its path ([D353](#D353)) is recovered whoever owns it, which is also how root recovers another user's file. Tests: engine/recovery_owner_test.go.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-21), the part [D408](#D408) left
 
+<a id="D604"></a>
+
+### D604 -- a count or a buffer before a key that is no vi command stayed for the next command [FIXED]
+- Kind: behavioral
+- Operation(s): `g K V q v = *` after a count; the same keys and `^K ^O ^X ^_` after a buffer
+- Fixture: nine lines, `1` to `9`
+- Keys: `3gjx`; `"agddj"ap`
+- nvi: says "g isn't a vi command" and the count and the buffer are gone: `j` moves one line, and `dd` does not fill buffer `a`. In a map (`:map ; 3gj`) the command fails, so the rest of the map is discarded.
+- govi: gave the same message, but `j` moved three lines, `dd` filled buffer `a`, and the map went on.
+- Fixed (2026-12-28, user: yes): the count and the buffer are dropped with the command. Tests: engine/vicount_test.go TestUnknownKeyDropsPrefix.
+- Reproduced: 12 key sequences against the oracle; the 10 that differed now match.
+- Found by: testing the `g` commands of the `gopls` option, 2026-12-28
+
 ## Excluded / not counted
 
 These are left out of the entries above.

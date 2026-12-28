@@ -870,6 +870,9 @@ func TestGoplsShortOff(t *testing.T) {
 	for _, in := range []string{"g", "3g", "\"ag", "dg"} {
 		keys(g.Engine, "3G$b"+in)
 		g.wantMsg(in, "g isn't a vi command")
+		if !g.vi.idle() {
+			t.Errorf("%q leaves a command begun", in)
+		}
 		g.wantAt(in, a, 3, 9)
 	}
 	if g.gopls != nil {
