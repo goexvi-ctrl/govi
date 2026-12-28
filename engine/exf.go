@@ -59,6 +59,7 @@ type exf struct {
 	recoverEarly bool      // the recovery file was made before the first change was done
 	lockF        *os.File  // dedicated fd holding the advisory edit lock (nvi ep->fd)
 	lockPath     string    // path lockF was taken on, so a failed :gui can retake it
+	lockedOut    bool      // another editor held the lock when it was last tried
 
 	// recoverOff is set when a recovery file could not be written, or the
 	// recovery directory could not be used when the file was opened:

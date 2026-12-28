@@ -100,3 +100,42 @@ func TestSplitLockedFileNoRecoveryCheck(t *testing.T) {
 		t.Fatalf("message = %q, want %q", e.scr.msg, want)
 	}
 }
+
+// The same when the file is opened in the current screen: at startup, with
+// :e, and when the host looks later (GoVi.app). nvi always shows the lock
+// warning. Once the other editor is gone, the look finds the file again.
+func TestLockedFileNoRecoveryCheck(t *testing.T) {
+	e, _, recdir := newScanEngine(t, 0)
+	dir := t.TempDir()
+	a := writeTemp(t, dir, "f.txt", "aaa\n")
+	b := writeTemp(t, dir, "b.txt", "bbb\n")
+	writeRecFile(t, recdir, "recover.b.txt.1", b, "x\n")
+	f, err := os.Open(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if tryFileLock(f) != lockSuccess {
+		t.Fatal("could not lock b.txt")
+	}
+	want := b + ": already locked, session is read-only"
+	openMsg(t, e, b)
+	if e.scr.msg != want {
+		t.Errorf("first file: message = %q, want %q", e.scr.msg, want)
+	}
+	e.CheckRecovery()
+	if e.scr.msg != want {
+		t.Errorf("CheckRecovery: message = %q, want %q", e.scr.msg, want)
+	}
+	openMsg(t, e, a)
+	if err := e.exExecute("e " + b); err != nil {
+		t.Fatal(err)
+	}
+	if e.scr.msg != want {
+		t.Errorf(":e: message = %q, want %q", e.scr.msg, want)
+	}
+	f.Close()
+	if msg := openMsg(t, e, b); !strings.Contains(msg, "recovery file exists") {
+		t.Errorf("after the lock is gone: message = %q, want the recovery warning", msg)
+	}
+}

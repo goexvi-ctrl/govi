@@ -852,6 +852,7 @@ func (x *exf) acquireLock(resolved string) lockResult {
 		return lockFailed
 	}
 	r := tryFileLock(f)
+	x.lockedOut = r == lockUnavail
 	if r == lockSuccess {
 		x.lockF = f
 		x.lockPath = resolved

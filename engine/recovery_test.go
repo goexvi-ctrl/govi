@@ -161,7 +161,8 @@ func TestListRecoverable(t *testing.T) {
 
 func TestOpenWarnsAboutRecovery(t *testing.T) {
 	e, path, recdir := newRecEngine(t, "data\n")
-	drive(e, "x") // creates a recovery file
+	drive(e, "x")    // creates a recovery file
+	e.releaseLocks() // as a crash does; a locked file is not looked up
 
 	// Re-open the same file with the same recdir; it should warn.
 	e2 := New(&captureFrontend{}, Options{})
@@ -177,6 +178,7 @@ func TestOpenWarnsAboutRecovery(t *testing.T) {
 	}
 
 	// Turned off (govi -N), the open says nothing about it.
+	e2.releaseLocks()
 	e3 := New(&captureFrontend{}, Options{})
 	cleanupEngine(t, e3)
 	e3.SetRecoveryCheck(false)

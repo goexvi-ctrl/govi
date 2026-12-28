@@ -517,10 +517,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 	if ns.msg == "" { // keep a load error if loadScreenFile reported one
 		e.setStatusMsg(ns)
 		if loaded {
-			// As in Open (D352). A file locked elsewhere is not looked up:
-			// its "already locked" warning stays, and the recovery file is
-			// most likely that session's own.
-			e.checkRecoveryOnOpen()
+			e.checkRecoveryOnOpen() // as in Open (D352)
 		}
 	}
 	// A new screen above the parent waits for a key over its open-time

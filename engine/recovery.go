@@ -838,14 +838,17 @@ func (e *Engine) CheckRecovery() {
 // checkRecovery looks for a recovery file for the current file, and tells
 // the user when there is one, and when a ^C stopped the look. An ex batch
 // script shows no informative messages (nvi SC_EX_SILENT), so there it does
-// not look at all: the result could never be seen.
+// not look at all: the result could never be seen. Nor does it look for a file
+// another editor has locked: the "already locked, session is read-only" warning
+// stays (nvi always shows it), and the recovery file is most likely that
+// editor's own.
 func (e *Engine) checkRecovery() {
 	if e.batch || e.exSilent || e.scr.name == "" {
 		return
 	}
-	// The directory could not be used (armRecovery). Scanning would create
-	// it (recdir), which nvi's failed rcv_tmp does not.
-	if e.scr.exf != nil && e.scr.exf.recoverOff {
+	// recoverOff: the directory could not be used (armRecovery). Scanning
+	// would create it (recdir), which nvi's failed rcv_tmp does not.
+	if e.scr.exf != nil && (e.scr.exf.recoverOff || e.scr.exf.lockedOut) {
 		return
 	}
 	switch rec, intr := e.scanRecovery(e.scr.name, true); {

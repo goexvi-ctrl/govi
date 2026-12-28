@@ -622,14 +622,15 @@ When govi opens a file, in the current screen or a new one, it also looks in
 `recdir` for a recovery file for it and, if there is one, says "*file*:
 recovery file exists; use :recover % to restore it" (a govi extension; nvi
 looks only for `-r` and `:recover`). The look reads only the header of the
-files named for that file
-(`recover.<name>.*`), so it is quick; if it still runs for more than a
-second the message line says "Looking for recovery files; ^C to stop", and
+files named for that file (`recover.<name>.*`), so it is quick; if it still
+runs for more than a second the message line says "Looking for recovery files; ^C to stop", and
 **^C** stops it: the file opens, and the message says the search was
 interrupted. This works at startup too (before the screen is up the message is
 written on the terminal's line), in ex mode, and in GoVi.app (the message goes
 in the window's subtitle). An ex batch script (`-s`) does not look, since it
-shows no informative messages. **`govi -N`** turns the look off.
+shows no informative messages. A file another editor has locked is not looked
+up either: the message says it is already locked and read-only. **`govi -N`**
+turns the look off.
 
 ---
 

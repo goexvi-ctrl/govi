@@ -97,6 +97,7 @@ func TestRecoveryScanSlowMessage(t *testing.T) {
 		t.Fatalf("fast scan showed busy messages %q", fe.busy)
 	}
 
+	e.releaseLocks() // a file locked by another editor is not looked up
 	e, fe, recdir = newScanEngine(t, 400*time.Millisecond)
 	for i := range 5 {
 		writeRecFile(t, recdir, fmt.Sprintf("recover.f.txt.%d", i), "other/f.txt", "x\n")
@@ -135,6 +136,7 @@ func TestRecoveryScanInterrupt(t *testing.T) {
 		t.Fatalf("busy messages = %q, want the message then its removal", fe.busy)
 	}
 	// The same, through Input (:e), as a frontend's out-of-band ^C does.
+	e.releaseLocks() // a file locked by another editor is not looked up
 	e2, fe2, recdir2 := newScanEngine(t, 400*time.Millisecond)
 	fe2.interrupt = true
 	for i := range 5 {
