@@ -92,6 +92,7 @@ It can also be built from the top level directory with make:
 ```sh
 make govi          # build ./govi
 ./govi file.txt    # edit a file
+make install       # install ~/bin/govi (on macOS, GoVi.app as well)
 ```
 
 Inside the editor: **`i`** to insert, **Esc** to return to command mode, **`:w`** to
@@ -883,7 +884,7 @@ exists) a long form: `NUL`, `SOH`, `STX`, `ETX`, `EOT`, `ENQ`, `ACK`,
 ## Building and testing
 
 ```sh
-make              # govi + GoVi.app
+make              # govi (on macOS, GoVi.app as well)
 make test         # go test ./...
 make clean        # remove build artifacts
 ```
