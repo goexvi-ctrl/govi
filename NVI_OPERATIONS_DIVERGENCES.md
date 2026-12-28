@@ -783,7 +783,7 @@ group), with the protected part named on their line.
 - [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
 - [D236](#D236) -- [KEEP] (2026-12-09) -- ^C during a filter
 - [D240](#D240) -- [KEEP - ASK FIRST (was out of scope)] -- comment option; treated as a whole-entry decision: the parenthesis gives the reason, not a sub-case
-- [D241](#D241) -- [KEEP - ASK FIRST (was out of scope)] -- path option; same reading as D240
+- [D241](#D241) -- [FIXED] -- path option; done at the user's request, 2026-12-27
 - [D244](#D244) -- [KEEP] -- recovery file names, no mail file
 
 #### Not reproduced (1)
@@ -870,7 +870,7 @@ the user says otherwise.
 | [D247](#D247) | OUT OF SCOPE | -l lisp | unclear |
 | [D137](#D137) | OUT OF SCOPE | w300/w1200/w9600 | unclear |
 | [D240](#D240) | KEEP - ASK FIRST | was out of scope | unclear |
-| [D241](#D241) | KEEP - ASK FIRST | was out of scope | unclear |
+| [D241](#D241) | FIXED | was out of scope | user, 2026-12-27 |
 | [D060](#D060) | follow nvi | whole entry | user (2026-12-10) |
 | [D143](#D143) | implement (2026-12-09) | whole entry | earlier session |
 | [D159](#D159) | follow nvi (remap); KEEP (noremap burst) | remap, loop limit; the noremap burst case | user (2026-12-10) |
@@ -4581,7 +4581,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D241"></a>
 
-### D241 -- The path option is not implemented [KEEP - ASK FIRST (was out of scope)]
+### D241 -- The path option is not implemented [FIXED] [KEEP (one-letter directories)]
 - Kind: behavioral
 - Operation(s): `path` with `:e` `:n` (`:r` does not differ)
 - Fixture: f.txt, `d/g.txt` containing `"gg"`
@@ -4591,7 +4591,8 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3; re-checked in vi and in `ex -s`, 2026-12-27
 - Corrected (2026-12-27): this entry said that nvi searches the path on `:r`, and that govi's `:n g.txt` says "No more files to edit". Only common/exf.c file_init calls file_spath, the path search; ex/ex_read.c opens the name as given.
 - Earlier status: docs/parity.md lists `path` as inert.
-- **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** `path`: same history as `comment` (D240). Ask before implementing. Decided by: unclear. Source: commit d4ff489; historical/parity-new.md.
+- Fixed (2026-12-27, user: "we can do path as well"): every file about to be edited is looked for as nvi's file_spath does: file arguments, `:e :n :prev :rew :vi :vs`, the new-screen forms, `^^` and tag files. The first directory that has it gives the file its name (`<dir>/d/g.txt`); a name that starts with `/`, `./` or `../` is not searched for, and `:args` keeps the names as given. `:r` and `:w` do not search. Tests: engine/pathopt_test.go; 45 commands compared with nvi in tmux.
+- KEEP: nvi passes over a directory with a one-letter name (file_spath tests `t < p - 1`, off by one); govi looks there too. As in nvi, `~` in `path` is not expanded.
 - Found by: parity: docs/parity.md `path` row
 
 <a id="D242"></a>

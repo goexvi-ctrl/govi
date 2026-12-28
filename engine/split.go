@@ -537,7 +537,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 // first change, like any file's. It reports whether a file was read in, not
 // one that is new, failed to open or is shared with another screen.
 func (e *Engine) loadScreenFile(s *screen, name string) bool {
-	name = trimExBlanks(name)
+	name = e.pathSearch(s, trimExBlanks(name))
 	s.name = name
 	if name == "" {
 		return false // keep the empty buffer from newSiblingScreen

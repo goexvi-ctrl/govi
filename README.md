@@ -512,6 +512,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **ruler** | | off | Line,column ruler on the status line (when no message) |
 | **showmode** | smd | off | Mode indicator on the status line (**Command**, **Insert**, …); **\*** when modified |
 | **tags** | | tags | ctags file path |
+| **path** | | | Directories, separated by **`:`**, searched for a file to edit whose name is not found in the current directory (**`:e`**, **`:n`**, file arguments, tags; not **`:r`**). A name starting with **`/`**, **`./`** or **`../`** is not searched for, and **`~`** is not expanded |
 | **shell** | sh | `$SHELL` | Shell for **`!`** and **`:shell`** (from `$SHELL`; **`/bin/sh`** if unset) |
 | **bangcapture** | | off | govi only. Off, **`:!`** *cmd* runs on the terminal as in nvi: the editor leaves the full screen for the terminal's normal screen, the command reads and writes the terminal (so **`:!less f`** and **`:!read x`** work), and the continue prompt waits there (**`:`** runs another ex command). Off, **`:r !`** *cmd* also reads the terminal as in nvi (**`:r !read x; echo $x`** inserts what is typed), on the full screen. On, the output is captured and shown in the editor's output area over the screen, and **`:r !`** *cmd* gets an empty input. Always on in GoVi.app, which has no terminal to give: **`:set nobangcapture`** is refused there |
 | **filec** | | tab | File-name completion trigger on the colon line; empty disables |

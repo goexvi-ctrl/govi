@@ -52,7 +52,8 @@ type tagMatch struct {
 // buffer; staying in the same file needs no permission (nvi ex_tag_nswitch).
 func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 	switched := false
-	if m.file != "" && m.file != e.scr.name {
+	// A file found through the path option goes by the name it was found as.
+	if m.file != "" && m.file != e.scr.name && e.pathSearch(e.scr, m.file) != e.scr.name {
 		if err := e.checkModified(force, "No write since last change"); err != nil {
 			return err
 		}

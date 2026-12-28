@@ -343,7 +343,7 @@ auditing reads of each name outside `engine/options.go`.
 | `open` | yes | ⚙️ | ⚙️ | out of scope |
 | `optimize` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
 | `paragraphs` | yes | ✅ | ✅ | `{`/`}` stop at these macros and the `sections` ones. Deliberate difference (D518): with both options empty govi stops at no macro; nvi keeps the last non-empty list |
-| `path` | yes | ⚙️ | ⚙️ | Open: D241 nvi searches this list for a relative file name when it opens a file to edit (`:e`, `:n`), but not on `:r`; govi does not search it (kept, ask first) |
+| `path` | yes | ✅ | ✅ | directories searched for a relative file name that is not in the current one, whenever a file is edited (`:e`, `:n`, file arguments, tags), but not on `:r`, as in nvi. Deliberate difference (D241): nvi passes over a directory with a one-letter name |
 | `print` | yes | ⚙️ | ⚙️ | printable-char display is hardcoded, not driven by this option. Open: D140 nvi sends the characters in `print` to the terminal raw |
 | `prompt` | yes | 🟡 | 🟡 | `noprompt` drops the ex `:` prompt. Open: D560 `:set noprompt` typed in a running ex session: nvi keeps showing the prompt, because ex only ever sets its prompt flag; govi drops it at once. Set with `-c` before the session starts, both drop it |
 | `readonly` | yes | ✅ | ✅ | set at open for a file with no write permission. Deliberate difference (D110): `:w!` of such a file replaces it and keeps its mode; nvi says "Permission denied" |
@@ -485,8 +485,8 @@ Differences that belong to no single command or option above.
   and 25 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 58 are functional (40 match nvi, 18
-  have an open difference) and 18 are inert placeholders (several inert by
+- **Options:** 76 nvi options are settable: 59 are functional (41 match nvi, 18
+  have an open difference) and 17 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
   aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 11
