@@ -678,8 +678,11 @@ What comes across:
 - the cursor, the part of the file on screen, and the file argument list (`:n`)
 - **undo and redo history**, so `u` (and `u` then `.`) still walks back through
   changes you made in the terminal
-- marks, registers (yank/delete buffers), the last search pattern and
-  substitution, and the `:` command history
+- marks, the last search pattern and substitution, and the `:` command history
+- registers (yank/delete buffers), when the session opens a window of its own. If
+  its files open as tabs of a window that is already there (**Settings ▸ Open
+  files in**), they use [that window's buffers](#windows-and-tabs) instead, like
+  any tab moved to another window
 - the options you changed with `:set`, and those your terminal's startup set
   (each split screen has its own). Options that describe the terminal stay
   behind: `lines`, `columns`, `scroll`, `term` and `window`
@@ -699,7 +702,9 @@ readable only by you, and is deleted as soon as the app has loaded it.
 
 ### Windows and tabs
 
-Each window and tab is an independent editor session.
+Each tab is an independent editor session, except that the tabs of a window share
+its yank and delete buffers, as split screens do: text yanked in one tab can be
+put in another.
 
 | Action | Shortcut / control |
 |--------|-------------------|
@@ -710,7 +715,10 @@ Each window and tab is an independent editor session.
 | Quit app | **Cmd-Q** (when last window closes) |
 
 Native macOS tabbing works: drag tabs between windows, merge windows, move a tab
-to a new window from the **Window** menu.
+to a new window from the **Window** menu. The buffers stay with the window. A tab
+moved to another window uses that window's buffers from then on, and does not
+bring its old ones along. A tab moved to a new window of its own takes a copy of
+the buffers with it. A new window starts with empty buffers.
 
 ### Mouse and clipboard
 

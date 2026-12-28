@@ -86,6 +86,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             }
         }
         if h == 0 { return nil }
+        GoviShareAppBuffers(h) // the app has one window: its tabs share the cut buffers
         handle = h
         super.init(frame: .zero)
         isOpaque = true

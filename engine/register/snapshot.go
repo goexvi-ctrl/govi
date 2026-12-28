@@ -34,13 +34,15 @@ type Snapshot struct {
 
 // Snapshot returns a copy of the register set.
 func (s *Set) Snapshot() Snapshot {
-	out := Snapshot{Unnamed: exportText(s.unnamed)}
-	for name, t := range s.named {
+	c := s.lock()
+	defer c.mu.Unlock()
+	out := Snapshot{Unnamed: exportText(c.unnamed)}
+	for name, t := range c.named {
 		if t.Empty() {
 			continue
 		}
 		if out.Named == nil {
-			out.Named = make(map[string]SnapText, len(s.named))
+			out.Named = make(map[string]SnapText, len(c.named))
 		}
 		key := string(name)
 		if name == NulName {
@@ -51,15 +53,15 @@ func (s *Set) Snapshot() Snapshot {
 	// Trim the trailing empty numbered registers: a session that only ever
 	// deleted once carries one entry, not nine.
 	last := -1
-	for i, t := range s.numbered {
+	for i, t := range c.numbered {
 		if !t.Empty() {
 			last = i
 		}
 	}
 	for i := 0; i <= last; i++ {
-		out.Numbered = append(out.Numbered, exportText(s.numbered[i]))
+		out.Numbered = append(out.Numbered, exportText(c.numbered[i]))
 	}
-	for _, name := range s.order {
+	for _, name := range c.order {
 		key := string(name)
 		if name == NulName {
 			key = "\x00"
@@ -71,8 +73,10 @@ func (s *Set) Snapshot() Snapshot {
 
 // Restore replaces the set's contents with the snapshot's.
 func (s *Set) Restore(snap Snapshot) {
-	s.unnamed = importText(snap.Unnamed)
-	s.named = make(map[rune]Text, len(snap.Named))
+	c := s.lock()
+	defer c.mu.Unlock()
+	c.unnamed = importText(snap.Unnamed)
+	c.named = make(map[rune]Text, len(snap.Named))
 	for name, t := range snap.Named {
 		r := []rune(name)
 		if len(r) != 1 {
@@ -81,16 +85,16 @@ func (s *Set) Restore(snap Snapshot) {
 		if r[0] == 0 {
 			r[0] = NulName
 		}
-		s.named[r[0]] = importText(t)
+		c.named[r[0]] = importText(t)
 	}
-	s.numbered = [9]Text{}
+	c.numbered = [9]Text{}
 	for i, t := range snap.Numbered {
-		if i >= len(s.numbered) {
+		if i >= len(c.numbered) {
 			break
 		}
-		s.numbered[i] = importText(t)
+		c.numbered[i] = importText(t)
 	}
-	s.order = nil
+	c.order = nil
 	for _, name := range snap.Order {
 		r := []rune(name)
 		if len(r) != 1 {
@@ -99,20 +103,20 @@ func (s *Set) Restore(snap Snapshot) {
 		if r[0] == 0 {
 			r[0] = NulName
 		}
-		s.order = append(s.order, r[0])
+		c.order = append(c.order, r[0])
 	}
 	// A snapshot without an order (from an older govi) lists its buffers
 	// in name order, the numbered ones 1 to 9.
 	if len(snap.Order) == 0 {
 		var names []rune
-		for name := range s.named {
+		for name := range c.named {
 			names = append(names, name)
 		}
 		slices.Sort(names)
-		s.order = names
-		for i, t := range s.numbered {
+		c.order = names
+		for i, t := range c.numbered {
 			if !t.Empty() {
-				s.order = append(s.order, rune('1'+i))
+				c.order = append(c.order, rune('1'+i))
 			}
 		}
 	}

@@ -9,7 +9,10 @@
 package register
 
 import (
+	"maps"
 	"slices"
+	"sync"
+	"sync/atomic"
 
 	"govi/engine/buffer"
 )
@@ -48,8 +51,15 @@ func Chars(lines ...[]rune) Text {
 // Empty reports whether the register holds nothing.
 func (t Text) Empty() bool { return len(t.Lines) == 0 }
 
-// Set holds all registers for one editor.
-type Set struct {
+// Set is one editor's registers. Several editors can share theirs (Share):
+// the tabs of a GoVi.app window do, as nvi's screens share those of their WIN.
+// The tabs run on threads of their own, so a Set may be used from any thread,
+// and may start or stop sharing while its editor runs a command.
+type Set struct{ at atomic.Pointer[contents] }
+
+// contents is what a Set, or several that share, hold.
+type contents struct {
+	mu       sync.Mutex // held inside the methods of Set only
 	unnamed  Text
 	named    map[rune]Text
 	numbered [9]Text // index 0 == register "1"
@@ -60,21 +70,57 @@ type Set struct {
 	order []rune
 }
 
-// New returns an empty register set.
-func New() *Set { return &Set{named: make(map[rune]Text)} }
+// New returns an empty register set. The zero Set is one too.
+func New() *Set { return &Set{} }
+
+// load returns the contents of s, making them on first use.
+func (s *Set) load() *contents {
+	if c := s.at.Load(); c != nil {
+		return c
+	}
+	s.at.CompareAndSwap(nil, &contents{named: make(map[rune]Text)})
+	return s.at.Load()
+}
+
+// lock returns the contents of s, locked.
+func (s *Set) lock() *contents {
+	c := s.load()
+	c.mu.Lock()
+	return c
+}
+
+// Share makes s use the registers of with from now on: what either stores the
+// other gets. What s held is dropped, unless another Set still shares it.
+func (s *Set) Share(with *Set) { s.at.Store(with.load()) }
+
+// Clone returns a new Set holding a copy of the registers of s.
+func (s *Set) Clone() *Set {
+	c := s.lock()
+	defer c.mu.Unlock()
+	n := &Set{}
+	n.at.Store(&contents{
+		unnamed:  c.unnamed, // a Text's lines are never changed in place
+		named:    maps.Clone(c.named),
+		numbered: c.numbered,
+		order:    slices.Clone(c.order),
+	})
+	return n
+}
 
 // Get returns the contents of the register named name. name == 0 selects the
 // unnamed register; '1'-'9' the numbered ones; any other character the named
 // register of that name, an upper-case letter the lower-case one. '"' is a
 // buffer name like any other, not the unnamed register (nvi CBNAME).
 func (s *Set) Get(name rune) Text {
+	c := s.lock()
+	defer c.mu.Unlock()
 	switch {
 	case name == 0:
-		return s.unnamed
+		return c.unnamed
 	case name >= '1' && name <= '9':
-		return s.numbered[name-'1']
+		return c.numbered[name-'1']
 	default:
-		return s.named[Fold(name)]
+		return c.named[Fold(name)]
 	}
 }
 
@@ -111,26 +157,28 @@ func (s *Set) StoreYank(name rune, t Text) {
 // one appended to. The unnamed register always holds just the cut text, not the
 // whole of a buffer appended to. The set keeps t's list of lines.
 func (s *Set) StoreCut(name rune, t Text, numbered bool) {
-	s.unnamed = t
+	c := s.lock()
+	defer c.mu.Unlock()
+	c.unnamed = t
 	if numbered {
-		copy(s.numbered[1:], s.numbered[:8]) // shift 1..8 -> 2..9 (cb_rotate)
-		s.rotateOrder()
+		copy(c.numbered[1:], c.numbered[:8]) // shift 1..8 -> 2..9 (cb_rotate)
+		c.rotateOrder()
 	}
-	s.storeNamed(name, t)
+	c.storeNamed(name, t)
 	if name != 0 {
-		s.noteBuffer(Fold(name))
+		c.noteBuffer(Fold(name))
 	}
 	if numbered {
-		s.numbered[0] = t
-		s.noteBuffer('1')
+		c.numbered[0] = t
+		c.noteBuffer('1')
 	}
 }
 
 // rotateOrder is cb_rotate's renaming on the buffer list: "1"-"8" become
 // "2"-"9" where they stand, and the old "9" is dropped.
-func (s *Set) rotateOrder() {
-	out := s.order[:0]
-	for _, r := range s.order {
+func (c *contents) rotateOrder() {
+	out := c.order[:0]
+	for _, r := range c.order {
 		switch {
 		case r == '9':
 			continue
@@ -139,34 +187,38 @@ func (s *Set) rotateOrder() {
 		}
 		out = append(out, r)
 	}
-	s.order = out
+	c.order = out
 }
 
 // noteBuffer puts buffer name at the head of the buffer list unless it is
 // there already (nvi cut: a new CB is inserted at the head of cutq).
-func (s *Set) noteBuffer(name rune) {
-	for _, r := range s.order {
+func (c *contents) noteBuffer(name rune) {
+	for _, r := range c.order {
 		if r == name {
 			return
 		}
 	}
-	s.order = append([]rune{name}, s.order...)
+	c.order = append([]rune{name}, c.order...)
 }
 
 // Order returns the names of the existing buffers, named and numbered, in
 // nvi's cut buffer list order: the most recently created first. Upper-case
 // names are folded; a buffer may be empty.
-func (s *Set) Order() []rune { return append([]rune(nil), s.order...) }
+func (s *Set) Order() []rune {
+	c := s.lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.order)
+}
 
-func (s *Set) storeNamed(name rune, t Text) {
+func (c *contents) storeNamed(name rune, t Text) {
 	switch {
 	case name == 0:
 	case name >= '1' && name <= '9':
-		s.numbered[name-'1'] = t
+		c.numbered[name-'1'] = t
 	case Appends(name):
-		s.named[Fold(name)] = appendText(s.named[Fold(name)], t)
+		c.named[Fold(name)] = appendText(c.named[Fold(name)], t)
 	default:
-		s.named[name] = t
+		c.named[name] = t
 	}
 }
 

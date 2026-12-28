@@ -32,6 +32,9 @@ type Engine struct {
 	screens []*screen
 	cur     int
 
+	// regs is the cut buffers, which every screen points at (Registers).
+	regs *register.Set
+
 	// filePos remembers where the cursor was in each file a screen has left,
 	// keyed by the file's name as given (nvi's FREF lno/cno with
 	// FR_CURSORSET, common/exf.c file_end). Editing that file again -- ^^,
@@ -463,8 +466,9 @@ func New(fe Frontend, _ Options) *Engine {
 // setBuffer creates the initial screen with default editor settings. Used once
 // at New.
 func (e *Engine) setBuffer(store buffer.LineStore, name string) {
+	e.regs = register.New()
 	e.scr = &screen{
-		regs:          register.New(),
+		regs:          e.regs,
 		cursor:        Pos{Line: 1, Col: 0},
 		top:           1,
 		mode:          ModeCommand,
@@ -477,6 +481,11 @@ func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 	e.cur = 0
 	e.vi = newVimode()
 }
+
+// Registers returns the cut buffers, which all the screens share. The set is
+// the same one for the life of the engine, and may be used, shared and
+// unshared (register.Set.Share) at any time, a running command included.
+func (e *Engine) Registers() *register.Set { return e.regs }
 
 // replaceBuffer swaps the file being edited while preserving editor-global
 // state (options, maps, registers) and geometry, as vi does across :e / :n.

@@ -141,7 +141,10 @@ merging windows, and "Move Tab to New Window" (in the Window menu) all work with
 no extra code: each tab is a separate `NSWindow` sharing a tabbing identifier.
 
 This is enabled by the handle-based libgovi API: `GoviStart` returns a handle for
-one editor and every call takes it, so windows and tabs are fully independent.
+one editor and every call takes it, so windows and tabs are independent. The one
+thing tabs share is the cut buffers, which belong to the window (`bridge/buffers.go`):
+the host reports which window each tab is in (`GoviArrangeTabs`,
+`macos/TabBuffers.swift`), and the bridge switches the buffers of a tab that moved.
 
 ### Spell checking
 

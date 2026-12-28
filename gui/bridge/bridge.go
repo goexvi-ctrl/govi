@@ -143,6 +143,10 @@ type instance struct {
 	screenSelB      grid.Cell
 
 	tips tips.Cache // tooltipfile contents, reloaded when the file changes
+
+	// win is the window whose cut buffers the tab uses, nil until
+	// arrangeTabs places it. windowsMu guards it (buffers.go).
+	win *tabWindow
 }
 
 // instMu guards insts and nextHandle. The GUI host now runs each editor's input

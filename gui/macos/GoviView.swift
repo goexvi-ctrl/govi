@@ -710,6 +710,7 @@ final class GoviView: NSView, NSTextInputClient {
         timer?.invalidate()
         timer = nil
         engineBusy = true
+        EditorWindow.arrangeTabs() // a tab that moved uses its new window's buffers
 
         let done = DispatchSemaphore(value: 0)
         engineQueue.async { body(); done.signal() }

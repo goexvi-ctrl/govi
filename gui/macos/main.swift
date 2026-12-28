@@ -187,6 +187,11 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    // arrangeTabs gives every tab the cut buffers of the window it is in now.
+    static func arrangeTabs() {
+        TabBuffers.arrange(windows.map { ($0.view.handle, $0.window) })
+    }
+
     // openTab presents path as a new tab in keyWindow's tab group, or as a
     // standalone window if there is no key window to tab into.
     static func openTab(in keyWindow: NSWindow?, path: String, cwd: String = "", silent: Bool = false,
@@ -195,6 +200,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
                            session: session, sessionIndex: sessionIndex) else { return }
         if let key = keyWindow, key !== w.window {
             key.addTabbedWindow(w.window, ordered: .above)
+            EditorWindow.arrangeTabs()
             w.window.makeKeyAndOrderFront(nil)
             w.window.makeFirstResponder(w.view)
             w.view.updateGeometry()
@@ -240,6 +246,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         }
         EditorWindow.cascadePoint = window.cascadeTopLeft(from: EditorWindow.cascadePoint)
         window.makeKeyAndOrderFront(nil)
+        EditorWindow.arrangeTabs()
         window.makeFirstResponder(view)
         fitWindowToGrid()
         view.updateGeometry()
@@ -277,6 +284,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
+        EditorWindow.arrangeTabs() // the tab may have been dragged here
         view.syncWorkingDirectory()
         view.updateTitle()
         view.needsDisplay = true // refill the cursor (hollow box -> filled)
@@ -301,6 +309,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         let closedPath = path
         GoviClose(view.handle)
         EditorWindow.windows.remove(self)
+        EditorWindow.arrangeTabs()
         WaitCoordinator.shared.editorClosed(path: closedPath)
         if let tmp = tempFileToDelete {
             try? FileManager.default.removeItem(atPath: tmp)

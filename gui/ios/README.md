@@ -11,7 +11,8 @@ chooses.
 
 The app is **single-window**: every open document is a **tab** in one editor,
 each tab with its own embedded engine instance (like the tabs of the macOS
-app). Picking a document that is already open focuses its tab rather than
+app). The tabs share their yank and delete buffers, which last as long as the
+app runs. Picking a document that is already open focuses its tab rather than
 duplicating it. The **Files** button returns to the browser with the tabs kept
 alive; **+** opens another document into a new tab via the system picker
 without leaving the editor; the **x** on a tab closes it (prompting when the
