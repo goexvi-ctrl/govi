@@ -171,7 +171,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // starts a new window when no anchor exists yet.
     private static func openAsTabs(_ paths: [String], cwd: String = "", silent: Bool = false,
                                    session: String? = nil) {
-        var anchor = NSApp.keyWindow ?? windows.first?.window
+        var anchor = FrontWindow.among(windows.map { $0.window })
         for (i, p) in paths.enumerated() {
             if let w = existing(path: p) {
                 w.window.makeKeyAndOrderFront(nil)
@@ -284,6 +284,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
+        FrontWindow.lastKey = window
         EditorWindow.arrangeTabs() // the tab may have been dragged here
         view.syncWorkingDirectory()
         view.updateTitle()
