@@ -196,11 +196,11 @@ Notes on the reading:
 ### Level 2 -- common commands with a different buffer result
 
 7. [FIXED] [D002](#D002) -- cw on a one-letter word, on a word's last letter, or on blanks changes too much -- `cw` on `a` in "a b" also eats the blank and the next word; `cw` is used many times a day and one-letter words are everywhere
-8. [FIXED] [D001](#D001) + [D069](#D069) + [D213](#D213) -- dw / cw / yw on the last word of a line eat the line break when the next line is indented; d` and > ! to a column-0 target -- nvi backs an exclusive motion up to the end of the previous line (and makes d` linewise); govi joins the lines or includes the target line; daily in indented code. One nvi rule, three gaps: w motions (D001), linewise promotion for d` (D069, also D068's d`` case), and > ! with / ? { (D213)
+8. [FIXED] [D001](#D001) + [D069](#D069) + [D213](#D213) -- dw / cw / yw on the last word of a line eat the line break when the next line is indented; `` d` `` and > ! to a column-0 target -- nvi backs an exclusive motion up to the end of the previous line (and makes `` d` `` linewise); govi joins the lines or includes the target line; daily in indented code. One nvi rule, three gaps: w motions (D001), linewise promotion for `` d` `` (D069, also D068's ``` d`` ``` case), and > ! with / ? { (D213)
 9. [FIXED] [D045](#D045) -- autoindent: the indent stays on a line that is left empty -- `o<Esc>`, `<CR><CR>`, `S<Esc>` under `ai` leave a tab where nvi leaves an empty line; puts trailing whitespace into files all day for anyone with `set ai`, and the cursor column differs
 10. [FIXED] [D059](#D059) -- { } do not stop at whitespace-only lines -- `}` runs on to the next truly empty line or the end of the file, and `d}` / `y}` / `!}` take everything up to it; `}` is daily and such lines are common (D045 makes more of them)
-11. [FIXED] [D042](#D042) + [D047](#D047) + [D048](#D048) -- Insert-mode erase limits: <BS> eats text from before the insert and joins lines; ^W / ^U do not cross a typed line break; R-mode ^W / ^U / <BS> do not restore -- nvi never erases past the insert start and restores overwritten text; holding <BS> in govi destroys existing text; <BS> is the most used insert key
-12. [FIXED] [D222](#D222) -- ^C in insert mode inserts a literal ^C -- nvi ends the insert like <Esc>; in govi the ^C and the commands typed after it go into the text; constant for users who leave insert mode with ^C, never seen by others (the ^S / ^Q sub-case is tty behavior, low value)
+11. [FIXED] [D042](#D042) + [D047](#D047) + [D048](#D048) -- Insert-mode erase limits: `<BS>` eats text from before the insert and joins lines; ^W / ^U do not cross a typed line break; R-mode ^W / ^U / `<BS>` do not restore -- nvi never erases past the insert start and restores overwritten text; holding `<BS>` in govi destroys existing text; `<BS>` is the most used insert key
+12. [FIXED] [D222](#D222) -- ^C in insert mode inserts a literal ^C -- nvi ends the insert like `<Esc>`; in govi the ^C and the commands typed after it go into the text; constant for users who leave insert mode with ^C, never seen by others (the ^S / ^Q sub-case is tty behavior, low value)
 13. [FIXED] [D011](#D011) + [D012](#D012) -- `.` and counts: a new count is not kept for later dots, and it multiplies the motion count instead of replacing it -- `x3..` and `d2j3.` act on the wrong amount, and `c2wX<Esc>.` over-deletes even with no count on the dot; dot is daily, counted dots weekly
 14. [FIXED] [D044](#D044) + [D043](#D043) -- Counted inserts: `3o<Esc>` opens one line, multi-line text is inserted once, erased text is replayed -- `3o<Esc>` (open N blank lines) and `2oab<CR>cd<Esc>` give fewer lines than nvi; `3ix<BS>y<Esc>` repeats the keys instead of the final text; common idiom
 15. [FIXED] [D078](#D078) -- A missing address before or after , and ; -- `:,$d` deletes the whole buffer (nvi: from the current line), `:,d` and `:,+1d` do nothing; classic ex ranges, and the wrong lines go
@@ -214,8 +214,8 @@ Notes on the reading:
 23. [FIXED] [D212](#D212) -- `.` after an operator with a search motion (d/pat, d?pat, dn, c/pat) -- `.` does nothing after `d/pat`; after `c/pat` it leaves a stray `/` prompt that takes the next keys; weekly for power users
 24. [FIXED] [D089](#D089) -- `:s` with `!` as delimiter, `:sg` / `:sr` / `:sc`, `:s g`, the r flag -- `:%s!a!b!` substitutes nothing and `:2s g` deletes text; `!` is a usual delimiter for paths
 25. [FIXED] [D027](#D027) + [D092](#D092) -- & and :& : the g flag is inherited, `&g` over a range, `&.`, `:&&`, edcompatible, & after a search -- `&` after `:s///g` changes every match where nvi changes one; `:%&g` applies g on the first line only. Sub-case: `&` after `:s//repl/` is an nvi bug (keep govi) (may be fixed: only the `3&` sub-case -- & is in today's no-count table, D028)
-26. [FIXED] [D023](#D023) -- r<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
-27. [FIXED] [D046](#D046) -- <CR> inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
+26. [FIXED] [D023](#D023) -- r\<CR> with autoindent drops the indent -- `r<CR>` to split a line is a common idiom; with `ai` the new line starts at column 0
+27. [FIXED] [D046](#D046) -- `<CR>` inside a run of blanks with autoindent keeps a blank -- splitting a line at a double blank leaves a stray blank after the indent; occasional
 28. [CLOSED] [NOT REPRODUCED] [D052](#D052) -- ^T / ^D with expandtab and autoindent -- ^T drops the inherited indent and a following ^D is inserted literally; frequent for users of `et ai sw=4`, unseen otherwise
 29. [FIXED] [D230](#D230) -- `:g/re/:cmd` with a leading colon does nothing -- silent no-op, a regression of an earlier fix (may be fixed: the D248 rework runs the body as written, and top-level leading colons already matched)
 30. [FIXED] [D094](#D094) -- :g iterations: `.,+1j`, `=`, `.=`, `t.` inside :g, final cursor -- wrong lines joined or printed (may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching). Sub-case: nvi's abort in `g/e/t.` is an nvi bug; duplicate each matching line instead
@@ -231,14 +231,14 @@ Notes on the reading:
 37. [FIXED] [D041](#D041) -- ^^ does not return to the alternate file's cursor line -- switching back lands on line 1; for anyone working in two files this is every switch
 38. [FIXED] [D031](#D031) -- Marks are not moved back by an undo -- after `dd` above a mark and `u`, `'a` is one line off, and so is every range that uses it; marks plus undo is ordinary use
 39. [FIXED] [D025](#D025) -- Cursor column after J -- off by one when no blank is inserted, after ".", or with an empty line; J is daily. Sub-case: `["","cd"]` is a possible nvi bug (keep govi's column 0)
-40. [FIXED] [D034](#D034) -- Cursor column after ^E / ^Y push the cursor line, and after z<CR> z. z- -- nvi goes to column 0 or the first nonblank, govi keeps the column; all common keys
+40. [FIXED] [D034](#D034) -- Cursor column after ^E / ^Y push the cursor line, and after z\<CR> z. z- -- nvi goes to column 0 or the first nonblank, govi keeps the column; all common keys
 41. [FIXED] [D082](#D082) -- `:ya A` / `:d A` replace the buffer instead of appending; a count after the buffer name is ignored -- `:g/pat/ya A` (collect the matching lines) keeps only the last one, and after `:ya A` vi's `"ap` finds buffer a empty; well-known idiom
 42. [FIXED] [D019](#D019) -- A count before the register prefix (`3"a3yy`) -- the yank is lost (p: "The default buffer is empty"); both orders are normal vi
 43. [FIXED] [D086](#D086) -- Cursor after `:>` / `:<` over a range -- nvi keeps a cursor that is inside the range, govi moves to the last line; `:.,+3>` is common in code (nvi's rule is deliberate, see the entry's review)
 44. [FIXED] [D007](#D007) -- Cursor after > < ! with a backward motion or mark, and after `$<<` -- nvi stays on the original line; govi moves to the first line of the range
 45. [FIXED] [D171](#D171) -- Startup cursor is at column 0, not the first nonblank of line 1 -- the first `x` / `i` after opening a file with an indented first line hits another character. Excluded: the tab-indented case is [KEEP - ASK FIRST], though it is the same fix and the recorded reason was wrong: ask
 46. [FIXED] [D018](#D018) -- Cursor after a counted linewise P -- nvi is on the first inserted line, govi on the last
-47. [FIXED] [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % ` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
+47. [FIXED] [D015](#D015) -- What goes into "1 -- in-line deletes with ( ) % `` ` `` / ? n N { } and deletes into a named buffer should fill "1, and cc / S should not; matters to users of `"1p`
 48. [FIXED] [D016](#D016) -- "A append of two characterwise yanks or deletes -- nvi makes the appended text a new line, govi concatenates; `"ap` gives other text
 49. [FIXED] [D008](#D008) -- Cursor column after dM and after a redo of dd -- on the tab or column 0 instead of the first nonblank
 50. [FIXED] [KEEP (cursor after y)] [D233](#D233) -- `:s///gc`: cursor after the last confirmed match; "Interrupted" on q -- the column differs after a confirm session
@@ -251,7 +251,7 @@ Notes on the reading:
 
 ### Level 4 -- less common commands and options, ex mode, startup flags, maps and abbreviations
 
-57. [FIXED] [D160](#D160) -- A map whose rhs has ^V<CR> (or a plain <CR>) is not executed -- `:map x :s/a/b/^V^M` leaves the command typed on the ex line; ex commands in maps are the main use of :map (only the interactively typed form was tested, not an .exrc)
+57. [FIXED] [D160](#D160) -- A map whose rhs has ^V\<CR> (or a plain `<CR>`) is not executed -- `:map x :s/a/b/^V^M` leaves the command typed on the ex line; ex commands in maps are the main use of :map (only the interactively typed form was tested, not an .exrc)
 58. [FIXED] [D164](#D164) -- The character argument of r, m, ' and of operators goes through :map -- with `:map x dd`, `rx` replaces with "d" and `dx` deletes the line; bites anyone who maps a letter key
 59. [FIXED] [D254](#D254) -- Mapped keys are not discarded after a failed command -- after a failing search in a map the rest (say `dd`) still runs, on the wrong line; from nvi's source, not run
 60. [FIXED] [D114](#D114) -- `:n file ...` does not replace the argument list; `+cmd` is ignored -- acts as a plain `:next`; `:n *.c` is the classic way to load a new file list
@@ -260,7 +260,7 @@ Notes on the reading:
 63. [FIXED] [D137](#D137) -- `:set` parsing: stops at the first error, backslash-blank in values, `ai!`, a range -- `set ai bogus sw=2` leaves sw unset and `tags=a\ b` is stored wrong; changes what an .exrc line does. Excluded: w300 / w1200 / w9600 ([OUT OF SCOPE])
 64. [FIXED] [D183](#D183) -- Errors in EXINIT / .exrc are silently ignored and the rest still runs -- nvi reports the error and drops the rest of the file; option state differs with no hint (not fixed by today's :so rewrite: per commit 224efcb only :so left the startup-file path)
 65. [FIXED] [D115](#D115) -- A directory as file argument or in `:e dir` is loaded as raw bytes -- garbage on screen instead of nvi's warning and an empty buffer; `vi somedir` by mistake is easy
-66. [FIXED] [D185](#D185) -- <Esc> at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
+66. [FIXED] [D185](#D185) -- `<Esc>` at a / ? : prompt cancels (nvi runs the line) -- historic vi behavior; `/pat<Esc>` and `d/pat<Esc>` do nothing in govi; harmless in the other direction
 67. [FIXED] [D189](#D189) -- ^A / ^] on a non-word character, a blank or an empty line -- includes a regression: ^A on `#include`, `^foo`, `-foo` gives "Pattern not found", and RE errors under `extended`
 68. [FIXED] [D074](#D074) -- `:ka` (mark name attached to the command) is not accepted -- "The ka command is unknown" and the mark is not set, so a later `'a` fails; old ex habit, also used inside `:g`
 69. [FIXED (not O/P above a cut top line)] [D216](#D216) + [D218](#D218) + [D033](#D033) -- Wrapped lines and lines taller than the screen: viewport, cursor, scrolling by screen rows -- govi positions the screen by logical line: on a line taller than the screen `$` shows the head with the cursor on the status row, ^E / ^D / ^F jump, and `:set nu` / `ts` shift the top; common with prose and logs; architectural (no screen-row map), a large fix
@@ -269,7 +269,7 @@ Notes on the reading:
 72. [FIXED] [D085](#D085) -- `:j` counts, a single-line range, the error at $ -- `:j 3` joins 3 lines (nvi: 4) and `:2,2j` joins (nvi: nothing); wrong number of lines joined
 73. [FIXED] [D058](#D058) -- ) and ( as operator targets -- `$d)` across an empty line and `d3)` over a whitespace-only line give other text. Excluded: backward d( / y( from column 0 ([KEEP], user 2026-12-08: nvi crashes, D378); the nvi-bug sub-cases `d(` at the start of the file and `d<count>)` to EOF (do not copy)
 74. [FIXED] [D026](#D026) -- # increment / decrement: number selection, format, overflow -- govi takes the next whole number and drops leading zeros and hex; nvi parses from the cursor and keeps the format (documented); overflow wraps in govi
-75. [FIXED (incremental search)] [KEEP (<CR> after a partial match)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on <CR> is a possible nvi bug; decide when implementing
+75. [FIXED (incremental search)] [KEEP (`<CR>` after a partial match)] [D144](#D144) -- searchincr has no effect -- no incremental search for users who set it. Sub-case: accepting a partial match on `<CR>` is a possible nvi bug; decide when implementing
 76. [FIXED] [D055](#D055) -- wrapmargin / wraplen: autoindent, ^W at a wrapped line, blanks at the break -- wrapped lines lose the indent and keep stray blanks; for `wm` users that is every paragraph
 77. [FIXED] [D151](#D151) -- keytime, timeout and escapetime are not honored -- fixed map and escape timeout; slow links and `notimeout` users notice (the timing cases are unverified, 1/1)
 78. [FIXED] [D138](#D138) -- Option names: prefix matching, "ambiguous" errors, wrong option chosen -- `:set to` resolves to tildeop (nvi: timeout); `:set tag?`, `li?`, `wi?` are ambiguous
@@ -283,9 +283,9 @@ Notes on the reading:
 86. [FIXED] [D229](#D229) -- [[:graph:]] matches a blank -- wrong `:s` and search results with that class; regression; small fix
 87. [FIXED] [D188](#D188) -- With nomagic, \[ \] are not bracket expressions -- "Pattern not found"; nomagic users only
 88. [FIXED] [D186](#D186) -- Search offsets: /pat/0, ++, blanks, out-of-range, `e` / `b` offsets -- line offsets land elsewhere, range errors are missing, and govi accepts vim-style `/pat/e` (an earlier decision supports removing it). Sub-case: a failing `;` chain moving the cursor is an nvi bug (keep govi)
-89. [FIXED] [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then <BS> inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
+89. [FIXED] [D049](#D049) -- Backslash does not quote the erase / kill characters -- `\` then `<BS>` inserts ^H in nvi (historic); govi erases, and `\^U` kills the line
 90. [FIXED] [D221](#D221) -- Insert mode drops ^Z and ^_; `:s` turns ^_ into NUL -- wrong character stored; rare input
-91. [FIXED] [D050](#D050) -- ^V <DEL> inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
+91. [FIXED] [D050](#D050) -- ^V `<DEL>` inserts ^H; ^V ^Q; pending ^V display -- wrong byte for ^V DEL
 92. [FIXED] [D022](#D022) -- r with ^V or a control character -- `r^V^A` replaces with "v" and then runs ^A; bare control characters become letters
 93. [FIXED] [D166](#D166) -- An abbreviation at the insert start, right after a word character, is not expanded -- nvi expands it (it looks only at the inserted text)
 94. [FIXED] [D167](#D167) -- Abbreviations with a count, dot repeat, chaining, self-reference, a non-word first character -- `.` re-inserts the unexpanded word; no chaining. Sub-case: `3Ateh<Esc>` not expanding is an nvi bug: decide, do not copy
@@ -306,10 +306,10 @@ Notes on the reading:
 109. [FIXED] [D250](#D250) -- A bare ' address with no mark name is accepted -- nvi: "No mark name supplied"
 110. [D248](#D248) -- `:g/pat/1` (a bare address as the body) prints the line -- leftover of the [FIXED] entry; nvi says "The  command is unknown", which looks like a quirk: check before matching. Checked 2026-12-07: an nvi bug (a read past the end of the body), keep govi (nvi-bug table)
 111. [FIXED] [D102](#D102) -- `:a` / `:i` / `:c` ignore autoindent; ^D in Q-mode input -- ex text input is flush left
-112. [FIXED] [D101](#D101) -- `:a` / `:i` / `:c` from vi: no ex input screen; erase keys and <Esc> act as in vi -- the resulting text matches in normal use
-113. [FIXED (^X, long lines, <Esc>)] [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
+112. [FIXED] [D101](#D101) -- `:a` / `:i` / `:c` from vi: no ex input screen; erase keys and `<Esc>` act as in vi -- the resulting text matches in normal use
+113. [FIXED (^X, long lines, `<Esc>`)] [D104](#D104) -- `:` line editing: ^X, ^Q, ^S, arrow keys, long lines -- ^X eats the next character; arrows edit the line where nvi's ESC runs it; long lines scroll sideways instead of wrapping
 114. [FIXED] [D106](#D106) -- ^V^J inside a `:s` replacement splits the line -- nvi keeps the line whole
-115. [FIXED] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; <Esc>; `s` -- nvi stays in ex mode
+115. [FIXED] [D177](#D177) -- Ex mode: `e file` and `vi file` switch to vi; `<Esc>`; `s` -- nvi stays in ex mode
 116. [FIXED] [D173](#D173) -- -c N / +N past the end of the file -- silently goes to the last line; nvi reports and does not move
 117. [FIXED] [D179](#D179) -- -t with file arguments, a second -t, `:tagpop` after -t -- the file arguments are dropped
 118. [FIXED] [D182](#D182) -- Command-line usage errors: exit code 2 (nvi: 1) and text -- matters to scripts that test the exit code
@@ -319,8 +319,8 @@ Notes on the reading:
 122. [FIXED] [D220](#D220) -- z with a window size after it (z3. z3- z3+ z3^) -- the size is ignored
 123. [FIXED] [D035](#D035) -- z+ and z^ with the window option and near the end of the file -- top line and cursor differ
 124. [FIXED] [D032](#D032) -- ^D / ^U in a split screen scroll one line more -- half-window rounding
-125. [FIXED] [D238](#D238) -- ` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
-126. [FIXED] [D068](#D068) -- The initial '' mark, d`` ranges, the cursor after ``d`` `` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005)
+125. [FIXED] [D238](#D238) -- `` ` `` to a mark whose column no longer exists -- nvi treats it as ' (linewise for operators), govi clamps the column
+126. [FIXED] [D068](#D068) -- The initial '' mark, ``` d`` ``` ranges, the cursor after ``` d`` ``` -- `d''` right after startup deletes line 1 in nvi and nothing in govi (may be fixed: the counted ' and `` ` `` sub-cases, via today's D028 rule; the ``` d`` ``` extra line belongs to D069 and the `y'a` cursor to D005)
 127. [FIXED] [D067](#D067) -- | with a count that lands inside a tab -- govi uses the character index, also for the sticky column
 128. [FIXED] [D228](#D228) -- ^A as an operator motion (d^A, y^A, c^A) -- the operator is cancelled
 129. [FIXED] [D239](#D239) -- `.` in a new :E screen repeats the last change -- nvi: "No command to repeat"
@@ -347,7 +347,7 @@ Notes on the reading:
 150. [FIXED] [D088](#D088) -- Print flags (# l p) after s & m t j > d are ignored -- no output. Sub-case: nvi printing the line twice for `2p #` is an nvi bug (keep govi)
 151. [FIXED] [D098](#D098) -- `g/foo/&` with no previous substitute; `g!foo!d` -- batch-only
 152. [FIXED] [D051](#D051) -- ^X hex entry: `^X g`, `^X<Esc>`, pending display -- Excluded: more than 2 hex digits ([KEEP]); the `R ^X 41` sub-case is an nvi bug (keep govi)
-153. [D223](#D223) -- Del, Insert, PgUp, PgDn, Home, End in insert mode -- nvi treats them as <Esc> plus keys; the entry says to ask before changing these. Excluded: arrow keys ([KEEP], user-approved)
+153. [D223](#D223) -- Del, Insert, PgUp, PgDn, Home, End in insert mode -- nvi treats them as `<Esc>` plus keys; the entry says to ask before changing these. Excluded: arrow keys ([KEEP], user-approved)
 154. [FIXED] [D245](#D245) -- Q from a split screen, then vi -- both screens remain; uncertain, may be an oracle quirk
 155. [FIXED] [D235](#D235) -- Under secure, the vi ! command is refused only after its line is typed -- visible only in a burst
 156. [FIXED] [D038](#D038) -- ^C in normal mode does not flush typeahead -- visible only in a burst
@@ -385,7 +385,7 @@ Notes on the reading:
 185. [FIXED] [D134](#D134) -- :exusage / :viusage text -- wording and command set
 186. [FIXED (except :pre, :cs find)] [D135](#D135) -- :help, :version, :preserve, :recover, :resize, :cscope messages -- wording. Excluded: :open :perl :perldo :tcl :script ([OUT OF SCOPE] as commands)
 187. [FIXED] [D141](#D141) -- `:set` and `:set all` listings -- `:set` lists cdpath, directory, scroll and shell as changed and so pages; column layout. Excluded: the filec default ([KEEP]); the w300 / modeline / sourceany lines (out of scope)
-188. [FIXED] [D072](#D072) -- Ex print of control characters and tabs -- show ^A / ^I forms and expand tabs by tabstop. Sub-case: nvi omitting "$" under `list` is an nvi bug (keep govi's "$")
+188. [FIXED] [D072](#D072) -- Ex print of control characters and tabs -- show ^A / ^I forms and expand tabs by tabstop. Sub-case: nvi omitting "`$`" under `list` is an nvi bug (keep govi's "`$`")
 189. [FIXED] [D146](#D146) -- `number` is ignored by ex print commands -- no line numbers on `:p` output
 190. [FIXED] [D217](#D217) -- A tab that crosses the right margin of a wrapped line -- the drawn text and the cursor column differ on the continuation row
 191. [FIXED] [D070](#D070) -- Screen position after dH / dL -- same text, other top line
@@ -415,7 +415,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D267](#D267) -- a register given to `.` is ignored
 - [FIXED] level 4: [D268](#D268) -- `d/re/+0` with the match on the cursor's line does nothing
 - [FIXED] level 4: [D269](#D269) -- `3d$` from an empty line deletes the wrong lines
-- [FIXED] level 4: [D270](#D270) -- an operator with ` to a mark at the cursor acts instead of failing
+- [FIXED] level 4: [D270](#D270) -- an operator with `` ` `` to a mark at the cursor acts instead of failing
 - level 5: [D271](#D271) -- ^@ in insert mode does not ring the bell -- [FIXED] 2026-12-08
 - [FIXED] level 4: [D272](#D272) -- `.` expands abbreviations again
 - nvi-bug group (proposed): [D273](#D273) -- `:s/o/0/3g`: nvi drops the g after a count; keep govi
@@ -438,7 +438,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D290](#D290) -- a buffer name before a command that takes none (`"aj`, `"a>>`, `"aiX`) is ignored -- nvi refuses the command with its usage message
 - level 5: [D291](#D291) -- ^C on the `:` or `/` line -- nvi says "Interrupted" and moves the cursor to column 0; govi leaves it -- fixed 2026-12-08
 - [FIXED] level 4: [D292](#D292) -- the cursor after `u` of an o / O / c / I insert -- nvi uses its LOG_CORRECT position, govi where the command was typed. [D009](#D009)'s note that o matches holds only from column 0
-- level 5: [D293](#D293) -- <Esc> and DEL arriving together in the terminal: govi drops the <Esc> -- fixed 2026-12-08 with the tcell change of [D037](#D037)
+- level 5: [D293](#D293) -- `<Esc>` and DEL arriving together in the terminal: govi drops the `<Esc>` -- fixed 2026-12-08 with the tcell change of [D037](#D037)
 - level 5: [D294](#D294) -- `:ab x` and `:ab` with none defined show nothing -- nvi gives a usage message and "No abbreviations to display" -- [FIXED] 2026-12-08
 - [FIXED] level 4: [D295](#D295) -- `:map` with no arguments lists nothing -- nvi lists every map
 - level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message -- [FIXED] 2026-12-08
@@ -518,7 +518,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D370](#D370) -- `matchtime=0`: nvi holds the showmatch flash until the next key -- decided: follow nvi
 - [FIXED] level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
 - [FIXED] level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime -- decided: follow nvi
-- [FIXED] level 4: [D373](#D373) -- `escapetime` / `notimeout` ignored for a lone <Esc> and the terminal's cursor keys (the "Left" part of D151) -- decided: follow nvi; GoVi.app differs
+- [FIXED] level 4: [D373](#D373) -- `escapetime` / `notimeout` ignored for a lone `<Esc>` and the terminal's cursor keys (the "Left" part of D151) -- decided: follow nvi; GoVi.app differs
 - [FIXED] level 3: [D374](#D374) -- `d0 d^ y0 y^ c0 c^ >0 <0` with an empty range: nvi fails with a bell, govi acts (`c0X<Esc>` inserts) -- decided: follow nvi
 - [FIXED] level 5: [D375](#D375) -- `dG dH dL dM d} d'a yG <G >G` in an empty file: nvi bells, govi is silent -- decided: follow nvi
 - [FIXED] level 5: [D376](#D376) -- `)` on a last line that is empty or blank: nvi is silent, govi rings -- decided: follow nvi
@@ -591,7 +591,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D443](#D443) -- `:gui` releases the lock after launching GoVi.app (rare read-only open)
 - [FIXED] level 5: [D444](#D444) -- a failed GoviStart leaves a vi.XXXXXX temp file
 - [FIXED] level 3: [D445](#D445) -- ^C during a filter kills only the shell; `sleep` and other children keep running
-- [FIXED] level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`:e `sleep 38``)
+- [FIXED] level 3: [D446](#D446) -- ^C cannot stop a backtick file-name expansion (`` :e `sleep 38` ``)
 - [FIXED] level 5: [D447](#D447) -- `:sh` from a startup file ignores an earlier `:cd`
 - [FIXED] level 4: [D448](#D448) -- Linux (untested): a captured `:!` may end with an I/O error (pty EIO)
 - level 4: [D449](#D449) -- an interrupted `:%!` keeps the lines; nvi deletes them ("Interrupted; 30 lines deleted") -- proposed keep govi -- decided (user 2026-12-09): keep govi
@@ -636,7 +636,7 @@ numbered list when the list is next renumbered.
 - level 5: [D488](#D488) -- nvi drops a character where it wraps long output in the vi overlay (nvi bug; proposed keep)
 - level 5: [D489](#D489) -- text behind the overlay when ex output scrolls up over a scrolled screen (nvi leaves the rows where they were)
 - level 5: [D490](#D490) -- `q` at a cscope preamble page drops the connection (nvi keeps reading and hangs; proposed keep)
-- [FIXED] level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "<dir>: EOF" and keeps the connection
+- [FIXED] level 5: [D491](#D491) -- a cscope that exits after the count line, before its prompt: govi says "\<dir>: EOF" and keeps the connection
 - level 5: [D492](#D492) -- `leftright` with a long line of tabs hangs nvi (govi draws it; proposed keep)
 - level 5: [D493](#D493) -- `leftright` + `number`: a shifted colon line makes nvi repaint the text without numbers (proposed keep)
 - level 5: [D494](#D494) -- `:*` accepts an address (nvi: "Usage: * [buffer]")
@@ -647,7 +647,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D499](#D499) -- an empty insert (`i<Esc>`) does not set the dot command, so `.` repeats the change before it (`x` ... `i<Esc>` ... `.` deletes text)
 - [FIXED] level 5: [D500](#D500) -- `:c` and `:d|a` (a command line ending in ex text input) lose their "N lines deleted" report
 - [FIXED] level 4: [D501](#D501) -- the redo cursor after a filter (`!!sort` then `uu`)
-- [FIXED] level 4: [D502](#D502) -- `U` after an insert that typed a <CR> rewrites the new line (nvi leaves it)
+- [FIXED] level 4: [D502](#D502) -- `U` after an insert that typed a `<CR>` rewrites the new line (nvi leaves it)
 - level 4: [D503](#D503) -- `U` after a filter restores the cursor line in govi; nvi does nothing (needs a decision, like D010)
 - level 5: [D504](#D504) -- `U`'s report counts lines it did not change in nvi (proposed keep for the multi-line group)
 - [FIXED] level 4: [D505](#D505) -- `leftright`: a sidescroll step past the cursor crashes nvi; govi draws a window without the cursor
@@ -693,7 +693,7 @@ numbered list when the list is next renumbered.
 - level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
 - level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
 - level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058)
-- [FIXED] level 2: [D548](#D548) -- <Esc>O / <Esc>[ in one burst swallowed by govi (variant of D373; timing)
+- [FIXED] level 2: [D548](#D548) -- \<Esc>O / \<Esc>[ in one burst swallowed by govi (variant of D373; timing)
 - level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expands caret notation (variant of D161)
 - level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 (variant of D203)
 - level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
@@ -708,7 +708,7 @@ numbered list when the list is next renumbered.
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
 - level 5: [D561](#D561) -- `:set combined` refusal message
 - level 3: [D562](#D562) -- beautify is not applied to ex command lines and ex text input
-- level 3: [D563](#D563) -- notimeout: nvi holds a lone <Esc>, govi acts at once
+- level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once
 - level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
 - level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
 - level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
@@ -724,7 +724,7 @@ Item numbers refer to the ranked list above.
 - item 30 (D094): may be fixed: mostly -- the D248 / D093 rework lists `.,+1j`, `=`, `.=` bodies as matching
 - item 34 (D005): may be fixed: only the failing-`yk`-on-line-1 sub-case, by D065
 - item 70 (D071, D215, D196, D197): may be fixed: only D196's :wn two-message sub-case, with D108
-- item 126 (D068): may be fixed: the counted ' and ` sub-cases, via today's D028 rule; the d`` extra line belongs to D069 and the `y'a` cursor to D005
+- item 126 (D068): may be fixed: the counted ' and `` ` `` sub-cases, via today's D028 rule; the ``` d`` ``` extra line belongs to D069 and the `y'a` cursor to D005
 - item 147 (D131): may be fixed: only the `:1so` sub-case, with D127
 - item 160 (D030): may be fixed: partly -- `d<huge>j` and `<huge>j` now fail via D065
 - Not fixed although related to today's work, per the entries or commits: D187's `3dn`, D183 (startup files), D251, D253. (D126's final message and D122 were fixed later the same day.)
@@ -816,7 +816,7 @@ Tags:
 Sixteen decisions are recorded as user-approved: insert-mode arrow keys (D223), and, on
 2026-12-07, forced writes of read-only files (D110), byte preservation (D243), counted R
 with erased text (D043), ^S in insert mode (D222) and the `:s///c` cursor (D233);
-on 2026-12-08, the `unicode` option for ^X (D051), the cedit window's label (D155) and <CR>
+on 2026-12-08, the `unicode` option for ^X (D051), the cedit window's label (D155) and `<CR>`
 after a partial incremental match (D144); and the Level 5 keeps: D193, D194, D205 (echo), D208,
 D291 (cursor), D299, and D058 (column-0 forms). The
 others were made by earlier sessions with no recorded user sign-off; they stand until
@@ -832,7 +832,7 @@ the user says otherwise.
 | [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
 | [D051](#D051) | KEEP | ^X takes up to 6 digits by default (`unicode`); nvi's 2-digit byte entry with `nounicode` | user (2026-12-08) |
 | [D155](#D155) | KEEP | the cedit window's status line names the window, not nvi's temporary file | user (2026-12-08) |
-| [D144](#D144) | KEEP | <CR> after a partial incremental match runs the whole search ("Pattern not found") | user (2026-12-08) |
+| [D144](#D144) | KEEP | `<CR>` after a partial incremental match runs the whole search ("Pattern not found") | user (2026-12-08) |
 | [D193](#D193) | KEEP | file-entry message "a.txt: 5 lines, 55 characters", also after `vi -r name` ([D351](#D351)) | user (2026-12-08) |
 | [D194](#D194) | KEEP | "No write since last change" wording | user (2026-12-08) |
 | [D205](#D205) | KEEP | echo of the expanded ! command | user (2026-12-08) |
@@ -1107,7 +1107,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: plain `"xxxU"`, `"xxxjU"`, `U` twice, and `U` then `u` match.
 - nvi-bug review (nb1): **likely nvi bug (the `"ccX\x1bU"` sub-case, and `S`)**, confidence high. The ccU/SU sub-case is an nvi bug: vi.ref says U restores the line "to its state before the cursor last moved to it", and `0c$X<Esc>U` does restore it. nvi's cc deletes and re-inserts the line, so U sees a new empty line. govi's restore is correct here. Other sub-cases: match nvi. Recommendation: govi keeps its current behavior for `ccU`/`SU` (it restores `"abc def"`). The other D010 sub-cases should match nvi.
 - Fixed (2026-12-07): U restores only the current line's text as it was before the newest run of changes that ended on it (nvi log_setline): ddU and yyjpU keep the line count, `oabc<Esc>U` empties the opened line, JU brings back "abc def", and the cursor goes to column 0; `wxxxU` matches, cursor included. ccU / SU keep govi's restore (nvi-bug review). Not copied (nvi bug; the user may decide otherwise): after a U that left inserted or deleted lines, nvi's u replays the whole change again (ddUu deletes a second line, yyjpUu puts twice, JUu fails with "unable to delete line 2"); govi's u undoes the U. Not done: nvi's U also restores marks recorded with the line. Test: engine/undoaddr_test.go TestULineText.
-- Also (hunt1, 2026-12-10): confirmed for `ccU`, `3ccU`, `SU`, `3SU`, `cjU`, `S<Esc>U`, `cc<Esc>U`. Related new entries: [D502](#D502) (`U` after an insert with <CR>), [D503](#D503) (`U` after a filter), [D504](#D504) (`U`'s report).
+- Also (hunt1, 2026-12-10): confirmed for `ccU`, `3ccU`, `SU`, `3SU`, `cjU`, `S<Esc>U`, `cc<Esc>U`. Related new entries: [D502](#D502) (`U` after an insert with `<CR>`), [D503](#D503) (`U` after a filter), [D504](#D504) (`U`'s report).
 - Found by: normedit "U -- many cases"
 
 <a id="D011"></a>
@@ -1176,7 +1176,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: those deletes leave `"1` empty ("Buffer 1 is empty"). `cc` and `S` do fill `"1`.
 - Reproduced: 3/3
 - Notes: `dd`, `dw`, and `x` match, as do ring shifting and `"1p..` stepping.
-- Fixed (2026-12-07): "1 is filled as nvi's cut() fills it: only by vi `d`, when the cut is linewise, crosses a line, or uses % ` / ? ( ) n N { } (VM_CUTREQ), also with a named buffer. c / cc / S / C / s / x / X and ex :d leave it alone; `"1yy` writes "1. Test: engine/registers_test.go TestNumberedBufferFill. (`d)` from column 0 still differs in its span; see [D058](#D058).)
+- Fixed (2026-12-07): "1 is filled as nvi's cut() fills it: only by vi `d`, when the cut is linewise, crosses a line, or uses % `` ` `` / ? ( ) n N { } (VM_CUTREQ), also with a named buffer. c / cc / S / C / s / x / X and ex :d leave it alone; `"1yy` writes "1. Test: engine/registers_test.go TestNumberedBufferFill. (`d)` from column 0 still differs in its span; see [D058](#D058).)
 - Found by: normedit "numbered registers -- what gets stored"
 
 <a id="D016"></a>
@@ -1262,7 +1262,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: consumes the key as r's argument and changes nothing. `"3r<Esc>x"` -> `"ha beta gamma"` (the count 3 leaks into `x`).
 - Reproduced: 3/3
 - Notes: an exact-fit count (`"7rx"`) matches. With real typing, a typeahead flush may hide the extra key, but the failed command matches either way. The count leak after `<Esc>` does not depend on that.
-- Fixed (2026-12-07): r fails before reading the character when the line is empty or the count runs past its end (vi/v_replace.c), so the next key runs as a command; <Esc> in place of the character of r / f / t / m ... cancels the count, buffer and operator too, so `3r<Esc>x` deletes one character. Not copied: see [D281](#D281). Test: engine/rcount_test.go TestReplaceCountPastEnd.
+- Fixed (2026-12-07): r fails before reading the character when the line is empty or the count runs past its end (vi/v_replace.c), so the next key runs as a command; `<Esc>` in place of the character of r / f / t / m ... cancels the count, buffer and operator too, so `3r<Esc>x` deletes one character. Not copied: see [D281](#D281). Test: engine/rcount_test.go TestReplaceCountPastEnd.
 - Found by: normedit "r with count larger than the rest of the line"; normmisc "r with a count larger than the rest of the line"; insmap "r with a count larger than the line"
 
 <a id="D022"></a>
@@ -1275,13 +1275,13 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: replaces the character with the literal control character (^A, ^M, ^[ via ^V), and does the same for a bare control character (^A, DEL, ^H, ^U, ^W, ^D, ^T, ^X). `r^C` interrupts ("Interrupted"). A dot repeat of `r^V^A` repeats ^A.
 - govi: `r^V` reads `v` (`"vbc def"`); with `r^V^A`, the `^A` then runs as a command ("Search wrapped"); with `r^V<CR>`, the CR moves down. A bare control character becomes the lower-case letter (`r^U` -> `u`, ^W -> `w`, ^D -> `d`, ^T -> `t`, ^X -> `x`); ^A, ^H, and DEL leave the line unchanged; `r^C` -> `c`. A dot repeat gives `v`.
 - Reproduced: 3/3
-- Fixed (2026-12-07): r takes control characters as typed; ^V quotes the next key (`r^V<Esc>`, `r^V<CR>` enter the character); ^J and an unquoted <CR> split the line; `r^C` is interrupted (vi/v_replace.c). Left: `r DEL` in the terminal (tcell, see [D049](#D049)). Not copied: after `r^V<CR>`, nvi's `.` splits the line instead of entering ^M again (nvi-bug table). Test: engine/inskeys_test.go TestReplaceCharControl.
+- Fixed (2026-12-07): r takes control characters as typed; ^V quotes the next key (`r^V<Esc>`, `r^V<CR>` enter the character); ^J and an unquoted `<CR>` split the line; `r^C` is interrupted (vi/v_replace.c). Left: `r DEL` in the terminal (tcell, see [D049](#D049)). Not copied: after `r^V<CR>`, nvi's `.` splits the line instead of entering ^M again (nvi-bug table). Test: engine/inskeys_test.go TestReplaceCharControl.
 - Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `r DEL` now replaces with ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
-- Found by: normedit "r<CR> with autoindent; r with ^V"; insmap "r with control characters / ^V"
+- Found by: normedit "r\<CR> with autoindent; r with ^V"; insmap "r with control characters / ^V"
 
 <a id="D023"></a>
 
-### D023 -- r<CR> with autoindent [FIXED]
+### D023 -- r\<CR> with autoindent [FIXED]
 - Kind: behavioral
 - Operation(s): `r<CR>` with `ai` set
 - Fixture: `["  abc def"]` ; `F`
@@ -1289,8 +1289,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the new line keeps the indent: `"  ef"`, cursor (1,1); `"\tndented line"`, cursor (2,7).
 - govi: no indent: `"ef"`, cursor (1,0); `"ndented line"`, cursor (2,0).
 - Reproduced: 3/3
-- Fixed (2026-12-07): r<CR> with ai drops the leading blanks of the rest of the line, indents it like the first part, and puts the cursor on the last indent character (nvi v_replace). Test: engine/autoindent_test.go TestAutoindentReplaceCR.
-- Found by: normedit "r<CR> with autoindent; r with ^V"; insmap "r<CR> with autoindent"
+- Fixed (2026-12-07): r\<CR> with ai drops the leading blanks of the rest of the line, indents it like the first part, and puts the cursor on the last indent character (nvi v_replace). Test: engine/autoindent_test.go TestAutoindentReplaceCR.
+- Found by: normedit "r\<CR> with autoindent; r with ^V"; insmap "r\<CR> with autoindent"
 
 <a id="D024"></a>
 
@@ -1460,7 +1460,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: keeps the end-of-line column: (0,9); (0,9); (0,7). `z` keeps the column: (0,2), (11,2), (22,2).
 - Reproduced: 3/3
 - Notes: the column after `^D` `^U` `^F` `^B` matches.
-- Fixed (2026-12-07): a ^E / ^Y that pushes the cursor line moves it to the desired column and ignores the $ end-of-line flag; $ no longer changes the desired column (VM_RCM_SETLAST leaves sp->rcm alone); every z form ends on the first nonblank (v_z is VM_RCM_SETFNB). Left: in a file whose first line is tab-indented, `5^E` and `$5^E` still differ ((0,8) / (0,7)), only because of the tab case of [D171](#D171). Test: engine/nonblank_test.go TestScrollPushedCursorColumn.
+- Fixed (2026-12-07): a ^E / ^Y that pushes the cursor line moves it to the desired column and ignores the `$` end-of-line flag; `$` no longer changes the desired column (VM_RCM_SETLAST leaves sp->rcm alone); every z form ends on the first nonblank (v_z is VM_RCM_SETFNB). Left: in a file whose first line is tab-indented, `5^E` and `$5^E` still differ ((0,8) / (0,7)), only because of the tab case of [D171](#D171). Test: engine/nonblank_test.go TestScrollPushedCursorColumn.
 - Fixed (2026-12-07): the tab-file `5^E` / `$5^E` cases left above match since the D171 tab-line fix.
 - Found by: normmisc "^E / ^Y / z -- cursor column after the cursor line is pushed or recentered"
 
@@ -1487,7 +1487,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Operation(s): `z<x>`
 - Fixture: any
 - Keys: `"zz"` `"z="` `"z!"` `"zx"` `"z\f"`
-- nvi: status "Usage: [line]z[window_size][-|.|+|^|<CR>]", no bell.
+- nvi: status "Usage: [line]z[window_size][-|.|+|^|\<CR>]", no bell.
 - govi: a bell only, no message.
 - Reproduced: 3/3
 - Fixed (2026-12-08): z with an unknown type and Z followed by anything but Z show nvi's usage (`Usage: [line]z[window_size][-|.|+|^|<CR>]`, `Usage: ZZ`) with no bell. Tests: engine/l5msgs_test.go TestZUnknownTypeIsUsage, TestZOtherThanZZIsUsage.
@@ -1567,7 +1567,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D042"></a>
 
-### D042 -- <BS>/^H erases text from before the insert started, and joins lines at col 0 [FIXED]
+### D042 -- \<BS>/^H erases text from before the insert started, and joins lines at col 0 [FIXED]
 - Kind: behavioral
 - Operation(s): `<BS>` `^H` in insert mode
 - Fixture: `F`
@@ -1576,8 +1576,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: erases the existing text: `"alpha beta gamx"`, cursor (0,14); `"alphybeta gamma"`. At col 0 it deletes the newline: `"alpha beta gammy\tindented line"` / `"alpha beta gammy"`.
 - Reproduced: 3/3
 - Notes: also seen with `^H` after `"Ax"` x3, with dot repeat (`"A\x08\x08q<Esc>j."`), and on wide lines (100 x's, `"A abc ^H^H^H^H"` at col 79).
-- Fixed (2026-12-07): erase keys stop at the insert start on the first line (nvi tp->offset; 0 on o/O/cc/S lines, whose autoindent can be erased) and ring the bell there (a message with `verbose`, silent during `.`); <BS> at column 0 of a line typed in this insert rejoins it, restoring the line as it was when <CR> was typed (txt_backup). Not copied (nvi bug): with `wraplen=10` on `["x tail"]`, `i aaa bbb ccc^U^U^Uz` loses "x tail" in nvi; govi gives `"zx tail"`. Left: with `verbose`, at the start of the first line nvi shows two messages for ^W and ^U, govi one. Tests: engine/inserase_test.go TestInsertEraseStopsAtInsertStart, TestInsertEraseVerbose, TestInsertEraseAfterArrow, TestInsertEraseUndo.
-- Found by: insmap "<BS>/^H -- erases text before the insert start (and joins lines at col 0)"
+- Fixed (2026-12-07): erase keys stop at the insert start on the first line (nvi tp->offset; 0 on o/O/cc/S lines, whose autoindent can be erased) and ring the bell there (a message with `verbose`, silent during `.`); `<BS>` at column 0 of a line typed in this insert rejoins it, restoring the line as it was when `<CR>` was typed (txt_backup). Not copied (nvi bug): with `wraplen=10` on `["x tail"]`, `i aaa bbb ccc^U^U^Uz` loses "x tail" in nvi; govi gives `"zx tail"`. Left: with `verbose`, at the start of the first line nvi shows two messages for ^W and ^U, govi one. Tests: engine/inserase_test.go TestInsertEraseStopsAtInsertStart, TestInsertEraseVerbose, TestInsertEraseAfterArrow, TestInsertEraseUndo.
+- Found by: insmap "\<BS>/^H -- erases text before the insert start (and joins lines at col 0)"
 
 <a id="D043"></a>
 
@@ -1591,12 +1591,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Note (2026-12-07, D042 fix): `3A<BS><BS>x` now gives `gammaxxx` (was `gamxxx`, which destroyed existing text); nvi `gammax`. The replay-of-keys difference stands.
 - Fixed (2026-12-07) for i/a/I/A/o/O/s/c: the erase keys act again in each repetition, so `3ix<BS>y` gives `yyy` and `3i<BS>y` gives `y`. Repeats are silent (no erase bell) and run with abbreviations off; an abbreviation expanded while typing is repeated expanded. Test: engine/inscount_test.go TestCountedInsertErase.
-- **Decided -- keep govi's behavior (counted R):** nvi bug, not copied. With a count, nvi keeps characters typed and then erased in the first pass, so `3Rxy<BS><Esc>` gives `xxxypha` where `3Rx<Esc>` gives `xxxlpha`; without a count nvi treats `Rxy<BS><Esc>` and `Rx<Esc>` alike. Its R-to-append switch at the counted <Esc> skips txt_Rresolve. govi gives `xxxlpha` for both, as `3Rx<Esc>` does. Decided by: user (2026-12-07: "`3Rxy<BS><ESC>` should be the same as `3Rx<ESC>`"), confirmed in goterm (also `2Rxy<BS>`, `3Rxyz<BS><BS>`).
-- Found by: insmap "<BS> with a count -- 3ix<BS>y" and "^W / ^U / <BS> with a count"
+- **Decided -- keep govi's behavior (counted R):** nvi bug, not copied. With a count, nvi keeps characters typed and then erased in the first pass, so `3Rxy<BS><Esc>` gives `xxxypha` where `3Rx<Esc>` gives `xxxlpha`; without a count nvi treats `Rxy<BS><Esc>` and `Rx<Esc>` alike. Its R-to-append switch at the counted `<Esc>` skips txt_Rresolve. govi gives `xxxlpha` for both, as `3Rx<Esc>` does. Decided by: user (2026-12-07: "`3Rxy<BS><ESC>` should be the same as `3Rx<ESC>`"), confirmed in goterm (also `2Rxy<BS>`, `3Rxyz<BS><BS>`).
+- Found by: insmap "\<BS> with a count -- 3ix\<BS>y" and "^W / ^U / `<BS>` with a count"
 
 <a id="D044"></a>
 
-### D044 -- Counted insert of multi-line or empty text (2oab<CR>cd, 3o<Esc>) [FIXED]
+### D044 -- Counted insert of multi-line or empty text (2oab\<CR>cd, 3o\<Esc>) [FIXED]
 - Kind: behavioral
 - Operation(s): `[count]o` `O` `i` `A` with text containing `<CR>`, or with no text
 - Fixture: `F` ; `text6`
@@ -1605,8 +1605,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: inserts the text once (`ab/cd`; `"a/balpha"`; `"gammaa/b"`). `"3o<Esc>"`/`"3O<Esc>"` open 1 line (cursor (1,0)/(0,0)).
 - Reproduced: 3/3
 - Notes: the same gap appears with wrapmargin/wraplen (`"3ia b c d e f"` with wraplen=20, wm=60: nvi wraps each repetition, govi puts them on one long line).
-- Fixed (2026-12-07): a counted insert runs the typed keys again count-1 times as one insert (nvi v_txt.c K_ESCAPE rcount / TXT_REPLAY), so <CR>s, ^T/^D and wrapmargin/wraplen breaks repeat too, and o/O open a new line for each repetition even with no text (TXT_ADDNEWLINE). An arrow key applies the count at once (nvi's arrows are <Esc><motion>a), so `3ifoo<Left>bar<Esc>` gives `foofoofobaro`. An insert of only plain characters is still repeated as one splice, so very large counts stay fast. Tests: engine/inscount_test.go TestCountedInsertMultiLine, TestCountedInsertArrow.
-- Found by: insmap "count repeat of multi-line / empty insert text"; normmisc "3o<Esc> / 3O<Esc> with no text typed"
+- Fixed (2026-12-07): a counted insert runs the typed keys again count-1 times as one insert (nvi v_txt.c K_ESCAPE rcount / TXT_REPLAY), so \<CR>s, ^T/^D and wrapmargin/wraplen breaks repeat too, and o/O open a new line for each repetition even with no text (TXT_ADDNEWLINE). An arrow key applies the count at once (nvi's arrows are \<Esc>\<motion>a), so `3ifoo<Left>bar<Esc>` gives `foofoofobaro`. An insert of only plain characters is still repeated as one splice, so very large counts stay fast. Tests: engine/inscount_test.go TestCountedInsertMultiLine, TestCountedInsertArrow.
+- Found by: insmap "count repeat of multi-line / empty insert text"; normmisc "3o\<Esc> / 3O\<Esc> with no text typed"
 
 <a id="D045"></a>
 
@@ -1619,12 +1619,12 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: the line keeps `"\t"`, cursor (0,7) instead of (0,0). `S`/`cc` leave `"\t"`. `"jR\r\x1b"` -> new line `"\t\tindented line"`, cursor (2,7) instead of (2,0).
 - Reproduced: 3/3
 - Notes: nvi `txt_ai_resolve`.
-- Fixed (2026-12-07): <Esc> (and leaving the line with an arrow key) runs nvi's txt_ai_resolve on every line of the insertion: a line holding only its autoindent is emptied, and other autoindented lines get the fewest leading tabs and spaces. The <CR> indent is taken from the text before the cursor. Tests: engine/autoindent_test.go TestAutoindentEmptyLineResolved; TestViInsertCtrlD updated to nvi's tab-resolved results.
+- Fixed (2026-12-07): `<Esc>` (and leaving the line with an arrow key) runs nvi's txt_ai_resolve on every line of the insertion: a line holding only its autoindent is emptied, and other autoindented lines get the fewest leading tabs and spaces. The `<CR>` indent is taken from the text before the cursor. Tests: engine/autoindent_test.go TestAutoindentEmptyLineResolved; TestViInsertCtrlD updated to nvi's tab-resolved results.
 - Found by: insmap "autoindent -- whitespace left on an autoindented line that is left empty"
 
 <a id="D046"></a>
 
-### D046 -- <CR> inside a run of blanks with autoindent [FIXED]
+### D046 -- `<CR>` inside a run of blanks with autoindent [FIXED]
 - Kind: behavioral
 - Operation(s): `<CR>` with `ai`
 - Fixture: `["\tfoo  bar"]`
@@ -1632,8 +1632,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: second line `"\txbar"` (the blanks after the split are dropped)
 - govi: `"\tx bar"`
 - Reproduced: 3/3
-- Fixed (2026-12-07): <CR> drops the blanks after the split with ai, and always in R mode (nvi v_txt.c K_CR). Test: engine/autoindent_test.go TestAutoindentCRBlanks. Not copied (nvi bug): nvi's R<CR> on an indented line loses as many following characters as the new line has autoindent (txt_Rresolve counts the ai characters as input; `jwR<CR>` gives `"\tndented line"`).
-- Found by: insmap "<CR> in the middle of whitespace with autoindent"
+- Fixed (2026-12-07): `<CR>` drops the blanks after the split with ai, and always in R mode (nvi v_txt.c K_CR). Test: engine/autoindent_test.go TestAutoindentCRBlanks. Not copied (nvi bug): nvi's R\<CR> on an indented line loses as many following characters as the new line has autoindent (txt_Rresolve counts the ai characters as input; `jwR<CR>` gives `"\tndented line"`).
+- Found by: insmap "\<CR> in the middle of whitespace with autoindent"
 
 <a id="D047"></a>
 
@@ -1650,7 +1650,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D048"></a>
 
-### D048 -- R mode: ^W, ^U, and <BS> over a typed <CR> do not restore [FIXED]
+### D048 -- R mode: ^W, ^U, and `<BS>` over a typed `<CR>` do not restore [FIXED]
 - Kind: behavioral
 - Operation(s): `R` with `^W`, `^U`, `<BS>`
 - Fixture: `F`
@@ -1659,8 +1659,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: deletes instead of restoring: `"ab  beta gamma"` ; `" beta gamma"` ; `"ha beta gamma"` ; `"alpha x gamma"`. BS does not rejoin (line 1 `"xy"`, line 2 `"zha beta gamma"`).
 - Reproduced: 3/3
 - Notes: plain `R` + BS (restoring) matches.
-- Fixed (2026-12-07): in R mode <BS>, ^W and ^U restore the overtyped characters (text typed past the original end is deleted), and <BS>/^W/^U over a typed <CR> rejoin the line. Left (display only): nvi shows erased characters until <Esc>; govi removes them at once. Test: engine/inserase_test.go TestReplaceEraseRestores.
-- Found by: insmap "R (replace) -- ^W, ^U, <BS> over <CR>"
+- Fixed (2026-12-07): in R mode `<BS>`, ^W and ^U restore the overtyped characters (text typed past the original end is deleted), and \<BS>/^W/^U over a typed `<CR>` rejoin the line. Left (display only): nvi shows erased characters until `<Esc>`; govi removes them at once. Test: engine/inserase_test.go TestReplaceEraseRestores.
+- Found by: insmap "R (replace) -- ^W, ^U, `<BS>` over \<CR>"
 
 <a id="D049"></a>
 
@@ -1673,7 +1673,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no quoting: the backslash is simply erased (`"abx"`), `\ ^U` kills the whole inserted line (`"alpha beta gammax"`), and on the ex line `\ BS` deletes the `a` without inserting ^H.
 - Reproduced: 3/3
 - Notes: `\` + `^W` matches.
-- Fixed (2026-12-07): in insert mode and on the vi prompt, `\` followed by an erase key (^H, <BS>, DEL) or ^U is replaced by that character (vi/v_txt.c K_BACKSLASH); ^W is not quoted. Left: the DEL form still enters ^H in the terminal, because the tcell fork delivers DEL (0x7f) and ^H as the same Backspace key (tcell input.go); GoVi.app and the iPad send 0x7f and are right. Test: engine/inskeys_test.go TestInsertBackslashQuotesErase.
+- Fixed (2026-12-07): in insert mode and on the vi prompt, `\` followed by an erase key (^H, `<BS>`, DEL) or ^U is replaced by that character (vi/v_txt.c K_BACKSLASH); ^W is not quoted. Left: the DEL form still enters ^H in the terminal, because the tcell fork delivers DEL (0x7f) and ^H as the same Backspace key (tcell input.go); GoVi.app and the iPad send 0x7f and are right. Test: engine/inskeys_test.go TestInsertBackslashQuotesErase.
 - Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `\ DEL` now enters ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Found by: insmap "\\ quoting of erase/kill characters"
 
@@ -1691,7 +1691,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-08): the DEL leftover, with the tcell change of [D037](#D037): `^V DEL` now enters ^? in the terminal too. Test: cmd/govi/pty_test.go TestPtyDelIsNotCtrlH.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): "the tty swallows ^Q" holds only with ixon (the default). With `stty -ixon`, `^V^Q` enters ^Q in nvi and a bare ^Q is nvi's literal-next character; see [D366](#D366). The outcome of this entry's `^V^Q` line depends on the answer there.
 - Re-checked (2026-12-08): with [D366](#D366), ^V^Q enters ^Q and a bare ^Q quotes like ^V, as nvi under -ixon. Test: TestCtrlQLiteralNext.
-- Found by: insmap "^V quoting -- ^V<DEL>, ^V^Q, ^V alone"; options cosmetic list ("^V in insert mode")
+- Found by: insmap "^V quoting -- ^V\<DEL>, ^V^Q, ^V alone"; options cosmetic list ("^V in insert mode")
 
 <a id="D051"></a>
 
@@ -1707,7 +1707,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb1): **likely nvi bug (the `"R ^X 41"` sub-case)**, confidence high. The `R ^X 41` sub-case is an nvi bug (also in 1.81.6). txt_hex() shrinks the line by the number of hex digits even in overwrite mode, so the line's last 2 chars are lost ("Alpha beta gam"). govi's "Alpha beta gamma" is correct. Recommendation: govi keeps `"Alpha beta gamma"` for the R sub-case. The other sub-cases need a decision on byte vs wide-char semantics; nvi's 2-digit limit follows its doc.
 - **Accepted (do not fix)**, carried over from the Known/accepted list of the old GOTERM_DIVERGENCES.md (now `historical/`): govi accepting more than 2 hex digits after `^X` is an intentional govi extension. The `^X g`, `^X<Esc>`, and pending-display sub-cases were not part of that decision.
 - **Decided -- keep govi's behavior:** govi accepts up to 6 hex digits after ^X; an out-of-range or surrogate value inserts U+FFFD on purpose. The `^X g`, `^X<Esc>`, pending-display and `R` sub-cases were not part of the decision. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md Known/accepted; qa/REPORT.md ("intentional, in scope-exceptions"); engine/viinsert.go:665; commit 12d6310.
-- Fixed (2026-12-07): `^X` followed by a non-hex key or <Esc> leaves a literal ^X; the pending ^X and its digits are shown; an erase key erases the ^X, or the character its digits make. The multi-digit [KEEP] and the `R ^X 41` result are unchanged. Open, for a decision: `^X ff` enters byte 0xff in nvi and U+00FF (written as UTF-8) in govi; this is the byte-or-character question of [D243](#D243). Test: engine/inskeys_test.go TestInsertHexPending.
+- Fixed (2026-12-07): `^X` followed by a non-hex key or `<Esc>` leaves a literal ^X; the pending ^X and its digits are shown; an erase key erases the ^X, or the character its digits make. The multi-digit [KEEP] and the `R ^X 41` result are unchanged. Open, for a decision: `^X ff` enters byte 0xff in nvi and U+00FF (written as UTF-8) in govi; this is the byte-or-character question of [D243](#D243). Test: engine/inskeys_test.go TestInsertHexPending.
 - Fixed (2026-12-08): the byte-or-character sub-case is now a choice (user decision 2026-12-08). The govi option `unicode` (default on, no abbreviation) keeps the multi-digit [KEEP] behavior (`^X ff` -> U+00FF, `^X 414` -> U+0414); `nounicode` gives nvi's `^X`: at most 2 hex digits, the third an ordinary key (`"A ^X 414"` -> `"A4"`), and the value is a byte; 80-ff is entered as the raw byte of [D243](#D243), so `^X ff` writes the single byte 0xff and displays as `\xff`. It applies in insert and R mode and on the colon, search and ex command lines; the `^X g`, `^X<Esc>`, pending-display and erase fixes hold in both settings, and `R ^X 41` keeps govi's result (nvi's overwrite bug). `:mkexrc` writes `set nounicode` only when it is off. Checked against nvi with nounicode: 15 of 17 probes match byte for byte on disk; the 2 that differ are the R-mode nvi bug. (First committed as `hexbyte`, default off; renamed the same day at the user's request.) Tests: engine/inskeys_test.go TestInsertHexByte, TestUnicodeOption.
 - Found by: insmap "^X hex entry"
 
@@ -1722,7 +1722,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `"    x"` (4 cols) ; `"    ^Dx"` (^D inserted literally)
 - Reproduced: 3/3
 - Notes: `^T`/`^D` without `et` match.
-- Not reproduced (2026-12-07): neither nvi nor govi has an et/expandtab option; both report "set: no et option" and still set ai, and the keys now give identical results. The original govi result came from `:set` stopping at the error (fixed with D145, see [D137](#D137)). The ^T-then-<Esc> case that left `"\t\t    "` was [D045](#D045) and is fixed with it. A related open case is [D263](#D263).
+- Not reproduced (2026-12-07): neither nvi nor govi has an et/expandtab option; both report "set: no et option" and still set ai, and the keys now give identical results. The original govi result came from `:set` stopping at the error (fixed with D145, see [D137](#D137)). The ^T-then-\<Esc> case that left `"\t\t    "` was [D045](#D045) and is fixed with it. A related open case is [D263](#D263).
 - Closed (main session, 2026-12-09, goterm): still not reproduced at HEAD: `:set sw=4 ai`, `A<CR>^Tx<Esc>` and `A<CR>^T^Dx<Esc>` on the fixture give the same lines and cursor in both editors.
 - Found by: insmap "^T with expandtab + autoindent"
 
@@ -1815,7 +1815,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
   - Added 2026-12-07 (register fix agent): `d)` from column 0 on `["abc. def","x"]`: nvi deletes line 1 only (linewise; the buffer is left as `"x"`); govi deletes the text of both lines (one empty line left). Not checked against the nvi-bug review above.
 - Reproduced: 3/3
 - Notes: bare `(` and `)` matched in every position tried. All 134 divergences in motion's sentence sweep were operator forms. normedit saw the same family (`["One. Two.","Three."] "wd)"`, `"jd("`) but did not characterize it.
-- nvi-bug review (nb2): **likely nvi bug (three separate defects); other sub-cases are nvi-correct**, confidence high for (a) and (b), medium for (c). nvi bugs: (a) at SOF v_sentenceb returns success with an empty-range motion, so d( deletes the char under the cursor; (b) --m_start.cno from 0 wraps (v_sentence.c:352), losing the whole last line at EOF and putting the whole next line in the cut buffer mid-file; (c) d<count>) reaching EOF backs up a line because CS_EOF is treated like "ended at column 0" (contrary to vi.ref), so the last sentence is not deleted. Recommendation: needs a decision -- govi should keep doing nothing for d( at SOF and should not copy the EOF data loss; for the mid-file jd( / $d) joins, nvi's buffer result is doc-consistent and govi could match it (but with a correct cut buffer).
+- nvi-bug review (nb2): **likely nvi bug (three separate defects); other sub-cases are nvi-correct**, confidence high for (a) and (b), medium for (c). nvi bugs: (a) at SOF v_sentenceb returns success with an empty-range motion, so d( deletes the char under the cursor; (b) --m_start.cno from 0 wraps (v_sentence.c:352), losing the whole last line at EOF and putting the whole next line in the cut buffer mid-file; (c) d\<count>) reaching EOF backs up a line because CS_EOF is treated like "ended at column 0" (contrary to vi.ref), so the last sentence is not deleted. Recommendation: needs a decision -- govi should keep doing nothing for d( at SOF and should not copy the EOF data loss; for the mid-file jd( / $d) joins, nvi's buffer result is doc-consistent and govi could match it (but with a correct cut buffer).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Backward `d(`/`y(` from column 0 (`jd(`, `jy(P`, `2Gd(`, `3Gd(`, `3Gy(P`): do not copy nvi's underflow. Today's nvi-bug review suggests matching nvi's mid-file buffer result (with a correct cut buffer) -- the two disagree, so ask first. Decided by: earlier session. Source: historical/GOTERM_DIVERGENCES.md #36 ("nvi's own arcane m_start.cno" quirk, not matched).
 - Fixed (2026-12-07): ) as an operator target follows nvi's v_sentencef range rule: from column 0, a ) that ends on a line boundary or in column 0 is linewise, and an end in column 0 moves to the line before; from another column the range is exclusive and keeps the line break. So `$d)` joins across the empty line, `d3)` over the blank line deletes line 1 only, and `d)` on `["abc. def","x"]` deletes line 1 (the end of file falls in column 0 there, and vi.ref says to stop at the line before). Not copied (nvi bugs): an end of file in mid-line moving back a line (`d3)` to EOF; `d)` on `["abc. def","xy"]` keeps "xy" in nvi, govi deletes both lines), the last line lost by `ld)` at EOF, and the whole end line in the cut buffer. Backward d( / y( unchanged ([KEEP - ASK FIRST]). Test: engine/viops_test.go TestOpSentenceForward.
 - Re-checked (research agent r3motion, 2026-12-08): all three nvi defects reproduce; `(` from column > 0 matches in every case tried (0 of 1000+). It also applies to `y(` / `c(` and in an EMPTY file (nvi: `c(X` inserts, `!(` filters; govi bells; 10 cases, not re-run at HEAD). Part (b) is worse than data loss: nvi CRASHES with SIGBUS on `d(` `y(` `c(` from column 0 of an indented line ([D378](#D378); re-run at HEAD, 3/3). Fable's view: the "ask first" can be dropped for the backward column-0 forms and the entry made a plain KEEP.
@@ -1944,7 +1944,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: `^` itself matches.
 - Note (2026-12-07): the same rule shows in two more places: the cursor at startup on an all-blank first line (`["   ",...]`: nvi (0,2), govi (0,0)), and after `dd`/`dG` or a whole-line `d}` that lands on a line of only blanks (`["a","  ","b"]` `Gdd`: nvi (1,1), govi (1,0)).
-- Fixed (2026-12-07) for the motions: + - _ G <Enter> ' and a search line offset, a bare :N, z, and the startup cursor use nvi's nonblank() (nviNonblank), so on an all-blank line they stop on the last blank; 2GD now matches. Left (operator code): `2Gd_` (d_ keeps the cursor column in nvi; `jlld_` also gives nvi (1,1), govi (1,0)) and dd / dG / d} landing on an all-blank line (`Gdd`: nvi (1,1), govi (1,0)). Ex commands that still use govi's firstNonBlank (:>, :r, !, :s, :g, :tag) are untested on all-blank lines. Test: engine/nonblank_test.go TestNonblankAllBlankLine.
+- Fixed (2026-12-07) for the motions: + - _ G `<Enter>` ' and a search line offset, a bare :N, z, and the startup cursor use nvi's nonblank() (nviNonblank), so on an all-blank line they stop on the last blank; 2GD now matches. Left (operator code): `2Gd_` (d_ keeps the cursor column in nvi; `jlld_` also gives nvi (1,1), govi (1,0)) and dd / dG / d} landing on an all-blank line (`Gdd`: nvi (1,1), govi (1,0)). Ex commands that still use govi's firstNonBlank (:>, :r, !, :s, :g, :tag) are untested on all-blank lines. Test: engine/nonblank_test.go TestNonblankAllBlankLine.
 - Fixed (2026-12-07), the rest: d_ keeps the sticky column, and dd / dG / d} landing on a line of only blanks put the cursor on its last blank (operator-cursor fix). Test: engine/opcursor_test.go TestLinewiseYankDeleteCursor.
 - Found by: motion "first non-blank motions on a whitespace-only line"
 
@@ -1964,7 +1964,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D068"></a>
 
-### D068 -- ' and ` with a count; the initial '' mark; d`` ranges [FIXED]
+### D068 -- ' and `` ` `` with a count; the initial '' mark; ``` d`` ``` ranges [FIXED]
 - Kind: behavioral
 - Operation(s): `'` `` ` `` `''` ``` `` ```
 - Fixture: `f1`
@@ -1972,14 +1972,14 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `'` rejects a count, and the following `a` enters append mode: cursor (0,1); ``"maj3`a"`` -> (1,8). There is an initial previous-context mark on line 1, so `"d''"` deletes line 1 and `"Gd''"` deletes all 9 lines. ``` "5G3G$d``" ``` cursor (2,24). `"4j6lmaG6ly'a"` cursor (3,0).
 - govi: accepts the count: (0,0) ; (0,0). `"d''"`/`"Gd''"` do nothing. ``` "5G3Gd``" ``` leaves an extra blank line. ``` "5G3G$d``" ``` cursor (2,0). `"4j6lmaG6ly'a"` cursor (3,2).
 - Reproduced: 3/3
-- Note (2026-12-07, D069 fix): the d`` extra line is fixed. `5G3G$d``` now differs only in the cursor: nvi (2,24) keeps the `$` column, govi (2,0).
+- Note (2026-12-07, D069 fix): the ``` d`` ``` extra line is fixed. ``` 5G3G$d`` ``` now differs only in the cursor: nvi (2,24) keeps the `$` column, govi (2,0).
 - Note (2026-12-07): the `y'a` cursor matched already; its sticky-column case `j6lma4jy'a` was wrong and is fixed with [D005](#D005).
-- Fixed (2026-12-07): a loaded non-empty file gets the previous-context mark at the cursor (nvi file_cinit), also after a -c / + command, :e, :n, :e # and in a new split screen, so `d''` right after startup deletes line 1. The counted ' / ` cases, d`` and the y'a cursor already matched. Test: engine/viops_test.go TestInitialPrevContextMark.
-- Found by: motion "' and ` with count, and initial '' mark"
+- Fixed (2026-12-07): a loaded non-empty file gets the previous-context mark at the cursor (nvi file_cinit), also after a -c / + command, :e, :n, :e # and in a new split screen, so `d''` right after startup deletes line 1. The counted ' / `` ` `` cases, ``` d`` ``` and the y'a cursor already matched. Test: engine/viops_test.go TestInitialPrevContextMark.
+- Found by: motion "' and `` ` `` with count, and initial '' mark"
 
 <a id="D069"></a>
 
-### D069 -- d` to a col-0 mark: nvi makes it linewise, govi leaves an empty line [FIXED]
+### D069 -- `` d` `` to a col-0 mark: nvi makes it linewise, govi leaves an empty line [FIXED]
 - Kind: behavioral
 - Operation(s): `` d` ``
 - Fixture: `["a b", "  c d", "e f"]` ; normedit's indented fixture
@@ -1988,8 +1988,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: `["", "e f"]`
 - Reproduced: 3/3
 - Notes: in nvi, an exclusive motion that ends at col 0 is backed up to the end of the previous line, and if the start is at or before the first nonblank, it becomes linewise. Marks at col > 0 match.
-- Fixed (2026-12-07): the ` motion is a promote motion (vi/v_mark.c bmark): a ` to a column-0 mark is backed up to the end of the previous line and is linewise when the start is at or before the first nonblank (nvi nonblank()). `majjd`a` gives "e f". This also fixes D068's d`` case. Test: engine/opcol0_test.go TestOpMarkColumn0.
-- Found by: normedit "d` mark (exclusive, ends at col 0) -- nvi makes it linewise, govi leaves an empty line"
+- Fixed (2026-12-07): the `` ` `` motion is a promote motion (vi/v_mark.c bmark): a `` ` `` to a column-0 mark is backed up to the end of the previous line and is linewise when the start is at or before the first nonblank (nvi nonblank()). `` majjd`a `` gives "e f". This also fixes D068's ``` d`` ``` case. Test: engine/opcol0_test.go TestOpMarkColumn0.
+- Found by: normedit "`` d` `` mark (exclusive, ends at col 0) -- nvi makes it linewise, govi leaves an empty line"
 
 <a id="D070"></a>
 
@@ -2033,7 +2033,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: one line on the status row, control characters shown as `^A ^[ ^?`, tabs expanded using tabstop (`"a  b     c"` with ts=3). With `list`, no `$`.
 - govi: prints the raw control characters (they render as spaces) through the multi-line overlay; tabs are not expanded to ts; with `list` it prints `$`.
 - Reproduced: 3/3
-- nvi-bug review (nb2): **likely nvi bug**, confidence medium-high. with list set nvi's :p shows ^I but omits the $ (O_LIST is applied in ex_prchars but the $ test in ex_ldisplay uses only the command flags); vi.ref says list marks line ends with $. Recommendation: govi keeps printing the `$` with list set (doc + POSIX); it should still adopt nvi's ^I / control-character escaping.
+- nvi-bug review (nb2): **likely nvi bug**, confidence medium-high. with list set nvi's :p shows ^I but omits the `$` (O_LIST is applied in ex_prchars but the `$` test in ex_ldisplay uses only the command flags); vi.ref says list marks line ends with `$`. Recommendation: govi keeps printing the `$` with list set (doc + POSIX); it should still adopt nvi's ^I / control-character escaping.
 - Fixed (2026-12-08): ex print follows nvi's ex_prchars: tabs expand to the tabstop, stopping at the last column; control characters print as ^X / \xNN / ^?; lines wider than the screen break at the screen width; `-e -s` output matches at 80 columns. govi keeps `$` with `list` (nvi bug, kept). Test: engine/exprint_test.go TestExPrintTabsAndControls, TestExPrintWrapsAtScreenWidth.
 - Found by: options "ex print of control characters / tabs (option-dependent display)"
 
@@ -2060,7 +2060,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixture: `text6` ; `f5`
 - Keys: `":3ka\r'a"` ; `"4G:ka\r1G'a"` ; `":4ka|2\r'a"` ; `":2ka\r:'ap\r"` ; `":2k\r"` ; `":2k ab\r"`
 - nvi: `:ka` is `k a`; `'a` returns to the marked line (cursor (2,0)/(3,0)), and `:'ap` prints line 2. `:2k` -> "Usage: [line] k key". `:2k ab` -> "Mark names must be a single character".
-- govi: `:2ka` -> "The ka command is unknown" (batch) or a bell (vi); the mark is not set and `'a` fails. `:2k` and `:2k ab` -> "Usage: mark <character>" (cosmetic).
+- govi: `:2ka` -> "The ka command is unknown" (batch) or a bell (vi); the mark is not set and `'a` fails. `:2k` and `:2k ab` -> "Usage: mark \<character>" (cosmetic).
 - Reproduced: 3/3 (vi + batch)
 - Notes: `:3k a`, `:mark a`, and `:ma a` match.
 - Fixed (2026-12-07): `:ka` is `:k a` (nvi's ex_cmd special case); `:2k` is "Usage: [line] k key" and `:2k ab` "Mark names must be a single character". Tests: engine/undoaddr_test.go TestExMarkNameAttached; conformance mark-k-attached.
@@ -2445,7 +2445,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D101"></a>
 
-### D101 -- :a / :i / :c from vi: no ex input screen; erase keys and <Esc> act as in vi [FIXED]
+### D101 -- :a / :i / :c from vi: no ex input screen; erase keys and `<Esc>` act as in vi [FIXED]
 - Kind: behavioral
 - Operation(s): `:append` `:insert` `:change` from vi
 - Fixture: `f8` ; `F`
@@ -2454,7 +2454,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: edits in place in the vi screen, with no echo, mode message, or prompt. BS erases (line `"x"`). ^D/^T are inserted literally. ^X41 = `"A"`. `<Esc>` ends the append and keeps the text. `:a|foo` inserts `"bar"` only; `:2a|x` appends nothing.
 - Reproduced: 3/3
 - Notes: the resulting file and cursor line are identical for `:2a :a :0a :$a :2i :0i :1i :2c :2,4c :%c`, the empty forms, and undo. The `"."` terminator, `".."`, `" ."`, `".  "`, ranges, `!`, counts, and the empty buffer also match.
-- Fixed (2026-12-07): from vi, a/i/c show the ex input screen as a bottom block (command line, "Entering ex input mode.", lines, the line being typed, then the continue prompt); <Esc> and ^X are text; an interrupt drops the line being typed and returns with "Interrupted"; text after `|` is input (`:2a|x` used to run :x). Left: nvi scrolls the whole screen; nvi flushes typeahead sent with the command; BS/^T follow the tty's stty in nvi. Tests: TestExInputScreenFromVi, frontend/grid TestComposeOverlayExInput. Correction: the entry's `:a|foo` note is wrong; nvi appends foo, then reads more lines.
+- Fixed (2026-12-07): from vi, a/i/c show the ex input screen as a bottom block (command line, "Entering ex input mode.", lines, the line being typed, then the continue prompt); `<Esc>` and ^X are text; an interrupt drops the line being typed and returns with "Interrupted"; text after `|` is input (`:2a|x` used to run :x). Left: nvi scrolls the whole screen; nvi flushes typeahead sent with the command; BS/^T follow the tty's stty in nvi. Tests: TestExInputScreenFromVi, frontend/grid TestComposeOverlayExInput. Correction: the entry's `:a|foo` note is wrong; nvi appends foo, then reads more lines.
 - Found by: exedit "a / i / c in vi mode -- display mode"; insmap ":append/:insert/:change from vi ... -- ex input screen"
 
 <a id="D102"></a>
@@ -2486,7 +2486,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D104"></a>
 
-### D104 -- : command-line editing: ^X, ^Q, ^S, arrow keys, and long lines [FIXED (^X, long lines, <Esc>)]
+### D104 -- : command-line editing: ^X, ^Q, ^S, arrow keys, and long lines [FIXED (^X, long lines, `<Esc>`)]
 - Kind: behavioral
 - Operation(s): `:` line editing
 - Fixture: 5-line text; long-line cases at 12x40
@@ -2495,10 +2495,10 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: ^X consumes itself and the next character (`":ab"`, cursor col 3). ^Q/^S are inserted literally (`":ab^Qc"`). `ESC[D`, `ESC[H`, `ESC[3~`, and `ESC[A` act as cursor/history keys inside the line. A long line scrolls horizontally in one row (39 chars, cursor (11,39)).
 - Reproduced: 3/3 (the ^S wedge was seen once, and ^S was then excluded)
 - Notes: neither editor has `^P`/`^N` history. ESC executing the line is the same behavior as [D185](#D185).
-- Fixed (2026-12-07), the <Esc> item only: <Esc> runs the line, as in [D185](#D185). The arrow keys, ^X, ^Q, ^S and long lines still differ.
-- Fixed (2026-12-07): ^X on the colon line is hex entry, as in insert mode, and a colon line wider than the screen wraps upward (tcell). ^Q/^S are kept (D222). Arrows/Home/Del are unchanged: nvi runs the line at the <Esc> and the rest of the sequence as vi commands. Tests: TestColonCtrlXHex. Left: the GUI (grid) frontend does not wrap the colon line yet.
+- Fixed (2026-12-07), the `<Esc>` item only: `<Esc>` runs the line, as in [D185](#D185). The arrow keys, ^X, ^Q, ^S and long lines still differ.
+- Fixed (2026-12-07): ^X on the colon line is hex entry, as in insert mode, and a colon line wider than the screen wraps upward (tcell). ^Q/^S are kept (D222). Arrows/Home/Del are unchanged: nvi runs the line at the `<Esc>` and the rest of the sequence as vi commands. Tests: TestColonCtrlXHex. Left: the GUI (grid) frontend does not wrap the colon line yet.
 - Re-checked (research agent r1term, 2026-12-08): "^Q and ^S are consumed by the tty" holds only with ixon; under `-ixon`, `:^Q<Esc>` leaves the line open in nvi (^Q is literal-next) and runs it in govi ([D366](#D366)).
-- Fixed (2026-12-08, via [D366](#D366)): ^Q on the colon line is literal-next (":^Q<Esc>" leaves the line open with ^[); ^S is still inserted. Test: TestCtrlQLiteralNext.
+- Fixed (2026-12-08, via [D366](#D366)): ^Q on the colon line is literal-next (":^Q\<Esc>" leaves the line open with ^[); ^S is still inserted. Test: TestCtrlQLiteralNext.
 - Found by: normmisc ": command line -- ^X, ^Q, ^S, arrows, long lines, ^W display"
 
 <a id="D105"></a>
@@ -2697,7 +2697,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "Error: main.txt: Not a directory" ; "Usage: cd[!] [directory]" (both)
 - govi: tries a literal `"%"` ; changes directory, or silently ignores the range
 - Reproduced: 3/3
-- Fixed (2026-12-07): :cd expands % / # / globs and takes at most one name ("Usage: cd[!] [directory]"); a range is a usage error; a failure is "Error: dir: <strerror>" (ex_cd.c M_SYSERR). In batch, system errors print as "Error: script, N: ...". Tests: TestExCdArgument, TestRun_exBatchSysErrPrefix.
+- Fixed (2026-12-07): :cd expands % / # / globs and takes at most one name ("Usage: cd[!] [directory]"); a range is a usage error; a failure is "Error: dir: \<strerror>" (ex_cd.c M_SYSERR). In batch, system errors print as "Error: script, N: ...". Tests: TestExCdArgument, TestRun_exBatchSysErrPrefix.
 - Found by: exfile "cd/chdir -- % not expanded; range / extra args accepted"
 
 <a id="D119"></a>
@@ -2896,7 +2896,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: "Usage: ..." for each (e.g. "Usage: [Pp]rev[ious][!].", "Usage: version").
 - govi: accepts the command and ignores the range or argument.
 - Reproduced: 3/3
-- Fixed (2026-12-07): an address on a command that takes none (nvi: no E_ADDR flag) and an argument to one whose syntax is "" or "!" are "Usage: <nvi usage>" (checkSyntax in engine/ex.go); :* keeps D084. usageError uses nvi's usage text. Test: TestExNoAddressOrArgUsage.
+- Fixed (2026-12-07): an address on a command that takes none (nvi: no E_ADDR flag) and an argument to one whose syntax is "" or "!" are "Usage: \<nvi usage>" (checkSyntax in engine/ex.go); :* keeps D084. usageError uses nvi's usage text. Test: TestExNoAddressOrArgUsage.
 - Found by: exfile "misc"; exfile "help / version / ..."; exfile "set -- syntax differences"
 
 <a id="D132"></a>
@@ -2993,7 +2993,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided -- out of scope -- do not implement without asking:** Baud-rate window sizing is out of scope; accepting the names silently, as nvi does, does not conflict. Decided by: unclear. Source: historical/parity-new.md; docs/parity.md.
 - Note (2026-12-07): the first key (continuing after an error) is fixed by the D145 change; TestSetContinuesAfterError covers it, but the key itself was not re-run against nvi.
-- Fixed (2026-12-07), except the [OUT OF SCOPE] w300 / w1200 / w9600: words are split as nvi's argv_exp3 after ex.c's backslash rewrite (`tags=a\ b` is "a b"); there is no `name!` toggle and no `:set!` ("no ai! option", "no ! option"); `:1set`, `:set =`, `:set ts =4` give the usage line; every bad word is reported and the others still apply; a <CR> is part of a word. Not copied (nvi bug): nvi reads `\\` as a literal ^V, so it cannot read back a backslash from its own :mkexrc; govi reads one backslash. A CRLF .exrc or :so file now fails as in nvi (the reader keeps the CR since the D160 fix). Tests: engine/setopts_test.go TestSetBackslashQuotes, TestSetBangAndAddress, TestSetSeveralErrors, TestSetReadsMkexrcLines, TestSetCarriageReturnIsNotBlank.
+- Fixed (2026-12-07), except the [OUT OF SCOPE] w300 / w1200 / w9600: words are split as nvi's argv_exp3 after ex.c's backslash rewrite (`tags=a\ b` is "a b"); there is no `name!` toggle and no `:set!` ("no ai! option", "no ! option"); `:1set`, `:set =`, `:set ts =4` give the usage line; every bad word is reported and the others still apply; a `<CR>` is part of a word. Not copied (nvi bug): nvi reads `\\` as a literal ^V, so it cannot read back a backslash from its own :mkexrc; govi reads one backslash. A CRLF .exrc or :so file now fails as in nvi (the reader keeps the CR since the D160 fix). Tests: engine/setopts_test.go TestSetBackslashQuotes, TestSetBangAndAddress, TestSetSeveralErrors, TestSetReadsMkexrcLines, TestSetCarriageReturnIsNotBlank.
 - Found by: exfile "set -- syntax differences"; options "set parsing -- escapes and odd tokens"
 
 <a id="D138"></a>
@@ -3086,7 +3086,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D144"></a>
 
-### D144 -- searchincr has no effect in govi [FIXED (incremental search)] [KEEP (<CR> after a partial match)]
+### D144 -- searchincr has no effect in govi [FIXED (incremental search)] [KEEP (`<CR>` after a partial match)]
 - Kind: behavioral
 - Operation(s): `searchincr`, `/` `?`
 - Fixture: options `["alpha beta gamma","beta delta","gamma alpha"]` ; modesearch `d.txt`
@@ -3094,9 +3094,9 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the cursor moves to the match while the pattern is typed (cursor (1,5) after `"/del"`). `<Esc>` leaves the cursor at the match ((0,11) after `/gam<Esc>`). `"/zzz\r"` leaves the cursor at the partial match (3,12) with no message.
 - govi: the cursor stays on the prompt (23,4). `<Esc>` returns to (0,0). `"/zzz\r"` -> "Pattern not found".
 - Reproduced: 3/3
-- nvi-bug review (nb3): **possibly nvi bug**, confidence low. nvi's doc says a not-found incremental search beeps and stays on the prompt, but on <CR> nvi accepts the partial match (v_txt.c:680-688). Decide which to follow if searchincr is implemented. Recommendation: needs a decision. It matters only if govi implements searchincr.
-- Fixed (2026-12-07): searchincr is a port of nvi's txt_isrch (engine/searchincr.go); the frontends show the cursor on the match (View.SearchIncrCursor). Open, for a decision: <CR> (or <Esc>, or a trailing unquoted `\`) after a partial match. nvi takes the partial match with no message (v_txt.c:680-689, 878-881); govi runs the full search ("Pattern not found", cursor back), which is closer to nvi's documentation. Either way the last RE is the whole line. Tests: engine/searchincr_test.go TestSearchIncr, TestSearchIncrMotion.
-- **Decided (user, 2026-12-08):** keep govi: <CR> after a partial incremental match runs the whole search ("Pattern not found", cursor back), as vim's incsearch does. nvi's docs say only that a not-found pattern beeps and leaves the cursor on the command line; its code takes the partial match.
+- nvi-bug review (nb3): **possibly nvi bug**, confidence low. nvi's doc says a not-found incremental search beeps and stays on the prompt, but on `<CR>` nvi accepts the partial match (v_txt.c:680-688). Decide which to follow if searchincr is implemented. Recommendation: needs a decision. It matters only if govi implements searchincr.
+- Fixed (2026-12-07): searchincr is a port of nvi's txt_isrch (engine/searchincr.go); the frontends show the cursor on the match (View.SearchIncrCursor). Open, for a decision: `<CR>` (or `<Esc>`, or a trailing unquoted `\`) after a partial match. nvi takes the partial match with no message (v_txt.c:680-689, 878-881); govi runs the full search ("Pattern not found", cursor back), which is closer to nvi's documentation. Either way the last RE is the whole line. Tests: engine/searchincr_test.go TestSearchIncr, TestSearchIncrMotion.
+- **Decided (user, 2026-12-08):** keep govi: `<CR>` after a partial incremental match runs the whole search ("Pattern not found", cursor back), as vim's incsearch does. nvi's docs say only that a not-found pattern beeps and leaves the cursor on the command line; its code takes the partial match.
 - Found by: options "searchincr -- no incremental search"; modesearch "searchincr option is inert in govi"
 
 <a id="D145"></a>
@@ -3179,7 +3179,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "*Insert" / "*Append" / "*Change" as soon as the insert starts or the word is deleted. `cw` blanks the word immediately.
 - Reproduced: 3/3
 - Notes: `x` then showmode matches.
-- Fixed (2026-12-08): showmode's `*` reflects the file's state when the input began; cw, c$, C, cl, s, 3s, c2w, cfc show the `$` end mark (nvi txt_emark); Rx, cc, S, o and the ^V placeholder match. Left: characters erased by BS ([D056](#D056), kept); a typed tab over a change that holds tabs (an nvi bug: txt_insch does not advance). Tests: engine/changeghost_test.go TestChangeEndMark, TestShowModeModifiedDuringInput.
+- Fixed (2026-12-08): showmode's `*` reflects the file's state when the input began; cw, `c$`, C, cl, s, 3s, c2w, cfc show the `$` end mark (nvi txt_emark); Rx, cc, S, o and the ^V placeholder match. Left: characters erased by BS ([D056](#D056), kept); a typed tab over a change that holds tabs (an nvi bug: txt_insch does not advance). Tests: engine/changeghost_test.go TestChangeEndMark, TestShowModeModifiedDuringInput.
 - Found by: options "showmode -- modified flag \"*\" appears too early; `cw` pre-marking"
 
 <a id="D151"></a>
@@ -3193,8 +3193,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: a fixed timeout of about 0.6-1 s whatever keytime, timeout, or escapetime say; ESC then `[A` are two keys. The `ab` prefix takes about 250-300 ms, then gives the same result.
 - Reproduced: 1/1 (unverified) for options' staged timing cases; 3/3 for insmap's latency case
 - Notes: the default keytime/escapetime behavior matches.
-- Fixed (2026-12-07): the map timeout is keytime tenths of a second (escapetime when the pending keys begin with <Esc>), with no timeout for notimeout or 0, in the terminal and the macOS / iOS hosts (Engine.MapTimeout, GoviMapTimeoutMS). A map whose left side is a prefix of another's runs at once, as nvi's seq_find takes the shorter one. Left: escapetime for terminal escape sequences (the tcell fork's fixed 60 ms delay). Tests: engine/abbrevnvi_test.go TestMapTimeoutOptions; engine/maps_test.go TestMapPrefixAmbiguity, TestMapTimeout.
-- Re-checked (research agent r2timing, 2026-12-08; catmerge, HEAD 27ed928): the map-timeout fix holds (keytime 0, 2, 6, 15, notimeout, input maps, user maps starting with <Esc>: all within about 10 ms). The "Left" item (escapetime for terminal escape sequences and a lone <Esc>) is now measured and has its own entry: [D373](#D373).
+- Fixed (2026-12-07): the map timeout is keytime tenths of a second (escapetime when the pending keys begin with `<Esc>`), with no timeout for notimeout or 0, in the terminal and the macOS / iOS hosts (Engine.MapTimeout, GoviMapTimeoutMS). A map whose left side is a prefix of another's runs at once, as nvi's seq_find takes the shorter one. Left: escapetime for terminal escape sequences (the tcell fork's fixed 60 ms delay). Tests: engine/abbrevnvi_test.go TestMapTimeoutOptions; engine/maps_test.go TestMapPrefixAmbiguity, TestMapTimeout.
+- Re-checked (research agent r2timing, 2026-12-08; catmerge, HEAD 27ed928): the map-timeout fix holds (keytime 0, 2, 6, 15, notimeout, input maps, user maps starting with `<Esc>`: all within about 10 ms). The "Left" item (escapetime for terminal escape sequences and a lone `<Esc>`) is now measured and has its own entry: [D373](#D373).
 - Found by: options "timeout / keytime / escapetime -- not honored"; insmap "map prefix timeout"
 
 <a id="D152"></a>
@@ -3248,7 +3248,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `":\tkk\r"` runs the recalled command. With `cedit=ESC`, `":1<Esc>"` leaves the cursor at (0,0). `cedit=q` opens the edit window.
 - govi: "The kk command is unknown". (1,0). The edit window does not open.
 - Reproduced: 1/1 (unverified)
-- Checked 2026-12-07: history recall, the <Esc> form and cedit=q match. Left: the cedit window's status line ('<tmp>/vi.XXXX: modified' vs '[No file]: unmodified'); needs a decision.
+- Checked 2026-12-07: history recall, the `<Esc>` form and cedit=q match. Left: the cedit window's status line ('\<tmp>/vi.XXXX: modified' vs '[No file]: unmodified'); needs a decision.
 - **Decided (user, 2026-12-08):** keep govi's own label, and say what the window is. nvi keeps the history in a temporary file and its status line reads e.g. `.../T//vi.mI5DX8: modified: line 1`. Fixed (2026-12-08): govi's split status and ^G / `:f` now read `[Command edit window]: unmodified: line 1` (was `[No file]: ...`); `:q` closes the window quietly in both. Test: engine/cedit_test.go TestCeditWindowStatusName.
 - Found by: options Coverage ("cedit")
 
@@ -3319,7 +3319,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D160"></a>
 
-### D160 -- A map rhs containing ^V<CR> (or a plain <CR>) is not executed [FIXED]
+### D160 -- A map rhs containing ^V\<CR> (or a plain `<CR>`) is not executed [FIXED]
 - Kind: behavioral
 - Operation(s): `:map` with a CR in the rhs
 - Fixture: `F`
@@ -3327,8 +3327,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the quoted `<CR>` is stored in the rhs and runs: `x` runs the `s` command (`"blpha beta gamma"`), or the search lands on `gamma` (cursor (0,11)). Without the `^V` (`":map x :s/a/b/<CR>"`), nvi still runs the `s` command.
 - govi: `":s/a/b/"` is left typed on the ex line, not run (cursor (23,7)); `"/gamma"` likewise (cursor (23,6)). Without `^V`, govi does nothing.
 - Reproduced: 3/3
-- Fixed (2026-12-07): the :map / :unmap argument is parsed as nvi's "W" syntax (ex/ex.c): blanks and ^V quotes go to the command, only an unquoted | ends it, ^V| keeps the |, and the ^V quotes are then removed, so a ^V^M in the rhs is a <CR> that runs the :s or search. .exrc, EXINIT and :source lines keep a blank or <CR> that a trailing ^V quotes, and a plain <CR> at the end of such a line is no longer stripped (as in nvi; a CR-LF file now fails as nvi's does). Interactive, .exrc and EXINIT forms match nvi. Test: engine/mapsnvi_test.go TestMapRhsCarriageReturn.
-- Found by: insmap "map rhs containing ^V<CR>"
+- Fixed (2026-12-07): the :map / :unmap argument is parsed as nvi's "W" syntax (ex/ex.c): blanks and ^V quotes go to the command, only an unquoted | ends it, ^V| keeps the |, and the ^V quotes are then removed, so a ^V^M in the rhs is a `<CR>` that runs the :s or search. .exrc, EXINIT and :source lines keep a blank or `<CR>` that a trailing ^V quotes, and a plain `<CR>` at the end of such a line is no longer stripped (as in nvi; a CR-LF file now fails as nvi's does). Interactive, .exrc and EXINIT forms match nvi. Test: engine/mapsnvi_test.go TestMapRhsCarriageReturn.
+- Found by: insmap "map rhs containing ^V\<CR>"
 
 <a id="D161"></a>
 
@@ -3341,7 +3341,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: ^A is inserted literally; BS erases a character; in command mode, ^A searches ("Search wrapped"). `^V x` still expands the map (`"yz"`). The `^V^J` map leaves the buffer unchanged.
 - Reproduced: 3/3
 - Notes: insmap was unsure why the `^V^J` case deletes in nvi (observation only).
-- Fixed (2026-12-07): every key that is a character (control keys, <Enter>, <Esc>, <BS>, <Tab>) is matched against map left sides, and an unmatched key is dispatched exactly as typed; ^V in text input stops the next key's map. A ^V-quoted ^J still ends the colon line (nvi v_txt.c quotes every key but K_NL), which explains `:map ^V^J dd` deleting line 1 in nvi: `:map ` runs and ` dd` are vi keys. Test: engine/mapsnvi_test.go TestMapControlCharacterLhs.
+- Fixed (2026-12-07): every key that is a character (control keys, `<Enter>`, `<Esc>`, `<BS>`, `<Tab>`) is matched against map left sides, and an unmatched key is dispatched exactly as typed; ^V in text input stops the next key's map. A ^V-quoted ^J still ends the colon line (nvi v_txt.c quotes every key but K_NL), which explains `:map ^V^J dd` deleting line 1 in nvi: `:map ` runs and ` dd` are vi keys. Test: engine/mapsnvi_test.go TestMapControlCharacterLhs.
 - Found by: insmap "map! lhs/rhs with ^V-quoted controls, and ^V in insert before a mapped key"; insmap ":map / :unmap / :unabbreviate -- error messages missing" (Notes)
 
 <a id="D162"></a>
@@ -3381,7 +3381,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the character after `r` (and `m`, `'`) is not mapped: `"rx"` -> `"xlpha beta gamma"`. `"dx"` does nothing visible. `"cx"` changes `"alpha"` to `"alph$"`.
 - govi: the character is mapped: `"rx"` -> `"dlpha beta gamma"`; `"m x"` is mapped; `"dx"` runs `dd` (deletes the line); `"cx"` -> `" beta gamma"`.
 - Reproduced: 3/3
-- Fixed (2026-12-07): keys nvi reads without EC_MAPCOMMAND are not mapped: the buffer name after " and @, the character of r f F t T m ' ` #, the second key of [[ ]] ZZ, z's keys, the :s///c answer and ex a / i / c text. Correction to the entry: an operator's motion key IS mapped in nvi (v_motion -> v_key with EC_MAPCOMMAND); `dx` with x -> dd deletes the line in nvi too, which only does not repaint while the map's second d waits; `cx` is cw, whose $ marker is D150. Test: engine/mapsnvi_test.go TestMapCharArgumentsUnmapped.
+- Fixed (2026-12-07): keys nvi reads without EC_MAPCOMMAND are not mapped: the buffer name after " and @, the character of r f F t T m ' `` ` `` #, the second key of [[ ]] ZZ, z's keys, the :s///c answer and ex a / i / c text. Correction to the entry: an operator's motion key IS mapped in nvi (v_motion -> v_key with EC_MAPCOMMAND); `dx` with x -> dd deletes the line in nvi too, which only does not repaint while the map's second d waits; `cx` is cw, whose $ marker is D150. Test: engine/mapsnvi_test.go TestMapCharArgumentsUnmapped.
 - Found by: insmap "r and maps"
 
 <a id="D165"></a>
@@ -3569,8 +3569,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: ex-mode `^D` is in [D081](#D081).
 - Note (2026-12-07, from the D174 and D113 fixes): in a batch `-e -s` script, after `e b.txt` (also `n`, `wn`) govi leaves ex mode, so later `.=` and `p` print nothing; nvi stays in ex mode and starts the new file on its last line. Whoever fixes this entry should give the file switch the D174 last-line rule. The `s` autoprint part is fixed by the D172 change.
-- Fixed (2026-12-07), `e file` (and any file switch) in ex mode: govi stays in ex mode, with the cursor on the last line as in nvi; this also fixes lost batch output after `:e`. Left: `vi file` from ex mode, <Esc>, `s`. Test: engine/arglist_test.go TestExModeFileSwitchStaysInEx.
-- Fixed (2026-12-07): in ex mode, `vi file` gives nvi's C_VISUAL_EX usage message and stays in ex mode; `[line]vi` enters vi on that line. <Esc> and `s` already matched. Left: placement (D176); a bare `s` message text belongs to :s. Tests: TestExModeVisualForms, TestExModeFileSwitchStaysInEx.
+- Fixed (2026-12-07), `e file` (and any file switch) in ex mode: govi stays in ex mode, with the cursor on the last line as in nvi; this also fixes lost batch output after `:e`. Left: `vi file` from ex mode, `<Esc>`, `s`. Test: engine/arglist_test.go TestExModeFileSwitchStaysInEx.
+- Fixed (2026-12-07): in ex mode, `vi file` gives nvi's C_VISUAL_EX usage message and stays in ex mode; `[line]vi` enters vi on that line. `<Esc>` and `s` already matched. Left: placement (D176); a bare `s` message text belongs to :s. Tests: TestExModeVisualForms, TestExModeFileSwitchStaysInEx.
 - Found by: modesearch "ex mode `:e file` / `vi file` / ^D"; normmisc "Q / ^\\ (ex mode) -- screen layout of ex mode" (Notes)
 
 <a id="D178"></a>
@@ -3653,8 +3653,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: no message; continues, applying the remaining rc lines (`set ai` takes effect).
 - Reproduced: 3/3
 - Notes: EXINIT/NEXINIT precedence, `|`- and newline-separated EXINIT, ~/.exrc vs ~/.nexrc, "EXINIT set => HOME rc skipped", and `set exrc` all match.
-- Fixed (2026-12-07): the first failing command ends its startup source; the error ("EXINIT, 1: ..." / "<path>, N: ...", plus "Ex command failed: pending commands discarded" when commands remain) is shown before the first screen with "Press Enter to continue". Before a file is read in, commands that need a file, and addresses, fail as in nvi. Left: the GUI does not show these startup messages. Tests: engine/arglist_test.go TestStartupScriptStopsAtError, TestStartupScriptNoFileYet.
-- Note (2026-12-07): a CR-LF .exrc or :source file now fails at its first line as in nvi: the startup reader no longer strips the CR, and `:set` treats it as part of a word ([D137](#D137)). Left: after a failing `:so` line nvi adds a second message, "<file>, 1: Ex command failed: pending commands discarded"; govi shows only the error.
+- Fixed (2026-12-07): the first failing command ends its startup source; the error ("EXINIT, 1: ..." / "\<path>, N: ...", plus "Ex command failed: pending commands discarded" when commands remain) is shown before the first screen with "Press Enter to continue". Before a file is read in, commands that need a file, and addresses, fail as in nvi. Left: the GUI does not show these startup messages. Tests: engine/arglist_test.go TestStartupScriptStopsAtError, TestStartupScriptNoFileYet.
+- Note (2026-12-07): a CR-LF .exrc or :source file now fails at its first line as in nvi: the startup reader no longer strips the CR, and `:set` treats it as part of a word ([D137](#D137)). Left: after a failing `:so` line nvi adds a second message, "\<file>, 1: Ex command failed: pending commands discarded"; govi shows only the error.
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): the stop-at-first-error rule and the option states afterwards match (15 startup cases; EXINIT/NEXINIT precedence, HOME/.nexrc vs .exrc, local .nexrc vs .exrc and the permission checks all match). The "Fixed" text overstates: `e`, `n`, `tag`, `so` of a file with `e`, and `r file` in startup scripts still differ ([D388](#D388)), `!` ([D389](#D389)), the wording of the errors ([D390](#D390)), an unreadable .exrc ([D391](#D391)), cwd == HOME ([D387](#D387)), and an empty NEXINIT / EXINIT ([D399](#D399)). Batch mode does not read startup files in either editor (match).
 - Found by: options "startup scripts -- errors silently ignored"
 
@@ -3686,7 +3686,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: ESC cancels the prompt; nothing happens.
 - Reproduced: 3/3
 - Notes: the same nvi behavior appears in [D104](#D104) (`":ab\x1b[Dc"`).
-- Fixed (2026-12-07): <Esc> on the `:` `/` `?` `!` lines runs the line, as nvi's v_tcmd TXT_ESCAPE does. On an empty line, `/` and `?` repeat the last search and `:` and `!` do nothing. With filec set to <Esc>, the key completes and does not run the line. Left: the `:s/foo/X/<Esc>` message is [D198](#D198)'s text, and the cedit window status line is [D155](#D155). Tests: engine/searchaddr_test.go TestPromptEscapeRunsLine, TestPromptEscapeFilec.
+- Fixed (2026-12-07): `<Esc>` on the `:` `/` `?` `!` lines runs the line, as nvi's v_tcmd TXT_ESCAPE does. On an empty line, `/` and `?` repeat the last search and `:` and `!` do nothing. With filec set to `<Esc>`, the key completes and does not run the line. Left: the `:s/foo/X/<Esc>` message is [D198](#D198)'s text, and the cedit window status line is [D155](#D155). Tests: engine/searchaddr_test.go TestPromptEscapeRunsLine, TestPromptEscapeFilec.
 - Found by: modesearch "ESC at a / ? : prompt executes in nvi, cancels in govi"
 
 <a id="D186"></a>
@@ -3845,7 +3845,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixture: `M` ; options `f.txt`
 - Keys: `":e nonexist\r"` (with an error) ; `":w nodir/x\r"` (missing directory) ; `":set writeany\r:w /tmp\r"`
 - nvi: "Error: nonexist: No such file or directory" ; "Error: /tmp: Is a directory."
-- govi: bare or odd text: "nonexist" ; "open /private/tmp/.../nope: no such file or directory" ; "open <dir>/.govi-56305109: no such file or directory" (leaks govi's temp-file name) ; "open /.govi-667255668: read-only file system" (for `:w /tmp`, govi tries to create a temp file in `/`).
+- govi: bare or odd text: "nonexist" ; "open /private/tmp/.../nope: no such file or directory" ; "open \<dir>/.govi-56305109: no such file or directory" (leaks govi's temp-file name) ; "open /.govi-667255668: read-only file system" (for `:w /tmp`, govi tries to create a temp file in `/`).
 - Reproduced: 3/3
 - Fixed (2026-12-08): OS errors read `Error: <name as typed>: <reason>` for write, read, source, edit, split and `:cs add`; govi's temp file name (`.govi-*`) no longer shows. Behavior leftovers are new entries [D308](#D308), [D309](#D309), [D310](#D310). Tests: engine/l5msgs_test.go TestOSErrorsNameTheFile.
 - Found by: exfile "Systematic cosmetic differences"; options Cosmetic (`:w` to a directory)
@@ -3860,7 +3860,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: the "+=+=" multi-line overlay + "Press any key to continue"; `:wn` shows two messages + "Press any key to continue:".
 - govi: one status row, truncated with a leading `"..."`; `:wn` shows one message.
 - Reproduced: 3/3
-- Added from the re-check of earlier documents (section 12): a second editor on a locked file: nvi shows a 2-line overlay ("<path> already locked, session is read-only." / "<path>: unmodified, readonly: line 1") and "Press any key to continue:"; govi one status line "<path>: already locked, session is read-only". Because nvi waits for a key, a following `x` lands differently. Read-only behavior matches (gd2, GOTERM #45, 2/2; gd1, 3/3).
+- Added from the re-check of earlier documents (section 12): a second editor on a locked file: nvi shows a 2-line overlay ("\<path> already locked, session is read-only." / "\<path>: unmodified, readonly: line 1") and "Press any key to continue:"; govi one status line "\<path>: already locked, session is read-only". Because nvi waits for a key, a following `x` lands differently. Read-only behavior matches (gd2, GOTERM #45, 2/2; gd1, 3/3).
 - Fixed (2026-12-07): ex output and messages share one path, a port of nvi vi/vs_msg.c (engine/msgarea.go). One line goes on the status row. More lines scroll up over the text with the +=+=+ divider, waiting 'Press any key to continue [q to quit]' per screenful. At the end, the prompt is '[: to enter more ex commands]', or 'Press any key to continue:' after a file or screen switch. ':' continues below the output. Long messages are split and joined with '; ' as in vs_msg, and the file-switch status is cut from the front (MSTAT_TRUNCATE). :wn shows both messages. Left: trailing periods (D192); :wn shows the new file behind the messages. Tests: engine/outputoverlay_test.go (TestExOutput*, TestLongMessageIsSplit, TestWriteNextShowsBothMessages, TestSeveralMessages, TestStatusLineIsCut, TestPendingOutputColonOnLastPage).
 - Period (2026-12-08): the "Left: trailing periods (D192)" note above is done ([D192](#D192)).
 - Found by: exfile "Systematic cosmetic differences"; modesearch "minor cosmetic"
@@ -4034,7 +4034,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Operation(s): `` m ' ` f d y c < > ! z Z @ " [ ``, a bare count, with or without `showmode`
 - Fixture: `f1` ; any
 - Keys: `"3"` ; `"j3"` ; `"d"` ; `"\""` with `:set smd`
-- nvi: does not repaint while waiting for the second key (the cursor and the old status line stay). After a bare count, the status line shows "<file>: unmodified: line 1", and `"j3"` reports cursor (0,0). With showmode, after `"`, the previous command line stays.
+- nvi: does not repaint while waiting for the second key (the cursor and the old status line stay). After a bare count, the status line shows "\<file>: unmodified: line 1", and `"j3"` reports cursor (0,0). With showmode, after `"`, the previous command line stays.
 - govi: repaints at once; the status line is blank; `"j3"` cursor (1,7); after `"` with showmode it shows "Command".
 - Reproduced: 3/3
 - Notes: visible only if the screen is read in the middle of a command.
@@ -4050,7 +4050,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixture: `fq` ; `M`
 - Keys: `":2,3m2\r"` (into its own range) ; `":2co\r"` ; `":1t9\r"` text ; `":4k\r"` ; `":e a b\r"` ; `":e *.txt\r"`
 - nvi: "Destination line is inside move range" ; "Usage: [line [,line]] co[py] line [flags]" ; "Illegal address: only N lines in the file" ; "Usage: [line] k key." ; "Usage: [Ee][dit][!] [+cmd] [file]."
-- govi: "Destination is inside the source range" ; "Destination address required" ; "Invalid address" ; "Usage: mark <character>" ; "Usage: :e[dit][!] [file]"
+- govi: "Destination is inside the source range" ; "Destination address required" ; "Invalid address" ; "Usage: mark \<character>" ; "Usage: :e[dit][!] [file]"
 - Reproduced: 3/3
 - Fixed (2026-12-08): `:m` into its own range says `Destination line is inside move range`; the co / t / m / k usage texts already matched. Tests: engine/l5msgs_test.go TestMoveIntoItself.
 - Found by: exedit "co / t / m -- messages only"; normmisc ":k" (Notes); exfile "misc"
@@ -4080,7 +4080,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: shows the expanded path ; "new file:" ; "b.txt: 2 lines, 10 characters." ; the same form for big files ; re-edits with "main.txt: unmodified: line 1" ; prints "a.txt: 5 lines, 55 characters" on exit.
 - govi: just the name ; "appended:" ; no message ; "60 lines added" ; silent ; nothing.
 - Reproduced: 3/3
-- Added from the re-check of earlier documents (section 12): `:visual` and `j:vi` behave like `:vi`: nvi "<file>: unmodified: line N", govi silent (pnew, 3/3).
+- Added from the re-check of earlier documents (section 12): `:visual` and `j:vi` behave like `:vi`: nvi "\<file>: unmodified: line N", govi silent (pnew, 3/3).
 - Fixed (2026-12-08): `:r` gives "name: N lines, M characters"; write messages use the expanded name (`:w ~/tt.txt`), with nvi's ".../dir/file" trimming, and "new file:" for `:w>>` to a missing file; in vi mode `:vi` / `:visual` edit the current file again as `:e` does (the status text is govi's, [D193](#D193) KEEP). Left: `-S -c wq` prints its message on row 0 of the terminal after exit; nvi prints it at the bottom. Tests: engine/l5feedback_test.go TestReadFileMessage, TestWriteMessages, TestVisualReedits.
 - Period (2026-12-08): write and read messages now end in "." in vi, as in nvi ([D192](#D192)). The `-S -c wq` message position is part of [D323](#D323).
 - Fixed (2026-12-08): the `-S -c wq` message is printed at the bottom, as nvi does ([D323](#D323)).
@@ -4165,7 +4165,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #25 OPEN (cursor line only; the characterwise case was not mentioned).
 - Notes: linewise `:pu` content matches; its cursor is [D083](#D083).
-- Fixed (2026-12-07): a characterwise buffer is put after the addressed character as p does, at the address's column (cursor column for no address, `.` or a search; the mark's for 'x; 0 for a number or $), and the cursor lands on the first character put. Not copied: nvi's `:0pu` / `:pu` in an empty file fail with "unable to retrieve line 0" (govi puts before the first character / makes the text the file), and nvi's cursor column comes from the old cursor, not the address (`$:2pu`). Test: engine/exputinput_test.go TestExPutCharwise.
+- Fixed (2026-12-07): a characterwise buffer is put after the addressed character as p does, at the address's column (cursor column for no address, `.` or a search; the mark's for 'x; 0 for a number or `$`), and the cursor lands on the first character put. Not copied: nvi's `:0pu` / `:pu` in an empty file fail with "unable to retrieve line 0" (govi puts before the first character / makes the text the file), and nvi's cursor column comes from the old cursor, not the address (`$:2pu`). Test: engine/exputinput_test.go TestExPutCharwise.
 - Found by: gd1: GOTERM_DIVERGENCES.md #25
 
 <a id="D215"></a>
@@ -4261,7 +4261,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: GOTERM #40 FIXED 2026-06-28 (the bare and line-number forms only).
 - Notes: `z3<CR>` matches, and so do bare `z+`, `z^`, `20Gz+`, `20Gz^`, `30Gz^`, and `Gz+`. A count before the `z` is [D035](#D035).
-- Fixed (2026-12-07): z<size> shrinks the map (vs_crel) and the type then places the line. z3+ / z3^ fail when the cursor is off the new map, and the refresh grows the map, as in nvi. A plain z no longer resets the map size. Test: engine/smap_test.go TestZWindowSize; vimotion2_test.go TestZScreenPositionLineAndWindow updated.
+- Fixed (2026-12-07): z\<size> shrinks the map (vs_crel) and the type then places the line. z3+ / z3^ fail when the cursor is off the new map, and the refresh grows the map, as in nvi. A plain z no longer resets the map size. Test: engine/smap_test.go TestZWindowSize; vimotion2_test.go TestZScreenPositionLineAndWindow updated.
 - Found by: gd2: GOTERM_DIVERGENCES.md #40
 
 <a id="D221"></a>
@@ -4291,7 +4291,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (`^C` with i, R, o, 3i); `^S`/`^Q`: gd1, count not stated
 - Earlier status: GOTERM #31 (gd1 filed these under the same tty cause as D104/D204); parity-gaps #4 `<interrupt>`.
 - Notes: [D038](#D038) is `^C` in normal mode, [D204](#D204) at prompts, [D104](#D104) `^Q`/`^S` on the `:` line, and [D050](#D050) `^V^Q`.
-- Fixed (2026-12-07) for ^C: ^C ends insert and replace mode like <Esc> but without applying a count, and shows "Interrupted" (nvi E_INTERRUPT goes to k_escape); `.` of such an insert puts the text in once, even as `3.`. The terminal (a Ctrl+c key) and the GUI hosts (rune 3) reach the same code. ^V^C still inserts a literal ^C, as in nvi. Test: engine/inscount_test.go TestInsertInterrupt.
+- Fixed (2026-12-07) for ^C: ^C ends insert and replace mode like `<Esc>` but without applying a count, and shows "Interrupted" (nvi E_INTERRUPT goes to k_escape); `.` of such an insert puts the text in once, even as `3.`. The terminal (a Ctrl+c key) and the GUI hosts (rune 3) reach the same code. ^V^C still inserts a literal ^C, as in nvi. Test: engine/inscount_test.go TestInsertInterrupt.
 - **Decided -- keep govi's behavior (^S / ^Q):** govi inserts them. In nvi they are tty flow control (IXON); under `stty -ixon` nvi inserts them literally, as govi does, and dropping them would make them impossible to type in GoVi.app and on the iPad. Decided by: user (2026-12-07).
 - Left (tty timing, not copied): `ifoo^Cx` sent in one write loses the queued `x` in nvi because the tty discards input on SIGINT.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): the KEEP premise is only half right. Under `stty -ixon`, nvi inserts ^S literally but treats ^Q as literal-next ([D366](#D366)); it never inserts a ^Q. Under ixon (the default) the ^S / ^Q behavior is confirmed: nvi never sees them (the tty takes them; with ixany any key restarts output; no wedge was seen). Also confirmed: in vi mode nvi keeps the user's IXON, ISIG and OPOST (susp, quit, dsusp, lnext, discard, status disabled), while govi's raw mode turns IXON, ISIG and OPOST off; both restore the modes on exit. The ^Q part goes back to the user (section 7).
@@ -4312,7 +4312,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: NVI_CORRECTNESS_REVIEW #42 NOT PRESENT (true for command mode only).
 - Notes: command mode matches for all of these keys, as do Up, Down, and Left (col > 0) in insert mode. The goterm terminfo has no kend/khome; the Home/End check used a scratch copy. [D104](#D104) is the `:` line; [D163](#D163) is `#N` maps.
 - **Decided -- keep govi's behavior:** Left/Right/Up/Down in insert mode move the cursor and stay in insert. This is the one decision on record as user-approved. Del, Insert, PgUp, PgDn, Home, End in insert mode were not part of it; Insert/PgUp/PgDn being inert in insert mode was an earlier agent's belief that this is nvi parity (qa/CORNERS.md Part C #10, TestSpecialKeysIgnoredInInsertMode), which this entry contradicts -- ask before changing those. Decided by: user (2026-07-04). Source: qa/VIMISMS.md "DELIBERATE deviation from nvi (user-approved) ... do NOT fix it back"; qa/CORNERS.md Part C #9; commit 0c67f79; engine/viinsert.go insertArrowHoriz/Vert; engine.TestInsertArrowKeys.
-- nvi's behavior per key (inskeys fix agent, 2026-12-07; not changed, for the user's decision). nvi maps only the four arrow keys in insert mode (cl/cl_term.c m2_tklist); the others arrive as <Esc> plus their bytes:
+- nvi's behavior per key (inskeys fix agent, 2026-12-07; not changed, for the user's decision). nvi maps only the four arrow keys in insert mode (cl/cl_term.c m2_tklist); the others arrive as `<Esc>` plus their bytes:
   - Del `\E[3~`, Insert `\E[2~`, PgUp `\E[5~`, PgDn `\E[6~` (also `\E[1~`, `\E[4~`): the insert ends, `[` + digit is cancelled with the bell, `~` toggles the case of the character under the cursor, and the keys typed next run as commands. `wi<Del>x<Esc>` on "alpha beta" gives `"alpha eta"`; `5Gi<PgDn>x<Esc>` on "line 5" gives `"Lne 5"`.
   - Home / End as `\E[H` / `\E[F`: the insert ends, the bell, the next key runs as a command (`"alphabeta"`).
   - Home / End as `\EOH` / `\EOF`: the insert ends and `O` opens a line above holding `Hx` / `Fx`.
@@ -4331,7 +4331,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3
 - Earlier status: parity-review #49 FIXED (insert `^T` at the cursor; `R` mode not checked).
 - Notes: `R` + `^D` matches.
-- Fixed (2026-12-07): ^T in R mode overwrites with the indent, and <BS> restores what it overwrote (txt_dent enters the fill through txt_insch). Test: engine/inskeys_test.go TestInsertCtrlTReplaceMode.
+- Fixed (2026-12-07): ^T in R mode overwrites with the indent, and `<BS>` restores what it overwrote (txt_dent enters the fill through txt_insch). Test: engine/inskeys_test.go TestInsertCtrlTReplaceMode.
 - Found by: parity: parity-review #49
 
 <a id="D225"></a>
@@ -4536,7 +4536,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D238"></a>
 
-### D238 -- ` to a mark whose column no longer exists [FIXED]
+### D238 -- `` ` `` to a mark whose column no longer exists [FIXED]
 - Kind: behavioral
 - Operation(s): `` ` `` motion and operator target
 - Fixture: `["alpha beta gamma", ...]` ; `["  hello world", "b"]`
@@ -4546,7 +4546,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (each of the 5 variants)
 - Earlier status: parity-gaps-report #16 "intra-line column fixup (partial)".
 - Notes: nvi vi/v_mark.c: "Historically, BQMARKS for character positions that no longer existed acted as FQMARKS". Edits before a mark on the same line match (neither editor fixes the column up). [D068](#D068), [D069](#D069), [D031](#D031) are other mark cases.
-- Fixed (2026-12-07): a ` mark whose column is past its line's end acts as ' (first nonblank; linewise for an operator), as in nvi's v_mark.c. Test: engine/viops_test.go TestBackquoteMarkPastLineEnd.
+- Fixed (2026-12-07): a `` ` `` mark whose column is past its line's end acts as ' (first nonblank; linewise for an operator), as in nvi's v_mark.c. Test: engine/viops_test.go TestBackquoteMarkPastLineEnd.
 - Found by: parity: parity-gaps-report #16
 
 <a id="D239"></a>
@@ -4586,7 +4586,7 @@ additions and 11 corrections (listed at the end of this section).
 - Operation(s): `path` with `:e` `:n` (`:r` does not differ)
 - Fixture: f.txt, `d/g.txt` containing `"gg"`
 - Keys: `":set path=<dir>/d\r:e g.txt\r"` ; `":set path=<dir>/d\r:n g.txt\r"` ; `":set path=<dir>/d\r:r g.txt\r"`
-- nvi: `:e` and `:n` find and edit `<dir>/d/g.txt` ("<dir>/d/g.txt: unmodified: line 1"). nvi searches the path only for relative names, after the current directory. `:r` does not search it: "Error: g.txt: No such file or directory".
+- nvi: `:e` and `:n` find and edit `<dir>/d/g.txt` ("\<dir>/d/g.txt: unmodified: line 1"). nvi searches the path only for relative names, after the current directory. `:r` does not search it: "Error: g.txt: No such file or directory".
 - govi: `:e` and `:n` open a new file `g.txt`; `:r` fails with the same message as nvi.
 - Reproduced: 3/3; re-checked in vi and in `ex -s`, 2026-12-27
 - Corrected (2026-12-27): this entry said that nvi searches the path on `:r`, and that govi's `:n g.txt` says "No more files to edit". Only common/exf.c file_init calls file_spath, the path search; ex/ex_read.c opens the name as given.
@@ -4605,7 +4605,7 @@ additions and 11 corrections (listed at the end of this section).
 - govi: ignores the option (temp files stay under $TMPDIR); `:e` works.
 - Reproduced: 2/2 (each case)
 - Earlier status: docs/parity.md lists `directory` as inert.
-- Fixed (2026-12-07): the temp file for a session with no file is made in `directory`, and editing a file that does not exist fails as in nvi when no temp file can be made there ("Error: Unable to create temporary file: ...", "No directory edit option specified"); the default is $TMPDIR as it is. Left: GoVi.app's launcher still makes its temp in $TMPDIR. Test: engine/setopts_test.go TestDirectoryOption.
+- Fixed (2026-12-07): the temp file for a session with no file is made in `directory`, and editing a file that does not exist fails as in nvi when no temp file can be made there ("Error: Unable to create temporary file: ...", "No directory edit option specified"); the default is `$TMPDIR` as it is. Left: GoVi.app's launcher still makes its temp in `$TMPDIR`. Test: engine/setopts_test.go TestDirectoryOption.
 - Found by: parity: docs/parity.md `directory` row
 
 <a id="D243"></a>
@@ -4739,7 +4739,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prefixed the matched line number to the body (`"%d%s"`), so on line 2 `1d` became `21d`: **line 21 was deleted** (or "Invalid address" in a short file). `$d`, `.,+1j`, `=` and the others were misread the same way.
 - Reproduced: 3/3 (batch); nine of the bodies above differed at HEAD.
 - Fixed (2026-12-07): engine/exsearch.go runs the body as written after making the matched line current. 22 of 26 global bodies now match nvi; the other four are `>` (tab display, [D072](#D072)), `'ad` and `normal x` (nvi's extra "pending commands discarded" line, [D251](#D251)), and a bare `1` (nvi: "The  command is unknown"; govi prints line 1). Test: TestExGlobalBodyAddress.
-- Decided (2026-12-07): nvi bug, keep govi. For :g/x/1 nvi reads the number past the end of the unterminated body copy (ex_g_setup's two copies; ex.c:2149, then ex_line's nget_slong): "The  command is unknown", and in batch a bus error (exit 138); :g/x/1,2 gives "The second address is smaller than the first". nvi's own :g/x/ 1, :g/x/1| and :g/x/1<space> print line 1 per match, which govi does for :g/x/1. Test: TestExGlobalBareAddressBody.
+- Decided (2026-12-07): nvi bug, keep govi. For :g/x/1 nvi reads the number past the end of the unterminated body copy (ex_g_setup's two copies; ex.c:2149, then ex_line's nget_slong): "The  command is unknown", and in batch a bus error (exit 138); :g/x/1,2 gives "The second address is smaller than the first". nvi's own :g/x/ 1, :g/x/1| and :g/x/1\<space> print line 1 per match, which govi does for :g/x/1. Test: TestExGlobalBareAddressBody.
 - Found by: excrash fix agent (suspected), confirmed while merging
 
 <a id="D249"></a>
@@ -4819,7 +4819,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "Vi command failed: mapped keys discarded" and the rest of the mapping is dropped (vi/vi.c:353).
 - govi: has no such step; the rest of the mapping runs.
 - Reproduced: not run (from nvi's source); 2026-12-07: goterm, `":map Q /zzz^V^Mdd"` and `":map Q kdd"` -- nvi deletes nothing
-- Fixed (2026-12-07): a failed vi command (a bell, an error message, or <Esc> cancelling a partial command), a failed / ? search or a failed : command discards the mapped keys queued right after it (nvi v_event_flush(CH_MAPPED); ex/ex.c also flushes after a failed ex command); keys typed ahead or pushed by @ still run. The message shows only with verbose (otherwise a bell), as nvi's M_BERR. Not probed: nvi also discards mapped keys on ^C. Test: engine/mapsnvi_test.go TestMapFailedCommandFlushes.
+- Fixed (2026-12-07): a failed vi command (a bell, an error message, or `<Esc>` cancelling a partial command), a failed / ? search or a failed : command discards the mapped keys queued right after it (nvi v_event_flush(CH_MAPPED); ex/ex.c also flushes after a failed ex command); keys typed ahead or pushed by @ still run. The message shows only with verbose (otherwise a bell), as nvi's M_BERR. Not probed: nvi also discards mapped keys on ^C. Test: engine/mapsnvi_test.go TestMapFailedCommandFlushes.
 - Also (hunt1, 2026-12-10): govi rings the bell twice for the discarded map: [D509](#D509).
 - Found by: counts fix agent
 
@@ -5015,12 +5015,12 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: deletes the three lines from the empty one on.
 - govi: deletes the next two and leaves the empty line. Also affects `D3.` from column 0 of an emptied line.
 - Reproduced: dot fix agent (goterm)
-- Fixed (2026-12-07): a counted $ motion starting at or before the first nonblank is linewise (nvi v_dollar), and $ as a motion fails on an empty line except for c, so D on an empty line fails (a bell) and does not set dot. Test: engine/viops_test.go TestOpDollarCount.
+- Fixed (2026-12-07): a counted `$` motion starting at or before the first nonblank is linewise (nvi v_dollar), and `$` as a motion fails on an empty line except for c, so D on an empty line fails (a bell) and does not set dot. Test: engine/viops_test.go TestOpDollarCount.
 - Found by: dot fix agent
 
 <a id="D270"></a>
 
-### D270 -- An operator with ` to a mark at the cursor [FIXED]
+### D270 -- An operator with `` ` `` to a mark at the cursor [FIXED]
 - Kind: behavioral
 - Operation(s): `` >`a ``, `` d`a `` with the mark under the cursor
 - Fixture: `["a b","  c d","e f"]`
@@ -5028,7 +5028,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the command fails (v_nomove) and the text is unchanged.
 - govi: shifts the line.
 - Reproduced: exclusive-motion fix agent (goterm)
-- Fixed (2026-12-07): an operator with ` to the cursor's own position fails (nvi v_nomove). Test: engine/viops_test.go TestOpMarkAtCursor.
+- Fixed (2026-12-07): an operator with `` ` `` to the cursor's own position fails (nvi v_nomove). Test: engine/viops_test.go TestOpMarkAtCursor.
 - Found by: D001/D069/D213/D062 fix agent
 
 <a id="D271"></a>
@@ -5172,7 +5172,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D281"></a>
 
-### D281 -- r<Esc> becomes the dot command in nvi [FIXED]
+### D281 -- r\<Esc> becomes the dot command in nvi [FIXED]
 - Kind: behavioral
 - Operation(s): `r<Esc>` then `.`
 - Fixture: any line of text
@@ -5313,7 +5313,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: not nvi-bug reviewed.
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928): `"a^Z` is one more case: nvi says "Usage: ^Z" and does not suspend; govi ignores the buffer and suspends (2/2). `"^Z` (^Z taken as the buffer name) matches in both.
 - **Decided (user, 2026-12-09):** follow nvi.
-- Fixed (2026-12-09, user: follow nvi): a buffer before a vi command without V_OBUF (anything but P X c d p s x y, C D S Y and `.`) reports that command's usage and the command does not run; the keys after it run as new commands (nvi vi/vi.c v_cmd "Illegal buffer"). Control keys too: `"a^Z` says "Usage: ^Z" and does not suspend; <CR> and <BS> are named ^M and ^H. A key that is no command still says "isn't a vi command". Replaces the `~` special case of [D157](#D157). Tests: engine/bufusage_test.go TestViBufferUsage, TestViBufferUsageCtrl.
+- Fixed (2026-12-09, user: follow nvi): a buffer before a vi command without V_OBUF (anything but P X c d p s x y, C D S Y and `.`) reports that command's usage and the command does not run; the keys after it run as new commands (nvi vi/vi.c v_cmd "Illegal buffer"). Control keys too: `"a^Z` says "Usage: ^Z" and does not suspend; `<CR>` and `<BS>` are named ^M and ^H. A key that is no command still says "isn't a vi command". Replaces the `~` special case of [D157](#D157). Tests: engine/bufusage_test.go TestViBufferUsage, TestViBufferUsageCtrl.
 - Found by: D026/D067/D262/D157/D275/D142 fix agent
 
 <a id="D291"></a>
@@ -5348,13 +5348,13 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D293"></a>
 
-### D293 -- <Esc> and DEL in one read leave insert mode in nvi, not in govi [FIXED]
+### D293 -- `<Esc>` and DEL in one read leave insert mode in nvi, not in govi [FIXED]
 - Kind: behavioral
-- Operation(s): insert mode, terminal: <Esc> followed at once by DEL
+- Operation(s): insert mode, terminal: `<Esc>` followed at once by DEL
 - Fixture: `["x"]`
 - Keys: `Axy` then the bytes `\x1b\x7f` in one write
 - nvi: leaves insert mode, then reports "^? isn't a vi command".
-- govi: drops the <Esc>, erases the `y` and stays in insert mode.
+- govi: drops the `<Esc>`, erases the `y` and stays in insert mode.
 - Reproduced: leftovers fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Fixed (2026-12-08) by the tcell change of [D037](#D037): `Axy` then `\x1b\x7f` in one write leaves insert mode and says "^? isn't a vi command", cursor (0,2), as in nvi (goterm probe).
@@ -5494,7 +5494,7 @@ checked; entries checked only by reading nvi's source say so.
 
 ### D303 -- A yank or delete into a punctuation buffer is lost [FIXED]
 - Kind: behavioral
-- Operation(s): `"<c>yy`, `"<c>dd`, `"<c>p` where <c> is not a letter or digit
+- Operation(s): `"<c>yy`, `"<c>dd`, `"<c>p` where `<c>` is not a letter or digit
 - Fixture: `["one","two","three"]`
 - Keys: `"%yyj"%p` ; `"!yyG"!p` ; `"-yyG"-p` ; `"<space>yyG"<space>p`
 - nvi: the text goes into a buffer of that name and `p` puts it back (`one|two|one|three`).
@@ -5692,7 +5692,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `f^A` searches for the letter "a" and rings ; `[x` / `]x` ring with no message ; `#x` rings ; `U` rings ; `GA<Esc>u` rings ; `~` on an empty buffer is silent ; `o` shows "*Insert".
 - Reproduced: Level 5 display fix agent (goterm), 2026-12-08
 - Notes: `r` on an empty buffer gives "Error: unable to retrieve line 1" in nvi (nvi bug, not copied).
-- Fixed (2026-12-08, user: follow nvi): the character after f F t T m ` ' [ ] Z z # is read as typed, so `f^A` finds a ^A; a `^V` before it is skipped, `<Esc>` still cancels, and `^@` is NUL (nvi vi/vi.c KEY, v_key). `[x` and `]x` say "Usage: [[" or "Usage: ]]" with no bell. `U` with nothing logged fails silently (log_setline). An input that changed nothing is still a change for u and U (v_txt.c txt_resolve), so `GA<Esc>u` rings no bell; as in nvi, it also clears the redo chain. `~` in an empty file rings, or says "The file is empty" with verbose (v_ulcase). `o` and `O` in an empty file show "Insert". `#x` already matched ([D199](#D199)). Left: `r` in an empty file rings where nvi says "Error: unable to retrieve line 1" (nvi bug, not copied). Found, not changed: [D324](#D324). Tests: engine/cmdchar_test.go TestFindControlChar, TestBracketUsageNoBell, TestUndoEmptyInput, TestTildeEmptyFile, TestOpenEmptyFileShowMode.
+- Fixed (2026-12-08, user: follow nvi): the character after f F t T m `` ` `` ' [ ] Z z # is read as typed, so `f^A` finds a ^A; a `^V` before it is skipped, `<Esc>` still cancels, and `^@` is NUL (nvi vi/vi.c KEY, v_key). `[x` and `]x` say "Usage: [[" or "Usage: ]]" with no bell. `U` with nothing logged fails silently (log_setline). An input that changed nothing is still a change for u and U (v_txt.c txt_resolve), so `GA<Esc>u` rings no bell; as in nvi, it also clears the redo chain. `~` in an empty file rings, or says "The file is empty" with verbose (v_ulcase). `o` and `O` in an empty file show "Insert". `#x` already matched ([D199](#D199)). Left: `r` in an empty file rings where nvi says "Error: unable to retrieve line 1" (nvi bug, not copied). Found, not changed: [D324](#D324). Tests: engine/cmdchar_test.go TestFindControlChar, TestBracketUsageNoBell, TestUndoEmptyInput, TestTildeEmptyFile, TestOpenEmptyFileShowMode.
 - Also (hunt1, 2026-12-10): an empty insert must also set the dot command: [D499](#D499).
 - Found by: Level 5 display fix agent
 
@@ -6164,7 +6164,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "You may not background your only displayed screen", "There are no background screens", "The screen cannot grow"; `vsplit` and `E f.x` succeed silently.
 - Reproduced: D334 fix agent (batch), 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi (with [D426](#D426)).
-- Fixed (2026-12-09, user: follow nvi): on nvi's ex screen (Q, -e, a batch script, -c, a startup file) bg, fg, resize and vsplit (E_VIONLY) and any capitalized new-screen command (E, Ex, N, Prev, Tag, Fg) fail with "<name>: command not available in ex mode", using nvi's table name, before their arguments; :Vi and :Visual are unknown there (ex's :visual has no new-screen form). P and Print still print. Left: [D483](#D483). Tests: engine TestExModeViOnlyBatchD349, TestExModeViOnlyInteractiveD349; TestGlobalScreenCommands updated.
+- Fixed (2026-12-09, user: follow nvi): on nvi's ex screen (Q, -e, a batch script, -c, a startup file) bg, fg, resize and vsplit (E_VIONLY) and any capitalized new-screen command (E, Ex, N, Prev, Tag, Fg) fail with "\<name>: command not available in ex mode", using nvi's table name, before their arguments; :Vi and :Visual are unknown there (ex's :visual has no new-screen form). P and Print still print. Left: [D483](#D483). Tests: engine TestExModeViOnlyBatchD349, TestExModeViOnlyInteractiveD349; TestGlobalScreenCommands updated.
 - Found by: D334 fix agent
 
 <a id="D350"></a>
@@ -6366,7 +6366,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: in vi mode, writes "/bin/sh -i: exited with status 3" on the terminal's normal screen after the shell's output, and goes back to vi with no message and no wait. With shell=/usr/bin/false: "/usr/bin/false -i: exited with status 1". In ex mode: "/bin/sh -i: exited with status 3" on the terminal.
 - govi: in vi mode, shows "/bin/sh: exited with status 3." on the vi status row and nothing on the normal screen. In ex mode: "/bin/sh: exited with status 3" (no " -i").
 - Reproduced: research agent r1term (goterm job-control probe), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (2/2)
-- Notes: nvi ex/ex_shell.c builds the command "<shell> -i" and calls ex_exec_proc; proc_wait names that command in the message; SC_EX_WAIT_NO skips the wait. At HEAD `:!false` matches nvi (see [D302](#D302)), so only `:sh` is left. Not an nvi bug.
+- Notes: nvi ex/ex_shell.c builds the command "\<shell> -i" and calls ex_exec_proc; proc_wait names that command in the message; SC_EX_WAIT_NO skips the wait. At HEAD `:!false` matches nvi (see [D302](#D302)), so only `:sh` is left. Not an nvi bug.
 - Proposed (Fable, 2026-12-08): needs the user: does the hold on [D302](#D302) also cover `:sh`, or may `:sh` follow nvi now (message "/bin/sh -i: exited with status N" on the normal screen, nothing on the vi status row)? nvi's behavior is deliberate; recommendation: follow nvi in the terminal. GoVi.app has no normal screen: if `:sh` exists there, the status row is the only place for the message.
 - **Decided (user, 2026-12-08):** follow nvi: "/bin/sh -i: exited with status N" on the normal screen, nothing on the status row (GoVi.app keeps the status row).
 - Fixed (2026-12-08): :sh runs on the terminal; a failing shell is reported there as "/bin/sh -i: exited with status N", with nothing on the status row and no wait. Ex mode uses the same text. GoVi.app keeps the status row. Tests: TestShellOnTerminal, TestPtyExShellNewline.
@@ -6385,7 +6385,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_shell.c ex_exec_proc runs execl in the child, reports the failure with "execl: %s" and _exit(127). The "fork/exec" text is Go's os/exec error. Where the two lines go depends on [D363](#D363). Not an nvi bug.
 - Proposed (Fable, 2026-12-08): follow nvi. A Go runtime text leaks out; nvi prints its two lines. Map the exec error in engine/shell.go and engine/bang.go.
 - **Decided (user, 2026-12-08):** follow the proposal above.
-- Fixed (2026-12-08): a missing shell gives nvi's two lines, "Error: execl: <shell>: No such file or directory", then "<cmd>: exited with status 127", for :sh, :! (terminal, capture path, ex mode) and batch. Left: a relative shell name and a filter with a missing shell ([D412](#D412), [D413](#D413)). Tests: TestShellMissingProgram, TestRun_exBatchShell.
+- Fixed (2026-12-08): a missing shell gives nvi's two lines, "Error: execl: `<shell>`: No such file or directory", then "\<cmd>: exited with status 127", for :sh, :! (terminal, capture path, ex mode) and batch. Left: a relative shell name and a filter with a missing shell ([D412](#D412), [D413](#D413)). Tests: TestShellMissingProgram, TestRun_exBatchShell.
 - Found by: research agent r1term
 
 <a id="D365"></a>
@@ -6465,7 +6465,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi ex_shell.c has no batch check. The govi message comes from engine/shell.go:172. The same batch family: `:stop` / `:suspend` ([D130](#D130)).
 - Proposed (Fable, 2026-12-08): keep govi (other reason): nvi's result depends on how much of the script its stdio has already read (confirmed by the long-script run), so it cannot be copied faithfully. One part could still follow nvi: go on with the script instead of stopping with exit 1 (engine/shell.go:172). Low value.
 - **Decided (user, 2026-12-08):** follow nvi: batch `sh`, and batch `:stop` / `:suspend` ([D130](#D130)), let the script go on as nvi does.
-- Fixed (2026-12-08): batch sh runs "<shell> -i" with the editor's own streams after nvi's newline. A short script's shell sees end of input and the script goes on; a long script's rest is read by the shell, and its failing status stops the script, as in nvi. Only the split point differs (read buffer sizes). Tests: TestRun_exBatchShell, TestRun_exBatchShellReadsRestOfScript.
+- Fixed (2026-12-08): batch sh runs "\<shell> -i" with the editor's own streams after nvi's newline. A short script's shell sees end of input and the script goes on; a long script's rest is read by the shell, and its failing status stops the script, as in nvi. Only the split point differs (read buffer sizes). Tests: TestRun_exBatchShell, TestRun_exBatchShellReadsRestOfScript.
 - Found by: research agent r1term
 
 <a id="D370"></a>
@@ -6497,7 +6497,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi vi/v_txt.c:2750-2754 `msgq(sp, M_BERR, "Unmatched %s", KEY_NAME(sp, endc))` when cs_prev reaches the start of the file; common/msg.c turns M_BERR into a bell alone unless `verbose` is set. Not an nvi bug. govi: engine/viinsert.go (findOpenMatch's false result is ignored).
 - Proposed (Fable, 2026-12-08): follow nvi. The user followed nvi on bells ([D203](#D203)). GoVi.app: the same bell applies.
 - **Decided (user, 2026-12-08):** follow the proposal above.
-- Fixed (2026-12-08): an unmatched ")" or "}" rings the bell, or with verbose shows "Unmatched )", which the next key erases; skipped when keys are waiting (the tcell frontend reports keys read ahead). Left: "A)<Esc>" sent in one write still rings, because tcell holds the <Esc> (needs a tcell API). Tests: TestShowmatchUnmatched, TestShowmatchKeysWaiting, frontend/tcell TestKeysTypedAhead.
+- Fixed (2026-12-08): an unmatched ")" or "}" rings the bell, or with verbose shows "Unmatched )", which the next key erases; skipped when keys are waiting (the tcell frontend reports keys read ahead). Left: "A)\<Esc>" sent in one write still rings, because tcell holds the `<Esc>` (needs a tcell API). Tests: TestShowmatchUnmatched, TestShowmatchKeysWaiting, frontend/tcell TestKeysTypedAhead.
 - Found by: research agent r2timing
 
 <a id="D372"></a>
@@ -6518,18 +6518,18 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D373"></a>
 
-### D373 -- escapetime is ignored for a lone <Esc> and for cursor keys [FIXED]
+### D373 -- escapetime is ignored for a lone `<Esc>` and for cursor keys [FIXED]
 - Kind: behavioral
-- Operation(s): `escapetime`, `timeout`; <Esc> in insert and command mode; the terminal's cursor keys
+- Operation(s): `escapetime`, `timeout`; `<Esc>` in insert and command mode; the terminal's cursor keys
 - Fixture: `alpha beta gamma / second line / third line`; insert mode at the end of line 2 (`jA`)
 - Keys: `":set escapetime=N\r"` (N = 1, 5, 20, 0) or `":set notimeout\r"`, then Esc ; Esc, a gap of G ms, `"[A"` (G = 0, 30, 80, 150, 300) ; command mode `":set escapetime=5\r"` then Esc
-- nvi: <Esc> resolves after escapetime: about 110 ms (1), 510 ms (5), 2000 ms (20). With escapetime=0 or notimeout it waits for the next key, however long. In command mode the bell comes at about 500 ms (escapetime=5). Esc and `[A` up to escapetime apart are one cursor-up key (cursor up at G=80 with escapetime=1 and 5).
-- govi: <Esc> resolves after 63-78 ms whatever escapetime or timeout say. Esc and `[A` form a cursor key only within about 50 ms. At G=80 and above, Esc leaves insert mode and `[A` gives "Usage: [[".
+- nvi: `<Esc>` resolves after escapetime: about 110 ms (1), 510 ms (5), 2000 ms (20). With escapetime=0 or notimeout it waits for the next key, however long. In command mode the bell comes at about 500 ms (escapetime=5). Esc and `[A` up to escapetime apart are one cursor-up key (cursor up at G=80 with escapetime=1 and 5).
+- govi: `<Esc>` resolves after 63-78 ms whatever escapetime or timeout say. Esc and `[A` form a cursor key only within about 50 ms. At G=80 and above, Esc leaves insert mode and `[A` gives "Usage: [[".
 - Reproduced: research agent r2timing (goterm timing probe), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (2/2: esc1 111/113 vs 63/64 ms, esc5 508/515 vs 63/64 ms, notimeout, arrow80 with escapetime 1 and 5)
-- Notes: nvi installs the terminal's key strings as maps (cl/cl_term.c), so every <Esc> is a partial map match; common/key.c v_event_get times it with O_ESCAPETIME, or not at all for `notimeout` or 0 (cl_read.c `tp = NULL`). govi decodes escape sequences in tcell with a fixed timer (tcell input.go escTimeout), so the engine never sees <Esc> as a prefix. govi does honor escapetime for a user map whose left side starts with <Esc>. This is the "Left: escapetime for terminal escape sequences" part of [D151](#D151). Side effect: in `3A)<Esc>` sent in one write govi briefly flashes the showmatch (~40 ms) while tcell holds the <Esc>; nvi skips the flash because keys are waiting (v_txt.c:1411).
-- Proposed (Fable, 2026-12-08): follow nvi in the terminal. A user on a slow link raises escapetime so that arrow keys split across packets still work; in govi such a key becomes Esc plus "[A". The escapetime=0 / notimeout result is nvi's documented timeout behavior, not a bug. Effort medium (the tcell fork's escTimeout must take the option's value, including "never"). At the default the difference is about 40 ms. GoVi.app differs: keys arrive as events, so <Esc> should resolve at once there.
+- Notes: nvi installs the terminal's key strings as maps (cl/cl_term.c), so every `<Esc>` is a partial map match; common/key.c v_event_get times it with O_ESCAPETIME, or not at all for `notimeout` or 0 (cl_read.c `tp = NULL`). govi decodes escape sequences in tcell with a fixed timer (tcell input.go escTimeout), so the engine never sees `<Esc>` as a prefix. govi does honor escapetime for a user map whose left side starts with `<Esc>`. This is the "Left: escapetime for terminal escape sequences" part of [D151](#D151). Side effect: in `3A)<Esc>` sent in one write govi briefly flashes the showmatch (~40 ms) while tcell holds the `<Esc>`; nvi skips the flash because keys are waiting (v_txt.c:1411).
+- Proposed (Fable, 2026-12-08): follow nvi in the terminal. A user on a slow link raises escapetime so that arrow keys split across packets still work; in govi such a key becomes Esc plus "[A". The escapetime=0 / notimeout result is nvi's documented timeout behavior, not a bug. Effort medium (the tcell fork's escTimeout must take the option's value, including "never"). At the default the difference is about 40 ms. GoVi.app differs: keys arrive as events, so `<Esc>` should resolve at once there.
 - **Decided (user, 2026-12-08):** follow the proposal above.
-- Fixed (2026-12-08): the tcell frontend gives the engine its key sequences (Engine.SetTermKeys), matched like maps: a lone <Esc> waits escapetime (less tcell's 60 ms), or with escapetime=0 / notimeout until the next key, and a split "<Esc>[A" is still the up key. GoVi.app sets none, so <Esc> is taken at once. At the default escapetime a lone <Esc> now takes about 100 ms, as in nvi. Left: the one-write showmatch case of D371. Tests: TestTermKeysEscapeTime, TestNoTermKeysEscapeAtOnce, frontend/tcell TestTermKeysWaits, TestTermKeySeqsDecode, cmd/govi TestPtySplitCursorKey.
+- Fixed (2026-12-08): the tcell frontend gives the engine its key sequences (Engine.SetTermKeys), matched like maps: a lone `<Esc>` waits escapetime (less tcell's 60 ms), or with escapetime=0 / notimeout until the next key, and a split "\<Esc>[A" is still the up key. GoVi.app sets none, so `<Esc>` is taken at once. At the default escapetime a lone `<Esc>` now takes about 100 ms, as in nvi. Left: the one-write showmatch case of D371. Tests: TestTermKeysEscapeTime, TestNoTermKeysEscapeAtOnce, frontend/tcell TestTermKeysWaits, TestTermKeySeqsDecode, cmd/govi TestPtySplitCursorKey.
 - Found by: research agent r2timing
 
 <a id="D374"></a>
@@ -6541,11 +6541,11 @@ checked; entries checked only by reading nvi's source say so.
 - Keys: `"d0"` ; `"y0P"` ; `"c0X\x1b"` ; `"c^X\x1b"` ; `"d^"` ; `"2Gd0"` ; `">0"` ; `"!0cat\r"`
 - nvi: the command fails with one bell and changes nothing. `y0P` / `y^P`: the P then says "The default buffer is empty". `c0X<Esc>` / `c^X<Esc>`: the `c` fails (no insert mode), so the typed `X` and `<Esc>` run as vi commands: 3 bells in all, text unchanged on `["a",...]`; on the indented fixture `c^X<Esc>` leaves the line as " indented text" (the X deleted a blank) and 2 bells. `>0`, `<0` and `!0` fail with a bell.
 - govi: no bell; `d0`, `y0`, `>0` do nothing; `y0P` pastes an empty string with no message; `c0X<Esc>` enters insert mode and gives "Xa" (`c^X<Esc>` gives "  Xindented text"); `>0` indents the line.
-- Reproduced: research agent r3motion (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (16 cases, 1 run each, final <Esc> followed by a 1.1 s wait)
+- Reproduced: research agent r3motion (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (16 cases, 1 run each, final `<Esc>` followed by a 1.1 s wait)
 - Notes: nvi vi/v_left.c v_zero: "The 0 command succeeded if used as a command in the first column but failed if used as a motion component in the same situation" (`v_sol` then `return (1)`); v_first: the same for `^` on the first non-blank. An historic compatibility rule, not an nvi bug. The `h` and `b` forms at column 0 already match ([D203](#D203): `dh` re-checked, same).
 - Proposed (Fable, 2026-12-08): follow nvi. A stated historic rule. Note the visible consequence: `c0X<Esc>` at column 0 then runs `X` and `<Esc>` as commands, as in nvi.
 - **Decided (user, 2026-12-08):** follow the proposal above.
-- Fixed (2026-12-08): `0` as a motion from column 0 and `^` from the first non-blank fail with the bell (verbose: "Already in the first column"), also in an empty file, as nvi's v_zero/v_first. `y0P` says "The default buffer is empty", and `c0X<Esc>` runs `X` and <Esc> as commands. Left: with verbose govi also rings ([D416](#D416)). Test: engine/motionempty_test.go TestOperatorEmptyRangeFails.
+- Fixed (2026-12-08): `0` as a motion from column 0 and `^` from the first non-blank fail with the bell (verbose: "Already in the first column"), also in an empty file, as nvi's v_zero/v_first. `y0P` says "The default buffer is empty", and `c0X<Esc>` runs `X` and `<Esc>` as commands. Left: with verbose govi also rings ([D416](#D416)). Test: engine/motionempty_test.go TestOperatorEmptyRangeFails.
 - Found by: research agent r3motion
 
 <a id="D375"></a>
@@ -6558,10 +6558,10 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: one bell for each, nothing changes (with `verbose`, "The file is empty"). `yGP`: the P then says "The default buffer is empty". `c` forms (`cGX<Esc>`) and `!G` run as historic vi allows and match govi.
 - govi: no bell for `d y < >`; `yGP` pastes silently.
 - Reproduced: research agent r3motion (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (14 cases, 1 run each; `cG`, `!G`, `dd`, `x` match)
-- Notes: nvi vi/vi.c:795-815 and 869-882: "If the current line is missing, i.e. the file is empty, historic vi allowed c<motion> or !<motion> to insert text. Otherwise fail -- most motion commands will have already failed, but some, e.g. G, succeed in empty files": `v_emsg(sp, NULL, VIM_EMPTY)` returns 1 (bell). Deliberate.
+- Notes: nvi vi/vi.c:795-815 and 869-882: "If the current line is missing, i.e. the file is empty, historic vi allowed c\<motion> or !\<motion> to insert text. Otherwise fail -- most motion commands will have already failed, but some, e.g. G, succeed in empty files": `v_emsg(sp, NULL, VIM_EMPTY)` returns 1 (bell). Deliberate.
 - Proposed (Fable, 2026-12-08): follow nvi. Only `c` and `!` may act on an empty file; the rest fail with VIM_EMPTY. One empty-file check in the operator dispatch. This also covers `d}` / `y}` in an empty file ([D061](#D061)).
 - **Decided (user, 2026-12-08):** follow the proposal above.
-- Fixed (2026-12-08): in an empty file an operator other than c and ! fails with VIM_EMPTY after its motion succeeds (dG dH dL dM d} d'a yG <G >G d_ ~G); d) rings as cs_init does. The dd/yy message is nvi's "The file is empty". Left: the verbose bell ([D416](#D416)); `` d`a `` keeps govi ([D380](#D380)). Test: TestOperatorEmptyFile.
+- Fixed (2026-12-08): in an empty file an operator other than c and ! fails with VIM_EMPTY after its motion succeeds (dG dH dL dM d} d'a yG \<G >G d_ ~G); d) rings as cs_init does. The dd/yy message is nvi's "The file is empty". Left: the verbose bell ([D416](#D416)); `` d`a `` keeps govi ([D380](#D380)). Test: TestOperatorEmptyFile.
 - Found by: research agent r3motion
 
 <a id="D376"></a>
@@ -6614,18 +6614,18 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D379"></a>
 
-### D379 -- A count before ' or `: nvi says "Usage: '['a-z]", govi says nothing [FIXED]
+### D379 -- A count before ' or `` ` ``: nvi says "Usage: '['a-z]", govi says nothing [FIXED]
 - Kind: cosmetic (message)
-- Operation(s): `3'a` `3'z` `3''` `3`a` `3'<` and as targets `d3'z`
+- Operation(s): `3'a` `3'z` `3''` `` 3`a `` `3'<` and as targets `d3'z`
 - Fixture: `["a","bc","","d e","fgh ijk."]`
-- Keys: `"3'z"` ; `"3''"` ; `"G3`z"` ; `"maG3'<"`
-- nvi: the message "Usage: '['a-z]" (or "Usage: `[`a-z]" for the back-tick) and no bell. The cursor does not move. The character after the mark command is then read as a new command.
+- Keys: `"3'z"` ; `"3''"` ; `` "G3`z" `` ; `"maG3'<"`
+- nvi: the message "Usage: '['a-z]" (or `` "Usage: `[`a-z]" `` for the back-tick) and no bell. The cursor does not move. The character after the mark command is then read as a new command.
 - govi: the same cursor and bells, but no message.
 - Reproduced: research agent r3motion (goterm), 2026-12-08; re-checked at HEAD 27ed928 by catmerge (4 of 5 forms differ; `3'a` matches)
-- Notes: the vikeys table has no V_CNT for ' and `, so vi.c:638 prints the usage via `v_emsg(VIM_USAGE)` (vi/v_cmd.c:171 and 380). Fable's probe confirmed the key handling already matches (`3'aX<Esc>` appends "X" in both, `d3'zdd` leaves the same buffer), so only the message is missing.
+- Notes: the vikeys table has no V_CNT for ' and `` ` ``, so vi.c:638 prints the usage via `v_emsg(VIM_USAGE)` (vi/v_cmd.c:171 and 380). Fable's probe confirmed the key handling already matches (`3'aX<Esc>` appends "X" in both, `d3'zdd` leaves the same buffer), so only the message is missing.
 - Proposed (Fable, 2026-12-08): follow nvi. Small: engine vi command dispatch.
 - **Decided (user, 2026-12-08):** follow the proposal above.
-- Fixed (2026-12-08): the usage message was set but cleared by the next key. As in nvi, a message now stays on the message line while the next command is only partly typed, and goes when that command ends or text input starts. This applies to every message (3'z, 3mz, 3`"). Left: after a colon error and a partial command nvi redraws the message without its period and parks the cursor on the message line. Test: TestMessageStaysWhileTyping.
+- Fixed (2026-12-08): the usage message was set but cleared by the next key. As in nvi, a message now stays on the message line while the next command is only partly typed, and goes when that command ends or text input starts. This applies to every message (3'z, 3mz, `` 3`" ``). Left: after a colon error and a partial command nvi redraws the message without its period and parks the cursor on the message line. Test: TestMessageStaysWhileTyping.
 - Found by: research agent r3motion
 
 <a id="D380"></a>
@@ -6929,7 +6929,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: no lisp behavior differs (autoindent, `( )`, showmatch, `]]`: addendum). [D139](#D139) / [D247](#D247) are [OUT OF SCOPE (lisp)] and record that copying the messages was "never decided: ask".
 - Proposed (Fable, 2026-12-08): needs the user: should govi print nvi's "The lisp option is not implemented."? Recommendation: yes; the statement is equally true of govi, the option's behavior already matches, and the user follows nvi on messages. Note the effect: `set lisp` in EXINIT then gives a Press Enter prompt at every start, as in nvi.
 - **Decided (user, 2026-12-08):** follow nvi: print "The lisp option is not implemented." when lisp is set, as nvi does.
-- Fixed (2026-12-08): any change of lisp says "The lisp option is not implemented" without failing the :set: on the status row, in ex, as "EXINIT, 1: ..." / "<file>, N: ..." / "-c option, 1: ..." with the Press Enter prompt at startup; ex -l prints it before the file status, vi -l does not. Tests: engine TestLispMessageD398, TestLispArgD398; cmd/govi TestRun_lispFlagMessage.
+- Fixed (2026-12-08): any change of lisp says "The lisp option is not implemented" without failing the :set: on the status row, in ex, as "EXINIT, 1: ..." / "\<file>, N: ..." / "-c option, 1: ..." with the Press Enter prompt at startup; ex -l prints it before the file status, vi -l does not. Tests: engine TestLispMessageD398, TestLispArgD398; cmd/govi TestRun_lispFlagMessage.
 - Found by: research agent r4excfg
 
 <a id="D399"></a>
@@ -7012,7 +7012,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "Error: script, 2: f.txt: File too large" and "f.txt: WARNING: FILE TRUNCATED", exit 1; nvi writes in place, so the file is left at 512 bytes (with SIGXFSZ not ignored nvi is killed, exit 153). The buffer stays modified (ex/ex_write.c ex_writefp, common/exf.c file_write).
 - govi: no message, exit 0; the truncated temp file was renamed over the file, modified was cleared and the recovery file deleted.
 - Reproduced: Gemini code review (G-1), re-run by the main session, 2026-12-08
-- Fixed (2026-12-08, user: fix the confirmed review bugs): writes go through a 64 KiB buffer (also Gemini G-34, two unbuffered syscalls per line before); every write, flush, fsync (regular files only, as nvi) and close is checked. A failure reports nvi's "Error: name: <strerror>", removes the temp file so the old file stays whole (nvi's truncation is not copied), keeps the buffer modified and the recovery file, and `:wq` does not quit. The in-place fallback (iOS) adds nvi's "WARNING: FILE TRUNCATED" when it did truncate. Left: in the terminal the emergency signal handler still kills govi on SIGXFSZ ([D406](#D406)); filters ignore write errors on the child's stdin. Tests: engine/writefail_test.go TestWriteFailUnderFileSizeLimit, TestWriteAppendDevNull, TestWriteLargeBufferExact; cmd/govi/batchwrite_test.go TestRun_exBatchWriteFail.
+- Fixed (2026-12-08, user: fix the confirmed review bugs): writes go through a 64 KiB buffer (also Gemini G-34, two unbuffered syscalls per line before); every write, flush, fsync (regular files only, as nvi) and close is checked. A failure reports nvi's "Error: name: \<strerror>", removes the temp file so the old file stays whole (nvi's truncation is not copied), keeps the buffer modified and the recovery file, and `:wq` does not quit. The in-place fallback (iOS) adds nvi's "WARNING: FILE TRUNCATED" when it did truncate. Left: in the terminal the emergency signal handler still kills govi on SIGXFSZ ([D406](#D406)); filters ignore write errors on the child's stdin. Tests: engine/writefail_test.go TestWriteFailUnderFileSizeLimit, TestWriteAppendDevNull, TestWriteLargeBufferExact; cmd/govi/batchwrite_test.go TestRun_exBatchWriteFail.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-1, G-34)
 
 <a id="D405"></a>
@@ -7025,7 +7025,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: appends the line and writes it; exit 0, 70007 bytes.
 - govi: the line and everything after it were dropped; exit 0, file unchanged.
 - Reproduced: Gemini code review (G-13), re-run by the main session, 2026-12-08
-- Fixed (2026-12-08, user: fix the confirmed review bugs): batch lines are read whole, any length; a failed read says "Error: input: <reason>" and exits 1 (nvi cl_read M_SYSERR "input"). Tests: cmd/govi/batchwrite_test.go TestRun_exBatchLongLine, TestRun_exBatchReadError.
+- Fixed (2026-12-08, user: fix the confirmed review bugs): batch lines are read whole, any length; a failed read says "Error: input: \<reason>" and exits 1 (nvi cl_read M_SYSERR "input"). Tests: cmd/govi/batchwrite_test.go TestRun_exBatchLongLine, TestRun_exBatchReadError.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-13)
 
 <a id="D406"></a>
@@ -7079,7 +7079,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "^V isn't a vi command" (or "^Q ..."); the next key also runs.
 - Reproduced: keysdisp fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
-- Fixed (2026-12-09, user: follow nvi): ^V and ^Q are skipped wherever a vi command key is read (nvi v_key K_VLNEXT): no message, and the next key runs as a command, count digit or motion (2^Vx, d^Vl); ^V<esc> is a lone <escape>. Left: ^V then ^C still says "Interrupted", as the local nvi does (its quoting is at the tty). Test: engine/keysdisp_test.go TestCtrlVInCommandMode.
+- Fixed (2026-12-09, user: follow nvi): ^V and ^Q are skipped wherever a vi command key is read (nvi v_key K_VLNEXT): no message, and the next key runs as a command, count digit or motion (2^Vx, d^Vl); ^V\<esc> is a lone `<escape>`. Left: ^V then ^C still says "Interrupted", as the local nvi does (its quoting is at the tty). Test: engine/keysdisp_test.go TestCtrlVInCommandMode.
 - Found by: keysdisp fix agent
 
 <a id="D410"></a>
@@ -7313,7 +7313,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: startup fix agent, 2026-12-08
 - Notes: related to [D349](#D349).
 - **Decided (user, 2026-12-09):** follow nvi (with [D349](#D349)).
-- Fixed (2026-12-09, user: follow nvi): the startup files run on nvi's ex screen, so N, Next, bg, fg, res, vs, E give "EXINIT, 1: <name>: command not available in ex mode"; sc gives "The script command is only available in vi mode" (after the secure and address checks), though govi still has no :script; :vi in a startup file is ex's (usage error with a file name, open option checked). Test: engine TestStartupViOnlyD426.
+- Fixed (2026-12-09, user: follow nvi): the startup files run on nvi's ex screen, so N, Next, bg, fg, res, vs, E give "EXINIT, 1: `<name>`: command not available in ex mode"; sc gives "The script command is only available in vi mode" (after the secure and address checks), though govi still has no :script; :vi in a startup file is ex's (usage error with a file name, open option checked). Test: engine TestStartupViOnlyD426.
 - Found by: startup fix agent
 
 <a id="D427"></a>
@@ -7437,7 +7437,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "File backup failed: ..." and recovery is turned off for the file (common/recover.c rcv_sync); the database sync calls fsync.
 - govi: no message; the dirty flag is cleared, so the stale recovery file is not retried until the next change (engine/recovery.go syncRecovery); a failed first write leaves an empty placeholder; no Sync before the rename, so a power loss can leave an empty recovery file.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
-- Fixed (2026-12-09, user: fix one at a time): a recovery file that cannot be written is reported as nvi does and recovery is turned off for that file (shared by its split screens), as nvi clears F_RCV_ON. First change: "Error: <recdir>: <reason>" or "Error: Preservation failed: <file>: <reason>", then "Modifications not recoverable if the session fails". Later write: "Error: File backup failed: <recovery file>: <reason>", once; the last good recovery file is kept. :preserve then says "Preservation of this file not possible"; only a new edit of the file (:e!) turns recovery on again, not :w (as nvi). Each write goes to a temporary file that is fsynced, then renamed (directory fsynced), so no empty or partial recovery file is left. A report raised while a prompt or the colon line is up is shown with the next command. Left: nvi reports an unwritable recdir when the file is opened ([D455](#D455)); a recdir made unwritable after the first change stops govi (atomic rename) where nvi goes on writing its backing file in place. Tests: engine/recoveryfail_test.go TestRecoveryFirstWriteFailsD435, TestRecoveryLaterWriteFailsD435, TestRecoveryWriteFaultD435, TestPreserveSyncFailsD435, TestRecoveryOffPerFileD435, TestRecoveryFailExModeD435, TestRecoveryFailShownLaterD435; cmd/govi TestRun_exBatchWriteFail.
+- Fixed (2026-12-09, user: fix one at a time): a recovery file that cannot be written is reported as nvi does and recovery is turned off for that file (shared by its split screens), as nvi clears F_RCV_ON. First change: "Error: `<recdir>`: \<reason>" or "Error: Preservation failed: `<file>`: \<reason>", then "Modifications not recoverable if the session fails". Later write: "Error: File backup failed: `<recovery file>`: \<reason>", once; the last good recovery file is kept. :preserve then says "Preservation of this file not possible"; only a new edit of the file (:e!) turns recovery on again, not :w (as nvi). Each write goes to a temporary file that is fsynced, then renamed (directory fsynced), so no empty or partial recovery file is left. A report raised while a prompt or the colon line is up is shown with the next command. Left: nvi reports an unwritable recdir when the file is opened ([D455](#D455)); a recdir made unwritable after the first change stops govi (atomic rename) where nvi goes on writing its backing file in place. Tests: engine/recoveryfail_test.go TestRecoveryFirstWriteFailsD435, TestRecoveryLaterWriteFailsD435, TestRecoveryWriteFaultD435, TestPreserveSyncFailsD435, TestRecoveryOffPerFileD435, TestRecoveryFailExModeD435, TestRecoveryFailShownLaterD435; cmd/govi TestRun_exBatchWriteFail.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-9); verified 2026-12-08
 
 <a id="D436"></a>
@@ -7710,10 +7710,10 @@ checked; entries checked only by reading nvi's source say so.
 - Operation(s): opening a file when the recovery directory cannot be written
 - Fixture: `f.txt`; recdir mode 0500
 - Keys: `vi f.txt`; then `:pre`
-- nvi: on open, "Error: <recdir>: Permission denied", "Modifications not recoverable if the session fails", Press any key (common/exf.c file_init -> recover.c rcv_tmp); `:pre` says "Preservation of this file not possible".
+- nvi: on open, "Error: `<recdir>`: Permission denied", "Modifications not recoverable if the session fails", Press any key (common/exf.c file_init -> recover.c rcv_tmp); `:pre` says "Preservation of this file not possible".
 - govi: opens silently; the same two messages come at the first change.
 - Reproduced: fixd435 agent (goterm), 2026-12-09
-- Fixed (2026-12-09, user: lean on Grok): an unwritable, missing, non-directory or empty recovery directory is reported when the file is opened, as nvi's rcv_tmp does ("Error: <recdir>: <errno>" or "No recdir edit option specified", then "Modifications not recoverable if the session fails"); vi with no -c shows it on the first screen ("Press any key to continue:"), ex, a batch script and vi -c print it first. Recovery stays off for that file until it is edited again (:e, :n, :e!); a split sharing the file does not report twice; :preserve says "Preservation of this file not possible". No file is created in the directory at open (nvi creates its vi.XXXXXX database there). A missing directory is made 01777, as nvi's (2026-12-24; it was 0700, so the first user to run govi locked the others out of the shared /var/tmp/vi.recover): TestRecdirIsShared. Left: a full disk or read-only filesystem still shows at the first change (D435's report); a batch script does not stop at Press Enter ([D320](#D320)); [D471](#D471). Tests: engine/recoveryopen_test.go TestRecoveryOpenUnwritableD455, TestRecoveryOpenExStartupD455, TestRecoveryOpenColonD455, TestRecoveryOpenSplitD455, TestRecoveryOpenDirFormsD455, TestRecoveryOpenNewlineD455; cmd/govi/recoveryopen_test.go TestRun_recoveryOpenStartupD455, TestRun_exBatchRecdirD455.
+- Fixed (2026-12-09, user: lean on Grok): an unwritable, missing, non-directory or empty recovery directory is reported when the file is opened, as nvi's rcv_tmp does ("Error: `<recdir>`: \<errno>" or "No recdir edit option specified", then "Modifications not recoverable if the session fails"); vi with no -c shows it on the first screen ("Press any key to continue:"), ex, a batch script and vi -c print it first. Recovery stays off for that file until it is edited again (:e, :n, :e!); a split sharing the file does not report twice; :preserve says "Preservation of this file not possible". No file is created in the directory at open (nvi creates its vi.XXXXXX database there). A missing directory is made 01777, as nvi's (2026-12-24; it was 0700, so the first user to run govi locked the others out of the shared /var/tmp/vi.recover): TestRecdirIsShared. Left: a full disk or read-only filesystem still shows at the first change (D435's report); a batch script does not stop at Press Enter ([D320](#D320)); [D471](#D471). Tests: engine/recoveryopen_test.go TestRecoveryOpenUnwritableD455, TestRecoveryOpenExStartupD455, TestRecoveryOpenColonD455, TestRecoveryOpenSplitD455, TestRecoveryOpenDirFormsD455, TestRecoveryOpenNewlineD455; cmd/govi/recoveryopen_test.go TestRun_recoveryOpenStartupD455, TestRun_exBatchRecdirD455.
 - Found by: fixd435 agent
 
 <a id="D456"></a>
@@ -7929,11 +7929,11 @@ checked; entries checked only by reading nvi's source say so.
 - Operation(s): `:E file` when recdir is not writable
 - Fixture: recdir mode 0500; a.txt, b.txt
 - Keys: `vi a.txt`, dismiss the report, `:E b.txt`
-- nvi: the overlay is "Error: <recdir>: Permission denied.", a padded "b.txt ... ." line, "b.txt: unmodified: line 1", then "Press any key to continue: ".
+- nvi: the overlay is "Error: `<recdir>`: Permission denied.", a padded "b.txt ... ." line, "b.txt: unmodified: line 1", then "Press any key to continue: ".
 - govi: the overlay is the two recovery lines and "Press any key to continue: "; the new file's text is already drawn and its status is not in the overlay.
 - Reproduced: fixd455 agent (goterm), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
-- Fixed (2026-12-09, user: follow nvi): the overlay is "Error: <recdir>: Permission denied.", the new screen's modeline over the second message with its period at the old end ("b.txt ... ."), the file status, then "Press any key to continue:", none of it in inverse video; the new screen's rows show the old text until the key, and when the new screen opens above, the old screen shows its modeline until then. Left: `:vs` gets the overlay order but not the old text. Test: engine/recoveryopen_test.go TestRecoveryOpenSplitOverlayD471.
+- Fixed (2026-12-09, user: follow nvi): the overlay is "Error: `<recdir>`: Permission denied.", the new screen's modeline over the second message with its period at the old end ("b.txt ... ."), the file status, then "Press any key to continue:", none of it in inverse video; the new screen's rows show the old text until the key, and when the new screen opens above, the old screen shows its modeline until then. Left: `:vs` gets the overlay order but not the old text. Test: engine/recoveryopen_test.go TestRecoveryOpenSplitOverlayD471.
 - Found by: fixd455 agent
 
 <a id="D472"></a>
@@ -8222,7 +8222,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixshell agent (batch), 2026-12-09
 - Notes: compare [D468](#D468) (exit during parse, now fixed).
 - **Decided (user, 2026-12-09, round 2):** follow nvi.
-- Fixed (2026-12-09, user: follow nvi): a cscope that prints the count and exits before `>> ` is dropped with no message (nvi read_prompt calls terminate), later connections are not queried and a command after `|` does not run. Left: `cscope add` when the first `>> ` never arrives still says "<dir>: EOF" (nvi: no message). Test: TestCscopeEOFBeforePromptD491.
+- Fixed (2026-12-09, user: follow nvi): a cscope that prints the count and exits before `>> ` is dropped with no message (nvi read_prompt calls terminate), later connections are not queried and a command after `|` does not run. Left: `cscope add` when the first `>> ` never arrives still says "\<dir>: EOF" (nvi: no message). Test: TestCscopeEOFBeforePromptD491.
 - Found by: fixshell agent
 
 <a id="D492"></a>
@@ -8369,17 +8369,17 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D502"></a>
 
-### D502 -- `U` after an insert that typed a <CR>: govi rewrites the new line [FIXED]
+### D502 -- `U` after an insert that typed a `<CR>`: govi rewrites the new line [FIXED]
 - Kind: behavioral
-- Operation(s): `U` after `i a A I o O s c R` with <CR>s in the text, and after counted `o` / `O`
+- Operation(s): `U` after `i a A I o O s c R` with \<CR>s in the text, and after counted `o` / `O`
 - Fixture: as [D499](#D499)
 - Keys: `2G4|ix<CR>y<Esc>U` (also `3ix<CR>y`, `ax<CR>y`, `3ax<CR>y`, `Ax<CR>y`, `3Ax<CR>y`, `Ix<CR>y`, `3Ix<CR>y`, `3ox`, `ox<CR>y`, `3ox<CR>y`, `3Ox`, `Ox<CR>y`, `3Ox<CR>y`, `cwX<CR>Y`, `sX<CR>Y`, `RX<CR>Y`, `3RX<CR>Y`, `ccX<CR>Y`, `SX<CR>Y`, `3ccX<CR>Y`, `c2jX<CR>Y`, `3CX<CR>Y`, each then `<Esc>U`)
 - nvi: `U` leaves the cursor line (the last line typed) as it is: `"y two three"`; for `3ox<Esc>U` the last `x` line stays `"x"`; for `c2jX<CR>Y<Esc>U` the line stays `"Y"`. It reports "1 line changed" (see [D504](#D504)).
-- govi: restores that line to a text it never had as a whole line in nvi's log: `" two three"` (the tail split off by the <CR>), `""` for the opened lines, and for `c2jX<CR>Y` / `3ccX<CR>Y` / `3CX<CR>Y` the original third line (`"\tindented line"`), cursor (2,7).
+- govi: restores that line to a text it never had as a whole line in nvi's log: `" two three"` (the tail split off by the `<CR>`), `""` for the opened lines, and for `c2jX<CR>Y` / `3ccX<CR>Y` / `3CX<CR>Y` the original third line (`"\tindented line"`), cursor (2,7).
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (25 forms)
 - Notes: nvi's txt_resolve (vi/v_txt.c:2682-2691) db_sets only the first line of the input and db_appends every later one, so the later lines have only LOG_LINE_APPEND_F records; log_setline (common/log.c:550) restores only LOG_LINE_RESET_B records for the cursor line and so changes nothing. Not an nvi bug by the code's model; compare [D010](#D010), whose `oabc<Esc>U` single-line case already matches, and whose `ccU` / `SU` sub-case (restore kept) is a different line.
-- **Decided (user, 2026-12-10, parked doc):** follow nvi: `U` leaves a line typed after a <CR> in the same insert as it is.
-- Fixed (2026-12-10, user: follow nvi): a line text input adds for a <CR> (or a wrapmargin break) is logged as an append with its final text, as nvi's txt_resolve does, so `U` leaves it as it is (all 25 forms match; `3CX<CR>Y` still differs on line 2 by [D253](#D253)). [D503](#D503), [D504](#D504) and the [D010](#D010) `ccU` / `SU` restore are unchanged. Test: engine/undoaddr_test.go TestULineTypedD502.
+- **Decided (user, 2026-12-10, parked doc):** follow nvi: `U` leaves a line typed after a `<CR>` in the same insert as it is.
+- Fixed (2026-12-10, user: follow nvi): a line text input adds for a `<CR>` (or a wrapmargin break) is logged as an append with its final text, as nvi's txt_resolve does, so `U` leaves it as it is (all 25 forms match; `3CX<CR>Y` still differs on line 2 by [D253](#D253)). [D503](#D503), [D504](#D504) and the [D010](#D010) `ccU` / `SU` restore are unchanged. Test: engine/undoaddr_test.go TestULineTypedD502.
 - Found by: hunt1
 
 <a id="D503"></a>
@@ -8577,7 +8577,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the terminal front end decodes `^[[A` as the Up key before the colon line sees the `^V`, so no map is defined ("No command map entries").
 - Reproduced: fixmaps2 agent (goterm), 2026-12-10; same at HEAD before the D159 change
 - Notes: not an nvi bug. Related: [D517](#D517), [D366](#D366) (literal-next).
-- Fixed (2026-12-10, follow nvi): the terminal front end records the bytes it reads (frontend/tcell/rawtty.go), and a cursor, editing or function key that follows a ^V goes to the engine as those bytes: the <escape> quoted and the rest as text, on the colon line, the ex a/i/c line and in text input (`:map Q ^V<Up>` lists `Q  ^[[A`). [D517](#D517) (cursor keys are not maps) unchanged; GoVi.app has no terminal keys. Left: `A<Up>^V<Down>x` is [D223](#D223). Tests: frontend/tcell/quotekey_test.go TestEscSeqLen, TestQuoteTrackerD516, TestQuotedKeyInputD516.
+- Fixed (2026-12-10, follow nvi): the terminal front end records the bytes it reads (frontend/tcell/rawtty.go), and a cursor, editing or function key that follows a ^V goes to the engine as those bytes: the `<escape>` quoted and the rest as text, on the colon line, the ex a/i/c line and in text input (`:map Q ^V<Up>` lists `Q  ^[[A`). [D517](#D517) (cursor keys are not maps) unchanged; GoVi.app has no terminal keys. Left: `A<Up>^V<Down>x` is [D223](#D223). Tests: frontend/tcell/quotekey_test.go TestEscSeqLen, TestQuoteTrackerD516, TestQuotedKeyInputD516.
 - Found by: fixmaps2 agent
 
 <a id="D517"></a>
@@ -8639,7 +8639,7 @@ checked; entries checked only by reading nvi's source say so.
 - Kind: cosmetic
 - Operation(s): a colon command with output right after switching from ex to vi
 - Fixture: main.txt, 4 lines
-- Keys: `ex main.txt`, then `vi<CR>`, then `:1,2p<CR>` (also with `k` in between, or the <CR> sent separately)
+- Keys: `ex main.txt`, then `vi<CR>`, then `:1,2p<CR>` (also with `k` in between, or the `<CR>` sent separately)
 - nvi: no output and no prompt; the screen still shows the file, cursor (1,0).
 - govi: the two lines under the divider and "Press any key to continue [: to enter more ex commands]:".
 - Reproduced: fixmisc3 agent (goterm), 2026-12-10; main session (goterm, 300 ms and 1500 ms between `vi` and the command: the same), 2026-12-10
@@ -9187,12 +9187,12 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D563"></a>
 
-### D563 -- notimeout: a lone <Esc> is held for the next key
+### D563 -- notimeout: a lone `<Esc>` is held for the next key
 - Kind: behavior
-- Operation(s): `:set notimeout` with <Esc> in input mode, and a map whose expansion ends in <Esc>
+- Operation(s): `:set notimeout` with `<Esc>` in input mode, and a map whose expansion ends in `<Esc>`
 - Fixture: empty file
 - Keys: `:set notimeout<CR>`, `ione<Esc>`, wait 1 s
-- nvi: holds the <Esc> (it could start a mapped key sequence) until the next key; the cursor stays where it was, still in input mode.
+- nvi: holds the `<Esc>` (it could start a mapped key sequence) until the next key; the cursor stays where it was, still in input mode.
 - govi: ends the input at once (cursor (0,3)).
 - Reproduced: parity review (option checks, goterm, twice), 2026-12-10
 - Notes: related [D548](#D548) (escapetime).
@@ -9214,7 +9214,7 @@ checked; entries checked only by reading nvi's source say so.
 
 ### D565 -- verbose: messages for failed character searches, marks and `%`
 - Kind: cosmetic
-- Operation(s): `:set verbose` with failing `f F t T ; , ' `` ` `` %`
+- Operation(s): `:set verbose` with failing `` f F t T ; , ' ` % ``
 - Fixture: a line `abc (def`
 - Keys: `:set verbose<CR>`, then `fz`; `;` with no previous search; `'a` with mark a unset; `%` on a line with no bracket; `f(%`
 - nvi: "z not found", "No previous F, f, T or t search", "Mark a: not set", "No match character on this line", "Matching character not found".
@@ -9558,11 +9558,11 @@ Coverage summary). What is still not tested:
 - `^Z`, `:stop`, `:suspend`: tested under a real job-control shell (stopped screen, repaint, autowrite, pending commands, ^Z during `:!`). Still untested: a terminal resize while the editor is stopped (the harness cannot resize a running pty), SIGCONT from anything other than the shell's `fg`, and `^Z` in a split screen (`:sp` is not an nvi command; `:E` / `:vs` screens were not tried). Differences: [D362](#D362), [D368](#D368), [D130](#D130), [D290](#D290).
 - `:sh`: tested (way out and back, exit status, missing and empty `shell`, ^C and ^Z in the inner shell, Q mode, batch). A rare "child setpgid ... Operation not permitted" message seen once from govi's inner shell did not reproduce in 20 runs. Differences: [D363](#D363), [D364](#D364), [D365](#D365), [D367](#D367), [D369](#D369).
 - `^S` and `^Q`: tested with ixon (the default) and with `-ixon`; tty modes compared. Differences: [D366](#D366), [D222](#D222).
-- The bell for motions: tested (every motion bare and as a d / c / y target with counts, 12,060 cases). Still untested: `H M L ^N ^P` with a file longer than the screen (the sweep used a 12-row screen and files of up to 7 lines). The `c...<Esc>` cases that agreed in the sweep's first pass were not re-run with the longer <Esc> wait.
+- The bell for motions: tested (every motion bare and as a d / c / y target with counts, 12,060 cases). Still untested: `H M L ^N ^P` with a file longer than the screen (the sweep used a 12-row screen and files of up to 7 lines). The `c...<Esc>` cases that agreed in the sweep's first pass were not re-run with the longer `<Esc>` wait.
 - The sentence-motion operator family: tested (3,990 cases). Differences: [D058](#D058), [D376](#D376), [D378](#D378). Cases that make nvi crash cannot be followed by further keys.
 - A form-feed section boundary, `[[ ]] { }` over ^L lines and the section macros: tested (3,200 cases): ^L boundaries match; the macros are [D060](#D060); the end-of-file operator rule is [D377](#D377). The nroff names in `paragraphs` were not enumerated beyond the default list and the fixtures tried.
 - The `c` (confirm) flag of `:s`: tested in batch, ex mode and vi (about 110 cases). Differences: [D383](#D383), [D384](#D384), [D385](#D385), [D386](#D386). Still untested: a two-byte UTF-8 answer key (nvi counts it as two answers, govi as one; locale dependent).
-- The showmatch flash timing (`matchtime` 1, 7, 30, 0) and key timing (`keytime`, `escapetime`, `timeout`): tested, 58 cases, three runs each by the research agent and two by the re-check. Differences: [D370](#D370), [D371](#D371), [D372](#D372), [D373](#D373). Still untested: `matchtime` above 30, real slow links, <Esc> in ex mode (Q), on the colon line and at the search prompt, maps with three or more pending keys beyond the `xyz` case, and the GUI hosts (GoviMatchTimeMS and the host key paths).
+- The showmatch flash timing (`matchtime` 1, 7, 30, 0) and key timing (`keytime`, `escapetime`, `timeout`): tested, 58 cases, three runs each by the research agent and two by the re-check. Differences: [D370](#D370), [D371](#D371), [D372](#D372), [D373](#D373). Still untested: `matchtime` above 30, real slow links, `<Esc>` in ex mode (Q), on the colon line and at the search prompt, maps with three or more pending keys beyond the `xyz` case, and the GUI hosts (GoviMatchTimeMS and the host key paths).
 - A local `./.exrc` with `exrc` set: tested (76 cases: sources, order, ownership and permission checks, errors, symlinks, hard links, other directories). Differences: [D387](#D387)-[D391](#D391), [D399](#D399). Still untestable without root: the system file /etc/vi.exrc and a file owned by another user other than through a symlink to a root-owned file.
 - `:set tags=` with several files, `-t`, `taglength`, and tags behavior: tested (about 110 cases). Differences: [D393](#D393)-[D397](#D397). Still untested: `:display t` formatting ([D125](#D125), DISCUSS FIRST), tags files with Windows line endings, a tags file larger than a few lines (binary search was tested on 4-8 entries) and a TAB inside a tag pattern.
 - `:ya[nk]`: tested in vi mode, Q mode and batch (4,662 cases). Difference: [D381](#D381) (and [D083](#D083)).
@@ -9593,14 +9593,14 @@ lists what matched; divergences are in the entries above.
 - 2-digit `^X`; `R` with a count, past the end of the line, BS restore, dot, and `u`; showmatch without a count.
 - Basic wm/wraplen (tabs, a long word, o/A/R, CR, dot, u); dot repeats of every insert kind (apart from abbreviation expansion).
 - For `:a`/`:i`/`:c`: the `.` terminator, ranges, `!`, counts, the empty buffer, undo, and the resulting cursor line.
-- ^Z in insert and R mode (literal). With ixon, ^S / ^Q in insert mode: the tty takes them in nvi (D222 KEEP); with `-ixon`, ^S is inserted by both (^Q: D366). showmatch / matchtime timing: flash length for matchtime 1, 7 and 30 within 25 ms; ends at once on a key; `)` and `}` (not `]`); multi-line and nested matches; R and cw input; no flash on the colon line, for a counted insert, for `.`, or for the first `)` of a burst (differences: D370-D372). `\x1b[A` within 30 ms is cursor-up in insert mode (Esc k a); escapetime for a lone <Esc>: D373.
+- ^Z in insert and R mode (literal). With ixon, ^S / ^Q in insert mode: the tty takes them in nvi (D222 KEEP); with `-ixon`, ^S is inserted by both (^Q: D366). showmatch / matchtime timing: flash length for matchtime 1, 7 and 30 within 25 ms; ends at once on a key; `)` and `}` (not `]`); multi-line and nested matches; R and cw input; no flash on the colon line, for a counted insert, for `.`, or for the first `)` of a burst (differences: D370-D372). `\x1b[A` within 30 ms is cursor-up in insert mode (Esc k a); escapetime for a lone `<Esc>`: D373.
 
 
 ### 3. Motions and text objects
 - **Bare motions:** `w b e W B E` (punctuation, tabs, blank and whitespace-only lines, counts); `f F t T ; ,` (1579 cases, apart from the failed-t state); `%` (702 cases, all bracket kinds and nested/unmatched, apart from d% promotion); `( )`; `'` and `` ` `` basics and uppercase marks.
 - **Line motions:** `G H M L` within the screen; `0 ^ $ h l <space> ^H j k ^J ^M ^N ^P + -` with valid counts; sticky column after `$` and short lines.
 - **Search as a motion:** search semantics as motions and targets (1656 cases).
-- **Bells:** every motion (h j k l w b e W B E 0 ^ $ | f F t T ; , % ( ) { } [[ ]] G H M L ' ` / ? n N + - <CR> ^N ^P ^H <space> ^J) bare, with counts 1, 3 and 99999, and after d c y with no count, 3 and 99999: bell count, cursor and screen match on 5 fixtures (short lines, empty lines, one line, empty file, brackets) at 5 start positions, apart from the entries (12,060 cases).
+- **Bells:** every motion (h j k l w b e W B E 0 ^ $ | f F t T ; , % ( ) { } [[ ]] G H M L ' `` ` `` / ? n N + - `<CR>` ^N ^P ^H `<space>` ^J) bare, with counts 1, 3 and 99999, and after d c y with no count, 3 and 99999: bell count, cursor and screen match on 5 fixtures (short lines, empty lines, one line, empty file, brackets) at 5 start positions, apart from the entries (12,060 cases).
 - **Sentence operators:** `(` and `)` with d c y < > ! and counts none/1/2/3/99999 over `. ! ?`, `) ] " '`, the two-space rule, tabs, empty and blank lines, one sentence per line and the file edges (3,990 cases): `(` from a column > 0 and `)` that ends mid-line match for every operator; the exceptions are the three D058 defects, D253, D376 and D378.
 - **Form feed and sections:** `[[ ]] { }` bare and with d c y > over lines starting with ^L (4 fixtures, 800 cases) match apart from the end-of-file rule (D377); a ^L after blanks is not a boundary in either editor.
 - **Whitespace-only lines:** `w b e W B E` and the word operators on blank lines match, except on a blank LAST line (D382).
@@ -9630,7 +9630,7 @@ lists what matched; divergences are in the entries above.
 ### 6. Maps and abbreviations
 - **Maps:** defining and using plain-key maps; `:unmap` / `:unmap!` deletion; ambiguous-prefix resolution (apart from latency); the `keytime`/`timeout` queries; `:set noremap` single-level maps when the keys arrive after the map (a burst differs; see [D159](#D159)).
 - **Abbreviations:** expansion triggers on fixture G (space, punctuation, Esc, CR, Tab, NL, ^V-quoted trigger, backslash, I/o/R, `^W ^U BS` after expansion, `^T`); a multi-word or long rhs; a one-character lhs; `:unab` deletion.
-- **Key timing:** keytime 2, 6 and 15 within 10 ms; keytime=0 and notimeout wait forever; a key within keytime completes the map; input-map prefixes; user maps starting with <Esc> honor escapetime (the lone <Esc> and terminal sequences do not: D373); map-prefix redraw while keys wait is D208.
+- **Key timing:** keytime 2, 6 and 15 within 10 ms; keytime=0 and notimeout wait forever; a key within keytime completes the map; input-map prefixes; user maps starting with `<Esc>` honor escapetime (the lone `<Esc>` and terminal sequences do not: D373); map-prefix redraw while keys wait is D208.
 
 
 ### 7. Modes and startup
