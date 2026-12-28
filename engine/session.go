@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"time"
 
 	"govi/engine/buffer"
 	"govi/engine/mark"
@@ -61,12 +62,21 @@ type SessionBuffer struct {
 	// an unnamed buffer.
 	Name string `json:"name,omitempty"`
 	Path string `json:"path,omitempty"`
-	// Modified reports unwritten changes. Lines carries the buffer text and is
-	// present only when Modified: an unmodified buffer is exactly its file, so
-	// the receiving host reads it from disk instead (a large unmodified file
-	// costs nothing to hand over).
+	// Modified reports unwritten changes. Lines carries the buffer text when
+	// Modified or HasText is set. An unmodified buffer is as a rule exactly its
+	// file, so the receiving host reads it from disk instead (a large
+	// unmodified file costs nothing to hand over); HasText is set for one that
+	// is not (sessionNeedsText).
 	Modified bool     `json:"modified,omitempty"`
+	HasText  bool     `json:"hasText,omitempty"`
 	Lines    []string `json:"lines,omitempty"`
+	// Disk is the file on disk as this session last knew it, sent with the
+	// text: a change another program made since is still one the receiving
+	// host's :w must refuse to write over.
+	Disk *SessionStamp `json:"disk,omitempty"`
+	// NameChanged marks a buffer that :f renamed: :w does not write over an
+	// existing file of the new name.
+	NameChanged bool `json:"nameChanged,omitempty"`
 	// Temporary marks a throwaway temp-file buffer (govi -g with no file), so
 	// the receiving host keeps warning that closing discards it.
 	Temporary bool `json:"temporary,omitempty"`
@@ -96,6 +106,14 @@ type SessionBuffer struct {
 	Marks map[string]Pos `json:"marks,omitempty"`
 	// Undo is the buffer's undo and redo stacks.
 	Undo undo.Snapshot `json:"undo,omitempty"`
+}
+
+// SessionStamp is a diskStamp in a session file.
+type SessionStamp struct {
+	MtimeNs int64  `json:"mtimeNs"`
+	DevSet  bool   `json:"devSet,omitempty"`
+	Dev     uint64 `json:"dev,omitempty"`
+	Ino     uint64 `json:"ino,omitempty"`
 }
 
 // Session captures the whole editor session as a Session value.
@@ -138,9 +156,13 @@ func (e *Engine) cclLines() int64 {
 
 func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 	b := SessionBuffer{
-		Name:           sc.name,
-		Path:           e.canonicalPath(sc.name),
-		Modified:       sc.dirty(),
+		Name: sc.name,
+		Path: e.canonicalPath(sc.name),
+		// The file of a failed write may have lost its text, and this
+		// buffer the only copy of it, though it is not marked modified (D523).
+		Modified:       sc.mustWrite(),
+		HasText:        e.sessionNeedsText(sc),
+		NameChanged:    sc.nameChanged,
 		Temporary:      sc.tempFile,
 		Background:     background,
 		Cursor:         sc.cursor,
@@ -156,7 +178,11 @@ func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 		Undo:           sc.log.Snapshot(),
 		Options:        e.sessionOptions(sc),
 	}
-	if b.Modified {
+	if b.Modified || b.HasText {
+		if sc.name != "" && !sc.tempFile {
+			b.Disk = &SessionStamp{MtimeNs: sc.disk.mtime.UnixNano(),
+				DevSet: sc.disk.devSet, Dev: sc.disk.dev, Ino: sc.disk.ino}
+		}
 		n := sc.store.Lines()
 		b.Lines = make([]string, 0, n)
 		for i := int64(1); i <= n; i++ {
@@ -178,6 +204,24 @@ func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 		b.Marks[string(name)] = Pos{Line: mk.Line, Col: mk.Col}
 	}
 	return b
+}
+
+// sessionNeedsText reports whether sc, which has no unwritten changes, still
+// holds another text than the file of its name: :f renamed the buffer, or
+// another program changed or removed the file. The receiving host would read
+// that text under this buffer's undo history, or none at all.
+func (e *Engine) sessionNeedsText(sc *screen) bool {
+	if sc.name == "" || sc.tempFile || sc.dirty() {
+		return false
+	}
+	if sc.nameChanged {
+		return true
+	}
+	fi, err := os.Stat(e.canonicalPath(sc.name))
+	if err != nil {
+		return sc.store.Lines() > 0
+	}
+	return sc.disk.changedSince(fi)
 }
 
 // WriteSession writes the session to path as a session file. The file is
@@ -212,9 +256,9 @@ func ReadSession(path string) (*Session, error) {
 // editor per session buffer and calls this on each with that buffer's index.
 //
 // The engine must already be started (the host may have opened the file from
-// disk, which is what an unmodified buffer relies on). A modified buffer
-// replaces whatever was loaded with the session's own text, so the user sees
-// their unwritten changes and the file on disk is left alone.
+// disk, which is what an unmodified buffer relies on). A buffer that came with
+// its text replaces whatever was loaded, so the user sees their unwritten
+// changes and the file on disk is left alone.
 func (e *Engine) ApplySession(s *Session, i int) error {
 	if s == nil {
 		return fmt.Errorf("no session")
@@ -235,7 +279,7 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 	wasTemp := sc.tempFile
 	// Before replaceBuffer, which forgets that the host found the file locked.
 	e.applySessionOptions(b.Options)
-	if b.Modified {
+	if b.Modified || b.HasText {
 		lines := make([][]rune, len(b.Lines))
 		for j, ln := range b.Lines {
 			lines[j] = []rune(ln)
@@ -244,13 +288,24 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 		if name == "" {
 			name = sc.name
 		}
-		// replaceBuffer drops the file handle, marks, undo log and recovery
-		// state of whatever the host opened; everything below installs the
-		// session's own.
-		e.replaceBuffer(buffer.NewFromLines(lines), name)
-		sc.modified = true
+		// replaceBuffer drops the file handle, marks, undo log, lock and
+		// recovery state of whatever the host opened; everything below
+		// installs the session's own.
+		e.replaceBufferLocked(buffer.NewFromLines(lines), name)
+		sc.modified = b.Modified
+		sc.nameChanged = b.NameChanged
+		if d := b.Disk; d != nil {
+			sc.disk = diskStamp{mtime: time.Unix(0, d.MtimeNs), devSet: d.DevSet, dev: d.Dev, ino: d.Ino}
+		}
 	}
 	sc.tempFile = b.Temporary || wasTemp
+	if b.Modified {
+		// The host that sent the session removes its recovery file.
+		sc.recoverDirty = true
+		if err := e.syncRecovery(sc.exf, true); err != nil {
+			e.recoveryFailed(err)
+		}
+	}
 	sc.marks = mark.New()
 	for name, pos := range b.Marks {
 		r := []rune(name)
@@ -293,6 +348,26 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 		sc.setTop(sc.cursor.Line)
 	}
 	return nil
+}
+
+// replaceBufferLocked is replaceBuffer with the advisory lock on the file
+// name: when the buffer being replaced holds it, the new one takes it over
+// without letting go of it, and otherwise it is taken now, as when a file is
+// opened (lockFile).
+func (e *Engine) replaceBufferLocked(store buffer.LineStore, name string) {
+	s := e.scr
+	resolved := e.canonicalPath(name)
+	old := s.exf
+	var held *os.File
+	if old.lockF != nil && old.lockPath == resolved && s.opts.Bool("lock") && !e.exfShared(s) {
+		held, old.lockF = old.lockF, nil // releaseExf would close it
+	}
+	e.replaceBuffer(store, name)
+	if held != nil {
+		s.lockF, s.lockPath = held, resolved
+		return
+	}
+	e.lockFile(s, resolved)
 }
 
 // clampPos brings a session position inside the buffer it is being applied to.

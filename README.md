@@ -667,7 +667,9 @@ to edit a buffer with no unwritten changes, it looks at the file once, and says
 terminal editor. It is a *move*, not a save-and-reopen: **nothing is written to
 your files**. Unwritten changes travel with the session, so the app opens on the
 buffer exactly as you left it — still modified, still yours to `:w` or throw
-away.
+away. The app takes over the lock on the file, and if another program changed
+the file while you were editing, `:w` in the app refuses to write over it, as it
+would have in the terminal.
 
 What comes across:
 
