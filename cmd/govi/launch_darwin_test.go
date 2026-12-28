@@ -271,7 +271,7 @@ func TestHandoffToGUI_payloadNamesSessionAndFiles(t *testing.T) {
 		opened = args[0]
 		return nil
 	}
-	if err := handoffToGUI(session); err != nil {
+	if err := handoffToGUI(session, "pick"); err != nil {
 		t.Fatalf("handoffToGUI: %v", err)
 	}
 	if !strings.HasPrefix(opened, "govi://open?ctx=") {
@@ -296,6 +296,9 @@ func TestHandoffToGUI_payloadNamesSessionAndFiles(t *testing.T) {
 	text := string(body)
 	if !strings.Contains(text, "state="+filepath.Base(states[0])+"\n") {
 		t.Errorf("payload = %q, want state=%s", text, filepath.Base(states[0]))
+	}
+	if !strings.Contains(text, "window=pick\n") {
+		t.Errorf("payload = %q, want window=pick", text)
 	}
 	if !strings.Contains(text, "file="+file+"\n") {
 		t.Errorf("payload = %q, want file=%s", text, file)
@@ -324,7 +327,7 @@ func TestHandoffToGUI_unnamedBufferGetsTempFile(t *testing.T) {
 	runCommand = func(string, ...string) error { return nil }
 
 	session, _ := writeTestSession(t) // no file: one unnamed buffer
-	if err := handoffToGUI(session); err != nil {
+	if err := handoffToGUI(session, ""); err != nil {
 		t.Fatalf("handoffToGUI: %v", err)
 	}
 	ctx, _ := filepath.Glob(filepath.Join(launchDir(home), "ctx-*"))
@@ -359,7 +362,7 @@ func TestHandoffToGUI_wrongConsoleUser(t *testing.T) {
 		return nil
 	}
 	session, _ := writeTestSession(t)
-	if err := handoffToGUI(session); err == nil {
+	if err := handoffToGUI(session, ""); err == nil {
 		t.Error("handoffToGUI accepted a session from another user")
 	}
 }
@@ -384,7 +387,7 @@ func TestHandoffToGUI_openFailureReportsAndCleansUp(t *testing.T) {
 	}
 
 	session, _ := writeTestSession(t)
-	if err := handoffToGUI(session); err == nil {
+	if err := handoffToGUI(session, ""); err == nil {
 		t.Fatal("handoffToGUI ignored an open(1) failure")
 	}
 	left, _ := filepath.Glob(filepath.Join(launchDir(home), "*"))
@@ -413,7 +416,7 @@ func TestHandoffToGUI_rejectsJunkSessionFile(t *testing.T) {
 	if err := os.WriteFile(junk, []byte("not a session"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := handoffToGUI(junk); err == nil {
+	if err := handoffToGUI(junk, ""); err == nil {
 		t.Error("handoffToGUI accepted a file that is not a session")
 	}
 }
@@ -452,14 +455,14 @@ func TestWritePayload_rejectsLineBreaks(t *testing.T) {
 	breaks := []rune{'\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029'}
 	for _, r := range breaks {
 		name := "a" + string(r) + "b"
-		if _, err := writePayload(dir, false, []string{name}, "", "", -1); err == nil {
+		if _, err := writePayload(dir, false, []string{name}, "", "", -1, ""); err == nil {
 			t.Errorf("file name %q accepted", name)
 		}
 	}
-	if _, err := writePayload(dir, false, []string{"ok"}, "x\ny", "", -1); err == nil {
+	if _, err := writePayload(dir, false, []string{"ok"}, "x\ny", "", -1, ""); err == nil {
 		t.Error("fifo line break accepted")
 	}
-	if _, err := writePayload(dir, false, []string{"ok"}, "", "st\nate", -1); err == nil {
+	if _, err := writePayload(dir, false, []string{"ok"}, "", "st\nate", -1, ""); err == nil {
 		t.Error("session name line break accepted")
 	}
 	left, err := filepath.Glob(filepath.Join(dir, "*"))
@@ -474,7 +477,7 @@ func TestWritePayload_rejectsLineBreaks(t *testing.T) {
 func TestWritePayload_keepsOrdinaryNames(t *testing.T) {
 	dir := t.TempDir()
 	name := filepath.Join(dir, "a=b")
-	token, err := writePayload(dir, true, []string{name}, "", "", -1)
+	token, err := writePayload(dir, true, []string{name}, "", "", -1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -662,7 +665,7 @@ func TestHandoffToGUI_openFailureKeepsUserFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	session, _ := writeTestSession(t, file)
-	if err := handoffToGUI(session); err == nil {
+	if err := handoffToGUI(session, ""); err == nil {
 		t.Fatal("handoffToGUI ignored an open(1) failure")
 	}
 	if _, err := os.Stat(file); err != nil {
@@ -690,7 +693,7 @@ func TestHandoffToGUI_rejectsNewlinePath(t *testing.T) {
 		t.Fatal("launched the GUI")
 		return nil
 	}
-	if err := handoffToGUI(session); err == nil {
+	if err := handoffToGUI(session, ""); err == nil {
 		t.Fatal("handoffToGUI accepted a file name with a line break")
 	}
 	if _, err := os.Stat(session); err != nil {
@@ -719,7 +722,7 @@ func TestHandoffToGUI_rejectsNewlineCwd(t *testing.T) {
 		t.Errorf("CreateTemp(%q, %q) for a rejected handoff", d, pattern)
 		return nil, errors.New("should not be called")
 	}
-	if err := handoffToGUI(session); err == nil {
+	if err := handoffToGUI(session, ""); err == nil {
 		t.Fatal("handoffToGUI accepted a working directory with a line break")
 	}
 	if _, err := os.Stat(session); err != nil {

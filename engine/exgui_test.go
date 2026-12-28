@@ -28,7 +28,7 @@ func TestGuiHandsOffSessionAndQuits(t *testing.T) {
 	}
 
 	var got string
-	e.SetGUIHandoff(func(sessionPath string) error {
+	e.SetGUIHandoff(func(sessionPath, _ string) error {
 		got = sessionPath
 		if _, err := os.Stat(sessionPath); err != nil {
 			t.Errorf("session file missing when the host was called: %v", err)
@@ -67,7 +67,7 @@ func TestGuiHostFailureKeepsSession(t *testing.T) {
 	e, _ := newSessionEngine(t, "alpha\n")
 	drive(e, "x")
 	var sessionPath string
-	e.SetGUIHandoff(func(p string) error {
+	e.SetGUIHandoff(func(p, _ string) error {
 		sessionPath = p
 		return fmt.Errorf("GoVi.app not installed")
 	})
@@ -85,7 +85,7 @@ func TestGuiHostFailureKeepsSession(t *testing.T) {
 
 func TestGuiRejectsArguments(t *testing.T) {
 	e, _ := newSessionEngine(t, "alpha\n")
-	e.SetGUIHandoff(func(string) error { return nil })
+	e.SetGUIHandoff(func(string, string) error { return nil })
 	if err := e.exExecute("gui other.txt"); err == nil {
 		t.Error(":gui accepted an argument")
 	}
@@ -94,10 +94,34 @@ func TestGuiRejectsArguments(t *testing.T) {
 	}
 }
 
+func TestGuiWindowArgument(t *testing.T) {
+	for _, tt := range []struct{ cmd, want string }{
+		{"gui", ""}, {"gui new", "new"}, {"gui front", "front"}, {"gui  pick ", "pick"},
+		{"gui n", "new"}, {"gui f", "front"},
+	} {
+		e, _ := newSessionEngine(t, "alpha\n")
+		got := "not called"
+		e.SetGUIHandoff(func(p, window string) error {
+			got = window
+			return os.Remove(p)
+		})
+		if err := e.exExecute(tt.cmd); err != nil || got != tt.want {
+			t.Errorf(":%s went to window %q (err %v), want %q", tt.cmd, got, err, tt.want)
+		}
+	}
+	for _, bad := range []string{"newer", "new front", "x"} {
+		e, _ := newSessionEngine(t, "alpha\n")
+		e.SetGUIHandoff(func(string, string) error { return nil })
+		if err := e.exExecute("gui " + bad); err == nil || e.quit {
+			t.Errorf(":gui %s: err %v, quit %v; want a usage error", bad, err, e.quit)
+		}
+	}
+}
+
 func TestGuiAbbreviationNeedsThreeLetters(t *testing.T) {
 	// :g and :gl are :global; only the full :gui reaches the handoff.
 	e, _ := newSessionEngine(t, "alpha\n")
-	e.SetGUIHandoff(func(string) error { return nil })
+	e.SetGUIHandoff(func(string, string) error { return nil })
 	if err := e.exExecute("gu"); err == nil {
 		t.Error(":gu should not resolve to :gui")
 	}
@@ -110,7 +134,7 @@ func TestGuiSessionFileIsPrivate(t *testing.T) {
 	e, _ := newSessionEngine(t, "secret\n")
 	drive(e, "x")
 	var mode os.FileMode
-	e.SetGUIHandoff(func(p string) error {
+	e.SetGUIHandoff(func(p, _ string) error {
 		fi, err := os.Stat(p)
 		if err != nil {
 			return err
@@ -166,7 +190,7 @@ func TestGuiReleasesLockBeforeHandoff(t *testing.T) {
 	}
 
 	var sessionPath string
-	e.SetGUIHandoff(func(p string) error {
+	e.SetGUIHandoff(func(p, _ string) error {
 		sessionPath = p
 		if _, err := os.Stat(recPath); err != nil {
 			t.Errorf("recovery file gone during the handoff: %v", err)
@@ -215,7 +239,7 @@ func TestGuiHandoffFailureRestoresLock(t *testing.T) {
 	e.SyncRecovery()
 	recPath := e.scr.recoverPath
 
-	e.SetGUIHandoff(func(string) error {
+	e.SetGUIHandoff(func(string, string) error {
 		peer := openGuiPeer(t, path)
 		if peer.scr.opts.Bool("readonly") {
 			t.Fatalf("file opened read-only during :gui: %s", peer.scr.msg)

@@ -436,7 +436,7 @@ a file name or a shell command.
 | **`:recover`** **`:rec[over] [file]`** | Recover from recovery directory |
 | **`:suspend`** **`:su[spend][!]`** | Suspend session (terminal) |
 | **`:stop`** **`:st[op][!]`** | Same as **`:suspend`** |
-| **`:gui`** | Move this session into **GoVi.app** — see [Switching a terminal session to the GUI](#switching-a-terminal-session-to-the-gui) |
+| **`:gui`** [**`front`** \| **`new`** \| **`pick`**] | Move this session into **GoVi.app** — see [Switching a terminal session to the GUI](#switching-a-terminal-session-to-the-gui) |
 
 ### Screens (split windows)
 
@@ -671,6 +671,21 @@ away. The app takes over the lock on the file, and if another program changed
 the file while you were editing, `:w` in the app refuses to write over it, as it
 would have in the terminal.
 
+The session's files become the tabs of one window. You can say which:
+
+| Command | Where the session goes |
+|---------|------------------------|
+| **`:gui front`** | Tabs of the front window, or a new window if none is open |
+| **`:gui new`** | A new window |
+| **`:gui pick`** | A new window, and then a list of the other windows asks whether to move it into one |
+| **`:gui`** | **`front`** or **`new`**, as **Settings ▸ Open files in** says |
+
+The words can be shortened (**`:gui n`**). In the list of **`:gui pick`**, selecting
+a window brings it to the front so that you can see it; nothing moves yet. The
+arrow keys, **Cmd-`** and a click on a window select too. **Return** moves the
+session to the window selected, and **Escape** leaves it in its new window. The
+list does not appear if no other window is open.
+
 What comes across:
 
 - every buffer — the split screens *and* anything `:bg` put away — one per tab
@@ -679,10 +694,9 @@ What comes across:
 - **undo and redo history**, so `u` (and `u` then `.`) still walks back through
   changes you made in the terminal
 - marks, the last search pattern and substitution, and the `:` command history
-- registers (yank/delete buffers), when the session opens a window of its own. If
-  its files open as tabs of a window that is already there (**Settings ▸ Open
-  files in**), they use [that window's buffers](#windows-and-tabs) instead, like
-  any tab moved to another window
+- registers (yank/delete buffers), when the session has a window of its own. In a
+  window that was already there it uses [that window's buffers](#windows-and-tabs)
+  instead, like any tab moved to another window
 - the options you changed with `:set`, and those your terminal's startup set
   (each split screen has its own). Options that describe the terminal stay
   behind: `lines`, `columns`, `scroll`, `term` and `window`

@@ -275,7 +275,9 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 scope by design; nvi answers "not yet implemented" or "Vi was not loaded with
 ...", govi "The NAME command is unknown": D135).
 
-**govi-only ex commands:** `:gui` hands the session to GoVi.app, and
+**govi-only ex commands:** `:gui [front | new | pick]` hands the session to
+GoVi.app (the front window, a new one, or one picked from a list; the default is
+the app's "Open files in" setting), and
 `:vr[esize] [+-]columns` sets, widens or narrows the width of a `:vsplit`
 screen as `:resize` does the height (D598; also in GoVi.app).
 

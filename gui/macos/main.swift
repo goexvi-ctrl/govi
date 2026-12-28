@@ -102,7 +102,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
                      session: String? = nil, sessionIndex: Int = 0) -> EditorWindow? {
         guard let w = make(path: path, cwd: cwd, silent: silent,
                            session: session, sessionIndex: sessionIndex) else { return nil }
-        w.showStandalone()
+        w.showStandalone(alone: session != nil)
         return w
     }
 
@@ -142,49 +142,83 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // mode, files join the frontmost window's tab group (or start a new window
     // when none exists). In new-window mode, each file gets its own window.
     // Already-open files are focused in place rather than duplicated.
-    // session, when given, is a :gui handoff: the path of a session file whose
-    // i'th buffer belongs to the i'th file of paths. A file already open keeps
-    // the editing in progress on it and is only focused -- the incoming session
-    // never overwrites a buffer someone may have unsaved changes in.
     static func openPaths(_ paths: [String], cwd: String = "", fifo: String? = nil,
-                          silent: Bool = false, session: String? = nil) {
+                          silent: Bool = false) {
         let normalized = paths.map { LaunchPath.normalize($0) }
         guard !normalized.isEmpty else { return }
         WaitCoordinator.shared.registerWait(paths: normalized, fifo: fifo)
 
         switch Settings.openFilesIn {
         case .newWindow:
-            for (i, p) in normalized.enumerated() {
+            for p in normalized {
                 if let w = existing(path: p) {
                     w.window.makeKeyAndOrderFront(nil)
                 } else {
-                    _ = open(path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
+                    _ = open(path: p, cwd: cwd, silent: silent)
                 }
             }
         case .tab:
-            openAsTabs(normalized, cwd: cwd, silent: silent, session: session)
+            openAsTabs(normalized, in: frontWindow, cwd: cwd, silent: silent)
         }
         WaitCoordinator.shared.checkComplete()
     }
 
-    // openAsTabs opens paths in the frontmost window's tab group. The first file
-    // starts a new window when no anchor exists yet.
-    private static func openAsTabs(_ paths: [String], cwd: String = "", silent: Bool = false,
-                                   session: String? = nil) {
-        var anchor = FrontWindow.among(windows.map { $0.window })
+    // frontWindow is the front editor window (its selected tab).
+    static var frontWindow: NSWindow? { FrontWindow.among(windows.map { $0.window }) }
+
+    // openSession opens a :gui handoff: session is the path of a session file
+    // whose i'th buffer belongs to the i'th file of paths. The files are tabs of
+    // one window, as they were screens of one terminal. A file already open
+    // keeps the editing in progress on it and is only focused, where it is --
+    // the incoming session never overwrites a buffer someone may have unsaved
+    // changes in.
+    //
+    // "pick" opens a window like "new", so that the session, unwritten changes
+    // and all, is safe in the app before the user is asked where it should go.
+    static func openSession(_ session: String, paths: [String], cwd: String,
+                            silent: Bool, active: Int?, place: LaunchPath.SessionWindow?) {
+        let normalized = paths.map { LaunchPath.normalize($0) }
+        let place = place ?? (Settings.openFilesIn == .tab ? .front : .new)
+        let opened = openAsTabs(normalized, in: place == .front ? frontWindow : nil,
+                                cwd: cwd, silent: silent, session: session)
+        // Land the user on the buffer they were editing, not on whichever tab
+        // happened to open last.
+        if let i = active, normalized.indices.contains(i) { focus(path: normalized[i]) }
+        if place == .pick {
+            WindowPicker.show(moving: opened.map { $0.window },
+                              editors: { windows.map { $0.window } },
+                              moved: {
+                arrangeTabs()
+                for w in opened where windows.contains(w) {
+                    w.view.updateGeometry()
+                    w.view.updateTitle()
+                }
+            })
+        }
+    }
+
+    // openAsTabs opens paths as tabs of the given window, or of a new one, and
+    // returns the tabs it opened.
+    @discardableResult
+    private static func openAsTabs(_ paths: [String], in window: NSWindow?, cwd: String = "",
+                                   silent: Bool = false, session: String? = nil) -> [EditorWindow] {
+        var anchor = window
+        var opened: [EditorWindow] = []
         for (i, p) in paths.enumerated() {
             if let w = existing(path: p) {
                 w.window.makeKeyAndOrderFront(nil)
-                anchor = w.window
+                if session == nil { anchor = w.window }
                 continue
             }
-            if let a = anchor {
-                openTab(in: a, path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
-            } else if let w = open(path: p, cwd: cwd, silent: silent,
-                                   session: session, sessionIndex: i) {
-                anchor = w.window
+            let new = anchor == nil
+                ? open(path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
+                : openTab(in: anchor, path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
+            if let w = new {
+                anchor = w.window // the next one goes after it
+                opened.append(w)
             }
         }
+        return opened
     }
 
     // arrangeTabs gives every tab the cut buffers of the window it is in now.
@@ -194,10 +228,11 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     // openTab presents path as a new tab in keyWindow's tab group, or as a
     // standalone window if there is no key window to tab into.
+    @discardableResult
     static func openTab(in keyWindow: NSWindow?, path: String, cwd: String = "", silent: Bool = false,
-                        session: String? = nil, sessionIndex: Int = 0) {
+                        session: String? = nil, sessionIndex: Int = 0) -> EditorWindow? {
         guard let w = make(path: path, cwd: cwd, silent: silent,
-                           session: session, sessionIndex: sessionIndex) else { return }
+                           session: session, sessionIndex: sessionIndex) else { return nil }
         if let key = keyWindow, key !== w.window {
             key.addTabbedWindow(w.window, ordered: .above)
             EditorWindow.arrangeTabs()
@@ -208,6 +243,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         } else {
             w.showStandalone()
         }
+        return w
     }
 
     private init(handle: Int64, path: String) {
@@ -238,14 +274,18 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         window.tabbingMode = .automatic
     }
 
-    private func showStandalone() {
+    // showStandalone shows the window. alone keeps macOS from making it a tab of
+    // the front window, which it does with "Prefer tabs: Always".
+    private func showStandalone(alone: Bool = false) {
         // Start cascading from the top-left of the main screen's visible area
         // (below the menu bar), not the bottom-left corner of the display.
         if EditorWindow.cascadePoint == .zero, let vf = NSScreen.main?.visibleFrame {
             EditorWindow.cascadePoint = NSPoint(x: vf.minX + 20, y: vf.maxY - 20)
         }
         EditorWindow.cascadePoint = window.cascadeTopLeft(from: EditorWindow.cascadePoint)
+        if alone { window.tabbingMode = .disallowed }
         window.makeKeyAndOrderFront(nil)
+        window.tabbingMode = .automatic
         EditorWindow.arrangeTabs()
         window.makeFirstResponder(view)
         fitWindowToGrid()
@@ -498,7 +538,12 @@ enum LaunchPath {
         // active indexes the file that had the cursor in the handed-over
         // session; its tab is the one to focus. nil: focus whatever opens last.
         var active: Int?
+        // window is where a :gui session goes. nil: as Settings.openFilesIn says.
+        var window: SessionWindow?
     }
+
+    // The arguments of :gui.
+    enum SessionWindow: String { case front, new, pick }
 
     // payloadMaxAge is how long a ctx- file still counts as a launch in
     // progress. `govi -g` writes it and runs `open` immediately; a cold start
@@ -599,6 +644,7 @@ enum LaunchPath {
             case "fifo": p.fifo = val
             case "state": p.state = sessionPath(val)
             case "active": p.active = Int(val)
+            case "window": p.window = SessionWindow(rawValue: val)
             default: break
             }
         }
@@ -742,20 +788,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // launcher's cwd (and -G FIFO). Data only: it never writes or runs anything.
     private func handleLaunch(_ token: String) {
         guard let p = LaunchPath.consumePayload(token: token), !p.files.isEmpty else { return }
-        EditorWindow.openPaths(p.files, cwd: p.cwd, fifo: p.fifo, silent: p.silent, session: p.state)
-        // Land the user on the buffer they were editing, not on whichever tab
-        // happened to open last.
-        if let i = p.active, p.files.indices.contains(i) {
-            EditorWindow.focus(path: p.files[i])
+        guard let state = p.state else {
+            EditorWindow.openPaths(p.files, cwd: p.cwd, fifo: p.fifo, silent: p.silent)
+            return
         }
+        EditorWindow.openSession(state, paths: p.files, cwd: p.cwd, silent: p.silent,
+                                 active: p.active, place: p.window)
         // The session file is one-shot like the payload: every buffer has been
         // loaded into its window, and it holds text that was never written to
         // disk, so it does not outlive the handoff -- on disk or in the
         // engine's parse cache.
-        if let state = p.state {
-            state.withCString { GoviReleaseSession(UnsafeMutablePointer(mutating: $0)) }
-            try? FileManager.default.removeItem(atPath: state)
-        }
+        state.withCString { GoviReleaseSession(UnsafeMutablePointer(mutating: $0)) }
+        try? FileManager.default.removeItem(atPath: state)
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -862,14 +906,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditorWindow.openScratch()
     }
 
+    // tabHost is the window a new tab goes to: the front editor window, also when
+    // the keyboard is in Settings or the window list of :gui pick.
+    private var tabHost: NSWindow? {
+        NSApp.keyWindow == nil ? nil : EditorWindow.frontWindow
+    }
+
     // File > New Tab: a throwaway temp buffer as a tab in the current window's group.
     @objc func newTab(_ sender: Any?) {
-        EditorWindow.openScratchTab(in: NSApp.keyWindow)
+        EditorWindow.openScratchTab(in: tabHost)
     }
 
     // The "+" button in the tab bar routes here through the responder chain.
     @objc func newWindowForTab(_ sender: Any?) {
-        EditorWindow.openScratchTab(in: NSApp.keyWindow)
+        EditorWindow.openScratchTab(in: tabHost)
     }
 
     // Settings… (Cmd-,)

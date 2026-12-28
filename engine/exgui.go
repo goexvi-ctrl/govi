@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 // :gui -- hand the live session to a graphical editor.
@@ -19,17 +20,41 @@ import (
 // by :gui. It returns once the GUI has been asked to take the session over (it
 // does not wait for the user to finish editing). A nil hook means this host has
 // no graphical editor to hand off to, and :gui reports that.
-type GUIHandoffFunc func(sessionPath string) error
+//
+// window says where the session goes, one of guiWindows, or "" for a plain
+// :gui: the GUI's own setting decides.
+type GUIHandoffFunc func(sessionPath, window string) error
+
+// guiWindows are the arguments of :gui.
+var guiWindows = []string{
+	"front", // tabs of the front window
+	"new",   // a window of its own
+	"pick",  // ask
+}
+
+// guiWindow returns the argument of :gui that arg is or abbreviates.
+func guiWindow(arg string) (string, bool) {
+	if arg == "" {
+		return "", true
+	}
+	for _, w := range guiWindows {
+		if strings.HasPrefix(w, arg) {
+			return w, true
+		}
+	}
+	return "", false
+}
 
 // SetGUIHandoff installs the hook :gui uses (see GUIHandoffFunc). Hosts without
 // a graphical editor -- every host but the macOS terminal frontend today --
 // simply leave it unset.
 func (e *Engine) SetGUIHandoff(fn GUIHandoffFunc) { e.guiHandoff = fn }
 
-// exGui implements :gui.
+// exGui implements :gui [front | new | pick].
 func (e *Engine) exGui(c *exCmd) error {
-	if trimExBlanks(c.arg) != "" {
-		return fmt.Errorf("Usage: gui")
+	window, ok := guiWindow(trimExBlanks(c.arg))
+	if !ok {
+		return fmt.Errorf("Usage: gui [front | new | pick]")
 	}
 	if e.guiHandoff == nil {
 		return fmt.Errorf("No graphical editor is available from this session")
@@ -50,7 +75,7 @@ func (e *Engine) exGui(c *exCmd) error {
 	// locks back if the handoff fails: this session keeps editing, still
 	// modified, and its recovery file stays.
 	restoreLocks := e.releaseLocksForHandoff()
-	if err := e.guiHandoff(path); err != nil {
+	if err := e.guiHandoff(path, window); err != nil {
 		restoreLocks()
 		os.Remove(path)
 		return fmt.Errorf("gui: %v", err)

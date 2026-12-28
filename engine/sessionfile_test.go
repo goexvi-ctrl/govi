@@ -12,7 +12,7 @@ import (
 func guiHandOver(t *testing.T, e *Engine, path string) *Engine {
 	t.Helper()
 	var got *Engine
-	e.SetGUIHandoff(func(p string) error {
+	e.SetGUIHandoff(func(p, _ string) error {
 		s, err := ReadSession(p)
 		if err != nil {
 			return err

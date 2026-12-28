@@ -110,7 +110,7 @@ func runGUI(silent, wait bool, files []string) int {
 		}
 	}
 
-	token, err := writePayload(dir, silent, paths, fifo, "", -1)
+	token, err := writePayload(dir, silent, paths, fifo, "", -1, "")
 	if err != nil {
 		return fail(err)
 	}
@@ -197,8 +197,9 @@ func resolveOpenPaths(files []string) ([]string, error) {
 // and returns its token, the base filename the govi:// URL references. state, when
 // set, is the base name of a session file in the same directory: the app restores
 // its buffer i into the tab it opens for the i'th file= line (see handoffToGUI),
-// and focuses file active (-1: whichever tab opens last, as for -g).
-func writePayload(dir string, silent bool, paths []string, fifo, state string, active int) (string, error) {
+// and focuses file active (-1: whichever tab opens last, as for -g). window is
+// the argument of :gui, "" for none; an app too old to know it goes by its setting.
+func writePayload(dir string, silent bool, paths []string, fifo, state string, active int, window string) (string, error) {
 	// The on-disk format stays "key=value" lines, which is what an already
 	// installed GoVi.app reads. A value that itself contains a line break
 	// cannot be written that way: the app splits on every Swift newline.
@@ -237,6 +238,9 @@ func writePayload(dir string, silent bool, paths []string, fifo, state string, a
 	}
 	if active >= 0 && active < len(paths) {
 		fmt.Fprintf(&b, "active=%d\n", active)
+	}
+	if window != "" {
+		fmt.Fprintf(&b, "window=%s\n", window)
 	}
 	if _, err := f.WriteString(b.String()); err != nil {
 		return "", err
@@ -319,7 +323,7 @@ var guiHandoff engine.GUIHandoffFunc = handoffToGUI
 // session buffer and in the same order, so the app opens its tabs exactly as it
 // does for -g and then restores buffer i into the i'th tab. Nothing is written
 // to the user's files: the unwritten changes travel inside the session file.
-func handoffToGUI(sessionPath string) error {
+func handoffToGUI(sessionPath, window string) error {
 	// GoVi.app runs as the user owning the active graphical session and reads
 	// the payload from that user's home directory; handing off from another
 	// account could never reach it (same check as runGUI).
@@ -362,7 +366,7 @@ func handoffToGUI(sessionPath string) error {
 		return err
 	}
 	statePath := filepath.Join(dir, state)
-	token, err := writePayload(dir, false, paths, "", state, sess.Active)
+	token, err := writePayload(dir, false, paths, "", state, sess.Active, window)
 	if err != nil {
 		os.Remove(statePath)
 		removeCreated()

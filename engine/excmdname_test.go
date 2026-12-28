@@ -139,7 +139,7 @@ func TestExBangSyntaxD486(t *testing.T) {
 		{"u!", "Usage: u[ndo]"},
 		{"ve!", "Usage: version"},
 		{"una!", `"!" is not an abbreviation`},
-		{"gui!", "Usage: gui"}, // govi's own; its syntax has no '!' either
+		{"gui!", "Usage: gui [front | new | pick]"}, // govi's own; its syntax has no '!' either
 	}
 	for _, c := range cases {
 		for _, run := range exRunModes {

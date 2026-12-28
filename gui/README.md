@@ -92,13 +92,18 @@ a version field), and the launcher hands it over on the same `govi://` route
         |  engine.WriteSession -> $TMPDIR/govi-session-*.json
         |  cmd/govi/launch_darwin.go: move it to
         |     ~/Library/Application Support/GoVi/launch/state-XXXX
-        |     write payload ctx-XXXX (cwd, one file= per session buffer, state=)
+        |     write payload ctx-XXXX (cwd, one file= per session buffer, state=,
+        |     window= if :gui was given an argument)
         v  open "govi://open?ctx=ctx-XXXX"
   GoVi.app  validates the token, opens one tab per file= line, and calls
             GoviLoadSession(handle, state, i) on the i'th tab
         |
         v  engine.ApplySession restores buffer i over what was read from disk
 ```
+
+The tabs are in one window: the front one or a new one (`EditorWindow.openSession`).
+For `:gui pick` it is a new one, so the unwritten text is safe in the app before
+`macos/WindowPicker.swift` asks which window the tabs should move to.
 
 The session file is validated the same way a launch payload is (a bare
 `state-...` name resolving inside the fixed launch dir), is mode 0600 because it
