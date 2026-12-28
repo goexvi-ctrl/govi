@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// Marks and :m, checked against nvi (ex/ex_move.c, D524): moving lines down
-// takes their marks along, through undo and redo; moving them up loses the
-// marks, in nvi as well.
+// Marks and :m (D524): lines that are moved take their marks along, through
+// undo and redo. nvi does so only for a move down (ex/ex_move.c); the cases
+// where that is so were checked against it.
 func TestMoveMarks(t *testing.T) {
 	const ten = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n"
 	const gone = -1
@@ -24,8 +24,16 @@ func TestMoveMarks(t *testing.T) {
 		{"2ka;5kb;g/e$/m$", map[rune]int64{'a': 1, 'b': 9}},
 		// Lines that are not moved keep their marks.
 		{"2ka;6kb;8kc;9kd;3,5m8", map[rune]int64{'a': 2, 'b': 3, 'c': 5, 'd': 9}},
-		// Up: the marks on the moved lines are lost.
-		{"2ka;4kb;7kc;9kd;6,8m2", map[rune]int64{'a': 2, 'b': 7, 'c': gone, 'd': 9}},
+		// Up: nvi loses the marks on the moved lines.
+		{"2ka;4kb;7kc;9kd;6,8m2", map[rune]int64{'a': 2, 'b': 7, 'c': 4, 'd': 9}},
+		{"6ka;7kb;8kc;6,8m0", map[rune]int64{'a': 1, 'b': 2, 'c': 3}},
+		{"3ka;2kb;3m1", map[rune]int64{'a': 2, 'b': 3}},
+		{"3ka;3m2", map[rune]int64{'a': 3}}, // onto its own place
+		{"3ka;3m$;10m2", map[rune]int64{'a': 3}},
+		{"2ka;5kb;g/^/m0", map[rune]int64{'a': 9, 'b': 6}},
+		{"4kb;7ka;6,8m2;u", map[rune]int64{'a': 7, 'b': 4}},
+		{"4kb;7ka;6,8m2;u;u", map[rune]int64{'a': 4, 'b': 7}},
+		{"7ka;7m2;1ka;u", map[rune]int64{'a': 1}},
 		// Undo and redo. A second u undoes the undo.
 		{"4ka;6kb;3,5m8;u", map[rune]int64{'a': 4, 'b': 6}},
 		{"4ka;6kb;3,5m8;u;u", map[rune]int64{'a': 7, 'b': 3}},
@@ -67,5 +75,29 @@ func TestMoveMarkColumn(t *testing.T) {
 	drive(e, "1G`a")
 	if got, want := e.cursor(), (Pos{Line: 4, Col: 2}); got != want {
 		t.Fatalf("`a went to %+v, want %+v", got, want)
+	}
+}
+
+// :undo sets the previous context mark to the current line, and the undo then
+// moves it with the lines (nvi ex/ex_undo.c, D592).
+func TestExUndoSetsPrevContext(t *testing.T) {
+	const ten = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n"
+	for _, tc := range []struct {
+		script string
+		want   int64
+	}{
+		{"$;$d;u", 9},
+		{"3;5d;u", 6},
+		{"5;1d;u", 2},
+		{"4;u", 4}, // nothing to undo: set all the same
+	} {
+		e, _, _ := newTestEngine(t, ten)
+		for _, c := range strings.Split(tc.script, ";") {
+			e.exExecute(c)
+		}
+		mk, ok := e.scr.marks.Get('\'')
+		if !ok || mk.Line != tc.want {
+			t.Errorf("%s: '' is on line %d (set %v), want %d", tc.script, mk.Line, ok, tc.want)
+		}
 	}
 }

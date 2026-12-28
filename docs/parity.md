@@ -223,7 +223,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `join` | yes | ✅ | ✅ | |
 | `k` | yes | ✅ | ✅ | set mark (alias of `mark`). Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `list` | yes | ✅ | ✅ | |
-| `move` | yes | ✅ | ✅ | lines moved down keep their marks, lines moved up lose them, as in nvi. Deliberate difference (D524): an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
+| `move` | yes | ✅ | ✅ | lines that are moved keep their marks. Deliberate differences (D524): nvi loses the marks of lines moved up; an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `map` | yes | 🟡 | 🟡 | Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps); D517 (a cursor-key string in a map's right side is not remapped to the cursor key); D514 (`^V^@` on the colon line ends the line in nvi); D549 (nvi takes only ^V-quoted bytes as control characters in a map left side, so `:map ^A x` typed as caret and A differs). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi |
 | `mkexrc` | yes | 🟡 | 🟡 | write current settings to a file as nvi does. Open: D558 (govi writes `set noprint=` for the empty `print` option). Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
@@ -255,7 +255,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `tagprev` | yes | 🟡 | 🟡 | Open: D520 (see `tag`) |
 | `tagtop` | yes | ✅ | ✅ | |
 | `tcl` | yes | ❌ | ❌ | out of scope (scripting) |
-| `undo` | yes | 🟡 | 🟡 | Open: D592 nvi first sets the `''` mark to the current line; govi leaves it |
+| `undo` | yes | ✅ | ✅ | |
 | `unabbreviate` | yes | ✅ | ✅ | |
 | `unmap` | yes | ✅ | ✅ | |
 | `v` (vglobal) | yes | ✅ | ✅ | Deliberate difference (D130): govi also accepts `:vg`...`:vglobal`, which nvi does not know |
@@ -276,7 +276,8 @@ scope by design; nvi answers "not yet implemented" or "Vi was not loaded with
 ...", govi "The NAME command is unknown": D135).
 
 **Ex addressing, scripts and output (all commands).**
-Open: D528 (the `\/` and `\?` addresses are not recognized); D541 (a huge line
+Open: D528 (the `\/` and `\?` addresses are not recognized); D593 (`''` whose
+line was deleted is an error in nvi, the current line in govi); D541 (a huge line
 number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D544 (the initial `''` mark in ex batch mode is line 1, the last
 line in nvi); D555 (a default-address command on an emptied buffer says

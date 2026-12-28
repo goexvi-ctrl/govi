@@ -669,7 +669,7 @@ numbered list when the list is next renumbered.
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
 - [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
-- [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi drops it; nvi on purpose)
+- [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi dropped it). KEEP: govi's marks also follow lines moved up; nvi loses them
 - level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes)
 - level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
 - level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
@@ -8682,7 +8682,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D524"></a>
 
-### D524 -- A mark follows a line moved by `:m` in nvi; govi says the line was deleted [FIXED]
+### D524 -- A mark follows a line moved by `:m` in nvi; govi says the line was deleted [FIXED] [KEEP (moving up)]
 - Kind: behavior
 - Operation(s): `:k`/`ma`, `:m`, then a mark address or `'a` motion
 - Fixture: `f`, 10 lines `one` .. `ten`
@@ -8693,6 +8693,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: nvi does this on purpose (ex/ex_move.c logs the move and repositions marks on the moved lines), so govi is the one that differs. Not a nvi bug. Related: [D031](#D031) (marks and undo), [D075](#D075) (unset marks), [D209](#D209), [D249](#D249) (`:m` messages only).
 - Correction (2026-12-27): nvi keeps the marks only of lines moved down. After `3ka`, `3m0`, nvi too says "Mark a: the line was deleted". Its test for marks to move is `lno >= fl && lno <= tl` (first line moved, destination), which no line meets when the destination is above; the code that follows for that direction is never used, so this is likely an nvi bug.
 - Fixed (2026-12-27, user): lines moved down take their marks along, column included, through undo and redo. Moving up loses them, as in nvi. The `''` mark does not move, as in nvi. Not copied (nvi bug): a mark whose line was deleted can come back on the wrong line when nvi undoes a later change (`3ka`, `3d`, `3m$`, `u`: `'a` is line 3, where `four` was; nvi logs deleted marks too). Checked: 54 hand-made and 1,200 random scripts of `k`, `m`, `t` and `u` against nvi; the 14 random ones that differ are all that bug. Tests: engine/movemarks_test.go TestMoveMarks, TestMoveMarkColumn.
+- **Decided (user, 2026-12-27):** marks follow lines moved up as well, a deliberate difference: nvi means to do it and loses the mark only through that test. Test: TestMoveMarks; 1,500 random scripts of moves both ways, undo and redo left every mark on its own line's text.
 - Found on the way: [D592](#D592) (`:undo` and the `''` mark).
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
@@ -9545,15 +9546,29 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D592"></a>
 
-### D592 -- `:undo` does not set the previous context mark
+### D592 -- `:undo` does not set the previous context mark [FIXED]
 - Kind: behavior
 - Operation(s): `:undo`, then `''`
 - Fixture: 10 lines `one` .. `ten`
 - Keys: `ex -s` with the script `$d`, `u`, `''=`, `q!` ; `3`, `5d`, `u`, `''=`, `q!`
 - nvi: 9 ; 6. `:undo` first sets the mark to the current line ("Historic undo always set the previous context mark", ex/ex_undo.c), and the undo then moves it with the lines.
 - govi: 10 ; 3. The mark is left as it was.
-- Reproduced: ex batch, 2026-12-27. Not checked in vi (`:u`; the `u` command does not set the mark in nvi's vi/v_undo.c).
+- Reproduced: ex batch, 2026-12-27.
+- Fixed (2026-12-27, user): `:undo` sets the mark to the cursor before it undoes, also when there is nothing to undo. The vi `u` command does not, as in nvi. Checked in ex and in vi (`:u`, `''`). Test: engine/movemarks_test.go TestExUndoSetsPrevContext.
 - Found by: D524 fix, 2026-12-27
+
+<a id="D593"></a>
+
+### D593 -- `''` as an ex address after its line was deleted: govi uses the current line
+- Kind: behavior
+- Operation(s): `''` in an ex address
+- Fixture: 10 lines
+- Keys: `ex -s` with the script `5`, `5d`, `''=`, `q!` ; also `4;4m9;u;''=`
+- nvi: "Mark ': the line was deleted"; the command does not run.
+- govi: uses the current line (prints 5), so `''d` deletes a line that was not named.
+- Reproduced: ex batch, 2026-12-27; 41 of 1,500 random scripts
+- Notes: engine/ex.go falls back to the current line for a `''` mark that is not set; it does so for a deleted one too. The other marks report the error ([D075](#D075)).
+- Found by: D592 fix, 2026-12-27
 
 ## Excluded / not counted
 
