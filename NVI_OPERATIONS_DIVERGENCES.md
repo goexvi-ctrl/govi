@@ -4571,7 +4571,7 @@ additions and 11 corrections (listed at the end of this section).
 - Operation(s): `comment`
 - Fixture: `["#c", "#d", "x1", "x2"]` ; `["/*", " * c", " */", "code"]` ; `["//c", "//d", "x1"]` ; `EXINIT='set nolock comment'`
 - Keys: none (open the file) ; also `:set comment`, then `:e!` or `:n` to a second file
-- nvi: starts on the first line after the leading comment (cursor (2,0); (2,1) for the C comment).
+- nvi: starts on the first line after a leading `#` or `//` comment (cursor (2,0)), but on the line that ends a leading `/* */` comment, not the one after it (cursor (2,1), on the ` */` line).
 - govi: starts on line 1.
 - Reproduced: 3/3 (three fixtures)
 - Earlier status: docs/parity.md lists `comment` as inert.
