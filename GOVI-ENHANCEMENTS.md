@@ -194,6 +194,8 @@ warning, with a line added:
 
 and `govi -r notes.txt` brings the text back. The copy is kept until a later
 write of the whole buffer to that file succeeds, even if you leave with `:q!`.
+The copy is named for the file being written, so after `:w other.txt`, or a
+write from a buffer that has no name yet, it is `govi -r other.txt`.
 
 The copy costs one extra write of the text. The `writecopy` option limits
 that: it is the largest text, in megabytes, that gets a copy. The default is
@@ -240,6 +242,8 @@ quick, since it reads only the first lines of the recovery files named for
 that file. If it does take more than a second (a recovery directory on a slow
 network disk, say) govi shows "Looking for recovery files; ^C to stop", and
 `^C` gives up and opens the file. `govi -N file` skips the check altogether.
+An ex script run with `-s` never checks, and a file that another editor has
+locked is not checked either.
 
 **`:recover` takes a recovery file's path.** nvi's `:recover` takes only the
 name of the file that was being edited. govi's also takes the path of the
@@ -389,7 +393,8 @@ gives "é ". If the next thing you want to type is itself a hex digit (the
 "a" of "éa"), type a space to end the number, backspace over it, and go on:
 `^Xe9`, space, backspace, `a`.
 
-`:set nounicode` brings back nvi's form, at most two digits entering one byte.
+`:set nounicode` brings back nvi's form, at most two digits entering one byte,
+so that `^X414` gives "A4".
 A value from `80` to `ff` is then that raw byte in the file, shown on screen
 as `\xNN`.
 
@@ -533,8 +538,16 @@ between two of them can be dragged.
 | `:set mode=gui` | Typing or pasting replaces the selection, as in other Mac apps. |
 | `:set mode=contextual` | The default: `gui` while you are in insert mode, `terminal` in command mode. |
 
+Typing replaces a selection only when all of it is text of the file. A
+selection that takes in the status line, the line numbers or the output of a
+command is for copying, whatever the mode. A paste with nothing selected goes
+in as if typed: on the `:` line it runs as a command, in insert mode it is
+inserted.
+
 **Spell checking:** Misspelled words are underlined in red. Right-click one for
-suggestions. Turn it on or off under Edit ▸ Spelling.
+suggestions, to ignore or learn the word, or to look it up. Turn checking on
+or off under Edit ▸ Spelling ▸ Check Spelling While Typing; the choice is
+remembered.
 
 **Other languages:** Option-key accents, dead keys and the input methods
 for Chinese, Japanese, Korean and others work as they do elsewhere on the Mac.
@@ -547,13 +560,13 @@ Settings (Cmd-,). Two options set a tab's colors from the `:` line or from
     :set background=wheat foreground=#001122
 
 They take `#RGB`, `#RRGGBB` or a color name, and can be shortened to `bg` and
-`fg`. The terminal `govi` accepts both options and ignores them, so one
-`.exrc` serves both.
+`fg`. An empty value gives the system's color. The terminal `govi` accepts
+both options and ignores them, so one `.exrc` serves both.
 
 **Installing:** Download the `.dmg` from the
 [releases page](https://github.com/goexvi-ctrl/govi/releases), or run `make`
-in a checkout. The [README](README.md#goviapp-macos-gui) has the full
-reference: every Settings item, the mouse table and the selection rules.
+in a checkout. The [README](README.md#goviapp-macos-gui) has the reference
+tables: the keyboard shortcuts, every mouse action and every Settings item.
 
 `^Z` does not suspend the app, since there is no shell underneath to return
 to.
@@ -584,7 +597,12 @@ What comes along:
    added to a window that was already open use that window's buffers instead.
 
 Maps, abbreviations and the tag stack stay behind. The app reads your `.exrc`,
-so it has your maps and abbreviations from there.
+so it has your maps and abbreviations from there. Options that describe the
+terminal stay behind too: `lines`, `columns`, `scroll`, `term` and `window`.
+
+The app takes over the lock on each file. If another program changed a file
+while you were editing it in the terminal, `:w` in the app refuses to write
+over it, as it would have in the terminal.
 
 You can say where the session should go:
 
@@ -596,8 +614,10 @@ You can say where the session should go:
 | `:gui` | `front` or `new`, whichever Settings ▸ Open files in says |
 
 The words can be cut short (`:gui n`). In the list that `:gui pick` shows,
-Return moves the session into the window you selected and Escape leaves it in
-its new one.
+selecting a window brings it to the front so that you can see which it is;
+the arrow keys, Cmd-` and a click on a window select too. Return moves the
+session into the window selected, and Escape leaves it in its new one. The
+list does not appear when no other window is open.
 
 If the app already has one of the files open, it does not replace that tab,
 which may hold changes of its own. It brings that tab to the front. If the
@@ -608,6 +628,9 @@ while the first has the file locked; `:w!` writes it anyway.
 `:gui` is for macOS. Anywhere else it says there is no GUI, and the session
 continues in the terminal. GoVi.app must have been started once from the
 Finder first, which is how macOS learns that it exists.
+
+The session travels in a file that only you can read, in a directory that
+belongs to the app. The app deletes the file as soon as it has loaded it.
 
 ## Word tooltips
 
@@ -628,7 +651,10 @@ The file looks like this:
 
 A line that starts in the first column names one or more words, which share
 the note. The indented lines below it are the note. `#` in the first column
-starts a comment. Words match exactly, upper and lower case included.
+starts a comment. Blank lines inside a note are kept, and the indentation the
+note's lines share is removed, so an indented example keeps its shape. Words
+match exactly, upper and lower case included, and a word is what a
+double-click would select.
 
 Point govi at the file, in `.exrc` or on the `:` line:
 
@@ -644,7 +670,8 @@ changes, so you can add to it while you work.
 | `tooltipdelay` | `500` | How long the pointer must rest, in milliseconds |
 
 To ask for a tooltip, Command-click the word, or right-click it and choose
-Show Tooltip. That works in `hover` mode too.
+Show Tooltip. That works in `hover` mode too. A tooltip stays while the
+pointer is on the word, and any key, click or scroll removes it.
 
 The terminal `govi` accepts these options and does nothing with them.
 
@@ -655,29 +682,14 @@ Xcode and install it on your own iPad;
 [gui/ios/README.md](gui/ios/README.md) says how. It is the same engine again,
 so vi and ex work as they do everywhere else.
 
-What is particular to the iPad:
+It opens files from the Files app and writes them back where they are, each
+in a tab. It works with a hardware keyboard or the on-screen one, and with
+touch, a trackpad or a mouse. iPadOS does not let an app run other programs,
+so there is no `/bin/sh`; govi carries a small shell of its own, with the
+common tools built in, for `:!`, filters and `:shell`.
 
-*  **Files:** It opens documents from the Files app (On My iPad, iCloud Drive,
-   other providers) and `:w` writes back to the same place. Each open document
-   is a tab. iPadOS grants an app one file at a time, so GoVi asks you once
-   for a start folder; inside it `:e other`, `:w new` and `:!ls` work.
-*  **Keyboards:** A hardware keyboard works in full, Escape and Control keys
-   included. With the on-screen keyboard, a bar above it supplies Escape,
-   Control, Tab, `:`, `/` and the arrow keys.
-*  **Touch:** Tap to move the cursor, drag to scroll, pinch to change the font
-   size. Hold and drag to select, double-tap for a word. A trackpad or mouse
-   works as on the Mac.
-*  **Spell checking:** It works as in the Mac app, with suggestions in the
-   edit menu.
-*  **A shell of its own:** iPadOS does not let an app run other programs, so
-   there is no `/bin/sh`. govi carries a small shell with the common tools
-   built in (`cat`, `grep`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`
-   and others), and `:!`, `:r !`, filters such as `:%!sort`, and `:shell` use
-   it.
-*  **Sharing:** GoVi appears in the share sheet for links and selected text.
-
-Tooltips and the Settings window have not been ported, and `gopls` cannot run
-there.
+[GoVi on the iPad](GOVI-ON-THE-IPAD.md) is the guide to all of this. It also
+lists what the iPad app does not do, such as tooltips and `gopls`.
 
 ## Command-line flags
 
