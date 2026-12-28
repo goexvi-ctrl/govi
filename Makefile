@@ -116,11 +116,16 @@ RELEASE_DMG       := gui/build/GoVi-$(RELEASE_VERSION)-macos-$(RELEASE_ARCH_LABE
 CODESIGN_IDENTITY ?= -
 NOTARY_PROFILE    ?= govi-notary
 
+ifeq ($(OS),Darwin)
 release:
 	$(MAKE) govi gui/build/GoVi.app GOVI_ARCHS="$(RELEASE_ARCHS)"
 	APP=gui/build/GoVi.app CLI=govi DMG=$(RELEASE_DMG) \
 	VOLNAME="GoVi $(RELEASE_VERSION)" IDENTITY="$(CODESIGN_IDENTITY)" \
 	NOTARY_PROFILE="$(NOTARY_PROFILE)" ./scripts/macos-release.sh
+else
+release:
+	@echo "make release: the .dmg can only be built on macOS" >&2; exit 1
+endif
 
 # tag: create the annotated git tag v<Version> for the current commit. Fails if
 # that tag already exists (bump the Version file first).
