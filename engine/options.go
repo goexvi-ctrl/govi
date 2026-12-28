@@ -745,6 +745,18 @@ func (e *Engine) afterOptSet(d *optDef) {
 		for _, s := range e.bg {
 			s.opts.b["secure"] = v
 		}
+	case "windowname":
+		// The terminal has one title: nvi keeps a single CL_RENAME_OK flag
+		// for all its screens (cl/cl_term.c cl_optchange), so setting the
+		// option in one screen sets it in every screen.
+		v := e.scr.opts.b["windowname"]
+		for _, s := range e.screens {
+			s.opts.b["windowname"] = v
+		}
+		for _, s := range e.bg {
+			s.opts.b["windowname"] = v
+		}
+		e.fe.Render(e.curView(), ChangeSet{Full: true})
 	case "noprint", "octal":
 		// The memoized display lines were built with the old names (nvi
 		// f_print: v_key_ilookup, then reformat the screen).

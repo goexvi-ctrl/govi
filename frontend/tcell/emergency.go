@@ -71,6 +71,9 @@ func emergencyRestore() {
 		return
 	}
 	_ = term.Restore(int(emergency.tty.Fd()), emergency.state)
+	if titleSet.Load() {
+		_, _ = emergency.tty.WriteString(popTitle)
+	}
 	_, _ = emergency.tty.WriteString("\x1b[?1049l\x1b[?25h\x1b[0m\r\n")
 }
 

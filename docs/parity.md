@@ -371,7 +371,7 @@ auditing reads of each name outside `engine/options.go`.
 | `verbose` | yes | 🟡 | 🟡 | vi errors that nvi only rings for show their message ("Search wrapped", "Already at end-of-file", "No changes to undo" and so on). Open: D565 no message for a failed `f` `F` `t` `T` ("x not found"), `;` `,` with no previous search, `'x` or `` `x `` for an unset mark, `%` with no match ("No match character on this line" / "Matching character not found") |
 | `warn` | yes | ✅ | ✅ | `:!` and `!` with a modified buffer say "File modified since last write." (not in `-s` batch mode, not with `autowrite`) |
 | `window` | yes | 🟡 | 🟡 | `:set window=N` resizes the vi map immediately (small-screen growth like `z<count>`) and drives the `^F`/`^B` page distance (`count*window-2`); tracks the terminal on resize unless explicitly set. Open: D529 `:set window=0` is stored as 1; nvi keeps 0 |
-| `windowname` | yes | ⚙️ | ⚙️ | nvi sets the terminal window title to the file name; govi does not |
+| `windowname` | yes | ✅ | ⚙️ | the terminal window's title is the file name, as it was given. Deliberate difference (D596): the title the window had comes back when the editor leaves the screen (nvi often leaves it empty), and terminals other than `xterm` are covered. GoVi.app's title bar always shows the file name |
 | `wraplen` | yes | ✅ | ✅ | wraps lines at this many columns while typing in vi and in `:a` input (`wrapmargin` wins when both are set). Deliberate difference (D533): `R` crossing the margin loses one original character in nvi (an nvi bug); govi keeps it |
 | `wrapmargin` | yes | ✅ | ✅ | Deliberate difference (D534): a value as large as the screen width wraps at every word; nvi never wraps then |
 | `wrapscan` | yes | ✅ | ✅ | Deliberate difference (D201): where "Search wrapped" appears differs when keys are typed ahead |
@@ -481,8 +481,8 @@ Differences that belong to no single command or option above.
   and 25 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 57 are functional (39 match nvi, 18
-  have an open difference) and 19 are inert placeholders (several inert by
+- **Options:** 76 nvi options are settable: 58 are functional (40 match nvi, 18
+  have an open difference) and 18 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
   aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 11

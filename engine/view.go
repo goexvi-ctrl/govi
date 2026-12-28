@@ -64,6 +64,16 @@ func (s *screen) lingerShown() bool {
 
 func (v view) Name() string { return v.s.name }
 
+// WindowTitle is the name nvi gives scr_rename (sp->frp->name, in full), as
+// the status line shows it. No control character is left in it: it is written
+// inside an escape sequence.
+func (v view) WindowTitle() string {
+	if !v.s.opts.Bool("windowname") {
+		return ""
+	}
+	return strings.ReplaceAll(msgDisplayText(v.s.statusName()), "\n", "^J")
+}
+
 func (v view) Modified() bool { return v.s.dirty() }
 
 func (v view) Number() bool {

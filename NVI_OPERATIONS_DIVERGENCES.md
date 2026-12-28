@@ -9597,6 +9597,20 @@ checked; entries checked only by reading nvi's source say so.
 - KEEP: elsewhere the filec character is an ordinary one, because it is a `<Tab>` by default ([D141](#D141)) and `:s/a/<Tab>/` must work.
 - Found by: review of feature suggestions, 2026-12-27
 
+<a id="D596"></a>
+
+### D596 -- windowname did nothing; the old title comes back [FIXED] [KEEP (the title restored, more terminals)]
+- Kind: option
+- Operation(s): `:set windowname`
+- Fixture: two files, `a.txt` and `b.txt`, in an xterm-like terminal whose title is OLDTITLE
+- Keys: `:set windowname<CR>`, `:n<CR>`, `:E a.txt<CR>`, `^W`, `:f new<CR>`, `Q`, `:sh<CR>`, `:set nowindowname<CR>`, `:q!<CR>`
+- nvi: the window's title is the name of the file in the current screen, through every change of file or screen (cl/cl_funcs.c cl_rename). `Q` leaves it. `:sh`, `:set nowindowname` and the exit put the old title back, but nvi can learn it only from xwininfo(1), under X; elsewhere the title ends up empty. Only a TERM that starts with `xterm` is handled.
+- govi: the option was stored and did nothing.
+- Fixed (2026-12-27, user): the title follows the file name as in nvi. As there, the option goes for the whole terminal: setting it in one screen sets it in all of them.
+- KEEP: the terminal itself saves and restores the title, so OLDTITLE comes back after each of those, and during `Q` and a `:!` command too. Every terminal tcell knows as xterm-like gets a title (tmux and kitty, for example). Control characters in a name are shown as on the status line, where nvi sends them raw. `:set windowname?` answers the same in every screen; nvi keeps the value per screen. GoVi.app ignores the option: its title bar always shows the file name.
+- Notes: a terminal with no title stack keeps the file name after exit, as the nvi manual says xterm does. Tests: engine/windowname_test.go, frontend/tcell/title_test.go; both editors also compared in tmux.
+- Found by: review of feature suggestions, 2026-12-27
+
 ## Excluded / not counted
 
 These are left out of the entries above.

@@ -130,6 +130,11 @@ type View interface {
 	MessageInverse() []Span
 	// Name returns the display name of the active buffer (file path or "").
 	Name() string
+	// WindowTitle returns the title the windowname option wants for the
+	// terminal's window: the active screen's file name as it was given,
+	// control characters in display form. It is "" with the option off, when
+	// the window keeps the title it had.
+	WindowTitle() string
 	// Modified reports whether the active buffer has unsaved changes.
 	Modified() bool
 	// Number reports whether line numbers should be shown (:set number).
@@ -369,6 +374,8 @@ type Frontend interface {
 	Render(v View, cs ChangeSet)
 	// Bell signals an error/alert (visual or audible).
 	Bell()
-	// SetTitle updates the host window/title (xterm title, GUI titlebar).
+	// SetTitle tells a host whose window always shows the file's name (a GUI
+	// title bar) that :f or Save As changed it. A terminal's title follows
+	// View.WindowTitle instead.
 	SetTitle(title string)
 }

@@ -227,6 +227,7 @@ type fakeViewExInput struct {
 
 func (f *fakeViewExInput) PendingOutputFirst() bool              { return false }
 func (f *fakeViewExInput) PendingOutputInverse() [][]engine.Span { return nil }
+func (f *fakeViewExInput) WindowTitle() string                   { return "" }
 func (f *fakeViewExInput) MessageInverse() []engine.Span         { return nil }
 func (f *fakeViewExInput) PendingOutputInput() bool              { return true }
 

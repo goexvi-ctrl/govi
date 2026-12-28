@@ -46,6 +46,7 @@ func (f *fakeView) PendingOutput() []string               { return nil }
 func (f *fakeView) PendingOutputPrompt() string           { return "" }
 func (f *fakeView) PendingOutputFirst() bool              { return true }
 func (f *fakeView) PendingOutputInverse() [][]engine.Span { return nil }
+func (f *fakeView) WindowTitle() string                   { return "" }
 func (f *fakeView) MessageInverse() []engine.Span         { return f.msgInv }
 func (f *fakeView) PendingOutputInput() bool              { return false }
 func (f *fakeView) MatchHighlight() (engine.Pos, bool) {

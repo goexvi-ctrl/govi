@@ -24,8 +24,10 @@ import (
 
 // Frontend renders the engine to a terminal via tcell.
 type Frontend struct {
-	scr   tc.Screen
-	eng   *engine.Engine
+	scr tc.Screen
+	eng *engine.Engine
+	// title is the title showTitle gave the terminal's window, or "" while the
+	// window has its own.
 	title string
 
 	// quote finds the bytes of a key typed after a ^V (rawtty.go); nil
@@ -832,9 +834,9 @@ func (f *Frontend) Bell() {
 	f.scr.Beep()
 }
 
-// SetTitle records the desired window title. (Terminal title-setting is applied
-// in a later phase; stored here so the behavior is observable.)
-func (f *Frontend) SetTitle(title string) { f.title = title }
+// SetTitle does nothing: the terminal's title changes only with the windowname
+// option, which paintNow follows (showTitle).
+func (f *Frontend) SetTitle(string) {}
 
 // Render paints the current View. During a burst, processEvents schedules
 // repaints; urgent changes (mode, message, overlay) paint on the next loop pass.
@@ -865,6 +867,7 @@ func (f *Frontend) paintNow(v engine.View) {
 	if !f.inited || f.closed || f.suspended {
 		return // ex line mode (screen never started or suspended) or shut down
 	}
+	f.showTitle(v.WindowTitle())
 	w, h := f.scr.Size()
 	f.beginFrame(w, h)
 
