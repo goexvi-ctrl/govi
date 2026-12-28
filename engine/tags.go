@@ -35,10 +35,12 @@ type tagLoc struct {
 // source-line text, used as a flexible-whitespace search. :tagnext/:tagprev
 // step through a group of matches.
 type tagMatch struct {
-	file   string
-	addr   string // ctags: ex address command
-	line   int64  // cscope: source line number
-	search string // cscope: source-line text ("" => jump by line number)
+	file string
+	addr string // ctags: ex address command
+	line int64  // cscope: source line number
+	// search is the text of the source line. cscope: "" => jump by line
+	// number. gopls: what the line is found by if it has moved.
+	search string
 	cscope bool
 	// hasPos marks a match that is an exact position (gopls): line, and
 	// col16, the column in UTF-16 units, which only the line's text turns
@@ -86,10 +88,7 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 func (e *Engine) placeTagMatch(m tagMatch, tag string, switched bool) error {
 	switch {
 	case m.hasPos:
-		s := e.scr
-		lno := clampLine(s, m.line)
-		s.cursor = Pos{Line: lno, Col: colOfUTF16(s.lineView(lno), m.col16)}
-		s.clampCursor()
+		e.goplsPlace(m, tag, switched)
 	case m.cscope:
 		return e.cscopeSearch(m)
 	default:
@@ -338,7 +337,12 @@ func (e *Engine) tagJumpWord() error {
 	}
 	e.scr.cursor.Col = col
 	if e.goplsApplies() {
-		return e.goplsJump(string(kw))
+		name := string(kw)
+		if err := e.goplsJump("definition", name, col, name, false, false); err != nil {
+			return err
+		}
+		e.scr.lastTag = name
+		return nil
 	}
 	return e.tagPush(string(kw), false, false)
 }

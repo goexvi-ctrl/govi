@@ -527,6 +527,9 @@ func (e *Engine) optsSet(args []string) error {
 			}
 			// Nothing happens if the value is unchanged.
 			if o.b[d.name] == !turnoff {
+				if d.name == "gopls" {
+					e.goplsOptSet() // :gopls may have started one with the option off
+				}
 				continue
 			}
 			o.b[d.name] = !turnoff

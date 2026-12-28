@@ -20,8 +20,8 @@ import (
 
 // fakeGoplsEnv makes the test binary act as gopls (fakeGopls). Its value is a
 // directory: the fake logs the messages it gets to the file log there, and
-// answers a definition query with what the file answer says: "null", "error",
-// "hang", "die", or lines of "path line column", as in the protocol.
+// answers a query with what the file answer says: "null", "error", "hang",
+// "die", or lines of "path line column", as in the protocol.
 const fakeGoplsEnv = "GOVI_FAKE_GOPLS"
 
 type fakeMsg struct {
@@ -35,7 +35,8 @@ type fakeMsg struct {
 		}
 		ContentChanges []struct{ Text string }
 		Position       struct{ Line, Character int }
-		RootURI        string
+		Context        struct{ IncludeDeclaration *bool }
+		Item           json.RawMessage
 	}
 	Result json.RawMessage
 }
@@ -50,8 +51,8 @@ func fakeGopls(dir string) {
 		fmt.Printf("Content-Length: %d\r\n\r\n%s", len(body), body)
 	}
 	configured := false
-	var held []json.RawMessage // queries that came before the configuration
-	answer := func(id json.RawMessage) {
+	var held []fakeMsg // queries that came before the configuration
+	answer := func(id json.RawMessage, method string) {
 		data, _ := os.ReadFile(filepath.Join(dir, "answer"))
 		switch ans := strings.TrimSpace(string(data)); ans {
 		case "null":
@@ -64,12 +65,20 @@ func fakeGopls(dir string) {
 			fmt.Fprintln(os.Stderr, "out of luck")
 			os.Exit(2)
 		default:
+			if method == "textDocument/prepareCallHierarchy" {
+				send(id, `"result":[{"name":"f","data":[7]}]`)
+				return
+			}
 			var locs []string
 			for _, l := range strings.Split(ans, "\n") {
 				f := strings.Fields(l)
-				locs = append(locs, fmt.Sprintf(
-					`{"uri":%q,"range":{"start":{"line":%s,"character":%s},"end":{"line":0,"character":0}}}`,
-					lsp.FileURI(f[0]), f[1], f[2]))
+				uri := lsp.FileURI(f[0])
+				rng := fmt.Sprintf(`{"start":{"line":%s,"character":%s},"end":{"line":0,"character":0}}`, f[1], f[2])
+				if method == "callHierarchy/incomingCalls" {
+					locs = append(locs, fmt.Sprintf(`{"from":{"uri":%q},"fromRanges":[%s,%[2]s]}`, uri, rng))
+				} else {
+					locs = append(locs, fmt.Sprintf(`{"uri":%q,"range":%s}`, uri, rng))
+				}
 			}
 			send(id, `"result":[`+strings.Join(locs, ",")+`]`)
 		}
@@ -106,16 +115,17 @@ func fakeGopls(dir string) {
 			send(json.RawMessage(`"cfg"`), `"method":"workspace/configuration","params":{"items":[{}]}`)
 		case "exit":
 			return
-		case "textDocument/definition":
+		case "textDocument/definition", "textDocument/references", "textDocument/implementation",
+			"textDocument/prepareCallHierarchy", "callHierarchy/incomingCalls":
 			if !configured {
-				held = append(held, m.ID)
+				held = append(held, m)
 				break
 			}
-			answer(m.ID)
+			answer(m.ID, m.Method)
 		case "":
 			configured = string(m.ID) == `"cfg"` && string(m.Result) == "[null]"
-			for _, id := range held {
-				answer(id)
+			for _, q := range held {
+				answer(q.ID, q.Method)
 			}
 			held = nil
 		}
@@ -179,8 +189,13 @@ func (g *goplsTest) messages() []string {
 			s += fmt.Sprintf(" %q", m.Params.TextDocument.Text)
 		case "didChange":
 			s += fmt.Sprintf(" v%d %q", m.Params.TextDocument.Version, m.Params.ContentChanges[0].Text)
-		case "definition":
+		case "definition", "references", "implementation", "prepareCallHierarchy":
 			s += fmt.Sprintf(" %d:%d", m.Params.Position.Line, m.Params.Position.Character)
+			if d := m.Params.Context.IncludeDeclaration; d != nil {
+				s += fmt.Sprintf(" %v", *d)
+			}
+		case "callHierarchy/incomingCalls":
+			s += " " + string(m.Params.Item)
 		case "":
 			continue
 		}
@@ -209,6 +224,19 @@ func (g *goplsTest) wantMsg(what, want string) {
 	g.t.Helper()
 	if g.scr.msg != want {
 		g.t.Errorf("%s: message %q, want %q", what, g.scr.msg, want)
+	}
+}
+
+// wantMatches checks the places of the current tag group, as "file line:column"
+// with the UTF-16 column.
+func (g *goplsTest) wantMatches(what string, want ...string) {
+	g.t.Helper()
+	var got []string
+	for _, m := range g.scr.tagMatches {
+		got = append(got, fmt.Sprintf("%s %d:%d", filepath.Base(m.file), m.line, m.col16))
+	}
+	if !slices.Equal(got, want) {
+		g.t.Errorf("%s: %q, want %q; message %q", what, got, want, g.scr.msg)
 	}
 }
 
@@ -578,6 +606,148 @@ func TestGoplsMkexrc(t *testing.T) {
 	}
 }
 
+func TestGoplsCommand(t *testing.T) {
+	g := newGoplsTest(t)
+	a, b := g.path("a.go"), g.path("b.go")
+	ex(t, g.Engine, "set nogopls") // the command does not need the option
+	keys(g.Engine, "3G$b")
+	g.answer("%s 3 12\n%s 2 0\n%s 0 8\n%[2]s 2 0", b, a, b)
+	for _, tt := range []struct {
+		cmd, word, msg string
+		sent           []string
+	}{
+		{"gopls r", "references", "Two: 3 references.", []string{"references a.go 2:10 false"}},
+		{"gopls references", "references", "Two: 3 references.", []string{"references a.go 2:10 false"}},
+		{"gop i", "implementations", "Two: 3 implementations.", []string{"implementation a.go 2:10"}},
+		{"gopls d", "definition", "Two: 3 definitions.", []string{"definition a.go 2:10"}},
+	} {
+		g.messages()
+		keys(g.Engine, ":"+tt.cmd+"\r")
+		// In the order of file and line, whatever order gopls has, and
+		// each place once.
+		g.wantAt(tt.cmd, a, 3, 0)
+		g.wantMsg(tt.cmd, tt.msg)
+		got := g.messages()
+		if n := len(tt.sent); len(got) < n || !slices.Equal(got[len(got)-n:], tt.sent) {
+			t.Errorf("%s: gopls got %q, want %q at the end", tt.cmd, got, tt.sent)
+		}
+		keys(g.Engine, ":tagn\r")
+		g.wantAt(tt.cmd+", tagnext", b, 1, 8)
+		keys(g.Engine, ":tagn\r")
+		g.wantAt(tt.cmd+", tagnext again", b, 4, 11)
+		keys(g.Engine, ":tagp\r:tagpr\r") // :tagp is :tagpop
+		g.wantAt(tt.cmd+", tagpop", a, 3, 9)
+	}
+	// Only the places that call it are callers: two in c.go.
+	g.write("c.go", "package m\n\nvar x = []any{Two, Two(1), Two[int](2), Two /**/}\n")
+	c := g.path("c.go")
+	g.answer("%s 2 14\n%[1]s 2 19\n%[1]s 2 27\n%[1]s 2 40", c)
+	g.messages()
+	g.Resize(20, 400)
+	keys(g.Engine, ":gopls c\r")
+	g.wantAt("callers", c, 3, 19)
+	g.wantMatches("callers", "c.go 3:19", "c.go 3:27")
+	// The new file's status line follows the count, on the same row, if the
+	// row has room. Neither waits for a key.
+	if m := g.scr.msg; !strings.HasPrefix(m, "Two: 2 callers; ") || !strings.Contains(m, "c.go: 3 lines") {
+		t.Errorf("callers: message %q", m)
+	}
+	got := g.messages()
+	if want := []string{"prepareCallHierarchy a.go 2:10",
+		`callHierarchy/incomingCalls {"name":"f","data":[7]}`}; !slices.Equal(got[len(got)-2:], want) {
+		t.Errorf("callers: gopls got %q, want %q at the end", got, want)
+	}
+	keys(g.Engine, "\x14")
+	g.wantAt("callers, ^T", a, 3, 9)
+	g.Resize(20, 30)
+	keys(g.Engine, ":gopls c\r")
+	g.wantMsg("callers, narrow", "Two: 2 callers")
+	keys(g.Engine, "\x14")
+	g.wantAt("callers, narrow, ^T", a, 3, 9)
+	g.Resize(20, 400)
+
+	if g.scr.lastTag != "" {
+		t.Errorf("the previous tag is %q", g.scr.lastTag)
+	}
+
+	// The option's being off is what stops gopls, whoever started it.
+	if g.gopls == nil {
+		t.Error("gopls is not kept")
+	}
+	ex(t, g.Engine, "set nogopls")
+	if g.gopls != nil {
+		t.Error("not stopped by :set nogopls")
+	}
+
+	g.answer("null")
+	for cmd, want := range map[string]string{
+		"gopls":     "Usage: " + goplsUsage,
+		"gopls x":   "Usage: " + goplsUsage,
+		"gopls r x": "Usage: " + goplsUsage,
+		"3gopls r":  "Usage: " + goplsUsage,
+		"gopls r":   "Two: gopls found no references",
+		"gopls c":   "Two: gopls found no callers",
+		"go r":      "The go command is unknown",
+		"Go r":      "The Go command is unknown",
+		"G":         "The G command is unknown",
+		"Gui":       "The Gui command is unknown",
+	} {
+		keys(g.Engine, "3G$b:"+cmd+"\r")
+		g.wantMsg(cmd, want+".")
+	}
+	keys(g.Engine, "2G:gopls r\r")
+	g.wantMsg("empty line", "Cursor not in a word.")
+	ex(t, g.Engine, "e "+writeTemp(t, t.TempDir(), "f.txt", "word\n"))
+	keys(g.Engine, ":gopls r\r")
+	g.wantMsg("not Go", "gopls: the current file is not a Go file.")
+}
+
+func TestGoplsForceAndScreen(t *testing.T) {
+	g := newGoplsTest(t)
+	a, b := g.path("a.go"), g.path("b.go")
+	g.answer("%s 0 8", b)
+	keys(g.Engine, "x:gopls d\r")
+	if !strings.HasPrefix(g.scr.msg, "No write since last change") {
+		t.Errorf("modified buffer: %q", g.scr.msg)
+	}
+	keys(g.Engine, ":Gopls d\r")
+	g.wantAt(":Gopls", b, 1, 8)
+	if len(g.screens) != 2 || len(g.scr.tagStack) != 1 {
+		t.Errorf("%d screens, %d tags", len(g.screens), len(g.scr.tagStack))
+	}
+	keys(g.Engine, ":q\r")
+	g.wantAt("the first screen", a, 1, 0)
+	keys(g.Engine, ":gopls! d\r")
+	g.wantAt(":gopls!", b, 1, 8)
+}
+
+// The places of a group are found by their text once lines have moved.
+func TestGoplsMovedLines(t *testing.T) {
+	g := newGoplsTest(t)
+	a := g.path("a.go")
+	g.write("a.go", "package m\n\nvar a = 1\nvar b = a\n\xffvar c = a // é\nvar d = a\n")
+	g.start()
+	g.answer("%s 3 8\n%[1]s 4 9\n%[1]s 5 8", a)
+	keys(g.Engine, "3Gw:gopls r\r")
+	g.wantAt("first", a, 4, 8)
+	keys(g.Engine, "1GOnew\x1bOnew\x1b:tagn\r")
+	g.wantAt("lines added above", a, 7, 9)
+	keys(g.Engine, "1G3dd:tagn\r")
+	g.wantAt("lines deleted", a, 5, 8)
+	keys(g.Engine, "4GA!\x1b1G:tagpr\r")
+	if g.scr.cursor.Line != 5 || g.scr.msg != "r a: the line has changed since gopls was asked." {
+		t.Errorf("changed line: %v %q", g.scr.cursor, g.scr.msg)
+	}
+
+	// An unwritten buffer's lines are known by the buffer's text.
+	g.start()
+	g.answer("%s 1 4", a)
+	keys(g.Engine, "Ovar zz = 1\x1bjOvar zz2 = 1\x1b:gopls d\r")
+	if len(g.scr.tagMatches) != 1 || g.scr.tagMatches[0].search != "var zz2 = 1" {
+		t.Errorf("text of a line not written: %+v", g.scr.tagMatches)
+	}
+}
+
 // TestGoplsReal runs the real gopls, found as the editor finds it, on a small
 // module.
 func TestGoplsReal(t *testing.T) {
@@ -631,6 +801,25 @@ func TestGoplsReal(t *testing.T) {
 	os.Remove(g.path("c.go"))
 	keys(g.Engine, "7G^"+ctrlRB)
 	g.wantAt("removed file", a, 7, 1)
+
+	g.write("i.go", "package m\n\ntype Closer interface{ Close() }\n\nfunc h(c Closer) {\n\tc.Close()\n\tvar f = f\n\t_ = f\n\t_, _ = Closer(T(1)), f(1)\n}\n\nfunc k() { f(2); f(3) }\n")
+	keys(g.Engine, "5G0w")
+	for cmd, want := range map[string][]string{
+		"c": {"i.go 12:11", "i.go 12:17"},
+		"r": {"i.go 7:9", "i.go 12:11", "i.go 12:17"},
+		"d": {"a.go 5:5"},
+	} {
+		g.start()
+		keys(g.Engine, "5G0w:gopls "+cmd+"\r")
+		g.wantMatches("f, "+cmd, want...)
+	}
+	g.start()
+	keys(g.Engine, "6G$bb:gopls c\r")
+	g.wantMatches("the method Close, c", "a.go 6:3", "i.go 6:3")
+	g.start()
+	ex(t, g.Engine, "e "+g.path("i.go"))
+	keys(g.Engine, "3G$bb:gopls i\r")
+	g.wantMatches("implementations", "b.go 5:9")
 
 	ex(t, g.Engine, "e "+g.path("x_plan9.go"))
 	keys(g.Engine, "5G0fo"+ctrlRB)

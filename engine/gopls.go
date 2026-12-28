@@ -2,12 +2,15 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +26,9 @@ import (
 // gopls support (govi only, the gopls option): ^] in a Go file asks gopls,
 // the Go language server, for the definition of the name under the cursor, in
 // place of looking the name up in the tags files. The answer is a tag jump
-// like any other: ^T returns from it.
+// like any other: ^T returns from it. :gopls asks for the definition, the
+// references, the callers or the implementations, which :tagnext and :tagprev
+// step through.
 //
 // gopls is started by the first query and kept until the editor quits or the
 // option is turned off everywhere. It is sent nothing while the user types.
@@ -104,71 +109,263 @@ func (e *Engine) goplsApplies() bool {
 
 func isGoFile(name string) bool { return filepath.Ext(name) == ".go" }
 
-// goplsJump is ^] by way of gopls: go to the definition of the name at the
-// cursor, which is word.
-func (e *Engine) goplsJump(word string) error {
+// goplsQueries are the questions :gopls asks, by the argument that asks them
+// (any prefix will do), which also names what is being looked for.
+var goplsQueries = []string{"callers", "definition", "implementations", "references"}
+
+const goplsUsage = "[Gg]opls[!] c[allers] | d[efinition] | i[mplementations] | r[eferences]"
+
+// exGopls implements :gopls[!] query and :Gopls (govi only): go to the first
+// of the places gopls names for the word at the cursor. They are a tag group,
+// as the results of :cscope find are. It does not need the gopls option,
+// which is about ^].
+func (e *Engine) exGopls(c *exCmd) error {
+	arg := trimExBlanks(c.arg)
+	for _, query := range goplsQueries {
+		if arg == "" || !strings.HasPrefix(query, arg) {
+			continue
+		}
+		s := e.scr
+		if s.tempFile || !isGoFile(s.name) {
+			return errors.New("gopls: the current file is not a Go file")
+		}
+		kw, col, ok := s.curWord()
+		if !ok {
+			return errors.New("Cursor not in a word")
+		}
+		word := string(kw)
+		// The group is named as :cscope find names its own ("c word").
+		return e.goplsJump(query, word, col, query[:1]+" "+word, c.force, c.newScreen)
+	}
+	return errors.New("Usage: " + goplsUsage)
+}
+
+// goplsJump asks gopls the question query about word, which is at column col
+// of the cursor's line, and goes to the first place it names. tag is the name
+// of the tag group they make.
+func (e *Engine) goplsJump(query, word string, col int, tag string, force, newScreen bool) error {
 	if e.scr.opts.Bool("secure") {
 		// gopls runs the go command.
 		return errors.New("The gopls option is not supported when the secure edit option is set")
 	}
-	matches, err := e.goplsDefinition()
+	matches, err := e.goplsAsk(query, col)
 	if err != nil {
 		return err
 	}
 	if len(matches) == 0 {
-		return fmt.Errorf("%s: gopls found no definition", word)
+		return fmt.Errorf("%s: gopls found no %s", word, query)
 	}
-	e.scr.lastTag = word
-	return e.tagqPush(word, matches, false, false)
+	if err := e.tagqPush(tag, matches, force, newScreen); err != nil {
+		return err
+	}
+	if len(matches) > 1 {
+		what := query
+		if query == "definition" {
+			what = "definitions"
+		}
+		e.goplsCount(fmt.Sprintf("%s: %d %s", word, len(matches), what))
+	}
+	return nil
 }
 
-func (e *Engine) goplsDefinition() ([]tagMatch, error) {
+// goplsCount shows count, how many places were found, unless the jump had
+// something of its own to say. With the status line of a file just entered it
+// makes one line, which takes the status line's place (e.statusMsg): two
+// messages would wait for a key. If there is no room for both, count is shown.
+func (e *Engine) goplsCount(count string) {
+	s := e.scr
+	switch s.msg {
+	case "":
+		s.msg, s.msgKind = count, MsgInfo
+	case e.statusMsg:
+		if both := count + "; " + s.msg; utf8.RuneCountInString(both) < s.statusCols() {
+			count = both
+		}
+		s.msg, e.statusMsg = count, count
+	}
+}
+
+// The parts of the protocol's types that are used here.
+type (
+	lspPosition struct {
+		Line      int64 `json:"line"`
+		Character int   `json:"character"`
+	}
+	lspRange struct {
+		Start lspPosition `json:"start"`
+	}
+	lspLocation struct {
+		URI   string   `json:"uri"`
+		Range lspRange `json:"range"`
+	}
+)
+
+// goplsAsk asks gopls the question query about the name at column col of the
+// cursor's line.
+func (e *Engine) goplsAsk(query string, col int) ([]tagMatch, error) {
 	s := e.scr
 	path := e.canonicalPath(s.name)
 	c, err := e.goplsFor(path)
 	if err != nil {
 		return nil, err
 	}
-	if err := e.goplsSync(c, path); err != nil {
-		return nil, err
-	}
-	type position struct {
-		Line      int64 `json:"line"`
-		Character int   `json:"character"`
-	}
-	var locs []struct {
-		URI   string `json:"uri"`
-		Range struct {
-			Start position `json:"start"`
-		} `json:"range"`
-	}
-	line := s.lineView(s.cursor.Line)
-	err = e.goplsWait(c, c.conn.Call("textDocument/definition", map[string]any{
-		"textDocument": map[string]any{"uri": lsp.FileURI(path)},
-		"position":     position{s.cursor.Line - 1, utf16Col(line, s.cursor.Col)},
-	}), &locs)
+	bufs, err := e.goplsSync(c, path)
 	if err != nil {
 		return nil, err
 	}
-	var matches []tagMatch
-	for _, l := range locs {
-		file, err := lsp.FilePath(l.URI)
+	params := map[string]any{
+		"textDocument": map[string]any{"uri": lsp.FileURI(path)},
+		"position":     lspPosition{s.cursor.Line - 1, utf16Col(s.lineView(s.cursor.Line), col)},
+	}
+	var locs []lspLocation
+	switch query {
+	case "definition":
+		err = e.goplsWait(c, c.conn.Call("textDocument/definition", params), &locs)
+	case "implementations":
+		err = e.goplsWait(c, c.conn.Call("textDocument/implementation", params), &locs)
+	case "references":
+		params["context"] = map[string]any{"includeDeclaration": false}
+		err = e.goplsWait(c, c.conn.Call("textDocument/references", params), &locs)
+	case "callers":
+		locs, err = e.goplsCallers(c, params)
+	}
+	if err != nil {
+		return nil, err
+	}
+	matches, err := e.goplsMatches(c, locs, bufs)
+	if query == "callers" {
+		// gopls counts every mention of the function in another as a call.
+		matches = slices.DeleteFunc(matches, func(m tagMatch) bool { return !m.isCall() })
+	}
+	return matches, err
+}
+
+// isCall reports whether the name at m is being called: whether a "(" comes
+// after it, or the "[" of type arguments.
+func (m tagMatch) isCall() bool {
+	line := []rune(m.search)
+	rest := line[colOfUTF16(line, m.col16):]
+	for len(rest) > 0 && isWordRune(rest[0]) {
+		rest = rest[1:]
+	}
+	next := strings.TrimLeft(string(rest), " \t")
+	return next != "" && (next[0] == '(' || next[0] == '[')
+}
+
+// goplsCallers returns the places in functions that mention the function at the position in params.
+func (e *Engine) goplsCallers(c *goplsConn, params any) ([]lspLocation, error) {
+	var items []json.RawMessage
+	err := e.goplsWait(c, c.conn.Call("textDocument/prepareCallHierarchy", params), &items)
+	if err != nil {
+		return nil, err
+	}
+	var locs []lspLocation
+	for _, item := range items {
+		var calls []struct {
+			From struct {
+				URI string `json:"uri"`
+			} `json:"from"`
+			FromRanges []lspRange `json:"fromRanges"`
+		}
+		err := e.goplsWait(c, c.conn.Call("callHierarchy/incomingCalls", map[string]any{"item": item}), &calls)
 		if err != nil {
 			return nil, err
 		}
-		// A file outside root -- the standard library, a dependency -- is
-		// one this gopls knows. A query made from it goes to the same one.
-		if root, _ := goplsRoot(file); e.gopls[root] == nil {
-			e.gopls[root] = c
+		for _, call := range calls {
+			for _, r := range call.FromRanges {
+				locs = append(locs, lspLocation{call.From.URI, r})
+			}
 		}
+	}
+	return locs, nil
+}
+
+// goplsMatches turns the places gopls named into a tag group, in the order of
+// their files and lines. bufs are the files whose text gopls has from the
+// editor. The text of each line is kept, to find the line by if it has moved
+// by the time a :tagnext goes there.
+func (e *Engine) goplsMatches(c *goplsConn, locs []lspLocation, bufs map[string]*exf) ([]tagMatch, error) {
+	slices.SortStableFunc(locs, func(a, b lspLocation) int {
+		return cmp.Or(strings.Compare(a.URI, b.URI),
+			cmp.Compare(a.Range.Start.Line, b.Range.Start.Line),
+			cmp.Compare(a.Range.Start.Character, b.Range.Start.Character))
+	})
+	locs = slices.Compact(locs)
+	var matches []tagMatch
+	var uri, name string
+	var lineText func(lno int64) string
+	for _, l := range locs {
+		if l.URI != uri || name == "" {
+			file, err := lsp.FilePath(l.URI)
+			if err != nil {
+				return nil, err
+			}
+			// A file outside root -- the standard library, a dependency --
+			// is one this gopls knows. A query made from it goes to the
+			// same one.
+			if root, _ := goplsRoot(file); e.gopls[root] == nil {
+				e.gopls[root] = c
+			}
+			uri, name = l.URI, e.goplsName(file)
+			lineText = goplsLines(file, bufs[file])
+		}
+		lno := l.Range.Start.Line + 1
 		matches = append(matches, tagMatch{
-			file:   e.goplsName(file),
-			line:   l.Range.Start.Line + 1,
-			col16:  l.Range.Start.Character,
+			file:   name,
+			line:   lno,
+			search: lineText(lno),
 			hasPos: true,
+			col16:  l.Range.Start.Character,
 		})
 	}
 	return matches, nil
+}
+
+// goplsLines returns a function for the text of the lines of a file: of the
+// buffer x, or if that is nil of the file on disk. A line that is not there is
+// "".
+func goplsLines(file string, x *exf) func(lno int64) string {
+	if x != nil {
+		return func(lno int64) string {
+			if lno > x.store.Lines() {
+				return ""
+			}
+			line, _ := x.store.View(lno)
+			return lineUTF8(line)
+		}
+	}
+	data, _ := os.ReadFile(file)
+	lines := bytes.Split(data, []byte("\n"))
+	return func(lno int64) string {
+		if lno > int64(len(lines)) {
+			return ""
+		}
+		return string([]rune(string(lines[lno-1]))) // as lineUTF8 has it
+	}
+}
+
+// goplsPlace puts the cursor on m, a place gopls named, whose file is the
+// current one. If the line is not as it was then, the nearest one with its text
+// is taken for it. A line whose text is not known is gone to by its number.
+func (e *Engine) goplsPlace(m tagMatch, tag string, switched bool) {
+	s := e.scr
+	n := s.lineCount()
+	is := func(lno int64) bool {
+		return lno >= 1 && lno <= n && (m.search == "" || lineUTF8(s.lineView(lno)) == m.search)
+	}
+	lno := clampLine(s, m.line)
+	for d := int64(0); d < n; d++ {
+		for _, at := range []int64{lno - d, lno + d} {
+			if is(at) {
+				s.cursor = Pos{Line: at, Col: colOfUTF16(s.lineView(at), m.col16)}
+				s.clampCursor()
+				return
+			}
+		}
+	}
+	s.cursor = Pos{Line: lno, Col: s.firstNonBlank(lno)}
+	s.clampCursor()
+	e.tagAddrErr(switched, tag+": the line has changed since gopls was asked")
 }
 
 // goplsName returns the name to edit path under: the name it has in a screen
@@ -446,14 +643,15 @@ func (e *Engine) goplsWait(c *goplsConn, call *lsp.Call, v any) error {
 	}
 }
 
-// goplsSync brings gopls up to date: with the buffers that differ from their
-// files, with the current file (path), which it must have open to answer for a
-// file of another operating system, and with the files changed on disk since the
-// last query.
-func (e *Engine) goplsSync(c *goplsConn, path string) error {
+// goplsSync brings gopls up to date, and returns the buffers whose text it has
+// in place of their files, by path. It is told of the buffers that differ from
+// their files, of the current file (path), which it must have open to answer
+// for a file of another operating system, and of the files changed on disk
+// since the last query.
+func (e *Engine) goplsSync(c *goplsConn, path string) (map[string]*exf, error) {
 	disk, err := e.goplsScan(c)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var changed []string
 	afresh := false
@@ -475,7 +673,7 @@ func (e *Engine) goplsSync(c *goplsConn, path string) error {
 		// The module itself has changed, or a great deal has (another
 		// branch was checked out).
 		if err := e.goplsRestart(c); err != nil {
-			return err
+			return nil, err
 		}
 		changed = nil
 	} else {
@@ -517,7 +715,7 @@ func (e *Engine) goplsSync(c *goplsConn, path string) error {
 		}
 		text, err := goplsText(x)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		version := 1
 		if doc == nil {
@@ -531,7 +729,7 @@ func (e *Engine) goplsSync(c *goplsConn, path string) error {
 		}
 		c.open[file] = &goplsDoc{log: log, gen: x.log.Gen(), noEOL: x.log.NoEOL, version: version}
 	}
-	return nil
+	return want, nil
 }
 
 func (c *goplsConn) openDoc(file, text string, version int) {
@@ -598,17 +796,28 @@ func goplsText(x *exf) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		for _, r := range line {
-			if _, raw := buffer.RawByte(r); raw {
-				r = utf8.RuneError
-			}
-			b.WriteRune(r)
-		}
+		writeUTF8(&b, line)
 		if lno < n || !x.log.NoEOL {
 			b.WriteByte('\n')
 		}
 	}
 	return b.String(), nil
+}
+
+func writeUTF8(b *strings.Builder, line []rune) {
+	for _, r := range line {
+		if _, raw := buffer.RawByte(r); raw {
+			r = utf8.RuneError
+		}
+		b.WriteRune(r)
+	}
+}
+
+// lineUTF8 returns line as goplsText has it.
+func lineUTF8(line []rune) string {
+	var b strings.Builder
+	writeUTF8(&b, line)
+	return b.String()
 }
 
 // utf16Len is the length of r in UTF-16, the unit of the protocol's columns.

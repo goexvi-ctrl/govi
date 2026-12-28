@@ -460,6 +460,7 @@ In vi mode, **`^W`** switches to the next screen. A **capitalized** ex command
 | **`:tagtop`** **`:tagt[op]`** | Pop the entire tag stack |
 | **`:display tags`** | Show the tag stack (also **`:display buffers`** / **`screens`** / **`connections`**) |
 | **`:cscope`** **`:cs[cope] cmd`** | cscope connections and queries: add / find / reset / kill / help |
+| **`:gopls r`** / **`c`** / **`i`** / **`d`** | govi only. Go to the references, callers, implementations or definition of the Go name at the cursor, as [gopls](https://go.dev/gopls) finds them; **`:tagnext`** goes to the next one and **`^T`** returns. **`:Gopls`** opens a new screen |
 
 ### Misc
 

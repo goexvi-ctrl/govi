@@ -176,6 +176,7 @@ func init() {
 		{full: "file", fn: (*Engine).exFile},
 		{full: "fg", fn: (*Engine).exFg, newScreen: true, viOnly: true},
 		{full: "global", bang: true, fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
+		{full: "gopls", nvi: "-", extMin: 3, bang: true, fn: (*Engine).exGopls, newScreen: true},
 		{full: "gui", nvi: "-", extMin: 3, fn: (*Engine).exGui},
 		{full: "help", fn: (*Engine).exHelp},
 		{full: "insert", bang: true, fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
@@ -852,7 +853,7 @@ func (e *Engine) scrollAddrs(c *exCmd) {
 // address (ex/ex_cmd.c, no E_ADDR* flag): giving one an address is a usage
 // error (ex/ex.c ex_cmd: "It's an error to specify an address for a command
 // that doesn't take them"). :* is left out: govi keeps its own :* addressing
-// (catalog D084). :gui (left out) and :vresize are govi's own.
+// (catalog D084). :gopls, :gui (left out) and :vresize are govi's own.
 var nviUsage = map[string]string{
 	"abbreviate": "ab[brev] [word replace]", "args": "ar[gs]", "bg": "bg",
 	"cd": "cd[!] [directory]", "chdir": "chd[ir][!] [directory]",
@@ -860,7 +861,7 @@ var nviUsage = map[string]string{
 	"display": "display b[uffers] | c[onnections] | s[creens] | t[ags]",
 	"edit":    "[Ee][dit][!] [+cmd] [file]", "ex": "[Ee]x[!] [+cmd] [file]",
 	"exusage": "[exu]sage [command]", "file": "f[ile] [name]", "fg": "[Ff]g [file]",
-	"help": "he[lp]", "map": "map[!] [keys replace]", "mkexrc": "mkexrc[!] file",
+	"gopls": goplsUsage, "help": "he[lp]", "map": "map[!] [keys replace]", "mkexrc": "mkexrc[!] file",
 	"next": "[Nn][ext][!] [+cmd] [file ...]", "preserve": "pre[serve]",
 	"previous": "[Pp]rev[ious][!]", "quit": "q[uit][!]", "recover": "recover[!] file",
 	"resize": "resize [+-]rows", "rewind": "rew[ind][!]",
@@ -1436,7 +1437,7 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 	// should happen in a new screen."). Lower-case it, then look it up.
 	typed := name
 	switch name[0] {
-	case 'E', 'F', 'N', 'P', 'T', 'V':
+	case 'E', 'F', 'G', 'N', 'P', 'T', 'V': // G: govi's :Gopls
 		newScreen = true
 		name = strings.ToLower(name[:1]) + name[1:]
 	}

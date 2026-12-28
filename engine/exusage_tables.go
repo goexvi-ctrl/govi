@@ -4,7 +4,7 @@
 package engine
 
 // exUsageTable is nvi's ex command table (ex/ex_cmd.c cmds[]) in its order,
-// as :exusage lists and searches it, plus govi's own :gui and :vresize in
+// as :exusage lists and searches it, plus govi's own :gopls, :gui and :vresize in
 // alphabetical place. govi names the command when govi's table calls it something else.
 var exUsageTable = []exUsageEntry{
 	{name: "\004", usage: "^D", help: "scroll lines"},
@@ -33,7 +33,8 @@ var exUsageTable = []exUsageEntry{
 	{name: "file", usage: "f[ile] [name]", help: "display (and optionally set) file name"},
 	{name: "fg", newScreen: true, usage: "[Ff]g [file]", help: "bring a backgrounded screen into the foreground"},
 	{name: "global", usage: "[line [,line]] g[lobal][!] [;/]RE[;/] [commands]", help: "execute a global command on lines matching an RE"},
-	{name: "gui", usage: "gui [front | new | pick]", help: "hand the session to the GUI editor"}, // govi only
+	{name: "gopls", newScreen: true, usage: goplsUsage, help: "ask gopls about the Go name at the cursor"}, // govi only
+	{name: "gui", usage: "gui [front | new | pick]", help: "hand the session to the GUI editor"},           // govi only
 	{name: "help", usage: "he[lp]", help: "display help statement"},
 	{name: "insert", usage: "[line] i[nsert][!]", help: "insert input before a line"},
 	{name: "join", usage: "[line [,line]] j[oin][!] [count] [flags]", help: "join lines into a single line"},
