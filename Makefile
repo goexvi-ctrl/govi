@@ -1,5 +1,6 @@
 # Build govi binaries with git-derived version metadata.
 VERSION_LDFLAGS := $(shell ./scripts/version-ldflags.sh)
+OS := $(shell uname -s)
 
 all: engine/version.go build
 
@@ -13,6 +14,7 @@ COVER_PKGS := $(shell go list ./... | grep -v '/gui/bridge$$')
 
 .PHONY: build govi test coverage coverage-report coverage-html release tag push-tag
 
+ifeq ($(OS),Darwin)
 build: govi gui/build/GoVi.app
 
 # Build the govi CLI: one slice per arch in GOVI_ARCHS (defined in gui/govi.mk),
@@ -38,6 +40,14 @@ govi:
 include gui/govi.mk
 
 gui/build/GoVi.app: engine/version.go govi-app
+else
+
+build: govi
+
+govi:
+	$(MAKE) engine/version.go
+	go build -ldflags "$(VERSION_LDFLAGS)" -o $@ ./cmd/govi
+endif
 
 test: engine/version.go
 	go test ./...
@@ -59,10 +69,13 @@ coverage-html: $(COVER_PROFILE)
 	@echo "Wrote $(COVER_HTML)"
 
 IDIR=$(HOME)/bin
-install: $(IDIR)/govi $(IDIR)/GoVi.app
+install: $(IDIR)/govi
 
 $(IDIR)/govi: govi
 	cp $< $@
+
+ifeq ($(OS),Darwin)
+install: $(IDIR)/GoVi.app
 
 # ditto after rm -rf: cp -r into an existing .app nest a second bundle
 # (~/bin/GoVi.app/GoVi.app) and leave the outer app without Resources/.
@@ -73,6 +86,7 @@ $(IDIR)/GoVi.app: gui/build/GoVi.app $(GOVI_ICNS)
 
 # No longer register
 #	$(LSREGISTER) -f $@   # register file types + the govi:// URL scheme
+endif
 
 # release: build a signed macOS .dmg for upload to a GitHub release. The styled
 # image holds the GoVi.app bundle, the govi CLI, and /Applications +
