@@ -40,6 +40,11 @@ type tagMatch struct {
 	line   int64  // cscope: source line number
 	search string // cscope: source-line text ("" => jump by line number)
 	cscope bool
+	// hasPos marks a match that is an exact position (gopls): line, and
+	// col16, the column in UTF-16 units, which only the line's text turns
+	// into a column.
+	hasPos bool
+	col16  int
 	// shown, when set, is the file :display tags names for this match: a
 	// jump made while the match was current left that file, and nvi's
 	// tagq_push points the TAG's frp at it for good. "" names file.
@@ -62,12 +67,8 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 		}
 		switched = true
 	}
-	if m.cscope {
-		if err := e.cscopeSearch(m); err != nil {
-			return err
-		}
-	} else {
-		e.applyTagAddress(m.addr, tag, switched)
+	if err := e.placeTagMatch(m, tag, switched); err != nil {
+		return err
 	}
 	// nvi centers the target line in the screen when the jump changes files
 	// (ex_tag_nswitch clears SC_SCR_TOP and sets SC_SCR_CENTER; a same-file
@@ -77,6 +78,22 @@ func (e *Engine) gotoTagMatch(m tagMatch, tag string, force bool) error {
 	if switched {
 		e.scr.topNext, e.scr.centerNext = false, true
 		e.noteFileScreen() // nvi ex_tag_nswitch sets SC_FSWITCH only when the file changes
+	}
+	return nil
+}
+
+// placeTagMatch puts the cursor on m, whose file is the current one.
+func (e *Engine) placeTagMatch(m tagMatch, tag string, switched bool) error {
+	switch {
+	case m.hasPos:
+		s := e.scr
+		lno := clampLine(s, m.line)
+		s.cursor = Pos{Line: lno, Col: colOfUTF16(s.lineView(lno), m.col16)}
+		s.clampCursor()
+	case m.cscope:
+		return e.cscopeSearch(m)
+	default:
+		e.applyTagAddress(m.addr, tag, switched)
 	}
 	return nil
 }
@@ -103,12 +120,8 @@ func (e *Engine) tagqPush(tag string, matches []tagMatch, force, newScreen bool)
 		if err := e.editNewScreen(m.file); err != nil {
 			return err
 		}
-		if m.cscope {
-			if err := e.cscopeSearch(m); err != nil {
-				return err
-			}
-		} else {
-			e.applyTagAddress(m.addr, tag, true)
+		if err := e.placeTagMatch(m, tag, true); err != nil {
+			return err
 		}
 		// The tag is found before nvi's vi loop switches to the new
 		// screen and shows its status line, so the status reports the
@@ -313,7 +326,8 @@ func (e *Engine) tagPush(name string, force, newScreen bool) error {
 }
 
 // tagJumpWord implements ^]: jump to the tag named by the word under the
-// cursor (nvi v_tagpush: an unforced :tag).
+// cursor (nvi v_tagpush: an unforced :tag). With the gopls option, in a Go
+// file, gopls says where the word is defined.
 func (e *Engine) tagJumpWord() error {
 	// nvi's ^] is V_KEYW: v_cmd takes the keyword with v_curword, which
 	// moves the cursor to it, and v_tagpush runs :tag on it unexpanded
@@ -323,6 +337,9 @@ func (e *Engine) tagJumpWord() error {
 		return e.curWordErr()
 	}
 	e.scr.cursor.Col = col
+	if e.goplsApplies() {
+		return e.goplsJump(string(kw))
+	}
 	return e.tagPush(string(kw), false, false)
 }
 

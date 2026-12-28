@@ -165,6 +165,10 @@ type Engine struct {
 	// vs_scroll). Nil when no find is waiting on a key (D469).
 	cscopeCont *cscopeCont
 
+	// gopls has the running gopls processes (the gopls option) by the
+	// directory of the files they answer for; one may be there under several.
+	gopls map[string]*goplsConn
+
 	quit    bool
 	exitMsg string // set when a signal caused the exit; printed by the host
 
@@ -879,6 +883,7 @@ func (e *Engine) Close() error {
 		e.startupTemp = ""
 	}
 	e.cscopeReset() // terminate any running cscope subprocesses
+	e.goplsStop()
 	var firstErr error
 	for _, s := range e.screens {
 		if s.file != nil {

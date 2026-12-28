@@ -109,6 +109,11 @@ var optDefs = []optDef{
 	{name: "flash", typ: optBool, dB: true},
 	{name: "foreground", typ: optStr, govi: true},
 	{name: "background", typ: optStr, govi: true},
+	// gopls (govi only, default off): ^] in a Go file asks gopls, the Go
+	// language server, for the definition of the name under the cursor
+	// (engine/gopls.go). It is started by the first ^], and takes several
+	// hundred megabytes of memory.
+	{name: "gopls", typ: optBool, govi: true},
 	{name: "hardtabs", typ: optNum},
 	{name: "iclower", typ: optBool},
 	{name: "ignorecase", typ: optBool},
@@ -761,6 +766,8 @@ func (e *Engine) afterOptSet(d *optDef) {
 			s.opts.b["windowname"] = v
 		}
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
+	case "gopls":
+		e.goplsOptSet()
 	case "noprint", "octal":
 		// The memoized display lines were built with the old names (nvi
 		// f_print: v_key_ilookup, then reformat the screen).

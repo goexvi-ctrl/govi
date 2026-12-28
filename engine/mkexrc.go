@@ -102,14 +102,15 @@ func (e *Engine) saveSeqs(w *bufio.Writer, prefix string, table map[string]strin
 // writing, and so are govi's own GUI options (foreground, background, mode,
 // refresh, tooltip*), which nvi would reject, so the file stays usable by nvi.
 // govi's unicode, which changes editing, fixeol and inverseerrors are written only
-// when they are off, and bangcapture only when it is on in a terminal, so a
-// file written with the default setup still reads into nvi without errors.
+// when they are off, gopls only when it is on, and bangcapture only when it is
+// on in a terminal, so a file written with the default setup still reads into
+// nvi without errors.
 var mkexrcOrder = []string{
 	"altwerase", "autoindent", "autoprint", "autowrite", "backup",
 	"bangcapture", "beautify",
 	"cdpath", "cedit", "combined", "comment", "directory", "edcompatible",
 	"escapetime", "errorbells", "exrc", "extended", "filec", "fileencoding",
-	"fixeol", "flash", "hardtabs", "iclower", "ignorecase", "inputencoding", "inverseerrors",
+	"fixeol", "flash", "gopls", "hardtabs", "iclower", "ignorecase", "inputencoding", "inverseerrors",
 	"keytime", "leftright", "list", "lock", "magic", "matchtime", "mesg", "modeline",
 	"msgcat", "noprint", "number", "octal", "open", "optimize", "paragraphs",
 	"path", "print", "prompt", "readonly", "recdir", "redraw", "remap",
@@ -158,6 +159,11 @@ func (e *Engine) saveOptions(w *bufio.Writer) {
 		// user's, and written out it would turn capture on in the
 		// terminal too.
 		if d.name == "bangcapture" && e.isDefault(d) {
+			continue
+		}
+		// "set nogopls" would be an error in nvi, and says only what the
+		// default does.
+		if d.name == "gopls" && !o.Bool(d.name) {
 			continue
 		}
 		switch d.typ {

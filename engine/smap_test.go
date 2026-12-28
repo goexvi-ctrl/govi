@@ -67,6 +67,8 @@ func keys(e *Engine, k string) {
 		switch {
 		case r == '\x1b' || r == '\r':
 			drive(e, string(r))
+		case r > 0x1a && r < 0x20: // ^\ ^] ^^ ^_
+			ctrlKey(e, r+'@')
 		case r < 0x20:
 			ctrlKey(e, r+'a'-1)
 		default:

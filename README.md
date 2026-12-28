@@ -454,7 +454,7 @@ In vi mode, **`^W`** switches to the next screen. A **capitalized** ex command
 
 | Command | Summary |
 |---------|---------|
-| **`:tag`** **`:ta[g] tag`** | Jump to a ctags tag (**`^]`** jumps to the word under the cursor) |
+| **`:tag`** **`:ta[g] tag`** | Jump to a ctags tag (**`^]`** jumps to the word under the cursor; in a Go file with **`:set gopls`**, to its definition) |
 | **`:tagpop`** **`:tagp[op]`** | Pop the tag stack (**`^T`**) |
 | **`:tagnext`** **`:tagn[ext]`** / **`:tagprev`** | Next / previous match for the current tag |
 | **`:tagtop`** **`:tagt[op]`** | Pop the entire tag stack |
@@ -515,6 +515,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **ruler** | | off | Line,column ruler on the status line (when no message) |
 | **showmode** | smd | off | Mode indicator on the status line (**Command**, **Insert**, …); **\*** when modified |
 | **tags** | | tags | ctags file path |
+| **gopls** | | off | govi only. **`^]`** in a **`.go`** file asks [gopls](https://go.dev/gopls), the Go language server, where the name under the cursor is defined, in place of looking it up in the tags files; **`^T`** returns. It sees changes not yet written. Install it with **`go install golang.org/x/tools/gopls@latest`**. The first **`^]`** starts it; it takes several hundred megabytes of memory until the editor quits or **`:set nogopls`** |
 | **path** | | | Directories, separated by **`:`**, searched for a file to edit whose name is not found in the current directory (**`:e`**, **`:n`**, file arguments, tags; not **`:r`**). A name starting with **`/`**, **`./`** or **`../`** is not searched for, and **`~`** is not expanded |
 | **shell** | sh | `$SHELL` | Shell for **`!`** and **`:shell`** (from `$SHELL`; **`/bin/sh`** if unset) |
 | **bangcapture** | | off | govi only. Off, **`:!`** *cmd* runs on the terminal as in nvi: the editor leaves the full screen for the terminal's normal screen, the command reads and writes the terminal (so **`:!less f`** and **`:!read x`** work), and the continue prompt waits there (**`:`** runs another ex command). Off, **`:r !`** *cmd* also reads the terminal as in nvi (**`:r !read x; echo $x`** inserts what is typed), on the full screen. On, the output is captured and shown in the editor's output area over the screen, and **`:r !`** *cmd* gets an empty input. Always on in GoVi.app, which has no terminal to give: **`:set nobangcapture`** is refused there |

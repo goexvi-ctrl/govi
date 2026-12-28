@@ -20,6 +20,10 @@ import (
 // turn it back on. And the tests must not leave recovery files behind: any
 // left in the directory when the suite ends are listed and fail the run.
 func TestMain(m *testing.M) {
+	if dir := os.Getenv(fakeGoplsEnv); dir != "" {
+		fakeGopls(dir) // this process is the gopls of a test
+		return
+	}
 	defaultRecoveryCheck = false
 	// Keep the path short: ":set all" display tests check that no option line
 	// exceeds 80 columns, and a long recdir value would wrap the grid.

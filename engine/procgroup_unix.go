@@ -59,6 +59,15 @@ func ownGroup(c *exec.Cmd) {
 	c.SysProcAttr.Setpgid = true
 }
 
+// newGroup prepares c to run in a process group of its own, out of reach of
+// the terminal's signals: a process that serves the editor in the background.
+func newGroup(c *exec.Cmd) {
+	if c.SysProcAttr == nil {
+		c.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	c.SysProcAttr.Setpgid = true
+}
+
 // cmdGroup returns the process group the started command c leads: its own
 // when it was started with ownGroup, or as a session leader (a pty: Setsid).
 func cmdGroup(c *exec.Cmd) (int, bool) {
