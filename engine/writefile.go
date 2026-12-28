@@ -79,14 +79,12 @@ func (t errFileTruncated) Unwrap() error { return t.err }
 var testWriteFault func(path string) error
 
 // noEOLWrite reports whether a write of lines up to l2 leaves out the final
-// newline (the fixeol option, D599): fixeol is off, the file was read without
-// one, and l2 is the last line of the buffer. An empty last line keeps its
-// newline: without it the line would not be in the file. An append always ends
-// with one, so that the next append starts a line.
+// newline (the fixeol option, D599): fixeol is off, and l2 is the
+// last line of the buffer and has none. An append always ends with one, so that
+// the next append starts a line.
 func (e *Engine) noEOLWrite(l2 int64, appended bool) bool {
 	s := e.scr
-	n := s.store.Lines()
-	return s.noeol && !appended && !s.opts.Bool("fixeol") && n > 0 && l2 >= n && len(s.lineRunes(n)) > 0
+	return !appended && !s.opts.Bool("fixeol") && l2 >= s.store.Lines() && s.noFinalNewline()
 }
 
 // writeLines writes buffer lines [r.l1, r.l2] to r.path and returns the
@@ -263,7 +261,7 @@ func (e *Engine) safetyCopy(r writeReq) (*writeCopy, error) {
 	l1, l2, noeol := r.l1, r.l2, r.noeol
 	if r.own {
 		name = x.name
-		l1, l2, noeol = 1, x.store.Lines(), x.noeol
+		l1, l2, noeol = 1, x.store.Lines(), x.log.NoEOL
 	}
 	if strings.Contains(name, "\n") {
 		return nil, errors.New("Files with newlines in the name are unrecoverable")

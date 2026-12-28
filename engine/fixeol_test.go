@@ -32,8 +32,8 @@ func TestFixeol(t *testing.T) {
 		{"last line changed", "a\nbc", "Gx", "set nofixeol|w", "a\nc"},
 		{"last line made empty", "a\nb", "Gx", "set nofixeol|w", "a\n\n"},
 		{"last line longer", "a\nb", "GAcd\x1b", "set nofixeol|w", "a\nbcd"},
-		{"lines added", "a\nb", "Goc\x1b", "set nofixeol|w", "a\nb\nc"},
-		{"last line deleted", "a\nb", "Gdd", "set nofixeol|w", "a"},
+		{"lines added", "a\nb", "Goc\x1b", "set nofixeol|w", "a\nb\nc\n"},
+		{"last line deleted", "a\nb", "Gdd", "set nofixeol|w", "a\n"},
 		{"unchanged", "a\nb", "", "set nofixeol|w", "a\nb"},
 		{"one line", "a", "", "set nofixeol|w", "a"},
 		{"file with a newline", "a\nb\n", "x", "set nofixeol|w", "\nb\n"},
@@ -67,8 +67,70 @@ func TestFixeolOtherFile(t *testing.T) {
 		other := filepath.Join(filepath.Dir(path), "o")
 		ex(t, e, "set nofixeol", strings.Replace(tt.cmd, "%s", other, 1))
 		fileIs(t, other, tt.want)
-		if !e.scr.noeol {
+		if !e.scr.log.NoEOL {
 			t.Errorf(":%s: the buffer lost its mark", tt.cmd)
+		}
+	}
+}
+
+// The missing newline is that of one line: a line added after it, or taking
+// its place, has one, and undo gives back the line without (D599).
+func TestNoeolOfLine(t *testing.T) {
+	for _, tt := range []struct{ name, keys, want string }{
+		{"line above the last", "GOx\x1b", "a b\nx\nc d"},
+		{"other line deleted", "dd", "c d"},
+		{"put after", "yyGp", "a b\nc d\na b\n"},
+		{"put before", "yyGP", "a b\na b\nc d"},
+		{"lines swapped", "ddp", "c d\na b\n"},
+		{"last line cut and put back", "Gddp", "a b\nc d\n"},
+		{"copy", ":1t$\r", "a b\nc d\na b\n"},
+		{"move to the end", ":1m$\r", "c d\na b\n"},
+		{"move from the end", ":2m0\r", "c d\na b\n"},
+		{"append", ":$a\rx\r.\r", "a b\nc d\nx\n"},
+		{"filter", ":$!cat\r", "a b\nc d\n"},
+		{"split by CR", "GA\rx\x1b", "a b\nc d\nx\n"},
+		{"split by :s", ":$s/ /\x16\r/\r", "a b\nc\nd\n"},
+		{"CR taken back", "GA\r\bx\x1b", "a b\nc dx"},
+		{"substitute", ":%s/ /-/\r", "a-b\nc-d"},
+		{"cc", "Gccx\x1b", "a b\nx"},
+		{"cc on both", "2ccx\x1b", "x"},
+		{"S with a CR", "GSx\ry\x1b", "a b\nx\ny\n"},
+		{"C", "GCx\x1b", "a b\nx"},
+		{"shift", "G>>", "a b\n\tc d"},
+		{"J", "J", "a b c d"},
+		{"join", ":1,2j\r", "a b c d"},
+		{"delete into the last line", "wd/d\r", "a d"},
+		{"change into the last line", "wc/d\rx\x1b", "a xd"},
+		{"undo", "Gox\x1bu", "a b\nc d"},
+		{"undo and redo", "Gox\x1buu", "a b\nc d\nx\n"},
+		{"undo of a delete", "Gddu", "a b\nc d"},
+		{"undo of a join", "Ju", "a b\nc d"},
+		{"undo of a CR taken back", "GA\r\bx\x1bu", "a b\nc d"},
+		{"redo of a CR taken back", "GA\r\bx\x1buu", "a b\nc dx"},
+		{"undo after a write", "Gox\x1b:w\ru", "a b\nc d"},
+		{"undo of the last line's text", "GD:w\ru", "a b\nc d"},
+		{"U", "GxU", "a b\nc d"},
+		{"global", ":g/a/t$\r", "a b\nc d\na b\n"},
+		{"global undone", ":g/a/t$\ru", "a b\nc d"},
+	} {
+		e, path := eolEngine(t, "a b\nc d")
+		ex(t, e, "set nofixeol")
+		drive(e, tt.keys)
+		if got, want := e.scr.noeolMark() != "", !strings.HasSuffix(tt.want, "\n"); got != want {
+			t.Errorf("%s: [noeol] shown: %v, want %v", tt.name, got, want)
+		}
+		ex(t, e, "w")
+		if data, _ := os.ReadFile(path); string(data) != tt.want {
+			t.Errorf("%s: file = %q, want %q", tt.name, data, tt.want)
+		}
+
+		// A file that ends with a newline never loses it.
+		e, path = eolEngine(t, "a b\nc d\n")
+		ex(t, e, "set nofixeol")
+		drive(e, tt.keys)
+		ex(t, e, "w")
+		if data, _ := os.ReadFile(path); string(data) != strings.TrimSuffix(tt.want, "\n")+"\n" {
+			t.Errorf("%s: file with a newline = %q", tt.name, data)
 		}
 	}
 }
@@ -152,6 +214,16 @@ func TestNoeolAcrossGui(t *testing.T) {
 		got := guiHandOver(t, e, path)
 		ex(t, got, "w")
 		fileIs(t, path, "ab"[len(edit):]+"\nc")
+	}
+	// So does what undo and redo do to it.
+	e, path := eolEngine(t, "a\nb")
+	ex(t, e, "set nofixeol")
+	drive(e, "Goc\x1b")
+	got := guiHandOver(t, e, path)
+	for _, want := range []string{"a\nb", "a\nb\nc\n"} {
+		drive(got, "u")
+		ex(t, got, "w")
+		fileIs(t, path, want)
 	}
 }
 

@@ -576,7 +576,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	attachExf(s, newExf(store, name))
 	s.file = fh
 	s.disk = stampOf(fi)
-	s.noeol = store.NoEOL()
+	s.log.NoEOL = store.NoEOL()
 	setOpenReadonly(s, resolved, true)
 	e.lockFile(s, resolved)
 	// The cursor starts at line 1's first nonblank, as in Open (nvi

@@ -450,7 +450,7 @@ func (m *vimode) maybeWrapMargin(e *Engine, r rune) {
 	}
 	m.aiRestore = nil
 	moved := col - (i + 1)
-	m.noteBreak(s.cursor.Line, append(cloneR(head), line[col:]...), len(head), moved)
+	m.noteBreak(e, s.cursor.Line, append(cloneR(head), line[col:]...), len(head), moved)
 	s.setLine(s.cursor.Line, head)
 	s.appendLineTyped(s.cursor.Line, append(cloneR(indent), line[i+1:]...))
 	s.cursor = Pos{Line: s.cursor.Line + 1, Col: len(indent) + moved}
@@ -698,7 +698,7 @@ func (m *vimode) breakLine(e *Engine, ai bool) {
 	s := e.scr
 	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
-	m.noteBreak(s.cursor.Line, cloneR(line), col, 0)
+	m.noteBreak(e, s.cursor.Line, cloneR(line), col, 0)
 	head := cloneR(line[:col])
 	tail := cloneR(line[col:])
 	s.setLine(s.cursor.Line, head)
@@ -819,7 +819,8 @@ func (m *vimode) aiResolveLine(e *Engine, ln int64, ai int, isCursor bool) {
 
 // insBreak is one line break made during the current insert: the line as it
 // was just before the break, the cursor column there, its autoindent count,
-// and how many R-mode overtyped entries belonged to it. nvi keeps the same
+// how many R-mode overtyped entries belonged to it, and whether it was a last
+// line without a newline. nvi keeps the same
 // state in the previous TEXT (sv_len, sv_cno, ai) and restores it when an
 // erase key backs up over the break (v_txt.c txt_backup).
 type insBreak struct {
@@ -828,18 +829,19 @@ type insBreak struct {
 	col   int
 	ai    int
 	nOver int
+	noEOL bool // undo.Log.NoEOL before the break
 }
 
 // noteBreak records a line break about to be made at col on line ln, whose
 // content is then full. moved is the count of runes before the cursor that
 // the break carries to the new line (a wrapmargin break moves the current
 // word); their R-mode overtyped entries go with them.
-func (m *vimode) noteBreak(ln int64, full []rune, col, moved int) {
+func (m *vimode) noteBreak(e *Engine, ln int64, full []rune, col, moved int) {
 	n := len(m.overtyped) - moved
 	if n < 0 {
 		n = 0
 	}
-	m.insBreaks = append(m.insBreaks, insBreak{line: ln, full: full, col: col, ai: m.aiCount, nOver: n})
+	m.insBreaks = append(m.insBreaks, insBreak{line: ln, full: full, col: col, ai: m.aiCount, nOver: n, noEOL: e.scr.log.NoEOL})
 }
 
 // insertLo is the column the erase keys stop at on the cursor's line: where
@@ -867,6 +869,7 @@ func (m *vimode) insertBackup(e *Engine) bool {
 	m.insBreaks = m.insBreaks[:n-1]
 	s.setLine(b.line, b.full)
 	s.deleteLine(s.cursor.Line)
+	s.log.NoEOL = b.noEOL
 	s.cursor = Pos{Line: b.line, Col: b.col}
 	m.aiCount = b.ai
 	if len(m.overtyped) > b.nOver {

@@ -9646,8 +9646,9 @@ checked; entries checked only by reading nvi's source say so.
 - Fixture: `f.txt` holding `a\nb`, with no newline after `b`
 - Keys: `^G`; `:w<CR>`; `:set nofixeol<CR>:w<CR>`
 - nvi: says nothing, and `:w` writes `a\nb\n`.
-- govi: `:w` writes `a\nb\n` too, by default. The status lines say so before it does: "f.txt: 2 lines, 3 characters [noeol]", "f.txt: unmodified [noeol]: line 1 of 2 [50%]". With `nofixeol` a file that was read without a final newline is written without one, and the message of the write ends in "[noeol]".
+- govi: `:w` writes `a\nb\n` too, by default. The status lines say so before it does: "f.txt: 2 lines, 3 characters [noeol]", "f.txt: unmodified [noeol]: line 1 of 2 [50%]". With `nofixeol` a last line that was read without a newline is written without one, and the message of the write ends in "[noeol]".
 - KEEP (user, 2026-12-28): the mark is only an indicator, as in Vim. The option is on by default, so files are written as nvi writes them.
+- KEEP (user, 2026-12-28): the missing newline is that of one line, not of the file. A line added after it means a newline for that line, and the new line brings its own, as every line vi adds does: `Goc<Esc>:w` writes `a\nb\nc\n`. (Vim's `nofixeol` writes `a\nb\nc`.) Deleting or moving the last line leaves one that has a newline. Changing its text keeps it as it is (`x`, `A`, `cc`, `:s`), and so do a join and a characterwise delete that ends in it. `u` and redo put back what the change did. A file that ends with a newline never loses it.
 - Notes: the option is looked at when the file is written, so it can be set after the file is opened, but a `:w` before that has added the newline. `:w other` and a range that ends with the last line leave it out too; a range that ends earlier, `:w >> other` and `:w !cmd` do not. An empty last line keeps its newline, as the line would be lost. Recovery files (a "Noeol: 1" header line) and `:gui` carry the mark. Tests: engine/fixeol_test.go; also checked in the terminal program through tmux.
 - Found by: review of feature suggestions, 2026-12-28
 

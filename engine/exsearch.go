@@ -1181,6 +1181,11 @@ func (s *screen) storeSplitLine(lno int64, segs [][]rune) {
 		s.insertLine(lno+i, segs[i])
 	}
 	s.setLine(lno+n, segs[n])
+	if n > 0 && lno+n == s.store.Lines() {
+		// To the user the last piece is the new line, as it is after a <CR>
+		// typed there, and a new line has a newline (undo.Log.NoEOL).
+		s.log.NoEOL = false
+	}
 }
 
 func splitRunes(r []rune, sep rune) [][]rune {

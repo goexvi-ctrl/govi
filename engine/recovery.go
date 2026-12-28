@@ -380,7 +380,7 @@ func (p *preserveFailed) Unwrap() error { return p.err }
 // An error making a file in dir is returned as it is; one writing it is a
 // *preserveFailed. Nothing is left behind on failure.
 func (x *exf) newRecovery(dir, prefix string) (string, error) {
-	return newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines(), x.noeol)
+	return newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines(), x.log.NoEOL)
 }
 
 // newRecoveryText is newRecovery for lines [l1,l2] of store, recorded as the
@@ -411,7 +411,7 @@ func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 in
 // writeRecovery writes x's text, with its header, to the recovery file path,
 // replacing it only once the new text is safely on disk.
 func (x *exf) writeRecovery(path string) error {
-	tmp, err := writeRecoveryTemp(filepath.Dir(path), x.name, x.store, 1, x.store.Lines(), x.noeol)
+	tmp, err := writeRecoveryTemp(filepath.Dir(path), x.name, x.store, 1, x.store.Lines(), x.log.NoEOL)
 	if err != nil {
 		return err
 	}
@@ -907,7 +907,7 @@ func (e *Engine) Recover(name string) error {
 	e.replaceBuffer(buffer.NewFromLines(rec.lines), rec.orig)
 	x := e.scr.exf
 	x.modified = true
-	x.noeol = rec.noeol
+	x.log.NoEOL = rec.noeol
 	if own {
 		x.recoverPath = rec.path // keep editing the same recovery file
 		x.recoverSync = time.Now()

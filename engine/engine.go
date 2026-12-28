@@ -706,7 +706,7 @@ func (e *Engine) openFile(path string) error {
 	e.replaceBuffer(store, name)
 	e.scr.file = fh
 	e.scr.disk = stampOf(fi)
-	e.scr.noeol = store.NoEOL()
+	e.scr.log.NoEOL = store.NoEOL()
 	e.scr.homeCursor()
 	setOpenReadonly(e.scr, resolved, true)
 	if len(e.scr.argv) > 1 {

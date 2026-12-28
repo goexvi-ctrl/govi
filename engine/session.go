@@ -77,7 +77,7 @@ type SessionBuffer struct {
 	// NameChanged marks a buffer that :f renamed: :w does not write over an
 	// existing file of the new name.
 	NameChanged bool `json:"nameChanged,omitempty"`
-	// NoEOL: the file's last line has no newline (exf.noeol).
+	// NoEOL: the file's last line has no newline (undo.Log.NoEOL).
 	NoEOL bool `json:"noeol,omitempty"`
 	// Temporary marks a throwaway temp-file buffer (govi -g with no file), so
 	// the receiving host keeps warning that closing discards it.
@@ -165,7 +165,7 @@ func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 		Modified:       sc.mustWrite(),
 		HasText:        e.sessionNeedsText(sc),
 		NameChanged:    sc.nameChanged,
-		NoEOL:          sc.noeol,
+		NoEOL:          sc.log.NoEOL,
 		Temporary:      sc.tempFile,
 		Background:     background,
 		Cursor:         sc.cursor,
@@ -297,7 +297,7 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 		e.replaceBufferLocked(buffer.NewFromLines(lines), name)
 		sc.modified = b.Modified
 		sc.nameChanged = b.NameChanged
-		sc.noeol = b.NoEOL
+		sc.log.NoEOL = b.NoEOL
 		if d := b.Disk; d != nil {
 			sc.disk = diskStamp{mtime: time.Unix(0, d.MtimeNs), devSet: d.DevSet, dev: d.Dev, ino: d.Ino}
 		}

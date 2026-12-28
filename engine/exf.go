@@ -39,11 +39,6 @@ type exf struct {
 	newFile  bool
 	tempFile bool // backed by a throwaway temp file (govi -g, no file); discarded on exit
 
-	// noeol: the last line of the file, as it was read or last written, does
-	// not end with a newline. It is shown as "[noeol]", and a write keeps the
-	// file so when fixeol is off (noEOLWrite, D599).
-	noeol bool
-
 	// file releases the private snapshot of the file that backs a paged
 	// buffer (buffer.NewPagedFile), if any. nil for an in-memory buffer.
 	file io.Closer

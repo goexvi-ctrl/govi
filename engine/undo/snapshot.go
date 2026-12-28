@@ -44,6 +44,10 @@ type ChangeSet struct {
 	Records []Record `json:"records"`
 	Before  Pos      `json:"before"`
 	After   Pos      `json:"after"`
+
+	// Log.NoEOL before and after the change.
+	NoEOLBefore bool `json:"noeolBefore,omitempty"`
+	NoEOLAfter  bool `json:"noeolAfter,omitempty"`
 }
 
 // Snapshot is a serializable copy of a log's undo and redo stacks, oldest
@@ -111,7 +115,10 @@ func (l *Log) exportSets(sets []changeset) ([]ChangeSet, error) {
 				After:  string(after),
 			}
 		}
-		out[i] = ChangeSet{Records: recs, Before: cs.before, After: cs.after}
+		out[i] = ChangeSet{
+			Records: recs, Before: cs.before, After: cs.after,
+			NoEOLBefore: cs.noEOLBefore, NoEOLAfter: cs.noEOLAfter,
+		}
 	}
 	return out, nil
 }
@@ -139,7 +146,10 @@ func importSets(sets []ChangeSet) []changeset {
 			}
 			recs.Append(nr)
 		}
-		out[i] = changeset{recs: recs, before: cs.Before, after: cs.After}
+		out[i] = changeset{
+			recs: recs, before: cs.Before, after: cs.After,
+			noEOLBefore: cs.NoEOLBefore, noEOLAfter: cs.NoEOLAfter,
+		}
 	}
 	return out
 }

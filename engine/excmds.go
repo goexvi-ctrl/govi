@@ -916,7 +916,9 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	e.scr.modified = false
 	if e.samePath(given, e.scr.name) {
 		e.scr.nameChanged = false
-		e.scr.noeol = noeol
+		if e.scr.opts.Bool("fixeol") {
+			e.scr.log.NoEOL = false // the file has it now
+		}
 		e.scr.exf.removeRecovery() // saved: no recovery needed
 		// A write in place keeps the inode the lock is held on. The D110
 		// rename replaced it with a new one; re-take the lock there so the

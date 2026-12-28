@@ -38,10 +38,18 @@ func (s *screen) statusName() string {
 // noeolMark is what a status line says of a file whose last line has no newline
 // (govi only, D599; the word is Vim's).
 func (s *screen) noeolMark() string {
-	if s.noeol && s.store.Lines() > 0 {
+	if s.noFinalNewline() {
 		return " [noeol]"
 	}
 	return ""
+}
+
+// noFinalNewline reports whether the buffer's text ends without a newline: its
+// last line is the one that ended the file without one (undo.Log.NoEOL), and
+// still has text. An empty line is a line only because of its newline.
+func (s *screen) noFinalNewline() bool {
+	n := s.store.Lines()
+	return s.log.NoEOL && n > 0 && len(s.lineView(n)) > 0
 }
 
 // fileStatus builds the :f / ^G status line (nvi msgq_status).

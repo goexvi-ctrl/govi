@@ -57,15 +57,28 @@ type changeset struct {
 	recs   recList
 	before Pos // cursor before the change (undo lands here)
 	after  Pos // cursor after the change (redo lands here); see Settle
+
+	// Log.NoEOL before and after the change; undo and redo set it only if
+	// the change did.
+	noEOLBefore, noEOLAfter bool
 }
 
 // Log records edits to a LineStore and supports undo/redo.
 type Log struct {
 	store buffer.LineStore
 
+	// NoEOL says that the last line has no newline after it. That is so only
+	// for the line that ended the file without one: a line added after it
+	// needs that newline and brings its own, and deleting it leaves a last
+	// line that has one, so Insert and Delete clear NoEOL. A caller that
+	// joins or rewrites the last line by way of these sets it again within
+	// the same change set. Undo and Redo put back what a change set changed.
+	NoEOL bool
+
 	open    int     // nesting depth; Begin/End nest so a command made of sub-commands
 	cur     recList // (e.g. :g) records one undo group
 	curFrom Pos
+	curEOL  bool // NoEOL at the outermost Begin
 
 	undo []changeset
 	redo []changeset
@@ -211,6 +224,7 @@ func (l *Log) Begin(cursor Pos) {
 	if l.open == 0 {
 		l.cur = recList{}
 		l.curFrom = cursor
+		l.curEOL = l.NoEOL
 	}
 	l.open++
 }
@@ -264,8 +278,12 @@ func (l *Log) End(cursor Pos) {
 				l.undo[n-1].recs.Append(r)
 			}
 			l.undo[n-1].after = cursor
+			l.undo[n-1].noEOLAfter = l.NoEOL
 		} else {
-			l.undo = append(l.undo, changeset{recs: l.cur, before: l.curFrom, after: cursor})
+			l.undo = append(l.undo, changeset{
+				recs: l.cur, before: l.curFrom, after: cursor,
+				noEOLBefore: l.curEOL, noEOLAfter: l.NoEOL,
+			})
 		}
 		l.redo = l.redo[:0]
 		l.settle = true
@@ -413,6 +431,9 @@ func (l *Log) insertBy(lno int64, resolved bool, write func(lno int64)) {
 	// the line the store actually wrote.
 	lno = min(max(lno, 1), l.store.Lines()+1)
 	l.takeAfter()
+	if lno > l.store.Lines() {
+		l.NoEOL = false
+	}
 	write(lno)
 	r := newRec(recInsert, lno)
 	if resolved {
@@ -456,6 +477,9 @@ func (l *Log) Delete(lno int64) {
 	r := newRec(recDelete, lno)
 	r.before = l.store.Image(lno)
 	l.record(r)
+	if lno == l.store.Lines() {
+		l.NoEOL = false
+	}
 	l.store.Delete(lno)
 	l.note(LineDeleted, lno)
 }
@@ -533,6 +557,9 @@ func (l *Log) Undo() (cursor Pos, ok bool) {
 		case recMark:
 			l.markRestored(r)
 		}
+	}
+	if cs.noEOLBefore != cs.noEOLAfter {
+		l.NoEOL = cs.noEOLBefore
 	}
 	l.redo = append(l.redo, cs)
 	return cs.before, true
@@ -625,6 +652,9 @@ func (l *Log) Redo() (cursor Pos, ok bool) {
 		case recMark:
 			l.markRestored(r)
 		}
+	}
+	if cs.noEOLBefore != cs.noEOLAfter {
+		l.NoEOL = cs.noEOLAfter
 	}
 	l.undo = append(l.undo, cs)
 	return cs.after, true

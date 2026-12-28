@@ -229,12 +229,14 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 		if s.opts.Bool("autoindent") {
 			indent = leadingWhitespace(s.lineView(l1))
 		}
+		noEOL := s.log.NoEOL // the text of the line changes, not its end
 		if !emptyFile {
 			e.deleteLines(l1, l2)
 			s.rptCount(rptDeleted, l2-l1+1) // nvi common/delete.c del
 		}
 		// Leave one line (the kept indent, if any) to type into.
 		e.insertEmptyLineAt(l1, emptyFile)
+		s.log.NoEOL = noEOL
 		if len(indent) > 0 {
 			s.setLine(l1, cloneR(indent))
 		}
@@ -415,9 +417,11 @@ func (e *Engine) deleteChars(p1, p2 Pos) {
 	b := clampIdx(p2.Col, len(last))
 	merged := append(cloneR(first[:a]), last[b:]...)
 	s.setLine(p1.Line, merged)
+	noEOL := s.log.NoEOL // the text after p2 keeps what follows it
 	for i := p2.Line; i > p1.Line; i-- {
 		s.deleteLine(i)
 	}
+	s.log.NoEOL = noEOL
 }
 
 // deleteLines removes buffer lines [l1, l2]. Deleting every line leaves the
@@ -732,9 +736,11 @@ func (s *screen) joinRange(first, n int64, noSep bool) (lastA, lastSep int) {
 	if len(acc) > 0 {
 		s.setLine(first, acc)
 	}
+	noEOL := s.log.NoEOL // the joined line ends as its last part did
 	for k := int64(0); k < n; k++ {
 		s.deleteLine(first + 1)
 	}
+	s.log.NoEOL = noEOL
 	return lastA, lastSep
 }
 
