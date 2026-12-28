@@ -295,7 +295,7 @@ The honest list:
 - no `^C` for a runaway in-process command, and no command history / job
   control in the `:shell` pane; the shell (escapes and the interactive pane
   alike) runs in-process, unlike a spawned `/bin/sh` (see "Shell commands")
-- split-pane dividers are not draggable (`:resize` works; `^W`, `:vsplit`,
+- split-pane dividers are not draggable (`:resize` and `:vresize` work; `^W`, `:vsplit`,
   `:bg`/`:fg` all function)
 - ex (Q) mode, showmatch, maps, registers, marks, search, options, and crash
   recovery all come with the engine and work as on macOS

@@ -97,7 +97,7 @@ type exCmdDef struct {
 	nvi string
 	// extMin: a name nvi's lookup does not find is also taken as this
 	// command when it is a prefix of full at least extMin long (":sub",
-	// ":vg", ":gui"). 0: no such extension.
+	// ":vg", ":gui", ":vr"). 0: no such extension.
 	extMin    int
 	summary   string // short description for :exusage
 	usage     string // usage template for :exusage cmd
@@ -215,6 +215,7 @@ func init() {
 		{full: "version", fn: (*Engine).exVersion},
 		{full: "visual", fn: (*Engine).exVisual, newScreen: true, addr: addr1 | addrZeroDef},
 		{full: "viusage", fn: (*Engine).exViusage},
+		{full: "vresize", nvi: "-", extMin: 2, fn: (*Engine).exVresize, viOnly: true},
 		{full: "vsplit", fn: (*Engine).exVsplit, viOnly: true},
 		{full: "write", bang: true, fn: (*Engine).exWrite, addr: addr2All | addrZeroDef},
 		{full: "wn", bang: true, fn: (*Engine).exWriteNext, addr: addr2All | addrZeroDef},
@@ -850,7 +851,7 @@ func (e *Engine) scrollAddrs(c *exCmd) {
 // address (ex/ex_cmd.c, no E_ADDR* flag): giving one an address is a usage
 // error (ex/ex.c ex_cmd: "It's an error to specify an address for a command
 // that doesn't take them"). :* is left out: govi keeps its own :* addressing
-// (catalog D084), and :gui is govi's own.
+// (catalog D084). :gui (left out) and :vresize are govi's own.
 var nviUsage = map[string]string{
 	"abbreviate": "ab[brev] [word replace]", "args": "ar[gs]", "bg": "bg",
 	"cd": "cd[!] [directory]", "chdir": "chd[ir][!] [directory]",
@@ -868,7 +869,7 @@ var nviUsage = map[string]string{
 	"tagpop": "tagp[op][!] [number | file]", "tagprev": "tagpr[ev][!]",
 	"tagtop": "tagt[op][!]", "unabbreviate": "una[bbrev] word", "undo": "u[ndo]",
 	"unmap": "unm[ap][!] word", "version": "version", "viusage": "[viu]sage [key]",
-	"vsplit": "vs[plit] [+cmd] [file]",
+	"vresize": "vr[esize] [+-]columns", "vsplit": "vs[plit] [+cmd] [file]",
 }
 
 // noArgCmds are the commands whose nvi syntax is "" or "!": anything after
@@ -880,10 +881,10 @@ var noArgCmds = map[string]bool{
 	"tagnext": true, "tagprev": true, "tagtop": true, "undo": true, "version": true,
 }
 
-// viOnlyCmds are nvi's E_VIONLY commands. In ex mode nvi refuses them
-// before it looks at the addresses (ex/ex.c), so checkSyntax leaves them to
-// their handlers there.
-var viOnlyCmds = map[string]bool{"bg": true, "fg": true, "resize": true, "vsplit": true}
+// viOnlyCmds are nvi's E_VIONLY commands, and :vresize. In ex mode nvi
+// refuses them before it looks at the addresses (ex/ex.c), so checkSyntax
+// leaves them to their handlers there.
+var viOnlyCmds = map[string]bool{"bg": true, "fg": true, "resize": true, "vresize": true, "vsplit": true}
 
 // checkSyntax is the part of nvi's argument parse (ex/ex.c ex_cmd) that
 // govi's handlers do not do themselves: an address given to a command that

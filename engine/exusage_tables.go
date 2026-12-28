@@ -4,8 +4,8 @@
 package engine
 
 // exUsageTable is nvi's ex command table (ex/ex_cmd.c cmds[]) in its order,
-// as :exusage lists and searches it, plus govi's own :gui in alphabetical
-// place. govi names the command when govi's table calls it something else.
+// as :exusage lists and searches it, plus govi's own :gui and :vresize in
+// alphabetical place. govi names the command when govi's table calls it something else.
 var exUsageTable = []exUsageEntry{
 	{name: "\004", usage: "^D", help: "scroll lines"},
 	{name: "!", usage: "[line [,line]] ! command", help: "filter lines through commands or run commands"},
@@ -79,6 +79,7 @@ var exUsageTable = []exUsageEntry{
 	{name: "visual", usage: "[line] vi[sual] [-|.|+|^] [window_size] [flags]", help: "enter visual (vi) mode from ex mode"},
 	{name: "visual", newScreen: true, usage: "[Vv]i[sual][!] [+cmd] [file]", help: "edit another file (from vi mode only)"},
 	{name: "viusage", usage: "[viu]sage [key]", help: "display vi key usage statement"},
+	{name: "vresize", usage: "vr[esize] [+-]columns", help: "widen or narrow the current screen"}, // govi only
 	{name: "vsplit", usage: "vs[plit] [+cmd] [file]", help: "split the current screen vertically"},
 	{name: "write", usage: "[line [,line]] w[rite][!] [ !cmd | [>>] [file]]", help: "write the file"},
 	{name: "wn", usage: "[line [,line]] wn[!] [>>] [file]", help: "write the file and switch to the next file"},

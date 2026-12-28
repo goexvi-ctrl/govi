@@ -9624,6 +9624,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: each change of the file is told once, a refused `:w` included. A change made while the buffer already has unwritten changes shows only in `^G`, `:f` and `:w`. It is not shown in ex mode (`Q`, `-e`), for a file that was removed (`:w` makes it again), or after `:f name`. Text input is never stopped for it: on a screen too narrow for the message it waits for the `<Esc>`. Tests: engine/diskchange_test.go; also checked in the terminal program through tmux.
 - Found by: review of feature suggestions, 2026-12-27
 
+<a id="D598"></a>
+
+### D598 -- `:vresize` changes the width of a `:vsplit` screen; nvi has no way to [KEEP]
+- Kind: govi-only command
+- Operation(s): `:vr[esize] [+-]columns`
+- Fixture: two screens side by side (`:vsplit`)
+- Keys: `:vresize 60<CR>`, `:vresize +5<CR>`, `:vr -5<CR>`
+- nvi: "The vresize command is unknown." `:resize` changes the height only.
+- govi: sets, grows or shrinks the width of the current screen, by the rules `:resize` has for the height: a screen that grows takes the columns from the screen on its right, or from the left when the right has no room; one that shrinks gives them to the left, or to the right when it is the leftmost. A screen keeps at least 20 columns, nvi's least width for a split. When it cannot be done the bell rings, and with `verbose` a message says why. Beside a column of several screens the whole divider moves, as when it is dragged in GoVi.app.
+- KEEP (user, 2026-12-27): it completes nvi's own `:vsplit` and `:resize`, and `^W` stays a single key. `:v`, `:vi`, `:viu` and `:vs` mean what they did; `:vr` was unknown.
+- Notes: like `:resize`, it is refused in ex mode. The width counts the `number` column. Tests: engine/vresize_test.go; also checked in the terminal program through tmux.
+- Found by: review of feature suggestions, 2026-12-27
+
 ## Excluded / not counted
 
 These are left out of the entries above.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -152,32 +153,51 @@ func (e *Engine) noBgError(name string) error {
 // absolute text-row height; a signed count grows (+) or shrinks (-) the screen,
 // taking rows from a vertically adjacent screen.
 func (e *Engine) exResize(c *exCmd) error {
+	n, adj, err := c.resizeArg()
+	if err != nil {
+		return err
+	}
+	return e.resizeScreen(n, adj)
+}
+
+// exVresize implements :vresize [+-]columns, which nvi does not have: :resize
+// for the width of a screen that :vsplit made (D598).
+func (e *Engine) exVresize(c *exCmd) error {
+	n, adj, err := c.resizeArg()
+	if err != nil {
+		return err
+	}
+	return e.vresizeScreen(n, adj)
+}
+
+// resizeArg reads the count of :resize and :vresize (nvi's "c+" syntax).
+func (c *exCmd) resizeArg() (int, resizeAdj, error) {
 	arg := trimExBlanks(c.arg)
 	if arg == "" {
-		return c.usageError()
+		return 0, 0, c.usageError()
 	}
 	signed := arg[0] == '+' || arg[0] == '-'
 	n, err := strconv.Atoi(strings.TrimPrefix(strings.TrimPrefix(arg, "+"), "-"))
 	if errors.Is(err, strconv.ErrRange) {
 		// nvi reads the count with nget_slong (ex/ex.c, the "c+"
 		// syntax): "Address value overflow" (D030).
-		return errAddrOverflow
+		return 0, 0, errAddrOverflow
 	}
 	if err != nil || n < 0 {
-		return c.usageError()
+		return 0, 0, c.usageError()
 	}
 	if n == 0 {
 		// The count of "c+" may not be zero (nvi ex.c, "083|Count may
 		// not be zero").
-		return errors.New("Count may not be zero")
+		return 0, 0, errors.New("Count may not be zero")
 	}
 	switch {
 	case !signed:
-		return e.resizeScreen(n, aSet)
+		return n, aSet, nil
 	case arg[0] == '+':
-		return e.resizeScreen(n, aIncrease)
+		return n, aIncrease, nil
 	default:
-		return e.resizeScreen(n, aDecrease)
+		return n, aDecrease, nil
 	}
 }
 
@@ -259,6 +279,68 @@ func (e *Engine) resizeScreen(count int, adj resizeAdj) error {
 		sc.clampCursor()
 		sc.scrollToCursor()
 		e.setStatusMsg(sc) // nvi sets SC_STATUS on both resized screens
+	}
+	return nil
+}
+
+// vresizeScreen changes the active screen's width by count columns, as
+// resizeScreen changes its height: a screen that grows takes them from the
+// right when there is room and else from the left, and one that shrinks gives
+// them to the left if it can. It moves the whole divider, as dragging it does
+// (DragDividerCols), so it also works beside a column of several screens.
+func (e *Engine) vresizeScreen(count int, adj resizeAdj) error {
+	s := e.scr
+	if adj == aSet {
+		switch {
+		case s.cols == count:
+			return nil
+		case s.cols > count:
+			adj, count = aDecrease, s.cols-count
+		default:
+			adj, count = aIncrease, count-s.cols
+		}
+	}
+	// The screens on each side of the divider to the right of s, and of the
+	// one to its left. At the edge of the display one side is empty.
+	rightL, rightR := e.borderScreensCols(s, s.coff+s.cols)
+	leftL, leftR := e.borderScreensCols(s, s.coff-1)
+	fits := func(shrink []*screen) bool {
+		for _, t := range shrink {
+			if t.cols-minScreenCols < count {
+				return false
+			}
+		}
+		return true
+	}
+	useRight := len(rightR) > 0
+	if adj == aIncrease {
+		useRight = useRight && fits(rightR)
+	} else if len(leftL) > 0 {
+		useRight = false
+	}
+	left, right := leftL, leftR
+	if useRight {
+		left, right = rightL, rightR
+	}
+	if len(left) == 0 {
+		if adj == aIncrease {
+			return e.berr("The screen cannot grow")
+		}
+		return e.berr("The screen cannot shrink")
+	}
+	// The divider moves away from the screen that grows.
+	shrink, delta := right, count
+	if useRight != (adj == aIncrease) {
+		shrink, delta = left, -count
+	}
+	if !fits(shrink) {
+		return e.berr(fmt.Sprintf("The screen can only shrink to %d columns", minScreenCols))
+	}
+	moveDividerCols(left, right, delta)
+	for _, t := range e.screens {
+		if slices.Contains(left, t) || slices.Contains(right, t) {
+			e.setStatusMsg(t)
+		}
 	}
 	return nil
 }

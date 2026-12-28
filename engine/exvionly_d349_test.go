@@ -20,6 +20,7 @@ var exOnlyCases = []struct{ line, err string }{
 	{"Fg", "fg: command not available in ex mode"},
 	{"resize +1", "resize: command not available in ex mode"},
 	{"res", "resize: command not available in ex mode"},
+	{"vr +1", "vresize: command not available in ex mode"},
 	{"vsplit", "vsplit: command not available in ex mode"},
 	{"vs g.txt", "vsplit: command not available in ex mode"},
 	{"1,2vsplit", "vsplit: command not available in ex mode"},

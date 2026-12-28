@@ -1,6 +1,9 @@
 package engine
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // GUI editing primitives. These back graphical-host affordances (mouse
 // click-to-position, selection copy/cut, and replacing a selection by typing or
@@ -234,6 +237,13 @@ func (e *Engine) DragDividerCols(i, delta int) {
 	if delta == 0 {
 		return
 	}
+	moveDividerCols(left, right, delta)
+}
+
+// moveDividerCols moves the divider between the screens left and right of it
+// delta columns to the right. The screens keep their ^D size, as they do for
+// nvi's :vsplit: their height is the same.
+func moveDividerCols(left, right []*screen, delta int) {
 	for _, p := range left {
 		p.cols += delta
 	}
@@ -241,7 +251,11 @@ func (e *Engine) DragDividerCols(i, delta int) {
 		p.coff += delta
 		p.cols -= delta
 	}
-	resizedScreens(append(left, right...)...)
+	for _, p := range slices.Concat(left, right) {
+		scroll := p.defScroll
+		resizedScreens(p)
+		p.defScroll = scroll
+	}
 }
 
 // borderScreensRows collects the screens that share the horizontal divider at

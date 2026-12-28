@@ -34,7 +34,7 @@ I've been impressed with how well it worked. Make of that what you will.
 - ex mode (`Q`), with the substitute command and its flags
 - insert / replace / colon modes
 - marks and registers
-- split screens — `^W`, `:vsplit`, `:bg` / `:fg`, `:resize`
+- split screens — `^W`, `:vsplit`, `:bg` / `:fg`, `:resize`, `:vresize`
 - tags and cscope — `:tag`, `^]`, `:cscope`
 - crash recovery (`govi -r`)
 - `.nexrc` / `.exrc` startup files, following nvi's security model
@@ -444,7 +444,8 @@ a file name or a shell command.
 |---------|---------|
 | **`:vsplit`** **`:vs[plit] [file]`** | Split into a new screen |
 | **`:bg`** / **`:fg`** | Background / foreground a screen |
-| **`:resize`** **`:res[ize] [+/-]n`** | Grow or shrink the current split |
+| **`:resize`** **`:res[ize] [+/-]n`** | Grow or shrink the current split; without a sign, set its height to *n* rows |
+| **`:vresize`** **`:vr[esize] [+/-]n`** | govi only. Widen or narrow the current **`:vsplit`** screen; without a sign, set its width to *n* columns (at least 20) |
 
 In vi mode, **`^W`** switches to the next screen. A **capitalized** ex command
 (**`:Edit`**, **`:Next`**, **`:Tag`**, …) opens its target in a new split screen.
