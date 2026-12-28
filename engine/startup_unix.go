@@ -41,6 +41,7 @@ func statID(info os.FileInfo) fileID {
 // Order: /etc/vi.exrc; NEXINIT or EXINIT; $HOME/.nexrc or .exrc; ./.nexrc or
 // .exrc when the exrc option is set. See nvi "Startup Information" (ex_init.c).
 func (e *Engine) LoadStartup() error {
+	defer e.noteStartOpts() // what the startup files gave, for :gui
 	ctx := e.launchCtx
 	if ctx.Silent {
 		return nil

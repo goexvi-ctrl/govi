@@ -81,8 +81,9 @@ checkout, then `/Applications/GoVi.app`.
 
 Typing `:gui` in the terminal editor moves that session into GoVi.app. The
 engine writes the whole session -- every buffer's text *including changes never
-written to disk*, cursors, undo/redo stacks, marks, registers, the `:` history
-and the file argument list -- to a session file (`engine/session.go`, JSON with
+written to disk*, cursors, undo/redo stacks, marks, registers, the `:` history,
+the options changed from the startup files' or the defaults, and the file
+argument list -- to a session file (`engine/session.go`, JSON with
 a version field), and the launcher hands it over on the same `govi://` route
 `govi -g` uses:
 

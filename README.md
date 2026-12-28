@@ -677,6 +677,12 @@ What comes across:
   changes you made in the terminal
 - marks, registers (yank/delete buffers), the last search pattern and
   substitution, and the `:` command history
+- the options you changed with `:set`, and those your terminal's startup set
+  (each split screen has its own). Options that describe the terminal stay
+  behind: `lines`, `columns`, `scroll`, `term` and `window`
+
+Maps, abbreviations and the tag stack do not come across; the app reads your
+`.exrc` for its own.
 
 `:gui` needs GoVi.app registered with Launch Services, exactly like
 [`govi -g`](#command-line-options-govi); it travels the same `govi://` route. If

@@ -368,7 +368,9 @@ type Engine struct {
 	colonLine     string // the vi colon line being run, for the ex input screen
 	sourcing      int    // nesting depth of running :source commands
 	launchCtx     LaunchContext
-	cwd           string // per-instance working directory (:cd, relative :read/:write)
+	// startOpts is the options as the startup files left them (noteStartOpts).
+	startOpts options
+	cwd       string // per-instance working directory (:cd, relative :read/:write)
 
 	// gMsg is the line of output a :g body last put on the vi message line
 	// (gMsgSet says it is valid); a second line moves both to the overlay.

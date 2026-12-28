@@ -14,7 +14,7 @@ import (
 // Session transfer. A session file is a complete, self-contained snapshot of an
 // edit session: every buffer's text (including changes never written to disk),
 // where the cursor and viewport were, the undo/redo stacks, marks, registers,
-// the colon command history, and the per-buffer file list. It exists so one
+// the colon command history, the options, and the per-buffer file list. It exists so one
 // host can hand its live session to another without going through the file
 // system -- the terminal editor's :gui moves the session into GoVi.app, which
 // picks up exactly the buffer the user was looking at, unwritten changes and
@@ -72,6 +72,10 @@ type SessionBuffer struct {
 	Temporary bool `json:"temporary,omitempty"`
 	// Background marks a buffer that was hidden with :bg rather than displayed.
 	Background bool `json:"background,omitempty"`
+
+	// Options are the options the receiving host would not come to by itself
+	// (sessionOptions), by full name: "true" or "false", a number, or a string.
+	Options map[string]string `json:"options,omitempty"`
 
 	Cursor Pos   `json:"cursor"`
 	Top    int64 `json:"top,omitempty"`
@@ -150,6 +154,7 @@ func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 		LastSubstRE:    sc.lastSubstRE,
 		LastSubstFlags: sc.lastSubstFlags,
 		Undo:           sc.log.Snapshot(),
+		Options:        e.sessionOptions(sc),
 	}
 	if b.Modified {
 		n := sc.store.Lines()
@@ -228,6 +233,8 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 	// the session's unnamed buffer becomes the host's temp buffer, not a
 	// nameless one that could not be written at all.
 	wasTemp := sc.tempFile
+	// Before replaceBuffer, which forgets that the host found the file locked.
+	e.applySessionOptions(b.Options)
 	if b.Modified {
 		lines := make([][]rune, len(b.Lines))
 		for j, ln := range b.Lines {

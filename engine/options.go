@@ -894,8 +894,9 @@ func (e *Engine) optDisplay(d *optDef) string {
 }
 
 // isDefault reports whether option d currently holds its default value.
-func (e *Engine) isDefault(d *optDef) bool {
-	o := &e.scr.opts
+func (e *Engine) isDefault(d *optDef) bool { return e.scr.opts.isDefault(d) }
+
+func (o options) isDefault(d *optDef) bool {
 	switch d.typ {
 	case optBool:
 		if v, ok := o.db[d.name]; ok {
