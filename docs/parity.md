@@ -313,7 +313,7 @@ auditing reads of each name outside `engine/options.go`.
 | `backup` | yes | 🟡 | 🟡 | `:w` first copies the old file to the named backup (`%`, `#`, `!` expanded). Open: D530 nvi also removes shell quotes from the value; govi uses it literally |
 | `beautify` | yes | 🟡 | 🟡 | drops control characters (except tab and form feed) from vi input. Open: D562 ex-mode command lines and `:a`/`:i`/`:c` input keep them; nvi drops them |
 | `cdpath` | yes | ✅ | ✅ | |
-| `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
+| `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. govi only: it works at the `/` and `?` prompts too, on a history of searches (D601). Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
 | `columns` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size. Deliberate difference (D506): a value larger than the terminal is not laid out wider than the terminal |
 | `comment` | yes | ⚙️ | ⚙️ | Open: D240 nvi starts a file on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment; govi starts on line 1 (kept, ask first) |
 | `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |

@@ -22,8 +22,8 @@ type colonEditOpts struct {
 	filec bool
 
 	// onCedit, when set, enables the cedit trigger (nvi TXT_CEDIT): typing
-	// the cedit character ends the input and opens the colon history window.
-	// Only the vi ':' prompt sets it. line is any text already typed.
+	// the cedit character ends the input and opens the history window.
+	// The vi ':' prompt sets it, and in govi the / and ? prompts. line is any text already typed.
 	onCedit func(line string)
 
 	// prompt marks the vi : / ? ! prompt, which nvi reads as text input

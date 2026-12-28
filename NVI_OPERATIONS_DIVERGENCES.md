@@ -9666,6 +9666,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: `5J` and `:1j 5` that reach past the end join what is there. nvi's error stays where the newline is missing already, so a second `J` does nothing, and where the last line is empty. It is a change like any other: the file is modified, and `u` undoes it. A macro that repeats `J` until it fails takes the final newline too. Tests: engine/fixeol_test.go (TestJoinFinalNewline).
 - Found by: user suggestion, 2026-12-28
 
+<a id="D601"></a>
+
+### D601 -- `cedit` works at the `/` and `?` prompts, on a history of searches [KEEP]
+- Kind: govi-only extension
+- Operation(s): `:set cedit`, `/`, `?`
+- Fixture: any file
+- Keys: `:set cedit=^V^E<CR>/one<CR>/two<CR>/^E`
+- nvi: the option acts at the `:` prompt only; `^E` goes into the pattern.
+- govi: opens "[Search edit window]", which holds `/one` and `/two`. As in the command window `<CR>` runs the line under the cursor, in the window it came from, and `:q` closes it.
+- KEEP (user, 2026-12-28): the same mechanism for searches, with no effect while `cedit` is unset.
+- Notes: the searches have a history of their own, kept while `cedit` is set; a repeat of the last one, an empty one (which repeats the last pattern) and a search of the history itself are not added. The first character of the line, `/` or `?`, gives the direction; without one it is that of the prompt. Text typed before the key moves into the history, as at `:`. An operator waits for the choice (`d/^E`), and `.` repeats it. The key does nothing special if it is `<Esc>` or `<CR>`, which run the search; and as at `:`, one that is also `filec` (`<Tab>`) opens the window only on an empty line. `^V` quotes it. The windows can be opened from each other. `:gui` takes both histories along. Tests: engine/cedit_test.go (TestCeditSearch*).
+- Found by: review of feature suggestions, 2026-12-28
+
 ## Excluded / not counted
 
 These are left out of the entries above.

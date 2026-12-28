@@ -980,6 +980,9 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 			// You can't leave a colon command-line edit window (nvi
 			// v_screen.c SC_COMEDIT).
 			s.msg, s.msgKind = "Enter <CR> to execute a command, :q to exit", MsgError
+			if s.ccl.prompt != ':' {
+				s.msg = "Enter <CR> to run a search, :q to exit"
+			}
 		} else {
 			e.switchScreen()
 		}

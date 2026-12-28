@@ -52,6 +52,9 @@ type Session struct {
 	// ColonHistory is the shared colon command-line history (the cedit option's
 	// buffer), oldest first, each entry including its leading ':'.
 	ColonHistory []string `json:"colonHistory,omitempty"`
+	// SearchHistory is that of the / and ? prompts, each entry including its
+	// leading '/' or '?'.
+	SearchHistory []string `json:"searchHistory,omitempty"`
 }
 
 // SessionBuffer is one buffer of a session.
@@ -126,7 +129,7 @@ func (e *Engine) Session() *Session {
 	}
 	for _, sc := range e.screens {
 		// The colon command-line edit window is a view of the history buffer,
-		// not a document; it travels as ColonHistory below.
+		// not a document; it travels as ColonHistory or SearchHistory below.
 		if sc.comedit {
 			continue
 		}
@@ -138,22 +141,9 @@ func (e *Engine) Session() *Session {
 	for _, sc := range e.bg {
 		s.Buffers = append(s.Buffers, e.sessionBuffer(sc, true))
 	}
-	for i := int64(1); i <= e.cclLines(); i++ {
-		line, err := e.cclStore.Get(i)
-		if err != nil {
-			break
-		}
-		s.ColonHistory = append(s.ColonHistory, string(line))
-	}
+	s.ColonHistory = e.colonHist.lines()
+	s.SearchHistory = e.searchHist.lines()
 	return s
-}
-
-// cclLines returns the number of colon-history lines, 0 when no history exists.
-func (e *Engine) cclLines() int64 {
-	if e.cclStore == nil {
-		return 0
-	}
-	return e.cclStore.Lines()
 }
 
 func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
@@ -337,12 +327,8 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 	if sc.regs != nil {
 		sc.regs.Restore(s.Registers)
 	}
-	if len(s.ColonHistory) > 0 {
-		e.ceditHistoryInit()
-		for _, line := range s.ColonHistory {
-			e.cclLog.Insert(e.cclStore.Lines()+1, []rune(line))
-		}
-	}
+	e.colonHist.restore(s.ColonHistory)
+	e.searchHist.restore(s.SearchHistory)
 	// Place the cursor last, clamped into whatever buffer we ended up with: a
 	// session written against a file that has since changed on disk must still
 	// land somewhere valid.

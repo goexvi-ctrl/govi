@@ -10,7 +10,6 @@ import (
 	"govi/engine/buffer"
 	"govi/engine/mark"
 	"govi/engine/register"
-	"govi/engine/undo"
 )
 
 // Options configures a new Engine. It is intentionally empty for now and will
@@ -55,17 +54,12 @@ type Engine struct {
 	// restorable by :fg/:Fg.
 	bg []*screen
 
-	// cclStore/cclLog hold the colon command-line history collected while the
-	// cedit option is set (nvi wp->ccl_sp's buffer, vi/v_ex.c). Created lazily,
-	// shared by every comedit window, never discarded -- the history and any
-	// in-window edits to it survive window close.
-	cclStore buffer.LineStore
-	cclLog   *undo.Log
-
-	// cclParent is the screen that opened the current comedit window (nvi
-	// sp->ccl_parent); closing the window focuses it. nil when no comedit
-	// window is open.
-	cclParent *screen
+	// colonHist and searchHist are the lines entered at the ':' and at the
+	// / and ? prompts while the cedit option is set (the first is nvi's
+	// wp->ccl_sp's buffer, vi/v_ex.c). Shared by every comedit window, never
+	// discarded -- the history and any in-window edits to it survive window
+	// close.
+	colonHist, searchHist cmdHistory
 
 	// termH/termCols are the full terminal geometry last given to Resize: termH
 	// is the total number of display rows (text rows of all screens plus one
@@ -1431,6 +1425,9 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 		if t, ok := e.endIncSearch(line); ok {
 			s.isrchTarget = &t
 		}
+		if (prefix == '/' || prefix == '?') && s.opts.Str("cedit") != "" {
+			e.ceditLogSearch(prefix, line)
+		}
 		bells := e.bells
 		e.runCmdline(prefix, line)
 		// A failed search fails the vi command (vi/v_search.c returns
@@ -1474,19 +1471,22 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 		},
 		filec: s.cmdPrefix == ':' || s.cmdPrefix == '!',
 	}
-	// The cedit trigger applies only to the ':' prompt (nvi passes TXT_CEDIT
-	// only in v_ex, never for the / ? search or ! filter prompts).
-	if s.cmdPrefix == ':' {
+	// The cedit trigger applies to the ':' prompt (nvi passes TXT_CEDIT only
+	// in v_ex) and, in govi, to the / and ? prompts (D601).
+	if prompt := s.cmdPrefix; prompt == ':' || prompt != '!' && e.ceditAtSearch() {
 		opts.onCedit = func(line string) {
+			e.cancelIncSearch()
 			s.mode = ModeCommand
 			s.colon = nil
 			s.filterL1, s.filterL2 = 0, 0
 			// Text already typed moves into the history, unexecuted (nvi
 			// v_ex: TERM_CEDIT with tp->len > 1 logs the partial line).
-			if line != "" {
+			if prompt != ':' {
+				e.ceditLogSearch(prompt, line)
+			} else if line != "" {
 				e.ceditLog(line)
 			}
-			e.ceditOpen()
+			e.ceditOpen(prompt)
 		}
 	}
 	prev := string(s.colon)

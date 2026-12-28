@@ -22,11 +22,14 @@ func fitStatus(line string, cols int) string {
 }
 
 // statusName is the name the status line gives a screen: its file name,
-// "[No file]", or "[Command edit window]" for the cedit window. (nvi edits
+// "[No file]", or "[Command edit window]" or "[Search edit window]" for a cedit
+// window. (nvi edits
 // the history in a temporary file and shows that file's name, which tells
 // the user nothing; govi names the window instead.)
 func (s *screen) statusName() string {
 	switch {
+	case s.comedit && s.ccl.prompt != ':':
+		return "[Search edit window]"
 	case s.comedit:
 		return "[Command edit window]"
 	case s.name == "":

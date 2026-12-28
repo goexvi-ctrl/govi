@@ -118,10 +118,10 @@ func TestSessionCarriesCursorMarksAndRegisters(t *testing.T) {
 	if len(s.ColonHistory) != 1 || s.ColonHistory[0] != ":set number" {
 		t.Errorf("colon history = %q", s.ColonHistory)
 	}
-	if got.cclStore == nil || got.cclStore.Lines() != 1 {
+	if got.colonHist.store == nil || got.colonHist.store.Lines() != 1 {
 		t.Fatalf("colon history not restored")
 	}
-	if line, _ := got.cclStore.Get(1); string(line) != ":set number" {
+	if line, _ := got.colonHist.store.Get(1); string(line) != ":set number" {
 		t.Errorf("restored history line = %q", string(line))
 	}
 }

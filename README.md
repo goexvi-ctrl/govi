@@ -504,6 +504,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **wrapscan** | ws | on | Searches wrap around the file |
 | **tabstop** | ts | 8 | Tab width (display and indent) |
 | **shiftwidth** | sw | 8 | Indent step for **`<` `>`** and **`^T`/`^D`** |
+| **cedit** | | | A key that opens the history of **`:`** commands in a small window at the **`:`** prompt: edit it with **`vi`** commands, **`<CR>`** runs the line under the cursor, **`:q`** closes the window. In govi it opens the history of searches at the **`/`** and **`?`** prompts too, also after an operator (**`d/`**), unless the key is **`<Esc>`**, which runs a search. The histories begin when **cedit** is set. Example: **`:set cedit=^E`**, with **`^E`** typed as **`^V^E`** |
 | **tildeop** | | off | **`~`** takes a motion |
 | **number** | nu | off | Line number gutter |
 | **list** | | off | Show tabs as **`^I`**, ends with **`$`**, controls visible |
@@ -694,7 +695,8 @@ What comes across:
 - the cursor, the part of the file on screen, and the file argument list (`:n`)
 - **undo and redo history**, so `u` (and `u` then `.`) still walks back through
   changes you made in the terminal
-- marks, the last search pattern and substitution, and the `:` command history
+- marks, the last search pattern and substitution, and the histories of `:`
+  commands and of searches (**cedit**)
 - registers (yank/delete buffers), when the session has a window of its own. In a
   window that was already there it uses [that window's buffers](#windows-and-tabs)
   instead, like any tab moved to another window

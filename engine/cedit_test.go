@@ -7,12 +7,12 @@ import (
 
 // cclLines returns the colon history buffer's lines as strings.
 func cclLines(e *Engine) []string {
-	if e.cclStore == nil {
+	if e.colonHist.store == nil {
 		return nil
 	}
 	var out []string
-	for i := int64(1); i <= e.cclStore.Lines(); i++ {
-		r, _ := e.cclStore.Get(i)
+	for i := int64(1); i <= e.colonHist.store.Lines(); i++ {
+		r, _ := e.colonHist.store.Get(i)
 		out = append(out, string(r))
 	}
 	return out
@@ -61,7 +61,7 @@ func TestCeditLogSkipsConsecutiveDuplicates(t *testing.T) {
 func TestCeditNoLogWhenUnset(t *testing.T) {
 	e, _, _ := newTestEngine(t, "one\n")
 	typeColon(e, "set nu")
-	if e.cclStore != nil {
+	if e.colonHist.store != nil {
 		t.Fatalf("history created with cedit unset: %q", cclLines(e))
 	}
 }
@@ -132,11 +132,11 @@ func TestCeditTriggerOpensWindow(t *testing.T) {
 	if e.scr != w {
 		t.Fatal("comedit window should be focused")
 	}
-	if w.store != e.cclStore || w.log != e.cclLog {
+	if w.store != e.colonHist.store || w.log != e.colonHist.log {
 		t.Fatal("window must attach the shared history buffer")
 	}
 	// Always below the parent (nvi vs_split ccl=1 never splits up).
-	parent := e.cclParent
+	parent := w.ccl.parent
 	if parent == nil || w.roff <= parent.roff {
 		t.Fatalf("window roff %d not below parent %+v", w.roff, parent)
 	}
@@ -159,7 +159,7 @@ func TestCeditWindowAlwaysBelowAndCapped(t *testing.T) {
 	if w == nil {
 		t.Fatal("no comedit window")
 	}
-	if w.roff <= e.cclParent.roff {
+	if w.roff <= w.ccl.parent.roff {
 		t.Fatal("ccl window must open below")
 	}
 	// nvi caps the ccl window at 6 display rows -> 5 text rows.
@@ -185,8 +185,8 @@ func TestCeditPartialTextLoggedNotExecuted(t *testing.T) {
 	}
 	// xyzzy was never executed: no error message on the parent (it carries
 	// the transient split status instead).
-	if e.cclParent.msgKind == MsgError {
-		t.Fatalf("partial text was executed: %q", e.cclParent.msg)
+	if parent := e.scr.ccl.parent; parent.msgKind == MsgError {
+		t.Fatalf("partial text was executed: %q", parent.msg)
 	}
 }
 
@@ -205,9 +205,6 @@ func TestCeditCRExecutesInParent(t *testing.T) {
 	}
 	if !e.scr.opts.Bool("number") {
 		t.Fatal(":set nu from the history did not run in the parent")
-	}
-	if e.cclParent != nil {
-		t.Fatal("cclParent must be cleared on close")
 	}
 }
 
@@ -387,8 +384,8 @@ func TestCeditTabSharedWithFilec(t *testing.T) {
 	e.Input(KeyEvent{Key: KeyEscape})
 }
 
-func TestCeditSearchPromptsNotLogged(t *testing.T) {
-	// The / and ? prompts never log (nvi passes TXT_CEDIT only for ':').
+func TestCeditSearchNotInColonHistory(t *testing.T) {
+	// The / and ? prompts have a history of their own (D601).
 	e, _, _ := newTestEngine(t, "one\ntwo\n")
 	setCedit(e, "\x1b")
 	e.Input(KeyEvent{Rune: '/'})
@@ -396,7 +393,7 @@ func TestCeditSearchPromptsNotLogged(t *testing.T) {
 		e.Input(KeyEvent{Rune: r})
 	}
 	e.Input(KeyEvent{Key: KeyEnter})
-	if e.cclStore != nil {
+	if e.colonHist.store != nil {
 		t.Fatalf("search logged to colon history: %q", cclLines(e))
 	}
 }
@@ -418,5 +415,161 @@ func TestCeditWindowStatusName(t *testing.T) {
 	}
 	if got := e.fileStatus(); !strings.HasPrefix(got, "[Command edit window]: ") {
 		t.Errorf("^G status = %q", got)
+	}
+}
+
+// searchEngine edits text with cedit set to ^E.
+func searchEngine(t *testing.T, text string) *Engine {
+	t.Helper()
+	e := optionEngine(t, writeTemp(t, t.TempDir(), "f", text))
+	e.Resize(24, 80)
+	setCedit(e, "\x05")
+	return e
+}
+
+// cedit at the / and ? prompts (D601): <CR> in the window runs the line as if
+// it had been typed at the prompt.
+func TestCeditSearch(t *testing.T) {
+	const text = "foo one\nbar two\nfoo three\nbar four\n"
+	for _, tt := range []struct {
+		name, keys string
+		want       Pos
+		text       string // "" = unchanged
+	}{
+		{"last search again", "/bar\r/\x05\r", Pos{Line: 4, Col: 0}, ""},
+		{"older search", "/bar\r/foo\r1G/\x05k\r", Pos{Line: 2, Col: 0}, ""},
+		{"backward", "/bar\r?foo\r4G/\x05\r", Pos{Line: 3, Col: 0}, ""},
+		{"at the ? prompt", "/bar\r1G?\x05\r", Pos{Line: 2, Col: 0}, ""},
+		{"typed text moves in", "/thr\x05Aee\x1b\r", Pos{Line: 3, Col: 4}, ""},
+		{"prompt character gone", "/bar\r1G/\x05x\r", Pos{Line: 2, Col: 0}, ""},
+		{"prompt character gone, ?", "/bar\r1G?\x05x\r", Pos{Line: 4, Col: 0}, ""},
+		{"offset", "/foo/+1\r1G/\x05\r", Pos{Line: 4, Col: 0}, ""},
+		{"trailing blank", "/r \r1G/\x05\r", Pos{Line: 2, Col: 2}, ""},
+		{"closed", "/bar\r1G/\x05:q\r", Pos{Line: 1, Col: 0}, ""},
+		{"n afterwards", "/bar\r1G/\x05\rn", Pos{Line: 4, Col: 0}, ""},
+		{"escape still runs", "/bar\x1b", Pos{Line: 2, Col: 0}, ""},
+		{"d", "/three\r1Gd/\x05\r", Pos{Line: 1, Col: 0}, "three\nbar four\n"},
+		{"c", "/two\r1Gc/\x05\rX \x1b", Pos{Line: 1, Col: 1}, "X two\nfoo three\nbar four\n"},
+		{"d closed", "/three\r1Gd/\x05:q\r", Pos{Line: 1, Col: 0}, ""},
+		{"d closed, then a search", "/three\r1Gd/\x05:q\r/two\r", Pos{Line: 2, Col: 4}, ""},
+	} {
+		e := searchEngine(t, text)
+		drive(e, tt.keys)
+		if len(e.screens) != 1 {
+			t.Errorf("%s: %d screens", tt.name, len(e.screens))
+			continue
+		}
+		want := tt.text
+		if want == "" {
+			want = text
+		}
+		if got := bufText(e) + "\n"; got != want {
+			t.Errorf("%s: text %q, want %q", tt.name, got, want)
+		}
+		if e.scr.cursor != tt.want {
+			t.Errorf("%s: cursor %v, want %v (message %q)", tt.name, e.scr.cursor, tt.want, e.scr.msg)
+		}
+	}
+}
+
+// '.' repeats an operator whose search came from the window.
+func TestCeditSearchDot(t *testing.T) {
+	e := searchEngine(t, "a, b, c, d\n")
+	drive(e, "/,\r0d/\x05\r..")
+	if got := bufText(e); got != ", d" {
+		t.Errorf("text %q, want %q", got, ", d")
+	}
+}
+
+func TestCeditSearchHistory(t *testing.T) {
+	e := searchEngine(t, "foo\nbar\n")
+	drive(e, "/bar\r/bar\r/\r?foo\r/none\r:set nu\r")
+	if got := strings.Join(e.searchHist.lines(), " "); got != "/bar ?foo /none" {
+		t.Errorf("search history %q", got)
+	}
+	if got := strings.Join(e.colonHist.lines(), " "); got != ":set nu" {
+		t.Errorf("colon history %q", got)
+	}
+	drive(e, "/\x05")
+	w := e.scr
+	if !w.comedit || w.store != e.searchHist.store || w.cursor != (Pos{Line: 3}) {
+		t.Fatalf("not in the search window: %v", w.cursor)
+	}
+	if want := "[Search edit window]: "; !strings.HasPrefix(w.msg, want) || !strings.HasPrefix(e.fileStatus(), want) {
+		t.Errorf("status %q, ^G %q", w.msg, e.fileStatus())
+	}
+	drive(e, "\x17")
+	if want := "Enter <CR> to run a search, :q to exit"; !strings.HasPrefix(e.scr.msg, want) || e.scr != w {
+		t.Errorf("^W: %q", e.scr.msg)
+	}
+	// A search of the history is not added to it.
+	drive(e, "1G/foo\r")
+	if e.scr != w || w.cursor != (Pos{Line: 2, Col: 1}) || len(e.searchHist.lines()) != 3 {
+		t.Errorf("search in the window: %v, history %q", w.cursor, e.searchHist.lines())
+	}
+	drive(e, ":q\r")
+
+	// The windows nest: a search in the command window, picked from its own.
+	drive(e, ":\x05/nu\x05\r")
+	if w = e.scr; len(e.screens) != 2 || w.ccl.prompt != ':' || w.cursor != (Pos{Line: 1, Col: 5}) {
+		t.Fatalf("nested: %d screens, cursor %v, message %q", len(e.screens), w.cursor, w.msg)
+	}
+	drive(e, "\r")
+	if len(e.screens) != 1 || !e.scr.opts.Bool("number") {
+		t.Errorf("command window after the nested one: %d screens", len(e.screens))
+	}
+
+	// Nothing is kept with cedit unset.
+	e = searchEngine(t, "foo\nbar\n")
+	setCedit(e, "")
+	drive(e, "/bar\r")
+	if got := e.searchHist.lines(); got != nil {
+		t.Errorf("history without cedit: %q", got)
+	}
+}
+
+// With cedit set to <escape>, <escape> goes on running a search; with a tab,
+// a tab after some text is text, as at the ':' prompt.
+func TestCeditSearchTrigger(t *testing.T) {
+	e := searchEngine(t, "foo\nb\tr\n")
+	setCedit(e, "\x1b")
+	drive(e, "/b\x1b")
+	if len(e.screens) != 1 || e.scr.cursor.Line != 2 {
+		t.Errorf("escape: %d screens, cursor %v", len(e.screens), e.scr.cursor)
+	}
+	e = searchEngine(t, "foo\nb\tr\n")
+	setCedit(e, "\t")
+	drive(e, "/b\tr\r")
+	if len(e.screens) != 1 || e.scr.cursor.Line != 2 {
+		t.Errorf("tab in a pattern: %d screens, cursor %v", len(e.screens), e.scr.cursor)
+	}
+	drive(e, "/\t")
+	if len(e.screens) != 2 {
+		t.Error("tab at an empty search prompt did not open the window")
+	}
+}
+
+// The cursor of an incremental search goes back when the window opens.
+func TestCeditSearchIncremental(t *testing.T) {
+	e := searchEngine(t, "foo\nbar\n")
+	ex(t, e, "set searchincr")
+	drive(e, "/ba\x05:q\r")
+	if e.scr.cursor != (Pos{Line: 1}) || e.scr.isrch != nil {
+		t.Errorf("cursor %v", e.scr.cursor)
+	}
+	drive(e, "/ba\x05\r")
+	if e.scr.cursor != (Pos{Line: 2}) {
+		t.Errorf("run: cursor %v", e.scr.cursor)
+	}
+}
+
+func TestCeditSearchAcrossGui(t *testing.T) {
+	path := writeTemp(t, t.TempDir(), "f", "foo\nbar\n")
+	e := optionEngine(t, path)
+	setCedit(e, "\x05")
+	drive(e, "/bar\r?foo\r")
+	got := guiHandOver(t, e, path)
+	if h := strings.Join(got.searchHist.lines(), " "); h != "/bar ?foo" {
+		t.Errorf("history %q", h)
 	}
 }
