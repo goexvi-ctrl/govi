@@ -9648,9 +9648,22 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: says nothing, and `:w` writes `a\nb\n`.
 - govi: `:w` writes `a\nb\n` too, by default. The status lines say so before it does: "f.txt: 2 lines, 3 characters [noeol]", "f.txt: unmodified [noeol]: line 1 of 2 [50%]". With `nofixeol` a last line that was read without a newline is written without one, and the message of the write ends in "[noeol]".
 - KEEP (user, 2026-12-28): the mark is only an indicator, as in Vim. The option is on by default, so files are written as nvi writes them.
-- KEEP (user, 2026-12-28): the missing newline is that of one line, not of the file. A line added after it means a newline for that line, and the new line brings its own, as every line vi adds does: `Goc<Esc>:w` writes `a\nb\nc\n`. (Vim's `nofixeol` writes `a\nb\nc`.) Deleting or moving the last line leaves one that has a newline. Changing its text keeps it as it is (`x`, `A`, `cc`, `:s`), and so do a join and a characterwise delete that ends in it. `u` and redo put back what the change did. A file that ends with a newline never loses it.
+- KEEP (user, 2026-12-28): the missing newline is that of one line, not of the file. A line added after it means a newline for that line, and the new line brings its own, as every line vi adds does: `Goc<Esc>:w` writes `a\nb\nc\n`. (Vim's `nofixeol` writes `a\nb\nc`.) Deleting or moving the last line leaves one that has a newline. Changing its text keeps it as it is (`x`, `A`, `cc`, `:s`), and so do a join and a characterwise delete that ends in it. `u` and redo put back what the change did. A file that ends with a newline loses it only to a join on the last line (D600).
 - Notes: the option is looked at when the file is written, so it can be set after the file is opened, but a `:w` before that has added the newline. `:w other` and a range that ends with the last line leave it out too; a range that ends earlier, `:w >> other` and `:w !cmd` do not. An empty last line keeps its newline, as the line would be lost. Recovery files (a "Noeol: 1" header line) and `:gui` carry the mark. Tests: engine/fixeol_test.go; also checked in the terminal program through tmux.
 - Found by: review of feature suggestions, 2026-12-28
+
+<a id="D600"></a>
+
+### D600 -- with `nofixeol`, `J` and `:join` on the last line remove the final newline [KEEP]
+- Kind: govi-only extension
+- Operation(s): `J`, `:j[oin][!]`
+- Fixture: `f.txt` holding `a\nb\n`
+- Keys: `:set nofixeol<CR>GJ:w<CR>`
+- nvi: has no `fixeol`; `J` on the last line says "No following lines to join" and changes nothing.
+- govi: "Final newline removed", and `:w` writes `a\nb`. With `fixeol` on, the default, it does what nvi does.
+- KEEP (user, 2026-12-28): a join takes away the newline at the end of a line, so on the last line it takes away the last one. With `fixeol` on, the next `:w` would only put it back.
+- Notes: only a join that begins on the last line does this; `5J` and `:1j 5` that reach past the end join what is there. nvi's error stays where the newline is missing already, so a second `J` does nothing, and where the last line is empty. It is a change like any other: the file is modified, and `u` undoes it. A `:g` or a macro that joins until it fails takes the final newline too. Tests: engine/fixeol_test.go (TestJoinFinalNewline).
+- Found by: user suggestion, 2026-12-28
 
 ## Excluded / not counted
 

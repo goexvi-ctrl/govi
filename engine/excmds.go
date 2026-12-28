@@ -297,6 +297,11 @@ func (e *Engine) exMark(c *exCmd) error {
 func (e *Engine) exJoin(c *exCmd) error {
 	s := e.scr
 	l1, l2, err := e.joinRangeOf(c)
+	if err == errNoJoin && e.joinFinalNewline() {
+		s.cursor.Line = s.store.Lines()
+		s.clampCursor()
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -341,7 +346,7 @@ func (e *Engine) joinRangeOf(c *exCmd) (int64, int64, error) {
 		return 0, 0, fmt.Errorf("Usage: [line [,line]] j[oin][!] [count] [flags]")
 	}
 	if l1+1 > s.store.Lines() {
-		return 0, 0, fmt.Errorf("No following lines to join")
+		return 0, 0, errNoJoin
 	}
 	if c.addrCount < 2 {
 		l2++

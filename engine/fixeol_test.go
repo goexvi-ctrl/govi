@@ -135,6 +135,58 @@ func TestNoeolOfLine(t *testing.T) {
 	}
 }
 
+// With nofixeol, J and :join on the last line remove its newline (D600).
+func TestJoinFinalNewline(t *testing.T) {
+	const removed, refused = "Final newline removed", "No following lines to join"
+	for _, tt := range []struct{ name, text, keys, msg, want string }{
+		{"J", "a\nb\n", "GJ", removed, "a\nb"},
+		{"J with a count", "a\nb\n", "G3J", removed, "a\nb"},
+		{"one line", "ab\n", "J", removed, "ab"},
+		{":join", "a\nb\n", ":$j\r", removed, "a\nb"},
+		{":join!", "a\nb\n", ":$,$j!\r", removed, "a\nb"},
+		{":join of the current line", "a\nb\n", "G:j\r", removed, "a\nb"},
+		{"twice", "a\nb\n", "GJJ", refused, "a\nb"},
+		{":join twice", "a\nb\n", ":$j\r:$j\r", refused, "a\nb"},
+		{"missing already", "a\nb", "GJ", refused, "a\nb"},
+		{"empty last line", "a\n\n", "GJ", refused, "a\n\n"},
+		{"count past the end", "a\nb\n", "5J", "", "a b\n"},
+		{":join past the end", "a\nb\n", ":1j 5\r", "", "a b\n"},
+		{":%join", "a\nb\n", ":%j\r", "", "a b\n"},
+		{"join, then J", "a\nb\n", "JJ", removed, "a b"},
+		{"dot", "a\nb\n", "J.", removed, "a b"},
+		{"undo", "a\nb\n", "GJu", "", "a\nb\n"},
+		{"redo", "a\nb\n", "GJuu", "", "a\nb"},
+		{"undo of :join", "a\nb\n", ":$j\ru", "", "a\nb\n"},
+		{"line added later", "a\nb\n", "GJoc\x1b", "", "a\nb\nc\n"},
+		{"new text", "", "iab\x1bJ", removed, "ab"},
+		{"fixeol", "a\nb\n", ":set fixeol\rxGJ", refused, "\nb\n"},
+		{":join with fixeol", "a\nb\n", ":set fixeol\rx:$j\r", refused, "\nb\n"},
+		{"fixeol set afterwards", "a\nb\n", "GJ:set fixeol\r", "", "a\nb\n"},
+	} {
+		e, path := eolEngine(t, tt.text)
+		ex(t, e, "set nofixeol")
+		drive(e, tt.keys)
+		if tt.msg != "" && strings.TrimSuffix(e.scr.msg, ".") != tt.msg {
+			t.Errorf("%s: message %q, want %q", tt.name, e.scr.msg, tt.msg)
+		}
+		ex(t, e, "w")
+		if data, _ := os.ReadFile(path); string(data) != tt.want {
+			t.Errorf("%s: file = %q, want %q", tt.name, data, tt.want)
+		}
+	}
+
+	// It is a change of the file, and J leaves the cursor where it is.
+	e, _ := eolEngine(t, "a\nbcd\n")
+	ex(t, e, "set nofixeol")
+	drive(e, "G$J")
+	if got := e.fileStatus(); !strings.Contains(got, "modified [noeol]: line 2") || !e.scr.modified {
+		t.Errorf("status %q, modified %v", got, e.scr.modified)
+	}
+	if want := (Pos{Line: 2, Col: 2}); e.scr.cursor != want {
+		t.Errorf("cursor %v, want %v", e.scr.cursor, want)
+	}
+}
+
 func TestNoeolShown(t *testing.T) {
 	e, path := eolEngine(t, "a\nb")
 	want := func(what, msg string) {

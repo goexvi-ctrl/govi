@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"slices"
 	"unicode"
 
@@ -643,7 +644,11 @@ func (e *Engine) joinLines(m *vimode) {
 
 	// nvi v_join runs :join, which refuses a last line (ex/ex_join.c).
 	if s.cursor.Line >= s.store.Lines() {
-		s.msg, s.msgKind = "No following lines to join", MsgError
+		if e.joinFinalNewline() {
+			m.changed = true
+		} else {
+			s.msg, s.msgKind = errNoJoin.Error(), MsgError
+		}
 		return
 	}
 	e.beginChange()
@@ -674,6 +679,29 @@ func (e *Engine) joinLines(m *vimode) {
 	e.endChange()
 	s.clampCursor()
 	m.changed = true
+}
+
+// errNoJoin refuses a join that begins on the last line.
+var errNoJoin = errors.New("No following lines to join")
+
+// joinFinalNewline is what J and :join do on the last line with fixeol off
+// (govi only, D600): a join takes away the newline at the end of a line, so
+// there it takes away the final newline of the file. It reports false, having
+// done nothing, where that cannot be done and errNoJoin applies as in nvi:
+// with fixeol on, when a write would put the newline back, if it is missing
+// already, and for an empty last line, which is a line only because of it.
+func (e *Engine) joinFinalNewline() bool {
+	s := e.scr
+	n := s.store.Lines()
+	if s.opts.Bool("fixeol") || s.log.NoEOL || n == 0 || len(s.lineView(n)) == 0 {
+		return false
+	}
+	e.beginChange()
+	s.touchLine(n) // the change that undo takes back
+	s.log.NoEOL = true
+	e.endChange()
+	s.msg, s.msgKind = "Final newline removed", MsgInfo
+	return true
 }
 
 // joinRange joins line first with the n lines after it (n >= 1, all of which
