@@ -27,6 +27,7 @@ func (f *Frontend) TermLeave() error {
 	if !f.inited || f.closed || f.suspended {
 		return nil
 	}
+	currentFlash.end()
 	if err := f.scr.Suspend(); err != nil {
 		return err
 	}
@@ -100,6 +101,7 @@ func (f *Frontend) TermRead(c *exec.Cmd) (bool, error) {
 	}
 	_, h := f.scr.Size()
 	var err error
+	currentFlash.end()
 	keepAltScreen(func() { err = f.scr.Suspend() })
 	if err != nil {
 		return false, err

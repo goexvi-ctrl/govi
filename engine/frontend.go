@@ -372,10 +372,18 @@ type Frontend interface {
 	// Render is invoked when presentation state changes. The frontend pulls
 	// what it needs from v, guided by cs.
 	Render(v View, cs ChangeSet)
-	// Bell signals an error/alert (visual or audible).
+	// Bell signals an error/alert (visual or audible). A frontend that can
+	// flash the screen instead is also a Flasher.
 	Bell()
 	// SetTitle tells a host whose window always shows the file's name (a GUI
 	// title bar) that :f or Save As changed it. A terminal's title follows
 	// View.WindowTitle instead.
 	SetTitle(title string)
+}
+
+// Flasher is implemented by a frontend that can flash the screen. Flash is then
+// called for a bell while the flash option is on, as in nvi, and Bell only
+// while it is off (or in ex mode).
+type Flasher interface {
+	Flash()
 }

@@ -520,7 +520,7 @@ func TestPtyQThenViNoBell(t *testing.T) {
 	s.waitOutput(func(o string) bool {
 		return strings.Count(o, smcup) == 2 && strings.Contains(o[strings.LastIndex(o, smcup):], "alpha")
 	})
-	s.send(":set ts?\r")
+	s.send(":set noflash ts?\r")
 	s.waitOutput(func(o string) bool { return strings.Contains(o, "tabstop=8") })
 	if o := s.output(); strings.Contains(o, "\a") {
 		t.Fatalf("bell after Q and vi: %q", o[strings.LastIndex(o, smcup):])

@@ -324,7 +324,7 @@ auditing reads of each name outside `engine/options.go`.
 | `extended` | yes | ✅ | ✅ | extended regular expressions for search and `:s` |
 | `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate differences: govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty (D141); it completes only where a command takes a file name, or `:fg` a screen's, and is an ordinary character elsewhere, where nvi completes any word on the `:` and `!` lines (D595). Deliberate difference (D594): a pasted tab does not complete |
 | `fileencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion. nvi built without wide-character support omits it (D138) |
-| `flash` | yes | ⚙️ | ⚙️ | visual bell not wired |
+| `flash` | yes | ✅ | ✅ | on by default: a bell flashes the screen, or beeps if the terminal cannot flash. Deliberate differences (D602): inside tmux, which drops the flash, the bell is rung; bells in quick succession give one flash, and typing does not wait for it. GoVi.app shows the window in inverse video for a moment |
 | `hardtabs` | yes | ⚙️ | ⚙️ | nvi never reads it either |
 | `iclower` | yes | ✅ | ✅ | ignore case in a search or `:s` pattern that has no upper-case letter |
 | `ignorecase` | yes | ✅ | ✅ | |

@@ -1041,7 +1041,17 @@ type bellCounter struct {
 
 func (b bellCounter) Bell() {
 	b.e.bells++
-	b.Frontend.Bell()
+	b.e.ringHost()
+}
+
+// ringHost rings the bell, or flashes the screen with the flash option, which
+// ex mode does not look at (nvi cl/cl_funcs.c cl_bell).
+func (e *Engine) ringHost() {
+	if f, ok := e.host.(Flasher); ok && e.scr != nil && e.scr.opts.Bool("flash") && !e.onExScreen() {
+		f.Flash()
+		return
+	}
+	e.host.Bell()
 }
 
 // Render rings a scheduled bell before the screen is drawn (nvi vs_resolve
@@ -1067,6 +1077,6 @@ func (e *Engine) berrBell() {
 func (e *Engine) ringScheduledBell() {
 	if e.bellSched {
 		e.bellSched = false
-		e.host.Bell()
+		e.ringHost()
 	}
 }

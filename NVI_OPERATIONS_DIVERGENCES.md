@@ -9679,6 +9679,20 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: the searches have a history of their own, kept while `cedit` is set; a repeat of the last one, an empty one (which repeats the last pattern) and a search of the history itself are not added. The first character of the line, `/` or `?`, gives the direction; without one it is that of the prompt. Text typed before the key moves into the history, as at `:`. An operator waits for the choice (`d/^E`), and `.` repeats it. The key does nothing special if it is `<Esc>` or `<CR>`, which run the search; and as at `:`, one that is also `filec` (`<Tab>`) opens the window only on an empty line. `^V` quotes it. The windows can be opened from each other. `:gui` takes both histories along. Tests: engine/cedit_test.go (TestCeditSearch*).
 - Found by: review of feature suggestions, 2026-12-28
 
+<a id="D602"></a>
+
+### D602 -- `flash` was ignored: a bell always beeped [FIXED] [KEEP]
+- Kind: option
+- Operation(s): every bell; `:set flash`, `:set noflash`
+- Fixture: any file
+- Keys: `h` in column 0
+- nvi: `flash` is on by default, and a bell is curses' flash(): the terminal's flash_screen sequence, or the bell if it has none. With `noflash`, and in ex mode, the bell.
+- govi: had the option, on, and always rang the bell.
+- Fixed (2026-12-28, user: honor it, on by default as in nvi): the terminal flashes with its terminfo sequence (frontend/tcell/flash.go), and GoVi.app shows the view in inverse video for 100 ms.
+- KEEP: (1) Inside tmux ($TMUX, or a TERM of tmux*) govi rings the bell. tmux 3.8 drops both `ESC g`, which its own terminfo entries give, and `ESC [ ? 5 h`, so nvi's bell is lost there. (2) The next flash comes 350 ms after the last at the earliest, and a bell in between is taken as part of it: nvi sends a flash of 100 ms for each and reads no keys meanwhile, so a key held down at the end of the file goes on flashing after it is let go. govi's typing never waits.
+- Notes: a terminal whose type claims a flash it does not have shows nothing, as with nvi; `:set noflash` helps. The flash is ended before ^Z, `:!`, Q, exit and a fatal signal. Tests: frontend/tcell/flash_test.go, engine/flash_test.go, gui/bridge TestTakeBell.
+- Found by: review of feature suggestions, 2026-12-28
+
 ## Excluded / not counted
 
 These are left out of the entries above.

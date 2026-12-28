@@ -182,6 +182,12 @@ func (t *fakeTty) take() string {
 // UTF-8) over a fakeTty.
 func setupTty(t *testing.T, content string, w, h int) (*engine.Engine, *fakeTty) {
 	t.Helper()
+	eng, tty, _ := setupTtyFrontend(t, content, w, h)
+	return eng, tty
+}
+
+func setupTtyFrontend(t *testing.T, content string, w, h int) (*engine.Engine, *fakeTty, *Frontend) {
+	t.Helper()
 	t.Setenv("LC_ALL", "en_US.UTF-8")
 	t.Setenv("LINES", "")
 	t.Setenv("COLUMNS", "")
@@ -210,7 +216,7 @@ func setupTty(t *testing.T, content string, w, h int) (*engine.Engine, *fakeTty)
 		t.Fatal(err)
 	}
 	eng.Resize(textRows(h), w)
-	return eng, tty
+	return eng, tty, fe
 }
 
 // TestCursorMoveBytes bounds what a cursor-only keystroke sends to a real

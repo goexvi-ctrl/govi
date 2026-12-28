@@ -13,6 +13,7 @@ import (
 // path for startup commands and the other platforms.
 func (f *Frontend) RunShell(shell, cwd string, inExMode bool) error {
 	if !inExMode && !f.suspended {
+		currentFlash.end()
 		if err := f.scr.Suspend(); err != nil {
 			return err
 		}

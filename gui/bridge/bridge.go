@@ -41,8 +41,8 @@ import (
 // composed grid on demand after each input, Render only needs to note that a
 // repaint is due; Bell and SetTitle latch state the host reads back.
 type host struct {
-	bellPending  bool
-	shellPending bool // :shell requested an interactive shell (iOS host reads it back)
+	bell         C.int // GoviTakeBell
+	shellPending bool  // :shell requested an interactive shell (iOS host reads it back)
 	title        string
 
 	// busy is the engine's busy message (engine.BusyIndicator), nil when
@@ -56,7 +56,8 @@ type host struct {
 }
 
 func (h *host) Render(_ engine.View, _ engine.ChangeSet) {}
-func (h *host) Bell()                                    { h.bellPending = true }
+func (h *host) Bell()                                    { h.bell = 1 }
+func (h *host) Flash()                                   { h.bell = 2 }
 func (h *host) SetTitle(s string)                        { h.title = s }
 
 // ShowBusy makes host an engine.BusyIndicator: it latches the message for the
@@ -695,8 +696,9 @@ func GoviSyncRecovery(h C.longlong) {
 	}
 }
 
-// GoviTakeBell returns 1 and clears the flag if a bell occurred since the last
-// call, so the host can play NSBeep.
+// GoviTakeBell returns whether a bell occurred since the last call: 0 for none,
+// 1 for one to sound, and 2 for one to show by flashing the view (the flash
+// option).
 //
 //export GoviTakeBell
 func GoviTakeBell(h C.longlong) C.int {
@@ -705,11 +707,9 @@ func GoviTakeBell(h C.longlong) C.int {
 		return 0
 	}
 	return query(in, C.int(0), func() C.int {
-		if !in.fe.bellPending {
-			return 0
-		}
-		in.fe.bellPending = false
-		return 1
+		bell := in.fe.bell
+		in.fe.bell = 0
+		return bell
 	})
 }
 

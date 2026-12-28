@@ -71,6 +71,7 @@ func emergencyRestore() {
 		return
 	}
 	_ = term.Restore(int(emergency.tty.Fd()), emergency.state)
+	currentFlash.end()
 	if titleSet.Load() {
 		_, _ = emergency.tty.WriteString(popTitle)
 	}

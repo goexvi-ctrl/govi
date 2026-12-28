@@ -22,6 +22,7 @@ func (f *Frontend) Suspend() error {
 		termStop()
 		return nil
 	}
+	currentFlash.end()
 	if err := f.scr.Suspend(); err != nil {
 		return err
 	}

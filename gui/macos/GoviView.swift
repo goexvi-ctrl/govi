@@ -375,6 +375,9 @@ final class GoviView: NSView, NSTextInputClient {
 
     // MARK: - Engine step
 
+    private var flashing = false
+    private var lastFlash: TimeInterval = 0
+
     // step is run after every input: it handles quit, bell, title, recomposes
     // the grid, repaints, and arms any pending timer (map/showmatch/recovery).
     func step() {
@@ -386,8 +389,10 @@ final class GoviView: NSView, NSTextInputClient {
             window?.close()
             return
         }
-        if GoviTakeBell(handle) != 0 {
-            NSSound.beep()
+        switch GoviTakeBell(handle) {
+        case 0: break
+        case 2: flash()
+        default: NSSound.beep()
         }
         updateTitle()
         recompose()
@@ -1998,7 +2003,29 @@ final class GoviView: NSView, NSTextInputClient {
 
     // MARK: - Drawing
 
+    // flash shows a bell while the flash option is on: the view is in inverse
+    // video for a moment. The flashes of a key held down merge; more than
+    // three a second are not taken to be safe to look at.
+    private func flash() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastFlash >= 0.35 else { return }
+        lastFlash = now
+        flashing = true
+        needsDisplay = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.flashing = false
+            self?.needsDisplay = true
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
+        defer {
+            if flashing, let ctx = NSGraphicsContext.current?.cgContext {
+                ctx.setBlendMode(.difference)
+                ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+                ctx.fill(bounds)
+            }
+        }
         bgColor.setFill()
         bounds.fill()
 

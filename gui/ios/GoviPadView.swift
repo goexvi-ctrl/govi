@@ -270,8 +270,10 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             onQuit?()
             return
         }
-        if GoviTakeBell(handle) != 0 {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        switch GoviTakeBell(handle) {
+        case 0: break
+        case 2: flash()
+        default: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
         if GoviTakeShell(handle) != 0 {
             onShellRequest?()
@@ -2013,8 +2015,31 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
 
     // MARK: - Rendering
 
+    private var flashing = false
+    private var lastFlash: TimeInterval = 0
+
+    // flash shows a bell while the flash option is on, as the macOS view does.
+    private func flash() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastFlash >= 0.35 else { return }
+        lastFlash = now
+        flashing = true
+        setNeedsDisplay()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.flashing = false
+            self?.setNeedsDisplay()
+        }
+    }
+
     override func draw(_ rect: CGRect) {
         guard handle != 0 else { return }
+        defer {
+            if flashing, let ctx = UIGraphicsGetCurrentContext() {
+                ctx.setBlendMode(.difference)
+                ctx.setFillColor(gray: 1, alpha: 1)
+                ctx.fill(bounds)
+            }
+        }
         bgColor.setFill()
         UIRectFill(bounds)
 

@@ -89,6 +89,8 @@ type Frontend struct {
 	lastPaintAt  time.Time
 	paintTimer   *time.Timer // reused by processEvents while a paint is pending
 
+	flash flasher // the flash option (Flash)
+
 	// frame is the screen being composed by paintNow, frameW x frameH cells,
 	// row-major. Every writer draws into it with setCell; present then hands
 	// each cell to tcell exactly once. See flushFrame.
@@ -163,6 +165,7 @@ func (f *Frontend) Attach(e *engine.Engine) {
 func (f *Frontend) Close() {
 	if f.scr != nil && f.inited && !f.closed {
 		f.closed = true
+		currentFlash.end()
 		f.scr.Fini()
 		disarmEmergency()
 	}
@@ -359,6 +362,7 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 // terminal, so the prompt and the output scroll up from the bottom row.
 func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	if f.inited {
+		currentFlash.end()
 		if err := f.scr.Suspend(); err != nil {
 			return
 		}

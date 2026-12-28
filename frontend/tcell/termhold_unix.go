@@ -36,6 +36,7 @@ func (f *Frontend) TermHold() (*os.File, func()) {
 		return nil, nothing
 	}
 	_, h := f.scr.Size()
+	currentFlash.end()
 	keepAltScreen(func() { err = f.scr.Suspend() })
 	if err != nil {
 		tty.Close()
