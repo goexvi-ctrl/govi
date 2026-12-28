@@ -702,6 +702,193 @@ func TestGoplsCommand(t *testing.T) {
 	g.wantMsg("not Go", "gopls: the current file is not a Go file.")
 }
 
+// The vi commands gc gd gi gr, with gn and gp, and :gc :gd :gi :gr.
+func TestGoplsShort(t *testing.T) {
+	g := newGoplsTest(t)
+	a, b := g.path("a.go"), g.path("b.go")
+	keys(g.Engine, "3G$b")
+	g.answer("%s 0 8\n%[1]s 2 0", b)
+	for _, tt := range []struct{ in, word, sent string }{
+		{"gd", "definitions", "definition a.go 2:10"},
+		{"gi", "implementations", "implementation a.go 2:10"},
+		{"gr", "references", "references a.go 2:10 false"},
+		{":gd\r", "definitions", "definition a.go 2:10"},
+		{":gi\r", "implementations", "implementation a.go 2:10"},
+		{":gr\r", "references", "references a.go 2:10 false"},
+	} {
+		g.messages()
+		keys(g.Engine, tt.in)
+		g.wantAt(tt.in, b, 1, 8)
+		if m := g.scr.msg; !strings.HasPrefix(m, "Two: 2 "+tt.word) {
+			t.Errorf("%q: message %q", tt.in, m)
+		}
+		if got := g.messages(); len(got) == 0 || got[len(got)-1] != tt.sent {
+			t.Errorf("%q: gopls got %q, want %q at the end", tt.in, got, tt.sent)
+		}
+		keys(g.Engine, "gn")
+		g.wantAt(tt.in+" gn", b, 3, 0)
+		keys(g.Engine, "gn")
+		g.wantMsg(tt.in+" gn gn", "Already at the last tag of this group")
+		keys(g.Engine, "gp")
+		g.wantAt(tt.in+" gp", b, 1, 8)
+		keys(g.Engine, "gp")
+		g.wantMsg(tt.in+" gp gp", "Already at the first tag of this group")
+		keys(g.Engine, ":tn\r")
+		g.wantAt(tt.in+" :tn", b, 3, 0)
+		keys(g.Engine, ":tp!\r")
+		g.wantAt(tt.in+" :tp!", b, 1, 8)
+		keys(g.Engine, "\x14")
+		g.wantAt(tt.in+" ^T", a, 3, 9)
+	}
+	keys(g.Engine, "gn")
+	g.wantMsg("gn, no tags", "The tags stack is empty")
+	keys(g.Engine, "gp")
+	g.wantMsg("gp, no tags", "The tags stack is empty")
+
+	g.write("c.go", "package m\n\nvar x = []any{Two(1), Two}\n")
+	g.answer("%s 2 14\n%[1]s 2 22", g.path("c.go"))
+	for _, in := range []string{"gc", ":gc\r"} {
+		keys(g.Engine, in)
+		g.wantAt(in, g.path("c.go"), 3, 14)
+		keys(g.Engine, "\x14")
+		g.wantAt(in+" ^T", a, 3, 9)
+	}
+
+	// What is wrong with a command is said once both its keys are read, and
+	// neither is left to do something else.
+	const usage = "Usage: gc | gd | gi | gn | gp | gr"
+	g.messages()
+	text := bufText(g.Engine)
+	for in, want := range map[string]string{
+		"gx": usage, "gg": usage, "g\r": usage, "3gr": usage, "\"agr": usage,
+		"dgr":   "g may not be used as a motion command",
+		"cgd":   "g may not be used as a motion command",
+		"g\x1b": "", "3g\x1b": "", "dg\x1b": "",
+	} {
+		keys(g.Engine, in)
+		if g.scr.msg != want || !g.vi.idle() || g.scr.mode != ModeCommand {
+			t.Errorf("%q: message %q, want %q; idle %v", in, g.scr.msg, want, g.vi.idle())
+		}
+		g.wantAt(in, a, 3, 9)
+	}
+	for in, want := range map[string]string{
+		"gr x": "Usage: [Gg]r[!]", "3gd": "Usage: [Gg]d[!]", "tn x": "Usage: tn[!]", "2tp": "Usage: tp[!]",
+		"gre": "The gre command is unknown", "Tn": "The Tn command is unknown",
+	} {
+		keys(g.Engine, ":"+in+"\r")
+		g.wantMsg(in, want+".")
+	}
+	if got := g.messages(); len(got) != 0 || bufText(g.Engine) != text {
+		t.Errorf("gopls got %q, text %q", got, bufText(g.Engine))
+	}
+
+	// '.' repeats the last change, not a g command; a g command is no change.
+	g.answer("%s 0 8", a)
+	keys(g.Engine, "1G0x3G$bgr")
+	g.wantAt("gr in a changed file", a, 1, 7) // 8 is past the end now
+	keys(g.Engine, "1G0.")
+	if got, _, _ := strings.Cut(bufText(g.Engine), "\n"); got != "ckage m" {
+		t.Errorf("after . line 1 is %q", got)
+	}
+
+	// The modified buffer is left with ! or in a new screen.
+	g.answer("%s 0 8", b)
+	keys(g.Engine, "3G$bgr")
+	if !strings.HasPrefix(g.scr.msg, "No write since last change") {
+		t.Errorf("gr, modified: %q", g.scr.msg)
+	}
+	keys(g.Engine, ":Gr\r")
+	g.wantAt(":Gr", b, 1, 8)
+	if len(g.screens) != 2 {
+		t.Errorf(":Gr: %d screens", len(g.screens))
+	}
+	keys(g.Engine, ":q\r:gr!\r")
+	g.wantAt(":gr!", b, 1, 8)
+}
+
+// A map of the user's comes before the g commands, and g is never mapped
+// after its first key.
+func TestGoplsShortMaps(t *testing.T) {
+	g := newGoplsTest(t)
+	a, b := g.path("a.go"), g.path("b.go")
+	g.answer("%s 0 8", b)
+	ex(t, g.Engine, "map gr 1G0", "map d j")
+	keys(g.Engine, "3G$bgr")
+	g.wantAt("mapped gr", a, 1, 0)
+	keys(g.Engine, "3G$bgd")
+	g.wantAt("gd with d mapped", b, 1, 8)
+}
+
+// With the option off g is no command and :gr and its like are unknown, as in
+// nvi, and gopls is not asked. :tn and :tp are there all the same.
+func TestGoplsShortOff(t *testing.T) {
+	g := newGoplsTest(t)
+	a, b := g.path("a.go"), g.path("b.go")
+	out := func(cmd string) string {
+		t.Helper()
+		g.scr.pendingOutput = nil
+		if err := g.exExecute(cmd); err != nil {
+			t.Fatalf(":%s: %v", cmd, err)
+		}
+		return strings.Join(g.scr.pendingOutput, "\n")
+	}
+	help := []string{"exusage gr", "exusage Gr", "exusage gd", "exusage", "viusage g", "viusage"}
+	for i, want := range []string{
+		"Command: go to the references to the Go name at the cursor\n  Usage: [Gg]r[!]",
+		"Command: go to the references to the Go name at the cursor\n  Usage: [Gg]r[!]",
+		"Command: go to the definition of the Go name at the cursor\n  Usage: [Gg]d[!]",
+		"       [Gg]r: go to", "Usage: gc | gd | gi | gn | gp | gr", "\n g go to",
+	} {
+		if got := out(help[i]); !strings.Contains(got, want) {
+			t.Errorf(":%s: %q", help[i], got)
+		}
+	}
+	g.scr.pendingOutput = nil
+
+	ex(t, g.Engine, "set nogopls")
+	for i, want := range []string{
+		"The gr command is unknown", "The Gr command is unknown", "The gd command is unknown",
+		"", "The g key has no current meaning", "",
+	} {
+		got := out(help[i])
+		if want != "" && got != want || strings.Contains(got, "[Gg]r: ") || strings.Contains(got, "\n g go to") {
+			t.Errorf("off, :%s: %q", help[i], got)
+		}
+	}
+	g.scr.pendingOutput = nil
+	if got := out("exusage g"); !strings.Contains(got, "g[lobal]") {
+		t.Errorf(":exusage g: %q", got)
+	}
+	g.scr.pendingOutput = nil
+
+	for _, c := range []string{"gc", "gd", "gi", "gr", "Gc", "Gd", "Gi", "Gr"} {
+		keys(g.Engine, "3G$b:"+c+"\r")
+		g.wantMsg(c, "The "+c+" command is unknown.")
+		keys(g.Engine, ":"+c+"! x\r")
+		g.wantMsg(c+"! x", "The "+c+" command is unknown.")
+	}
+	for _, in := range []string{"g", "3g", "\"ag", "dg"} {
+		keys(g.Engine, "3G$b"+in)
+		g.wantMsg(in, "g isn't a vi command")
+		g.wantAt(in, a, 3, 9)
+	}
+	if g.gopls != nil {
+		t.Error("gopls was started")
+	}
+
+	// The groups of the tags files too.
+	tags := writeTemp(t, t.TempDir(), "tags", "Two\t"+b+"\t1\nTwo\t"+b+"\t3\n")
+	ex(t, g.Engine, "set tags="+tags)
+	keys(g.Engine, ctrlRB)
+	g.wantAt("^]", b, 1, 0)
+	keys(g.Engine, ":tn\r")
+	g.wantAt(":tn", b, 3, 0)
+	keys(g.Engine, ":tp\r")
+	g.wantAt(":tp", b, 1, 0)
+	keys(g.Engine, ":tp\r")
+	g.wantMsg(":tp at the first", "Already at the first tag of this group.")
+}
+
 func TestGoplsForceAndScreen(t *testing.T) {
 	g := newGoplsTest(t)
 	a, b := g.path("a.go"), g.path("b.go")

@@ -4,8 +4,8 @@
 package engine
 
 // exUsageTable is nvi's ex command table (ex/ex_cmd.c cmds[]) in its order,
-// as :exusage lists and searches it, plus govi's own :gopls, :gui and :vresize in
-// alphabetical place. govi names the command when govi's table calls it something else.
+// as :exusage lists and searches it, plus govi's own :gc, :gd, :gi, :gopls,
+// :gr, :gui, :tn, :tp and :vresize in alphabetical place. govi names the command when govi's table calls it something else.
 var exUsageTable = []exUsageEntry{
 	{name: "\004", usage: "^D", help: "scroll lines"},
 	{name: "!", usage: "[line [,line]] ! command", help: "filter lines through commands or run commands"},
@@ -33,8 +33,12 @@ var exUsageTable = []exUsageEntry{
 	{name: "file", usage: "f[ile] [name]", help: "display (and optionally set) file name"},
 	{name: "fg", newScreen: true, usage: "[Ff]g [file]", help: "bring a backgrounded screen into the foreground"},
 	{name: "global", usage: "[line [,line]] g[lobal][!] [;/]RE[;/] [commands]", help: "execute a global command on lines matching an RE"},
-	{name: "gopls", newScreen: true, usage: goplsUsage, help: "ask gopls about the Go name at the cursor"}, // govi only
-	{name: "gui", usage: "gui [front | new | pick]", help: "hand the session to the GUI editor"},           // govi only
+	{name: "gc", newScreen: true, usage: "[Gg]c[!]", help: "go to the callers of the Go name at the cursor", gopls: true},         // govi only
+	{name: "gd", newScreen: true, usage: "[Gg]d[!]", help: "go to the definition of the Go name at the cursor", gopls: true},      // govi only
+	{name: "gi", newScreen: true, usage: "[Gg]i[!]", help: "go to the implementations of the Go name at the cursor", gopls: true}, // govi only
+	{name: "gopls", newScreen: true, usage: goplsUsage, help: "ask gopls about the Go name at the cursor"},                        // govi only
+	{name: "gr", newScreen: true, usage: "[Gg]r[!]", help: "go to the references to the Go name at the cursor", gopls: true},      // govi only
+	{name: "gui", usage: "gui [front | new | pick]", help: "hand the session to the GUI editor"},                                  // govi only
 	{name: "help", usage: "he[lp]", help: "display help statement"},
 	{name: "insert", usage: "[line] i[nsert][!]", help: "insert input before a line"},
 	{name: "join", usage: "[line [,line]] j[oin][!] [count] [flags]", help: "join lines into a single line"},
@@ -72,6 +76,8 @@ var exUsageTable = []exUsageEntry{
 	{name: "tagprev", usage: "tagpr[ev][!]", help: "move to the previous tag"},
 	{name: "tagtop", usage: "tagt[op][!]", help: "discard all tags"},
 	{name: "tcl", usage: "tc[l] cmd", help: "run the tcl interpreter with the command"},
+	{name: "tn", usage: "tn[!]", help: "move to the next tag"},     // govi only
+	{name: "tp", usage: "tp[!]", help: "move to the previous tag"}, // govi only
 	{name: "undo", usage: "u[ndo]", help: "undo the most recent change"},
 	{name: "unabbreviate", usage: "una[bbrev] word", help: "delete an abbreviation"},
 	{name: "unmap", usage: "unm[ap][!] word", help: "delete an input or command map"},

@@ -60,7 +60,8 @@ func TestExCommandLookupNvi(t *testing.T) {
 	for name, want := range map[string]string{
 		"h": "help", "b": "bg", "ch": "change", "c": "change", "chd": "chdir",
 		"sub": "substitute", "substitute": "substitute", "vg": "vglobal",
-		"gui": "gui", "gu": "", "gop": "gopls", "gopls": "gopls", "go": "", "vr": "vresize", "vresize": "vresize", "vs": "vsplit", "su": "suspend", "st": "stop",
+		"gui": "gui", "gu": "", "gop": "gopls", "gopls": "gopls", "go": "",
+		"gc": "gc", "gd": "gd", "gi": "gi", "gr": "gr", "gre": "", "tn": "tn", "tp": "tp", "tne": "", "vr": "vresize", "vresize": "vresize", "vs": "vsplit", "su": "suspend", "st": "stop",
 	} {
 		got := ""
 		if d, err := findCmd(name); err == nil {

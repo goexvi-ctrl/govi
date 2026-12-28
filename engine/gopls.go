@@ -28,7 +28,8 @@ import (
 // place of looking the name up in the tags files. The answer is a tag jump
 // like any other: ^T returns from it. :gopls asks for the definition, the
 // references, the callers or the implementations, which :tagnext and :tagprev
-// step through.
+// step through. While the option is on :gc, :gd, :gi and :gr ask them too, and
+// so do the vi commands gc, gd, gi and gr (goplsKeys).
 //
 // gopls is started by the first query and kept until the editor quits or the
 // option is turned off everywhere. It is sent nothing while the user types.
@@ -125,19 +126,41 @@ func (e *Engine) exGopls(c *exCmd) error {
 		if arg == "" || !strings.HasPrefix(query, arg) {
 			continue
 		}
-		s := e.scr
-		if s.tempFile || !isGoFile(s.name) {
-			return errors.New("gopls: the current file is not a Go file")
-		}
-		kw, col, ok := s.curWord()
-		if !ok {
-			return errors.New("Cursor not in a word")
-		}
-		word := string(kw)
-		// The group is named as :cscope find names its own ("c word").
-		return e.goplsJump(query, word, col, query[:1]+" "+word, c.force, c.newScreen)
+		return e.goplsWord(query, c.force, c.newScreen)
 	}
 	return errors.New("Usage: " + goplsUsage)
+}
+
+// goplsCmd is the ex command that asks query: :gr and its like (govi only).
+func goplsCmd(query string) func(*Engine, *exCmd) error {
+	return func(e *Engine, c *exCmd) error { return e.goplsWord(query, c.force, c.newScreen) }
+}
+
+// goplsKeys are the vi commands that begin with g (govi only, while the gopls
+// option is on), by their second key, each with the ex command it runs.
+var goplsKeys = map[rune]func(*Engine, *exCmd) error{
+	'c': goplsCmd("callers"),
+	'd': goplsCmd("definition"),
+	'i': goplsCmd("implementations"),
+	'n': (*Engine).exTagNext,
+	'p': (*Engine).exTagPrev,
+	'r': goplsCmd("references"),
+}
+
+// goplsWord asks gopls the question query about the word at the cursor and
+// goes to the first place it names.
+func (e *Engine) goplsWord(query string, force, newScreen bool) error {
+	s := e.scr
+	if s.tempFile || !isGoFile(s.name) {
+		return errors.New("gopls: the current file is not a Go file")
+	}
+	kw, col, ok := s.curWord()
+	if !ok {
+		return errors.New("Cursor not in a word")
+	}
+	word := string(kw)
+	// The group is named as :cscope find names its own ("c word").
+	return e.goplsJump(query, word, col, query[:1]+" "+word, force, newScreen)
 }
 
 // goplsJump asks gopls the question query about word, which is at column col

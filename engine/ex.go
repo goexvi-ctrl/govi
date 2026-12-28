@@ -118,7 +118,10 @@ type exCmdDef struct {
 	// the one before a '|'); the command splits it into words itself (nvi
 	// syntax "W", see splitMapWords).
 	mapArg bool
-	addr   exAddr // the address forms the command takes (nvi E_ADDR*)
+	// gopls: the command is known only while the gopls option is on (govi's
+	// :gr and its like; lookupName).
+	gopls bool
+	addr  exAddr // the address forms the command takes (nvi E_ADDR*)
 }
 
 // exAddr is the address form an ex command takes: nvi's E_ADDR* command flags
@@ -176,7 +179,11 @@ func init() {
 		{full: "file", fn: (*Engine).exFile},
 		{full: "fg", fn: (*Engine).exFg, newScreen: true, viOnly: true},
 		{full: "global", bang: true, fn: (*Engine).exGlobal, wholeLine: true, addr: addr2All},
+		{full: "gc", nvi: "-", extMin: 2, bang: true, fn: goplsCmd("callers"), newScreen: true, gopls: true},
+		{full: "gd", nvi: "-", extMin: 2, bang: true, fn: goplsCmd("definition"), newScreen: true, gopls: true},
+		{full: "gi", nvi: "-", extMin: 2, bang: true, fn: goplsCmd("implementations"), newScreen: true, gopls: true},
 		{full: "gopls", nvi: "-", extMin: 3, bang: true, fn: (*Engine).exGopls, newScreen: true},
+		{full: "gr", nvi: "-", extMin: 2, bang: true, fn: goplsCmd("references"), newScreen: true, gopls: true},
 		{full: "gui", nvi: "-", extMin: 3, fn: (*Engine).exGui},
 		{full: "help", fn: (*Engine).exHelp},
 		{full: "insert", bang: true, fn: (*Engine).exInsert, addr: addr1 | addrZero | addrZeroDef},
@@ -210,6 +217,8 @@ func init() {
 		{full: "tagpop", bang: true, fn: (*Engine).exTagPop},
 		{full: "tagprev", bang: true, fn: (*Engine).exTagPrev},
 		{full: "tagtop", bang: true, fn: (*Engine).exTagTop},
+		{full: "tn", nvi: "-", extMin: 2, bang: true, fn: (*Engine).exTagNext},
+		{full: "tp", nvi: "-", extMin: 2, bang: true, fn: (*Engine).exTagPrev},
 		{full: "undo", fn: (*Engine).exUndo, autoprint: true},
 		{full: "unabbreviate", fn: (*Engine).exUnabbreviate},
 		{full: "unmap", bang: true, fn: (*Engine).exUnmap, mapArg: true},
@@ -853,7 +862,8 @@ func (e *Engine) scrollAddrs(c *exCmd) {
 // address (ex/ex_cmd.c, no E_ADDR* flag): giving one an address is a usage
 // error (ex/ex.c ex_cmd: "It's an error to specify an address for a command
 // that doesn't take them"). :* is left out: govi keeps its own :* addressing
-// (catalog D084). :gopls, :gui (left out) and :vresize are govi's own.
+// (catalog D084). :gc, :gd, :gi, :gopls, :gr, :gui (left out), :tn, :tp and
+// :vresize are govi's own.
 var nviUsage = map[string]string{
 	"abbreviate": "ab[brev] [word replace]", "args": "ar[gs]", "bg": "bg",
 	"cd": "cd[!] [directory]", "chdir": "chd[ir][!] [directory]",
@@ -861,7 +871,8 @@ var nviUsage = map[string]string{
 	"display": "display b[uffers] | c[onnections] | s[creens] | t[ags]",
 	"edit":    "[Ee][dit][!] [+cmd] [file]", "ex": "[Ee]x[!] [+cmd] [file]",
 	"exusage": "[exu]sage [command]", "file": "f[ile] [name]", "fg": "[Ff]g [file]",
-	"gopls": goplsUsage, "help": "he[lp]", "map": "map[!] [keys replace]", "mkexrc": "mkexrc[!] file",
+	"gc": "[Gg]c[!]", "gd": "[Gg]d[!]", "gi": "[Gg]i[!]", "gopls": goplsUsage, "gr": "[Gg]r[!]",
+	"help": "he[lp]", "map": "map[!] [keys replace]", "mkexrc": "mkexrc[!] file",
 	"next": "[Nn][ext][!] [+cmd] [file ...]", "preserve": "pre[serve]",
 	"previous": "[Pp]rev[ious][!]", "quit": "q[uit][!]", "recover": "recover[!] file",
 	"resize": "resize [+-]rows", "rewind": "rew[ind][!]",
@@ -869,7 +880,7 @@ var nviUsage = map[string]string{
 	"shell": "sh[ell]", "source": "so[urce] file", "stop": "st[op][!]",
 	"suspend": "su[spend][!]", "tag": "[Tt]a[g][!] [string]", "tagnext": "tagn[ext][!]",
 	"tagpop": "tagp[op][!] [number | file]", "tagprev": "tagpr[ev][!]",
-	"tagtop": "tagt[op][!]", "unabbreviate": "una[bbrev] word", "undo": "u[ndo]",
+	"tagtop": "tagt[op][!]", "tn": "tn[!]", "tp": "tp[!]", "unabbreviate": "una[bbrev] word", "undo": "u[ndo]",
 	"unmap": "unm[ap][!] word", "version": "version", "viusage": "[viu]sage [key]",
 	"vresize": "vr[esize] [+-]columns", "vsplit": "vs[plit] [+cmd] [file]",
 }
@@ -878,9 +889,10 @@ var nviUsage = map[string]string{
 // the name (and the !) is a usage error (ex/ex.c: "There shouldn't be anything
 // left").
 var noArgCmds = map[string]bool{
-	"args": true, "bg": true, "help": true, "preserve": true, "previous": true,
+	"args": true, "bg": true, "gc": true, "gd": true, "gi": true, "gr": true,
+	"help": true, "preserve": true, "previous": true,
 	"quit": true, "rewind": true, "shell": true, "stop": true, "suspend": true,
-	"tagnext": true, "tagprev": true, "tagtop": true, "undo": true, "version": true,
+	"tagnext": true, "tagprev": true, "tagtop": true, "tn": true, "tp": true, "undo": true, "version": true,
 }
 
 // viOnlyCmds are nvi's E_VIONLY commands, and :vresize. In ex mode nvi
@@ -1437,7 +1449,7 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 	// should happen in a new screen."). Lower-case it, then look it up.
 	typed := name
 	switch name[0] {
-	case 'E', 'F', 'G', 'N', 'P', 'T', 'V': // G: govi's :Gopls
+	case 'E', 'F', 'G', 'N', 'P', 'T', 'V': // G: govi's :Gopls and :Gr
 		newScreen = true
 		name = strings.ToLower(name[:1]) + name[1:]
 	}
@@ -1445,6 +1457,9 @@ func (p *exParser) lookupName(name string, c *exCmd) (def *exCmdDef, newScreen b
 	unknown := fmt.Errorf("The %s command is unknown", typed)
 
 	def, err = findCmd(name)
+	if err == nil && def.gopls && !p.e.scr.opts.Bool("gopls") {
+		err = unknown
+	}
 	if err != nil {
 		switch {
 		case p.e.onExScreen() && len(name) >= 2 && strings.HasPrefix("script", name):

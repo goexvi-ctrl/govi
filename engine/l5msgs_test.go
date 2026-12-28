@@ -326,7 +326,8 @@ func TestExusageViusageNvi(t *testing.T) {
 		return strings.Join(e.scr.pendingOutput, "\n")
 	}
 	list := strings.Split(out("exusage"), "\n")
-	if len(list) != len(exUsageTable) || list[0] != "          ^D: scroll lines" ||
+	// :gc, :gd, :gi and :gr are there only with the gopls option.
+	if len(list) != len(exUsageTable)-4 || list[0] != "          ^D: scroll lines" ||
 		list[20] != "     [Ee]dit: begin editing another file" {
 		t.Errorf("exusage list: %d lines, %q ... %q", len(list), list[0], list[20])
 	}

@@ -549,6 +549,15 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		return
 	}
 
+	// govi's g commands, which are there only while the gopls option is on.
+	// The second key is read before a count, a buffer or an operator is
+	// refused (charArg), so that it does not run as a command of its own: the
+	// r of 3gr would replace a character.
+	if r == 'g' && s.opts.Bool("gopls") {
+		m.pending = 'g'
+		return
+	}
+
 	if u, ok := noCountUsage[r]; ok && m.haveCount {
 		m.rejectCount(e, u)
 		return
@@ -869,12 +878,9 @@ func (m *vimode) illegalBuffer(e *Engine, key rune) bool {
 		strings.ContainsRune(viBufferCmds, key) {
 		return false
 	}
-	u := viKeyTable[key].usage
+	u := e.viKeyEntry(key).usage
 	if u == "" {
 		return false
-	}
-	if key == '~' && e.scr.opts.Bool("tildeop") {
-		u = opUsage('~') // the tildeop operator, nvi tmotion
 	}
 	m.rejectCount(e, u)
 	return true
@@ -900,6 +906,21 @@ func (m *vimode) cancelCommand(e *Engine) {
 	default:
 		e.viBerr("Already in command mode")
 	}
+}
+
+// tagKeyError shows why a key that jumps to a tag failed. "tag not found" may
+// be followed by tags-file errors, one message per line: all are shown, as
+// nvi's message queue does.
+func (e *Engine) tagKeyError(err error) {
+	msgs := strings.Split(err.Error(), "\n")
+	for _, m := range msgs[:len(msgs)-1] {
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+	}
+	k := MsgError
+	if len(msgs) == 1 {
+		k = msgKindOf(err) // the autowrite refusal (D362) is M_INFO
+	}
+	e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], k
 }
 
 // ctrlKey handles control-key commands (scrolling, movement aliases, info).
@@ -949,17 +970,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		}
 	case ']': // jump to the tag for the word under the cursor
 		if err := e.tagJumpWord(); err != nil {
-			// "tag not found" may be followed by tags-file errors, one
-			// message per line: all are shown, as nvi's message queue does.
-			msgs := strings.Split(err.Error(), "\n")
-			for _, m := range msgs[:len(msgs)-1] {
-				e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
-			}
-			k := MsgError
-			if len(msgs) == 1 {
-				k = msgKindOf(err) // the autowrite refusal (D362) is M_INFO
-			}
-			s.msg, s.msgKind = msgs[len(msgs)-1], k
+			e.tagKeyError(err)
 		}
 	case 't': // pop the tag stack
 		if err := e.tagPop(); err != nil {
@@ -1217,7 +1228,8 @@ func (m *vimode) applyMotionOrOp(e *Engine, mot motion, ok bool) {
 	e.scr.clampCursor()
 }
 
-// charArg handles the character following an f/F/t/T/r/m/`/'/Z/[/]/@/z command.
+// charArg handles the character following an f/F/t/T/r/m/`/'/Z/[/]/@/z
+// command, or govi's g.
 func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 	key := m.pending
 	m.pending = 0
@@ -1326,6 +1338,19 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			m.doMotion(e, sectionFwdMotion, 0)
 		default:
 			m.rejectCount(e, string(key)+string(key))
+		}
+	case 'g':
+		if m.op != 0 {
+			m.rejectMotion(e, "g", true)
+			return
+		}
+		run := goplsKeys[c]
+		if run == nil || m.haveCount || m.reg != 0 {
+			m.rejectCount(e, goplsKeyUsage.usage)
+			return
+		}
+		if err := run(e, &exCmd{}); err != nil {
+			e.tagKeyError(err)
 		}
 	case 'z':
 		if c >= '0' && c <= '9' {

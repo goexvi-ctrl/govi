@@ -161,6 +161,14 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `y` | yes | 🟡 | 🟡 | yank to motion (operator). Open: D547 `y)`. Deliberate differences: D057, D058, D064 |
 | `z` | yes | ✅ | ✅ | reposition screen (`z<CR>`/`z.`/`z-`) |
 
+**govi-only vi commands:** with the `gopls` option on, `gr`, `gc`, `gi` and
+`gd` go to the references, callers, implementations and definition of the Go
+name at the cursor, as `:gopls r`, `c`, `i` and `d` do (govi-only ex commands,
+below), and `gn` and `gp` to the next and previous of the places found, as
+`:tagnext` and `:tagprev` do. They take no count and no buffer and are no
+motions. A map that begins with `g` comes first. With the option off `g` is no
+command, as in nvi.
+
 *Not bound in nvi (so absent from govi too, correctly): `g` (`v_cmd.c:407` is
 `{NULL}`; both say "g isn't a vi command"), `K`, `v`, `V`, `^O`, `^_`, `=`.*
 
@@ -282,7 +290,11 @@ of the places it gives, in the order of file and line. They are a tag group:
 `:tagnext` and `:tagprev` step through them, finding a line that has moved by
 its text, and `^T` returns. `:Gopls` does so in a new screen, and `!` leaves a
 modified buffer. The callers are the places in functions where the name is
-called; calls through a function value are not known. `:gui [front | new | pick]` hands the session to
+called; calls through a function value are not known. `:gr[!]`, `:gc[!]`,
+`:gi[!]` and `:gd[!]` (and `:Gr`, `:Gc`, `:Gi`, `:Gd`) are short for `:gopls r`,
+`c`, `i` and `d`. They exist only while the `gopls` option is on; when it is off
+they are unknown commands, as in nvi. `:tn[!]` and `:tp[!]` are `:tagnext` and
+`:tagprev` (`:tagp` is `:tagpop`), and need no option. `:gui [front | new | pick]` hands the session to
 GoVi.app (the front window, a new one, or one picked from a list; the default is
 the app's "Open files in" setting), and
 `:vr[esize] [+-]columns` sets, widens or narrows the width of a `:vsplit`
@@ -422,7 +434,7 @@ name or abbreviation only, never by a prefix.
 | `writecopy` | no | ✅ | ✅ | Number, default 256. A write goes into the file itself, as nvi's does (a link stays a link; owner, mode and inode are kept; devices can be written). Before it truncates an existing regular file, govi writes a safety copy of the text being written to the recovery directory, in its recovery-file format, so that if the write fails or is cut short `vi -r NAME` recovers the text; the failure message says so. `writecopy` is the largest text, in megabytes, that is copied: larger writes, and every write when it is 0, are made without the copy. When the copy cannot be made the write is refused, saying why, and `w!` writes without it. `:set all` lists it among govi's own options as `writecopy=256`; `:mkexrc` does not write it (D522) |
 | `fixeol` | no | ✅ | ✅ | On (default): a write ends the file with a newline, as nvi's does. Off: a last line that was read without a newline is written without one. That goes for that line only: a line added after it gives both a newline, deleting it leaves a last line that has one, and undo brings the missing newline back. Then `J` and `:join` on the last line, and `:$join`, remove its newline (D600); nothing else takes one away. Whatever the setting, such a file is marked "[noeol]" on the line shown when it opens, by `^G` and `:f`, and by a write that leaves the newline out. `:set all` lists it among govi's own options; `:mkexrc` writes it only when it is off (D599) |
 | `inverseerrors` | no | ✅ | ✅ | On (default): error messages are in inverse video, as nvi shows them -- on the status row (only the message text; in a row of messages joined with "; ", only the errors), in the output area, in ex mode (Q) and the startup output (the terminal's standout, as nvi: only when standard input is a terminal), and on the terminal after a `:!`. GoVi.app draws them with its highlight. Off: they look like any other message. `:set all` lists it among govi's own options as `inverseerrors` / `noinverseerrors`; `:mkexrc` writes it only when it is off |
-| `gopls` | no | ✅ | ✅ | Off (default): `^]` looks the word up in the tags files, as nvi does. On: `^]` in a file named `*.go` asks [gopls](https://go.dev/gopls), the Go language server, for the definition of the name under the cursor, so it finds the right one of several with the same name. The jump is a tag jump: `^T` returns, and a modified buffer is not left for another file. gopls sees the text of modified buffers, not the files. `:gopls` asks its other questions (govi-only ex commands, above). `:tag` and other files use the tags files as before; when gopls has no answer `^]` says so and does not try them. It is found in `PATH`, `$GOBIN`, `$GOPATH/bin` or `~/go/bin`, started by the first `^]` or `:gopls` for each module (the nearest `go.work`, else `go.mod`), and ended when the editor quits or by `:set nogopls` once no other screen has the option on; it takes several hundred megabytes. `^C` stops the wait for an answer. Refused with `secure` (gopls runs the go command). Not possible on the iPad, where no program can be run. `:set all` lists it among govi's own options; `:mkexrc` writes it only when it is on |
+| `gopls` | no | ✅ | ✅ | Off (default): `^]` looks the word up in the tags files, as nvi does. On: `^]` in a file named `*.go` asks [gopls](https://go.dev/gopls), the Go language server, for the definition of the name under the cursor, so it finds the right one of several with the same name. The jump is a tag jump: `^T` returns, and a modified buffer is not left for another file. gopls sees the text of modified buffers, not the files. `:gopls` asks its other questions (govi-only ex commands, above). The option also turns on `:gr`, `:gc`, `:gi`, `:gd` and the vi commands `gr`, `gc`, `gi`, `gd`, `gn`, `gp` (govi-only vi commands, above). `:tag` and other files use the tags files as before; when gopls has no answer `^]` says so and does not try them. It is found in `PATH`, `$GOBIN`, `$GOPATH/bin` or `~/go/bin`, started by the first `^]` or `:gopls` for each module (the nearest `go.work`, else `go.mod`), and ended when the editor quits or by `:set nogopls` once no other screen has the option on; it takes several hundred megabytes. `^C` stops the wait for an answer. Refused with `secure` (gopls runs the go command). Not possible on the iPad, where no program can be run. `:set all` lists it among govi's own options; `:mkexrc` writes it only when it is on |
 
 ---
 

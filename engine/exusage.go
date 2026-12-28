@@ -9,12 +9,14 @@ import (
 // the name, whether a capitalized name runs the command in a new screen
 // (E_NEWSCREEN), and the usage and help texts :exusage shows. govi is the
 // name in govi's exCmds when it differs (nvi's "s" is govi's "substitute").
+// gopls marks a command there is only while the gopls option is on.
 type exUsageEntry struct {
 	name      string
 	newScreen bool
 	usage     string
 	help      string
 	govi      string
+	gopls     bool
 }
 
 // viKeyUsage is an entry of nvi's vi command table (vi/v_cmd.c vikeys[]).
@@ -28,6 +30,24 @@ type viKeyUsage struct {
 var tildeMotionUsage = viKeyUsage{
 	usage: "[count]~[count]motion",
 	help:  " ~ change case to motion",
+}
+
+// goplsKeyUsage is govi's g, a command while the gopls option is on.
+var goplsKeyUsage = viKeyUsage{
+	usage: "gc | gd | gi | gn | gp | gr",
+	help:  " g go to callers, definition, implementations, next, previous, references",
+}
+
+// viKeyEntry is the entry of a key (below len(viKeyTable)) as the options
+// have it.
+func (e *Engine) viKeyEntry(key rune) viKeyUsage {
+	switch {
+	case key == '~' && e.scr.opts.Bool("tildeop"):
+		return tildeMotionUsage
+	case key == 'g' && e.scr.opts.Bool("gopls"):
+		return goplsKeyUsage
+	}
+	return viKeyTable[key]
 }
 
 // usageError reports a command-usage error for c, matching nvi's behavior when an
@@ -86,9 +106,13 @@ func (e *Engine) exHelp(*exCmd) error {
 // Either way the result is output, not an error, even for an unknown command.
 func (e *Engine) exExusage(c *exCmd) error {
 	arg := trimExBlanks(c.arg) // the syntax has no "!": ":exu!" asks about :! (D486)
+	gopls := e.scr.opts.Bool("gopls")
 	if arg == "" {
 		lines := make([]string, 0, len(exUsageTable))
 		for _, u := range exUsageTable {
+			if u.gopls && !gopls {
+				continue
+			}
 			name := u.name
 			switch {
 			case name == "\x04":
@@ -112,8 +136,8 @@ func (e *Engine) exExusage(c *exCmd) error {
 	}
 	var found *exUsageEntry
 	for i := range exUsageTable {
-		if strings.HasPrefix(exUsageTable[i].name, name) {
-			found = &exUsageTable[i]
+		if u := &exUsageTable[i]; strings.HasPrefix(u.name, name) && (gopls || !u.gopls) {
+			found = u
 			break
 		}
 	}
@@ -145,17 +169,10 @@ const maxCmdNameLen = 12
 // no current meaning: so does [ or ], whose commands are [[ and ]].
 func (e *Engine) exViusage(c *exCmd) error {
 	arg := trimExBlanks(c.arg)
-	tildeop := e.scr.opts.Bool("tildeop")
-	entry := func(key int) viKeyUsage {
-		if key == '~' && tildeop {
-			return tildeMotionUsage
-		}
-		return viKeyTable[key]
-	}
 	if arg == "" {
 		var lines []string
 		for key := range viKeyTable {
-			if h := entry(key).help; h != "" {
+			if h := e.viKeyEntry(rune(key)).help; h != "" {
 				lines = append(lines, h)
 			}
 		}
@@ -168,7 +185,7 @@ func (e *Engine) exViusage(c *exCmd) error {
 	key := int(arg[0])
 	var u viKeyUsage
 	if key < len(viKeyTable) && key != '[' && key != ']' {
-		u = entry(key)
+		u = e.viKeyEntry(rune(key))
 	}
 	if u.usage == "" {
 		e.showOutput([]string{"The " + keyDisplay(rune(key)) + " key has no current meaning"})
