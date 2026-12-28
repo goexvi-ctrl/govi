@@ -4583,12 +4583,13 @@ additions and 11 corrections (listed at the end of this section).
 
 ### D241 -- The path option is not implemented [KEEP - ASK FIRST (was out of scope)]
 - Kind: behavioral
-- Operation(s): `path` with `:e` `:n` `:r`
+- Operation(s): `path` with `:e` `:n` (`:r` does not differ)
 - Fixture: f.txt, `d/g.txt` containing `"gg"`
 - Keys: `":set path=<dir>/d\r:e g.txt\r"` ; `":set path=<dir>/d\r:n g.txt\r"` ; `":set path=<dir>/d\r:r g.txt\r"`
-- nvi: finds and edits `<dir>/d/g.txt` ("<dir>/d/g.txt: unmodified: line 1"). nvi searches the path only for relative names.
-- govi: `:e` opens a new file `g.txt`; `:n g.txt` -> "No more files to edit" (the list is not set); `:r` fails with a different message.
-- Reproduced: 3/3
+- nvi: `:e` and `:n` find and edit `<dir>/d/g.txt` ("<dir>/d/g.txt: unmodified: line 1"). nvi searches the path only for relative names, after the current directory. `:r` does not search it: "Error: g.txt: No such file or directory".
+- govi: `:e` and `:n` open a new file `g.txt`; `:r` fails with the same message as nvi.
+- Reproduced: 3/3; re-checked in vi and in `ex -s`, 2026-12-27
+- Corrected (2026-12-27): this entry said that nvi searches the path on `:r`, and that govi's `:n g.txt` says "No more files to edit". Only common/exf.c file_init calls file_spath, the path search; ex/ex_read.c opens the name as given.
 - Earlier status: docs/parity.md lists `path` as inert.
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** `path`: same history as `comment` (D240). Ask before implementing. Decided by: unclear. Source: commit d4ff489; historical/parity-new.md.
 - Found by: parity: docs/parity.md `path` row

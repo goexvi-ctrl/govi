@@ -339,7 +339,7 @@ auditing reads of each name outside `engine/options.go`.
 | `open` | yes | ⚙️ | ⚙️ | out of scope |
 | `optimize` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
 | `paragraphs` | yes | ✅ | ✅ | `{`/`}` stop at these macros and the `sections` ones. Deliberate difference (D518): with both options empty govi stops at no macro; nvi keeps the last non-empty list |
-| `path` | yes | ⚙️ | ⚙️ | Open: D241 nvi searches this list for a relative file name on `:e`, `:n` and `:r`; govi does not (kept, ask first) |
+| `path` | yes | ⚙️ | ⚙️ | Open: D241 nvi searches this list for a relative file name when it opens a file to edit (`:e`, `:n`), but not on `:r`; govi does not search it (kept, ask first) |
 | `print` | yes | ⚙️ | ⚙️ | printable-char display is hardcoded, not driven by this option. Open: D140 nvi sends the characters in `print` to the terminal raw |
 | `prompt` | yes | 🟡 | 🟡 | `noprompt` drops the ex `:` prompt. Open: D560 `:set noprompt` typed in a running ex session: nvi keeps showing the prompt, because ex only ever sets its prompt flag; govi drops it at once. Set with `-c` before the session starts, both drop it |
 | `readonly` | yes | ✅ | ✅ | set at open for a file with no write permission. Deliberate difference (D110): `:w!` of such a file replaces it and keeps its mode; nvi says "Permission denied" |
