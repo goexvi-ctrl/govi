@@ -618,10 +618,11 @@ govi additions).
 Recovery files use govi's own format (not binary nvi recovery). The GUI flushes
 recovery data automatically after a short idle period.
 
-When govi opens a file it also looks in `recdir` for a recovery file for it
-and, if there is one, says "*file*: recovery file exists; use :recover % to
-restore it" (a govi extension; nvi looks only for `-r` and `:recover`). The
-look reads only the header of the files named for that file
+When govi opens a file, in the current screen or a new one, it also looks in
+`recdir` for a recovery file for it and, if there is one, says "*file*:
+recovery file exists; use :recover % to restore it" (a govi extension; nvi
+looks only for `-r` and `:recover`). The look reads only the header of the
+files named for that file
 (`recover.<name>.*`), so it is quick; if it still runs for more than a
 second the message line says "Looking for recovery files; ^C to stop", and
 **^C** stops it: the file opens, and the message says the search was

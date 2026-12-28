@@ -5,6 +5,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -73,6 +74,29 @@ func TestSplitLockedFileReadonly(t *testing.T) {
 		t.Fatal("a file locked elsewhere should open read-only in a new screen")
 	}
 	if want := b + ": already locked, session is read-only"; e.scr.msg != want {
+		t.Fatalf("message = %q, want %q", e.scr.msg, want)
+	}
+}
+
+// For a file locked elsewhere the lock warning stays: the look for recovery
+// files (D352) does not replace it.
+func TestSplitLockedFileNoRecoveryCheck(t *testing.T) {
+	e, _, recdir := newScanEngine(t, 0)
+	dir := t.TempDir()
+	openMsg(t, e, writeTemp(t, dir, "f.txt", "aaa\n"))
+	e.Resize(24, 200)
+	b := writeTemp(t, dir, "b.txt", "bbb\n")
+	writeRecFile(t, recdir, "recover.b.txt.1", b, "x\n")
+	f, err := os.Open(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if tryFileLock(f) != lockSuccess {
+		t.Fatal("could not lock b.txt")
+	}
+	typeColon(e, "E "+b)
+	if want := b + ": already locked, session is read-only"; !strings.HasPrefix(e.scr.msg, want) {
 		t.Fatalf("message = %q, want %q", e.scr.msg, want)
 	}
 }

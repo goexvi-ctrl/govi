@@ -464,7 +464,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		roff, coff, cols int
 	}{parent.hmap(), parent.roff, parent.coff, parent.cols}
 	nq := len(e.msgQueue)
-	attached := false
+	attached, loaded := false, false
 	if name == "" && parent.name != "" && !parent.tempFile && !parent.comedit {
 		attached = true
 		// No name: the new screen shares the current file, cursor and all
@@ -476,7 +476,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		if name == "" {
 			name = parent.name
 		}
-		e.loadScreenFile(ns, name)
+		loaded = e.loadScreenFile(ns, name)
 	}
 	if argv == nil && ns.name != "" {
 		argv = []string{ns.name}
@@ -516,6 +516,12 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 	e.setStatusMsg(parent)
 	if ns.msg == "" { // keep a load error if loadScreenFile reported one
 		e.setStatusMsg(ns)
+		if loaded {
+			// As in Open (D352). A file locked elsewhere is not looked up:
+			// its "already locked" warning stays, and the recovery file is
+			// most likely that session's own.
+			e.checkRecoveryOnOpen()
+		}
 	}
 	// A new screen above the parent waits for a key over its open-time
 	// messages before nvi's refresh reaches the parent's status line
@@ -531,12 +537,13 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 // loadScreenFile loads name into screen s, paging from disk when possible; a
 // missing file starts an empty "new file" buffer. A file read in gets its own
 // advisory lock, as in Open (nvi file_init); its recovery file is made at its
-// first change, like any file's.
-func (e *Engine) loadScreenFile(s *screen, name string) {
+// first change, like any file's. It reports whether a file was read in, not
+// one that is new, failed to open or is shared with another screen.
+func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	name = trimExBlanks(name)
 	s.name = name
 	if name == "" {
-		return // keep the empty buffer from newSiblingScreen
+		return false // keep the empty buffer from newSiblingScreen
 	}
 	resolved := e.canonicalPath(name)
 	// A file already open in another screen is shared, not read again
@@ -545,7 +552,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 		attachExf(s, x)
 		e.restoreFilePos(s)
 		e.initPrevContext(s)
-		return
+		return false
 	}
 	// A file this screen does not share is checked once, as nvi's
 	// file_init calls rcv_tmp. The closure reads s.exf after a later
@@ -555,7 +562,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	if fi, err := os.Stat(resolved); err == nil && fi.IsDir() {
 		s.msg = fmt.Sprintf("Warning: %s is not a regular file", name)
 		s.msgKind = MsgError
-		return
+		return false
 	}
 	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(s)...)
 	if err != nil {
@@ -566,7 +573,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 			s.msg = fileSysErr(name, err).Error()
 			s.msgKind = MsgError
 		}
-		return
+		return false
 	}
 	attachExf(s, newExf(store, name))
 	s.file = fh
@@ -578,6 +585,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) {
 	s.homeCursor()
 	e.restoreFilePos(s)
 	e.initPrevContext(s)
+	return true
 }
 
 // refreshOtherStatus replaces the transient status line of the other screens

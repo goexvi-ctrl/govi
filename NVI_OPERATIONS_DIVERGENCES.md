@@ -6210,6 +6210,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: a govi-only warning; decide whether to keep it.
 - Changed (2026-12-08, user: a flag to skip the look, tests use it and leave no files, a busy message with ^C to stop): the look reads only the headers of `recover.<name>.*` (a recovery file is renamed when its buffer is), says "Looking for recovery files; ^C to stop" after a second, and ^C stops it ("f.txt: search for recovery files interrupted") at terminal startup, in vi and ex mode, and in GoVi.app on macOS (not yet drawn on iPad). Batch mode does not look. `govi -N` turns the look off (govi-only flag; README.md, docs/parity.md). The warning itself is kept. Side effect: ^C now interrupts a long ex-mode command line, as in nvi. Tests: engine/recscan_test.go, frontend/tcell/busy_test.go, cmd/govi/recscan_test.go, gui/bridge/busy_test.go.
 - Tagged [KEEP] 2026-12-09: the warning was kept by the user's 2026-12-08 decision (with -N and the interruptible look).
+- Changed (2026-12-27, user): the look also runs for a file read into a new screen (`:E`, `:vs`, `:N`, `:Prev`, `:Ta`), which was left over from [D407](#D407). Not for a file another screen already shows, nor, in a new screen, for one locked elsewhere: "already locked, session is read-only" stays. Tests: engine/recsplit_test.go TestSplitOpenRecoveryCheck, TestSplitSharedFileNoRecoveryCheck; engine/recsplit_unix_test.go TestSplitLockedFileNoRecoveryCheck.
 - Found by: D339-D344 fix agent
 
 <a id="D353"></a>
@@ -7052,7 +7053,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: a.txt's recovery file and lock stay; b.txt is locked when `:E` reads it; `:E` puts the cursor on line 1's first nonblank (EXF holds rcv_path and the lock fd per file; common/exf.c file_init, file_end).
 - govi: a.txt's recovery file was deleted and its lock dropped; edits in b.txt overwrote a's recovery file; b.txt was never locked; the cursor started at column 0.
 - Reproduced: Gemini code review (G-3), re-run by the main session (goterm), 2026-12-08
-- Fixed (2026-12-08, user: fix the confirmed review bugs): recovery and lock state are per file and dropped only when the last screen leaves the file; split screens take the lock and place the cursor as nvi does. Left: the govi-only open-time recovery check ([D352](#D352)) does not run for a file opened in a new screen. Tests: engine/recsplit_test.go TestSplitWriteKeepsOtherRecovery, TestSplitEditKeepsOtherRecovery, TestSplitQuitRemovesOnlyItsRecovery, TestSplitSyncKeepsFilesApart, TestSplitNewScreenHomeCursor; engine/recsplit_unix_test.go TestSplitLocksPerFile, TestSplitLockedFileReadonly.
+- Fixed (2026-12-08, user: fix the confirmed review bugs): recovery and lock state are per file and dropped only when the last screen leaves the file; split screens take the lock and place the cursor as nvi does. The govi-only open-time recovery check ([D352](#D352)) did not run for a file opened in a new screen; it does since 2026-12-27. Tests: engine/recsplit_test.go TestSplitWriteKeepsOtherRecovery, TestSplitEditKeepsOtherRecovery, TestSplitQuitRemovesOnlyItsRecovery, TestSplitSyncKeepsFilesApart, TestSplitNewScreenHomeCursor; engine/recsplit_unix_test.go TestSplitLocksPerFile, TestSplitLockedFileReadonly.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-3)
 
 <a id="D408"></a>

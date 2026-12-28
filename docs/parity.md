@@ -445,7 +445,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 
 | Feature | govi | GoVi.app | Notes |
 |---|---|---|---|
-| Split screens (`^W`, `:vsplit`, `:E`, `:resize`) | 🟡 | 🟡 | multi-pane rendering added to the grid frontend. Open: D407 govi's own open-time recovery check (D352) does not run for a file opened in a new screen. Deliberate differences: `:Ta tag` then `:tagpop` in the new screen returns to the line where `:Ta` was typed, nvi to line 1 (D395); the rows behind the overlay are scrolled in govi, not in nvi, when ex output scrolls up over a screen not at the top of the file (D489) |
+| Split screens (`^W`, `:vsplit`, `:E`, `:resize`) | ✅ | ✅ | multi-pane rendering added to the grid frontend. Deliberate differences: `:Ta tag` then `:tagpop` in the new screen returns to the line where `:Ta` was typed, nvi to line 1 (D395); the rows behind the overlay are scrolled in govi, not in nvi, when ex output scrolls up over a screen not at the top of the file (D489) |
 | Job control (`^Z`, `:stop`, `:suspend`) | ✅ | — | GUI does not implement `Suspender` |
 | Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app shows its captured output (`bangcapture` always on; nvi has no GUI, so there is no catalog entry). Open: D526 nvi passes the output of `!cmd` and `w !cmd` through raw, govi re-lines it; D531 `:!pwd` after `:cd` prints the logical path in govi, the physical one in nvi |
 | Screen backgrounding (`:bg`/`:fg`) | ✅ | ✅ | engine-level screen management |

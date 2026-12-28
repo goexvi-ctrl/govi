@@ -277,3 +277,71 @@ func TestRecoverOwnRecoveryFile(t *testing.T) {
 		t.Fatalf("recovery text = %q, want %q", got, "ne")
 	}
 }
+
+// Every command that reads a file into a new screen looks for a recovery
+// file for it, as opening it in the current screen does (D352, the rest of
+// D407).
+func TestSplitOpenRecoveryCheck(t *testing.T) {
+	const want = "recovery file exists; use :recover % to restore it"
+	for _, tc := range []struct {
+		name, cmd string // B is b.txt's path
+		argv      bool   // the argument list is b.txt f.txt b.txt, at f.txt
+		off       bool   // govi -N
+		found     bool
+	}{
+		{name: "E", cmd: "E B", found: true},
+		{name: "vs", cmd: "vs B", found: true},
+		{name: "N file", cmd: "N B", found: true},
+		{name: "N", cmd: "N", argv: true, found: true},
+		{name: "Prev", cmd: "Prev", argv: true, found: true},
+		{name: "Ta", cmd: "Ta two", found: true},
+		{name: "off", cmd: "E B", off: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, _, recdir := newScanEngine(t, 0)
+			dir := t.TempDir()
+			a := writeTemp(t, dir, "f.txt", "aaa\n")
+			b := writeTemp(t, dir, "b.txt", "one\ntwo\n")
+			tags := writeTemp(t, dir, "tags", "two\t"+b+"\t/^two$/\n")
+			openMsg(t, e, a)
+			e.Resize(24, 200)
+			writeRecFile(t, recdir, "recover.b.txt.1", b, "x\n")
+			e.exExecute("set tags=" + tags)
+			if tc.argv {
+				e.scr.argv, e.scr.argIdx = []string{b, a, b}, 1
+			}
+			e.SetRecoveryCheck(!tc.off)
+			sa := e.scr
+			typeColon(e, strings.ReplaceAll(tc.cmd, "B", b))
+			if e.scr == sa || e.scr.name != b {
+				t.Fatalf(":%s did not open b.txt in a new screen: %q", tc.cmd, e.scr.msg)
+			}
+			if got := strings.Contains(e.scr.msg, want); got != tc.found {
+				t.Errorf("message %q: recovery warning %v, want %v", e.scr.msg, got, tc.found)
+			}
+			if strings.Contains(sa.msg, want) {
+				t.Errorf("the warning is in the other screen: %q", sa.msg)
+			}
+		})
+	}
+}
+
+// A new screen on a file another screen shows reads nothing in, so it does
+// not take that file's own recovery file for one left by a crash.
+func TestSplitSharedFileNoRecoveryCheck(t *testing.T) {
+	e, _, recdir := newScanEngine(t, 0)
+	a := writeTemp(t, t.TempDir(), "f.txt", "aaa\n")
+	openMsg(t, e, a)
+	e.Resize(24, 200)
+	drive(e, "x")
+	e.SyncRecovery()
+	if left, _ := filepath.Glob(filepath.Join(recdir, "recover.*")); len(left) != 1 {
+		t.Fatalf("recovery files %q, want f.txt's own", left)
+	}
+	for _, cmd := range []string{"E", "E " + a, "vs " + a} {
+		typeColon(e, cmd)
+		if strings.Contains(e.scr.msg, "recovery file exists") {
+			t.Errorf(":%s warned about the open file's own recovery file: %q", cmd, e.scr.msg)
+		}
+	}
+}
