@@ -505,6 +505,7 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **tabstop** | ts | 8 | Tab width (display and indent) |
 | **shiftwidth** | sw | 8 | Indent step for **`<` `>`** and **`^T`/`^D`** |
 | **cedit** | | | A key that opens the history of **`:`** commands in a small window at the **`:`** prompt: edit it with **`vi`** commands, **`<CR>`** runs the line under the cursor, **`:q`** closes the window. In govi it opens the history of searches at the **`/`** and **`?`** prompts too, also after an operator (**`d/`**), unless the key is **`<Esc>`**, which runs a search. The histories begin when **cedit** is set. Example: **`:set cedit=^E`**, with **`^E`** typed as **`^V^E`** |
+| **comment** | | off | Start past a comment at the top of the file, such as a license: on the first line after a **`#`** or **`//`** comment, or on the line that ends a **`/* */`** one. A file edited before still opens where you left it |
 | **flash** | | on | A bell flashes the screen; with **`:set noflash`**, or if the terminal cannot flash, it beeps. Inside tmux govi always beeps, as tmux does not pass the flash on |
 | **tildeop** | | off | **`~`** takes a motion |
 | **number** | nu | off | Line number gutter |

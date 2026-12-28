@@ -315,7 +315,7 @@ auditing reads of each name outside `engine/options.go`.
 | `cdpath` | yes | ✅ | ✅ | |
 | `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. govi only: it works at the `/` and `?` prompts too, on a history of searches (D601). Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
 | `columns` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size. Deliberate difference (D506): a value larger than the terminal is not laid out wider than the terminal |
-| `comment` | yes | ⚙️ | ⚙️ | Open: D240 nvi starts a file on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment; govi starts on line 1 (kept, ask first) |
+| `comment` | yes | ✅ | ✅ | vi starts on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment (D240) |
 | `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |
 | `edcompatible` | yes | ✅ | ✅ | `:&` and `:s` without a pattern remember the `c` and `g` flags (a given flag toggles it); a new pattern unsets them |
 | `errorbells` | yes | ⚙️ | ⚙️ | nvi never reads it either |
@@ -488,13 +488,13 @@ Differences that belong to no single command or option above.
   and 25 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 59 are functional (41 match nvi, 18
-  have an open difference) and 17 are inert placeholders (several inert by
+- **Options:** 76 nvi options are settable: 61 are functional (44 match nvi, 17
+  have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
-  aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 11
+  aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 12
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
-  safe writes and error display.
+  safe writes, the final newline and error display.
 - **Command line:** every nvi flag is accepted (section 4), including ex batch
   `-s`, the `ex`/`view` program names (plus `goex`/`goview` spellings) and the
   historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.

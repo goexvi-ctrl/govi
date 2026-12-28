@@ -782,7 +782,7 @@ group), with the protected part named on their line.
 - [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
 - [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
 - [D236](#D236) -- [KEEP] (2026-12-09) -- ^C during a filter
-- [D240](#D240) -- [KEEP - ASK FIRST (was out of scope)] -- comment option; treated as a whole-entry decision: the parenthesis gives the reason, not a sub-case
+- [D240](#D240) -- [FIXED] -- comment option; done at the user's request, 2026-12-28
 - [D241](#D241) -- [FIXED] -- path option; done at the user's request, 2026-12-27
 - [D244](#D244) -- [KEEP] -- recovery file names, no mail file
 
@@ -869,7 +869,7 @@ the user says otherwise.
 | [D139](#D139) | OUT OF SCOPE | lisp, sourceany, modeline, msgcat | unclear |
 | [D247](#D247) | OUT OF SCOPE | -l lisp | unclear |
 | [D137](#D137) | OUT OF SCOPE | w300/w1200/w9600 | unclear |
-| [D240](#D240) | KEEP - ASK FIRST | was out of scope | unclear |
+| [D240](#D240) | FIXED | was out of scope | user, 2026-12-28 |
 | [D241](#D241) | FIXED | was out of scope | user, 2026-12-27 |
 | [D060](#D060) | follow nvi | whole entry | user (2026-12-10) |
 | [D143](#D143) | implement (2026-12-09) | whole entry | earlier session |
@@ -4566,7 +4566,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D240"></a>
 
-### D240 -- The comment option is not implemented [KEEP - ASK FIRST (was out of scope)]
+### D240 -- The comment option is not implemented [FIXED]
 - Kind: behavioral
 - Operation(s): `comment`
 - Fixture: `["#c", "#d", "x1", "x2"]` ; `["/*", " * c", " */", "code"]` ; `["//c", "//d", "x1"]` ; `EXINIT='set nolock comment'`
@@ -4577,6 +4577,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: docs/parity.md lists `comment` as inert.
 - Notes: nvi common/exf.c file_comment(). The options sweep listed `comment` as matching (see the Coverage summary).
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** `comment` was listed out of scope from 2026-06-24 to 2026-07-01, then dropped from that list by commit d4ff489 with no stated reversal. Ask before implementing. Decided by: unclear. Source: commit d4ff489; historical/parity-new.md.
+- Fixed (2026-12-28, user: just like nvi): engine/engine.go homeCursor and afterComment. Empty lines may come before the comment, but not blanks; a file that is nothing but the comment, or whose `/*` has no end, starts on line 1. Not in ex mode, and a file edited before returns to where it was left. The line is put where nvi puts it on the screen: in the middle for the first file, at the top after `:e`, `:n` and `:E`. Compared with nvi in tmux, 36 cases (cursor and screen). nvi's test for a `//` line looks past the end of a line of one `/`; govi takes such a line as not part of the comment. Tests: engine/comment_test.go.
 - Found by: parity: docs/parity.md `comment` row
 
 <a id="D241"></a>

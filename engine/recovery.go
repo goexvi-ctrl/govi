@@ -905,6 +905,7 @@ func (e *Engine) Recover(name string) error {
 	// The buffer takes the recorded name, as nvi's does (rcv_read's
 	// file_init keeps frp->name, the name that matched).
 	e.replaceBuffer(buffer.NewFromLines(rec.lines), rec.orig)
+	e.homeCursor(e.scr)
 	x := e.scr.exf
 	x.modified = true
 	x.log.NoEOL = rec.noeol

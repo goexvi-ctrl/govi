@@ -548,6 +548,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	// (common/exf.c file_init: same device and inode).
 	if x := e.findExf(s, resolved); x != nil {
 		attachExf(s, x)
+		e.homeCursor(s)
 		e.restoreFilePos(s)
 		e.initPrevContext(s)
 		return false
@@ -581,7 +582,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	e.lockFile(s, resolved)
 	// The cursor starts at line 1's first nonblank, as in Open (nvi
 	// file_cinit), unless the file was edited before (restoreFilePos).
-	s.homeCursor()
+	e.homeCursor(s)
 	e.restoreFilePos(s)
 	e.initPrevContext(s)
 	return true

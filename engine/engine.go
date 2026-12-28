@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -652,6 +653,7 @@ func (e *Engine) openFile(path string) error {
 	// (common/exf.c file_init: same device and inode -> postinit).
 	if x := e.findExf(e.scr, resolved); x != nil {
 		e.switchExf(x)
+		e.homeCursor(e.scr)
 		e.restoreFilePos(e.scr)
 		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
 		e.queueFileStatus()
@@ -701,7 +703,7 @@ func (e *Engine) openFile(path string) error {
 	e.scr.file = fh
 	e.scr.disk = stampOf(fi)
 	e.scr.log.NoEOL = store.NoEOL()
-	e.scr.homeCursor()
+	e.homeCursor(e.scr)
 	setOpenReadonly(e.scr, resolved, true)
 	if len(e.scr.argv) > 1 {
 		e.scr.showFileCount = true
@@ -745,16 +747,71 @@ func (e *Engine) MakeTempFile() (string, error) {
 	return name, nil
 }
 
-// homeCursor puts the cursor of a freshly loaded file on line 1 at nvi's
+// homeCursor puts the cursor of a freshly loaded file on line 1, or with the
+// comment option, in vi, on the line that afterComment gives, at nvi's
 // nonblank() (common/exf.c file_cinit): the first nonblank, or the last blank
 // of an all-blank line. That column is also the desired column for j and k
 // ("The initial column is also the most attractive column"). This holds for
 // a tab-indented line too (D171, decided 2026-12-07: match nvi).
-func (s *screen) homeCursor() {
-	col := s.nviNonblank(1)
-	s.cursor = Pos{Line: 1, Col: col}
-	s.desiredCol = s.displayCursorColOf(1, col)
+//
+// The line goes to the top of the screen (nvi file_init, SC_SCR_TOP), or, when
+// vi is only starting, to the middle (vi/vi.c v_init, SC_SCR_CENTER).
+func (e *Engine) homeCursor(s *screen) {
+	s.topNext = true
+	if e.termH == 0 {
+		s.centerNext = true
+	}
+	line := int64(1)
+	if s.opts.Bool("comment") && s.mode != ModeExText {
+		line = s.afterComment()
+	}
+	col := s.nviNonblank(line)
+	s.cursor = Pos{Line: line, Col: col}
+	s.desiredCol = s.displayCursorColOf(line, col)
 	s.desiredEOL = false
+}
+
+// afterComment is nvi's file_comment (common/exf.c): the first line after a
+// leading "#" or "//" comment, or the line that ends a leading "/*" comment.
+// Empty lines may come before the comment, but no blanks. It is line 1 if there
+// is no such comment, or if nothing but the comment is in the file.
+func (s *screen) afterComment() int64 {
+	n := s.store.Lines()
+	first := int64(1)
+	for first <= n && len(s.lineView(first)) == 0 {
+		first++
+	}
+	starts := func(ln int64, mark ...rune) bool {
+		b := s.lineView(ln)
+		return len(b) >= len(mark) && slices.Equal(b[:len(mark)], mark)
+	}
+	var in func(ln int64) bool // line ln is part of the comment
+	switch {
+	case first > n:
+		return 1
+	case starts(first, '#'):
+		in = func(ln int64) bool { return starts(ln, '#') }
+	case starts(first, '/', '/'):
+		in = func(ln int64) bool { return starts(ln, '/', '/') }
+	case starts(first, '/', '*'):
+		in = func(ln int64) bool {
+			b := s.lineView(ln)
+			for i := 1; i < len(b); i++ {
+				if b[i-1] == '*' && b[i] == '/' {
+					return false
+				}
+			}
+			return true
+		}
+	default:
+		return 1
+	}
+	for ln := first; ln <= n; ln++ {
+		if !in(ln) {
+			return ln
+		}
+	}
+	return 1
 }
 
 // setOpenReadonly applies nvi's file_init readonly rule (common/exf.c:396-402)
