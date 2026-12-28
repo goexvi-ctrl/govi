@@ -32,7 +32,7 @@ type original struct {
 	checkpoints []int64
 	nlines      int64
 	// lastHasNewline reports whether the file's final line is newline
-	// terminated; informational, mirroring vi's "incomplete last line".
+	// terminated (Paged.NoEOL).
 	lastHasNewline bool
 
 	// cache memoizes decoded lines by original line number. The original is

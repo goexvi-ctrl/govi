@@ -43,6 +43,7 @@ type writeReq struct {
 	append bool   // :w >> file (nvi FS_APPEND)
 	force  bool   // :w! (nvi FS_FORCE)
 	own    bool   // the buffer's own file, and the buffer is named
+	noeol  bool   // l2 is written without a newline (noEOLWrite)
 	hint   string // ends a refusal the ! overrides ("; use ! to override")
 }
 
@@ -77,6 +78,17 @@ func (t errFileTruncated) Unwrap() error { return t.err }
 // write there (a full disk or a crash, which a test cannot easily make).
 var testWriteFault func(path string) error
 
+// noEOLWrite reports whether a write of lines up to l2 leaves out the final
+// newline (the fixeol option, D599): fixeol is off, the file was read without
+// one, and l2 is the last line of the buffer. An empty last line keeps its
+// newline: without it the line would not be in the file. An append always ends
+// with one, so that the next append starts a line.
+func (e *Engine) noEOLWrite(l2 int64, appended bool) bool {
+	s := e.scr
+	n := s.store.Lines()
+	return s.noeol && !appended && !s.opts.Bool("fixeol") && n > 0 && l2 >= n && len(s.lineRunes(n)) > 0
+}
+
 // writeLines writes buffer lines [r.l1, r.l2] to r.path and returns the
 // line and byte counts written, and whether the file was replaced by a
 // rename (the D110 case), which gives it a new inode.
@@ -96,7 +108,7 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 		if err != nil {
 			return 0, 0, false, err
 		}
-		lines, bytes, err = e.writeLinesOn(f, e.stopWaiting, r.l1, r.l2)
+		lines, bytes, err = e.writeLinesOn(f, e.stopWaiting, r.l1, r.l2, r.noeol)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
@@ -110,7 +122,7 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 		if err != nil {
 			return 0, 0, false, err
 		}
-		lines, bytes, err = e.writeLinesTo(f, r.l1, r.l2)
+		lines, bytes, err = e.writeLinesTo(f, r.l1, r.l2, r.noeol)
 		return lines, bytes, false, err
 	}
 	// The file is opened without O_TRUNC: it is truncated only once the
@@ -123,7 +135,7 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 			// replaces it, keeping its mode. Its old text stays whole
 			// until the rename, so no safety copy is needed. If that
 			// fails too, the open's error is the one reported.
-			if lines, bytes, rerr := e.replaceFile(r.path, r.l1, r.l2); rerr == nil {
+			if lines, bytes, rerr := e.replaceFile(r.path, r.l1, r.l2, r.noeol); rerr == nil {
 				return lines, bytes, true, nil
 			}
 		}
@@ -182,7 +194,7 @@ func (e *Engine) writeLines(r writeReq) (lines, bytes int64, replaced bool, err 
 			return 0, 0, false, e.truncatedErr(r.path, cp, ferr)
 		}
 	}
-	lines, bytes, err = e.writeLinesTo(f, r.l1, r.l2)
+	lines, bytes, err = e.writeLinesTo(f, r.l1, r.l2, r.noeol)
 	if err != nil {
 		return 0, 0, false, e.truncatedErr(r.path, cp, err)
 	}
@@ -212,7 +224,7 @@ func (e *Engine) wantCopy(l1, l2 int64) (bool, error) {
 		return false, nil
 	}
 	limit <<= 20
-	_, _, err := buffer.WriteLines(e.scr.store, &sizeLimit{limit}, l1, l2, nil)
+	_, _, err := buffer.WriteLines(e.scr.store, &sizeLimit{limit}, l1, l2, false, nil)
 	if err == errOverLimit {
 		return false, nil
 	}
@@ -248,10 +260,10 @@ func (e *Engine) safetyCopy(r writeReq) (*writeCopy, error) {
 	}
 	// A buffer whose recovery is off gets a copy of its own, named for it.
 	name := r.shown
-	l1, l2 := r.l1, r.l2
+	l1, l2, noeol := r.l1, r.l2, r.noeol
 	if r.own {
 		name = x.name
-		l1, l2 = 1, x.store.Lines()
+		l1, l2, noeol = 1, x.store.Lines(), x.noeol
 	}
 	if strings.Contains(name, "\n") {
 		return nil, errors.New("Files with newlines in the name are unrecoverable")
@@ -260,7 +272,7 @@ func (e *Engine) safetyCopy(r writeReq) (*writeCopy, error) {
 	if err != nil {
 		return nil, err
 	}
-	path, err := newRecoveryText(dir, recoveryFilePrefix(name), name, x.store, l1, l2)
+	path, err := newRecoveryText(dir, recoveryFilePrefix(name), name, x.store, l1, l2, noeol)
 	if err != nil {
 		return nil, copyErr(e.recdirShown(dir), err)
 	}
@@ -399,7 +411,7 @@ func (x *exf) dropKeptCopies(target string) {
 // without write permission (D110). The temporary file is 0600 until it is
 // written, so a private file's text is never readable through it. When path is
 // a symbolic link the file it leads to is replaced, and the link stays.
-func (e *Engine) replaceFile(path string, l1, l2 int64) (lines, bytes int64, err error) {
+func (e *Engine) replaceFile(path string, l1, l2 int64, noeol bool) (lines, bytes int64, err error) {
 	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
 		return 0, 0, err
@@ -415,7 +427,7 @@ func (e *Engine) replaceFile(path string, l1, l2 int64) (lines, bytes int64, err
 	tmpName := tmp.Name()
 	// A failed or interrupted write removes the partial temp file, so the
 	// original is left untouched.
-	lines, bytes, err = e.writeLinesTo(tmp, l1, l2)
+	lines, bytes, err = e.writeLinesTo(tmp, l1, l2, noeol)
 	if err == nil {
 		mode := info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid)
 		err = os.Chmod(tmpName, mode)

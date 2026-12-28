@@ -29,6 +29,7 @@ import (
 //	File: <the file's name as edited>
 //	Time: <unix seconds>
 //	Lines: <n>
+//	Noeol: 1		(only when the file's last line has no newline)
 //	<blank line>
 //	<line 1>
 //	<line 2>
@@ -379,14 +380,14 @@ func (p *preserveFailed) Unwrap() error { return p.err }
 // An error making a file in dir is returned as it is; one writing it is a
 // *preserveFailed. Nothing is left behind on failure.
 func (x *exf) newRecovery(dir, prefix string) (string, error) {
-	return newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines())
+	return newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines(), x.noeol)
 }
 
 // newRecoveryText is newRecovery for lines [l1,l2] of store, recorded as the
 // text of the file name. A write's safety copy of text that is not a whole
 // buffer of that name (writeLines) is made with it.
-func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 int64) (string, error) {
-	tmp, err := writeRecoveryTemp(dir, name, store, l1, l2)
+func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 int64, noeol bool) (string, error) {
+	tmp, err := writeRecoveryTemp(dir, name, store, l1, l2, noeol)
 	if err != nil {
 		if tmp == "" {
 			return "", err
@@ -410,7 +411,7 @@ func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 in
 // writeRecovery writes x's text, with its header, to the recovery file path,
 // replacing it only once the new text is safely on disk.
 func (x *exf) writeRecovery(path string) error {
-	tmp, err := writeRecoveryTemp(filepath.Dir(path), x.name, x.store, 1, x.store.Lines())
+	tmp, err := writeRecoveryTemp(filepath.Dir(path), x.name, x.store, 1, x.store.Lines(), x.noeol)
 	if err != nil {
 		return err
 	}
@@ -433,13 +434,13 @@ func installRecovery(tmp, path string) error {
 // the file name, to a new temporary file in dir and fsyncs it, returning its
 // name. On failure the file is removed; the name is "" when it could not be
 // made at all.
-func writeRecoveryTemp(dir, name string, store buffer.LineStore, l1, l2 int64) (string, error) {
+func writeRecoveryTemp(dir, name string, store buffer.LineStore, l1, l2 int64, noeol bool) (string, error) {
 	tmp, err := os.CreateTemp(dir, ".rec-*")
 	if err != nil {
 		return "", err
 	}
 	tmpName := tmp.Name()
-	err = writeRecoveryTo(tmp, name, store, l1, l2)
+	err = writeRecoveryTo(tmp, name, store, l1, l2, noeol)
 	if err == nil {
 		err = fsyncRegular(tmp)
 	}
@@ -462,8 +463,9 @@ func writeRecoveryTemp(dir, name string, store buffer.LineStore, l1, l2 int64) (
 var testRecoveryFault func(tmp string) error
 
 // writeRecoveryTo writes lines [l1,l2] of store, with a header naming the
-// file name, to f.
-func writeRecoveryTo(f *os.File, name string, store buffer.LineStore, l1, l2 int64) error {
+// file name, to f. The text always ends with a newline; noeol goes in the
+// header.
+func writeRecoveryTo(f *os.File, name string, store buffer.LineStore, l1, l2 int64, noeol bool) error {
 	f.Chmod(0o600)
 	// The File header is the name as edited, not an absolute path: nvi's
 	// X-vi-recover-file header holds sp->frp->name (common/recover.c
@@ -472,11 +474,15 @@ func writeRecoveryTo(f *os.File, name string, store buffer.LineStore, l1, l2 int
 	if n < 0 {
 		n = 0
 	}
-	if _, err := fmt.Fprintf(f, "%s\nFile: %s\nTime: %d\nLines: %d\n\n", recoverMagic, name, time.Now().Unix(), n); err != nil {
+	extra := ""
+	if noeol {
+		extra = "Noeol: 1\n"
+	}
+	if _, err := fmt.Fprintf(f, "%s\nFile: %s\nTime: %d\nLines: %d\n%s\n", recoverMagic, name, time.Now().Unix(), n, extra); err != nil {
 		return err
 	}
 	for i := max(l1, 1); i <= l2; i++ {
-		lines, _, err := buffer.WriteLines(store, f, i, l2, nil)
+		lines, _, err := buffer.WriteLines(store, f, i, l2, false, nil)
 		i += lines
 		var re *buffer.ReadError
 		switch {
@@ -550,6 +556,7 @@ type recoveredFile struct {
 	path    string // recovery file path
 	orig    string // the original file's name as edited (the File header)
 	mtime   int64
+	noeol   bool     // the file's last line had no newline
 	bodyOff int64    // offset of the first text line, past the header
 	lines   [][]rune // the text; nil until readRecoveryBody
 }
@@ -597,6 +604,8 @@ func readRecoveryHeader(path string) (*recoveredFile, error) {
 			rec.orig = strings.TrimPrefix(line, "File: ")
 		case strings.HasPrefix(line, "Time: "):
 			rec.mtime, _ = strconv.ParseInt(strings.TrimPrefix(line, "Time: "), 10, 64)
+		case line == "Noeol: 1":
+			rec.noeol = true
 		}
 	}
 }
@@ -898,6 +907,7 @@ func (e *Engine) Recover(name string) error {
 	e.replaceBuffer(buffer.NewFromLines(rec.lines), rec.orig)
 	x := e.scr.exf
 	x.modified = true
+	x.noeol = rec.noeol
 	if own {
 		x.recoverPath = rec.path // keep editing the same recovery file
 		x.recoverSync = time.Now()

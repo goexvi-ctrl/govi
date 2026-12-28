@@ -211,6 +211,10 @@ func NewFromLines(lines [][]rune) *Paged {
 	return p
 }
 
+// NoEOL reports whether the file the store was made from has text after its
+// last newline: vi's "incomplete last line".
+func (p *Paged) NoEOL() bool { return p.orig.nlines > 0 && !p.orig.lastHasNewline }
+
 // rootFor is the tree of a store showing every line of o, unedited.
 func rootFor(o *original) *node {
 	if o.nlines == 0 {

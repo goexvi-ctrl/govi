@@ -174,14 +174,23 @@ func TestWriteLines(t *testing.T) {
 				want = append(AppendEncoded(want, line), '\n')
 			}
 			var got strings.Builder
-			lines, size, err := WriteLines(p, &got, r[0], r[1], nil)
+			lines, size, err := WriteLines(p, &got, r[0], r[1], false, nil)
 			if err != nil || got.String() != string(want) || lines != r[1]-r[0]+1 || size != int64(len(want)) {
 				t.Errorf("%s %v: %d lines, %d bytes, %v; same text: %v", name, r, lines, size, err, got.String() == string(want))
+			}
+			if r[1] < r[0] {
+				continue
+			}
+			got.Reset()
+			want = want[:len(want)-1]
+			lines, size, err = WriteLines(p, &got, r[0], r[1], true, nil)
+			if err != nil || got.String() != string(want) || lines != r[1]-r[0]+1 || size != int64(len(want)) {
+				t.Errorf("%s %v noeol: %d lines, %d bytes, %v; same text: %v", name, r, lines, size, err, got.String() == string(want))
 			}
 		}
 		calls := 0
 		var got strings.Builder
-		lines, size, err := WriteLines(p, &got, 1, n, func() bool { calls++; return calls > 2 })
+		lines, size, err := WriteLines(p, &got, 1, n, false, func() bool { calls++; return calls > 2 })
 		if err != ErrStopped || lines == 0 || lines == n || size != int64(got.Len()) || int64(strings.Count(got.String(), "\n")) != lines {
 			t.Errorf("%s stopped: %d lines, %d bytes of %d, %v", name, lines, size, got.Len(), err)
 		}

@@ -35,6 +35,15 @@ func (s *screen) statusName() string {
 	return s.name
 }
 
+// noeolMark is what a status line says of a file whose last line has no newline
+// (govi only, D599; the word is Vim's).
+func (s *screen) noeolMark() string {
+	if s.noeol && s.store.Lines() > 0 {
+		return " [noeol]"
+	}
+	return ""
+}
+
 // fileStatus builds the :f / ^G status line (nvi msgq_status).
 func (e *Engine) fileStatus() string {
 	s := e.scr
@@ -87,6 +96,7 @@ func (e *Engine) fileStatus() string {
 		b.WriteString("readonly")
 		needSep = true
 	}
+	b.WriteString(s.noeolMark())
 	if needSep {
 		b.WriteString(": ")
 	}

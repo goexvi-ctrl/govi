@@ -10,8 +10,8 @@ import (
 	"govi/engine/buffer"
 )
 
-// writeLinesTo writes buffer lines [l1,l2] to f, each followed by a newline,
-// and closes f. It is nvi's ex_writefp (ex/ex_write.c): the lines are written
+// writeLinesTo writes buffer lines [l1,l2] to f, each followed by a newline
+// (but the last with noeol set), and closes f. It is nvi's ex_writefp (ex/ex_write.c): the lines are written
 // many at a time (buffer.WriteLines; nvi uses stdio), every write is checked,
 // and the data is fsync'ed when f is a regular file, and the file closed, each
 // step checked.
@@ -19,8 +19,8 @@ import (
 // that were written, and f is closed. An interrupt returns errInterrupted
 // after whole lines, so an interrupted append keeps the lines before it, as
 // nvi's loop breaks and still flushes.
-func (e *Engine) writeLinesTo(f *os.File, l1, l2 int64) (lines, bytes int64, err error) {
-	lines, bytes, err = e.writeLinesOn(f, e.writeInterrupted, l1, l2)
+func (e *Engine) writeLinesTo(f *os.File, l1, l2 int64, noeol bool) (lines, bytes int64, err error) {
+	lines, bytes, err = e.writeLinesOn(f, e.writeInterrupted, l1, l2, noeol)
 	if err == nil {
 		err = fsyncRegular(f)
 	}
@@ -31,8 +31,8 @@ func (e *Engine) writeLinesTo(f *os.File, l1, l2 int64) (lines, bytes int64, err
 }
 
 // writeLinesOn writes the lines to f, until stop returns true.
-func (e *Engine) writeLinesOn(f io.Writer, stop func() bool, l1, l2 int64) (lines, bytes int64, err error) {
-	lines, bytes, err = buffer.WriteLines(e.scr.store, f, l1, l2, stop)
+func (e *Engine) writeLinesOn(f io.Writer, stop func() bool, l1, l2 int64, noeol bool) (lines, bytes int64, err error) {
+	lines, bytes, err = buffer.WriteLines(e.scr.store, f, l1, l2, noeol, stop)
 	if err == buffer.ErrStopped {
 		err = errInterrupted
 	}

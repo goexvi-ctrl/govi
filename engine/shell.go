@@ -948,7 +948,7 @@ func (e *Engine) filterAbandoned() {
 func (s *screen) fileBytes(l1, l2 int64) *buffer.Bytes {
 	t := new(buffer.Bytes)
 	for l1 <= l2 {
-		n, _, err := buffer.WriteLines(s.store, t, l1, l2, nil)
+		n, _, err := buffer.WriteLines(s.store, t, l1, l2, false, nil)
 		if l1 += n; err != nil {
 			t.Write([]byte{'\n'})
 			l1++

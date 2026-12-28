@@ -731,10 +731,11 @@ func (e *Engine) exWrite(c *exCmd) error {
 			}
 			e.msgErrQueued(err.Error())
 		}
+		noeol := e.noEOLWrite(l2, appendMode)
 		n, b, _, err := e.writeLines(writeReq{
 			path: e.resolvePath(target), shown: target, l1: l1, l2: l2,
 			append: appendMode, force: c.force, own: noname && e.scr.name != "",
-			hint: c.overrideHint(),
+			noeol: noeol, hint: c.overrideHint(),
 		})
 		if noname {
 			e.scr.disk = stampPath(e.resolvePath(target))
@@ -745,7 +746,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 		// nvi (common/exf.c): "<name>: appended: N lines, M characters" for an
 		// append, otherwise "<name>: N lines, M characters"; a file that did
 		// not exist is a "new file:", appended to or not.
-		e.scr.msg, e.scr.msgKind = e.writeMsg(target, wasNew, appendMode, n, b), MsgInfo
+		e.scr.msg, e.scr.msgKind = e.writeMsg(target, wasNew, appendMode, noeol, n, b), MsgInfo
 		return nil
 	}
 	// Save resolves the name against the current directory at write time; pass it
@@ -885,9 +886,10 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	// (D110, decided 2026-12-07; nvi fails with "Permission denied" there),
 	// keeping its mode. The unforced writes were already refused by the
 	// readonly guard, which setOpenReadonly sets for such a file at open.
+	noeol := e.noEOLWrite(e.scr.store.Lines(), false)
 	n, b, replaced, err := e.writeLines(writeReq{
 		path: target, shown: given, l1: 1, l2: e.scr.store.Lines(),
-		force: force, own: noname, hint: hint,
+		force: force, own: noname, noeol: noeol, hint: hint,
 	})
 	// nvi keeps the file's new status after a write of its own file, even a
 	// failed one, "so the user can clean up the disk and rewrite without
@@ -914,6 +916,7 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	e.scr.modified = false
 	if e.samePath(given, e.scr.name) {
 		e.scr.nameChanged = false
+		e.scr.noeol = noeol
 		e.scr.exf.removeRecovery() // saved: no recovery needed
 		// A write in place keeps the inode the lock is held on. The D110
 		// rename replaced it with a new one; re-take the lock there so the
@@ -925,7 +928,7 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	// nvi write message (common/exf.c): "<name>: [new file: ]N lines, M
 	// characters" -- no quotes, and the count is bytes but labeled "characters"
 	// (historic). Matches the file-open status wording.
-	e.scr.msg, e.scr.msgKind = e.writeMsg(given, wasNew, false, n, b), MsgInfo
+	e.scr.msg, e.scr.msgKind = e.writeMsg(given, wasNew, false, noeol, n, b), MsgInfo
 	return nil
 }
 
@@ -947,8 +950,9 @@ func (e *Engine) writeErr(name string, err error) error {
 // file's name as given, after expansion (not resolved against the current
 // directory), "new file:" when the file did not exist, else "appended:" for
 // an append. When the message would fill the row, the name loses leading
-// path components, shown as "...", up to a '/' that makes it fit.
-func (e *Engine) writeMsg(name string, isNew, appended bool, n, b int64) string {
+// path components, shown as "...", up to a '/' that makes it fit. noeol says the
+// text was written without a final newline (D599).
+func (e *Engine) writeMsg(name string, isNew, appended, noeol bool, n, b int64) string {
 	var msg string
 	switch {
 	case isNew:
@@ -957,6 +961,9 @@ func (e *Engine) writeMsg(name string, isNew, appended bool, n, b int64) string 
 		msg = fmt.Sprintf("%s: appended: %d lines, %d characters", name, n, b)
 	default:
 		msg = fmt.Sprintf("%s: %d lines, %d characters", name, n, b)
+	}
+	if noeol {
+		msg += " [noeol]"
 	}
 	r := []rune(msg)
 	cols := e.scr.cols

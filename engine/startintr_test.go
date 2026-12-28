@@ -108,15 +108,15 @@ func TestWriteMsgStartupCols(t *testing.T) {
 	cleanupEngine(t, e)
 	name := "/a-long-directory-name/dir/f.txt"
 	full := name + ": 4 lines, 19 characters"
-	if got := e.writeMsg(name, false, false, 4, 19); got != full {
+	if got := e.writeMsg(name, false, false, false, 4, 19); got != full {
 		t.Errorf("no width: %q", got)
 	}
 	e.SetStartupCols(40)
-	if got, want := e.writeMsg(name, false, false, 4, 19), ".../dir/f.txt: 4 lines, 19 characters"; got != want {
+	if got, want := e.writeMsg(name, false, false, false, 4, 19), ".../dir/f.txt: 4 lines, 19 characters"; got != want {
 		t.Errorf("startup width 40: %q, want %q", got, want)
 	}
 	e.Resize(10, 100)
-	if got := e.writeMsg(name, false, false, 4, 19); got != full {
+	if got := e.writeMsg(name, false, false, false, 4, 19); got != full {
 		t.Errorf("screen width 100: %q", got)
 	}
 }

@@ -102,6 +102,10 @@ var optDefs = []optDef{
 	{name: "extended", typ: optBool},
 	{name: "filec", typ: optStr, dS: "\t"},
 	{name: "fileencoding", typ: optStr, dS: localeCodeset()},
+	// fixeol (govi only, default on): a write ends the file with a newline,
+	// as nvi's does. Off, a file that was read without one is written without
+	// one (noEOLWrite, D599).
+	{name: "fixeol", typ: optBool, dB: true, govi: true},
 	{name: "flash", typ: optBool, dB: true},
 	{name: "foreground", typ: optStr, govi: true},
 	{name: "background", typ: optStr, govi: true},

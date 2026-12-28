@@ -9638,6 +9638,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: like `:resize`, it is refused in ex mode. The width counts the `number` column. Tests: engine/vresize_test.go; also checked in the terminal program through tmux.
 - Found by: review of feature suggestions, 2026-12-27
 
+<a id="D599"></a>
+
+### D599 -- `[noeol]` marks a file without a final newline, and `nofixeol` keeps it so [KEEP]
+- Kind: message; govi-only option
+- Operation(s): opening a file, `^G`, `:f`, `:w`; `:set nofixeol`
+- Fixture: `f.txt` holding `a\nb`, with no newline after `b`
+- Keys: `^G`; `:w<CR>`; `:set nofixeol<CR>:w<CR>`
+- nvi: says nothing, and `:w` writes `a\nb\n`.
+- govi: `:w` writes `a\nb\n` too, by default. The status lines say so before it does: "f.txt: 2 lines, 3 characters [noeol]", "f.txt: unmodified [noeol]: line 1 of 2 [50%]". With `nofixeol` a file that was read without a final newline is written without one, and the message of the write ends in "[noeol]".
+- KEEP (user, 2026-12-28): the mark is only an indicator, as in Vim. The option is on by default, so files are written as nvi writes them.
+- Notes: the option is looked at when the file is written, so it can be set after the file is opened, but a `:w` before that has added the newline. `:w other` and a range that ends with the last line leave it out too; a range that ends earlier, `:w >> other` and `:w !cmd` do not. An empty last line keeps its newline, as the line would be lost. Recovery files (a "Noeol: 1" header line) and `:gui` carry the mark. Tests: engine/fixeol_test.go; also checked in the terminal program through tmux.
+- Found by: review of feature suggestions, 2026-12-28
+
 ## Excluded / not counted
 
 These are left out of the entries above.

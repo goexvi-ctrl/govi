@@ -706,13 +706,14 @@ func (e *Engine) openFile(path string) error {
 	e.replaceBuffer(store, name)
 	e.scr.file = fh
 	e.scr.disk = stampOf(fi)
+	e.scr.noeol = store.NoEOL()
 	e.scr.homeCursor()
 	setOpenReadonly(e.scr, resolved, true)
 	if len(e.scr.argv) > 1 {
 		e.scr.showFileCount = true
 	}
 	chars := fi.Size()
-	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars)
+	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars) + e.scr.noeolMark()
 	e.scr.msgKind = MsgInfo
 	e.queueFileStatus()
 	// A file edited before returns to where it was left (D041).

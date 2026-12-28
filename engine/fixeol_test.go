@@ -1,0 +1,169 @@
+package engine
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// eolEngine edits a file holding text, on a wide screen.
+func eolEngine(t *testing.T, text string) (*Engine, string) {
+	t.Helper()
+	path := writeTemp(t, t.TempDir(), "f.txt", text)
+	return optionEngine(t, path), path
+}
+
+func ex(t *testing.T, e *Engine, cmds ...string) {
+	t.Helper()
+	for _, c := range cmds {
+		if err := e.exExecute(c); err != nil {
+			t.Fatalf(":%s: %v", c, err)
+		}
+	}
+}
+
+// What :w makes of the last line (D599).
+func TestFixeol(t *testing.T) {
+	for _, tt := range []struct{ name, text, keys, cmds, want string }{
+		{"default adds it", "a\nb", "x", "w", "\nb\n"},
+		{"set after opening", "a\nb", "x", "set nofixeol|w", "\nb"},
+		{"last line changed", "a\nbc", "Gx", "set nofixeol|w", "a\nc"},
+		{"last line made empty", "a\nb", "Gx", "set nofixeol|w", "a\n\n"},
+		{"last line longer", "a\nb", "GAcd\x1b", "set nofixeol|w", "a\nbcd"},
+		{"lines added", "a\nb", "Goc\x1b", "set nofixeol|w", "a\nb\nc"},
+		{"last line deleted", "a\nb", "Gdd", "set nofixeol|w", "a"},
+		{"unchanged", "a\nb", "", "set nofixeol|w", "a\nb"},
+		{"one line", "a", "", "set nofixeol|w", "a"},
+		{"file with a newline", "a\nb\n", "x", "set nofixeol|w", "\nb\n"},
+		{"empty file", "", "ia\x1b", "set nofixeol|w", "a\n"},
+		{"emptied", "a", "dd", "set nofixeol|w", ""},
+		{"empty last line kept", "a\nb", "Go\x1b", "set nofixeol|w", "a\nb\n\n"},
+		{"added, then too late", "a\nb", "", "w|set nofixeol|w", "a\nb\n"},
+		{"twice", "a\nb", "", "set nofixeol|w|w", "a\nb"},
+		{"fixeol adds it later", "a\nb", "", "set nofixeol|w|set fixeol|w", "a\nb\n"},
+		{"CR", "a\r\nb\r", "", "set nofixeol|w", "a\r\nb\r"},
+		{"raw byte", "a\n\xff", "", "set nofixeol|w", "a\n\xff"},
+	} {
+		e, path := eolEngine(t, tt.text)
+		drive(e, tt.keys)
+		ex(t, e, tt.cmds)
+		data, err := os.ReadFile(path)
+		if err != nil || string(data) != tt.want {
+			t.Errorf("%s: file = %q (%v), want %q", tt.name, data, err, tt.want)
+		}
+	}
+}
+
+// Writes to another file: a copy is the same; a part, an append and the input
+// of a command end with a newline.
+func TestFixeolOtherFile(t *testing.T) {
+	for _, tt := range []struct{ cmd, want string }{
+		{"w %s", "a\nb\nc"}, {"2,3w %s", "b\nc"}, {"1,2w %s", "a\nb\n"},
+		{"w >> %s", "a\nb\nc\n"}, {"w !cat > %s", "a\nb\nc\n"},
+	} {
+		e, path := eolEngine(t, "a\nb\nc")
+		other := filepath.Join(filepath.Dir(path), "o")
+		ex(t, e, "set nofixeol", strings.Replace(tt.cmd, "%s", other, 1))
+		fileIs(t, other, tt.want)
+		if !e.scr.noeol {
+			t.Errorf(":%s: the buffer lost its mark", tt.cmd)
+		}
+	}
+}
+
+func TestNoeolShown(t *testing.T) {
+	e, path := eolEngine(t, "a\nb")
+	want := func(what, msg string) {
+		t.Helper()
+		if e.scr.msg != path+": "+msg {
+			t.Errorf("%s: %q, want %q", what, e.scr.msg, path+": "+msg)
+		}
+	}
+	want("open", "2 lines, 3 characters [noeol]")
+	drive(e, "\x07")
+	want("^G", "unmodified [noeol]: line 1 of 2 [50%]")
+}
+
+func TestNoeolShownByWrite(t *testing.T) {
+	e, path := eolEngine(t, "a\nb")
+	ex(t, e, "set nofixeol")
+	drive(e, ":w\r")
+	if want := "f.txt: 2 lines, 3 characters [noeol]"; !strings.Contains(e.scr.msg, want) {
+		t.Errorf(":w: %q, want %q", e.scr.msg, want)
+	}
+	ex(t, e, "set fixeol")
+	drive(e, ":w\r")
+	if want := "f.txt: 2 lines, 4 characters"; !strings.Contains(e.scr.msg, want) || strings.Contains(e.scr.msg, "noeol") {
+		t.Errorf(":w with fixeol: %q, want %q", e.scr.msg, want)
+	}
+	if got := e.fileStatus(); strings.Contains(got, "noeol") {
+		t.Errorf("status after that: %q", got)
+	}
+	// Two screens show one file, and one opened in a split is known too.
+	e, path = eolEngine(t, "a\n")
+	other := writeTemp(t, filepath.Dir(path), "o.txt", "b")
+	ex(t, e, "set nofixeol", "E "+other)
+	if got := e.fileStatus(); !strings.Contains(got, "unmodified [noeol]: ") {
+		t.Errorf("split: %q", got)
+	}
+	ex(t, e, "w")
+	fileIs(t, other, "b")
+}
+
+// The missing newline outlives a crash, a failed write and :gui.
+func TestNoeolRecovered(t *testing.T) {
+	for _, text := range []string{"a\nb", "a\nb\n"} {
+		e, path := eolEngine(t, text)
+		drive(e, "x")
+		e.SyncRecovery()
+		r := optionEngine(t, writeTemp(t, t.TempDir(), "other", ""))
+		ex(t, r, "set nofixeol recdir="+e.scr.opts.Str("recdir"))
+		if err := r.Recover(path); err != nil {
+			t.Fatal(err)
+		}
+		ex(t, r, "w!")
+		fileIs(t, path, text[1:])
+	}
+}
+
+func TestNoeolSafetyCopy(t *testing.T) {
+	e, path := eolEngine(t, "a\nb")
+	ex(t, e, "set nofixeol")
+	testWriteFault = func(string) error { return errors.New("disk full") }
+	err := e.exExecute("w")
+	testWriteFault = nil
+	if err == nil || !strings.Contains(err.Error(), "FILE TRUNCATED") {
+		t.Fatalf("w: %v", err)
+	}
+	if err := e.Recover(path); err != nil {
+		t.Fatal(err)
+	}
+	ex(t, e, "w!")
+	fileIs(t, path, "a\nb")
+}
+
+func TestNoeolAcrossGui(t *testing.T) {
+	for _, edit := range []string{"", "x"} {
+		e, path := eolEngine(t, "ab\nc")
+		ex(t, e, "set nofixeol")
+		drive(e, edit)
+		got := guiHandOver(t, e, path)
+		ex(t, got, "w")
+		fileIs(t, path, "ab"[len(edit):]+"\nc")
+	}
+}
+
+func TestMkexrcFixeol(t *testing.T) {
+	e, path := eolEngine(t, "a\n")
+	rc := filepath.Join(filepath.Dir(path), "rc")
+	ex(t, e, "mkexrc "+rc)
+	if data, _ := os.ReadFile(rc); strings.Contains(string(data), "fixeol") {
+		t.Errorf("the default was written: %s", data)
+	}
+	ex(t, e, "set nofixeol", "mkexrc! "+rc)
+	if data, _ := os.ReadFile(rc); !strings.Contains(string(data), "set nofixeol\n") {
+		t.Errorf("nofixeol was not written: %s", data)
+	}
+}

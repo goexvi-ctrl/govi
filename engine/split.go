@@ -258,6 +258,7 @@ func (e *Engine) screenStatusMsg(s *screen) string {
 		b.WriteString("readonly")
 		needSep = true
 	}
+	b.WriteString(s.noeolMark())
 	if needSep {
 		b.WriteString(": ")
 	}
@@ -575,6 +576,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	attachExf(s, newExf(store, name))
 	s.file = fh
 	s.disk = stampOf(fi)
+	s.noeol = store.NoEOL()
 	setOpenReadonly(s, resolved, true)
 	e.lockFile(s, resolved)
 	// The cursor starts at line 1's first nonblank, as in Open (nvi

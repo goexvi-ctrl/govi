@@ -15,6 +15,7 @@ const writeRunMax = 1 << 20
 
 // WriteLines writes lines [l1,l2] of s to w as file bytes, each with a
 // newline: raw-byte runes go back to the bytes they came from (rawbyte.go).
+// With noeol set line l2 gets no newline, and bytes does not count one.
 // It returns how many whole lines and how many bytes it has written, or
 // handed to its buffer when a write fails. A line that cannot be read ends it
 // with the store's error, after the lines before it. stop, when not nil, is asked before every line or run of lines; when it
@@ -23,7 +24,7 @@ const writeRunMax = 1 << 20
 // Lines of a Paged store that are not edited are copied from the file, many
 // at a time, without decoding them: a file with few changes is written as
 // fast as it can be read, and its text does not go through the cache.
-func WriteLines(s LineStore, w io.Writer, l1, l2 int64, stop func() bool) (lines, bytes int64, err error) {
+func WriteLines(s LineStore, w io.Writer, l1, l2 int64, noeol bool, stop func() bool) (lines, bytes int64, err error) {
 	p, _ := s.(*Paged)
 	bw := bufio.NewWriterSize(w, scanChunk)
 	defer func() {
@@ -32,7 +33,11 @@ func WriteLines(s LineStore, w io.Writer, l1, l2 int64, stop func() bool) (lines
 		}
 	}()
 	buf := make([]byte, 0, scanChunk)
-	write := func(n int64) error {
+	// write writes buf, which holds n lines; last tells that l2 is among them.
+	write := func(n int64, last bool) error {
+		if last && noeol {
+			buf = buf[:len(buf)-1]
+		}
 		k, err := bw.Write(buf)
 		bytes += int64(k)
 		if err == nil {
@@ -47,7 +52,7 @@ func WriteLines(s LineStore, w io.Writer, l1, l2 int64, stop func() bool) (lines
 		if p != nil {
 			var n int64
 			if buf, n = p.rawRun(buf, i, l2-i+1); n > 0 {
-				if err := write(n); err != nil {
+				if err := write(n, i+n > l2); err != nil {
 					return lines, bytes, err
 				}
 				i += n
@@ -76,7 +81,7 @@ func WriteLines(s LineStore, w io.Writer, l1, l2 int64, stop func() bool) (lines
 			}
 		}
 		if n > 0 {
-			if err := write(n); err != nil {
+			if err := write(n, i > l2 && rerr == nil); err != nil {
 				return lines, bytes, err
 			}
 		}
