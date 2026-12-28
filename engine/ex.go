@@ -16,6 +16,7 @@ type exCmd struct {
 	addr1, addr2 int64 // resolved 1-based line addresses
 	addrCount    int   // number of addresses the user supplied (0, 1, 2)
 	col2         int   // the column of addr2 (nvi MARK.cno): 0 for a number or $, the mark's for 'x, else the cursor's
+	dollar       bool  // the only address is "$" itself
 	absAddr      bool  // an address was "non-relative" (number, $, 'mark, /?): sets ''
 	force        bool  // the ! flag
 	buffer       rune  // register name, or 0
@@ -1158,6 +1159,7 @@ loop:
 			}
 			state = addrNeed
 		default:
+			start := p.pos
 			a, ok := p.parseAddr(cur)
 			if !ok {
 				break loop // not an address: the command name, or an error
@@ -1171,6 +1173,7 @@ loop:
 			switch c.addrCount {
 			case 0:
 				c.addr1, col1, c.addrCount = a, p.col, 1
+				c.dollar = strings.TrimSpace(string(p.s[start:p.pos])) == "$"
 			case 1:
 				c.addr2, col2, c.addrCount = a, p.col, 2
 			case 2:
@@ -1189,6 +1192,7 @@ loop:
 	if c.addrCount == 1 {
 		c.addr2, col2 = c.addr1, col1
 	}
+	c.dollar = c.dollar && c.addrCount == 1
 	c.col2 = col2
 }
 

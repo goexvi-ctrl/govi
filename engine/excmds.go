@@ -296,8 +296,14 @@ func (e *Engine) exMark(c *exCmd) error {
 // joins nothing. A range or count past the end stops at the last line.
 func (e *Engine) exJoin(c *exCmd) error {
 	s := e.scr
+	// Only a :join typed for the last line, from there or as :$join, takes the
+	// final newline (joinFinalNewline). One that gets there some other way is
+	// refused as in nvi: a range, another address, or a line of a :g or of an
+	// addressed :@, such as the odd last line of ":g/^/j".
+	last := c.addrCount < 2 && (c.dollar || s.cursor.Line == s.store.Lines()) &&
+		!e.inGlobal && e.atRangeDepth == 0
 	l1, l2, err := e.joinRangeOf(c)
-	if err == errNoJoin && e.joinFinalNewline() {
+	if err == errNoJoin && last && e.joinFinalNewline() {
 		s.cursor.Line = s.store.Lines()
 		s.clampCursor()
 		return nil

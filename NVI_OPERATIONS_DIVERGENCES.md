@@ -9662,7 +9662,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: has no `fixeol`; `J` on the last line says "No following lines to join" and changes nothing.
 - govi: "Final newline removed", and `:w` writes `a\nb`. With `fixeol` on, the default, it does what nvi does.
 - KEEP (user, 2026-12-28): a join takes away the newline at the end of a line, so on the last line it takes away the last one. With `fixeol` on, the next `:w` would only put it back.
-- Notes: only a join that begins on the last line does this; `5J` and `:1j 5` that reach past the end join what is there. nvi's error stays where the newline is missing already, so a second `J` does nothing, and where the last line is empty. It is a change like any other: the file is modified, and `u` undoes it. A `:g` or a macro that joins until it fails takes the final newline too. Tests: engine/fixeol_test.go (TestJoinFinalNewline).
+- KEEP (user, 2026-12-28): only `J` or `:join` given on the last line does this, or `:$join` from anywhere. A `:join` that gets to the last line in another way fails as in nvi: in a `:g` or `:v` (`:g/^/j` joins lines in pairs, and an odd last line is left over), in an addressed `:@`, with a range (`:%j` in a file of one line), or by another address (`:2j`).
+- Notes: `5J` and `:1j 5` that reach past the end join what is there. nvi's error stays where the newline is missing already, so a second `J` does nothing, and where the last line is empty. It is a change like any other: the file is modified, and `u` undoes it. A macro that repeats `J` until it fails takes the final newline too. Tests: engine/fixeol_test.go (TestJoinFinalNewline).
 - Found by: user suggestion, 2026-12-28
 
 ## Excluded / not counted
