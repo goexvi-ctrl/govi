@@ -707,9 +707,14 @@ Maps, abbreviations and the tag stack do not come across; the app reads your
 `:gui` needs GoVi.app registered with Launch Services, exactly like
 [`govi -g`](#command-line-options-govi); it travels the same `govi://` route. If
 there is no GUI to hand off to (any platform but macOS), `:gui` says so and the
-session carries on in the terminal. A file that is **already open in the app**
-is focused rather than overwritten — the app never replaces a buffer someone may
-have unsaved changes in.
+session carries on in the terminal.
+
+A file that is **already open in the app** is focused rather than overwritten —
+the app never replaces a buffer someone may have unsaved changes in. If the
+terminal has unwritten changes to that file, they open in a second tab, marked
+"(from terminal)" and still modified, so you can compare the two. As long as the
+other tab has the file locked, the second one is read-only: **`:w`** refuses, and
+**`:w!`** writes your terminal's version over the file.
 
 The session travels in a one-shot file in the app's private launch directory,
 readable only by you, and is deleted as soon as the app has loaded it.

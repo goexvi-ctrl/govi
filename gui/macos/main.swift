@@ -171,7 +171,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     // one window, as they were screens of one terminal. A file already open
     // keeps the editing in progress on it and is only focused, where it is --
     // the incoming session never overwrites a buffer someone may have unsaved
-    // changes in.
+    // changes in. If the session has unwritten changes to that file too, they
+    // get a tab of their own beside it.
     //
     // "pick" opens a window like "new", so that the session, unwritten changes
     // and all, is safe in the app before the user is asked where it should go.
@@ -179,11 +180,13 @@ final class EditorWindow: NSObject, NSWindowDelegate {
                             silent: Bool, active: Int?, place: LaunchPath.SessionWindow?) {
         let normalized = paths.map { LaunchPath.normalize($0) }
         let place = place ?? (Settings.openFilesIn == .tab ? .front : .new)
-        let opened = openAsTabs(normalized, in: place == .front ? frontWindow : nil,
-                                cwd: cwd, silent: silent, session: session)
+        let (opened, landed) = openAsTabs(normalized, in: place == .front ? frontWindow : nil,
+                                          cwd: cwd, silent: silent, session: session)
         // Land the user on the buffer they were editing, not on whichever tab
         // happened to open last.
-        if let i = active, normalized.indices.contains(i) { focus(path: normalized[i]) }
+        if let i = active, landed.indices.contains(i) {
+            landed[i]?.window.makeKeyAndOrderFront(nil)
+        }
         if place == .pick {
             WindowPicker.show(moving: opened.map { $0.window },
                               editors: { windows.map { $0.window } },
@@ -198,27 +201,48 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     // openAsTabs opens paths as tabs of the given window, or of a new one, and
-    // returns the tabs it opened.
+    // returns the tabs it opened, and for each path the tab it is in now (nil
+    // if it could not be opened).
     @discardableResult
     private static func openAsTabs(_ paths: [String], in window: NSWindow?, cwd: String = "",
-                                   silent: Bool = false, session: String? = nil) -> [EditorWindow] {
+                                   silent: Bool = false, session: String? = nil)
+        -> (opened: [EditorWindow], landed: [EditorWindow?]) {
         var anchor = window
         var opened: [EditorWindow] = []
+        var landed: [EditorWindow?] = []
         for (i, p) in paths.enumerated() {
-            if let w = existing(path: p) {
+            // Two screens on one file share its buffer: the tab that this
+            // session opened for the first one will do.
+            let own = opened.first { !p.isEmpty && $0.path == p }
+            let other = own == nil ? existing(path: p) : nil
+            let beside = other != nil && session.map { sessionModified($0, i) } ?? false
+            if let w = own ?? other, !beside {
                 w.window.makeKeyAndOrderFront(nil)
                 if session == nil { anchor = w.window }
+                landed.append(w)
                 continue
             }
             let new = anchor == nil
                 ? open(path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
                 : openTab(in: anchor, path: p, cwd: cwd, silent: silent, session: session, sessionIndex: i)
+            landed.append(new)
             if let w = new {
                 anchor = w.window // the next one goes after it
                 opened.append(w)
+                if beside {
+                    w.view.documentTitle += " (from terminal)" // two tabs of one name
+                    w.view.updateTitle()
+                }
             }
         }
-        return opened
+        return (opened, landed)
+    }
+
+    // sessionModified reports whether buffer i of a session has unwritten changes.
+    private static func sessionModified(_ session: String, _ i: Int) -> Bool {
+        session.withCString {
+            GoviSessionModified(UnsafeMutablePointer(mutating: $0), Int32(i)) != 0
+        }
     }
 
     // arrangeTabs gives every tab the cut buffers of the window it is in now.

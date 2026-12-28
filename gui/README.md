@@ -110,7 +110,8 @@ The session file is validated the same way a launch payload is (a bare
 holds unsaved text, and is deleted once the tabs are open. The terminal session
 then exits without writing anything: the changes belong to the app now. A file
 already open in the app is focused rather than reloaded, so an incoming session
-never overwrites a buffer that may have unsaved changes of its own.
+never overwrites a buffer that may have unsaved changes of its own. If the
+session has unwritten changes to that file as well, they get a second tab.
 
 Or run the app directly:
 

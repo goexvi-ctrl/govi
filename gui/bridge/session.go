@@ -62,6 +62,19 @@ func GoviLoadSession(h C.longlong, path *C.char, index C.int) C.int {
 	return 1
 }
 
+// GoviSessionModified reports whether buffer index of the session file at path
+// has unwritten changes: text that exists nowhere but in the session, so the
+// host must open a tab for it even when the file is open in one already.
+//
+//export GoviSessionModified
+func GoviSessionModified(path *C.char, index C.int) C.int {
+	s, err := loadSession(C.GoString(path))
+	if err != nil || index < 0 || int(index) >= len(s.Buffers) {
+		return 0
+	}
+	return boolToC(s.Buffers[index].Modified)
+}
+
 // GoviReleaseSession drops the cached parse of the session file at path. The
 // host calls it once every tab of a handoff has been loaded, so a session that
 // carried a large buffer is not held for the life of the app.
