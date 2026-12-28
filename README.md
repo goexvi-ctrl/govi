@@ -331,6 +331,13 @@ These are the authoritative references; the summaries below match them.
 With **`autoindent`** (**`:set ai`**), new lines inherit the current line's
 leading whitespace.
 
+Text **pasted in insert mode** goes in exactly as it was copied: `autoindent`,
+`wrapmargin`, `wraplen`, `showmatch`, abbreviations and **`:map!`** leave it
+alone, and control characters in it are inserted, not obeyed. There is nothing
+to set. In a terminal this needs bracketed paste, which nearly all have. A
+paste in command mode or on the **`:`** line still runs as if typed, but a
+pasted tab never completes a file name. nvi reads every paste as typed keys.
+
 ---
 
 ## Ex commands

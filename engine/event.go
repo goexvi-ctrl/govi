@@ -51,13 +51,24 @@ type KeyEvent struct {
 
 func (KeyEvent) isEvent() {}
 
-// StringEvent delivers a run of literal text at once, e.g. a bracketed paste or
-// the expansion of a :map. The engine treats it as if the runes were typed.
+// StringEvent delivers a whole paste at once. In text input it goes in as
+// literal text; elsewhere the engine treats it as if the runes were typed,
+// but not mapped (paste.go).
 type StringEvent struct {
 	Text string
 }
 
 func (StringEvent) isEvent() {}
+
+// PasteEvent brackets the KeyEvents of a paste that arrives key by key, the
+// terminal's bracketed paste: one with Start set comes before them and one
+// without after them. A host that may have lost the end of a paste sends the
+// end again; a second one does nothing.
+type PasteEvent struct {
+	Start bool
+}
+
+func (PasteEvent) isEvent() {}
 
 // ResizeEvent reports new viewport geometry. Engine.Resize is the usual entry
 // point; ResizeEvent exists so geometry changes can be queued in the same

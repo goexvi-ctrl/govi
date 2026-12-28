@@ -508,7 +508,8 @@ func GoviKeySpecial(h C.longlong, key C.int, mods C.int) {
 	}
 }
 
-// GoviText feeds a run of literal text (e.g. a paste), bypassing map expansion.
+// GoviText feeds a paste: literal text in insert mode, elsewhere keys that
+// bypass map expansion (engine.StringEvent).
 //
 //export GoviText
 func GoviText(h C.longlong, s *C.char) {

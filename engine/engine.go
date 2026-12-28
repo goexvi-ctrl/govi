@@ -125,6 +125,9 @@ type Engine struct {
 	// looked at the changes the input command made before it.
 	statusIns bool
 
+	paste   pasteState // whether the keys that arrive are a paste (paste.go)
+	pasteCR bool       // the last pasted character was a <CR>
+
 	mapPending []KeyEvent // typed keys accumulating toward a possible map LHS
 	// termKeys are the terminal's key sequences (SetTermKeys), matched
 	// like maps against typed keys (nvi cl/cl_term.c installs them as
@@ -1167,6 +1170,16 @@ func (e *Engine) snap() snap {
 
 // Input feeds one event to the engine and repaints as needed.
 func (e *Engine) Input(ev Event) {
+	switch v := ev.(type) {
+	case PasteEvent:
+		e.setPaste(v.Start)
+		return
+	case StringEvent:
+		if e.paste == pasteOff {
+			e.setPaste(true)
+			defer e.setPaste(false)
+		}
+	}
 	// Discard a leftover interrupt when the command FINISHES, not on entry
 	// (nvi's CLR_INTERRUPT). The frontend records a ^C out of band
 	// (Engine.Interrupt) on a separate goroutine and can poll it ahead of the
@@ -1225,10 +1238,21 @@ func (e *Engine) Input(ev Event) {
 		e.Resize(v.Rows, v.Cols)
 		return
 	case StringEvent:
-		// Pasted/literal text is dispatched directly, bypassing map expansion.
-		e.replayRunes([]rune(v.Text))
+		// Pasted text: literal in text input, else keys that bypass map
+		// expansion.
+		if e.paste == pasteText {
+			e.pasteRunes([]rune(v.Text))
+		} else {
+			e.replayRunes([]rune(v.Text))
+		}
 	case KeyEvent:
-		e.handleKeyEvent(v)
+		if e.paste == pasteText {
+			if r, ok := literalRune(v); ok {
+				e.pasteRunes([]rune{r})
+			}
+		} else {
+			e.handleKeyEvent(v)
+		}
 	case InterruptEvent:
 		e.flushMapPending()
 		e.interrupt()

@@ -9571,6 +9571,19 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-27, user): a deleted `''` is the same error as for the other marks, and the command does not run. Checked with 1,500 random scripts against nvi, of which 217 use a deleted `''`; 4 differ. Those undo a `:m` of several lines (`6;5,7m9;u;''d`): nvi moves the lines one by one, so its undo puts back an older `''`; govi moves them together and gives the error (left as it is). Test: engine/movemarks_test.go TestExPrevContextDeleted.
 - Found by: D592 fix, 2026-12-27
 
+<a id="D594"></a>
+
+### D594 -- a paste in insert mode is literal text; nvi reads it as typed keys [KEEP]
+- Kind: behavior
+- Operation(s): the terminal's paste, and Paste in GoVi.app, in insert and replace mode and on the `:` line
+- Fixture: `["one"]`, `:set ai`
+- Keys: `o`, then paste four lines: `    if a {`, `        b`, `    }`, `end`
+- nvi: autoindent acts on each pasted `<CR>`, so every line is indented further than the one before; wrapmargin, wraplen, showmatch, abbreviations and `:map!` act on the paste too, a pasted `<Esc>` ends the insert and the rest runs as commands, and `^U` and `^W` erase text. nvi does not ask the terminal for bracketed paste, so it cannot tell a paste from typing.
+- govi: the text goes in as it was copied. None of the above acts on it, and a control character in it is inserted, except that `<CR>`, `<NL>` or the pair ends the line. `.`, a count and `^@` repeat it as literally. beautify still drops control characters. Elsewhere a paste is typed keys, as in nvi, so pasted vi and ex commands run; on the `:` line a pasted `<Tab>` is a tab, and does not start filec completion or cedit.
+- KEEP (user, 2026-12-27): no option and no mode, as vim's `paste` would be.
+- Notes: what a paste does is settled by the mode it starts in: a paste of `ofoo<Esc>` in command mode is commands to its end, and autoindent acts on the text input in it. The text of an ex `:a`, `:i` or `:c` is not insert mode, and autoindent acts there as before. If the terminal never sends the end of a paste, an `<Esc>` or `^C` typed at least a second after the last input ends it. Tests: engine/paste_test.go, frontend/tcell/paste_test.go; also checked in the terminal program through tmux.
+- Found by: review of feature suggestions, 2026-12-27
+
 ## Excluded / not counted
 
 These are left out of the entries above.

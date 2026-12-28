@@ -32,6 +32,10 @@ type Frontend struct {
 	// for a caller's screen, whose input bytes are not seen.
 	quote *quoteTracker
 
+	// pasting is set between the start and the end of a paste, and
+	// engPasting when the engine has been told of it (syncPaste).
+	pasting, engPasting bool
+
 	// colonRows is the most rows the colon line being typed has needed (see
 	// wrapColonLine).
 	colonRows int
@@ -651,9 +655,10 @@ func (f *Frontend) forwardInterrupts(raw <-chan tc.Event, out chan<- []tc.Event)
 			f.eng.Interrupt()
 			// A typed ^C flushes the input the editor has not read yet,
 			// as the tty does for nvi on SIGINT (D038): keys typed ahead
-			// of it in the same burst are dropped.
+			// of it in the same burst are dropped. (A ^C in a paste
+			// is text, and is not a KeyCtrlC: pasteFilter.)
 			if k, ok := ev.(*tc.EventKey); ok && k.Key() == tc.KeyCtrlC {
-				queue = queue[:0]
+				queue = append(queue[:0], lostPasteEnd(queue)...)
 			}
 		}
 		queue = append(queue, ev)
@@ -733,7 +738,19 @@ func (f *Frontend) handleEvent(ev tc.Event) {
 		f.scr.Sync()
 		w, h := ev.Size()
 		f.eng.Resize(textRows(h), w)
+	case *tc.EventPaste:
+		f.pasting = ev.Start()
+		f.syncPaste()
 	case *tc.EventKey:
+		f.syncPaste()
+		if r := ev.Rune(); f.pasting && ev.Key() == tc.KeyRune && pasteChar(r) != r {
+			k := engine.KeyEvent{Rune: pasteChar(r)}
+			if k.Rune == 0 {
+				k = engine.KeyEvent{Rune: '@', Mods: engine.ModCtrl}
+			}
+			f.eng.Input(k)
+			return
+		}
 		if seq := f.quote.quotedSeq(ev); seq != nil && f.eng.QuotingNext() {
 			// The key came after a ^V: nvi's ^V quotes the <escape>
 			// it starts with, and the rest is text (D516).

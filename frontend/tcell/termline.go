@@ -317,6 +317,9 @@ func (f *Frontend) readAheadBytes() ([]byte, bool) {
 		for f.batchPos < len(f.batch) {
 			ev := f.batch[f.batchPos]
 			f.batchPos++
+			if p, ok := ev.(*tc.EventPaste); ok {
+				f.pasting = p.Start()
+			}
 			if b := eventBytes(ev); b != nil {
 				return b, true
 			}
@@ -354,7 +357,7 @@ func eventBytes(ev tc.Event) []byte {
 	case key == tc.KeyRune && k.Modifiers()&tc.ModCtrl != 0 && k.Rune() >= '@' && k.Rune() < 0x80:
 		b = append(b, byte(k.Rune())&0x1f)
 	case key == tc.KeyRune:
-		b = utf8.AppendRune(b, k.Rune())
+		b = utf8.AppendRune(b, pasteChar(k.Rune()))
 	case key == tc.KeyCtrlJ:
 		// tcell reports a line feed as Ctrl-J (key code 74), not KeyLF.
 		// In ex that byte ends the line (D482). The default below would

@@ -103,7 +103,12 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 	// character, cedit wins only at the first input column (govi's colon
 	// editor is append-only, so that degenerates to "the line is empty");
 	// otherwise fall through to file completion.
-	if opts.onCedit != nil && e.ceditTriggerKey(ev) {
+	// A pasted <tab> is only a tab, whatever a typed one would do.
+	pastedTab := e.paste != pasteOff && (ev.Rune == '\t' || ev.Key == KeyTab)
+	if pastedTab {
+		ev = KeyEvent{Rune: '\t'}
+	}
+	if opts.onCedit != nil && !pastedTab && e.ceditTriggerKey(ev) {
 		fc := s.opts.Str("filec")
 		ce := s.opts.Str("cedit")
 		if fc == "" || fc[0] != ce[0] || len(s.colon) == 0 {
@@ -118,7 +123,7 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 		return
 	}
 
-	if e.colonFilecKey(ev) && colonExpectsPathArg(s.colon) {
+	if !pastedTab && e.colonFilecKey(ev) && colonExpectsPathArg(s.colon) {
 		e.colonDoFileComplete()
 		return
 	}

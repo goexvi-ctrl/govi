@@ -301,7 +301,7 @@ auditing reads of each name outside `engine/options.go`.
 | Option | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `altwerase` | yes | ✅ | ✅ | `^W` word erase in insert mode: three classes (word characters, other non-blanks, blanks), the first erased character's class ignored; setting it clears `ttywerase` and the other way round. Deliberate difference (D056): nvi leaves erased characters drawn until `<Esc>` |
-| `autoindent` | yes | ✅ | ✅ | |
+| `autoindent` | yes | ✅ | ✅ | Deliberate difference (D594): does not act on text pasted in insert mode |
 | `autoprint` | yes | ✅ | ✅ | ex `<`, `>`, `copy`, `delete`, `join`, `move`, `put`, `t`, `u`, `undo` print the current line; off in ex batch mode (`-s`) |
 | `autowrite` | yes | 🟡 | 🟡 | honored by the nvi `file_m1` family (`:n`/`:prev`/`:rew`, tag jumps/pop/push, `^^`), by suspend and by `:!`. After a failed write it also writes an unmodified buffer again (catalog D523). Open: D567 the write before `:!` shows its "N lines, M characters" message; nvi writes silently |
 | `backup` | yes | 🟡 | 🟡 | `:w` first copies the old file to the named backup (`%`, `#`, `!` expanded). Open: D530 nvi also removes shell quotes from the value; govi uses it literally |
@@ -316,7 +316,7 @@ auditing reads of each name outside `engine/options.go`.
 | `escapetime` | yes | ✅ | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there. |
 | `exrc` | yes | ✅ | ✅ | |
 | `extended` | yes | ✅ | ✅ | extended regular expressions for search and `:s` |
-| `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate difference (D141): govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty |
+| `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate difference (D141): govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty. Deliberate difference (D594): a pasted tab does not complete |
 | `fileencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion. nvi built without wide-character support omits it (D138) |
 | `flash` | yes | ⚙️ | ⚙️ | visual bell not wired |
 | `hardtabs` | yes | ⚙️ | ⚙️ | nvi never reads it either |

@@ -2,6 +2,7 @@ package tcell
 
 import (
 	"sync"
+	"time"
 
 	tc "github.com/gdamore/tcell/v2"
 
@@ -14,12 +15,18 @@ import (
 // the bytes the terminal sent rather than as the key tcell decoded them to.
 // nvi's ^V quotes the next character, the <escape> of a cursor key's
 // sequence, and the rest goes in as text: ":map Q ^V<Up>" maps Q to the
-// four characters "^[[A" (D516).
+// four characters "^[[A" (D516). It also hides the control characters of a
+// paste from tcell (pasteFilter).
 type rawTty struct {
 	once sync.Once
 	tty  tc.Tty
 	err  error
 	rec  rawRec
+
+	mu    sync.Mutex // for paste and out: Stop is not on the reading goroutine
+	paste pasteFilter
+	out   []byte        // filtered input not yet handed to tcell
+	idle  time.Duration // how long Read has waited since the last input
 }
 
 func (r *rawTty) dev() (tc.Tty, error) {
@@ -36,9 +43,13 @@ func (r *rawTty) Start() error {
 }
 
 // Stop ends a session on the terminal (suspend, ex mode, exit). Input read
-// and not decoded is dropped with it, so what was recorded is forgotten.
+// and not decoded is dropped with it, so what was recorded is forgotten. A
+// paste cut off by it is over: the next session starts with its end.
 func (r *rawTty) Stop() error {
 	r.rec.reset()
+	r.mu.Lock()
+	r.out = r.paste.end(r.out)
+	r.mu.Unlock()
 	if r.tty == nil {
 		return nil
 	}
@@ -71,11 +82,42 @@ func (r *rawTty) Read(p []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	n, err := t.Read(p)
+	for {
+		if n := r.take(p); n > 0 {
+			return n, nil
+		}
+		start := time.Now()
+		n, err := t.Read(p)
+		r.idle += time.Since(start)
+		if n <= 0 || err != nil {
+			return n, err
+		}
+		r.filter(p[:n])
+		// All of it may be held, as the possible end of a paste.
+	}
+}
+
+// filter puts the input b through the paste filter into out.
+func (r *rawTty) filter(b []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.paste.typed(b, r.idle) {
+		r.out = r.paste.end(r.out)
+	}
+	r.idle = 0
+	r.out = r.paste.feed(r.out, b)
+}
+
+// take moves what it can of out to p.
+func (r *rawTty) take(p []byte) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := copy(p, r.out)
+	r.out = r.out[:copy(r.out, r.out[n:])]
 	if n > 0 {
 		r.rec.add(p[:n])
 	}
-	return n, err
+	return n
 }
 
 func (r *rawTty) Write(p []byte) (int, error) {

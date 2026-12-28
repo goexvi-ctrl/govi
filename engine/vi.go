@@ -118,6 +118,7 @@ type vimode struct {
 	// repeat runs: nothing is recorded, abbreviations are off and the erase
 	// keys do not ring the bell.
 	insKeys   []KeyEvent
+	pasting   bool // insertPaste is putting pasted text in
 	insReplay bool
 
 	// abState is the abbreviation state of this insert (nvi abb, see
@@ -1821,6 +1822,11 @@ func (m *vimode) repeatDot(e *Engine) {
 		// of plain keys, not a line copy per key (see plainKeyRun).
 		if n := m.plainKeyRun(e, saved[i:]); n > 0 {
 			m.typeRuns(e, saved[i:i+n])
+			i += n
+			continue
+		}
+		if n := pasteRun(saved[i:]); n > 0 && m.inserting {
+			m.insertPaste(e, saved[i:i+n])
 			i += n
 			continue
 		}

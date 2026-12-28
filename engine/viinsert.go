@@ -59,6 +59,10 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 }
 
 func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
+	if ev.Mods&modPaste != 0 {
+		m.insertPaste(e, []KeyEvent{ev})
+		return
+	}
 	if m.insMsg != "" {
 		if e.scr.msg == m.insMsg {
 			e.scr.msg, e.scr.msgKind = "", MsgNone
@@ -489,7 +493,7 @@ func (m *vimode) insertRune(e *Engine, r rune) {
 	// vim's set. Replayed input -- the repeats of a counted insert and '.'
 	// -- does not flash (v_txt.c resolve: "goto replay" comes before
 	// txt_showmatch), or the cursor would be left on the match.
-	if (r == ')' || r == '}') && s.opts.Bool("showmatch") && !m.insReplay && !m.replaying {
+	if (r == ')' || r == '}') && s.opts.Bool("showmatch") && !m.insReplay && !m.replaying && !m.pasting {
 		e.showMatch(Pos{Line: s.cursor.Line, Col: col}, r)
 	}
 }
@@ -540,7 +544,7 @@ func (e *Engine) showMatch(p Pos, r rune) {
 // ')' or '}' in the text (each one moves the match flash).
 func (m *vimode) insertRunes(e *Engine, text []rune) {
 	s := e.scr
-	if insertRuneByRune || m.replaceMode || s.opts.Bool("showmatch") && slices.ContainsFunc(text, isShowmatchRune) {
+	if insertRuneByRune || m.replaceMode || !m.pasting && s.opts.Bool("showmatch") && slices.ContainsFunc(text, isShowmatchRune) {
 		for _, r := range text {
 			m.insertRune(e, r)
 		}
@@ -591,7 +595,7 @@ func (m *vimode) plainKeyRun(e *Engine, evs []KeyEvent) int {
 	n := 0
 	for _, ev := range evs {
 		r := ev.Rune
-		if ev.Key != KeyNone || ev.Mods&ModCtrl != 0 || r < 0x20 && r != '\t' ||
+		if ev.Key != KeyNone || ev.Mods&(ModCtrl|modPaste) != 0 || r < 0x20 && r != '\t' ||
 			r == 0x7f || showmatch && isShowmatchRune(r) {
 			break
 		}
@@ -683,7 +687,14 @@ func (m *vimode) insertArrowReset(e *Engine, changedLine bool) {
 	}
 }
 
+// insertNewline ends the line at the cursor, as a typed <CR> does.
 func (m *vimode) insertNewline(e *Engine) {
+	m.breakLine(e, e.scr.opts.Bool("autoindent"))
+}
+
+// breakLine ends the line at the cursor; ai tells whether the new line gets
+// an autoindent (not in a paste).
+func (m *vimode) breakLine(e *Engine, ai bool) {
 	s := e.scr
 	line := s.lineView(s.cursor.Line)
 	col := clampIdx(s.cursor.Col, len(line))
@@ -696,12 +707,12 @@ func (m *vimode) insertNewline(e *Engine) {
 	// overwrite characters), otherwise with autoindent (nvi v_txt.c K_CR,
 	// "Historic practice ... was to delete <blank> characters following the
 	// inserted newline").
-	if m.replaceMode || s.opts.Bool("autoindent") {
+	if m.replaceMode || ai {
 		tail = trimLeftBlanks(tail)
 	}
 
 	var indent []rune
-	if s.opts.Bool("autoindent") {
+	if ai {
 		if m.aiRestore != nil {
 			// A preceding ^^D erased this line's indent but asked to reinstate it
 			// on the next autoindented line (nvi nochange).
@@ -1367,6 +1378,11 @@ func (m *vimode) replayInsKeys(e *Engine, keys []KeyEvent) {
 			i += n
 			continue
 		}
+		if n := pasteRun(keys[i:]); n > 0 {
+			m.insertPaste(e, keys[i:i+n])
+			i += n
+			continue
+		}
 		m.insertKey(e, keys[i])
 		i++
 	}
@@ -1489,8 +1505,8 @@ func (m *vimode) repeatInsert(e *Engine) {
 	m.insReplay = true
 	m.replaceMode = false
 	openEach := m.insertCmd == 'o' || m.insertCmd == 'O'
-	if !openEach && len(keys) > 0 && m.plainKeyRun(e, keys) == len(keys) {
-		// Plain keys only: the repetitions go in one after another at
+	if !openEach && len(keys) > 0 && (m.plainKeyRun(e, keys) == len(keys) || pasteRun(keys) == len(keys)) {
+		// Plain or pasted keys only: the repetitions go in one after another at
 		// the cursor, so splice them in as one run, not a line copy
 		// per repetition.
 		keys = slices.Repeat(keys, passes)
