@@ -64,7 +64,7 @@ govi also does some things nvi does not. The main ones:
 - jumps in Go code to a name's definition, its references, its callers or
   its implementations, answered by gopls, the Go team's language server
 - **GoVi.app**, a Mac app with tabs, the mouse, the system clipboard and spell
-  checking
+  checking; [`GOVI-THE-MAC-APP.md`](GOVI-THE-MAC-APP.md) is its guide
 - `:gui`, which moves a running terminal session into the app, unsaved
   changes and undo history included
 - an experimental **iPad app** that edits files from the Files app in place;
@@ -76,7 +76,7 @@ few lines on each addition, then how to use it.
 See [Limitations](#limitations) for known limitations.
 
 The chapters below are the reference: install, command-line flags, the full command
-and option tables, the macOS app, and crash recovery.
+and option tables, and crash recovery.
 
 ---
 
@@ -117,39 +117,11 @@ save, **`:q`** to quit. **`:help`** points you at the built-in command lists.
 
 ### macOS GUI
 
-The quickest way to get **GoVi** is a prebuilt release. Download the latest
-`GoVi-<version>-macos-universal.dmg` (Intel + Apple Silicon, macOS 13+) from the
-[releases page](https://github.com/goexvi-ctrl/govi/releases) and open it. Drag
-**GoVi.app** onto the **Applications** shortcut, and copy the bundled **`govi`**
-terminal tool onto your `PATH`:
-
-```sh
-cp "/Volumes/GoVi "*/govi /usr/local/bin/   # or ~/bin
-```
-
-The release is signed with a Developer ID and notarized by Apple, so it opens
-normally -- no quarantine workaround needed.
-
-**Launch GoVi.app once from the Finder after installing it** (double-click it in
-**Applications**). The first launch registers the app's **`govi://`** URL scheme
-with macOS Launch Services, which is how **`govi -g`** reaches it; until it has run
-once, `govi -g` has no registered app to open.
-
-Or build it from source:
-
-```sh
-make              # builds govi and gui/build/GoVi.app
-./govi -g file    # open in GoVi.app (creates the file if missing)
-```
-
-Or double-click **GoVi.app**. Use it like vi: **`i`**, **Esc**, **`:w`**, **`:q`**, **`dd`**,
-**`/pattern`**, and the rest.
-
-Install to `~/bin`:
-
-```sh
-make install      # installs ~/bin/govi and ~/bin/GoVi.app
-```
+Download the latest `GoVi-<version>-macos-universal.dmg` from the
+[releases page](https://github.com/goexvi-ctrl/govi/releases). It holds
+**GoVi.app** and the **`govi`** terminal editor. Or run `make` in a checkout,
+which builds both. [`GOVI-THE-MAC-APP.md`](GOVI-THE-MAC-APP.md) has the steps
+to install the app, and is the guide to using it.
 
 ### iPad
 
@@ -236,8 +208,8 @@ These are the authoritative references; the summaries below match them.
 > **New to govi?** The reference tables in this and the next two sections mirror
 > the built-in **`:viusage`** and **`:exusage`** help. To just start editing,
 > follow [Quick start](#quick-start) above, then skip ahead to
-> [Options](#options-set), [Startup files](#startup-files), and
-> [GoVi.app](#goviapp-macos-gui) — and come back to these tables as a reference.
+> [Options](#options-set) and [Startup files](#startup-files) — and come back
+> to these tables as a reference.
 
 ### Movement
 
@@ -447,7 +419,7 @@ see [File-name completion](GOVI-ENHANCEMENTS.md#file-name-completion).
 | **`:recover`** **`:rec[over] [file]`** | Recover from recovery directory |
 | **`:suspend`** **`:su[spend][!]`** | Suspend session (terminal) |
 | **`:stop`** **`:st[op][!]`** | Same as **`:suspend`** |
-| **`:gui`** [**`front`** \| **`new`** \| **`pick`**] | govi only. Move this session into **GoVi.app**: [Moving a session into GoVi.app](GOVI-ENHANCEMENTS.md#moving-a-session-into-goviapp) |
+| **`:gui`** [**`front`** \| **`new`** \| **`pick`**] | govi only. Move this session into **GoVi.app**: [Moving a terminal session into the app](GOVI-THE-MAC-APP.md#moving-a-terminal-session-into-the-app) |
 
 ### Screens (split windows)
 
@@ -622,92 +594,6 @@ changed the file. These are described under
 
 ---
 
-## GoVi.app (macOS GUI)
-
-[`GOVI-ENHANCEMENTS.md`](GOVI-ENHANCEMENTS.md#goviapp) describes the app: what
-it adds, how to install it, its colors, selection modes and spell checking,
-[`:gui`](GOVI-ENHANCEMENTS.md#moving-a-session-into-goviapp) for moving a
-terminal session into it, and
-[word tooltips](GOVI-ENHANCEMENTS.md#word-tooltips). What follows is the
-reference: the shortcuts, the mouse actions and the settings.
-
-### Windows and tabs
-
-Each tab is an independent editor session, except that the tabs of a window share
-its yank and delete buffers, as split screens do: text yanked in one tab can be
-put in another.
-
-| Action | Shortcut / control |
-|--------|-------------------|
-| New window | **Cmd-N** |
-| New tab | **Cmd-T** or tab bar **+** |
-| Open files | **Cmd-O** (placement follows Settings) |
-| Close tab/window | **Cmd-W** or **`:q`** |
-| Quit app | **Cmd-Q** (when last window closes) |
-
-Native macOS tabbing works: drag tabs between windows, merge windows, move a tab
-to a new window from the **Window** menu. The buffers stay with the window. A tab
-moved to another window uses that window's buffers from then on, and does not
-bring its old ones along. A tab moved to a new window of its own takes a copy of
-the buffers with it. A new window starts with empty buffers.
-
-### Mouse and clipboard
-
-| Action | How |
-|--------|-----|
-| Move cursor | Click on buffer text |
-| Select text | Click-drag — anything visible, in reading order: buffer text, the status line, `:!` output, the ex (Q) transcript |
-| Select a rectangle | **Option**-click-drag (copy-only block selection) |
-| Extend a selection | **Shift**-click |
-| Select word / line | Double-click / triple-click (drag to extend by whole words / lines) |
-| Scroll | Wheel or two-finger scroll (viewport moves; cursor stays until next edit) |
-| Copy / cut / paste | **Cmd-C / Cmd-X / Cmd-V** or Edit menu |
-| Select all | **Cmd-A** (whole buffer, including text scrolled off screen) |
-| Replace selection | Type or paste while text is selected, if the **`mode`** option allows it |
-| Context menu | Right-click or control-click (spelling, tooltip, Look Up, cut/copy/paste) |
-
-Copy takes the buffer text when the selection is wholly editable (line numbers
-are excluded), otherwise exactly what is on screen. **Backspace/Delete** with a
-selection clears it (or deletes it, when the selection captures input); with no
-selection it behaves as vi's **`^?`**.
-
-### Split panes
-
-Split screens (**`^W`**, **`:vsplit`**, **`:Edit`**, …) behave like native
-subwindows:
-
-- Each pane has its own **overlay scroll bar**; the wheel scrolls the pane
-  under the pointer.
-- **Click** in a pane to focus it.
-- **Drag** the divider between panes (a status row or divider column) to
-  resize them; the pointer shows the matching resize cursor.
-
-### Settings (Cmd-,)
-
-| Setting | Effect |
-|---------|--------|
-| **Text padding** | Pixel inset between window edge and text (all windows) |
-| **Default rows / columns** | Initial window size for new editors |
-| **Font** | Monospaced display font, size, and character/line spacing (all windows) |
-| **Default foreground / background** | Colors for **new tabs** only |
-| **Cursor color / cursor style** | Block or bar cursor and its color |
-| **Initial directory** | Working directory for new windows |
-| **Open files in** | New window vs tab of front window |
-| **Selection mode** | Default `mode` option for new tabs (terminal / gui / contextual) |
-| **Always show tab bar** | Keep the tab bar visible even with a single tab |
-| **Show rows×columns in title bar** | Live grid size in the window subtitle |
-| **Warn before closing unsaved files** | Save/discard prompt on close |
-
-Per-tab colors after a tab is open: **`:set foreground=...`** and
-**`:set background=...`**.
-
-### Ex (Q) mode in the GUI
-
-Press **`Q`** for line-oriented ex mode. The window becomes a scrolling
-transcript; **`:visual`** returns to the normal editor view.
-
----
-
 ## Regular expressions
 
 Searches (**`/`**, **`?`**) and the **`:s`** pattern use POSIX **Basic Regular
@@ -797,6 +683,7 @@ make clean        # remove build artifacts
 
 - [`GOVI-ENHANCEMENTS.md`](GOVI-ENHANCEMENTS.md): what govi adds to nvi, and
   how to use each addition
+- [`GOVI-THE-MAC-APP.md`](GOVI-THE-MAC-APP.md): the guide to GoVi.app
 - [`GOVI-ON-THE-IPAD.md`](GOVI-ON-THE-IPAD.md): the guide to the iPad app
 - [`gui/README.md`](gui/README.md) and
   [`gui/ios/README.md`](gui/ios/README.md): how the Mac and iPad apps are

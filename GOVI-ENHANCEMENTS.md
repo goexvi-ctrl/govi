@@ -123,23 +123,25 @@ video for error messages. The section also compares govi and nvi on very
 large files, where govi is much the faster and nvi much the smaller.
 
 The three tables below list every option, ex command and command-line flag
-that govi has and nvi does not, each with the section that explains it.
+that govi has and nvi does not, each with the section that explains it. For
+what belongs to the Mac app, that section is in its guide,
+[GoVi, the Mac app](GOVI-THE-MAC-APP.md).
 
 **New options:**
 
 | Option | Default | What it is for | Explained in |
 |---|---|---|---|
-| `background`, `bg` | none | Background color of a tab in the app | [GoVi.app](#goviapp) |
+| `background`, `bg` | none | Background color of a tab in the app | [Fonts, colors and the cursor](GOVI-THE-MAC-APP.md#fonts-colors-and-the-cursor) |
 | `bangcapture` | off | Show `:!` output inside the editor | [Shell output inside the editor](#shell-output-inside-the-editor) |
 | `fixeol` | on | Off: leave a file without a final newline that way | [Keeping a missing final newline](#keeping-a-missing-final-newline) |
-| `foreground`, `fg` | none | Text color of a tab in the app | [GoVi.app](#goviapp) |
+| `foreground`, `fg` | none | Text color of a tab in the app | [Fonts, colors and the cursor](GOVI-THE-MAC-APP.md#fonts-colors-and-the-cursor) |
 | `gopls` | off | Jump around Go code by asking gopls | [Go code navigation](#go-code-navigation) |
 | `inverseerrors` | on | Off: error messages look like other messages | [Smaller additions](#smaller-additions) |
-| `mode` | `contextual` | What typing does to a mouse selection in the app | [GoVi.app](#goviapp) |
+| `mode` | `contextual` | What typing does to a mouse selection in the app | [Selections and the `mode` option](GOVI-THE-MAC-APP.md#selections-and-the-mode-option) |
 | `refresh` | `20ms` | How often the terminal screen is repainted during fast input | [Smaller additions](#smaller-additions) |
-| `tooltip` | `hover` | When the app shows a tooltip | [Word tooltips](#word-tooltips) |
-| `tooltipdelay` | `500` | How long the pointer must rest first | [Word tooltips](#word-tooltips) |
-| `tooltipfile` | none | The file of tooltip notes | [Word tooltips](#word-tooltips) |
+| `tooltip` | `hover` | When the app shows a tooltip | [Word tooltips](GOVI-THE-MAC-APP.md#word-tooltips) |
+| `tooltipdelay` | `500` | How long the pointer must rest first | [Word tooltips](GOVI-THE-MAC-APP.md#word-tooltips) |
+| `tooltipfile` | none | The file of tooltip notes | [Word tooltips](GOVI-THE-MAC-APP.md#word-tooltips) |
 | `unicode` | on | `^X` enters a Unicode character, not a byte | [Entering Unicode characters](#entering-unicode-characters) |
 | `writecopy` | `256` | Largest text, in megabytes, that gets a safety copy | [A safety copy before each write](#a-safety-copy-before-each-write) |
 
@@ -153,7 +155,7 @@ at the search prompts ([A history of searches](#a-history-of-searches)).
 |---|---|---|
 | `:gopls d`, `r`, `c`, `i` | Go to the definition, references, callers or implementations of the Go name at the cursor | [Go code navigation](#go-code-navigation) |
 | `:gd`, `:gr`, `:gc`, `:gi` | Short for the four above; they exist while the `gopls` option is on | [Go code navigation](#go-code-navigation) |
-| `:gui` | Move this terminal session into GoVi.app | [Moving a session into GoVi.app](#moving-a-session-into-goviapp) |
+| `:gui` | Move this terminal session into GoVi.app | [Moving a terminal session into the app](GOVI-THE-MAC-APP.md#moving-a-terminal-session-into-the-app) |
 | `:tn`, `:tp` | Short for `:tagnext` and `:tagprev` | [Smaller additions](#smaller-additions) |
 | `:vresize`, `:vr` | Set or change the width of a side-by-side screen | [Resizing side-by-side screens](#resizing-side-by-side-screens) |
 
@@ -167,8 +169,8 @@ be spelled out ([Smaller additions](#smaller-additions)).
 
 | Flag | What it does | Explained in |
 |---|---|---|
-| `-G` | Open the files in GoVi.app and wait until they are closed, which makes `govi -G` usable as `$EDITOR` | [Command-line flags](#command-line-flags) |
-| `-g` | Open the files in GoVi.app | [Command-line flags](#command-line-flags) |
+| `-G` | Open the files in GoVi.app and wait until they are closed, which makes `govi -G` usable as `$EDITOR` | [Opening files from the shell](GOVI-THE-MAC-APP.md#opening-files-from-the-shell) |
+| `-g` | Open the files in GoVi.app | [Opening files from the shell](GOVI-THE-MAC-APP.md#opening-files-from-the-shell) |
 | `-h`, `--help` | Print a summary of the flags | [Command-line flags](#command-line-flags) |
 | `-N` | Do not look for a recovery file when opening a file | [Recovery files](#recovery-files) |
 | `-n` | Do not read startup files | [Command-line flags](#command-line-flags) |
@@ -516,60 +518,17 @@ output is always captured, and `:set nobangcapture` is refused.
 
 GoVi.app is a Mac application around the same editor engine as the terminal
 `govi`. Every vi and ex command behaves the same, ex mode (`Q`) included. The
-app adds what a terminal cannot.
+app adds what a terminal cannot: windows and tabs, a mouse that selects and
+scrolls, the system clipboard, spell checking, input of accented and
+non-Latin text, and your choice of font and colors.
 
-**Windows and tabs:** Each tab is its own editing session. Cmd-N is a new
-window, Cmd-T a new tab, Cmd-O opens files. Tabs drag between windows as in
-any Mac app. The tabs of a window share their yank and delete buffers, so you
-can `yy` in one tab and `p` in another.
+Three options belong to it. `background` and `foreground` set a tab's colors.
+`mode` says whether typing replaces a mouse selection, as in other Mac apps,
+or leaves it alone, as in a terminal. The terminal `govi` accepts all three
+and ignores them, so one `.exrc` serves both.
 
-**The mouse:** Click to move the cursor. Drag to select, double-click for a
-word, triple-click for a line, Option-drag for a rectangle. The wheel or the
-trackpad scrolls. Split screens get their own scroll bars, and the divider
-between two of them can be dragged.
-
-**The clipboard:** Cmd-C, Cmd-X and Cmd-V work with the system clipboard.
-
-**Selections:** The `mode` option says what typing does to a selection:
-
-| Setting | Behavior |
-|---|---|
-| `:set mode=terminal` | A selection is only for copying. Keys are vi commands, as in a terminal. |
-| `:set mode=gui` | Typing or pasting replaces the selection, as in other Mac apps. |
-| `:set mode=contextual` | The default: `gui` while you are in insert mode, `terminal` in command mode. |
-
-Typing replaces a selection only when all of it is text of the file. A
-selection that takes in the status line, the line numbers or the output of a
-command is for copying, whatever the mode. A paste with nothing selected goes
-in as if typed: on the `:` line it runs as a command, in insert mode it is
-inserted.
-
-**Spell checking:** Misspelled words are underlined in red. Right-click one for
-suggestions, to ignore or learn the word, or to look it up. Turn checking on
-or off under Edit ▸ Spelling ▸ Check Spelling While Typing; the choice is
-remembered.
-
-**Other languages:** Option-key accents, dead keys and the input methods
-for Chinese, Japanese, Korean and others work as they do elsewhere on the Mac.
-Control keys are still vi commands.
-
-**Colors and fonts:** The font, the cursor and the default colors are in
-Settings (Cmd-,). Two options set a tab's colors from the `:` line or from
-`.exrc`:
-
-    :set background=wheat foreground=#001122
-
-They take `#RGB`, `#RRGGBB` or a color name, and can be shortened to `bg` and
-`fg`. An empty value gives the system's color. The terminal `govi` accepts
-both options and ignores them, so one `.exrc` serves both.
-
-**Installing:** Download the `.dmg` from the
-[releases page](https://github.com/goexvi-ctrl/govi/releases), or run `make`
-in a checkout. The [README](README.md#goviapp-macos-gui) has the reference
-tables: the keyboard shortcuts, every mouse action and every Settings item.
-
-`^Z` does not suspend the app, since there is no shell underneath to return
-to.
+[GoVi, the Mac app](GOVI-THE-MAC-APP.md) is the guide: how to install the
+app, and each of these in detail.
 
 ## Moving a session into GoVi.app
 
@@ -579,101 +538,36 @@ for the mouse, for spell checking, for the system clipboard. Type
     :gui
 
 The terminal editor exits and GoVi.app carries on with the same session. This
-is a move, not a save and reopen. Nothing is written to your files, and
-unsaved changes arrive still unsaved.
+is a move, not a save and reopen. Nothing is written to your files. Unsaved
+changes arrive still unsaved, with the undo history, the marks, the cursor
+and the options you had set.
 
-What comes along:
-
-*  every file you have open, including those in split screens and in screens
-   put away with `:bg`, one tab each
-*  unsaved text, and the fact that it is unsaved
-*  the cursor, and the part of the file that was on screen
-*  the undo history, so `u` in the app undoes what you did in the terminal
-*  marks, the last search and the last substitution
-*  the `:` and search histories
-*  options you changed with `:set`
-*  the argument list, so `:n` still goes to the next file
-*  the yank and delete buffers, if the session gets a window of its own. Tabs
-   added to a window that was already open use that window's buffers instead.
-
-Maps, abbreviations and the tag stack stay behind. The app reads your `.exrc`,
-so it has your maps and abbreviations from there. Options that describe the
-terminal stay behind too: `lines`, `columns`, `scroll`, `term` and `window`.
-
-The app takes over the lock on each file. If another program changed a file
-while you were editing it in the terminal, `:w` in the app refuses to write
-over it, as it would have in the terminal.
-
-You can say where the session should go:
-
-| Command | The session's files become |
-|---|---|
-| `:gui front` | tabs of the front window (a new window if none is open) |
-| `:gui new` | a new window |
-| `:gui pick` | a new window, and then a list of the other windows lets you move it into one of them |
-| `:gui` | `front` or `new`, whichever Settings ▸ Open files in says |
-
-The words can be cut short (`:gui n`). In the list that `:gui pick` shows,
-selecting a window brings it to the front so that you can see which it is;
-the arrow keys, Cmd-` and a click on a window select too. Return moves the
-session into the window selected, and Escape leaves it in its new one. The
-list does not appear when no other window is open.
-
-If the app already has one of the files open, it does not replace that tab,
-which may hold changes of its own. It brings that tab to the front. If the
-terminal had unsaved changes to the file, they open in a second tab marked
-"(from terminal)", so you can compare the two. That second tab is read-only
-while the first has the file locked; `:w!` writes it anyway.
+`:gui front` puts the session's files in tabs of the app's front window, and
+`:gui new` in a window of their own. `:gui pick` lets you choose a window
+from a list. Plain `:gui` does whichever of the first two the app's Settings
+name.
 
 `:gui` is for macOS. Anywhere else it says there is no GUI, and the session
-continues in the terminal. GoVi.app must have been started once from the
-Finder first, which is how macOS learns that it exists.
+continues in the terminal.
 
-The session travels in a file that only you can read, in a directory that
-belongs to the app. The app deletes the file as soon as it has loaded it.
+[Moving a terminal session into the app](GOVI-THE-MAC-APP.md#moving-a-terminal-session-into-the-app),
+in the Mac guide, has the rest: all that comes along and what stays behind,
+and what happens when the app already has one of the files open.
 
 ## Word tooltips
 
 GoVi.app can show a short note when the pointer rests on a word. You write the
-notes, in a plain text file. It suits the things a newcomer to a project keeps
-having to look up: what an abbreviation stands for, what a config key does,
-what a function returns.
+notes, in a plain text file, and name the file with the `tooltipfile` option.
+It suits the things a newcomer to a project keeps having to look up: what an
+abbreviation stands for, what a config key does, what a function returns.
 
-The file looks like this:
+The `tooltip` option says when a note is shown: when the pointer rests on the
+word, only when you ask, or never. `tooltipdelay` is how long the pointer must
+rest. The terminal `govi` accepts all three options and does nothing with
+them.
 
-    # ~/.govi.tips
-    malloc calloc
-        Allocate dynamic memory.
-        Returns NULL on failure.
-
-    free
-        Release memory obtained from malloc() or calloc().
-
-A line that starts in the first column names one or more words, which share
-the note. The indented lines below it are the note. `#` in the first column
-starts a comment. Blank lines inside a note are kept, and the indentation the
-note's lines share is removed, so an indented example keeps its shape. Words
-match exactly, upper and lower case included, and a word is what a
-double-click would select.
-
-Point govi at the file, in `.exrc` or on the `:` line:
-
-    set tooltipfile=~/.govi.tips
-
-Nothing shows until `tooltipfile` is set. The file is read again whenever it
-changes, so you can add to it while you work.
-
-| Option | Default | Meaning |
-|---|---|---|
-| `tooltipfile` | (none) | The file of notes |
-| `tooltip` | `hover` | `hover`: show when the pointer rests on a word. `manual`: show only when asked. `off`: never. |
-| `tooltipdelay` | `500` | How long the pointer must rest, in milliseconds |
-
-To ask for a tooltip, Command-click the word, or right-click it and choose
-Show Tooltip. That works in `hover` mode too. A tooltip stays while the
-pointer is on the word, and any key, click or scroll removes it.
-
-The terminal `govi` accepts these options and does nothing with them.
+[Word tooltips](GOVI-THE-MAC-APP.md#word-tooltips), in the Mac guide, has the
+layout of the file and the options in full.
 
 ## The iPad app
 
@@ -703,15 +597,10 @@ lists what the iPad app does not do, such as tooltips and `gopls`.
 | `-G` | The same, but wait until the tabs for those files are closed. It needs at least one file. |
 | `-h`, `--help` | Print a summary of the flags. |
 
-`-g` and `-G` reach the app through macOS, which learns about GoVi.app the
-first time you start it from the Finder. Do that once after installing it.
-
-`-G` is what lets programs that start an editor and wait for it use the app:
-
-    export EDITOR='govi -G'
-
-`git commit` then opens its message in a GoVi.app tab and continues when you
-close the tab.
+`-G` is what lets a program that starts an editor and waits for it, such as
+`git commit`, use the app: set `EDITOR` to `govi -G`.
+[Opening files from the shell](GOVI-THE-MAC-APP.md#opening-files-from-the-shell),
+in the Mac guide, says more about both flags.
 
 nvi starts in ex mode when it is run under the name `ex`, and read-only as
 `view`. govi does the same, and also answers to `goex` and `goview`, for
