@@ -522,6 +522,28 @@ func (s *screen) deleteLine(lno int64) {
 	s.linesChanged(lno, -1)
 }
 
+// logMarks logs where the marks on lines l1 to l2 are, before or after :move
+// takes them to other lines, so that undo and redo put them back there (nvi
+// ex/ex_move.c). The previous-context mark is not one that moves.
+func (s *screen) logMarks(l1, l2 int64) {
+	for _, name := range s.marks.Names() {
+		if mk, _ := s.marks.Get(name); name != mark.PrevContext && mk.Line >= l1 && mk.Line <= l2 {
+			s.log.Mark(name, mk.Line, mk.Col)
+			s.marks.Move(name, mk.Line)
+		}
+	}
+}
+
+// moveMarks moves the marks on lines l1 to l2 to the copy of those lines that
+// begins at line to.
+func (s *screen) moveMarks(l1, l2, to int64) {
+	for _, name := range s.marks.Names() {
+		if mk, _ := s.marks.Get(name); name != mark.PrevContext && mk.Line >= l1 && mk.Line <= l2 {
+			s.marks.Move(name, to+mk.Line-l1)
+		}
+	}
+}
+
 // undoHooks keeps line-numbered state in step while u, U or :undo replays
 // the log. nvi's undo goes through db_insert/db_delete, so line_insdel moves
 // the marks and the :g lines and scr_update the other screens on the file

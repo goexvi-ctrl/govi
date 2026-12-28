@@ -669,7 +669,7 @@ numbered list when the list is next renumbered.
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
 - [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
-- level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi drops it; nvi on purpose)
+- [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi drops it; nvi on purpose)
 - level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes)
 - level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
 - level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
@@ -8682,7 +8682,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D524"></a>
 
-### D524 -- A mark follows a line moved by `:m` in nvi; govi says the line was deleted
+### D524 -- A mark follows a line moved by `:m` in nvi; govi says the line was deleted [FIXED]
 - Kind: behavior
 - Operation(s): `:k`/`ma`, `:m`, then a mark address or `'a` motion
 - Fixture: `f`, 10 lines `one` .. `ten`
@@ -8691,6 +8691,9 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `script, 3: Mark a: the line was deleted`; exit 1.
 - Reproduced: hunt3 (excmds F4, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: nvi does this on purpose (ex/ex_move.c logs the move and repositions marks on the moved lines), so govi is the one that differs. Not a nvi bug. Related: [D031](#D031) (marks and undo), [D075](#D075) (unset marks), [D209](#D209), [D249](#D249) (`:m` messages only).
+- Correction (2026-12-27): nvi keeps the marks only of lines moved down. After `3ka`, `3m0`, nvi too says "Mark a: the line was deleted". Its test for marks to move is `lno >= fl && lno <= tl` (first line moved, destination), which no line meets when the destination is above; the code that follows for that direction is never used, so this is likely an nvi bug.
+- Fixed (2026-12-27, user): lines moved down take their marks along, column included, through undo and redo. Moving up loses them, as in nvi. The `''` mark does not move, as in nvi. Not copied (nvi bug): a mark whose line was deleted can come back on the wrong line when nvi undoes a later change (`3ka`, `3d`, `3m$`, `u`: `'a` is line 3, where `four` was; nvi logs deleted marks too). Checked: 54 hand-made and 1,200 random scripts of `k`, `m`, `t` and `u` against nvi; the 14 random ones that differ are all that bug. Tests: engine/movemarks_test.go TestMoveMarks, TestMoveMarkColumn.
+- Found on the way: [D592](#D592) (`:undo` and the `''` mark).
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D525"></a>
@@ -9539,6 +9542,18 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "Illegal address: only 3 lines in the file"; the cursor goes to the last line, and the next key is a command.
 - KEEP (user, 2026-12-24): line 1 is only where nvi's vi/v_ex.c goes when the current line does not exist. With an address that exists (`:3;9p`) both leave the cursor there.
 - Found by: diff fuzz, 2026-12-24
+
+<a id="D592"></a>
+
+### D592 -- `:undo` does not set the previous context mark
+- Kind: behavior
+- Operation(s): `:undo`, then `''`
+- Fixture: 10 lines `one` .. `ten`
+- Keys: `ex -s` with the script `$d`, `u`, `''=`, `q!` ; `3`, `5d`, `u`, `''=`, `q!`
+- nvi: 9 ; 6. `:undo` first sets the mark to the current line ("Historic undo always set the previous context mark", ex/ex_undo.c), and the undo then moves it with the lines.
+- govi: 10 ; 3. The mark is left as it was.
+- Reproduced: ex batch, 2026-12-27. Not checked in vi (`:u`; the `u` command does not set the mark in nvi's vi/v_undo.c).
+- Found by: D524 fix, 2026-12-27
 
 ## Excluded / not counted
 

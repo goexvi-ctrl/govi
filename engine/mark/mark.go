@@ -93,6 +93,18 @@ func (s *Set) EachOn(lno int64, f func(name rune, mk Mark)) {
 	}
 }
 
+// Move puts the valid mark name on line lno, keeping its column, as :move does
+// with a line's marks. It is no longer one the user set, so that an undo can
+// put it back (nvi ex/ex_move.c clears MARK_USERSET; see Restore).
+func (s *Set) Move(name rune, lno int64) {
+	name = normName(name)
+	if mk, ok := s.m[name]; ok && !mk.Deleted {
+		mk.Line = lno
+		mk.byUndo = true
+		s.m[name] = mk
+	}
+}
+
 // Clear removes mark name entirely.
 func (s *Set) Clear(name rune) { delete(s.m, normName(name)) }
 

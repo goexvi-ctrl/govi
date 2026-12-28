@@ -1,0 +1,71 @@
+package engine
+
+import (
+	"strings"
+	"testing"
+)
+
+// Marks and :m, checked against nvi (ex/ex_move.c, D524): moving lines down
+// takes their marks along, through undo and redo; moving them up loses the
+// marks, in nvi as well.
+func TestMoveMarks(t *testing.T) {
+	const ten = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n"
+	const gone = -1
+	for _, tc := range []struct {
+		script string // ex commands, separated by ';'
+		want   map[rune]int64
+	}{
+		{"3ka;3m$", map[rune]int64{'a': 10}},
+		{"3ka;3m6", map[rune]int64{'a': 6}},
+		{"9ka;9m10", map[rune]int64{'a': 10}},
+		{"3ka;4kb;5kc;3,5m8", map[rune]int64{'a': 6, 'b': 7, 'c': 8}},
+		{"2ka;4kb;'a,'bm$", map[rune]int64{'a': 8, 'b': 10}},
+		{"3ka;3m5;5m8", map[rune]int64{'a': 8}},
+		{"2ka;5kb;g/e$/m$", map[rune]int64{'a': 1, 'b': 9}},
+		// Lines that are not moved keep their marks.
+		{"2ka;6kb;8kc;9kd;3,5m8", map[rune]int64{'a': 2, 'b': 3, 'c': 5, 'd': 9}},
+		// Up: the marks on the moved lines are lost.
+		{"2ka;4kb;7kc;9kd;6,8m2", map[rune]int64{'a': 2, 'b': 7, 'c': gone, 'd': 9}},
+		// Undo and redo. A second u undoes the undo.
+		{"4ka;6kb;3,5m8;u", map[rune]int64{'a': 4, 'b': 6}},
+		{"4ka;6kb;3,5m8;u;u", map[rune]int64{'a': 7, 'b': 3}},
+		{"3ka;3m5;5m8;u", map[rune]int64{'a': 5}},
+		{"3ka;3m$;1d;u", map[rune]int64{'a': 10}},
+		{"3ka;3m$;$d;u", map[rune]int64{'a': 10}},
+		{"3ka;3m$;1ka;u", map[rune]int64{'a': 1}}, // set again since: kept
+		{"3ka;3d;5ka;5m$;u", map[rune]int64{'a': 5}},
+		{"7ka;7m2;u", map[rune]int64{'a': 7}},
+		// A mark whose line was deleted stays deleted. (nvi's undo of the
+		// move brings it back, on line 3: a bug, not copied.)
+		{"3ka;3d;3m$;u", map[rune]int64{'a': gone}},
+	} {
+		t.Run(tc.script, func(t *testing.T) {
+			e, _, _ := newTestEngine(t, ten)
+			for _, c := range strings.Split(tc.script, ";") {
+				if err := e.exExecute(c); err != nil {
+					t.Fatalf("%s: %v", c, err)
+				}
+			}
+			for name, want := range tc.want {
+				got := int64(gone)
+				if mk, ok := e.scr.marks.Get(name); ok {
+					got = mk.Line
+				}
+				if got != want {
+					t.Errorf("mark %c on line %d, want %d", name, got, want)
+				}
+			}
+		})
+	}
+}
+
+// The mark keeps its column, so ` returns to the character.
+func TestMoveMarkColumn(t *testing.T) {
+	e, _, _ := newTestEngine(t, "one\ntwo\nthree\nfour\n")
+	drive(e, "jllma")
+	typeColon(e, "2m$")
+	drive(e, "1G`a")
+	if got, want := e.cursor(), (Pos{Line: 4, Col: 2}); got != want {
+		t.Fatalf("`a went to %+v, want %+v", got, want)
+	}
+}

@@ -368,7 +368,17 @@ func (e *Engine) exMove(c *exCmd) error {
 	// nvi appends the copy at the destination first and deletes the shifted
 	// source after; the order is observable through a running global's
 	// last-edit line (ex_g_insdel), so keep it.
+	// Moving down, the marks on the lines go with them. Moving up, nvi loses
+	// them: its test for marks to move is for lines l1 to dest, of which
+	// there are none (D524).
+	down := dest > l2
+	if down {
+		s.logMarks(l1, dest)
+	}
 	s.appendLines(dest, lines)
+	if down {
+		s.moveMarks(l1, l2, dest+1)
+	}
 	cur := dest // moving down: the block settles at dest-n+1..dest
 	src1, src2 := l1, l2
 	if dest < l1 {
@@ -376,6 +386,9 @@ func (e *Engine) exMove(c *exCmd) error {
 		cur = dest + n // moving up: the block settles at dest+1..dest+n
 	}
 	e.deleteLines(src1, src2)
+	if down {
+		s.logMarks(cur-n+1, cur) // where a redo puts them
+	}
 	s.rptCount(rptMoved, n) // nvi ex/ex_move.c
 	e.endChange()
 	s.cursor = Pos{Line: clampLine(s, cur), Col: 0}

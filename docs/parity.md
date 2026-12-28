@@ -84,7 +84,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `$` | yes | ✅ | ✅ | move to last column |
 | `%` | yes | ✅ | ✅ | move to match |
 | `&` | yes | ✅ | ✅ | repeat last substitution |
-| `'` | yes | 🟡 | 🟡 | move to mark (first non-blank). Open: D524 a mark does not follow a line moved by `:m` (govi: "the line was deleted") |
+| `'` | yes | ✅ | ✅ | move to mark (first non-blank) |
 | `(` | yes | ✅ | ✅ | move back sentence. Deliberate difference (D058, D378): as an operator target from column 0 that ends inside a line, govi does not copy nvi's `d(` `y(` `c(` underflow, which crashes nvi on an indented line |
 | `)` | yes | 🟡 | 🟡 | move forward sentence. Open: D547 `d)` `>)` `c)` `y)` when the motion runs to the last line with no sentence end. Deliberate difference (D418): nvi crashes on `d)` from a blank-only last line |
 | `+` | yes | ✅ | ✅ | move down to first non-blank |
@@ -103,7 +103,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `]]` | yes | ✅ | ✅ | move forward section |
 | `^` | yes | ✅ | ✅ | move to first non-blank |
 | `_` | yes | ✅ | ✅ | move to first non-blank (count-1 lines down) |
-| `` ` `` | yes | 🟡 | 🟡 | move to mark (exact column). Open: D524 see `'` |
+| `` ` `` | yes | ✅ | ✅ | move to mark (exact column) |
 | `{` | yes | ✅ | ✅ | move back paragraph. Deliberate difference (D518): after `:set para= sect=` nvi keeps its last non-empty macro list, govi counts only blank lines |
 | `\|` | yes | ✅ | ✅ | move to column |
 | `}` | yes | ✅ | ✅ | move forward paragraph. Deliberate difference (D518): see `{` |
@@ -148,7 +148,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `j` | yes | ✅ | ✅ | move down |
 | `k` | yes | ✅ | ✅ | move up |
 | `l` | yes | ✅ | ✅ | move right |
-| `m` | yes | 🟡 | 🟡 | set mark. Open: D524 see `'` |
+| `m` | yes | ✅ | ✅ | set mark |
 | `n` | yes | ✅ | ✅ | repeat last search. Deliberate differences: see `/` |
 | `o` | yes | 🟡 | 🟡 | open line below. Input mode: see the note below the tables. |
 | `p` | yes | 🟡 | 🟡 | paste after cursor. Open: D017 a multi-line characterwise counted `p` is off by one (needs a decision). Deliberate difference (D017): govi's counted characterwise `p` is clean, nvi's interleaves the copies (an nvi bug) |
@@ -223,7 +223,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `join` | yes | ✅ | ✅ | |
 | `k` | yes | ✅ | ✅ | set mark (alias of `mark`). Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `list` | yes | ✅ | ✅ | |
-| `move` | yes | 🟡 | 🟡 | Open: D524 (nvi moves a mark with a line moved by `:m`; govi reports "the line was deleted") |
+| `move` | yes | ✅ | ✅ | lines moved down keep their marks, lines moved up lose them, as in nvi. Deliberate difference (D524): an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `map` | yes | 🟡 | 🟡 | Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps); D517 (a cursor-key string in a map's right side is not remapped to the cursor key); D514 (`^V^@` on the colon line ends the line in nvi); D549 (nvi takes only ^V-quoted bytes as control characters in a map left side, so `:map ^A x` typed as caret and A differs). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi |
 | `mkexrc` | yes | 🟡 | 🟡 | write current settings to a file as nvi does. Open: D558 (govi writes `set noprint=` for the empty `print` option). Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
@@ -255,7 +255,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `tagprev` | yes | 🟡 | 🟡 | Open: D520 (see `tag`) |
 | `tagtop` | yes | ✅ | ✅ | |
 | `tcl` | yes | ❌ | ❌ | out of scope (scripting) |
-| `undo` | yes | ✅ | ✅ | |
+| `undo` | yes | 🟡 | 🟡 | Open: D592 nvi first sets the `''` mark to the current line; govi leaves it |
 | `unabbreviate` | yes | ✅ | ✅ | |
 | `unmap` | yes | ✅ | ✅ | |
 | `v` (vglobal) | yes | ✅ | ✅ | Deliberate difference (D130): govi also accepts `:vg`...`:vglobal`, which nvi does not know |
