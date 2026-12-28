@@ -334,6 +334,7 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 	// land somewhere valid.
 	sc.cursor = clampPos(sc, b.Cursor)
 	setScreenTop(sc, b.Top)
+	sc.topNext, sc.centerNext = false, false // where a file just opened goes
 	if sc.cursor.Line < sc.top {
 		sc.setTop(sc.cursor.Line)
 	}

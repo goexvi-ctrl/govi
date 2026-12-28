@@ -250,3 +250,28 @@ func TestApplySessionIndexOutOfRange(t *testing.T) {
 		t.Error("ApplySession accepted an out-of-range buffer index")
 	}
 }
+
+// A session handed to a host that has not shown its screen yet keeps the part
+// of the file that was on the screen.
+func TestSessionKeepsTopBeforeFirstScreen(t *testing.T) {
+	path := writeTemp(t, t.TempDir(), "f", countedText("line ", 100))
+	for _, edit := range []string{"", "x"} {
+		e := optionEngine(t, path)
+		e.Resize(20, 80)
+		drive(e, "50Gz\r5j"+edit)
+		s := e.Session()
+		got := New(&captureFrontend{}, Options{})
+		cleanupEngine(t, got)
+		ex(t, got, "set recdir="+t.TempDir())
+		if err := got.Open(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := got.ApplySession(s, 0); err != nil {
+			t.Fatal(err)
+		}
+		got.Resize(20, 80)
+		if got.scr.top != 50 || got.scr.cursor.Line != 55 {
+			t.Errorf("%q: top %d, line %d; want 50, 55", edit, got.scr.top, got.scr.cursor.Line)
+		}
+	}
+}
