@@ -78,7 +78,7 @@ func forEachLinearCell(g Grid, sel ScreenSelection, fn func(x, y int)) {
 	}
 }
 
-// ApplyScreenLinearSel paints StyleReverse on cells from sel.A through sel.B in
+// ApplyScreenLinearSel paints StyleReverse and StyleSelected on cells from sel.A through sel.B in
 // reading order (terminal-style), not as an axis-aligned rectangle.
 func ApplyScreenLinearSel(g *Grid, sel *ScreenSelection) {
 	if sel == nil {
@@ -86,7 +86,7 @@ func ApplyScreenLinearSel(g *Grid, sel *ScreenSelection) {
 	}
 	forEachLinearCell(*g, *sel, func(x, y int) {
 		i := y*g.Cols + x
-		g.Cells[i].Style |= engine.StyleReverse
+		g.Cells[i].Style |= selectedStyle
 	})
 }
 
@@ -102,7 +102,7 @@ func ApplyScreenLinearSelView(g *Grid, v engine.View, rows, cols int, sel *Scree
 		if x < gutter && editorRowKindAt(v, rows, cols, y) == rowBuffer {
 			return
 		}
-		g.Cells[y*g.Cols+x].Style |= engine.StyleReverse
+		g.Cells[y*g.Cols+x].Style |= selectedStyle
 	})
 }
 
@@ -155,7 +155,7 @@ func clampRect(g Grid, sel ScreenSelection) (x1, y1, x2, y2 int, ok bool) {
 	return x1, y1, x2, y2, x1 <= x2 && y1 <= y2
 }
 
-// ApplyScreenSel paints StyleReverse on every cell in sel.
+// ApplyScreenSel paints StyleReverse and StyleSelected on every cell in sel.
 func ApplyScreenSel(g *Grid, sel *ScreenSelection) {
 	if sel == nil {
 		return
@@ -166,7 +166,7 @@ func ApplyScreenSel(g *Grid, sel *ScreenSelection) {
 	}
 	for y := y1; y <= y2; y++ {
 		for x := x1; x <= x2; x++ {
-			g.Cells[y*g.Cols+x].Style |= engine.StyleReverse
+			g.Cells[y*g.Cols+x].Style |= selectedStyle
 		}
 	}
 }

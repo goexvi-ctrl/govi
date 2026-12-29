@@ -2105,23 +2105,24 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         }
     }
 
-    // drawRow paints one grid row. Reverse-video cells are the selection
-    // highlight while one is active (tinted background, normal glyphs, like
-    // the macOS view); otherwise they render inverted.
+    // drawRow paints one grid row. Selected cells have a tinted background and
+    // normal glyphs, like the macOS view; the other reverse-video cells (error
+    // messages, a split screen's status lines) render inverted.
     private func drawRow(_ y: Int) {
         guard let s = rowText(y) else { return }
         let style = rowStyle(y).map(Array.init) ?? []
         let selBG = tintColor.withAlphaComponent(0.3)
         for (i, ch) in s.enumerated() {
-            let reverse = i < style.count && style[i] == "1"
-            if reverse {
+            let selected = i < style.count && style[i] == "2"
+            let reverse = i < style.count && (style[i] == "1" || style[i] == "3")
+            if selected || reverse {
                 // UIRectFill copies (ignoring alpha compositing); the tinted
                 // selection wash must blend over the background.
-                (selActive ? selBG : fgColor).setFill()
+                (selected ? selBG : fgColor).setFill()
                 UIRectFillUsingBlendMode(cellRect(i, y), .normal)
             }
             if ch != " " {
-                let fg = (reverse && !selActive) ? bgColor : fgColor
+                let fg = reverse ? bgColor : fgColor
                 drawChar(ch, col: i, row: y, color: fg)
             }
         }

@@ -849,8 +849,10 @@ func GoviRowText(h C.longlong, y C.int) (out *C.char) {
 }
 
 // GoviRowStyle returns a string the same length as GoviRowText's row in which
-// each character is '1' where that cell is highlighted (selection / reverse
-// video) and '0' otherwise (malloc'd; caller frees).
+// each character says how that cell is highlighted: '0' not at all, '1' an error
+// message in reverse video, '2' the selection (also over an error message), '3'
+// the standout text of a split screen's status line or of the divider above ex
+// output. Trailing '0's are left out. (malloc'd; caller frees).
 //
 //export GoviRowStyle
 func GoviRowStyle(h C.longlong, y C.int) (out *C.char) {
@@ -867,12 +869,18 @@ func GoviRowStyle(h C.longlong, y C.int) (out *C.char) {
 	flags := make([]byte, in.gr.Cols)
 	last := -1
 	for x := 0; x < in.gr.Cols; x++ {
-		if in.gr.At(x, int(y)).Style&engine.StyleReverse != 0 {
-			flags[x] = '1'
-			last = x
-		} else {
+		switch st := in.gr.At(x, int(y)).Style; {
+		case st&engine.StyleReverse == 0:
 			flags[x] = '0'
+			continue
+		case st&grid.StyleSelected != 0:
+			flags[x] = '2'
+		case st&grid.StyleDivider != 0:
+			flags[x] = '3'
+		default:
+			flags[x] = '1'
 		}
+		last = x
 	}
 	return C.CString(string(flags[:last+1]))
 }

@@ -25,6 +25,23 @@ type Glyph struct {
 	Style engine.Style
 }
 
+// Why a cell is in reverse video, for a host that does not draw every kind the
+// same way. The grid sets them together with engine.StyleReverse; a reversed
+// cell with neither is an error message.
+const (
+	// StyleSelected marks a cell the host's selection covers.
+	StyleSelected engine.Style = 1 << 7
+	// StyleDivider marks the text nvi writes in standout because the screen
+	// is split or ex output begins: a pane's status line, the "+=+=" row and
+	// the split screen's continue prompt.
+	StyleDivider engine.Style = 1 << 6
+)
+
+const (
+	selectedStyle = engine.StyleReverse | StyleSelected
+	dividerStyle  = engine.StyleReverse | StyleDivider
+)
+
 // Grid is a Rows x Cols rectangle of glyphs in row-major order, with the cursor
 // the frontend should draw. Rows includes the bottom status row.
 type Grid struct {
@@ -275,7 +292,7 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 				c := &cells[j-base]
 				st := c.Style
 				if j >= ds && j < de {
-					st |= engine.StyleReverse
+					st |= selectedStyle
 				}
 				// Continuation cells (Rune == 0) follow a wide glyph; leave them
 				// blank but advance the column so wrap math stays aligned.
@@ -330,10 +347,16 @@ func (g *Grid) composeScreen(sv engine.ScreenView, termW int, sel *Selection) {
 // wide, as the inter-screen divider: the text is drawn in reverse video while
 // the trailing pad stays normal, matching nvi's vs_modeline (standout text +
 // clrtoeol). The blank divider column between vertically split screens is left
-// untouched.
+// untouched. All of the text but an error message is marked StyleDivider.
 func (g *Grid) drawStatus(sv engine.ScreenView, coff, row, cols int) {
 	msg, _ := sv.Message()
-	end := g.drawRow(msg, coff, row, cols, func(int) engine.Style { return engine.StyleReverse })
+	inv := sv.MessageInverse()
+	end := g.drawRow(msg, coff, row, cols, func(i int) engine.Style {
+		if engine.InSpans(inv, i) {
+			return engine.StyleReverse
+		}
+		return dividerStyle
+	})
 	for x := end; x < cols; x++ {
 		g.set(coff+x, row, ' ', engine.StyleNormal)
 	}
@@ -422,7 +445,7 @@ func (g *Grid) composeOverlay(v engine.View, lines []string) {
 	}
 	y := top
 	if first && y <= bottom {
-		g.drawTextAt(divideStr, x0, y, bw, engine.StyleReverse)
+		g.drawTextAt(divideStr, x0, y, bw, dividerStyle)
 		y++
 	}
 	skip := n - (bottom - y + 1)
@@ -445,7 +468,7 @@ func (g *Grid) composeOverlay(v engine.View, lines []string) {
 	}
 	st := engine.StyleNormal
 	if split && !input {
-		st = engine.StyleReverse
+		st = dividerStyle
 	}
 	g.drawTextAt(prompt, x0, last, bw, st)
 	// The cursor waits just after the prompt (nvi vs_wait), or at the end of
@@ -608,7 +631,7 @@ func (g *Grid) composeEditor(v engine.View, sel *Selection) {
 				c := &cells[j-base]
 				st := c.Style
 				if j >= ds && j < de {
-					st |= engine.StyleReverse
+					st |= selectedStyle
 				}
 				// Continuation cells (Rune == 0) follow a wide glyph; the wide
 				// rune is drawn at the leading cell, so leave these blank but keep
@@ -961,7 +984,7 @@ func (g *Grid) drawLeftRight(dl engine.DisplayLine, lno int64, vp engine.Viewpor
 		for k, c := range gg.Cells {
 			st := c.Style
 			if dcol >= ds && dcol < de {
-				st |= engine.StyleReverse
+				st |= selectedStyle
 			}
 			x := coff + x0 + gg.X + k
 			if c.Rune != 0 {

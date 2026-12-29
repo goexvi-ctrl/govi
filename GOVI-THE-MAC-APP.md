@@ -81,8 +81,9 @@ for the default, contextual.
 
 Below the title bar is the file, laid out as in a terminal. Lines that hold
 only a `~` are past the end of it, and the last line of the window is where
-messages appear and where you type `:` commands. A red underline marks a word
-the spell checker does not know.
+messages appear and where you type `:` commands. Error messages are in inverse
+video, as in a terminal, unless you `:set noinverseerrors`. A red underline
+marks a word the spell checker does not know.
 
 The cursor is a blue box. It is a hollow outline while the window is not the
 one you are typing in.
@@ -479,7 +480,9 @@ error beeps instead.
 vi's split screens (`:Edit`, `:Next`, `:vsplit` and the rest) all live inside
 the one tab, as they do in a terminal. The app draws a thin frame
 around each, and a line where a terminal shows a column of `|` between
-side-by-side screens. The screens you are not in are dimmed a little.
+side-by-side screens. With the frames to separate them, the status lines are
+plain text where a terminal has them in inverse video. The screens you are not
+in are dimmed a little.
 
 *  Click in a screen to make it the active one. `^W` still works.
 *  The wheel scrolls the screen under the pointer, active or not.

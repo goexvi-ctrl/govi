@@ -2159,20 +2159,13 @@ final class GoviView: NSView, NSTextInputClient {
 
         let n = Int(GoviRows(handle))
 
-        // Selection highlight: fill the background of reverse-video cells before
-        // painting glyphs over them.
-        if selActive {
-            NSColor.selectedTextBackgroundColor.setFill()
-            for y in 0..<n {
-                guard let st = rowStyle(y) else { continue }
-                for (x, flag) in st.enumerated() where flag == "1" {
-                    cellRect(x, y).fill()
-                }
-            }
-        }
-
+        // Every row's highlights go below every row's glyphs.
+        let styles = (0..<n).map { Array((rowStyle($0) ?? "").utf8) }
         for y in 0..<n {
-            drawRow(y)
+            fillHighlights(y, styles[y])
+        }
+        for y in 0..<n {
+            drawRow(y, styles[y])
         }
 
         drawPaneChrome()
@@ -2259,10 +2252,35 @@ final class GoviView: NSView, NSTextInputClient {
         }
     }
 
-    private func drawRow(_ y: Int) {
+    // The GoviRowStyle flags drawn here. Its third, the standout text of a
+    // split screen, is left plain: drawPaneChrome frames the panes instead.
+    private static let errorCell = UInt8(ascii: "1")
+    private static let selectedCell = UInt8(ascii: "2")
+
+    // fillHighlights paints the background of row y's highlighted cells: the
+    // selection in the system's color, and an error message (the inverseerrors
+    // option) as a block of the text color. A run of cells is filled in one
+    // piece: cells are not a whole number of pixels wide, and filled singly
+    // they leave thin lines between them.
+    private func fillHighlights(_ y: Int, _ style: [UInt8]) {
+        var x = 0
+        while x < style.count {
+            let flag = style[x], start = x
+            while x < style.count && style[x] == flag { x += 1 }
+            switch flag {
+            case Self.selectedCell: NSColor.selectedTextBackgroundColor.setFill()
+            case Self.errorCell: fgColor.setFill()
+            default: continue
+            }
+            cellRect(start, y).union(cellRect(x - 1, y)).fill()
+        }
+    }
+
+    private func drawRow(_ y: Int, _ style: [UInt8]) {
         guard let s = screenRowText(y) else { return }
         for (i, ch) in s.enumerated() where ch != " " {
-            drawChar(ch, col: i, row: y, color: fgColor)
+            let error = i < style.count && style[i] == Self.errorCell
+            drawChar(ch, col: i, row: y, color: error ? bgColor : fgColor)
         }
     }
 
