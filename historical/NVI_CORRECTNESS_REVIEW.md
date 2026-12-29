@@ -1,5 +1,9 @@
 # govi vs the nvi correctness fixes: review findings
 
+> **Historical, superseded 2026-12-07; not maintained.** See
+> [README.txt](README.txt) and
+> [NVI_OPERATIONS_DIVERGENCES.md](../NVI_OPERATIONS_DIVERGENCES.md).
+
 Reviews each item in `NVI_CORRECTNESS_FIXES.md` and determines whether govi has
 the same defect. Behavioral items were checked by driving govi and nvi through
 identical input on identical headless terminals (the goterm harness) and diffing

@@ -1,5 +1,9 @@
 # govi vs nvi -- feature parity (fresh source audit)
 
+> **Historical, superseded 2026-12-07; not maintained.** See
+> [README.txt](README.txt) and
+> [NVI_OPERATIONS_DIVERGENCES.md](../NVI_OPERATIONS_DIVERGENCES.md).
+
 ## Corrections found (audit 2026-06-30)
 
 Every line re-verified against the actual source (nvi `vi/v_cmd.c`,

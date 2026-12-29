@@ -1,5 +1,9 @@
 # Fix plan: govi defects found vs the nvi correctness fixes
 
+> **Historical, superseded 2026-12-07; not maintained.** See
+> [README.txt](README.txt) and
+> [NVI_OPERATIONS_DIVERGENCES.md](../NVI_OPERATIONS_DIVERGENCES.md).
+
 Handoff for a future session. These are the issues from `NVI_CORRECTNESS_FIXES.md`
 that govi actually has, with root cause, exact locations, a concrete fix, and the
 verification that proves it. Findings detail is in `NVI_CORRECTNESS_REVIEW.md`.

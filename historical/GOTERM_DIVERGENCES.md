@@ -1,5 +1,9 @@
 # Fixing govi to match nvi (handoff from the goterm comparison work)
 
+> **Historical, superseded 2026-12-07; not maintained.** See
+> [README.txt](README.txt) and
+> [NVI_OPERATIONS_DIVERGENCES.md](../NVI_OPERATIONS_DIVERGENCES.md).
+
 This note is for the session that will fix govi so it matches nvi. The
 divergences below were found by driving govi and nvi through identical input on
 identical headless terminals (the `goterm` emulator) and diffing the rendered
