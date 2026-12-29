@@ -1630,7 +1630,6 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07) for i/a/I/A/o/O/s/c: the erase keys act again in each repetition, so `3ix<BS>y` gives `yyy` and `3i<BS>y` gives `y`. Repeats are silent (no erase bell) and run with abbreviations off; an abbreviation expanded while typing is repeated expanded. Test: engine/inscount_test.go TestCountedInsertErase.
 - **Decided -- keep govi's behavior (counted R):** nvi bug, not copied. With a count, nvi keeps characters typed and then erased in the first pass, so `3Rxy<BS><Esc>` gives `xxxypha` where `3Rx<Esc>` gives `xxxlpha`; without a count nvi treats `Rxy<BS><Esc>` and `Rx<Esc>` alike. Its R-to-append switch at the counted `<Esc>` skips txt_Rresolve. govi gives `xxxlpha` for both, as `3Rx<Esc>` does. Decided by: user (2026-12-07: "`3Rxy<BS><ESC>` should be the same as `3Rx<ESC>`"), confirmed in goterm (also `2Rxy<BS>`, `3Rxyz<BS><BS>`).
 - Found by: insmap "\<BS> with a count -- 3ix\<BS>y" and "^W / ^U / `<BS>` with a count"
-- Note (2026-12-29): the tests named here from engine/inscount_test.go were removed by commit 8518de0; the behavior is unchanged.
 
 <a id="D044"></a>
 
@@ -1645,7 +1644,6 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Notes: the same gap appears with wrapmargin/wraplen (`"3ia b c d e f"` with wraplen=20, wm=60: nvi wraps each repetition, govi puts them on one long line).
 - Fixed (2026-12-07): a counted insert runs the typed keys again count-1 times as one insert (nvi v_txt.c K_ESCAPE rcount / TXT_REPLAY), so \<CR>s, ^T/^D and wrapmargin/wraplen breaks repeat too, and o/O open a new line for each repetition even with no text (TXT_ADDNEWLINE). An arrow key applies the count at once (nvi's arrows are \<Esc>\<motion>a), so `3ifoo<Left>bar<Esc>` gives `foofoofobaro`. An insert of only plain characters is still repeated as one splice, so very large counts stay fast. Tests: engine/inscount_test.go TestCountedInsertMultiLine, TestCountedInsertArrow.
 - Found by: insmap "count repeat of multi-line / empty insert text"; normmisc "3o\<Esc> / 3O\<Esc> with no text typed"
-- Note (2026-12-29): the tests named here from engine/inscount_test.go were removed by commit 8518de0; the behavior is unchanged.
 
 <a id="D045"></a>
 
@@ -4337,7 +4335,6 @@ additions and 11 corrections (listed at the end of this section).
 - **Decided (user, 2026-12-08):** the ^Q half is changed by [D366](#D366): ^Q becomes literal-next as in nvi. ^S stays inserted.
 - Fixed (2026-12-08, user, via [D366](#D366)): ^Q is literal-next, no longer inserted; ^S is still inserted (KEEP). Test: TestCtrlQLiteralNext.
 - Found by: parity: parity-gaps-report #4 ("Insert-mode ^C"); gd1: GOTERM_DIVERGENCES.md #31
-- Note (2026-12-29): the tests named here from engine/inscount_test.go were removed by commit 8518de0; the behavior is unchanged.
 
 <a id="D223"></a>
 
