@@ -493,13 +493,13 @@ func fileCompletionSearchDir(dirPart, cwd string) (searchDir, displayDir string)
 		return cwd, ""
 	}
 	if strings.HasPrefix(dirPart, "/") {
-		searchDir = filepath.Clean(dirPart)
+		searchDir = cleanPath(dirPart)
 		if searchDir == "." {
 			searchDir = "/"
 		}
 		return searchDir, searchDir
 	}
-	searchDir = filepath.Join(cwd, dirPart)
+	searchDir = JoinPath(cwd, dirPart)
 	return searchDir, dirPart
 }
 
@@ -523,7 +523,7 @@ func expandPathTilde(word, cwd string) string {
 	}
 	if strings.HasPrefix(word, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, word[2:])
+			return JoinPath(home, word[2:])
 		}
 	}
 	return word

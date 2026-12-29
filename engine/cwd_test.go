@@ -9,7 +9,7 @@ import (
 )
 
 func TestExCdAndRead(t *testing.T) {
-	dir := t.TempDir()
+	dir := realTempDir(t)
 	sub := filepath.Join(dir, "sub")
 	if err := os.Mkdir(sub, 0o700); err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestExCdAndRead(t *testing.T) {
 }
 
 func TestExCdHome(t *testing.T) {
-	home := t.TempDir()
+	home := realTempDir(t)
 	t.Setenv("HOME", home)
 	e, _, _ := newTestEngine(t, "\n")
 	e.SetCwd("/tmp")

@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D609).
+  (D248-D610).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D609, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D610, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 609 (D001-D609). D258-D609 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 610 (D001-D610). D258-D610 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -685,7 +685,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
 - [KEEP] level 3: [D529](#D529) -- :set window=0 stored as 1 in govi -- decided: keep govi
 - [FIXED] level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
-- level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
+- [FIXED] level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
 - level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
 - [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
 - level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
@@ -767,6 +767,7 @@ These were not given a level:
 - [KEEP] [D607](#D607) -- a backslash quotes a blank in a file name
 - [FIXED] [D608](#D608) -- a map of an arrow or another special key did nothing
 - [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
+- level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
 
 ### nvi-bug group
 
@@ -786,7 +787,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D609 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D610 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -8841,8 +8842,8 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D531"></a>
 
-### D531 -- `:!pwd` after `:cd` prints the physical path in nvi, the logical path in govi
-- Kind: cosmetic
+### D531 -- `:!pwd` after `:cd` prints the physical path in nvi, the logical path in govi; `..` after a symbolic link names another file [FIXED]
+- Kind: behavior
 - Operation(s): `:cd`, then `:!pwd`
 - Fixture: `/tmp/cwpwd` containing `f`, `sub/` and `home/`, started from the directory `/tmp/cwpwd` reached through the macOS `/tmp` symlink; HOME is `/tmp/cwpwd/home`
 - Keys: `cd /tmp/cwpwd && ex -s f` with the script `cd sub`, `!pwd`, `cd`, `!pwd`, `q!`
@@ -8850,6 +8851,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `/tmp/cwpwd/sub` and `/tmp/cwpwd/home`.
 - Reproduced: hunt3 (files F24, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: only when the editor is started through a symlinked path; started from `/private/tmp/...` both print `/private/tmp/...`. Both paths are valid, so this is benign. Related: [D118](#D118) (`:cd` expansion), [D447](#D447) (`:sh` directory).
+- Notes (2026-12-29): not benign. govi took `..` out of a path as text, so with `lnk` a link to `real/sub`, `lnk/../n` was the `n` beside the link and not `real/n`, in a file argument, `:e`, `:r`, `:w`, `:cd` and `cdpath`; also as `../n` in a directory entered through a link. `:w! ../n` wrote the wrong file, with no message.
+- Fixed (2026-12-29, user: fix the cause): `..` is taken as the system takes it (`cleanPath` in engine/cwd.go), and `:cd` keeps the directory's own path, as nvi's getcwd gives it. The directory govi was started in keeps the name the shell gave it, as in nvi. Also for `govi -g` and file-name completion. 39 link and `..` cases compared with nvi. Tests: engine/cwd_d531_test.go; cmd/govi TestResolveOpenPathsThroughLink.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D532"></a>
@@ -9855,6 +9858,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: only in command mode. In text input nvi's arrows are maps to `<Esc>`, the motion and `a`, so a map of `k` or `a` changes them, too; govi's arrows there move within the input ([D223](#D223), decided) and take no notice of such maps.
 - Reproduced: 24 cases in a pty on both editors, 2026-12-29
 - Found by: follow-up of [D517](#D517), 2026-12-29
+
+<a id="D610"></a>
+
+### D610 -- A name below a regular file (`f/x`): a new file in nvi, an error in govi
+- Kind: behavior
+- Operation(s): a file argument, `:e`
+- Fixture: `f`, a regular file
+- Keys: `ex -s f/x` with the script `f`, `i`, `hi`, `.`, `w`, `q!`; or `:e f/x` in a session on `f`
+- nvi: opens it as a new file ("f/x: new file: empty file"); the `w` then fails: "Error: script, 3: f/x: Not a directory".
+- govi: "Error: f/x: Not a directory" at once; as an argument govi does not start, and `:e` stays in the file.
+- Notes: such a file can never be written.
+- Reproduced: 2026-12-29
+- Found by: follow-up of [D531](#D531), 2026-12-29
 
 ## Excluded / not counted
 

@@ -202,7 +202,11 @@ func TestExCdArgument(t *testing.T) {
 			t.Errorf("%q: error %v, want %q", c.cmd, err, c.err)
 		}
 	}
-	if err := e.exExecute("cd sub"); err != nil || e.Cwd() != filepath.Join(dir, "sub") {
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.exExecute("cd sub"); err != nil || e.Cwd() != filepath.Join(real, "sub") {
 		t.Errorf("cd sub: %v, cwd %q", err, e.Cwd())
 	}
 }

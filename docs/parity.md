@@ -209,7 +209,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `^D` (scroll) | yes | ✅ | ✅ | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode |
-| `!` | yes | 🟡 | 🟡 | filter/run shell command. Open: D531 (`:!pwd` after `:cd` prints the physical path in nvi, the logical one in govi). Deliberate differences: govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
+| `!` | yes | ✅ | ✅ | filter/run shell command. Deliberate differences: govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
 | `#` | yes | ✅ | ✅ | display numbered lines. Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `&` | yes | ✅ | ✅ | repeat substitution |
 | `*` | yes | ✅ | ✅ | execute buffer (alias of `@`). Deliberate difference (D494, D084): govi accepts an address (`:2*a` runs like `:2@a`) where nvi says "Usage: * [buffer]", and bare `:*a` runs the buffer where nvi fails ("unable to retrieve line 0") on a vi-yanked line |
@@ -222,13 +222,13 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `args` | yes | ✅ | ✅ | list correct, also when it is too long for one line |
 | `bg` | yes | ✅ | ✅ | background current screen |
 | `change` | yes | 🟡 | 🟡 | same ex-input display differences as `append` (D101, D500); see `append` |
-| `cd` | yes | 🟡 | 🟡 | Open: D531 (after `:cd` the later `:!pwd` prints the logical path; nvi the physical one). Deliberate difference (D392): nvi crashes on `cd` in a startup script (EXINIT, .exrc); govi runs it |
-| `chdir` | yes | 🟡 | 🟡 | see `cd` (D531, D392) |
+| `cd` | yes | ✅ | ✅ | Deliberate difference (D392): nvi crashes on `cd` in a startup script (EXINIT, .exrc); govi runs it |
+| `chdir` | yes | ✅ | ✅ | see `cd` (D392) |
 | `copy` | yes | ✅ | ✅ | |
 | `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490) |
 | `delete` | yes | ✅ | ✅ | |
 | `display` | yes | ✅ | ✅ | buffers / connections / screens / tags all answer as in nvi |
-| `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
+| `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D610 a name below a regular file (`f/x`) is an error, where nvi opens it as a new file that cannot be written; D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | 🟡 | 🟡 | Open: D540 (the "N files to edit" text is repeated on the first `:f` after every `:n`; nvi shows it only on the first `:f` after startup). Deliberate difference (D193): `^G` and `:f` with several arguments differ in the "N files to edit" text. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
@@ -484,7 +484,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 |---|---|---|---|
 | Split screens (`^W`, `:vsplit`, `:E`, `:resize`) | ✅ | ✅ | multi-pane rendering added to the grid frontend. Deliberate differences: `:Ta tag` then `:tagpop` in the new screen returns to the line where `:Ta` was typed, nvi to line 1 (D395); the rows behind the overlay are scrolled in govi, not in nvi, when ex output scrolls up over a screen not at the top of the file (D489) |
 | Job control (`^Z`, `:stop`, `:suspend`) | ✅ | — | GUI does not implement `Suspender` |
-| Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app shows its captured output (`bangcapture` always on; nvi has no GUI, so there is no catalog entry). Open: D531 `:!pwd` after `:cd` prints the logical path in govi, the physical one in nvi |
+| Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app shows its captured output (`bangcapture` always on; nvi has no GUI, so there is no catalog entry). |
 | Screen backgrounding (`:bg`/`:fg`) | ✅ | ✅ | engine-level screen management |
 | Redraw (`^L`/`^R`) | ✅ | — | terminal forces a full `Sync()` to recover a corrupted tty; ordinary paints still diff to changed cells and coalesce bursts (`refresh`). GUI has no tty to corrupt. Deliberate difference (D437, D105): after a wrapped colon line is shortened the terminal keeps the extra blank row until the command ends and GoVi.app drops it, where nvi leaves the erased glyphs drawn |
 | GoVi.app windows | — | 🟡 | Open: D441 a macOS window closed from another window's step skips its close prompt (the engine stays safe) |
@@ -514,8 +514,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 78 match nvi and
   24 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 51 matching nvi
-  and 22 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 54 matching nvi
+  and 19 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** 76 nvi options are settable: 61 are functional (46 match nvi, 15
@@ -530,8 +530,8 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
-  467 are fixed or closed (they match nvi now, apart from remainders noted in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 610 entries (D001-D610).
+  468 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 110 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and 32 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which

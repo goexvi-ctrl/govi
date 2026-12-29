@@ -176,10 +176,7 @@ func resolveOpenPaths(files []string) ([]string, error) {
 	cwd, _ := os.Getwd()
 	var paths []string
 	for _, f := range files {
-		p := f
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(cwd, p)
-		}
+		p := engine.JoinPath(cwd, f)
 		if _, err := osStat(p); err != nil {
 			cf, err := os.OpenFile(p, os.O_CREATE, 0o644)
 			if err != nil {

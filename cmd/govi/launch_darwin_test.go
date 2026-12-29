@@ -732,3 +732,22 @@ func TestHandoffToGUI_rejectsNewlineCwd(t *testing.T) {
 		t.Errorf("launch dir left holding %v", left)
 	}
 }
+
+// D531: GoVi.app is given the file the shell means by ".." after a link.
+func TestResolveOpenPathsThroughLink(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "real/sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real/sub", filepath.Join(dir, "lnk")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	got, err := resolveOpenPaths([]string{"lnk/../n"})
+	if err != nil || len(got) != 1 || got[0] != filepath.Join(dir, "real/n") {
+		t.Fatalf("lnk/../n = %q, %v", got, err)
+	}
+}

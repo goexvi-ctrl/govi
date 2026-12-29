@@ -42,6 +42,17 @@ func newTestEngine(t *testing.T, content string) (*Engine, *captureFrontend, str
 	return e, fe, path
 }
 
+// realTempDir is a temporary directory by its own path, with no symbolic link
+// in it (macOS has one in $TMPDIR), as :cd keeps it.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // cleanupEngine ends e when the test does: it closes the engine and removes
 // the recovery file its edits left, so the tests do not fill the recovery
 // directory (TestMain fails the run if any are left). A real session that

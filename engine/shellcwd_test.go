@@ -37,7 +37,7 @@ func (h *d447Host) catMarker(dir string) error {
 
 func d447Tree(t *testing.T) (dir, sub string) {
 	t.Helper()
-	dir = t.TempDir()
+	dir = realTempDir(t)
 	sub = filepath.Join(dir, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
