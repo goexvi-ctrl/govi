@@ -532,10 +532,10 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
   461 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 105 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 43 are open. Every open one is cited above by its number. Two of
-  them (D533, D536) are called deliberate there, because it
-  is proposed to keep them; there is no ruling yet.
+  Notes), 106 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 42 are open. Every open one is cited above by its number. One of
+  them (D536) is called deliberate there, because it
+  is proposed to keep it; there is no ruling yet.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

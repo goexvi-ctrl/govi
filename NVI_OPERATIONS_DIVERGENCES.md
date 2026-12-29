@@ -687,7 +687,7 @@ numbered list when the list is next renumbered.
 - level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
 - level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
 - level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
-- level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug)
+- [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
 - level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
 - level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count)
 - level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug)
@@ -923,6 +923,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D506](#D506) | KEEP | `:set columns=` wider than the terminal | user (2026-12-10) |
 | [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
 | [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
+| [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -8855,7 +8856,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D533"></a>
 
-### D533 -- `R` crossing the wraplen margin loses one original character in nvi
+### D533 -- `R` crossing the wraplen margin loses one original character in nvi [KEEP]
 - Kind: behavior
 - Operation(s): `R` with `wraplen`
 - Fixture: one line `the quick brown fox jumps over the lazy dog and keeps running far away`; `:set wl=20`
@@ -8863,7 +8864,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: line 2 is `YYY ZZZthe lazy dog and keeps running far awa` (the final `y` is gone).
 - govi: line 2 is `YYY ZZZhe lazy dog and keeps running far away`.
 - Reproduced: hunt3 (input F8, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: nvi looks buggy: it loses a character of the original text. The two also differ in how much of the original is replaced on the wrapped line (nvi replaced one more character, `t`, than govi). Non-R wraps (`i a o cw A`) match. Related: [D055](#D055), [D225](#D225), [D043](#D043). Proposed keep.
+- Notes: an nvi bug. At each wrap the last character of the original line is lost, and one character that was typed over stays behind (the `t`); two wraps end the line in `far aw`. In govi each typed character replaces one. Non-R wraps (`i a o cw A`) match. Related: [D055](#D055), [D225](#D225), [D043](#D043).
+- KEEP (user, 2026-12-29): text at the end of the line that was not typed over must stay. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D534"></a>
