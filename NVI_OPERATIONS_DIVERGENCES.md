@@ -689,7 +689,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
 - [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
 - level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
-- level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count)
+- [KEEP] level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count) -- decided: keep govi
 - [KEEP] level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug) -- decided: keep govi
 - level 4: [D537](#D537) -- abbreviation expansion overflow: stale char and message lifetime
 - level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
@@ -927,6 +927,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
 | [D525](#D525) | KEEP | `:w ./f` writes the current file `f` | user (2026-12-29) |
 | [D529](#D529) | KEEP | `:set window=0` is stored as 1 (nvi keeps 0 and crashes in vi) | user (2026-12-29) |
+| [D535](#D535) | KEEP | no bell, or "pending commands discarded", for a failed command with a `\|` in its own pattern or text (nvi bug) | user (2026-12-29) |
 | [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
@@ -8899,7 +8900,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D535"></a>
 
-### D535 -- A failed `:s` with `\|` rings the bell in nvi, not in govi
+### D535 -- A failed `:s` with `\|` rings the bell in nvi, not in govi [KEEP]
 - Kind: behavior
 - Operation(s): `:s` with a pattern that does not match
 - Fixture: three lines `abc`, `a+c`, `aac`
@@ -8907,7 +8908,9 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `No match found.` and 1 bell.
 - govi: `No match found.` and no bell.
 - Reproduced: hunt3 (display F19, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: a plain non-matching `:%s/zzz/X/` gives no bell in either. The bell comes from nvi's failed-regex path (`\|` is not special in a basic RE). Related: [D198](#D198) (wording), [D509](#D509).
+- Notes: a plain non-matching `:%s/zzz/X/` gives no bell in either. Related: [D198](#D198) (wording), [D509](#D509).
+- Cause (2026-12-29; the regex code, blamed here before, has no part in it): when a command fails, nvi looks for a `|` in the command's own text to guess whether more commands were waiting (ex/ex.c ex_cmd, `err:`). The `|` of the pattern is taken for a separator, so nvi reports "Ex command failed: pending commands discarded" though nothing was discarded; in vi that report is only a bell. In ex mode and with `verbose` set the text is shown. The same goes for a `|` in the replacement (`:s/zzz/a|b/`) and for a failed `:r !cmd|cmd`. Where commands are discarded (`:s/zzz/X/|p`), and for an address (`:/a\|b/`), both editors report it.
+- KEEP (user, 2026-12-29): nvi's report is false. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D536"></a>
