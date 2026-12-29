@@ -12,6 +12,5 @@ make -f "$here/govi.mk" -C "$root" govi-app
 
 app="$here/build/GoVi.app"
 echo "==> done: $app"
-echo "Open files from the command line with the launcher:"
-echo "    $here/govi <file> ...        (reuses a running GoVi.app)"
-echo "Put it on your PATH, e.g.:  ln -s $here/govi /usr/local/bin/govi"
+echo "To open files in GoVi.app from the command line:"
+echo "    govi -g file ..."
