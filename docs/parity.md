@@ -17,12 +17,16 @@ govi ships two frontends over one shared engine, so each gets its own column:
 - **govi** — the terminal editor.
 - **GoVi.app** — the native macOS GUI (renders the same engine grid).
 
+The iPad app (`gui/ios`) uses the same engine and grid. It has no column here;
+[`GOVI-ON-THE-IPAD.md`](../GOVI-ON-THE-IPAD.md) says what it lacks.
+
 Editing behavior is identical between the two; the columns diverge only for
 frontend-specific features (job control, redraw, GUI-only options).
 
-The authoritative behavior spec is the official manual in [`nvi.md`](nvi.md);
-[`nvi-index.md`](nvi-index.md) maps every command/option to its line there, so a
-parity row can be checked against the source description quickly.
+What nvi itself does decides every row. Its manual is in [`nvi.md`](nvi.md), and
+[`nvi-index.md`](nvi-index.md) maps the commands and options to their lines
+there. That file is a conversion with words and headings missing; the manual's
+source is `docs/vi.ref` in the nvi tree.
 
 **Status legend**
 
@@ -79,7 +83,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 |---|---|---|---|---|
 | `<space>` | yes | ✅ | ✅ | move right by columns |
 | `!` | yes | 🟡 | 🟡 | filter lines through a command (operator). Open: D014 `!n` / `!N` prompt for a command where nvi reruns the last one; D547 `!)` runs to the last line when no sentence ends. Deliberate differences: D205 govi echoes the expanded command; D236 `^C` aborts the filter and keeps the range (nvi deletes it) |
-| `"` | yes | 🟡 | 🟡 | select a buffer for the next yank, delete or put. Open: D546 `"aX` failing at column 0 leaves the buffer prefix pending |
+| `"` | yes | ✅ | ✅ | select a buffer for the next yank, delete or put |
 | `#` | yes | ✅ | ✅ | increment/decrement number under cursor. Deliberate difference (D589): when it fails after skipping blanks, nvi leaves the cursor on the character after them; govi does not move it |
 | `$` | yes | ✅ | ✅ | move to last column |
 | `%` | yes | ✅ | ✅ | move to match |
@@ -134,7 +138,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `T` | yes | ✅ | ✅ | backward to-char search in line. Deliberate differences: D063 see `,`; D064 `dT` `cT` `yT` with the target next to the cursor |
 | `U` | yes | ✅ | ✅ | restore current line. Deliberate differences: D503 `U` after a filter restores the cursor line; D504 the report counts only the line it changed |
 | `W` | yes | ✅ | ✅ | move to next bigword |
-| `X` | yes | 🟡 | 🟡 | delete char before cursor. Open: D546 see `"` |
+| `X` | yes | ✅ | ✅ | delete char before cursor |
 | `Y` | yes | ✅ | ✅ | yank line |
 | `ZZ` | yes | ✅ | ✅ | write (if modified, or, unlike nvi, if the last write failed: D523) and exit; a failed write keeps govi running. `ZQ` is not an nvi command; both say "Usage: ZZ" |
 | `a` | yes | 🟡 | 🟡 | append after cursor. Input mode: see the note below the tables. |
@@ -184,11 +188,15 @@ Home and End act as cursor keys or are ignored (nvi ends the insert); D285
 `^W` / `^U` after `^T` stop at the insert start (nvi erases earlier text); D051
 `^X` takes up to 6 hex digits unless `nounicode`; D042 with `verbose`, at the
 start of the first line nvi shows two messages for `^W` and `^U`, govi one;
-D371 `A)<Esc>` in one write flashes showmatch; D150 a tab typed over a change
+D371 `A)<Esc>` in one write flashes showmatch; D594 pasted text goes in as it was
+copied: autoindent, `wrapmargin`, `wraplen`, showmatch, abbreviations and `:map!`
+do not act on it, and an `<Esc>` in it does not end the insert; D150 a tab typed over a change
 that holds tabs.
 
 **Not tied to one key.** Open: D539 `^S` in command mode says "^S isn't a vi
-command" (nvi shows nothing); D554 see `:`. Deliberate differences: D200 govi
+command" (nvi shows nothing); D554 see `:`. Deliberate differences: D597 the
+first edit of a file that another program has changed says "File changed on disk
+since it was read"; D200 govi
 adds "Movement past the end-of-file" for counts past the end; D208 govi repaints
 while a command is pending (two-key commands, a bare count, `"`), nvi leaves a
 stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
@@ -201,7 +209,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `^D` (scroll) | yes | ✅ | ✅ | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode |
-| `!` | yes | 🟡 | 🟡 | filter/run shell command. Open: D526 (nvi passes the output of `!cmd` through raw; govi drops blank-only output and trailing blank lines, turns a CR into a line break and adds a final newline); D531 (`:!pwd` after `:cd` prints the physical path in nvi, the logical one in govi). Deliberate differences: govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
+| `!` | yes | 🟡 | 🟡 | filter/run shell command. Open: D526 (nvi passes the output of `!cmd` through raw; govi drops blank-only output and trailing blank lines, turns a CR into a line break and adds a final newline); D531 (`:!pwd` after `:cd` prints the physical path in nvi, the logical one in govi). Deliberate differences: govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
 | `#` | yes | ✅ | ✅ | display numbered lines. Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `&` | yes | ✅ | ✅ | repeat substitution |
 | `*` | yes | ✅ | ✅ | execute buffer (alias of `@`). Deliberate difference (D494, D084): govi accepts an address (`:2*a` runs like `:2@a`) where nvi says "Usage: * [buffer]", and bare `:*a` runs the buffer where nvi fails ("unable to retrieve line 0") on a vi-yanked line |
@@ -218,7 +226,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `chdir` | yes | 🟡 | 🟡 | see `cd` (D531, D392) |
 | `copy` | yes | ✅ | ✅ | |
 | `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490) |
-| `delete` | yes | 🟡 | 🟡 | Open: D080 (`:0,2d 3` errors on the 0 in govi; nvi uses the count and ignores the 0) |
+| `delete` | yes | ✅ | ✅ | |
 | `display` | yes | ✅ | ✅ | buffers / connections / screens / tags all answer as in nvi |
 | `edit` | yes | 🟡 | 🟡 | after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
@@ -244,15 +252,15 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `previous` | yes | ✅ | ✅ | |
 | `print` | yes | ✅ | ✅ | Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `put` | yes | ✅ | ✅ | |
-| `quit` | yes | ✅ | ✅ | Deliberate differences: (D194) a modified buffer is refused with "No write since last change (use ! to override)" instead of nvi's "File modified since last complete write; write or use ! to override"; `:wq` on a temporary buffer exits silently (nvi first shows "File is a temporary; exit will discard modifications"). (D523, user decision) after any failed write -- whole buffer or a range, this file or another, append or not -- `:q`, and the other commands that leave the buffer (`:e`, `:n`, `:prev`, `:rew`, the tag commands, `^^`, `:recover`), refuse without `!` with "The last write of NAME failed; write or use ! to override", even when the buffer had no changes; nvi lets them go ahead (after a truncated write the file's text is then lost). A later successful write of the whole buffer clears this. A refused write (read-only, file exists, partial range, newer on disk, backup failure, no safety copy) does not count, as it leaves the file alone. GoVi.app's close-window warning covers it too. Not covered (D523): `:cd`'s refusal and the `:!` "modified" warning ignore it, and `^G` and showmode still call such a buffer unmodified |
-| `read` | yes | ✅ | ✅ | Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` of the current file; govi does not. In vi, `:r !cmd` read from the terminal shows only ":" on the bottom row while a pasted command line is read (D318) |
+| `quit` | yes | ✅ | ✅ | Deliberate differences: (D194) a modified buffer is refused with "No write since last change (use ! to override)" instead of nvi's "File modified since last complete write; write or use ! to override". A temporary buffer (no file named) that holds text refuses `:q`, `:wq`, `:x` and `ZZ` with "File is a temporary; exit will discard modifications", as nvi does for `:wq`; for `:q` nvi says "File modified since last complete write". An empty one, or `:wq!`, exits silently (nvi first shows the message). (D523, user decision) after any failed write -- whole buffer or a range, this file or another, append or not -- `:q`, and the other commands that leave the buffer (`:e`, `:n`, `:prev`, `:rew`, the tag commands, `^^`, `:recover`), refuse without `!` with "The last write of NAME failed; write or use ! to override", even when the buffer had no changes; nvi lets them go ahead (after a truncated write the file's text is then lost). A later successful write of the whole buffer clears this. A refused write (read-only, file exists, partial range, newer on disk, backup failure, no safety copy) does not count, as it leaves the file alone. GoVi.app's close-window warning covers it too. Not covered (D523): `:cd`'s refusal and the `:!` "modified" warning ignore it, and `^G` and showmode still call such a buffer unmodified |
+| `read` | yes | 🟡 | 🟡 | Open: D365 (in vi, `:r !` with an empty `shell` option shows its message on the status row; nvi on the screen with a continue prompt). Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` of the current file; govi does not. In vi, `:r !cmd` read from the terminal shows only ":" on the bottom row while a pasted command line is read (D318) |
 | `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept). Deliberate differences: opening a file that has a recovery file says "recovery file exists; use :recover % to restore it" (D352); recovery-file names and format are govi's own (D244, D132); files in `recdir` that belong to another user are not used (D603) |
 | `resize` | yes | ✅ | ✅ | grow/shrink current split |
 | `rewind` | yes | ✅ | ✅ | |
 | `s` (substitute) | yes | 🟡 | 🟡 | Open: D090 (the case escapes convert Unicode letters in govi, ASCII only in nvi); D535 (a failed `:s` whose pattern holds an alternation `\|` rings the bell in nvi, not in govi). Deliberate differences: (D090) a mode `\U` / `\L` after a pending one-shot `\u` / `\l` keeps the one-shot, so `\u\L&` capitalizes (`hELLO` -> `Hello`) and `\l\UBAR` gives `bAR`; nvi keeps one case state, so the mode drops the one-shot (`hello`, `BAR`); the rest is nvi's: a one-shot after a mode ends the mode (`\Ubar\ubaz` -> `BARBaz`, `\L\uXX\E!` -> `XX!`), `\e` / `\E` end a mode and a pending one-shot alike, and a later one-shot or mode replaces an earlier one of the same kind. Where nvi has bugs govi keeps its own result: a flag directly after a count (`s/a/b/ 1g`) works (D273, D402); a count of 0 matches nothing (D299); a count of 2^32 or more is not wrapped (D403); `\>` matches at the start of a later match of a `g` substitution (D338); the cursor after `y` at a `c` prompt stays on the last change (D233); govi also accepts `:sub`...`:substitute` (D130) |
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
 | `set` | yes | 🟡 | 🟡 | Open: D559 (a trailing backslash in a sourced `set` line is an error in nvi, accepted in govi); D542 (in `ex -s`, a `set` error is printed after the output of later commands). Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's, with no `modeline` entry (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` are out of scope (D139, D137) |
-| `shell` | yes | 🟡 | 🟡 | interactive shell (both frontends implement RunShell). Open: D365 (in vi, `:sh` / `:r !` with an empty `shell` option shows its message on the status row; nvi on the screen with a continue prompt). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
+| `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
 | `source` | yes | 🟡 | 🟡 | Open: D559 (a trailing backslash in a sourced `set` line is an error in nvi, accepted in govi) |
 | `stop` | yes | ✅ | — | job control; terminal only |
 | `suspend` | yes | ✅ | — | job control; terminal only |
@@ -273,7 +281,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `vsplit` | yes | ✅ | ✅ | |
 | `write` | yes | 🟡 | 🟡 | Open: D525 (`:w ./f` onto the current file by another spelling is refused with "exists, not written" in nvi, written in govi); D526 (the output of `:w !cmd` is shown raw by nvi, re-lined by govi; see `!`). Deliberate difference (D322): nvi adds "write lock was unavailable" on `:w!` of the current file. Writes into the file itself, as nvi does: a link stays a link, hard links see the new text, and the inode, owner and mode are kept (catalog D522). Deliberate differences: (1) before it truncates an existing regular file, govi writes a safety copy of the text to `recdir` in its recovery-file format (option `writecopy`; for another file or an unnamed buffer the copy is named for the target, so `vi -r TARGET` recovers it); if the copy cannot be made the write is refused, saying why ("NAME: no safety copy (WHY), not written; use ! to override"), and `w!` writes without it -- nvi truncates regardless. (2) When a write fails after the truncation, nvi's "NAME: WARNING: FILE TRUNCATED" is followed by "The text is in a recovery file; recover it with vi -r NAME", and that copy is kept, even across `:q!` and a clean exit, until a later write of the whole buffer to that file succeeds. (3) A ^C before the truncation leaves the file untouched; a ^C during the write is reported as a failed write (nvi counts an interrupted write as a success). (4) A forced write (`w!`) of a file without write permission replaces it and keeps its mode (catalog D110, user decision; nvi: Permission denied); only this case uses a temp file and rename. (5) Any failed write makes leaving the buffer need `!` (see `quit`; catalog D523) |
 | `wn` | yes | 🟡 | 🟡 | write and go to next file. Open: D113 (when `:wn>>` or a range write fails to switch, govi joins the write message and the refusal with "; " where nvi shows two lines) |
-| `wq` | yes | ✅ | ✅ | the write is as `write` (safety copy, catalog D522); a failed write keeps govi running. Deliberate difference (D194): `:wq` on a temporary buffer exits without nvi's "File is a temporary" message; see `quit` |
+| `wq` | yes | ✅ | ✅ | the write is as `write` (safety copy, catalog D522); a failed write keeps govi running. Deliberate difference (D194): `:wq` on an empty temporary buffer exits without nvi's "File is a temporary" message; see `quit` |
 | `xit` | yes | ✅ | ✅ | writes if the buffer is modified or, unlike nvi, if the last write failed (catalog D523); the write is as `write` |
 | `yank` | yes | ✅ | ✅ | |
 | `z` | yes | ✅ | ✅ | window of lines around a line (`-` `.` `+` `^` `=`, count, `#` `l` `p` flags), sized by the `window` option as in nvi; in vi the lines go to the output overlay. Deliberate differences: nvi drops one character where it wraps long output in the vi overlay (D488); the rows behind the overlay are scrolled in govi, not in nvi (D489) |
@@ -281,7 +289,8 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 
 **Missing ex commands:** `open`, `perl`, `perldo`, `script`, `tcl` (out of
 scope by design; nvi answers "not yet implemented" or "Vi was not loaded with
-...", govi "The NAME command is unknown": D135).
+...", govi "The NAME command is unknown": D135). `:script` does work in nvi's vi
+mode; in ex mode both editors say it is only available in vi mode.
 
 **govi-only ex commands:** `:gopls[!] c[allers] | d[efinition] |
 i[mplementations] | r[eferences]` asks gopls (see the `gopls` option, which it
@@ -308,7 +317,7 @@ line in nvi); D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
 address of 0"); D543 (a backslash-newline continuation inside an ex command is
 not honored); D554 (when one command gives two messages, govi shows one; nvi
-shows both with a continue prompt); D080 (`:0,2d 3`, see `delete`).
+shows both with a continue prompt).
 Deliberate differences: a `/RE/` address starts at the next line, not at the
 cursor column (D077); a script line that holds only an address, and `set list`
 or `1p` lines, do not abort the script as they do in nvi (nvi bugs) (D175, D331); the exit
@@ -433,7 +442,7 @@ name or abbreviation only, never by a prefix.
 | `bangcapture` | no | ✅ | ✅ (always on) | Off (terminal default): `:!cmd` runs on the terminal as in nvi -- the normal screen, the terminal as its input and output (interactive programs work), then the continue prompt there, where `:` runs another ex command; `:r !cmd` reads the terminal (its output still goes into the file), with the full-screen display kept and no prompt, as nvi's FILTER_READ; if it ends with a message (a utility killed by a signal; a nonzero exit fails silently, as in nvi) the message is written on the terminal and the continue prompt waits there. On: govi's capture -- the output is shown in the editor's output area over the screen, and `:r !cmd` gets an empty input. GoVi.app has no terminal to give (its host implements no `TerminalRunner`): always on, `:set nobangcapture` gives "set: the bangcapture option may not be turned off". `:mkexrc` writes it only when it is on in the terminal |
 | `writecopy` | no | ✅ | ✅ | Number, default 256. A write goes into the file itself, as nvi's does (a link stays a link; owner, mode and inode are kept; devices can be written). Before it truncates an existing regular file, govi writes a safety copy of the text being written to the recovery directory, in its recovery-file format, so that if the write fails or is cut short `vi -r NAME` recovers the text; the failure message says so. `writecopy` is the largest text, in megabytes, that is copied: larger writes, and every write when it is 0, are made without the copy. When the copy cannot be made the write is refused, saying why, and `w!` writes without it. `:set all` lists it among govi's own options as `writecopy=256`; `:mkexrc` does not write it (D522) |
 | `fixeol` | no | ✅ | ✅ | On (default): a write ends the file with a newline, as nvi's does. Off: a last line that was read without a newline is written without one. That goes for that line only: a line added after it gives both a newline, deleting it leaves a last line that has one, and undo brings the missing newline back. Then `J` and `:join` on the last line, and `:$join`, remove its newline (D600); nothing else takes one away. Whatever the setting, such a file is marked "[noeol]" on the line shown when it opens, by `^G` and `:f`, and by a write that leaves the newline out. `:set all` lists it among govi's own options; `:mkexrc` writes it only when it is off (D599) |
-| `inverseerrors` | no | ✅ | ✅ | On (default): error messages are in inverse video, as nvi shows them -- on the status row (only the message text; in a row of messages joined with "; ", only the errors), in the output area, in ex mode (Q) and the startup output (the terminal's standout, as nvi: only when standard input is a terminal), and on the terminal after a `:!`. GoVi.app draws them with its highlight. Off: they look like any other message. `:set all` lists it among govi's own options as `inverseerrors` / `noinverseerrors`; `:mkexrc` writes it only when it is off |
+| `inverseerrors` | no | ✅ | ✅ | On (default): error messages are in inverse video, as nvi shows them -- on the status row (only the message text; in a row of messages joined with "; ", only the errors), in the output area, in ex mode (Q) and the startup output (the terminal's standout, as nvi: only when standard input is a terminal), and on the terminal after a `:!`. GoVi.app draws them in inverse only while there is a selection. Off: they look like any other message. `:set all` lists it among govi's own options as `inverseerrors` / `noinverseerrors`; `:mkexrc` writes it only when it is off |
 | `gopls` | no | ✅ | ✅ | Off (default): `^]` looks the word up in the tags files, as nvi does. On: `^]` in a file named `*.go` asks [gopls](https://go.dev/gopls), the Go language server, for the definition of the name under the cursor, so it finds the right one of several with the same name. The jump is a tag jump: `^T` returns, and a modified buffer is not left for another file. gopls sees the text of modified buffers, not the files. `:gopls` asks its other questions (govi-only ex commands, above). The option also turns on `:gr`, `:gc`, `:gi`, `:gd` and the vi commands `gr`, `gc`, `gi`, `gd`, `gn`, `gp` (govi-only vi commands, above). `:tag` and other files use the tags files as before; when gopls has no answer `^]` says so and does not try them. It is found in `PATH`, `$GOBIN`, `$GOPATH/bin` or `~/go/bin`, started by the first `^]` or `:gopls` for each module (the nearest `go.work`, else `go.mod`), and ended when the editor quits or by `:set nogopls` once no other screen has the option on; it takes several hundred megabytes. `^C` stops the wait for an answer. Refused with `secure` (gopls runs the go command). Not possible on the iPad, where no program can be run. `:set all` lists it among govi's own options; `:mkexrc` writes it only when it is on |
 
 ---
@@ -464,6 +473,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | `-` (= `-s`) historic | yes | ✅ | translated like `+cmd` (nvi v_obsolete) |
 | `-n` skip startup files/EXINIT | no | ✅ | govi extension (nvi has no such flag; its `-s` also skips startup as part of batch mode, as does govi's) |
 | `-N` skip the open-time recovery check | no | ✅ | govi extension: govi looks for a recovery file when it opens a file (nvi only for `-r`/`:recover`) and says "recovery file exists" (D352); `-N` turns that off. The look reads only headers of `recover.<name>.*`, says "Looking for recovery files; ^C to stop" after a second, and ^C stops it. Terminal only (GoVi.app always looks); never in ex batch mode |
+| `-h`, `--help` | no | ✅ | govi extension: prints a summary of the flags and exits (nvi: "illegal option -- h", exit 1) |
 | `-g` / `-G` GUI launch | no | ✅ | govi extensions (GoVi.app); `-G` = launch and wait |
 
 ---
@@ -476,7 +486,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | Job control (`^Z`, `:stop`, `:suspend`) | ✅ | — | GUI does not implement `Suspender` |
 | Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app shows its captured output (`bangcapture` always on; nvi has no GUI, so there is no catalog entry). Open: D526 nvi passes the output of `!cmd` and `w !cmd` through raw, govi re-lines it; D531 `:!pwd` after `:cd` prints the logical path in govi, the physical one in nvi |
 | Screen backgrounding (`:bg`/`:fg`) | ✅ | ✅ | engine-level screen management |
-| Redraw (`^L`/`^R`) | ✅ | — | terminal forces a full `Sync()` to recover a corrupted tty; ordinary paints still diff to changed cells and coalesce bursts (`refresh`). GUI has no tty to corrupt. Deliberate difference (D437, D105): after a wrapped colon line is shortened the grid keeps the extra blank row until the command ends, where nvi leaves the erased glyphs drawn |
+| Redraw (`^L`/`^R`) | ✅ | — | terminal forces a full `Sync()` to recover a corrupted tty; ordinary paints still diff to changed cells and coalesce bursts (`refresh`). GUI has no tty to corrupt. Deliberate difference (D437, D105): after a wrapped colon line is shortened the terminal keeps the extra blank row until the command ends and GoVi.app drops it, where nvi leaves the erased glyphs drawn |
 | GoVi.app windows | — | 🟡 | Open: D441 a macOS window closed from another window's step skips its close prompt (the engine stays safe) |
 
 ---
@@ -512,19 +522,20 @@ Differences that belong to no single command or option above.
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
-  aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 12
+  aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
-  safe writes, the final newline and error display.
+  safe writes, the final newline, error display and gopls.
 - **Command line:** every nvi flag is accepted (section 4), including ex batch
   `-s`, the `ex`/`view` program names (plus `goex`/`goview` spellings) and the
   historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.
-  govi adds `-n` (skip startup files), `-N` (skip the govi-only look for recovery
+  govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 567 entries (D001-D567).
-  431 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 84 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 52 are open: 49 await a fix or a decision and 3 are kept for now
-  pending a ruling. Every open one is cited above by its number.
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 605 entries (D001-D605).
+  457 are fixed or closed (they match nvi now, apart from remainders noted in
+  Notes), 102 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 46 are open. Every open one is cited above by its number. Five of
+  them (D514, D517, D518, D533, D536) are called deliberate there, because it
+  is proposed to keep them; there is no ruling yet.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
