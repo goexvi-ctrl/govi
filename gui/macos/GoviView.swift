@@ -28,7 +28,8 @@ final class GoviView: NSView, NSTextInputClient {
     // The handle of this view's embedded engine (one per window).
     let handle: Int64
 
-    // documentTitle is the file name shown in the window title bar.
+    // documentTitle is the file name shown in the window title bar and on the
+    // tab: the file the active screen edits (EditorWindow.fileChanged).
     var documentTitle = "Untitled"
 
     // Pending marked (uncommitted) text from a dead key or IME, e.g. the "¨"
@@ -242,7 +243,14 @@ final class GoviView: NSView, NSTextInputClient {
         }
         padding = Settings.padding
         spellEnabled = Settings.spellChecking
-        GoviSetMode(handle, Settings.selectionMode.code) // live-update this tab's mode
+        // Only a change of the Selection mode setting itself reaches this
+        // tab's mode: any other setting (a font size step, the spelling
+        // toggle) leaves a mode the tab chose with :set mode alone.
+        let mode = Settings.selectionMode.code
+        if mode != lastSettingsMode {
+            lastSettingsMode = mode
+            GoviSetMode(handle, mode)
+        }
         font = Settings.editorFont
         characterSpacing = Settings.characterSpacing
         lineSpacing = Settings.lineSpacing
@@ -254,6 +262,9 @@ final class GoviView: NSView, NSTextInputClient {
         updateTitle()
         needsDisplay = true
     }
+
+    // lastSettingsMode is the Selection mode setting last seen (settingsChanged).
+    private var lastSettingsMode = Settings.selectionMode.code
 
     // textRows is the editable line count (the status line is excluded).
     var textRows: Int { max(1, rows - 1) }
@@ -385,7 +396,8 @@ final class GoviView: NSView, NSTextInputClient {
             syncWorkingDirectory()
         }
         if GoviShouldQuit(handle) != 0 {
-            // windowShouldClose prompts when there are unsaved changes.
+            // The editor has made its own checks: :q refuses to leave a
+            // modified buffer, and quits only from the last screen.
             window?.close()
             return
         }
@@ -394,10 +406,32 @@ final class GoviView: NSView, NSTextInputClient {
         case 2: flash()
         default: NSSound.beep()
         }
+        refresh()
+        armTimer()
+    }
+
+    // refresh brings the title, the grid and the window up to date with the
+    // editor, after something other than input changed it (a save from the
+    // menu, a screen made active by the host).
+    func refresh() {
+        if !engineBusy { syncFile() } // mid-command, step() does it afterwards
         updateTitle()
         recompose()
         needsDisplay = true
-        armTimer()
+    }
+
+    // fileChanged is called with the file the active screen edits (an
+    // absolute path, "" for a buffer with no name) when it is not the one
+    // last reported: after :e, :n, :f, a write that names the buffer, or a
+    // switch of split screens.
+    var fileChanged: ((String) -> Void)?
+    private var lastFilePath: String?
+
+    private func syncFile() {
+        let p = bridgeString(GoviFilePath(handle))
+        if p == lastFilePath { return }
+        lastFilePath = p
+        fileChanged?(p)
     }
 
     private func recompose() {
@@ -557,18 +591,11 @@ final class GoviView: NSView, NSTextInputClient {
 
     func updateTitle() {
         guard !engineBusy else { return } // step() updates it after the command
-        var base = documentTitle
-        if let c = GoviTitle(handle) {
-            let t = String(cString: c)
-            GoviFree(c)
-            if !t.isEmpty {
-                base = t
-            }
-        }
         guard let w = window else { return }
         // Tab labels use the document name only; dimensions go in the window
-        // subtitle (title bar), shared across all tabs in the group.
-        w.title = base
+        // subtitle (title bar), shared across all tabs in the group. The name
+        // follows the file being edited (fileChanged).
+        w.title = documentTitle
         updateTitleBarSubtitle()
         updateModeIndicator()
         reconcileTabBar()
@@ -1047,13 +1074,60 @@ final class GoviView: NSView, NSTextInputClient {
         return ((Int32(s), c.y), (Int32(e - 1), c.y))
     }
 
-    // lineCells returns the inclusive screen-cell span of the visible row at c,
-    // skipping the line-number gutter on buffer rows.
+    // lineCells returns the inclusive screen-cell span a triple-click at c
+    // selects. On buffer text that is the whole line of the file, every row
+    // it wraps onto, less the line-number gutter: what Copy then takes. Where
+    // an end of a long line is out of sight (scrolled out of the pane, or off
+    // to the side with leftright set) the span stops at the last of the
+    // line's rows that shows; setLineSel still selects the whole line.
+    // Elsewhere (the status line, an overlay, ex output) it is the row.
     private func lineCells(at c: ScreenCell) -> (ScreenCell, ScreenCell) {
+        if let fx = firstBufferX(onRow: c.y), let pane = activePaneGeom() {
+            let line = cellToPos((max(c.x, fx), c.y)).line
+            let lo = posCellVis((line, 0))
+            let hi = posCellVis((line, max(0, lineLength(line) - 1)))
+            var first = lo.cell, last = hi.cell
+            if !lo.visible {
+                var y = c.y
+                while y > pane.roff, lineOnRow(y - 1) == line { y -= 1 }
+                first = (firstBufferX(onRow: y) ?? fx, y)
+            }
+            if !hi.visible {
+                var y = c.y
+                while y < pane.roff + pane.rows - 1, lineOnRow(y + 1) == line { y += 1 }
+                last = (pane.coff + pane.cols - 1, y)
+            }
+            return (first, last)
+        }
         let len = screenRowText(Int(c.y))?.count ?? 0
-        let startX = firstBufferX(onRow: c.y) ?? 0
-        let endX = Int32(max(Int(startX), len - 1))
-        return ((startX, c.y), (endX, c.y))
+        return ((0, c.y), (Int32(max(0, len - 1)), c.y))
+    }
+
+    // lineOnRow is the line of the file that row y of the active pane shows,
+    // or nil if it shows none.
+    private func lineOnRow(_ y: Int32) -> Int64? {
+        guard let fx = firstBufferX(onRow: y) else { return nil }
+        return cellToPos((fx, y)).line
+    }
+
+    // lineLength is the length of a line of the file in engine columns (one
+    // per Unicode scalar).
+    private func lineLength(_ line: Int64) -> Int { lineText(line).unicodeScalars.count }
+
+    // setLineSel is setScreenSel for a selection by lines (a triple-click and
+    // what is dragged or shift-clicked from it). On buffer text the selection
+    // is whole lines of the file, from the first column of the first to the
+    // end of the last, also where a long line runs out of the pane and the
+    // cells stop short of it.
+    private func setLineSel(_ a: ScreenCell, _ b: ScreenCell, block: Bool) {
+        setScreenSel(a, b, block: block)
+        guard selBufBacked else { return }
+        var lo = cellToPos(a), hi = cellToPos(b)
+        if caretBefore(hi, lo) { swap(&lo, &hi) }
+        let end = lineLength(hi.line)
+        selEdit = ((lo.line, 0), (hi.line, end))
+        selDrawA = (lo.line, 0)
+        selDrawB = (hi.line, max(0, end - 1))
     }
 
     // extendSelection updates the moving end of the active drag (or shift-extend)
@@ -1078,9 +1152,9 @@ final class GoviView: NSView, NSTextInputClient {
         case .line:
             let (gs, ge) = lineCells(at: c)
             if cellBefore(c, granLo) {
-                setScreenSel(granHi, gs, block: dragBlock)
+                setLineSel(granHi, gs, block: dragBlock)
             } else {
-                setScreenSel(granLo, ge, block: dragBlock)
+                setLineSel(granLo, ge, block: dragBlock)
             }
         }
         step()
@@ -1179,7 +1253,7 @@ final class GoviView: NSView, NSTextInputClient {
                 granLo = ls
                 granHi = le
                 screenDragAnchor = ls
-                setScreenSel(ls, le, block: dragBlock)
+                setLineSel(ls, le, block: dragBlock)
             }
             step()
             return
@@ -1294,8 +1368,9 @@ final class GoviView: NSView, NSTextInputClient {
 
     // The tab bar's "+" button is shown by AppKit when this is found in the key
     // window's responder chain; it adds a new tab to this window's group.
+    // Like File > New Tab, the tab is on a throwaway temporary buffer.
     @objc override func newWindowForTab(_ sender: Any?) {
-        EditorWindow.openTab(in: window, path: "")
+        EditorWindow.openScratchTab(in: window)
     }
 
     // MARK: - Clipboard (Edit menu / standard shortcuts)
@@ -1303,10 +1378,11 @@ final class GoviView: NSView, NSTextInputClient {
     // bufferCopyRange is editRange, but for a whole-line (triple-click) buffer
     // selection it extends the end to the next line's start so copy/cut include
     // the trailing newline and a full line round-trips. The last line, which has
-    // no following newline, is left as-is.
+    // no following newline, is left as-is. Such a selection ends at the end of
+    // its last line (setLineSel), so the line after it is the next one.
     private func bufferCopyRange() -> (Int64, Int, Int64, Int)? {
         guard let r = editRange() else { return nil }
-        if selGranularity == .line && r.2 < GoviLineCount(handle) {
+        if selGranularity == .line && selBufBacked && r.2 < GoviLineCount(handle) {
             return (r.0, r.1, r.2 + 1, 0)
         }
         return r
@@ -1379,7 +1455,7 @@ final class GoviView: NSView, NSTextInputClient {
         step()
     }
 
-    private func bridgeString(_ c: UnsafeMutablePointer<CChar>?) -> String {
+    func bridgeString(_ c: UnsafeMutablePointer<CChar>?) -> String {
         guard let c = c else { return "" }
         defer { GoviFree(c) }
         return String(cString: c)

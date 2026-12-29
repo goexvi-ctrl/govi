@@ -249,17 +249,20 @@ window" gives every file opened from the Finder, from Open… or by `govi -g` a
 window of its own, and "Tab of front window" adds them to the window you were
 last working in.
 
-The tab is labeled with the name of the file it was opened on. Save As and
-`:f name` change the label. `:e other.txt` and `:w name` do not, so a tab can
-show one name while you edit another file; `^G` says which file you are in.
+The tab is labeled with the name of the file you are editing in it, and the
+label follows you. Go to another file with `:e other.txt` or `:n`, rename the
+buffer with `:f name` or Save As, or click in another
+[split screen](#split-screens), and the tab takes that file's name. `:w name`
+writes a copy and leaves you in the file you were in, so the label stays.
 
-GoVi also remembers which file each tab was opened on, so that opening the
-same file again brings its tab forward and does not open a second one. Only
-Save As changes what it remembers. After `:e other.txt` the tab still counts
-as the first file: opening that file from the Finder brings this tab forward,
-and opening `other.txt` from the Finder gives a second tab on it. When one
-file does get into two tabs, the second is read-only while the first holds
-the file's lock, as it would be in two terminals.
+GoVi also knows which files each tab has open, in any of its split screens
+and in those put away with `:bg`. Opening one of them again, from the Finder
+or with `govi -g`, brings its tab forward and does not open a second one. If
+the file is in a split screen other than the active one, that screen becomes
+the active one. If it is only in a background screen the tab comes forward
+and no more; `:fg` shows the file. A file can still get into two tabs, when
+you `:e` it in a second one. The second is then read-only while the first
+holds the file's lock, as it would be in two terminals.
 
 A new window's size is set in Settings as rows and columns. Resize a window
 and the text is laid out again to fit, as in a terminal window. With Settings ▸
@@ -268,15 +271,14 @@ Show rows×columns in title bar, the title bar shows the current size, such as
 
 ### Untitled buffers
 
-File ▸ New, File ▸ New Tab and starting GoVi with no file all give you a
-buffer called Untitled. It is vi's temporary file: there is a scratch file
-behind it in the system's temporary folder, and that file is deleted when the
-tab closes.
+File ▸ New, File ▸ New Tab, the + button of the tab bar and starting GoVi with
+no file all give you a buffer called Untitled. It is vi's temporary file:
+there is a scratch file behind it in the system's temporary folder, and that
+file is deleted when the tab closes.
 
 To keep what you type there, use File ▸ Save As… (Shift-Cmd-S). It asks for a
-name, writes the file, and the tab is that file from then on. `:w name` saves
-the text just as well and makes the buffer that file's, but the tab goes on
-saying Untitled.
+name, writes the file, and the tab is that file from then on. `:w name` does
+the same from the `:` line.
 
 Plain `:w` and Cmd-S are of no use in an Untitled buffer. They write to the
 scratch file, which is thrown away regardless. So vi's commands for leaving,
@@ -293,12 +295,6 @@ Settings ▸ Initial directory. That is where `:e name`, `:w name` and `:!ls`
 look. The one that `govi -g` opens when given no file works in the directory
 of your shell instead.
 
-The + button of the tab bar gives a slightly different Untitled buffer, one
-with no scratch file behind it. Save As and `:w name` work there as above.
-Plain `:w` and Cmd-S fail for want of a file name, `:q` refuses in vi's usual
-words for unsaved changes, and Cmd-W asks with Save, Don't Save and Cancel,
-where Save goes on to ask for a name.
-
 ### The mouse
 
 | Action | Effect |
@@ -306,7 +302,7 @@ where Save goes on to ask for a name.
 | Click | Put the cursor there. In a split screen, also make that screen the active one. |
 | Drag | Select, in reading order |
 | Double-click | Select a word; keep the button down and drag to add whole words |
-| Triple-click | Select a row of the screen; drag to add whole rows |
+| Triple-click | Select a line of the file; drag to add whole lines |
 | Option-drag | Select a rectangle |
 | Shift-click | Move the end of the selection to the click |
 | Command-click | Show the [tooltip](#word-tooltips) for the word, if it has one. With `tooltip=off`, an ordinary click. |
@@ -334,8 +330,10 @@ first pressed stays fixed and the other end goes to the click, so you can
 click before the selection as well as after it. With nothing selected,
 Shift-click selects from the cursor to the click. A selection begun with a
 double-click grows by whole words, and one begun with a triple-click by whole
-rows. A row is a line of the screen: a long line that wraps takes several, and
-a triple-click selects the one you clicked.
+lines. These are lines of the file: a long line that wraps over several rows
+of the screen is selected whole. Where there is no file under the pointer, on
+the status line or in the output of a command, a triple-click selects the row
+of the screen.
 
 A selection of text of the file belongs to the text. Scroll, and the highlight
 moves with it. A rectangle, or a selection that takes in anything else, stays
@@ -396,11 +394,9 @@ where you were typing.
 
 Settings ▸ Selection mode is the setting for new tabs. `set mode=...` in
 `.exrc` overrides it, since the startup files are read afterwards. A change of
-the Selection mode in Settings is applied to the tabs that are open as well.
-At present so is nearly any other change there: all but the default colors and
-the initial directory, and also a step in font size and the spelling switch in
-the Edit menu. Each puts every open tab back to the mode Settings names,
-undoing a `:set mode` typed in a tab or read from `.exrc`.
+the Selection mode in Settings is applied to the tabs that are open as well,
+over a `:set mode` typed in a tab or read from `.exrc`. The other settings
+leave the mode of open tabs alone.
 
 The terminal `govi` accepts the option and does nothing with it.
 
@@ -421,7 +417,10 @@ What Copy puts on the clipboard depends on what is selected:
    screen.
 
 Cut works where [the `mode` option](#selections-and-the-mode-option) lets
-typing replace the selection. Elsewhere it beeps; use Copy, or vi's `d`.
+typing replace the selection. Elsewhere it beeps; use Copy, or vi's `d`. Cut
+removes what Copy would have copied, so lines selected by triple-click go
+whole. Typing over the same lines replaces their text and Backspace removes
+it, and both leave the newline that ends the last of them.
 
 Paste follows the same rule as typing. Where the selection would be replaced
 by typing, a paste replaces it. Everywhere else, with or without a selection,
@@ -493,9 +492,14 @@ menu. A right-click does not change the active screen, so click in a screen
 first.
 
 Cmd-W closes the whole tab and every screen in it, where `:q` closes one
-screen. Be careful with it. The question about unsaved changes looks only at
-the active screen. Changes in another screen of the tab, or in one put away
-with `:bg`, are lost without a question, by Cmd-W and by Cmd-Q alike.
+screen. It asks first about each file in the tab that has unsaved changes,
+one at a time: the file in the active screen, then those in the other
+screens, then those put away with `:bg`. A screen that is asked about becomes
+the active one, so you see the file in question. A background screen stays
+where it is, and the question says that the file is in one. Two screens on
+one file are asked about once. Cancel stops there and leaves the tab open,
+with whatever you had already saved along the way saved. Cmd-Q goes through
+every tab the same way.
 
 ### Spell checking
 
@@ -873,11 +877,12 @@ of what govi does to keep your text, all of which the app does too.
 
 macOS adds its own commands for tabs and for the list of open windows.
 
-Save is not quite `:w`. It leaves out two of vi's checks: it writes a buffer
-that has the `readonly` option set, and after `:f name` it writes over a file
-of that name that already exists. `:w` refuses in both cases until you add
-`!`. Save and Save As… report a failure in a dialog. `:w` reports it on the
-last line, as vi does, and says more about what went wrong.
+Save is `:w`, and refuses what `:w` refuses: a buffer that has the `readonly`
+option set, a file changed on disk since you read it, and after `:f name` a
+file of that name that already exists. A dialog gives vi's reason, where `:w`
+would have put it on the last line. To write regardless, type `:w!`. Save As…
+makes none of these checks. Its panel asks before it replaces a file, and
+that is the only question.
 
 ### What the Mac app does not do
 

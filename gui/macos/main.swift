@@ -18,21 +18,59 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     let window: NSWindow
     let view: GoviView
-    var path: String // the file this window is editing ("" = untitled)
+    // path is the file the tab's active screen is editing ("" = untitled). It
+    // follows the editor (:e, :n, :f, a switch of split screens): see
+    // fileChanged.
+    var path: String
     private let tempFileToDelete: String? // nvi-style vi.XXXXXX temp, removed on close
 
     // anyOpen reports whether any editor window exists.
     static var anyOpen: Bool { !windows.isEmpty }
 
-    // anyEditing reports whether a window/tab is editing path.
+    // anyEditing reports whether a window/tab is editing path, or will be:
+    // a file waiting in a tab's argument list (:n) counts.
     static func anyEditing(path: String) -> Bool {
         let p = LaunchPath.normalize(path)
-        return windows.contains { LaunchPath.normalize($0.path) == p }
+        return windows.contains { $0.edits(p, pending: true) }
     }
 
     // focus brings the window/tab editing path to the front, if it is open.
     static func focus(path: String) {
-        existing(path: LaunchPath.normalize(path))?.window.makeKeyAndOrderFront(nil)
+        let p = LaunchPath.normalize(path)
+        existing(path: p)?.show(p)
+    }
+
+    // edits reports whether some screen of this tab, displayed or in the
+    // background, is on the file at p (a normalized path). Mid-command the
+    // editor cannot be asked: go by the file the tab was last seen on.
+    private func edits(_ p: String, pending: Bool = false) -> Bool {
+        if p.isEmpty { return false }
+        let r = p.withCString {
+            GoviHasFile(view.handle, UnsafeMutablePointer(mutating: $0), pending ? 1 : 0)
+        }
+        return r < 0 ? path == p : r != 0
+    }
+
+    // show brings the tab to the front for the file at p, which it edits. If
+    // the file is in a split screen that is not the active one, that screen
+    // becomes active.
+    private func show(_ p: String) {
+        window.makeKeyAndOrderFront(nil)
+        if view.engineBusy || p == path { return }
+        p.withCString { GoviShowFile(view.handle, UnsafeMutablePointer(mutating: $0)) }
+        view.refresh()
+    }
+
+    // fileChanged follows the editor to the file its active screen is on now,
+    // so the tab is named after what is in it, and a file it has left is no
+    // longer taken for open here.
+    private func fileChanged(_ file: String) {
+        let p = LaunchPath.normalize(file)
+        if p == path { return }
+        path = p
+        view.documentTitle = LaunchPath.displayTitle(for: p)
+        // A `govi -G` waiting on the file this tab has left can go on.
+        WaitCoordinator.shared.checkComplete()
     }
 
     // keyEditor returns the editor owning the key window, if any.
@@ -133,9 +171,11 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         openTab(in: keyWindow, path: scratchPath(), cwd: Settings.resolvedInitialDirectory)
     }
 
-    // existing returns the window already editing path, if any.
+    // existing returns the window already editing path, if any: in its
+    // active screen for preference, else in any of its screens.
     private static func existing(path p: String) -> EditorWindow? {
-        p.isEmpty ? nil : windows.first(where: { $0.path == p })
+        if p.isEmpty { return nil }
+        return windows.first(where: { $0.path == p }) ?? windows.first(where: { $0.edits(p) })
     }
 
     // openPaths opens one or more files according to Settings.openFilesIn. In tab
@@ -152,7 +192,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         case .newWindow:
             for p in normalized {
                 if let w = existing(path: p) {
-                    w.window.makeKeyAndOrderFront(nil)
+                    w.show(p)
                 } else {
                     _ = open(path: p, cwd: cwd, silent: silent)
                 }
@@ -217,7 +257,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             let other = own == nil ? existing(path: p) : nil
             let beside = other != nil && session.map { sessionModified($0, i) } ?? false
             if let w = own ?? other, !beside {
-                w.window.makeKeyAndOrderFront(nil)
+                w.show(p)
                 if session == nil { anchor = w.window }
                 landed.append(w)
                 continue
@@ -283,6 +323,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         view = GoviView(frame: frame, handle: handle)
         super.init()
         view.documentTitle = LaunchPath.displayTitle(for: self.path)
+        view.fileChanged = { [weak self] file in self?.fileChanged(file) }
         window.contentView = view
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -391,7 +432,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             busy.view.afterCommand { NSApp.terminate(nil) }
             return false
         }
-        for w in windows where GoviModified(w.view.handle) != 0 || GoviTempPending(w.view.handle) != 0 {
+        for w in windows where GoviUnsaved(w.view.handle) != 0 {
             w.window.makeKeyAndOrderFront(nil) // show which document is prompting
             if !w.confirmClose() { return false }
         }
@@ -399,19 +440,44 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     // confirmClose returns true when the window/tab may close. When
-    // Settings.warnOnUnsavedClose is set and the buffer is modified, the user
-    // is prompted to save, discard, or cancel.
+    // Settings.warnOnUnsavedClose is set, the user is asked to save, discard,
+    // or cancel for each file the close would lose text of. That is every
+    // such file of the tab, not the active screen's alone: closing the tab
+    // ends its other split screens and its background screens too.
     private func confirmClose() -> Bool {
-        // A temp buffer with content warns even when "unmodified" (after :w), since
-        // closing still discards the throwaway -- like :q.
-        if !Settings.warnOnUnsavedClose
-            || (GoviModified(view.handle) == 0 && GoviTempPending(view.handle) == 0) {
+        // A temp buffer with content counts even when "unmodified" (after :w),
+        // since closing still discards the throwaway -- like :q.
+        if !Settings.warnOnUnsavedClose || GoviUnsaved(view.handle) == 0 {
             return true
         }
+        GoviCloseCheckBegin(view.handle)
+        while true {
+            let next = GoviCloseCheckNext(view.handle)
+            if next == 0 { return true }
+            // The file asked about is now the active screen, if it is
+            // displayed: show it behind the question. (Below zero, a command
+            // is running and nothing could be asked: do not close.)
+            view.refresh()
+            if next < 0 || !confirmCloseFile() {
+                GoviClearQuit(view.handle)
+                view.refresh()
+                return false
+            }
+        }
+    }
+
+    // confirmCloseFile asks about the file the close check is at, and saves
+    // it if asked to. It returns false when the close is not to go on:
+    // Cancel, or a save that failed.
+    private func confirmCloseFile() -> Bool {
+        let name = view.bridgeString(GoviCloseCheckName(view.handle))
+        let kind = GoviCloseCheckKind(view.handle)
+        let temporary = kind & 1 != 0
+        let background = kind & 2 != 0
 
         let alert = NSAlert()
         alert.alertStyle = .warning
-        if GoviIsTemporary(view.handle) != 0 {
+        if temporary {
             // A govi -g temp buffer has no real file name; writing it is pointless
             // (it is deleted on close), so make the discard explicit and offer
             // Save As rather than a misleading plain Save.
@@ -421,23 +487,66 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             alert.addButton(withTitle: "Discard")
             alert.addButton(withTitle: "Cancel")
         } else {
-            let displayName = path.isEmpty ? "Untitled" : (path as NSString).lastPathComponent
+            let displayName = name.isEmpty ? "Untitled" : (name as NSString).lastPathComponent
             alert.messageText = "Do you want to save the changes made to “\(displayName)”?"
             alert.informativeText = "Your changes will be lost if you don't save them."
             alert.addButton(withTitle: "Save")
             alert.addButton(withTitle: "Don't Save")
             alert.addButton(withTitle: "Cancel")
         }
+        if background {
+            alert.informativeText += " It is in a background screen of this tab."
+        }
 
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            return saveForClose()
+            return saveClosing(name: name, rename: temporary || name.isEmpty)
         case .alertSecondButtonReturn:
             return true
         default:
-            GoviClearQuit(view.handle)
             return false
         }
+    }
+
+    // saveClosing writes the file the close check is at: to its own name, or,
+    // for a buffer that has none worth keeping (rename), to one the user
+    // chooses. Returns false on error or cancel.
+    private func saveClosing(name: String, rename: Bool) -> Bool {
+        var target = ""
+        if rename {
+            let panel = savePanel(named: name)
+            guard panel.runModal() == .OK, let url = panel.url else { return false }
+            target = (url.path as NSString).standardizingPath
+        }
+        let failed = target.isEmpty
+            ? GoviCloseCheckSave(view.handle, nil) != 0
+            : target.withCString { GoviCloseCheckSave(view.handle, UnsafeMutablePointer(mutating: $0)) != 0 }
+        if failed {
+            reportSaveFailure(of: target.isEmpty ? name : target)
+            return false
+        }
+        return true
+    }
+
+    // reportSaveFailure says that a save failed, and why, in the editor's own
+    // words (GoviSaveError): Cmd-S refuses what :w refuses.
+    private func reportSaveFailure(of target: String) {
+        let alert = NSAlert()
+        alert.messageText = "The document could not be saved."
+        var why = view.bridgeString(GoviSaveError(view.handle))
+        let hint = "; use ! to override"
+        if why.hasSuffix(hint) {
+            why = String(why.dropLast(hint.count)) + ". To write it anyway, type :w! in the editor."
+        }
+        if !why.isEmpty {
+            alert.informativeText = why
+        } else if target.isEmpty {
+            alert.informativeText = "No file name."
+        } else {
+            alert.informativeText = "“\(target)” could not be written."
+        }
+        alert.alertStyle = .warning
+        alert.runModal()
     }
 
     // save writes the buffer with :w (current file). Returns false on error.
@@ -449,18 +558,10 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             return false
         }
         if GoviSave(view.handle, nil) != 0 {
-            let alert = NSAlert()
-            alert.messageText = "The document could not be saved."
-            if path.isEmpty {
-                alert.informativeText = "No file name."
-            } else {
-                alert.informativeText = "“\(path)” could not be written."
-            }
-            alert.alertStyle = .warning
-            alert.runModal()
+            reportSaveFailure(of: path)
             return false
         }
-        view.updateTitle()
+        view.refresh() // the message line says what was written, as after :w
         return true
     }
 
@@ -472,12 +573,14 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             view.afterCommand { [weak self] in self?.saveAs() }
             return false
         }
-        let panel = savePanel()
+        let panel = savePanel(named: path)
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         return writeBuffer(path: url.path)
     }
 
-    private func savePanel() -> NSSavePanel {
+    // savePanel is a save panel in the tab's working directory, offering the
+    // name of the file at name.
+    private func savePanel(named name: String) -> NSSavePanel {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         if let c = GoviCwd(view.handle) {
@@ -487,7 +590,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
                 panel.directoryURL = URL(fileURLWithPath: dir)
             }
         }
-        panel.nameFieldStringValue = LaunchPath.displayTitle(for: path)
+        panel.nameFieldStringValue = LaunchPath.displayTitle(for: name)
         return panel
     }
 
@@ -499,39 +602,12 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             GoviSaveAs(view.handle, UnsafeMutablePointer(mutating: ptr)) == 0
         }
         if !saved {
-            let alert = NSAlert()
-            alert.messageText = "The document could not be saved."
-            if std.isEmpty {
-                alert.informativeText = "No file name."
-            } else {
-                alert.informativeText = "“\(std)” could not be written."
-            }
-            alert.alertStyle = .warning
-            alert.runModal()
+            reportSaveFailure(of: std)
             return false
         }
         path = std
         view.documentTitle = LaunchPath.displayTitle(for: path)
-        view.updateTitle()
-        return true
-    }
-
-    private func saveForClose() -> Bool {
-        var target = path
-        let rename = target.isEmpty || GoviIsTemporary(view.handle) != 0
-        if rename {
-            let panel = savePanel()
-            guard panel.runModal() == .OK, let url = panel.url else {
-                GoviClearQuit(view.handle)
-                return false
-            }
-            target = url.path
-        }
-        let ok = rename ? writeBuffer(path: target) : save()
-        if !ok {
-            GoviClearQuit(view.handle)
-            return false
-        }
+        view.refresh()
         return true
     }
 }
@@ -941,7 +1017,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditorWindow.openScratchTab(in: tabHost)
     }
 
-    // The "+" button in the tab bar routes here through the responder chain.
+    // The "+" button in the tab bar routes here through the responder chain
+    // when no editor view is in it (GoviView.newWindowForTab otherwise).
     @objc func newWindowForTab(_ sender: Any?) {
         EditorWindow.openScratchTab(in: tabHost)
     }

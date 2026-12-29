@@ -251,9 +251,9 @@ In addition to vi keys, the window supports the usual GUI text affordances:
   `:!cmd` output, or the ex (Q) transcript — in reading order, like a terminal.
   **Option-click-drag** selects an axis-aligned rectangle instead.
 - **Double-click** selects the word under the pointer; **triple-click** selects
-  the row. Word boundaries use the engine's vi rules on buffer rows and the
-  displayed text elsewhere. **Shift-click** extends the selection from where it
-  began.
+  the line of the file, every row it wraps onto (the row, off buffer text).
+  Word boundaries use the engine's vi rules on buffer rows and the displayed
+  text elsewhere. **Shift-click** extends the selection from where it began.
 - **Cmd-C** (Edit ▸ Copy) copies the selection regardless of origin: buffer text
   when the selection is wholly editable (so line numbers are excluded), otherwise
   exactly what is on screen.
