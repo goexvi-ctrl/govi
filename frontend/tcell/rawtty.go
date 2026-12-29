@@ -332,7 +332,9 @@ func (q *quoteTracker) note(ev tc.Event) {
 		q.prevV = false
 		return
 	}
-	if k.Key() == tc.KeyCtrlV {
+	// An <escape> and a ^V read together are one event (see inputKey).
+	escV := k.Key() == tc.KeyRune && k.Rune() == 'v' && k.Modifiers() == tc.ModCtrl|tc.ModAlt
+	if k.Key() == tc.KeyCtrlV || escV {
 		q.rec.noteCtrlV()
 		q.prevV = true
 		return

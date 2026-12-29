@@ -8626,7 +8626,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the terminal front end decodes `^[[A` as the Up key before the colon line sees the `^V`, so no map is defined ("No command map entries").
 - Reproduced: fixmaps2 agent (goterm), 2026-12-10; same at HEAD before the D159 change
 - Notes: not an nvi bug. Related: [D517](#D517), [D366](#D366) (literal-next).
-- Fixed (2026-12-10, follow nvi): the terminal front end records the bytes it reads (frontend/tcell/rawtty.go), and a cursor, editing or function key that follows a ^V goes to the engine as those bytes: the `<escape>` quoted and the rest as text, on the colon line, the ex a/i/c line and in text input (`:map Q ^V<Up>` lists `Q  ^[[A`). [D517](#D517) (cursor keys are not maps) unchanged; GoVi.app has no terminal keys. Left: `A<Up>^V<Down>x` is [D223](#D223). Tests: frontend/tcell/quotekey_test.go TestEscSeqLen, TestQuoteTrackerD516, TestQuotedKeyInputD516.
+- Fixed (2026-12-10, follow nvi): the terminal front end records the bytes it reads (frontend/tcell/rawtty.go), and a cursor, editing or function key that follows a ^V goes to the engine as those bytes: the `<escape>` quoted and the rest as text, on the colon line, the ex a/i/c line and in text input (`:map Q ^V<Up>` lists `Q  ^[[A`). [D517](#D517) (cursor keys are not maps) unchanged; GoVi.app has no terminal keys. Left: `A<Up>^V<Down>x` is [D223](#D223). Tests: frontend/tcell/quotekey_test.go TestEscSeqLen, TestQuoteTrackerD516, TestQuotedKeyInputD516. 2026-12-29: an `<escape>` and the `^V` after it that are read together (`^V<Esc>^V<Home>` in one burst) are one event of the decoder, whose `^V` was not counted, so the next key was lost; it is counted now.
 - Found by: fixmaps2 agent
 
 <a id="D517"></a>

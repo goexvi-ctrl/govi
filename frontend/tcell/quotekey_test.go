@@ -51,6 +51,15 @@ func TestQuoteTrackerD516(t *testing.T) {
 	if got := q.quotedSeq(up); got != nil {
 		t.Errorf("taken twice: %q", got)
 	}
+	// "<escape>^V" in one read is one event.
+	rec.add([]byte("\x16\x1b\x16\x1bOH"))
+	home := namedEv(tc.KeyHome)
+	for _, ev := range []tc.Event{namedEv(tc.KeyCtrlV), tc.NewEventKey(tc.KeyRune, 'v', tc.ModCtrl|tc.ModAlt), home} {
+		q.note(ev)
+	}
+	if got := string(q.quotedSeq(home)); got != "\x1bOH" {
+		t.Errorf("after <escape>^V: %q", got)
+	}
 	// What a stopped tty dropped is forgotten.
 	rec.add([]byte("\x16\x1b[C"))
 	rec.reset()
