@@ -99,9 +99,9 @@ returns to the browser.
   the text-input system can swallow them — on a real iPad it consumes both
   before a `UIKeyCommand` ever fires — so `^F`, `^D`, `^]` (tags) and friends
   reach the engine. The arrows and PageUp/PageDown/Home/End are
-  `UIKeyCommand`s with priority over the system focus engine. `^^` and `^_`
-  cannot be typed this way on a US keyboard, as `charactersIgnoringModifiers`
-  leaves out Shift; the toolbar's `Ctrl` gives them.
+  `UIKeyCommand`s with priority over the system focus engine. Control with
+  `6` or `-` is `^^` or `^_` whether or not Shift is down, since
+  `charactersIgnoringModifiers` leaves Shift out (`controlScalar`).
 - **On-screen keyboard**: a toolbar above the keyboard supplies what it
   lacks — `esc`, a sticky `Ctrl` (arms the next tapped character as its C0
   control code), `tab`, `:`, `/`, and the arrow keys. Backspace is `^?`,

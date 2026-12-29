@@ -328,9 +328,9 @@ attached and the on-screen keyboard is hidden.
 Everything on the keyboard does what it does in a terminal vi:
 
 *  Escape, and Control with any letter, reach the editor. So do `^]`, `^[`
-   and `^\`, and Control-Space for `^@`. For `^^` and `^_`, tap Ctrl on the
-   key bar and then type `^` or `_`: Control-Shift-6 and Control-Shift-minus
-   do not give them.
+   and `^\`, and Control-Space for `^@`. `^^` is Control-6 and `^_` is
+   Control-minus, with or without Shift; on a layout that has `^` or `_`
+   elsewhere, Control with that key works too.
 *  The arrows, Page Up, Page Down, Home and End work.
 *  A key held down repeats, so you can hold `j` to run down a file.
 *  Cmd-C, Cmd-X, Cmd-V and Cmd-A are Copy, Cut, Paste and Select All, on the

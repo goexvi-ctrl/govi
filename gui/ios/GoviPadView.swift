@@ -615,8 +615,8 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             return true
         }
         if mods.contains(.control),
-           let scalar = key.charactersIgnoringModifiers.unicodeScalars.first,
-           scalar.isASCII {
+           let scalar = Self.controlScalar(typed: key.characters,
+                                           unmodified: key.charactersIgnoringModifiers) {
             sendControl(scalar)
             startKeyRepeat(keyCode: key.keyCode, delay: keyRepeatInitialDelay) { [weak self] in
                 self?.sendControl(scalar)
@@ -624,6 +624,24 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             return true
         }
         return false
+    }
+
+    // controlScalar is the character a Control chord stands for, which
+    // sendControl turns into a control character. typed is what the key gives
+    // with its modifiers and unmodified what it gives without them. The key
+    // that has ^ gives ^^ and the key that has _ gives ^_, with or without
+    // Shift; on many layouts, the US one among them, those are 6 and -, which
+    // unmodified reports even with Shift down.
+    static func controlScalar(typed: String, unmodified: String) -> Unicode.Scalar? {
+        for s in [typed, unmodified] {
+            switch s.unicodeScalars.first {
+            case "^", "6", "\u{1e}": return "^"
+            case "_", "-", "\u{1f}": return "_"
+            default: break
+            }
+        }
+        guard let scalar = unmodified.unicodeScalars.first, scalar.isASCII else { return nil }
+        return scalar
     }
 
     // Arrows and paging do still arrive as key commands (with priority over
