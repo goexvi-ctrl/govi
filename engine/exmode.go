@@ -1277,11 +1277,21 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 	e.colonEditKey(ev, colonEditOpts{
 		onEnter: func(cmd string) {
 			s.colon = nil
+			echo := ":" + cmd
+			if s.exCont != "" {
+				echo = cmd
+			}
+			if e.ExLineContinues(cmd) {
+				e.exEcho(echo)
+				s.exCont += cmd + "\n"
+				return
+			}
+			cmd, s.exCont = s.exCont+cmd, ""
 			trimmed := trimExBlanks(cmd)
 			switch trimmed {
 			case "vi", "visual", "vis":
 				if e.scr.opts.Bool("open") { // else exVisual's error
-					e.exEcho(":" + cmd)
+					e.exEcho(echo)
 					e.exitExMode()
 					return
 				}
@@ -1295,7 +1305,7 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 				}
 				return
 			}
-			e.exEcho(":" + cmd)
+			e.exEcho(echo)
 			if err := e.exExecute(cmd); err != nil {
 				for _, m := range strings.Split(err.Error(), "\n") {
 					if m == "" {

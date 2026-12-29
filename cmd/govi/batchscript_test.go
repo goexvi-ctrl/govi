@@ -188,3 +188,28 @@ func TestRun_startupCmdCommaD317(t *testing.T) {
 		t.Errorf("-c 1,2p +3,4p: exit %d stderr %q, want 1 %q", code, stderr, want)
 	}
 }
+
+// TestRun_batchContinuedLines: a script line that ends in a backslash takes in
+// the next one, as nvi's ex_txt reads it; an error names the line its command
+// starts on. A script that ends there does not run the command (D543).
+func TestRun_batchContinuedLines(t *testing.T) {
+	for _, c := range []struct {
+		script       string
+		code         int
+		stdout, file string
+	}{
+		{"1s/a/X\\\nY/\ng/b/s/b/c/\\\ns/$/!/\nwq\n", 0, "", "X\nY\nc!\n"},
+		{"1s/a/X\\\nY/\nbogus\nwq\n", 1, "script, 3: The bogus command is unknown\n", "a\nb\n"},
+		{"1p\\\n2p\nwq\n", 1, "script, 1: Usage: [line [,line]] p[rint] [count] [#l]\n" +
+			"script, 1: Ex command failed: pending commands discarded\n", "a\nb\n"},
+		{"a\nx\\\n.\nwq\n", 0, "", "a\nb\nx\\\n"},
+		{"1d|w\\\n", 1, "", "a\nb\n"},
+	} {
+		file := writeFixture(t, "a\nb\n")
+		code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file}, true, c.script)
+		got, err := os.ReadFile(file)
+		if code != c.code || stdout != c.stdout || stderr != "" || err != nil || string(got) != c.file {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q, file %q", c.script, code, stdout, stderr, got)
+		}
+	}
+}

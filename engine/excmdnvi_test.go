@@ -149,7 +149,7 @@ func TestExPrintFlags(t *testing.T) {
 // '|' (nvi ex_append.c ex_aci), so ":g/s/c" deletes the matches and
 // ":g/a/a|X" appends X after each (nvi's "Illegal address" abort there is
 // the D094 range bug and is not copied). Text after a/i/c itself is a usage
-// error.
+// error. A <newline> in the body has a backslash before it (D543).
 func TestExGlobalAppendInsertChange(t *testing.T) {
 	const fF = "a line\ntwo spaces\nlast\nmore a\n"
 	runUaCases(t, fF, 1, []uaCase{
@@ -158,8 +158,8 @@ func TestExGlobalAppendInsertChange(t *testing.T) {
 		{"g/a/a|X", "", "a line\nX\ntwo spaces\nX\nlast\nX\nmore a\nX"},
 		{"g/s/i|Z", "", "a line\nZ\ntwo spaces\nZ\nlast\nmore a"},
 		{"g/s/c|Z", "", "a line\nZ\nZ\nmore a"},
-		{"g/m/a|X\n.\n-s/a/A/", "", "a line\ntwo spaces\nlast\nmore A\nX"},
-		{"g/m/a|X\nY\n", "", "a line\ntwo spaces\nlast\nmore a\nX\nY\n"},
+		{"g/m/a|X\\\n.\\\n-s/a/A/", "", "a line\ntwo spaces\nlast\nmore A\nX"},
+		{"g/m/a|X\\\nY\\\n", "", "a line\ntwo spaces\nlast\nmore a\nX\nY\n"},
 		{"g/e/a\\\rX\rY", "Usage: [line] a[ppend][!]\n" + pendingDiscardedMsg, ""},
 		{"2i x", "Usage: [line] i[nsert][!]", ""},
 		{"2c z", "Usage: [line [,line]] c[hange][!] [count]", ""},

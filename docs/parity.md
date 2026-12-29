@@ -217,7 +217,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `=` | yes | ✅ | ✅ | print line number |
 | `>` | yes | ✅ | ✅ | shift right |
 | `@` | yes | ✅ | ✅ | execute buffer. Deliberate difference (D415): a multi-line buffer runs top to bottom; nvi runs its lines bottom first |
-| `append` | yes | 🟡 | 🟡 | buffer result correct. Open: D101, D500 (in vi nvi scrolls the whole screen for the ex input display, govi keeps the vi screen; nvi flushes typeahead sent with the command; BS and ^T follow the tty settings in nvi); D543 (a backslash-newline continuation is not honored). Deliberate difference (D346): in a script the lines of the text count as script lines, so error line numbers differ |
+| `append` | yes | 🟡 | 🟡 | buffer result correct. Open: D101, D500 (in vi nvi scrolls the whole screen for the ex input display, govi keeps the vi screen; nvi flushes typeahead sent with the command; BS and ^T follow the tty settings in nvi). Deliberate difference (D346): in a script the lines of the text count as script lines, so error line numbers differ |
 | `abbreviate` | yes | 🟡 | 🟡 | Open: D537 (an expansion that exceeds the limit, `:ab aa aa x`: govi leaves a stale character and keeps the message after <Esc>) |
 | `args` | yes | ✅ | ✅ | list correct, also when it is too long for one line |
 | `bg` | yes | ✅ | ✅ | background current screen |
@@ -233,7 +233,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | 🟡 | 🟡 | Open: D540 (the "N files to edit" text is repeated on the first `:f` after every `:n`; nvi shows it only on the first `:f` after startup). Deliberate difference (D193): `^G` and `:f` with several arguments differ in the "N files to edit" text. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
 | `fg` | yes | ✅ | ✅ | foreground a backgrounded screen |
-| `global` | yes | 🟡 | 🟡 | Open: D552 (`q` at the more prompt of `:g/line/p` shows "Interrupted" in govi, nvi rings the bell); D543 (a backslash-newline continuation inside the command is not honored); D466 (a vi-mode file switch inside `:g` shows the global message without its period) |
+| `global` | yes | 🟡 | 🟡 | Open: D552 (`q` at the more prompt of `:g/line/p` shows "Interrupted" in govi, nvi rings the bell); D466 (a vi-mode file switch inside `:g` shows the global message without its period) |
 | `help` | yes | ✅ | ✅ | |
 | `insert` | yes | 🟡 | 🟡 | same ex-input display differences as `append` (D101, D500); see `append` |
 | `join` | yes | ✅ | ✅ | On the last line, or as `:$join`, with `nofixeol` (govi only) it removes the final newline, but not in a `:g` (D600) |
@@ -315,9 +315,10 @@ number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D544 (the initial `''` mark in ex batch mode is line 1, the last
 line in nvi); D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
-address of 0"); D543 (a backslash-newline continuation inside an ex command is
-not honored); D554 (when one command gives two messages, govi shows one; nvi
+address of 0"); D554 (when one command gives two messages, govi shows one; nvi
 shows both with a continue prompt).
+A command goes on in the next line after a backslash, as in nvi; the line number of an
+error after one is the file's in govi, and off in nvi (D543).
 Deliberate differences: a `/RE/` address starts at the next line, not at the
 cursor column (D077); a script line that holds only an address, and `set list`
 or `1p` lines, do not abort the script as they do in nvi (nvi bugs) (D175, D331); the exit
@@ -531,9 +532,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
-  462 are fixed or closed (they match nvi now, apart from remainders noted in
+  463 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 108 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 39 are open. Every open one is cited above by its number.
+  part) and 38 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

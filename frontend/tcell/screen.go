@@ -436,8 +436,12 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	ahead := f.exAhead
 	f.exAhead = nil
 	scriptLine := 0
+	cont := "" // the lines read so far of a command that goes on
 	for f.eng.ExActive() && !f.eng.ShouldQuit() {
 		prompt := f.eng.ExPrompt()
+		if cont != "" {
+			prompt = ""
+		}
 		if reprompt {
 			fmt.Fprint(out, prompt)
 		}
@@ -495,6 +499,14 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			}
 		}
 		if interrupted {
+			cont = ""
+			continue
+		}
+		// nvi's ex_txt drops a ^D at the start of a line a command goes
+		// on in.
+		if err != nil && line == "" && tty && cont != "" && eofs < 50 {
+			eofs++
+			reprompt = false
 			continue
 		}
 		// A ^D at the start of an a/i/c text line reaches us as an EOF
@@ -537,6 +549,15 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		}
 		eofs = 0
 		line = strings.TrimRight(line, "\r\n")
+		if f.eng.Scripted() {
+			scriptLine++
+		}
+		if f.eng.ExLineContinues(line) {
+			cont += line + "\n"
+			continue
+		}
+		first := scriptLine - strings.Count(cont, "\n")
+		line, cont = cont+line, ""
 
 		// A bare <enter> at the ":" prompt steps to the next line. nvi replaces
 		// the prompt with that line, so the terminal (which already echoed the
@@ -554,8 +575,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		}
 
 		if f.eng.Scripted() {
-			scriptLine++
-			f.eng.SetScriptLine(scriptLine)
+			f.eng.SetScriptLine(first)
 		}
 		lines, held := f.exFeedInterruptible(sigCh, line)
 		for _, o := range lines {

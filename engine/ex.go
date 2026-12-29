@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -514,6 +515,7 @@ func (e *Engine) runColon(line string) {
 // commands discarded" (see discardErr).
 func (e *Engine) exExecute(line string) error {
 	for {
+		line = skipExLines(line)
 		c, err := e.exExecuteOne(line)
 		if err != nil {
 			if e.exMoreCommands(c, line) {
@@ -1060,6 +1062,10 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 				return nil, nil
 			}
 			return c, nil // address-only: goto
+		case p.peek() == '\n' && c.addrCount > 0:
+			p.next()
+			c.pipeRest = string(p.s[p.pos:])
+			return c, nil
 		case p.peek() != '|':
 			// nvi ex.c: a command name starts with a letter or is one
 			// of the single-character commands.
@@ -1262,16 +1268,33 @@ func (p *exParser) plusCmdCommand(c *exCmd) bool {
 func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 	s := p.s
 	i := p.pos
+	// whole is the text up to the end of the line. In a :g, a :v and a :! a
+	// backslash quotes a <newline>, and is taken off (ex/ex.c).
 	whole := func() (string, string) {
+		s, rest := s[i:], ""
+		if slices.Contains(s, '\n') {
+			var b []rune
+			for j := 0; j < len(s); j++ {
+				if s[j] == '\n' {
+					rest = string(s[j+1:])
+					break
+				}
+				if c.def.wholeLine && s[j] == '\\' && j+1 < len(s) && s[j+1] == '\n' {
+					j++
+				}
+				b = append(b, s[j])
+			}
+			s = b
+		}
 		// A :g / :v argument keeps its trailing blanks and CRs: they may be
 		// the replacement of an unclosed :s in the body (nvi ex_g_setup).
 		if c.def.full == "global" || c.def.full == "vglobal" {
-			return strings.TrimLeft(string(s[i:]), " \t"), ""
+			return strings.TrimLeft(string(s), " \t"), rest
 		}
 		// A :! argument keeps a trailing Unicode space, form feed or
 		// vertical tab. nvi's "S" syntax skips leading blanks only
 		// (ex/ex.c); space and tab still drop at both ends here.
-		return trimExBlanks(string(s[i:])), ""
+		return trimExBlanks(string(s)), rest
 	}
 	// A substitute keeps trailing blanks: when the replacement has no closing
 	// delimiter (":s/b/<tab>"), those blanks ARE the replacement text, and nvi

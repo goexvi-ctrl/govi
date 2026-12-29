@@ -36,8 +36,9 @@ func (e *Engine) runStartupScript(name, text string) error {
 	}()
 
 	lines := strings.Split(text, "\n")
-	for i, raw := range lines {
-		line := rcLine(raw)
+	for i, next := 0, 0; i < len(lines); i = next {
+		var line string
+		line, next = commandLines(lines, i)
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
@@ -64,7 +65,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 			s.msg, s.msgKind = e.statusMsg, MsgInfo
 		}
 		if err != nil && err != errSilent {
-			if strings.TrimSpace(strings.Join(lines[i+1:], "")) != "" {
+			if strings.TrimSpace(strings.Join(lines[next:], "")) != "" {
 				err = withDiscard(err)
 			}
 			for j, m := range strings.Split(err.Error(), "\n") {
@@ -293,20 +294,21 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 		// The rest of the file, and whatever sourced it, is discarded.
 		return &SourceError{File: name, Line: lno, Err: withDiscard(err)}
 	}
-	for ; i < len(lines); i++ {
-		line := rcLine(lines[i])
+	for next := i; i < len(lines); i = next {
+		var line string
+		line, next = commandLines(lines, i)
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
 		e.ifName, e.ifLine = name, i+1
 		err := e.exExecute(line)
 		if sc := e.scr.subConfirm; sc != nil {
-			lno := i + 1
+			lno, next := i+1, next
 			sc.then = append(sc.then, func(err error) error {
 				if err != nil {
 					return done(fail(lno, err))
 				}
-				return e.sourceRun(name, lines, lno, oldName, oldLine)
+				return e.sourceRun(name, lines, next, oldName, oldLine)
 			})
 			return nil
 		}

@@ -1428,6 +1428,7 @@ func (e *Engine) interrupt() {
 	if s.exInput != nil {
 		e.exInputInterrupt()
 	}
+	s.exCont = ""
 	if s.mode == ModeExColon {
 		s.mode = ModeCommand
 		s.colon = nil

@@ -317,7 +317,7 @@ func (s *screen) colonLineRunes() []rune {
 	if sc := s.subConfirm; sc != nil && sc.line {
 		// An ex-mode :s///c answer, typed after the ^ line's "[ynq]".
 		line = append([]rune(sc.prompt), line...)
-	} else if s.exInput == nil {
+	} else if s.exInput == nil && s.exCont == "" {
 		prefix := s.cmdPrefix
 		if prefix == 0 {
 			prefix = ':'

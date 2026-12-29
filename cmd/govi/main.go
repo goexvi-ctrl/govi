@@ -664,6 +664,19 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer, scr
 			break
 		}
 		text = strings.TrimSuffix(text, "\n")
+		more := 0 // the further lines the command goes on in
+		for eng.ExLineContinues(text) {
+			next, err := rd.ReadString('\n')
+			if next == "" && err == io.EOF {
+				return 1 // nvi's ex_txt fails, and the command is not run
+			}
+			if err != nil && err != io.EOF {
+				fmt.Fprintf(stdout, "Error: input: %s\n", readErrText(err))
+				return 1
+			}
+			text += "\n" + strings.TrimSuffix(next, "\n")
+			more++
+		}
 		if eng.ExConfirming() {
 			// The answer to a :s///c question. nvi reads it with ex_txt,
 			// as it reads a/i/c text; it is not a command line, so an
@@ -694,6 +707,7 @@ func runBatch(eng *engine.Engine, stdin io.Reader, stdout, stderr io.Writer, scr
 			// command, with the next line number (D325).
 			text = rest
 		}
+		lineno += more
 	}
 	if eng.ExConfirming() {
 		// The script ended at a :s///c question: nvi's ex_txt fails at

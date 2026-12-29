@@ -697,7 +697,7 @@ numbered list when the list is next renumbered.
 - level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
 - level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
 - level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
-- level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
+- [FIXED] level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
 - level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
 - level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
 - [FIXED] level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
@@ -8992,7 +8992,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D543"></a>
 
-### D543 -- Backslash-newline continuation inside an ex command is not honored by govi
+### D543 -- Backslash-newline continuation inside an ex command is not honored by govi [FIXED]
 - Kind: behavior
 - Operation(s): `:s` with `\<NL>` in the replacement, `:g` with `a`/`i`/`c` and a `\` line, in a script read from stdin
 - Fixture: `f`, 10 lines
@@ -9001,6 +9001,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: reads the `\` line as a complete command and the next line as a separate one: (1) line 10 becomes the three characters `t\n` and the `/` line runs as a search; (2) and (3) `Usage: ...` (the s or a usage line) then `Ex command failed: pending commands discarded`; (4) the usage line without the `pending commands discarded` line.
 - Reproduced: hunt3 (excmds F10 and input F3, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: extends [D095](#D095) (fixed: `:g` a/i/c text taken from after `|`) and [D106](#D106) (fixed: `^V^J` in the replacement), which did not cover a `\` at the end of an input line continued on the next line. vi.ref documents `\<newline>` in replacement text. A bare `2a\` fails in both. The first report's `g/./a|X` sub-case is a different cause (nvi fails with `Illegal address`, govi appends X after every line); not examined here. Related: [D346](#D346).
+- Fixed (2026-12-29, user: follow nvi): a line that ends in a backslash takes in the next one in a script, a `:so` file, a startup file and ex mode, there with no prompt; in a file a `^V` at the end of the line does it, too. A `:g`, `:v` or `:!` ends at a `<newline>` with no backslash before it, `:r !` and `:w !` at any, and so does a comment; what follows is the next command (it was part of the command, also in `-c` and EXINIT). A script that ends after such a backslash does not run the command, and exits 1. Tests: engine/exlines_d543_test.go, cmd/govi TestRun_batchContinuedLines.
+- Left: after a command of several lines nvi's line numbers in error messages are off (it counts the lines of a `:s` as one, and those of a `:g` twice); govi names the line in the file on which the command starts. A `set` line that ends in a backslash is [D559](#D559).
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D544"></a>

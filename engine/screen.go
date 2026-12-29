@@ -214,6 +214,11 @@ type screen struct {
 	// lines until a sole "." is entered.
 	exInput *exInputState
 
+	// exCont is the start of the ex-mode command being typed, when that goes
+	// on over several lines: the lines entered so far, each with its
+	// <newline> (ExLineContinues).
+	exCont string
+
 	// pendingOutput is the output the current ex command printed in vi mode
 	// (e.g. :p, :set all); when the command is done it goes through the
 	// message area marea (msgarea.go), which is drawn over the bottom of the
