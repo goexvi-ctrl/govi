@@ -281,7 +281,7 @@ Whether typed or pasted input acts on a selection is set by the `mode` option
 
 - **terminal** — the selection is copy-only; input is always handled as if
   nothing were selected (keystrokes stay vi commands / insert-mode text).
-- **gui** — typing replaces the selection and enters insert mode; pasting
+- **gui** — typing (Return included) replaces the selection and enters insert mode; pasting
   replaces it and stays in the mode it was in; Cmd-X cuts it.
 - **contextual** — gui while in insert mode, terminal in command mode.
 

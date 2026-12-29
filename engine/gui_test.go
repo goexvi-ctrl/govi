@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestRangeText(t *testing.T) {
 	e, _, _ := newTestEngine(t, "hello\nworld\n")
@@ -53,6 +56,32 @@ func TestReplaceSelectionType(t *testing.T) {
 	}
 }
 
+// Return typed over a selection breaks the line there, autoindented as any
+// other Return (which drops the blanks after the cursor), and is part of the
+// same change.
+func TestReplaceSelectionTypeReturn(t *testing.T) {
+	for _, tt := range []struct{ name, set, text, want string }{
+		{"plain", "", "one two three\n", "one \nX three"},
+		{"autoindent", ":set ai\r", "\tone two three\n", "\tone \n\tXthree"},
+	} {
+		e, _, _ := newTestEngine(t, tt.text)
+		drive(e, tt.set)
+		at := strings.Index(tt.text, "two")
+		e.ReplaceSelectionType(Pos{1, at}, Pos{1, at + 3}, "\n")
+		if e.scr.cursor.Line != 2 {
+			t.Errorf("%s: cursor on line %d, want 2", tt.name, e.scr.cursor.Line)
+		}
+		drive(e, "X\x1b")
+		if got := bufText(e); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+		drive(e, "u")
+		if got, want := bufText(e), strings.TrimSuffix(tt.text, "\n"); got != want {
+			t.Errorf("%s: after u: got %q, want %q", tt.name, got, want)
+		}
+	}
+}
+
 // Typing over a selection in insert mode, the default way to do it, left the
 // undo log open: u did nothing from then on, and later changes ran together.
 func TestReplaceSelectionTypeInInsert(t *testing.T) {
@@ -60,6 +89,7 @@ func TestReplaceSelectionTypeInInsert(t *testing.T) {
 	for _, tt := range []struct{ keys, typed, want string }{
 		{"i", "Y", "hello\nfoo YX baz\nend"},
 		{"iQ", "Y", "Qhello\nfoo YX baz\nend"},
+		{"A", "\n", "hello\nfoo \nX baz\nend"},
 	} {
 		e, _, _ := newTestEngine(t, text+"\n")
 		drive(e, tt.keys)

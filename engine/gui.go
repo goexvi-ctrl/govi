@@ -426,6 +426,12 @@ func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
 	e.scr.cursor = a
 	e.vi.startInsert(e, a, false, 'c')
 	for _, r := range text {
+		if r == '\n' { // Return typed over the selection
+			e.vi.insertNewline(e)
+			e.vi.insertText = append(e.vi.insertText, r)
+			e.vi.insKeys = append(e.vi.insKeys, KeyEvent{Key: KeyEnter})
+			continue
+		}
 		e.vi.insertRune(e, r)
 		e.vi.insertText = append(e.vi.insertText, r)
 		e.vi.insKeys = append(e.vi.insKeys, KeyEvent{Rune: r})

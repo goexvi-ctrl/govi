@@ -369,8 +369,7 @@ and gui, and any of the names cut short.
 
 Where the table says a selection is replaced, these act on it:
 
-*  A typed character replaces it. Return does not: it drops the selection, and
-   goes to vi.
+*  A typed character replaces it. Return replaces it with a line break.
 *  Backspace or Delete removes it.
 *  Cmd-X cuts it, and Cmd-V replaces it with the clipboard.
 

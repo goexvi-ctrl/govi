@@ -1569,6 +1569,10 @@ final class GoviView: NSView, NSTextInputClient {
     // handleControlKey feeds vi/ex control bytes to the engine. Colon-line editing
     // expects the C0 code (^A -> SOH), not a letter with a modifier flag.
     private func handleControlKey(_ event: NSEvent) {
+        // Return and the keypad's Enter arrive here too, being control
+        // characters, but type over a selection as a letter does. ^M does not.
+        if event.keyCode == 36 || event.keyCode == 76,
+           !event.modifierFlags.contains(.control), replaceWithText("\n") { return }
         if selActive { clearSelection() } // a command cancels the selection
         var mods: Int32 = 0
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.option) {
