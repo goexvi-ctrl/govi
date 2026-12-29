@@ -230,12 +230,20 @@ type ShellRunner interface {
 }
 
 // BangRunner runs :!cmd when no line range is given, for a host that runs the
-// command itself: ex batch mode hands it the editor's own streams. Tests may
-// stub it. A host with neither BangRunner nor TerminalRunner has no terminal
+// command itself: ex batch mode hands it the editor's own streams, so what it
+// writes is not seen by the engine and not changed (nvi ex_exec_proc, D526).
+// Tests may stub it. A host with neither BangRunner nor TerminalRunner has no terminal
 // to give a command, so the engine captures the output in a pty
 // (bangpty_unix.go) and the bangcapture option is always on.
 type BangRunner interface {
-	RunBang(shell, cmd, cwd string, cols, rows int) (output string, err error)
+	RunBang(shell, cmd, cwd string) error
+}
+
+// ExWriter is a line host whose commands write to the same output as ex does.
+// ExWrite is called before such a command with the ex output the command line
+// has given so far, so that it comes first (nvi flushes its own output there).
+type ExWriter interface {
+	ExWrite(lines []string)
 }
 
 // TermLineEnd says how the ex command line typed after ":" at the continue

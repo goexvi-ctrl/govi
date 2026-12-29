@@ -1402,6 +1402,19 @@ func (e *Engine) exLineText(ln int64, number, list bool) string {
 	return p.b.String()
 }
 
+// exPrintable is text as ex prints a line of a command's output (nvi
+// ex_ldisplay with no flags): as exLineText, without a number and, as nvi has
+// it, without the "$" of the list option.
+func (e *Engine) exPrintable(text []rune) string {
+	s := e.scr
+	p := exPrinter{cols: e.exCols(), ts: s.opts.Int("tabstop"), list: s.opts.Bool("list")}
+	if p.ts < 1 {
+		p.ts = 8
+	}
+	p.chars(s.printSet().expand(text), p.list)
+	return p.b.String()
+}
+
 // SetExSize sizes a session that has no terminal (ex batch mode) at lines by
 // cols, the size nvi's cl_ssize finds there (the host works it out). The
 // options follow nvi's opts_init: lines and columns are the size, window is

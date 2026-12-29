@@ -590,18 +590,27 @@ func (nullHost) Attach(*engine.Engine)                {}
 func (nullHost) Run()                                 {}
 
 // RunBang runs :!cmd (no line range) for batch mode. There is no terminal, so
-// the utility inherits the editor's standard input and error, as the child of
-// nvi's ex_exec_proc (ex/ex_shell.c) does; its standard output is returned for
-// the script's output. The default pty path would give the utility a terminal
+// the utility inherits the editor's standard input, output and error, as the
+// child of nvi's ex_exec_proc (ex/ex_shell.c) does, and its output goes out as
+// it is (D526). The default pty path would give the utility a terminal
 // nobody types on, and a command that reads its input (e.g. a repeated filter
 // via !!) would wait forever.
-func (h nullHost) RunBang(shell, cmd, cwd string, cols, rows int) (string, error) {
+func (h nullHost) RunBang(shell, cmd, cwd string) error {
 	c := engine.ShellCommand(shell, cmd)
 	c.Dir = cwd
-	c.Stdin = h.stdin
-	c.Stderr = h.stderr
-	out, err := c.Output()
-	return string(out), err
+	c.Stdin, c.Stdout, c.Stderr = h.stdin, h.stdout, h.stderr
+	return c.Run()
+}
+
+// ExWrite writes what the script line has printed so far, ahead of the output
+// of a command that is about to run with the editor's standard output.
+func (h nullHost) ExWrite(lines []string) {
+	if h.stdout == nil {
+		return
+	}
+	for _, l := range lines {
+		fmt.Fprintln(h.stdout, l)
+	}
 }
 
 // RunShell runs :sh in a batch script as nvi does: there is no batch check

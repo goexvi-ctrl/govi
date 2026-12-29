@@ -23,6 +23,13 @@ var batchOutputCases = []struct {
 	{"start-append", "a\nb\n", []string{"a", "new", ".", "%p"}},
 	{"start-step", "a\nb\nc\n", []string{"1", "", "p"}},
 	{"start-context-mark", "a\nb\nc\n", []string{"''=", "'',.p", "''d"}}, // D544
+	// A command's output goes out as it is, in its place among the lines the
+	// script prints; that of :w !cmd is printed as :p prints lines (D526).
+	{"bang-raw", "a\n", []string{`!printf 'a\rb\tc\r\n'`, `!printf '\n\n'`, `!printf 'x\n\n'`}},
+	{"bang-no-newline", "a\n", []string{`!printf x`, "1p"}},
+	{"bang-order", "a\n", []string{"1p|1p|!echo x", "1p"}},
+	{"write-bang-lines", "a\n", []string{`w !printf 'a\r\n\tb\001\n\n\n'`, `w !printf '\n'`, `w !printf x`, "1p"}},
+	{"write-bang-list", "a\n", []string{"set list", `w !printf 'a\tb\n'`}},
 	// A missing address before or after , and ; is the current line, and ;
 	// makes the address before it current (nvi ex_range; D078).
 	{"range-comma-dollar", "a\nb\nc\nd\ne\n", []string{"2", ",$d"}},

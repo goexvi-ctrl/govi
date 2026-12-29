@@ -680,7 +680,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
 - [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi dropped it). KEEP: govi's marks also follow lines moved up; nvi loses them
 - [KEEP] level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes) -- decided: keep govi
-- level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
+- [FIXED] level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
 - [FIXED] level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
 - level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
 - level 3: [D529](#D529) -- :set window=0 stored as 1 in govi
@@ -8769,7 +8769,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D526"></a>
 
-### D526 -- Output of `!cmd` and `w !cmd` is passed through raw by nvi; govi re-lines it
+### D526 -- Output of `!cmd` and `w !cmd` is passed through raw by nvi; govi re-lines it [FIXED]
 - Kind: behavior
 - Operation(s): `:!cmd`, `:w !cmd` (batch mode `ex -s`)
 - Fixture: `f`, 10 lines
@@ -8778,6 +8778,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `a`, `a`, `b`, `a`, `a`, `ten`: blank-only output is dropped, trailing blank lines are dropped, a CR becomes a line break, and a final newline is added.
 - Reproduced: hunt3 (excmds F14, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: `!echo hi`, `r !cmd` and `1,2!filter` match. Related: [D129](#D129), [D149](#D149), [D205](#D205). Only the batch stdout was compared; the vi-mode overlay was not.
+- Fixed (2026-12-29, user: follow nvi): in an ex script `:!cmd` runs with the editor's own standard output, so its bytes are not changed, a last line without a newline runs into what is printed next, and its standard output and error come in the order they are written. What the line printed before it comes first. `:w !cmd` is not raw in nvi: each line, an empty one too, is printed as `:p` prints a line (`^M`, tabs expanded); so does govi now, also in vi. The output `:!cmd` gives with `bangcapture` (GoVi.app) is taken apart as before. Tests: conformance TestExBatchBinaryConformance bang-raw, bang-no-newline, bang-order, write-bang-lines, write-bang-list; engine TestExBangWritesOwnOutput, TestWriteBangOutputLines.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D527"></a>

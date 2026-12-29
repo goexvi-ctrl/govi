@@ -289,6 +289,7 @@ func (e *Engine) exShell(*exCmd) error {
 	// Startup and batch :sh do not take shellTerminal (no screen of their
 	// own). -c does, and runShellTerminal sets Cmd.Dir. Pass the same
 	// directory here, or this child inherits the launch directory (D447).
+	e.flushExOut()
 	e.ensureCwd()
 	if err := runner.RunShell(shell, e.commandDir(), e.ExActive()); err != nil {
 		if !launchFailed(err) && !utilityFailed(err) {
@@ -786,7 +787,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 		if e.intrMessages() {
 			if out, werr, ok := intrResult(err); ok {
 				if out != "" {
-					e.presentBangOutput(out)
+					e.presentFilterOutput(out)
 				}
 				if utilityFailed(werr) {
 					e.bangError(cmd, werr)
@@ -802,7 +803,7 @@ func (e *Engine) writeToCommand(c *exCmd, cmd string) error {
 			return fmt.Errorf("%s: %v", cmd, err)
 		}
 	}
-	e.presentBangOutput(out)
+	e.presentFilterOutput(out)
 	if err != nil && e.scr.mode == ModeExText {
 		// nvi's write filter fails when the utility does (ex_filter.c
 		// proc_wait), so ex prints no closing "!" and a script stops

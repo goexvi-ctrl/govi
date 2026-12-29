@@ -19,6 +19,17 @@ func TestRunBangPTY(t *testing.T) {
 	}
 }
 
+// D526: vi shows the output of :w !cmd as :print shows lines, the empty ones
+// too (nvi ex_filter.c filter_ldisplay).
+func TestWriteBangOutputLines(t *testing.T) {
+	e, _, _ := newTestEngine(t, "x\n")
+	mustDo(t, e.exExecute(`w !printf 'a\r\n\tb\001\n\n'`))
+	want := []string{"a^M", "        b^A", ""}
+	if got := e.scr.pendingOutput; strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("output = %q, want %q", got, want)
+	}
+}
+
 func TestPresentBangOutputMultiline(t *testing.T) {
 	fe := &captureFrontend{}
 	e := New(fe, Options{})

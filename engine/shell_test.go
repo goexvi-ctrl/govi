@@ -81,30 +81,32 @@ func TestExShellNoRunner(t *testing.T) {
 
 type bangStubFrontend struct {
 	captureFrontend
-	out    string
-	called bool
+	wrote []string // what ExWrite got, and "!" and the command for RunBang
 }
 
-func (f *bangStubFrontend) RunBang(shell, cmd, cwd string, cols, rows int) (string, error) {
-	f.called = true
-	return f.out, nil
+func (f *bangStubFrontend) RunBang(shell, cmd, cwd string) error {
+	f.wrote = append(f.wrote, "!"+cmd)
+	return nil
 }
 
-func TestExBangShowsAllLines(t *testing.T) {
-	fe := &bangStubFrontend{out: "one\ntwo\nthree\n"}
+func (f *bangStubFrontend) ExWrite(lines []string) { f.wrote = append(f.wrote, lines...) }
+
+// D526: a host that gives the command its own output gets what the command
+// line has printed first, and nothing is left for afterwards.
+func TestExBangWritesOwnOutput(t *testing.T) {
+	fe := &bangStubFrontend{}
 	e := New(fe, Options{})
 	cleanupEngine(t, e)
 	e.OpenArgs(nil)
 	e.Resize(10, 40)
 
-	if err := e.exExecute("!echo test"); err != nil {
-		t.Fatal(err)
+	e.EnterEx()
+	out, err := e.ExBatchLine("set sw?|set ts?|!echo test")
+	if err != nil || len(out) != 0 {
+		t.Fatalf("left %q, %v", out, err)
 	}
-	if !fe.called {
-		t.Fatal("RunBang not called")
-	}
-	if got := len(e.scr.pendingOutput); got != 3 {
-		t.Fatalf("pendingOutput lines = %d, want 3 (%v)", got, e.scr.pendingOutput)
+	if got := strings.Join(fe.wrote, "|"); got != "shiftwidth=8|tabstop=8|!echo test" {
+		t.Fatalf("wrote %q", got)
 	}
 }
 

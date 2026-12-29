@@ -4,7 +4,34 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"govi/engine/buffer"
 )
+
+// flushExOut hands the ex output given so far to a host that writes it where
+// the command about to run writes (ExWriter). What came after a :visual in a
+// batch script stays: it goes elsewhere (BatchVisual).
+func (e *Engine) flushExOut() {
+	w, ok := e.host.(ExWriter)
+	if !ok {
+		return
+	}
+	lines := e.startupOut
+	e.startupOut, e.startupInv = nil, nil
+	if e.exLineMode {
+		n := len(e.exOut)
+		if e.batchVisual {
+			n = e.batchVisualAt
+			e.batchVisualAt = 0
+		}
+		lines = append(lines, e.exOut[:n]...)
+		e.exOut = e.exOut[n:]
+		e.exOutInv = e.exOutInv[min(n, len(e.exOutInv)):]
+	}
+	if len(lines) > 0 {
+		w.ExWrite(lines)
+	}
+}
 
 func (e *Engine) bangCols() int {
 	if e.scr.cols > 0 {
@@ -35,6 +62,26 @@ func (e *Engine) presentBangOutput(out string) {
 	if out != "" {
 		e.showOutput(strings.Split(out, "\n"))
 	}
+	e.presentedOutput()
+}
+
+// presentFilterOutput shows the output of a write filter (:w !cmd). nvi reads
+// it from a pipe and writes each line, an empty one too, as :print writes a
+// line of the file: tabs expanded, control characters by name (ex_filter.c
+// filter_ldisplay, D526).
+func (e *Engine) presentFilterOutput(out string) {
+	if out != "" {
+		var lines []string
+		for _, l := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+			lines = append(lines, e.exPrintable(buffer.DecodeString(l)))
+		}
+		e.showOutput(lines)
+	}
+	e.presentedOutput()
+}
+
+// presentedOutput ends the display of a command's output.
+func (e *Engine) presentedOutput() {
 	// nvi runs the command on the terminal and always waits for a key after
 	// it (SC_SCR_EXWROTE), even for one line of output or none (:!true).
 	// Ex mode signals completion with its closing "!" instead.
@@ -87,19 +134,26 @@ func (e *Engine) runBangNoRange(cmd string) error {
 			e.showOutput([]string{warn})
 		}
 	}
-	cols, rows := e.bangCols(), e.bangRows()
 	if e.scr.mode != ModeExText {
 		e.exWrote = true // nvi ex_exec_proc runs it on the ex screen
 	}
 	e.ensureCwd()
+	if runner, ok := e.host.(BangRunner); ok && e.cmdRunner == nil {
+		e.flushExOut()
+		err := runner.RunBang(e.shellProg(), cmd, e.commandDir())
+		e.exWaitYes = true
+		if err != nil {
+			e.bangError(cmd, err)
+		}
+		return nil
+	}
+	cols, rows := e.bangCols(), e.bangRows()
 	var out string
 	var err error
 	if e.cmdRunner != nil {
 		// In-process shell (no pty): runShellCmd returns combined output, which
 		// presentBangOutput shows in the overlay just like the pty transcript.
 		out, err = e.runShellCmd(cmd, "", cols, rows)
-	} else if runner, ok := e.host.(BangRunner); ok {
-		out, err = runner.RunBang(e.shellProg(), cmd, e.commandDir(), cols, rows)
 	} else {
 		out, err = e.runBangPTY(e.shellProg(), cmd, e.commandDir(), cols, rows)
 	}
