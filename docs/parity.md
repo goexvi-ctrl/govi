@@ -241,7 +241,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `list` | yes | ✅ | ✅ | |
 | `move` | yes | ✅ | ✅ | lines that are moved keep their marks. Deliberate differences (D524): nvi loses the marks of lines moved up; an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
-| `map` | yes | 🟡 | 🟡 | Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps); D517 (a cursor-key string in a map's right side is not remapped to the cursor key); D514 (`^V^@` on the colon line ends the line in nvi); D549 (nvi takes only ^V-quoted bytes as control characters in a map left side, so `:map ^A x` typed as caret and A differs). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi |
+| `map` | yes | 🟡 | 🟡 | Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps); D517 (a cursor-key string in a map's right side is not remapped to the cursor key); D549 (nvi takes only ^V-quoted bytes as control characters in a map left side, so `:map ^A x` typed as caret and A differs). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
 | `mkexrc` | yes | 🟡 | 🟡 | write current settings to a file as nvi does. Open: D558 (govi writes `set noprint=` for the empty `print` option). Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
 | `next` | yes | ✅ | ✅ | after a failed write, refuses without `!`, as do `:prev` and `:rew` (catalog D523; see `quit`). Deliberate differences (D194, D193): the refusal and file-entry wording, as for `edit` |
 | `number` | yes | ✅ | ✅ | |
@@ -532,9 +532,9 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 607 entries (D001-D607).
   458 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 103 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 46 are open. Every open one is cited above by its number. Five of
-  them (D514, D517, D518, D533, D536) are called deliberate there, because it
+  Notes), 104 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 45 are open. Every open one is cited above by its number. Four of
+  them (D517, D518, D533, D536) are called deliberate there, because it
   is proposed to keep them; there is no ruling yet.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

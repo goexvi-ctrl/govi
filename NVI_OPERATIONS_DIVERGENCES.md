@@ -148,7 +148,7 @@ move it.
 
 As of 2026-12-29 every ranked entry is fixed or decided, apart from the remainders
 named in the entries. The open entries are the untagged ones under "Added after the
-ranking" (D514 and later).
+ranking" (D517 and later).
 
 Ranked on 2026-12-07 from this file at commit 24f8cb6, read in full. Nothing was
 re-run: the ranking comes from the entries as written, and the "may be fixed" marks from
@@ -668,7 +668,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D511](#D511) -- the file status after a split screen closes gets a trailing period
 - [FIXED] level 5: [D512](#D512) -- `:Ta` and `:E +cmd` report line 1 in the new screen's status
 - [FIXED] level 5: [D513](#D513) -- a file switch in a map followed by one command leaves the status row blank (nvi keeps the file status)
-- level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug; proposed keep)
+- [KEEP] level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug) -- decided: keep govi
 - [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
 - [FIXED] level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
 - level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key (govi's terminal keys are not maps; proposed keep)
@@ -840,7 +840,8 @@ The sources are the old catalogs (now `historical/`), `qa/VIMISMS.md`,
 
 Tags:
 
-- `[KEEP]` -- keep govi's behavior; do not change it to nvi's.
+- `[KEEP]` -- keep govi's behavior; do not change it to nvi's. The question is settled:
+  do not raise it again.
 - `[KEEP - ASK FIRST]` -- an earlier decision exists but is weak (no reason recorded),
   disputed by today's review, or only a general principle. Keep govi's behavior unless
   the user decides otherwise.
@@ -918,6 +919,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D503](#D503) | KEEP | `U` after a filter restores the line (as D010) | user (2026-12-10) |
 | [D504](#D504) | KEEP | `U` reports only the line it changed (nvi bug) | user (2026-12-10) |
 | [D506](#D506) | KEEP | `:set columns=` wider than the terminal | user (2026-12-10) |
+| [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -8586,7 +8588,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D514"></a>
 
-### D514 -- `^V^@` on the colon line
+### D514 -- `^V^@` on the colon line [KEEP]
 - Kind: behavioral
 - Operation(s): a literal NUL typed with `^V` on the colon line
 - Fixture: a.txt `a1..a4`
@@ -8594,7 +8596,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the `^@` ends the colon line: `:map` gets only `Q ^` ... and the `x<CR>` runs as vi commands (line 1 loses its first character); `:map` then lists `Q ^`.
 - govi: maps Q to `^@x`; `Q` then says "^@ isn't a vi command" and discards the `x`.
 - Reproduced: fixmapsplit agent (goterm), 2026-12-10
-- Notes: nvi stores the colon line as a C string, so a quoted NUL ends it; looks like an nvi bug. Proposed keep.
+- Notes: nvi stores the colon line as a C string, so a quoted NUL ends it; looks like an nvi bug.
+- KEEP (user, 2026-12-29): the rest of the command must not run as vi commands on the file. Do not ask about it again.
 - Found by: fixmapsplit agent
 
 <a id="D515"></a>
