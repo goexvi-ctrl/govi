@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -62,8 +64,9 @@ func TestShellArgv(t *testing.T) {
 		{"a\r\n", []string{"a\r"}},
 		{"a\r", []string{"a"}},
 	}
+	e, _, _ := newTestEngine(t, "one\n")
 	for _, c := range cases {
-		got := shellArgv(c.in)
+		got := e.shellArgv(c.in)
 		if !sameWords(got, c.want) {
 			t.Errorf("shellArgv(%q) = %#v, want %#v", c.in, got, c.want)
 		}
@@ -223,5 +226,48 @@ func TestCscopeUnicodeSpace(t *testing.T) {
 	err = e.exExecute("cs kill \u00a01")
 	if err == nil || !strings.Contains(err.Error(), "\u00a0") {
 		t.Fatalf(":cs kill <nbsp>1: %v", err)
+	}
+}
+
+// ^V quotes a blank in a word (argv_exp3), so a file whose name has a space
+// can be named; ^Q does too, but not in a startup file or :source (D606).
+func TestWordsLiteralNext(t *testing.T) {
+	e, _, path := newTestEngine(t, "one\n")
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"a\x16 b", []string{"a b"}},
+		{"a\x11 b c", []string{"a b", "c"}},
+		{"a\x16\x16 b", []string{"a\x16", "b"}},
+		{"\x16 a", []string{" a"}},
+		{"a\x16", []string{"a"}},
+		{"\u00e9\x16 \u00e9", []string{"\u00e9 \u00e9"}},
+	} {
+		if got := e.exWords(c.in); !sameWords(got, c.want) {
+			t.Errorf("exWords(%q) = %#v, want %#v", c.in, got, c.want)
+		}
+	}
+	e.sourcing++
+	if got := e.exWords("a\x11 b"); !sameWords(got, []string{"a\x11", "b"}) {
+		t.Errorf("exWords in :source = %#v", got)
+	}
+	e.sourcing--
+
+	name := filepath.Join(filepath.Dir(path), "a b.txt")
+	if err := os.WriteFile(name, []byte("spaced\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	quoted := filepath.Dir(path) + "/a\x16 b"
+	// As typed: the first ^V puts the second on the colon line.
+	keys(e, ":e "+filepath.Dir(path)+"/a\x16\x16 b.txt\r")
+	if e.scr.name != name || bufLine(e, 1) != "spaced" {
+		t.Errorf("typed :e: name %q, line %q", e.scr.name, bufLine(e, 1))
+	}
+	if err := e.exExecute("w " + quoted + "2.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(path), "a b2.txt")); err != nil {
+		t.Error(err)
 	}
 }

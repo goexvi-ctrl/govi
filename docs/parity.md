@@ -530,8 +530,8 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 605 entries (D001-D605).
-  457 are fixed or closed (they match nvi now, apart from remainders noted in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 606 entries (D001-D606).
+  458 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 102 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and 46 are open. Every open one is cited above by its number. Five of
   them (D514, D517, D518, D533, D536) are called deliberate there, because it

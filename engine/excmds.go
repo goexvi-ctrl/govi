@@ -263,10 +263,14 @@ func (e *Engine) exPut(c *exCmd) error {
 // exMark implements :[line]k<char> and :[line]mark <char> -- set mark <char> on
 // the addressed line (default current), matching the vi m command (nvi ex_mark).
 func (e *Engine) exMark(c *exCmd) error {
-	name := trimExBlanks(c.arg)
+	words := e.exWords(c.arg)
+	name := ""
+	if len(words) == 1 {
+		name = words[0]
+	}
 	rs := []rune(name)
 	switch {
-	case name == "" || len(splitExBlanks(name)) > 1:
+	case len(words) != 1:
 		// nvi ex_cmd.c syntax "w1r": exactly one word, the key. A
 		// leftover '!' is a word too: ":2k! x" (D486).
 		if c.def.full == "k" {

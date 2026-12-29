@@ -125,11 +125,12 @@ func (e *Engine) exExusage(c *exCmd) error {
 		e.showOutput(lines)
 		return nil
 	}
-	words := splitExBlanks(arg)
-	if len(words) != 1 {
+	words := e.exWords(arg)
+	if len(words) != 1 || words[0] == "" {
 		return c.usageError()
 	}
-	name := words[0]
+	arg = words[0]
+	name := arg
 	newScreen := name[0] >= 'A' && name[0] <= 'Z'
 	if newScreen {
 		name = strings.ToLower(name[:1]) + name[1:]

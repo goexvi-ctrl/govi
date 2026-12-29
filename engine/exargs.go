@@ -145,7 +145,7 @@ func (e *Engine) exArgParse(c *exCmd) (counted bool, err error) {
 			}
 			a = p.s[p.pos:]
 		case 'w': // words; "w1r": exactly one
-			if len(splitExBlanks(string(a))) != 1 {
+			if len(e.exWords(string(a))) != 1 {
 				return counted, usage
 			}
 			return counted, nil

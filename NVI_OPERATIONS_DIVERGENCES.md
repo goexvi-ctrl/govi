@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D605).
+  (D248-D606).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D605, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D606, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 605 (D001-D605). D258-D605 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 606 (D001-D606). D258-D606 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -763,6 +763,7 @@ These were not given a level:
 - [FIXED] [KEEP] [D603](#D603) -- `-r` and `:recover` took a recovery file another user had put in `recdir`
 - [FIXED] [D604](#D604) -- a count or a buffer before a key that is no vi command stayed for the next command
 - [FIXED] [D605](#D605) -- a key typed right after `Q` could be lost
+- [FIXED] [D606](#D606) -- `^V` did not quote a blank in a file name or other ex word
 
 ### nvi-bug group
 
@@ -782,7 +783,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D605 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D606 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -9773,6 +9774,19 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-29, user: yes): at `Q` the front end stops reading the terminal and sends a mark after what it has read; every key up to the mark goes to ex, and ex reads the rest from the terminal (frontend/tcell/rawtty.go, cut). SIGQUIT ([D515](#D515)) uses the same way in place of its timed wait. Tests: frontend/tcell/rawcut_test.go; cmd/govi/pty_test.go TestPtyKeysAcrossQ.
 - Reproduced: 30 of 60 runs on macOS and 58 of 280 on Linux lost or misplaced a key; none of 240 and 1400 after the fix.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-17)
+
+<a id="D606"></a>
+
+### D606 -- `^V` did not quote a blank in a file name or other ex word [FIXED]
+- Kind: behavioral
+- Operation(s): `:e :r :w :n :f :cd :so :vsplit` and the other commands that take a file; `:tag :tagpop :unabbr :mark :k :exusage`
+- Fixture: a file `a b.txt`
+- Keys: `:e a^V^V b.txt<CR>` (typed: the first ^V puts the second on the line)
+- nvi: edits `a b.txt`. ex/ex_argv.c argv_exp3 skips a character after the literal-next character when it looks for the end of a word, and drops the quote. `:e a\ b.txt` and `:e "a b.txt"` are usage errors: the shell takes the quotes off, and its output is split again.
+- govi: split at the quoted blank too, so there was no way to name such a file on the colon line.
+- Fixed (2026-12-29): ex words are split with argv_exp3's quoting (engine/argvexp.go exWords); ^Q quotes too, except in a startup file or `:source`. Tests: engine/blankargv_test.go TestWordsLiteralNext.
+- Reproduced: 20 commands in ex batch mode on both editors, all the same after the fix.
+- Found by: the user, opening a file with a space in its name on the iPad, 2026-12-29
 
 ## Excluded / not counted
 

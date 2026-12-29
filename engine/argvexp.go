@@ -45,7 +45,7 @@ func (e *Engine) expandFileArgs(arg string) ([]string, error) {
 	switch {
 	case metaIdx < 0:
 		// No metacharacters: split on blanks (argv_exp3).
-		return splitExBlanks(expanded), nil
+		return e.exWords(expanded), nil
 	case len(rs)-metaIdx == 1 && rs[metaIdx] == '*':
 		// A single trailing '*': internal prefix completion (argv_lexp).
 		return e.globPrefix(string(rs[:metaIdx]))
@@ -128,7 +128,7 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 			if _, _, sig := killedBySignal(werr); ok && sig {
 				e.exEchoMsg(e.placeMsg(bangErrorMsg(sh, werr)), MsgError)
 			}
-			if !ok || utilityFailed(werr) || len(shellArgv(out)) == 0 {
+			if !ok || utilityFailed(werr) || len(e.shellArgv(out)) == 0 {
 				e.exEchoMsg(e.placeMsg("Shell expansion failed"), MsgError)
 			}
 		}
@@ -137,7 +137,7 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}
-	fields := shellArgv(out)
+	fields := e.shellArgv(out)
 	if len(fields) == 0 {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}
@@ -152,25 +152,43 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 // for vertical tab.
 func isExBlank(r rune) bool { return r == ' ' || r == '\t' }
 
-// splitExBlanks splits s the way argv_exp3 does. Leading and trailing
+// exWords splits an ex argument into words the way argv_exp3 does: at blanks,
+// where an escape character (exEscape: ^V, and ^Q on the command line) quotes
+// the character after it and is dropped. So a file "a b" is "a^V b".
+func (e *Engine) exWords(s string) []string { return splitExQuoted(s, e.exEscape) }
+
+// splitExBlanks splits s at blanks with no quoting. Leading and trailing
 // blanks drop, and a run of blanks is one separator. Every other
 // character, including a Unicode space, stays inside a word. Empty input
 // and blank-only input return nil, like strings.Fields.
 func splitExBlanks(s string) []string {
+	return splitExQuoted(s, func(rune) bool { return false })
+}
+
+// splitExQuoted is splitExBlanks with esc telling the characters, all of them
+// ASCII, that quote the next one. An escape at the very end is dropped.
+func splitExQuoted(s string, esc func(rune) bool) []string {
 	var out []string
-	i := 0
-	for i < len(s) {
-		for i < len(s) && isExBlank(rune(s[i])) {
-			i++
+	var word []byte
+	in := false
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case esc(rune(c)):
+			in = true
+			if i+1 < len(s) {
+				i++
+				word = append(word, s[i])
+			}
+		case !isExBlank(rune(c)):
+			in = true
+			word = append(word, c)
+		case in:
+			out = append(out, string(word))
+			word, in = word[:0], false
 		}
-		if i >= len(s) {
-			break
-		}
-		start := i
-		for i < len(s) && !isExBlank(rune(s[i])) {
-			i++
-		}
-		out = append(out, s[start:i])
+	}
+	if in {
+		out = append(out, string(word))
 	}
 	return out
 }
@@ -179,14 +197,14 @@ func splitExBlanks(s string) []string {
 func trimExBlanks(s string) string { return strings.Trim(s, " \t") }
 
 // shellArgv is argv_sexp's output turned into words: drop exactly one
-// trailing '\n' or '\r', then split on blanks. An embedded newline is
+// trailing '\n' or '\r', then split as exWords does. An embedded newline is
 // part of a word, not a separator. Output that is empty or only blanks
 // returns nil ("Shell expansion failed").
-func shellArgv(out string) []string {
+func (e *Engine) shellArgv(out string) []string {
 	if n := len(out); n > 0 && (out[n-1] == '\n' || out[n-1] == '\r') {
 		out = out[:n-1]
 	}
-	return splitExBlanks(out)
+	return e.exWords(out)
 }
 
 // isExSpace is C isspace on an ASCII byte (space, tab, LF, VT, FF, CR).

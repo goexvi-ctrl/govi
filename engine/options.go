@@ -373,34 +373,7 @@ func setArgs(arg string) []string {
 // IS_ESCAPE, which is ^V or ^Q on the command line but only ^V in a startup
 // file or :source (Engine.exEscape).
 func setArgsEsc(arg string, esc func(rune) bool) []string {
-	var args []string
-	var b strings.Builder
-	in := false
-	rs := []rune(arg)
-	for i := 0; i < len(rs); i++ {
-		r := rs[i]
-		switch {
-		case r == '\\' || esc(r):
-			in = true
-			if i+1 < len(rs) {
-				i++
-				b.WriteRune(rs[i])
-			}
-		case r == ' ' || r == '\t':
-			if in {
-				args = append(args, b.String())
-				b.Reset()
-				in = false
-			}
-		default:
-			in = true
-			b.WriteRune(r)
-		}
-	}
-	if in {
-		args = append(args, b.String())
-	}
-	return args
+	return splitExQuoted(arg, func(r rune) bool { return r == '\\' || esc(r) })
 }
 
 // setErrors is the list of messages one :set reports: nvi common/options.c
