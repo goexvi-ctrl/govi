@@ -696,7 +696,7 @@ numbered list when the list is next renumbered.
 - level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi)
 - level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
 - level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
-- level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
+- [FIXED] level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
 - [FIXED] level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
 - [FIXED] level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
 - level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
@@ -8994,7 +8994,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D542"></a>
 
-### D542 -- In `ex -s`, a `set` error is printed after the output of later commands in govi
+### D542 -- In `ex -s`, a `set` error is printed after the output of later commands in govi [FIXED]
 - Kind: behavior
 - Operation(s): batch script with an error in the middle, then more output
 - Fixture: any file
@@ -9002,7 +9002,9 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: stdout is `nonumber`, then `script, 2: set: ts option: 3;set is an illegal number`, then `nonumber` (command order); exit 1.
 - govi: `nonumber`, `nonumber`, then the error line; exit 1.
 - Reproduced: hunt3 (display F18, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: both messages go to stdout and stderr is empty in both, so this is not a stream-merge artifact. nvi keeps command order; govi defers the error. Related: [D282](#D282), [D326](#D326).
+- Notes: both messages go to stdout and stderr is empty in both, so this is not a stream-merge artifact. Related: [D282](#D282), [D326](#D326).
+- Correction (2026-12-29): the output came from the same command, not a later one: `set ts=3;set nu?` is one `set` with the arguments `ts=3;set` and `nu?`. nvi's opts_set writes every error as it finds it and the queried options at the end, so the errors always come first, whatever the order typed. govi did that in vi mode; in ex mode (a script, `Q`, `-c`, EXINIT) the list came first.
+- Fixed (2026-12-29, user: follow nvi): in ex mode too the errors are written before the list. Also, a failure in a file that a `-c` command sources names the file's line only, not "-c option, 1: so, 2:". 83 batch cases compared: the same but for five with nvi's exit status 0 after a failed `-c` ([D172](#D172), kept). Test: `engine/setorder_d542_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D543"></a>

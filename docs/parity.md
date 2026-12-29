@@ -259,7 +259,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `rewind` | yes | ✅ | ✅ | |
 | `s` (substitute) | yes | 🟡 | 🟡 | Open: D090 (the case escapes convert Unicode letters in govi, ASCII only in nvi). Deliberate differences: (D535) a failed `:s` with a `\|` in its pattern or replacement does not ring the bell or, in ex mode, report discarded commands, as nvi does though there were none; (D090) a mode `\U` / `\L` after a pending one-shot `\u` / `\l` keeps the one-shot, so `\u\L&` capitalizes (`hELLO` -> `Hello`) and `\l\UBAR` gives `bAR`; nvi keeps one case state, so the mode drops the one-shot (`hello`, `BAR`); the rest is nvi's: a one-shot after a mode ends the mode (`\Ubar\ubaz` -> `BARBaz`, `\L\uXX\E!` -> `XX!`), `\e` / `\E` end a mode and a pending one-shot alike, and a later one-shot or mode replaces an earlier one of the same kind. Where nvi has bugs govi keeps its own result: a flag directly after a count (`s/a/b/ 1g`) works (D273, D402); a count of 0 matches nothing (D299); a count of 2^32 or more is not wrapped (D403); `\>` matches at the start of a later match of a `g` substitution (D338); the cursor after `y` at a `c` prompt stays on the last change (D233); govi also accepts `:sub`...`:substitute` (D130) |
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
-| `set` | yes | 🟡 | 🟡 | Open: D559 (a trailing backslash in a sourced `set` line is an error in nvi, accepted in govi); D542 (in `ex -s`, a `set` error is printed after the output of later commands). Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's, with no `modeline` entry (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` are out of scope (D139, D137) |
+| `set` | yes | 🟡 | 🟡 | Open: D559 (a trailing backslash in a sourced `set` line is an error in nvi, accepted in govi). Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's, with no `modeline` entry (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` are out of scope (D139, D137) |
 | `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
 | `source` | yes | 🟡 | 🟡 | Open: D559 (a trailing backslash in a sourced `set` line is an error in nvi, accepted in govi) |
 | `stop` | yes | ✅ | — | job control; terminal only |
@@ -531,9 +531,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
-  470 are fixed or closed (they match nvi now, apart from remainders noted in
+  471 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 111 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 30 are open. Every open one is cited above by its number.
+  part) and 29 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

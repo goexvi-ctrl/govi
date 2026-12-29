@@ -581,8 +581,16 @@ func (e *Engine) optsSet(args []string) error {
 		e.outAfterMsgs = append(e.outAfterMsgs, out...)
 		return errs
 	}
+	if len(out) == 0 {
+		return errs
+	}
+	// In ex the messages are written now, ahead of the list (D542); the
+	// command still fails.
+	for _, m := range msgs {
+		e.msgErr(m)
+	}
 	e.showLines(out)
-	return errs
+	return errQuiet
 }
 
 // lispMsg is nvi's f_lisp message (common/options_f.c), given whenever the

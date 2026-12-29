@@ -184,6 +184,8 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 			e.startupCmdIntr = startupIntrUnseen
 		}
 	case err != nil:
+		var se *SourceError
+		sourced := errors.As(err, &se) // has the file's place already
 		for i, m := range strings.Split(err.Error(), "\n") {
 			if m == "" { // errQuiet: an M_INFO message the batch drops
 				continue
@@ -194,7 +196,10 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 				out, inv = appendMarked(out, inv, m, false)
 				continue
 			}
-			out, inv = appendMarked(out, inv, msgAt("-c option", 1, m), true)
+			if !sourced {
+				m = msgAt("-c option", 1, m)
+			}
+			out, inv = appendMarked(out, inv, m, true)
 		}
 	case cur.msg != "" && cur.msg != status && !silent:
 		out, inv = appendMarked(out, inv, cur.msg, cur.msgKind == MsgError)
