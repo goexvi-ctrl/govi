@@ -82,7 +82,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `<space>` | yes | ✅ | ✅ | move right by columns |
-| `!` | yes | 🟡 | 🟡 | filter lines through a command (operator). Open: D014 `!n` / `!N` prompt for a command where nvi reruns the last one; D547 `!)` runs to the last line when no sentence ends. Deliberate differences: D205 govi echoes the expanded command; D236 `^C` aborts the filter and keeps the range (nvi deletes it) |
+| `!` | yes | 🟡 | 🟡 | filter lines through a command (operator). Open: D014 `!n` / `!N` prompt for a command where nvi reruns the last one. Deliberate difference (D547): with no sentence end before the end of the file `!)` from column 0 includes the last line, nvi leaves it out. Deliberate differences: D205 govi echoes the expanded command; D236 `^C` aborts the filter and keeps the range (nvi deletes it) |
 | `"` | yes | ✅ | ✅ | select a buffer for the next yank, delete or put |
 | `#` | yes | ✅ | ✅ | increment/decrement number under cursor. Deliberate difference (D589): when it fails after skipping blanks, nvi leaves the cursor on the character after them; govi does not move it |
 | `$` | yes | ✅ | ✅ | move to last column |
@@ -90,7 +90,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `&` | yes | ✅ | ✅ | repeat last substitution |
 | `'` | yes | ✅ | ✅ | move to mark (first non-blank) |
 | `(` | yes | ✅ | ✅ | move back sentence. Deliberate difference (D058, D378): as an operator target from column 0 that ends inside a line, govi does not copy nvi's `d(` `y(` `c(` underflow, which crashes nvi on an indented line |
-| `)` | yes | 🟡 | 🟡 | move forward sentence. Open: D547 `d)` `>)` `c)` `y)` when the motion runs to the last line with no sentence end. Deliberate difference (D418): nvi crashes on `d)` from a blank-only last line |
+| `)` | yes | ✅ | ✅ | move forward sentence. Deliberate difference (D547): with no sentence end before the end of the file `d)` from column 0 includes the last line, nvi leaves it out (also `>)` `c)` `y)`). Deliberate difference (D418): nvi crashes on `d)` from a blank-only last line |
 | `+` | yes | ✅ | ✅ | move down to first non-blank |
 | `,` | yes | ✅ | ✅ | reverse last F/f/T/t. Deliberate difference (D063): after a failed t/T, govi repeats in the right direction and type |
 | `-` | yes | ✅ | ✅ | move up to first non-blank |
@@ -99,8 +99,8 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `0` | yes | ✅ | ✅ | move to first column |
 | `:` | yes | 🟡 | 🟡 | ex command line. Open: D554 when one command gives two messages govi shows one. Deliberate differences: D105 `^W` redraws at once; D291 `^C` keeps the cursor column; D470 a tab wider than the screen; D514 `^V^@` is kept in the line (nvi ends it at the NUL) |
 | `;` | yes | ✅ | ✅ | repeat last F/f/T/t. Deliberate difference (D063): see `,` |
-| `<` | yes | 🟡 | 🟡 | shift left (operator). Open: D547 `<)` runs to the last line when no sentence ends |
-| `>` | yes | 🟡 | 🟡 | shift right (operator). Open: D547 `>)` runs to the last line when no sentence ends |
+| `<` | yes | ✅ | ✅ | shift left (operator). Deliberate difference (D547): with no sentence end before the end of the file `<)` from column 0 includes the last line, nvi leaves it out |
+| `>` | yes | ✅ | ✅ | shift right (operator). Deliberate difference (D547): with no sentence end before the end of the file `>)` from column 0 includes the last line, nvi leaves it out |
 | `?` | yes | ✅ | ✅ | search backward. Deliberate differences: see `/` |
 | `@` | yes | ✅ | ✅ | execute buffer |
 | `[[` | yes | ✅ | ✅ | move back section |
@@ -143,8 +143,8 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `ZZ` | yes | ✅ | ✅ | write (if modified, or, unlike nvi, if the last write failed: D523) and exit; a failed write keeps govi running. `ZQ` is not an nvi command; both say "Usage: ZZ" |
 | `a` | yes | 🟡 | 🟡 | append after cursor. Input mode: see the note below the tables. |
 | `b` | yes | ✅ | ✅ | move back word. Deliberate difference (D057): as an operator target reaching a previous line, `db` `cb` `yb` do not copy nvi's column-0 adjustment |
-| `c` | yes | 🟡 | 🟡 | change to motion (operator). Open: D547 `c)`. Deliberate differences: D057, D058, D064, D253. Input mode: see the note below the tables. |
-| `d` | yes | 🟡 | 🟡 | delete to motion (operator). Open: D547 `d)`. Deliberate differences: D057 `db`; D058, D378 `d(` from column 0; D064 `dT` next to the target; D418 |
+| `c` | yes | ✅ | ✅ | change to motion (operator). Deliberate difference (D547): with no sentence end before the end of the file `c)` from column 0 includes the last line, nvi leaves it out. Deliberate differences: D057, D058, D064, D253. Input mode: see the note below the tables. |
+| `d` | yes | ✅ | ✅ | delete to motion (operator). Deliberate difference (D547): with no sentence end before the end of the file `d)` from column 0 includes the last line, nvi leaves it out. Deliberate differences: D057 `db`; D058, D378 `d(` from column 0; D064 `dT` next to the target; D418 |
 | `e` | yes | ✅ | ✅ | move to end of word |
 | `f` | yes | ✅ | ✅ | forward char search in line |
 | `h` | yes | ✅ | ✅ | move left |
@@ -162,7 +162,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `u` | yes | ✅ | ✅ | undo (toggles undo/redo like nvi). Deliberate difference (D579): undoing an insert into a file that a command emptied leaves no line; nvi leaves an empty one, which stays at the end when the rest is undone |
 | `w` | yes | ✅ | ✅ | move to next word |
 | `x` | yes | ✅ | ✅ | delete char |
-| `y` | yes | 🟡 | 🟡 | yank to motion (operator). Open: D547 `y)`. Deliberate differences: D057, D058, D064 |
+| `y` | yes | ✅ | ✅ | yank to motion (operator). Deliberate difference (D547): with no sentence end before the end of the file `y)` from column 0 includes the last line, nvi leaves it out. Deliberate differences: D057, D058, D064 |
 | `z` | yes | ✅ | ✅ | reposition screen (`z<CR>`/`z.`/`z-`) |
 
 **govi-only vi commands:** with the `gopls` option on, `gr`, `gc`, `gi` and
@@ -512,8 +512,8 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 72 match nvi and
-  30 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 78 match nvi and
+  24 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
 - **Ex commands:** 73 of the 78 ex-command rows are implemented, 50 matching nvi
   and 23 marked 🟡 for open differences. The 5 not implemented are out of scope
@@ -533,8 +533,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
   463 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 108 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 38 are open. Every open one is cited above by its number.
+  Notes), 109 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 37 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

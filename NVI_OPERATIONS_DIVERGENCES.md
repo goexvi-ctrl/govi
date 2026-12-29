@@ -701,7 +701,7 @@ numbered list when the list is next renumbered.
 - level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
 - level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
 - [FIXED] level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
-- level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058)
+- [KEEP] level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058) -- decided: keep govi
 - [FIXED] level 2: [D548](#D548) -- \<Esc>O / \<Esc>[ in one burst swallowed by govi (variant of D373; timing)
 - level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expands caret notation (variant of D161)
 - level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 (variant of D203)
@@ -924,6 +924,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
 | [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
 | [D525](#D525) | KEEP | `:w ./f` writes the current file `f` | user (2026-12-29) |
+| [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
 
@@ -9047,7 +9048,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D547"></a>
 
-### D547 -- `d)` `>)` `c)` `y)` when the motion runs to the last line without a sentence end
+### D547 -- `d)` `>)` `c)` `y)` when the motion runs to the last line without a sentence end [KEEP]
 - Kind: behavior
 - Operation(s): `)` as an operator target near the end of the file
 - Fixture: three lines `a`, `b`, `xyz`
@@ -9055,7 +9056,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `d)` leaves `xyz`; `>)` indents `a` and `b` only; `jd)` leaves `a` and `xyz`; `c)Q<Esc>` gives `Q` and `xyz` (the region stops at column 0 of the last line).
 - govi: `d)` empties the buffer; `>)` also indents `xyz`; `jd)` leaves `a`; `c)Q<Esc>` gives `Q` only.
 - Reproduced: hunt3 (vicmds F10, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: plain `)` matches. Extends [D058](#D058) (fixed: `)` as a target ends on a line boundary or column 0; kept: the backward `(` column-0 forms), [D061](#D061) and [D376](#D376); the end-of-file case with no sentence end was not listed. Dot repeats of `>)`, `d)`, `c)` near the end of a 12-line file differ for the same reason. nvi's rule (stop at column 0 of the last line) is unclear but deliberate.
+- Notes: plain `)` matches. Extends [D058](#D058) (fixed: `)` as a target ends on a line boundary or column 0; kept: the backward `(` column-0 forms), [D061](#D061) and [D376](#D376); the end-of-file case with no sentence end was not listed. Dot repeats of `>)`, `d)`, `c)` near the end of a 12-line file differ for the same reason. In vi/v_sentence.c the end of the file (CS_EOF) is handled as an end in column 0 is: from column 0 of an earlier line the last line is left out. From within a line, and with one line in the file, the two editors agree. D058 names it as an nvi bug that is not copied.
+- KEEP (user, 2026-12-29): the last sentence includes the last line, and `d)` agrees with `d}`. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D548"></a>
