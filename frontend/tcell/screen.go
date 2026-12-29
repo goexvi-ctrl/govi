@@ -81,6 +81,11 @@ type Frontend struct {
 	// exAhead is the keys typed ahead of Q, already read by the raw
 	// screen, replayed by the ex line reader (D482). \r separates lines.
 	exAhead []byte
+	// raw is the terminal under scr, nil for a screen the caller made.
+	// cutLate is set while a cutMark captureExTypeahead stopped waiting for
+	// may still come.
+	raw     *rawTty
+	cutLate bool
 
 	inEventBurst bool
 	paintPending bool
@@ -112,7 +117,7 @@ func New() (*Frontend, error) {
 	raw := &rawTty{}
 	raw.rec.lastV = -1
 	if scr, err := tc.NewTerminfoScreenFromTty(raw); err == nil {
-		return &Frontend{scr: scr, realTTY: true, quote: &quoteTracker{rec: &raw.rec}}, nil
+		return &Frontend{scr: scr, realTTY: true, raw: raw, quote: &quoteTracker{rec: &raw.rec}}, nil
 	}
 	scr, err := tc.NewScreen()
 	if err != nil {
@@ -300,6 +305,10 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 		// tcell's queue for the next runVisual (Q, then vi), so it carries
 		// wakeUp and is never taken for the user's ^C (D306).
 		f.scr.PostEvent(tc.NewEventInterrupt(wakeUp{}))
+		// Wait until both goroutines have ended, so that neither takes a
+		// key meant for the next runVisual.
+		for range events {
+		}
 	}()
 
 	for !f.eng.ShouldQuit() && !f.eng.ExActive() {
@@ -331,13 +340,10 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 			if f.handleSignal(sig) {
 				return true
 			}
-			// SIGQUIT enters ex without a key, so nothing has called
-			// captureExTypeahead. The raw read is still up until this
-			// loop returns and the screen is suspended; a line typed
-			// in that window is consumed and dropped (D515). Take it
-			// before the read is cancelled.
+			// SIGQUIT enters ex without a key, so processEvents has not
+			// taken what was typed after it (D515).
 			if f.eng.ExActive() {
-				f.takeExTypeahead(events)
+				f.captureExTypeahead(events)
 				return false
 			}
 		case <-timer:
@@ -748,6 +754,10 @@ func (f *Frontend) handleEvent(ev tc.Event) {
 		f.pasting = ev.Start()
 		f.syncPaste()
 	case *tc.EventKey:
+		if f.cutLate && isCutMark(ev) {
+			f.cutLate = false
+			return
+		}
 		f.syncPaste()
 		if r := ev.Rune(); f.pasting && ev.Key() == tc.KeyRune && pasteChar(r) != r {
 			k := engine.KeyEvent{Rune: pasteChar(r)}

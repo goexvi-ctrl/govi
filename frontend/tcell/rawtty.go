@@ -1,6 +1,7 @@
 package tcell
 
 import (
+	"io"
 	"sync"
 	"time"
 
@@ -27,6 +28,68 @@ type rawTty struct {
 	paste pasteFilter
 	out   []byte        // filtered input not yet handed to tcell
 	idle  time.Duration // how long Read has waited since the last input
+
+	// cutting is set once the editor has asked for a cut of the input, and
+	// marked once Read has given tcell the cutMark. release, closed when
+	// tcell drains the terminal to stop reading it, holds tcell's reader
+	// from then on; let is set once it is closed. It stays, closed, as the
+	// reader may get to it only after that.
+	cutting, marked, let bool
+	release              chan struct{}
+}
+
+// cutMark ends the input tcell is given before a cut. Like the characters
+// that stand for the control characters of a paste (pasteCtrlBase), it is a
+// Unicode noncharacter, which no text has.
+const cutMark = '\uffff'
+
+// isCutMark reports whether ev is the cutMark. An <escape> right before it
+// comes with it, as the Alt modifier.
+func isCutMark(ev tc.Event) bool {
+	k, ok := ev.(*tc.EventKey)
+	return ok && k.Key() == tc.KeyRune && k.Rune() == cutMark
+}
+
+// cut ends the input tcell gets: what has been read of the terminal goes to
+// it, then the cutMark, and nothing after that until the next Start. What the
+// terminal has and Read has not taken stays there, for whoever reads it next.
+// Once the cutMark has come out of tcell as an event, so has every key before
+// it. It reports whether a cutMark is to be expected.
+func (r *rawTty) cut() bool {
+	if r == nil || r.tty == nil {
+		return false
+	}
+	r.mu.Lock()
+	r.cutting = true
+	r.mu.Unlock()
+	// Ends a read that waits for a key. The terminal is still raw, and
+	// Stop puts back what this changes.
+	return r.tty.Drain() == nil
+}
+
+// atCut is Read once a cut has been asked for and out is empty: the cutMark,
+// then nothing until tcell stops reading. ok is false when there is no cut.
+func (r *rawTty) atCut(p []byte) (n int, err error, ok bool) {
+	r.mu.Lock()
+	if !r.cutting {
+		r.mu.Unlock()
+		return 0, nil, false
+	}
+	if out := r.paste.end(r.out); len(out) > 0 {
+		// A paste cut off here is over, as in Stop.
+		r.out = out
+		r.mu.Unlock()
+		return r.take(p), nil, true
+	}
+	if !r.marked {
+		r.marked = true
+		r.mu.Unlock()
+		return copy(p, string(cutMark)), nil, true
+	}
+	release := r.release
+	r.mu.Unlock()
+	<-release
+	return 0, io.EOF, true
 }
 
 func (r *rawTty) dev() (tc.Tty, error) {
@@ -39,7 +102,21 @@ func (r *rawTty) Start() error {
 	if err != nil {
 		return err
 	}
+	r.mu.Lock()
+	r.cutting, r.marked, r.let = false, false, false
+	r.release = make(chan struct{})
+	r.mu.Unlock()
 	return t.Start()
+}
+
+// letGo lets tcell's reader end, if a cut holds it.
+func (r *rawTty) letGo() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.let && r.release != nil {
+		r.let = true
+		close(r.release)
+	}
 }
 
 // Stop ends a session on the terminal (suspend, ex mode, exit). Input read
@@ -56,7 +133,9 @@ func (r *rawTty) Stop() error {
 	return r.tty.Stop()
 }
 
+// Drain ends tcell's reading of the terminal.
 func (r *rawTty) Drain() error {
+	r.letGo()
 	if r.tty == nil {
 		return nil
 	}
@@ -86,10 +165,16 @@ func (r *rawTty) Read(p []byte) (int, error) {
 		if n := r.take(p); n > 0 {
 			return n, nil
 		}
+		if n, err, ok := r.atCut(p); ok {
+			return n, err
+		}
 		start := time.Now()
 		n, err := t.Read(p)
 		r.idle += time.Since(start)
 		if n <= 0 || err != nil {
+			if n, err, ok := r.atCut(p); ok {
+				return n, err // cut ended the read
+			}
 			return n, err
 		}
 		r.filter(p[:n])

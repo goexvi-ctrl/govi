@@ -214,77 +214,55 @@ func (in *termInput) done() {
 	f.batchPos = 0
 }
 
-// takeExTypeahead is captureExTypeahead for a signal that entered ex mode
-// rather than a key (D515). The raw reader is blocked in its read, and
-// Suspend stops the scanner before that read's bytes become events, so
-// the line is dropped. Drain wakes the read while the scanner is still
-// running; whatever it already has is kept for the ex line. Bytes that
-// arrive after the reader has stopped stay in the tty for the cooked
-// read. The prompt is not on screen yet.
-func (f *Frontend) takeExTypeahead(events <-chan []tc.Event) {
-	if tty, ok := f.scr.Tty(); ok && tty != nil {
-		_ = tty.Drain()
+// cutWait is how long captureExTypeahead waits for the cutMark. It comes at
+// once, unless the terminal was in the middle of a report that tcell reads to
+// its end and drops.
+const cutWait = 700 * time.Millisecond
+
+// captureExTypeahead takes the keys typed past what entered ex mode -- Q, or
+// a SIGQUIT -- that have been read from the terminal, into exAhead. runExMode
+// replays them as typed-ahead lines (D482). events is where they come from,
+// after the rest of the burst being handled.
+//
+// A key on its way from the terminal through tcell to events when the screen
+// is suspended would be lost, or turn up at the next vi. So the reading of the
+// terminal is cut first (rawTty.cut), and every key up to the cut taken. The
+// keys after it are still in the terminal, for ex to read. A screen without a
+// rawTty has no cut, and gives what comes within a short wait.
+func (f *Frontend) captureExTypeahead(events <-chan []tc.Event) {
+	batch := f.batch[f.batchPos:]
+	f.batch, f.batchPos = nil, 0
+	wait := 20 * time.Millisecond
+	cut := f.raw.cut()
+	if cut {
+		wait = cutWait
 	}
-	var buf []byte
-	take := func(batch []tc.Event) {
-		for _, ev := range batch {
-			if b := eventBytes(ev); b != nil {
-				buf = append(buf, b...)
-			}
-		}
-	}
-	timer := time.NewTimer(40 * time.Millisecond)
-	defer timer.Stop()
+	timeout := time.NewTimer(wait)
+	defer timeout.Stop()
 	for {
-		select {
-		case batch, ok := <-events:
-			if !ok || batch == nil {
-				f.exAhead = append(f.exAhead, buf...)
+		for _, ev := range batch {
+			if p, ok := ev.(*tc.EventPaste); ok {
+				f.pasting = p.Start()
+			}
+			if cut && isCutMark(ev) {
+				if ev.(*tc.EventKey).Modifiers()&tc.ModAlt != 0 {
+					f.exAhead = append(f.exAhead, 0x1b)
+				}
 				return
 			}
-			take(batch)
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
+			f.exAhead = append(f.exAhead, eventBytes(ev)...)
+		}
+		select {
+		case b, ok := <-events:
+			if !ok || b == nil {
+				return
 			}
-			timer.Reset(15 * time.Millisecond)
-		case <-timer.C:
-			for {
-				select {
-				case batch, ok := <-events:
-					if !ok || batch == nil {
-						f.exAhead = append(f.exAhead, buf...)
-						return
-					}
-					take(batch)
-				default:
-					f.exAhead = append(f.exAhead, buf...)
-					return
-				}
-			}
+			batch = b
+		case <-timeout.C:
+			f.cutLate = cut
+			return
 		}
 	}
-}
-
-// captureExTypeahead drains the keys already read past the one that entered
-// ex mode (the rest of this burst, then anything queued on the events
-// channel) into exAhead. runExMode replays them as typed-ahead lines (D482).
-// It runs while the event goroutine is still alive.
-func (f *Frontend) captureExTypeahead() {
-	var buf []byte
-	for {
-		b, ok := f.readAheadBytes()
-		if !ok {
-			break
-		}
-		buf = append(buf, b...)
-	}
-	if len(buf) > 0 {
-		f.exAhead = append(f.exAhead, buf...)
-	}
-	f.batch, f.batchPos = nil, 0
 }
 
 // popAheadLine takes one finished line from keys typed ahead of Q. A line

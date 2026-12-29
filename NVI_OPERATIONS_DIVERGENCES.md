@@ -9720,6 +9720,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 12 key sequences against the oracle; the 10 that differed now match.
 - Found by: testing the `g` commands of the `gopls` option, 2026-12-28
 
+<a id="D605"></a>
+
+### D605 -- a key typed right after `Q` could be lost [FIXED]
+- Kind: behavioral
+- Operation(s): `Q` with typing that goes on without a pause
+- Fixture: f.txt (`one`, `two`, `three`)
+- Keys: `Q`, `1s/one/abc/<CR>`, `vi<CR>`, one key at a time, up to 25 ms apart
+- nvi: every key reaches ex.
+- govi: a key on its way through the terminal front end while the screen was being left was dropped, or came out later in vi: `abcdefg` for `abcdefgh`, or the whole command lost.
+- Fixed (2026-12-29, user: yes): at `Q` the front end stops reading the terminal and sends a mark after what it has read; every key up to the mark goes to ex, and ex reads the rest from the terminal (frontend/tcell/rawtty.go, cut). SIGQUIT ([D515](#D515)) uses the same way in place of its timed wait. Tests: frontend/tcell/rawcut_test.go; cmd/govi/pty_test.go TestPtyKeysAcrossQ.
+- Reproduced: 30 of 60 runs on macOS and 58 of 280 on Linux lost or misplaced a key; none of 240 and 1400 after the fix.
+- Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-17)
+
 ## Excluded / not counted
 
 These are left out of the entries above.

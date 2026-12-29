@@ -242,6 +242,36 @@ func TestPtySigQuitFirstExLine(t *testing.T) {
 	})
 }
 
+// TestPtyKeysAcrossQ is review finding G-17. Keys typed one after another
+// through Q, ex and the vi that goes back: a key that arrived while the screen
+// was being suspended was lost, or turned up in vi.
+func TestPtyKeysAcrossQ(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	for i := range 12 {
+		gap := time.Duration(i) * 1500 * time.Microsecond
+		path := exFixture(t)
+		s := startPtySession(t, "govi", path)
+		s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+		for _, k := range "Q1s/alpha/abcdefg\u00e9/\rvi\r" {
+			s.send(string(k))
+			time.Sleep(gap)
+		}
+		s.waitOutput(func(o string) bool {
+			rm := strings.LastIndex(o, rmcup)
+			return rm >= 0 && strings.Contains(o[rm:], smcup)
+		})
+		s.send("GiX\x1b:wq\r")
+		s.waitExit()
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "abcdefg\u00e9\nXbeta\n"; string(got) != want {
+			t.Errorf("gap %v: file = %q, want %q", gap, got, want)
+		}
+	}
+}
+
 // TestPtyDelIsNotCtrlH: in the terminal, DEL (0x7f, the Backspace key on most
 // keyboards) and ^H arrive as different keys, as nvi sees them: DEL in
 // command mode is "^? isn't a vi command", ^H moves left, and ^V DEL enters

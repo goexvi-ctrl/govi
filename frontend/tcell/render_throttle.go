@@ -105,7 +105,7 @@ func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (cl
 			f.batchPos++
 			f.handleEvent(ev)
 			if f.eng != nil && f.eng.ExActive() {
-				f.captureExTypeahead()
+				f.captureExTypeahead(events)
 				return true
 			}
 			f.paintPending = true
