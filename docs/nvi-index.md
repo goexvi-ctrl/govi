@@ -2,12 +2,14 @@
 
 `nvi.md` is the OCR/Markdown conversion of the official nvi PDF reference manual
 (Keith Bostic, "Vi/Ex Reference Manual", USD:13). Use this index to jump
-straight to the authoritative description of a command, option, or feature when
-implementing or verifying parity. Line numbers are 1-based into `nvi.md`.
+straight to the description of a command, option, or feature when implementing
+or verifying parity. Line numbers are 1-based into `nvi.md`.
 
-Note: a handful of headings rendered blank in the conversion (the command name
-was a punctuation glyph the OCR dropped). The line numbers below point at the
-correct heading/body even where the rendered `## ` heading is empty.
+The conversion is not complete. 42 headings are blank, about a tenth of the
+words of the body text are missing, in some 320 places, and `ˆ` and `˜` stand
+for `^` and `~` in places. Where a sentence makes no sense or a detail matters,
+read the manual's source, `docs/vi.ref` in the nvi tree. The line numbers below
+point at the right place even where the heading there is empty.
 
 ## Top-level sections
 
@@ -37,19 +39,36 @@ correct heading/body even where the rendered `## ` heading is empty.
 
 | Feature | Line |
 |---|---|
+| 8-bit clean data, large lines, files | 58 |
 | Background and foreground screens | 62 |
 | Command Editing (cedit) | 66 |
 | Displays | 70 |
 | Extended Regular Expressions | 74 |
 | File Name Completion | 78 |
+| Infinite undo | 85 |
 | Left-right scrolling | 89 |
 | Message Catalogs | 93 |
 | Incrementing numbers | 97 |
+| Previous file | 101 |
 | Scripting languages | 105 |
 | Split screens | 109 |
 | Tag stacks | 113 |
 | Usage information | 117 |
 | Word search | 121 |
+
+### Section 11 — general editor terms
+
+| Term | Line |
+|---|---|
+| `<interrupt>` | 416 |
+| `<literal-next>` | 420 |
+| current pathname | 427 |
+| alternate pathname | 431 |
+| buffer | 435 |
+| unnamed buffer | 460 |
+| whitespace | 466 |
+| `<carriage-return>` | 470 |
+| `<newline>` | 474 |
 
 ### Section 12 — vi concepts
 
@@ -93,7 +112,7 @@ correct heading/body even where the rendered `## ` heading is empty.
 | `$` (eol) | 773 |
 | `%` (match) | 786 |
 | `&` (repeat subst) | 794 |
-| `` ` `` / `'` (mark motions) | 804 / 806 |
+| `'` / `` ` `` (mark motions) | 804 / 806 |
 | `(` (sentence back) | 816 |
 | `)` (sentence fwd) | 829 |
 | `,` (reverse f/F/t/T) | 837 |
@@ -101,6 +120,8 @@ correct heading/body even where the rendered `## ` heading is empty.
 | `.` (repeat) | 853 |
 | `/` `?` `N` (search) | 866 |
 | `n` (repeat search) | 868 |
+| `0` (first column) | 888 |
+| `:` (ex command) | 899 |
 | `;` (repeat f/F/t/T) | 909 |
 | `<` (shift left) | 919 |
 | `>` (shift right) | 921 |
@@ -179,7 +200,10 @@ correct heading/body even where the rendered `## ` heading is empty.
 | Topic | Line |
 |---|---|
 | Ex addressing | 1442 |
+| `<end-of-file>` | 1493 |
 | line / range / count | 1502 / 1506 / 1510 |
+| flags | 1514 |
+| file | 1518 |
 
 ## Section 17 — Ex commands
 
@@ -188,9 +212,9 @@ Some headings are blank in the conversion; the resolved command name is shown.
 | Command | Line |
 |---|---|
 | `"` (comment) | 1545 |
-| `^D` (scroll) | 1549 |
+| `^D` / `<end-of-file>` (scroll) | 1549 / 1551 |
 | `!` / `[range]!` (filter) | 1559 / 1561 |
-| `[range] nu[mber]` / `[range] #` | 1580 / 1582 |
+| `[range] #` / `[range] nu[mber]` | 1580 / 1582 |
 | `@ buffer` / `* buffer` | 1590 / 1592 |
 | `[range] <` (shift left) | 1596 |
 | `[line] =` (line number) | 1604 |
@@ -255,6 +279,7 @@ Some headings are blank in the conversion; the resolved command name is shown.
 
 | Command | Line |
 |---|---|
+| `:cs[cope] a[dd]` | 245 |
 | `:cs[cope] f[ind]` | 253 |
 | `:cs[cope] h[elp]` | 265 |
 | `:display c[onnections]` | 272 |
@@ -265,6 +290,7 @@ Some headings are blank in the conversion; the resolved command name is shown.
 
 | Function | Line |
 |---|---|
+| viFindScreen | 323 |
 | viAppendLine | 327 |
 | viDelLine | 331 |
 | viGetLine | 335 |
@@ -276,6 +302,7 @@ Some headings are blank in the conversion; the resolved command name is shown.
 | viGetCursor | 359 |
 | viSetCursor | 363 |
 | viMsg | 367 |
+| viNewScreen | 371 |
 | viEndScreen | 375 |
 | viSwitchScreen | 382 |
 | viMapKey | 386 |
@@ -303,6 +330,8 @@ Some headings are blank in the conversion; the resolved command name is shown.
 | errorbells (eb) | 2213 |
 | exrc (ex) | 2217 |
 | extended | 2221 |
+| filec | 2225 |
+| flash | 2238 |
 | hardtabs (ht) | 2242 |
 | iclower | 2246 |
 | ignorecase (ic) | 2250 |
@@ -349,7 +378,7 @@ Some headings are blank in the conversion; the resolved command name is shown.
 | tags (tag) | 2465 |
 | term (ttytype, tty) | 2467 |
 | terse | 2471 |
-| tildeop (to) | 2475 |
+| tildeop | 2475 |
 | timeout (to) | 2479 |
 | ttywerase | 2483 |
 | verbose | 2487 |

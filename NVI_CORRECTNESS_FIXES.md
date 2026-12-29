@@ -9,7 +9,7 @@ wide-char rendering, and DB backend changes are excluded.
 ## Insert Mode / Text Input
 
 1. **Autoindent + `^^D` abort** (`fad63735`)
-   Sequence `:se ai<Enter>i<Tab><Enter>^^D` triggered an abort. The caret state
+   Sequence `:se ai<Enter>i<Tab><Enter>^^Da^D` triggered an abort. The caret state
    was overloaded to track both current state and a "no-change" sentinel
    (`C_NOCHANGE`). These must be tracked separately.
 
@@ -82,8 +82,9 @@ wide-char rendering, and DB backend changes are excluded.
 ## Join
 
 13. **`join` didn't conform to POSIX** (`069f378d`)
-    The join command's behavior for combining lines and handling trailing
-    whitespace did not match the standard.
+    `:j` took in one line too many with two equal addresses (`:1,1j`, which
+    must join nothing) and with two addresses and a count. Only a default or a
+    single address now adds the next line.
 
 14. **`join` with single address misbehaved** (`166166e8`)
     `join` needed to distinguish between a 1-address and a 2-address
@@ -160,8 +161,9 @@ wide-char rendering, and DB backend changes are excluded.
     configurations.
 
 27. **Border case when viewing the same file in two screens** (`29612133`)
-    `vs_smap.c` had a boundary condition error when two screens displayed the
-    same file and their screen maps needed to be independently maintained.
+    When a line was inserted or deleted above the cursor from one screen, the
+    other screen on the same file did not move its cursor line with the text
+    (`vs_change` in `vs_smap.c`).
 
 ---
 
@@ -177,12 +179,15 @@ wide-char rendering, and DB backend changes are excluded.
 ## Options
 
 29. **`OPT_GLOBAL` flag checked in wrong location** (`73aa3e3d`)
-    When setting options, the test for the `OPT_GLOBAL` flag was done in the
-    wrong place, causing global options to be set per-file or vice versa.
+    When a screen's options were copied for a new screen, or freed with a closed
+    one, the test for `OPT_GLOBAL` looked at the static option table and not at
+    the screen's options, so global string options were copied and freed as if
+    they belonged to one screen.
 
-30. **Octal option value caused core dump** (`0e34a6c3`)
-    Parsing an octal value for a numeric option (e.g., `0755`) triggered a
-    crash.
+30. **`:set octal` caused core dump** (`0e34a6c3`)
+    Setting the boolean `octal` option (show unprintable characters in octal)
+    dumped core: its change function, shared with `print` and `noprint`, stored
+    the value as a string.
 
 ---
 
@@ -195,17 +200,17 @@ wide-char rendering, and DB backend changes are excluded.
 
 ## Ex Commands / Macros
 
-32. **`@` macro execution stopped after first run** (`bf42f055`)
-    Repeated execution of a named buffer via `@` was blocked by an incorrect
-    buffer-length check that prevented reuse.
+32. **Count on an insert command replayed the wrong length** (`bf42f055`)
+    With a count (`3ix<Esc>`), the replay of the typed text stopped at the
+    length of the previous insert, not of this one.
 
 33. **`%` expansion in filters/read stopped working** (`b6fb6218`)
     The `%` (current filename) expansion in ex filter commands (`:r !cmd`) and
     `:read` was broken.
 
-34. **Invalid ex input caused infinite loop** (`9c13875b`)
-    Certain invalid input to an ex command caused the parser to loop
-    indefinitely instead of reporting an error.
+34. **Invalid terminal input caused infinite loop** (`9c13875b`)
+    Bytes from the terminal that could not be converted from the input encoding
+    made nvi loop instead of reporting "Invalid input" (`cl/cl_read.c`).
 
 35. **`cedit` log error killed the option instead of continuing** (`853b1984`,
     `dc049d47`)
@@ -241,8 +246,8 @@ wide-char rendering, and DB backend changes are excluded.
     (stack corruption).
 
 40. **Replacement string buffer too small** (`3ef5e5e5`)
-    Memory allocated for a regex replacement string was too small for the
-    result.
+    The saved replacement string of `:s` was allocated in bytes and not in
+    `CHAR_T`s, so it was too small in wide-character builds.
 
 ---
 
@@ -260,3 +265,20 @@ wide-char rendering, and DB backend changes are excluded.
 42. **`<End>` key not recognized on AT-compatible keyboards** (`2fd9183a`)
     The terminfo/termcap entry for the `<End>` key on standard PC keyboards
     was missing from the key map.
+
+---
+
+## Added 2026-12-29
+
+43. **Names of collating elements never resolved** (`d8757ff0`)
+    The comparison in `p_b_coll_elem` was inverted: `[[.comma.]]` did not match
+    a comma, and an unknown name was accepted instead of giving "invalid
+    collating element".
+
+44. **A file already open in another screen was opened again** (`71a2306a`)
+    The second screen got a copy of its own, not the shared file.
+
+45. **Cursor past the end of a line shortened in another screen** (`89b1bb4c`,
+    `20891ea3`)
+    When a line was made shorter in one screen, the cursor of another screen on
+    that line stayed beyond its end.

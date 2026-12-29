@@ -1,8 +1,8 @@
 # NVI OPERATIONS CATALOG
 
 - Source commit: ad2ee16e (nvi tree at /Users/claude/src/nvi, HEAD short hash as of 2026-12-07).
-- Date: 2026-12-07.
-- How built: read-only inspection of the nvi source. Command table parsed from vi/v_cmd.c (vikeys) and ex/ex_cmd.c (cmds[]); option table and defaults from common/options.c (optlist, abbreviation table, opts_init); insert-mode keys from vi/v_txt.c and common/key.c; startup from common/main.c; ex and search details from ex/ex_subst.c, ex/ex_global.c, ex/ex_map.c, ex/ex_abbrev.c, ex/ex.c, common/search.c. Function locations were resolved by a script over the function definitions. Entries whose behaviour was not read in source are marked "unverified" or "not traced". Nothing was executed against nvi.
+- Date: 2026-12-07; corrected 2026-12-29.
+- How built: read-only inspection of the nvi source. Command table parsed from vi/v_cmd.c (vikeys) and ex/ex_cmd.c (cmds[]); option table and defaults from common/options.c (optlist, abbreviation table, opts_init); insert-mode keys from vi/v_txt.c and common/key.c; startup from common/main.c; ex and search details from ex/ex_subst.c, ex/ex_global.c, ex/ex_map.c, ex/ex_abbrev.c, ex/ex.c, common/search.c. Function locations were resolved by a script over the function definitions. Entries whose behaviour was not read in source are marked "unverified" or "not traced". Nothing was executed against nvi for the first version; the corrections of 2026-12-29 were checked in the source, and some of them by running nvi.
 
 Line format: `CATEGORY | operation | short description | source file:line (function)`.
 
@@ -27,6 +27,7 @@ NORMAL | [count]^U | ^U half page up (set count) | vi/v_cmd.c:105 v_hpageup (vi/
 NORMAL | ^W | ^W move to next screen | vi/v_cmd.c:113 v_screen (vi/v_screen.c:34)
 NORMAL | [count]^Y | ^Y page up by lines | vi/v_cmd.c:119 v_lineup (vi/v_scroll.c:416)
 NORMAL | ^Z | ^Z suspend editor | vi/v_cmd.c:123 v_suspend (vi/v_ex.c:158)
+NORMAL | ^[ | <escape>: exit input mode, cancel partial commands | vi/v_cmd.c:127
 NORMAL | ^\ | ^\ switch to ex mode | vi/v_cmd.c:131 v_exmode (vi/v_ex.c:59)
 NORMAL | ^] | ^] tag push cursor word | vi/v_cmd.c:135 v_tagpush (vi/v_ex.c:208)
 NORMAL | ^^ | ^^ switch to previous file | vi/v_cmd.c:139 v_switch (vi/v_ex.c:175)
@@ -62,7 +63,7 @@ NORMAL | [buffer][count]y[count]motion | y copy text to motion into a cut buffer
 NORMAL | [line]z[window_size][-|.|+|^|<CR>] | z reposition the screen | vi/v_cmd.c:486 v_z (vi/v_z.c:34)
 NORMAL | [count]~ | ~ reverse case | vi/v_cmd.c:502 v_ulcase (vi/v_ulcase.c:50)
 NORMAL | "x | Select register x (named buffer; uppercase appends) | vi/vi.c:507 (getc key == '"' sets vp->buffer)
-NORMAL | count prefix (1-9, then digits) | Repeat count before a command; 0 alone is a motion | vi/vi.c:549 (v_count)
+NORMAL | count prefix (1-9, then digits) | Repeat count before a command; 0 alone is a motion | vi/vi.c:524-525 (v_count)
 NORMAL | . | Repeat the last command that changed text (count replaces original count) | vi/vi.c (V_DOT handling; table entry is NULL)
 NORMAL | C | Alias: change to end of line, i.e. c$ | vi/vi.c:1121 v_alias
 NORMAL | D | Alias: delete to end of line, i.e. d$ | vi/vi.c:1125 v_alias
@@ -70,12 +71,12 @@ NORMAL | S | Alias: change whole line(s), i.e. c_ | vi/vi.c:1129 v_alias
 NORMAL | Y | Alias: yank whole line(s), i.e. y_ | vi/vi.c:1133 v_alias
 NORMAL | ^V | Quoted/literal input (insert mode); table entry is NULL | vi/v_cmd.c:108 (NULL); handled in vi/v_txt.c:1232 (K_VLNEXT)
 NORMAL | ^C | Interrupt operation; table entry is NULL | vi/v_cmd.c:42 (NULL)
-NORMAL | v, V, g, K, q, gQ, gv | No table entry: unbound in normal mode (no visual mode in nvi; no gQ) | vi/v_cmd.c (NULL / absent)
+NORMAL | v, V, g, K, q, gQ, gv, *, =, \, ^I, ^K, ^O, ^Q, ^S, ^X, ^_ | No table entry: unbound in normal mode (no visual mode in nvi; no gQ) | vi/v_cmd.c (NULL / absent)
 ```
 
 ## 2. INSERT / REPLACE / VISUAL-LIKE MODES
 
-nvi has no visual mode (v, V, and gv are unbound). Entry into insert mode: a A i I o O c C s S R r (all in section 1). Keys below are handled in the text-input routine vi/v_txt.c (input key switch); tty erase/kill/literal keys come from the terminal settings (common/key.c:130-133).
+nvi has no visual mode (v, V, and gv are unbound). Entry into insert mode: a A i I o O c C s S R r (all in section 1). Keys below are handled in the text-input routine vi/v_txt.c (input key switch); the tty's eof, erase, kill and werase characters work as well as the fixed ^D, ^H, ^U and ^W (common/key.c:130-133).
 
 ```text
 INSERT | <Esc> | Leave insert/replace mode (K_ESCAPE case; repeat-count behaviour not traced) | vi/v_txt.c:839 (K_ESCAPE)
@@ -83,17 +84,20 @@ INSERT | <CR> / ^M | Start a new line (K_CR case; autoindent handling not traced
 INSERT | <NL> / ^J | Start a new line (K_NL case, same case as CR) | vi/v_txt.c:662 (K_NL)
 INSERT | <BS> / ^H (tty erase) | Erase the character before the cursor (K_VERASE case; line-join detail unverified) | vi/v_txt.c:987 (K_VERASE)
 INSERT | ^W (tty werase) | Erase the word before the cursor; at column 0 may drop back to a previously inserted line | vi/v_txt.c:1045 (K_VWERASE)
-INSERT | ^U (tty kill) | Restart the line: erase all input typed on this line (back to the start of the insert) | vi/v_txt.c:1144 (K_VKILL)
+INSERT | ^U (tty kill) | Erase the input typed on this line: first back to the autoindent, then to the start of the insert; at column 0, back onto the previous inserted line | vi/v_txt.c:1144 (K_VKILL)
 INSERT | ^D | Outdent (autoindent); ignored in column 1 or with nothing to erase; literal when not autoindenting or after non-autoindent text (per source comment) | vi/v_txt.c:939 (K_CNTRLD)
 INSERT | ^T | Indent by one shiftwidth via txt_dent; only when TXT_CNTRLT is set for the input mode (mode condition not traced) | vi/v_txt.c:1196 (K_CNTRLT)
-INSERT | ^ then ^D | Remove the autoindent for this line (sets carat state C_CARATSET; next-line restore not traced) | vi/v_txt.c:931 (K_CARAT)
-INSERT | 0 then ^D | Remove the autoindent for this line (sets carat state C_ZEROSET; restore behaviour not traced) | vi/v_txt.c:935 (K_ZERO)
+INSERT | ^ then ^D | Remove the autoindent for this line (sets carat state C_CARATSET); the next line gets it back | vi/v_txt.c:931 (K_CARAT)
+INSERT | 0 then ^D | Remove the autoindent for this line (sets carat state C_ZEROSET); the next line does not get it back | vi/v_txt.c:935 (K_ZERO)
 INSERT | } or ) | Insert the character; if showmatch is set, briefly shows the matching bracket | vi/v_txt.c:1202 (K_RIGHTBRACE / K_RIGHTPAREN)
 INSERT | \ (backslash) | Quote the next erase or kill character so it is inserted literally | vi/v_txt.c:1207 (K_BACKSLASH)
-INSERT | ^V / ^Q (tty lnext) | Quote the next character (K_VLNEXT sets Q_VNEXT) | vi/v_txt.c:1232 (K_VLNEXT); common/key.c:82-83
-INSERT | ^X | Hex entry: hexcnt set; a non-hex char after 2+ digits ends the entry (value conversion not traced) | vi/v_txt.c:1250 (K_HEXCHAR), hexcnt check at 654
+INSERT | ^V / ^Q | Quote the next character (K_VLNEXT sets Q_VNEXT) | vi/v_txt.c:1232 (K_VLNEXT); common/key.c:82-83
+INSERT | ^X | Hex entry: the digits become that character at the first non-hex character, or after sizeof(CHAR_T)*2 digits (2 in a narrow build); with no digits the ^X stays | vi/v_txt.c:1250 (K_HEXCHAR), hexcnt check at 654
 INSERT | .-only line in ex text input | In :append/:insert/:change, a line containing only "." ends input | ex/ex_txt.c:186-190
 INSERT | [count]a/i/o/O/A/I | Count is accepted by these commands; repeat semantics unverified | vi/v_itxt.c (v_ia, v_ii, v_io, v_iO, v_iA, v_iI)
+INSERT | ^@ as the first character | Replay the previous insert, and end this one | vi/v_txt.c:539
+INSERT | ^C | Interrupt: end the input | vi/v_txt.c:510
+INSERT | the cedit and filec keys | On the colon line only: open the command history; complete a file name | vi/v_txt.c:556-574
 INSERT | R (replace mode) | Overwrite-mode input (count semantics unverified) | vi/v_itxt.c:387 (v_Replace)
 INSERT | r[char] | Replace character(s) under cursor with char (count and <CR> behaviour unverified) | vi/v_replace.c:46 (v_replace)
 ```
@@ -131,7 +135,7 @@ MOTION | [count]G | G move to line | vi/v_cmd.c:277 v_lgoto (vi/v_scroll.c:70)
 MOTION | [count]H | H move to count lines from screen top | vi/v_cmd.c:281 v_home (vi/v_scroll.c:107)
 MOTION | [count]L | L move to screen bottom | vi/v_cmd.c:295 v_bottom (vi/v_scroll.c:145)
 MOTION | M | M move to screen middle | vi/v_cmd.c:299 v_middle (vi/v_scroll.c:124)
-MOTION | n | N reverse last search | vi/v_cmd.c:303 v_searchN (vi/v_search.c:285)
+MOTION | N | Reverse last search (nvi's own table says "n") | vi/v_cmd.c:303 v_searchN (vi/v_search.c:285)
 MOTION | [count]T character | T before character in line backward search | vi/v_cmd.c:327 v_chT (vi/v_ch.c:193)
 MOTION | [count]W | W move to next bigword | vi/v_cmd.c:337 v_wordW (vi/v_word.c:80)
 MOTION | [[ | [[ move back section | vi/v_cmd.c:353 v_sectionb (vi/v_section.c:172)
@@ -156,7 +160,7 @@ MOTION | [count]} | } move forward paragraph | vi/v_cmd.c:498 v_paragraphf (vi/v
 
 ## 4. EX COMMANDS
 
-From the ex/ex_cmd.c table; the bracketed part of each syntax form is the minimum abbreviation.
+From the ex/ex_cmd.c table, with nvi's own usage strings. A bracketed ending may be left out (`a[ppend]`); in `[exu]sage` and `[viu]sage` the brackets hold the short form instead, and `[Ee]` means that the capital form opens a new screen. The strings do not always show the shortest form: any prefix is accepted, and the first match in table order wins (`:h`, `:di`, `:mk`, `:rec`, `:res`, `:ver`).
 
 Table order matters: the first matching entry wins for ambiguous abbreviations (see comment at ex/ex_cmd.c:~30). The "!" after a command name means it accepts a force flag.
 
@@ -241,8 +245,10 @@ EX | [line [,line]] ya[nk] [buffer] [count] | copy lines to a cut buffer | ex/ex
 EX | [line] z [-|.|+|^|=] [count] [flags] | display different screens of the file | ex/ex_cmd.c:452 ex_z (ex/ex_z.c:34)
 EX | [line [,line]] ~ [cgr] [count] [#lp] | replace previous RE with previous replacement string, | ex/ex_cmd.c:457 ex_subtilde (ex/ex_subst.c:279)
 EX | [range] s/RE/repl/[cgr] [count] [#lp] | Substitute; flags: c confirm, g all matches per line, r use last RE, # number, l list, p print; count = lines from range end | ex/ex_subst.c:396-454 (flag parser)
-EX | s flag: g (toggles) | Global flag inverts the g_suffix setting, so repeat of :s with g toggles | ex/ex_subst.c:445
-EX | s flag: c (toggles) | Confirm flag toggles c_suffix; prompts per match when set | ex/ex_subst.c:436
+EX | s flag: g (toggles) | Global flag; each g inverts g_suffix. Without edcompatible it starts at 0 for every substitute, so & does not keep an earlier g; with edcompatible it is kept until a new RE is given | ex/ex_subst.c:445
+EX | s flag: c (toggles) | Confirm flag toggles c_suffix (which starts at 0 as g_suffix does); prompts per match when set | ex/ex_subst.c:436
+EX | s replacement: ~ and % | ~ inserts the previous replacement; a replacement of % alone is the previous one | ex/ex_subst.c
+EX | s replacement: ^V<CR> | Splits the line | ex/ex_subst.c
 EX | s flag: r | With the last search pattern when no pattern given; error if no previous RE | ex/ex_subst.c:454 (EXM_NOPREVRE)
 EX | s replacement: & | Matched text (\& gives a literal &) | ex/ex_subst.c:1387-1398
 EX | s replacement: \0 .. \9 | Sub-expression / whole match references | ex/ex_subst.c:1405-1406
@@ -271,23 +277,23 @@ OPTION | altwerase (abbr: -) | BOOL, default off; unverified; consumer: vi/v_txt
 OPTION | autoindent (abbr: ai) | BOOL, default off; new lines inherit indent (vi/v_txt.c, ex/ex_append.c consumers; not traced in detail) | common/options.c:56
 OPTION | autoprint (abbr: ap) | BOOL, default on; unverified; consumer: ex/ex.c | common/options.c:58
 OPTION | autowrite (abbr: aw) | BOOL, default off; unverified; consumer: ex/ex_bang.c, common/exf.c | common/options.c:60
-OPTION | backup (abbr: -) | STR, default unverified (no initializer found in opts_init); unverified; consumer: common/exf.c | common/options.c:62
+OPTION | backup (abbr: -) | STR, default (empty); unverified; consumer: common/exf.c | common/options.c:62
 OPTION | beautify (abbr: bf) | BOOL, default off; unverified; consumer: vi/v_itxt.c, ex/ex.c, ex/ex_append.c | common/options.c:64
 OPTION | cdpath (abbr: -) | STR, default :; unverified; consumer: ex/ex_cd.c | common/options.c:66
-OPTION | cedit (abbr: -) | STR, default unverified (no initializer found in opts_init); unverified; consumer: vi/v_txt.c, vi/v_ex.c | common/options.c:68
+OPTION | cedit (abbr: -) | STR, default (empty); unverified; consumer: vi/v_txt.c, vi/v_ex.c | common/options.c:68
 OPTION | columns (abbr: co) | NUM, default terminal (not saved); unverified; consumer: vi/vi.c, ex/ex_util.c, common/main.c | common/options.c:70
-OPTION | combined (abbr: -) | BOOL, default off; unverified; no consumer found by grep | common/options.c:72
+OPTION | combined (abbr: -) | BOOL, default off; cannot be turned on (OPT_NOSET); unverified; no consumer found by grep | common/options.c:72
 OPTION | comment (abbr: -) | BOOL, default off; unverified; consumer: common/exf.c | common/options.c:74
-OPTION | directory (abbr: -) | STR, default $TMPDIR or _PATH_TMP; unverified; no consumer found by grep | common/options.c:76
+OPTION | directory (abbr: dir) | STR, default $TMPDIR or _PATH_TMP; where temporary files go; consumer: common/exf.c:197 | common/options.c:76
 OPTION | edcompatible (abbr: ed) | BOOL, default off; unverified; consumer: ex/ex_subst.c | common/options.c:78
 OPTION | escapetime (abbr: -) | NUM, default 1; unverified; consumer: common/key.c | common/options.c:80
 OPTION | errorbells (abbr: eb) | BOOL, default off; unverified; no consumer found by grep | common/options.c:82
 OPTION | exrc (abbr: ex) | BOOL, default off; unverified; consumer: ex/ex_init.c | common/options.c:84
 OPTION | extended (abbr: -) | BOOL, default off; extended RE syntax (REG_EXTENDED in ex/ex_subst.c:re_compile) | common/options.c:86
-OPTION | filec (abbr: -) | STR, default unverified (no initializer found in opts_init); unverified; consumer: vi/v_txt.c | common/options.c:88
+OPTION | filec (abbr: -) | STR, default (empty); unverified; consumer: vi/v_txt.c | common/options.c:88
 OPTION | fileencoding (abbr: fe) | STR, default unverified (no initializer found in opts_init); unverified; consumer: common/conv.c | common/options.c:90
-OPTION | flash (abbr: -) | BOOL, default on; unverified; no consumer found by grep | common/options.c:92
-OPTION | hardtabs (abbr: ht) | NUM, default unverified (no initializer found in opts_init); unverified; no consumer found by grep | common/options.c:94
+OPTION | flash (abbr: -) | BOOL, default on; unverified; consumer: cl/cl_funcs.c:240 | common/options.c:92
+OPTION | hardtabs (abbr: ht) | NUM, default 0; unverified; no consumer found by grep | common/options.c:94
 OPTION | iclower (abbr: -) | BOOL, default off; ex/ex_subst.c:re_compile jumps to iclower path (exact rule unverified) | common/options.c:96
 OPTION | ignorecase (abbr: ic) | BOOL, default off; ignore case in :s and searches (REG_ICASE in ex/ex_subst.c:re_compile) | common/options.c:98
 OPTION | inputencoding (abbr: ie) | STR, default unverified (no initializer found in opts_init); unverified; consumer: common/conv.c | common/options.c:100
@@ -296,20 +302,20 @@ OPTION | leftright (abbr: -) | BOOL, default off; unverified; consumer: vi/vs_re
 OPTION | lines (abbr: li) | NUM, default terminal (not saved); unverified; consumer: vi/vi.c, ex/ex_util.c, common/main.c, common/options.c, common/options_f.c | common/options.c:106
 OPTION | lisp (abbr: -) | BOOL, default off; set by -l (common/main.c:238) | common/options.c:112
 OPTION | list (abbr: -) | BOOL, default off; unverified; consumer: vi/vs_relative.c, vi/vs_line.c, ex/ex_print.c | common/options.c:114
-OPTION | lock (abbr: -) | BOOL, default on; unverified; no consumer found by grep | common/options.c:120
+OPTION | lock (abbr: -) | BOOL, default on; unverified; consumer: common/exf.c (as O_LOCKFILES) | common/options.c:120
 OPTION | magic (abbr: -) | BOOL, default on; pattern metacharacter default (ex/ex_subst.c; partially traced) | common/options.c:122
 OPTION | matchtime (abbr: -) | NUM, default 7; unverified; consumer: vi/v_txt.c | common/options.c:124
-OPTION | mesg (abbr: -) | BOOL, default on; unverified; no consumer found by grep | common/options.c:126
-OPTION | modeline (abbr: modelines) | BOOL, default off; unverified; no consumer found by grep | common/options.c:135
+OPTION | mesg (abbr: -) | BOOL, default on; unverified; consumer: cl/cl_term.c:273 | common/options.c:126
+OPTION | modeline (abbr: modelines) | BOOL, default off; cannot be turned on (OPT_NOSET); unverified; no consumer found by grep | common/options.c:135
 OPTION | msgcat (abbr: -) | STR, default _PATH_MSGCAT; unverified; no consumer found by grep | common/options.c:137
-OPTION | noprint (abbr: -) | STR, default unverified (no initializer found in opts_init); unverified; consumer: common/key.c | common/options.c:139
+OPTION | noprint (abbr: -) | STR, default (empty); unverified; consumer: common/key.c | common/options.c:139
 OPTION | number (abbr: nu) | BOOL, default off; unverified; consumer: vi/vs_refresh.c, vi/vs_relative.c, vi/vs_line.c, ex/ex_txt.c, ex/ex.c, ex/ex_print.c | common/options.c:141
 OPTION | octal (abbr: -) | BOOL, default off; unverified; consumer: common/key.c | common/options.c:143
 OPTION | open (abbr: -) | BOOL, default on; unverified; consumer: ex/ex_visual.c, ex/ex_open.c | common/options.c:145
 OPTION | optimize (abbr: opt) | BOOL, default on; unverified; no consumer found by grep | common/options.c:147
 OPTION | paragraphs (abbr: para) | STR, default IPLPPPQPP LIpplpipbp; unverified; consumer: vi/v_init.c | common/options.c:149
 OPTION | path (abbr: -) | STR, default (empty); unverified; consumer: common/exf.c | common/options.c:151
-OPTION | print (abbr: -) | STR, default unverified (no initializer found in opts_init); unverified; consumer: common/key.c | common/options.c:153
+OPTION | print (abbr: -) | STR, default (empty); unverified; consumer: common/key.c | common/options.c:153
 OPTION | prompt (abbr: -) | BOOL, default on; unverified; consumer: ex/ex.c | common/options.c:155
 OPTION | readonly (abbr: ro) | BOOL, default off; set by -R (common/main.c:242) | common/options.c:157
 OPTION | recdir (abbr: -) | STR, default $GOTERM_ORACLE_PRESERVE or _PATH_PRESERVE; unverified; consumer: common/recover.c, common/vi_db.c | common/options.c:159
@@ -328,11 +334,11 @@ OPTION | showmatch (abbr: sm) | BOOL, default off; set by -l (common/main.c:239)
 OPTION | showmode (abbr: smd) | BOOL, default off; unverified; consumer: vi/vs_refresh.c | common/options.c:185
 OPTION | sidescroll (abbr: -) | NUM, default 16; unverified; consumer: vi/vs_refresh.c | common/options.c:187
 OPTION | slowopen (abbr: slow) | BOOL, default off; unverified; no consumer found by grep | common/options.c:189
-OPTION | sourceany (abbr: -) | BOOL, default off; unverified; no consumer found by grep | common/options.c:198
+OPTION | sourceany (abbr: -) | BOOL, default off; cannot be turned on (OPT_NOSET); unverified; no consumer found by grep | common/options.c:198
 OPTION | tabstop (abbr: ts) | NUM, default 8; unverified; consumer: vi/v_txt.c, ex/ex_txt.c, ex/ex_print.c, ex/ex_shift.c | common/options.c:200
-OPTION | taglength (abbr: tl) | NUM, default unverified (no initializer found in opts_init); unverified; consumer: ex/ex_tag.c | common/options.c:202
-OPTION | tags (abbr: tag) | STR, default _PATH_TAGS; unverified; no consumer found by grep | common/options.c:204
-OPTION | term (abbr: tty,ttytype) | STR, default unverified (no initializer found in opts_init); unverified; no consumer found by grep | common/options.c:210
+OPTION | taglength (abbr: tl) | NUM, default 0; unverified; consumer: ex/ex_tag.c | common/options.c:202
+OPTION | tags (abbr: tag) | STR, default _PATH_TAGS; unverified; consumer: ex/ex_init.c:124 | common/options.c:204
+OPTION | term (abbr: tty,ttytype) | STR, default $TERM; unverified; consumer: cl/cl_screen.c:204, cl/cl_term.c:265 | common/options.c:210
 OPTION | terse (abbr: -) | BOOL, default off; unverified; no consumer found by grep | common/options.c:212
 OPTION | tildeop (abbr: -) | BOOL, default off; unverified; consumer: vi/vi.c, ex/ex_usage.c | common/options.c:214
 OPTION | timeout (abbr: to) | BOOL, default on; unverified; consumer: common/key.c | common/options.c:216
@@ -343,9 +349,9 @@ OPTION | w300 (abbr: -) | NUM, default unverified (no initializer found in opts_
 OPTION | w9600 (abbr: -) | NUM, default unverified (no initializer found in opts_init); unverified; no consumer found by grep | common/options.c:226
 OPTION | warn (abbr: -) | BOOL, default on; unverified; consumer: ex/ex_bang.c | common/options.c:228
 OPTION | window (abbr: w,wi) | NUM, default from baud rate (8/16) or lines-1; unverified; consumer: vi/vi.c, vi/v_z.c, vi/v_scroll.c, vi/vs_split.c, ex/ex_z.c, common/main.c, common/options_f.c | common/options.c:230
-OPTION | windowname (abbr: -) | BOOL, default off; unverified; no consumer found by grep | common/options.c:232
-OPTION | wraplen (abbr: wl) | NUM, default unverified (no initializer found in opts_init); unverified; consumer: vi/v_txt.c, vi/v_itxt.c | common/options.c:234
-OPTION | wrapmargin (abbr: wm) | NUM, default unverified (no initializer found in opts_init); unverified; consumer: vi/v_txt.c, vi/v_itxt.c | common/options.c:236
+OPTION | windowname (abbr: -) | BOOL, default off; unverified; consumer: cl/cl_term.c:276 | common/options.c:232
+OPTION | wraplen (abbr: wl) | NUM, default 0; unverified; consumer: vi/v_txt.c, vi/v_itxt.c | common/options.c:234
+OPTION | wrapmargin (abbr: wm) | NUM, default 0; unverified; consumer: vi/v_txt.c, vi/v_itxt.c | common/options.c:236
 OPTION | wrapscan (abbr: ws) | BOOL, default on; searches wrap around the file ends (common/search.c) | common/options.c:238
 OPTION | writeany (abbr: wa) | BOOL, default off; unverified; consumer: common/exf.c | common/options.c:240
 ```
@@ -358,7 +364,7 @@ Command maps (:map) apply in normal/command mode; input maps (:map!) apply in in
 MAP | :map lhs rhs | Define command-mode map from lhs keys to rhs keys | ex/ex_map.c:44 (ex_map), SEQ_COMMAND
 MAP | :map! lhs rhs | Define input-mode map (insert/replace/ex text input) | ex/ex_map.c:44 (ex_map), SEQ_INPUT (stype when E_C_FORCE)
 MAP | :map (no args) | List command maps; :map! (no args) lists input maps; message 133/132 if none | ex/ex_map.c:54-56
-MAP | :map #N rhs | Map function key #0-#9 (digits only; "#1x" is not a function key) to rhs | ex/ex_map.c:72-82 (SEQ_FUNCMAP)
+MAP | :map #N rhs | Map function key #N to rhs; N is one or more digits ("#1x" is not a function key) | ex/ex_map.c:72-82 (SEQ_FUNCMAP)
 MAP | Command map of : ESC or NL | Refused: "The X character may not be remapped" in command mode | ex/ex_map.c:87-93 (K_COLON, K_ESCAPE, K_NL)
 MAP | :unmap lhs / :unmap! lhs | Delete a command or input map; ! flag selects input map | ex/ex_map.c:105-112 (ex_unmap), ex/ex_cmd.c table "unmap"
 MAP | :abbreviate lhs rhs | Define input-mode abbreviation (SEQ_ABBREV; expansion trigger per ex_abbrev.c comment, expansion code unverified) | ex/ex_abbrev.c (ex_abbr)
@@ -368,7 +374,8 @@ MAP | abbrev lhs has blanks | Error 107 if lhs has tab or space | ex/ex_abbrev.c
 MAP | abbrev lhs mixes word and non-word | Error 108 (except last char may differ) | ex/ex_abbrev.c:77-84 (msg 108)
 MAP | :unabbreviate lhs | Delete an abbreviation | ex/ex_cmd.c table "unabbreviate"; ex/ex_abbrev.c ex_unabbr
 MAP | map rhs / lhs recursion | Recursive mapping controlled by remap option (usage not traced; unverified) | common/key.c (O_REMAP)
-MAP | key notation in :map | Special keys written as their control char (e.g. ^V quoting) or key names as seen in key.c | common/key.c, ex/ex_map.c (unverified notation details)
+MAP | key notation in :map | The lhs and rhs are the characters themselves, typed with ^V where needed. There are no key names such as <C-k>; only #N is special | ex/ex_map.c
+MAP | built-in terminal maps | The arrow keys, Home, End, Insert, Delete, Page Up and Page Down are maps made at startup | cl/cl_term.c:47-73
 ```
 
 ## 7. MODES AND STARTUP
@@ -379,23 +386,26 @@ Source: common/main.c (getopt at line ~106), ex/ex_cmd.c, vi/v_ex.c, vi/v_cmd.c.
 MODE | nvi -c cmd | Run ex command cmd at startup (only one -c allowed) | common/main.c:111-122
 MODE | nvi -e | Start in ex mode | common/main.c:139-141
 MODE | nvi -v | Start in vi mode | common/main.c:186-189
-MODE | nvi -F | Error: -F no longer supported | common/main.c:143-146
+MODE | nvi -F | Prints "-F option no longer supported." and starts normally | common/main.c:143-146
 MODE | nvi -l | Sets lisp and showmatch options (argv translation) | common/main.c:147-149; main.c:238-239
 MODE | nvi -R | Read-only: sets readonly option | common/main.c:150-152; main.c:242
 MODE | nvi -r | Recover mode flag; error if combined with -t | common/main.c:153-160
-MODE | nvi -S | Sets secure flag (E_SECURE shell/file commands are then refused; per O_SECURE users) | common/main.c:161-163; main.c:244
-MODE | nvi -s | Sets the silent flag (effect not traced) | common/main.c:164-166
+MODE | nvi -S | Sets the secure option: shell access is refused (:!, :shell, :script, :stop, :suspend, :perl, :tcl, :r !, :w !, the ! operator and ^Z); :w file still works | common/main.c:161-163; main.c:244
+MODE | nvi -s | Ex only (in vi: "-s option is only applicable to ex."): skips the startup files, and turns autoprint, prompt, verbose and warn off | common/main.c:164-166, 206, 260-271
 MODE | nvi -t tag | Tag file argument; error if combined with -r or repeated | common/main.c:172-185
-MODE | nvi -w size | Stores size argument for window sizing (effect not traced) | common/main.c:190-192
+MODE | nvi -w size | Sets the window option | common/main.c:190-192, 249-258
 MODE | nvi -T / -D (DEBUG builds only) | Trace / debug flags; not in normal build | common/main.c:124-138, 168-171 (#ifdef DEBUG/TRACE)
 MODE | nvi + | Start at last line (converted to -c$) | common/main.c:434-450
 MODE | nvi +cmd | Start with ex command cmd (converted to -ccmd) | common/main.c:444-450
-MODE | nvi - | Converted to -s (silent flag; see -s) | common/main.c:434-450
+MODE | nvi - | Converted to -s (see there; so an error in vi) | common/main.c:434-450
 MODE | nvi -- | Stops the +/- conversion loop; a later +foo is a file name | common/main.c:434-450
+MODE | program name ex / nex | Start in ex mode | common/main.c:80-86
+MODE | program name view / nview | Read-only, as -R | common/main.c:80-86
+MODE | startup files | /etc/vi.exrc; then $NEXINIT, else $EXINIT, else $HOME/.nexrc or .exrc; then ./.nexrc or ./.exrc if exrc is set | ex/ex_init.c:137-245
 MODE | Q (vi normal) | Switch to ex mode; errors (message 207) if screen does not support ex | vi/v_ex.c:v_exmode, vi/v_cmd.c:"Q" entry
 MODE | ^\ (vi normal) | Switch to ex mode | vi/v_cmd.c table entry (v_exmode)
 MODE | :vi / :visual (ex) | Switch from ex to vi mode | ex/ex_cmd.c table "visual"; ex/ex_visual.c
-MODE | :ex / :edit | Edit another file; :ex from vi edits file in ex mode | ex/ex_cmd.c table "ex", "edit"
+MODE | :ex / :edit | Edit another file; :ex is the same command as :edit and does not change mode | ex/ex_cmd.c table "ex", "edit"
 MODE | ^Z / :stop / :suspend / :shell | Suspend the editor; shell escape (E_SECURE commands) | vi/v_cmd.c:123 (^Z); ex/ex_cmd.c:326, 336, 341 (shell, stop, suspend)
 MODE | ^^ (vi normal) | Switch to previous file (alternate) | vi/v_cmd.c table entry v_switch
 MODE | ^W (vi normal) | Move to next screen (window) | vi/v_cmd.c table entry v_screen
