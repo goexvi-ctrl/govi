@@ -75,14 +75,15 @@ few lines on each addition, then how to use it.
 
 See [Limitations](#limitations) for known limitations.
 
-The chapters below are the reference: install, command-line flags, the full command
-and option tables, and crash recovery.
+The chapters below are the reference: install, command-line flags, the main
+commands and options, and crash recovery. **`:exusage`**, **`:viusage`** and
+**`:set all`** in the editor give the complete lists.
 
 ---
 
 ## Requirements
 
-- **Go 1.25 or newer** to build either frontend.
+- **Go 1.25 or newer** to build any of the front ends.
 - A **Unix-like system** (Linux, macOS, *BSD) for the terminal editor.
 - For the macOS GUI (**GoVi.app**): **macOS** with the **Swift toolchain**
   (`swiftc`) from Xcode or the Command Line Tools.
@@ -135,7 +136,7 @@ from the first launch on.
 ## Command-line options (`govi`)
 
 ```
-govi [-eFGglNnRSsv] [-c command] [-t tag] [-w size] [file ...]
+govi [-eFGghlNnRrSsv] [-c command] [-t tag] [-w size] [file ...]
 ```
 
 The flag set matches nvi's (plus the GUI extensions), including the historic
@@ -149,6 +150,7 @@ forms: `+command` is `-c command`, and a bare `-` is `-s`.
 | **`-F`** | Historic no-snapshot option; prints nvi's "no longer supported" warning |
 | **`-g`** | Open the files in **GoVi.app** (macOS) instead of the terminal |
 | **`-G`** | Like **`-g`**, and block until the tabs/windows for *these* files are closed (useful as an `EDITOR`); requires at least one file |
+| **`-h`**, **`--help`** | Print a summary of the flags |
 | **`-l`** | Set the `showmatch` option (and `lisp`, which neither govi nor nvi implements; ex says so) |
 | **`-N`** | Do not look for a recovery file when opening a file |
 | **`-n`** | Do not read startup files or `EXINIT`/`NEXINIT` |
@@ -160,7 +162,8 @@ forms: `+command` is `-c command`, and a bare `-` is `-s`.
 | **`-w size`** | Set the `window` option to *size* lines |
 | **`file ...`** | Files to edit. With multiple files, **`:n`** / **`:prev`** move through the argument list |
 
-**`-G`**, **`-g`**, **`-N`** and **`-n`** are govi's own; nvi has none of them.
+**`-G`**, **`-g`**, **`-h`**, **`-N`** and **`-n`** are govi's own; nvi has none
+of them.
 [Command-line flags](GOVI-ENHANCEMENTS.md#command-line-flags) has the details.
 
 **`govi [-g]` with no file** opens a *temporary* buffer (backed by a `vi.XXXXXX`
@@ -194,18 +197,18 @@ information appear there.
 |---------|-------|
 | **`:help`** | Pointers to the usage commands |
 | **`:exusage`** | List of all ex commands |
-| **`:exusage cmd`** | Detailed usage for one ex command (e.g. **`:exusage substitute`**) |
+| **`:exusage cmd`** | Detailed usage for one ex command (e.g. **`:exusage s`** for substitute) |
 | **`:viusage`** | List of vi keys (command and insert mode) |
 | **`:viusage key`** | Detailed usage for one key (e.g. **`:viusage d`**) |
 | **`:version`** | Editor version string |
 
-These are the authoritative references; the summaries below match them.
+These are the complete references; the tables below are the main part of them.
 
 ---
 
 ## Vi command-mode keys
 
-> **New to govi?** The reference tables in this and the next two sections mirror
+> **New to govi?** The reference tables in this and the next two sections follow
 > the built-in **`:viusage`** and **`:exusage`** help. To just start editing,
 > follow [Quick start](#quick-start) above, then skip ahead to
 > [Options](#options-set) and [Startup files](#startup-files) — and come back
@@ -269,10 +272,11 @@ These are the authoritative references; the summaries below match them.
 | **`c`** *motion* | Change (delete, then insert) |
 | **`y`** *motion* | Yank |
 | **`>`** **`<`** *motion* | Shift lines right / left |
-| **`~`** *motion* | Toggle case |
+| **`~`** | Toggle the case of the character (with a count, of several); takes a *motion* with **`:set tildeop`** |
 | **`!`** *motion* *cmd* | Filter through shell |
 | **`dd` `cc` `yy`** | Line delete / change / yank |
-| **`D` `C` `Y`** | Delete / change / yank to end of line |
+| **`D` `C`** | Delete / change to end of line |
+| **`Y`** | Yank the whole line (as **`yy`**) |
 | **`x` `X`** | Delete char under / before cursor |
 | **`s` `S`** | Substitute character(s) / whole line |
 | **`r`** *char* | Replace character |
@@ -303,7 +307,9 @@ These are the authoritative references; the summaries below match them.
 | **`^^`** | Alternate file |
 | **`^]`** **`^T`** | Tag push / pop (ctags) |
 | **`gr`** **`gc`** **`gi`** **`gd`** **`gn`** **`gp`** | govi only, with **`:set gopls`**: [Go code navigation](GOVI-ENHANCEMENTS.md#go-code-navigation) |
-| **`Q`** | Ex (line) mode |
+| **`Q`** | Ex (line) mode (also **`^\`**) |
+| **`^W`** | Next split screen |
+| **`^C`** | Interrupt a command |
 | **`ZZ`** | Write if modified and quit |
 | **`^L` `^R`** | Repaint (terminal; GUI repaints automatically) |
 | **`^Z`** | Suspend editor (Unix terminal only) |
@@ -317,7 +323,7 @@ These are the authoritative references; the summaries below match them.
 | **`^W`** | Delete previous word |
 | **`^U`** | Erase the input typed on this line; at the start of a typed line, back up onto the previous one (never past where the insert began) |
 | **`^V`** | Quote next character |
-| **`^D` `^T`** | Shift left / right (with autoindent) |
+| **`^D` `^T`** | Shift the indent left / right |
 | **`^X`** *hex* | Insert a character by its hex code. In govi that is a Unicode code point of up to 6 digits: [Entering Unicode characters](GOVI-ENHANCEMENTS.md#entering-unicode-characters) |
 | **`^@`** (NUL) | Replay previous insertion |
 | **`^Z`** | Inserted literally, as in nvi (suspend from command mode) |
@@ -357,25 +363,28 @@ see [File-name completion](GOVI-ENHANCEMENTS.md#file-name-completion).
 | **`:write !cmd`** **`[:range] w[rite] !cmd`** | Pipe the lines (default whole file) to a shell command's input; buffer unchanged |
 | **`:wq`** | Write and quit |
 | **`:xit`** | Write if modified and quit |
-| **`:quit`** **`[:range] q[uit][!]`** | Quit |
+| **`:quit`** **`:q[uit][!]`** | Quit |
 | **`:read`** **`:[line] r[ead] file`** | Read file after line |
 | **`:read !cmd`** **`:[line] r[ead] !cmd`** | Insert a shell command's output after the line (the command reads the terminal) |
 | **`:edit`** **`:e[dit][!] [file]`** | Edit a file |
 | **`:file`** **`:f[ile] [name]`** | Show or set the buffer name |
 | **`:args`** | Display the argument list |
-| **`:next`** **`:n[ext][!] [file]`** | Edit next file in args |
+| **`:next`** **`:n[ext][!] [file ...]`** | Edit the next file in args, or a new list of files |
+| **`:wn`** **`[:range] wn[!] [file]`** | Write, and edit the next file |
 | **`:previous`** **`:prev[ious][!]`** | Edit previous file |
-| **`:Next`** | Same as **`:previous`** |
+| **`:Next`** **`:N[ext][!] [file ...]`** | Edit the next file in a new split screen |
 | **`:rewind`** **`:rew[ind][!]`** | Edit first file in args |
+| **`:cd`** **`:cd[!] [directory]`** | Change the current directory (also **`:chd[ir]`**) |
 
 ### Line editing
 
 | Command | Summary |
 |---------|---------|
+| **`:undo`** **`:u[ndo]`** | Undo the last change |
 | **`:delete`** **`[:range] d[elete] [buffer]`** | Delete lines |
 | **`:yank`** **`[:range] y[ank] [buffer]`** | Yank lines to register |
 | **`:put`** **`:[line] pu[t] [buffer]`** | Put buffer after line |
-| **`:copy`** **`[:range] co[py] [buffer] address`** | Copy lines |
+| **`:copy`** **`[:range] co[py] address`** | Copy lines |
 | **`:t`** **`[:range] t address`** | Copy lines (synonym) |
 | **`:move`** **`[:range] m[ove] address`** | Move lines |
 | **`:join`** **`[:range] j[oin]`** | Join lines |
@@ -388,14 +397,17 @@ see [File-name completion](GOVI-ENHANCEMENTS.md#file-name-completion).
 | **`:append`** **`:[line] a[ppend]`** | Append text after line |
 | **`:insert`** **`:[line] i[nsert]`** | Insert text before line |
 | **`:change`** **`[:range] c[hange]`** | Change lines |
+| **`:mark`** **`:[line] ma[rk] a`** | Set mark *a* (also **`:k a`**) |
+| **`:@`** **`:@ [buffer]`** | Execute a buffer (also **`:*`**) |
 
 ### Display
 
 | Command | Summary |
 |---------|---------|
 | **`:print`** **`[:range] p[rint]`** | Print lines |
-| **`:number`** **`[:range] n[umber]`** | Print with line numbers |
+| **`:number`** **`[:range] nu[mber]`** | Print with line numbers (also **`:#`**) |
 | **`:list`** **`[:range] l[ist]`** | Print with visible characters |
+| **`:z`** **`:[line] z [type] [count]`** | Print a window of lines |
 | **`:=`** **`:[line]=`** | Display line number |
 
 ### Options, maps, abbreviations
@@ -403,11 +415,12 @@ see [File-name completion](GOVI-ENHANCEMENTS.md#file-name-completion).
 | Command | Summary |
 |---------|---------|
 | **`:set`** **`[:se[t] [option[=value]] ...]`** | Show or set options |
-| **`:map`** **`:map[!] lhs rhs`** | Map keys in command mode |
+| **`:map`** **`:map[!] lhs rhs`** | Map keys in command mode (**`:map!`**: in text input) |
 | **`:unmap`** **`:unm[ap][!] lhs`** | Unmap keys |
 | **`:abbreviate`** **`:ab[breviate] lhs rhs`** | Define abbreviation |
 | **`:unabbreviate`** **`:una[bbreviate] lhs`** | Remove abbreviation |
 | **`:source`** **`:so[urce] file`** | Read and execute ex commands from a file |
+| **`:mkexrc`** **`:mk[exrc][!] file`** | Write the current settings to a file |
 
 ### Shell and recovery
 
@@ -416,7 +429,7 @@ see [File-name completion](GOVI-ENHANCEMENTS.md#file-name-completion).
 | **`:[range] !cmd`** **`:!cmd`** | Filter lines through shell / run shell command (on the terminal) |
 | **`:shell`** **`:sh[ell]`** | Run an interactive shell |
 | **`:preserve`** **`:pre[serve]`** | Flush recovery file |
-| **`:recover`** **`:rec[over] [file]`** | Recover from recovery directory |
+| **`:recover`** **`:rec[over][!] file`** | Recover *file* (**`%`** for the current one). In govi, also the path of a recovery file |
 | **`:suspend`** **`:su[spend][!]`** | Suspend session (terminal) |
 | **`:stop`** **`:st[op][!]`** | Same as **`:suspend`** |
 | **`:gui`** [**`front`** \| **`new`** \| **`pick`**] | govi only. Move this session into **GoVi.app**: [Moving a terminal session into the app](GOVI-THE-MAC-APP.md#moving-a-terminal-session-into-the-app) |
@@ -464,11 +477,16 @@ In vi mode, **`^W`** switches to the next screen. A **capitalized** ex command
 | Flag | Meaning |
 |------|---------|
 | **`g`** | Global — all matches on each line (default: first only) |
-| **`c`** | Confirm each replacement (when supported) |
+| **`c`** | Confirm each replacement |
+| **`r`** | Use the last search pattern (**`:s`** without a pattern, and **`:&`**) |
+
+A count of lines, and **`#`**, **`l`** or **`p`** to print the last line changed, may
+follow the flags.
 
 Replacement text supports **`&`** (matched text), **`~`** (previous replacement),
 and **`\1`–`\9`** (parenthesized submatches). Case toggles **`\u` `\l` `\U` `\L` `\E`**
-and **`\n`** (newline) work as in nvi.
+work as in nvi. For a line break in the replacement, type **`^V`** and then Enter;
+**`\n`** there is a plain `n`.
 
 ---
 
@@ -476,7 +494,8 @@ and **`\n`** (newline) work as in nvi.
 
 Type **`:set`** to see options that differ from defaults. **`:set all`** lists
 every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
-**`:set option?`**. Unique prefixes work (e.g. **`:set tabs=4`** sets **`tabstop`**).
+**`:set option?`**. Unique prefixes work (e.g. **`:set tabs=4`** sets **`tabstop`**), except for
+govi's own options, which need the full name.
 
 ### Options that affect editing
 
@@ -498,15 +517,15 @@ every option. Boolean options: **`:set option`** / **`:set nooption`**. Query:
 | **matchtime** | | 7 | Showmatch flash duration (tenths of a second) |
 | **ruler** | | off | Line,column ruler on the status line (when no message) |
 | **showmode** | smd | off | Mode indicator on the status line (**Command**, **Insert**, …); **\*** when modified |
-| **tags** | | tags | ctags file path |
+| **tags** | tag | tags | ctags file path |
 | **path** | | | Directories, separated by **`:`**, searched for a file to edit whose name is not found in the current directory (**`:e`**, **`:n`**, file arguments, tags; not **`:r`**). A name starting with **`/`**, **`./`** or **`../`** is not searched for, and **`~`** is not expanded |
 | **shell** | sh | `$SHELL` | Shell for **`!`** and **`:shell`** (from `$SHELL`; **`/bin/sh`** if unset) |
 | **filec** | | tab | File-name completion trigger on the colon line; empty disables |
 | **readonly** | ro | off | Treat buffer as read-only |
 | **windowname** | | off | Show the file name in the terminal window's title. The old title comes back on exit, and during **`^Z`**, **`:sh`** and **`Q`**, if the terminal can save titles (xterm and most others can). GoVi.app's title bar always shows the name |
-| **exrc** | | off | Read **`.exrc`** in the current directory at startup |
+| **exrc** | ex | off | Read **`.exrc`** in the current directory at startup |
 | **recdir** | | /var/tmp/vi.recover | Recovery file directory |
-| **scroll** | scr | — | Recognized, but **`^D`/`^U`** use a computed half-page (option not yet wired) |
+| **scroll** | scr | half the window | Lines shown by the ex command **`^D`**. As in nvi, **`^D`/`^U`** in vi do not use it: they scroll half the window, or the last count given to them |
 | **sections** | sect | NHSHH… | nroff section macros (two-character groups) where **`[[` `]]`** stop, besides **`{`** and ^L lines; **`{` `}`** stop at them too |
 | **paragraphs** | para | IPLPPPQPP… | nroff paragraph macros (two-character groups) where **`{` `}`** stop, besides blank and ^L lines |
 
@@ -525,8 +544,9 @@ compatibility but do not change behavior. See
 
 ## Startup files
 
-Unless you pass **`-s`** to **`govi`**, startup ex commands are read **before** the
-file to edit is opened, in this order:
+Unless you pass **`-n`**, or run an ex script (**`-s`**, or ex with its input
+redirected), startup ex commands are read **before** the file to edit is opened,
+in this order:
 
 1. **`/etc/vi.exrc`** (must be owned by root or you)
 2. **`NEXINIT`** or **`EXINIT`** environment variable (if set, even to an empty
@@ -563,9 +583,8 @@ set background=wheat
 |-----------|-----|
 | **`a`–`z`** | Named yank/delete buffers |
 | **`A`–`Z`** | Append to named buffer |
-| **`1`–`9`** | Numbered delete buffers (shift on each delete) |
+| **`1`–`9`** | Numbered delete buffers (shift on each delete of whole lines or across a line end) |
 | **`"`** | Unnamed (last yank/delete) |
-| **`.`** | Last change (for **`.`** repeat) |
 
 Marks **`a`–`z`** are set with **`ma`** and used with **`` `a ``** or **`'a`**.
 
@@ -581,10 +600,11 @@ named by the **`recdir`** option (default **`/var/tmp/vi.recover`**).
 | List recoverable sessions | **`govi -r`** |
 | Recover a file | **`govi -r filename`** |
 | Force recovery sync | **`:preserve`** |
-| Recover from inside the editor | **`:recover [file]`** |
+| Recover from inside the editor | **`:recover file`** |
 
-Recovery files use govi's own format (not binary nvi recovery). The GUI flushes
-recovery data automatically after a short idle period.
+Recovery files use govi's own format (not binary nvi recovery). The first
+change is written to it at once, later ones every so often and whenever typing
+pauses.
 
 govi does more than nvi to keep your text. It makes a safety copy before each
 write, it will not leave a file whose last write failed, it tells you when a
@@ -597,7 +617,8 @@ changed the file. These are described under
 ## Regular expressions
 
 Searches (**`/`**, **`?`**) and the **`:s`** pattern use POSIX **Basic Regular
-Expressions** (BRE), driven by the same Henry Spencer engine nvi uses. The ERE
+Expressions** (BRE), matched by a Go engine that follows the Henry Spencer
+engine nvi uses. The ERE
 metacharacters **`+`  `?`  `|`  `(`  `)`  `{`  `}`** are ordinary literals in a
 BRE; the operator forms are backslash-escaped instead. `\t` and `\n` in a
 pattern are the plain letters `t` and `n`, never tab/newline (use a bracket
@@ -690,7 +711,8 @@ make clean        # remove build artifacts
   built, and how they are put together
 - [`docs/parity.md`](docs/parity.md): every nvi command and option, and
   whether govi matches it
-- [`docs/nvi.md`](docs/nvi.md): the nvi manual
+- [`docs/nvi.md`](docs/nvi.md): the nvi manual, converted to Markdown; some
+  words and headings were lost
 - [`NOTES.md`](NOTES.md): the architecture, and the boundary between the
   editor engine and a front end
 
@@ -704,12 +726,13 @@ feature. Notable gaps:
 - Text is taken to be **UTF-8**; other encodings are not converted. Bytes that
   are not valid UTF-8 are kept as they are and shown as `\xNN`
 - **Suspend** (**`^Z`**, **`:suspend`**) — Unix terminal only; not in GoVi.app
-- Many legacy options are **settable but inert**, as they are in nvi (see
+- Some legacy options are **settable but inert**. Most are in nvi too, but
+  **mesg**, **msgcat**, **print** and **term** do something there (see
   [`docs/parity.md`](docs/parity.md))
 - **`foreground`** / **`background`** colors — **GoVi.app** only
 
-For day-to-day editing, the vi/ex command set above is fully usable in both
-frontends.
+For day-to-day editing, the vi/ex command set above is fully usable in all of the
+front ends.
 
 ---
 

@@ -5,14 +5,18 @@ options and messages are nvi's, checked against the real editor, so what you
 already know works here unchanged. This document is about the rest: the things
 govi does that nvi does not.
 
-The additions keep to one rule. Nothing you already type in nvi means something
-else in govi. Each addition is a new option, a new ex command, a new
-command-line flag, or a message where nvi says nothing. The only new vi keys
-are the `g` commands for Go code, and they exist only while an option is on.
+The additions keep to one rule: what you already type in nvi means the same in
+govi. There are two exceptions. `^X` takes up to six hex digits instead of two,
+and Tab completes a file name on the `:` line; `:set nounicode` and
+`:set filec=` undo them. Everything else is a new option, a new ex command, a
+new command-line flag, a message where nvi says nothing, or a safer outcome
+where nvi would lose text. The only new vi keys are the `g` commands for Go
+code, and they exist only while an option is on.
 For the same reason govi's own options must be named in full. nvi lets you cut
 an option name short (`:set wrapm=8`), and a new option that answered to a
 prefix could take one away from an nvi option. So it is `:set nofixeol`, not
-`:set nofix`.
+`:set nofix`. (`background` and `foreground` do have the short names `bg` and
+`fg`.)
 
 The [summary](#summary) gives each addition a few lines, enough to tell whether
 you care. Its title links to a section further down that says how to use it.
@@ -33,8 +37,9 @@ or a crash in between leaves the file cut short. govi first puts a copy of the
 text in the recovery directory, and `govi -r file` gets it back.
 
 **[Protection after a failed write](#after-a-failed-write):**
-After a write fails, nvi still lets you `:q`, and what is on disk may be half a
-file. govi refuses to leave the file until a write succeeds or you add `!`.
+After a write fails, nvi still lets you `:q` if you had changed nothing since
+the last write, although what is on disk may be half a file. govi refuses to
+leave the file until a write succeeds or you add `!`.
 
 **[A notice when a recovery file is waiting](#recovery-files):**
 After a crash nvi keeps your unsaved text, but only tells you so if you think
@@ -161,9 +166,10 @@ at the search prompts ([A history of searches](#a-history-of-searches)).
 
 The only new vi commands are `gd`, `gr`, `gc`, `gi`, `gn` and `gp`, which also
 exist only while `gopls` is on ([Go code navigation](#go-code-navigation)).
-Two of nvi's ex commands take more: `:recover` accepts the path of a recovery
-file ([Recovery files](#recovery-files)), and `:substitute` and `:vglobal` can
-be spelled out ([Smaller additions](#smaller-additions)).
+Three of nvi's ex commands do a little more: `:recover` accepts the path of a
+recovery file ([Recovery files](#recovery-files)), and `:s` and `:v` can be
+spelled out as `:substitute` and `:vglobal`
+([Smaller additions](#smaller-additions)).
 
 **New command-line flags:**
 
@@ -204,7 +210,8 @@ that: it is the largest text, in megabytes, that gets a copy. The default is
 256, and anything larger is written without one. `:set writecopy=0` turns the
 copies off, and writes are then exactly nvi's.
 
-If the copy cannot be made (the recovery directory is missing or full, say),
+If the copy cannot be made (the recovery directory is full or cannot be
+written, say),
 govi does not write at all, and gives the reason in the parentheses:
 
     notes.txt: no safety copy (...), not written; use ! to override
@@ -239,7 +246,9 @@ three things.
 
     notes.txt: recovery file exists; use :recover % to restore it
 
-Type `:recover %` to take it, or carry on editing to ignore it. The check is
+Type `:recover %` to take it, or carry on editing to ignore it. The name has to
+be the one the file was edited under: the recovery file of `notes.txt` is not
+found for `./notes.txt`. The check is
 quick, since it reads only the first lines of the recovery files named for
 that file. If it does take more than a second (a recovery directory on a slow
 network disk, say) govi shows "Looking for recovery files; ^C to stop", and
@@ -378,8 +387,9 @@ Two things to know:
 ## Entering Unicode characters
 
 `^X` is nvi's key for entering a character by its hex value, and it works
-wherever you type text: insert mode, `R`, the `:` line, a search, ex mode. In
-nvi it takes two digits and enters that byte.
+wherever you type text in vi: insert mode, `R`, the `:` line, a search. (In ex
+mode it is an ordinary character, in both editors.) In nvi it takes two digits
+and enters that byte.
 
 In govi it takes up to six digits and enters that Unicode code point:
 
@@ -489,8 +499,8 @@ new meaning of `^]`.
    in a variable or passed as an argument) is not found.
 *  **Your maps win.** If you have a `:map` that begins with `g`, it still
    works. With the option off, `g` is not a command at all, as in nvi.
-*  **It is not available everywhere.** With the `secure` option set, every
-   one of these commands is refused, because gopls runs the `go` command.
+*  **It is not available everywhere.** With the `secure` option set, govi will
+   not ask gopls anything, because gopls runs the `go` command.
    None of it works on the iPad, where an app cannot run other programs.
 
 ## Shell output inside the editor
@@ -591,7 +601,7 @@ lists what the iPad app does not do, such as tooltips and `gopls`.
 
 | Flag | Meaning |
 |---|---|
-| `-n` | Do not read startup files (`/etc/vi.exrc`, `~/.nexrc`, `~/.exrc`) or the `EXINIT` and `NEXINIT` variables. Useful when a setting of your own may be the cause of a problem. |
+| `-n` | Do not read startup files (`/etc/vi.exrc`, `~/.nexrc` or `~/.exrc`, and those in the current directory that `exrc` allows) or the `EXINIT` and `NEXINIT` variables. Useful when a setting of your own may be the cause of a problem. |
 | `-N` | Do not look for a recovery file when opening a file. See [Recovery files](#recovery-files). Terminal only; the app always looks. |
 | `-g` | Open the files in GoVi.app. `govi` returns at once. macOS only. |
 | `-G` | The same, but wait until the tabs for those files are closed. It needs at least one file. |
@@ -628,7 +638,8 @@ systems where `ex` and `view` are already something else.
 *  A line moved with `:move` keeps its marks, whichever way it moves. In nvi a
    line moved up loses them.
 *  `^C` during a filter such as `!}fmt` stops the command and leaves your lines
-   alone. nvi deletes them.
+   alone. nvi deletes them. (Not on the iPad, where a filter cannot be
+   stopped.)
 *  `:w!` on a file you may not write, in a directory you may, replaces the
    file and keeps its mode. nvi says "Permission denied".
 *  A `shell` option without a slash in it, such as `:set shell=zsh`, is looked

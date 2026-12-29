@@ -15,9 +15,10 @@ app). The tabs share their yank and delete buffers, which last as long as the
 app runs. Picking a document that is already open focuses its tab rather than
 duplicating it. The **Files** button returns to the browser with the tabs kept
 alive; **+** opens another document into a new tab via the system picker
-without leaving the editor; the **x** on a tab closes it (prompting when the
-buffer has unsaved changes), as do `:q` / `:wq`. Closing the last tab returns
-to the browser. A tab shows a dot while its buffer has unsaved changes.
+without leaving the editor; the **x** on a tab closes it (asking about each
+file in it that has unsaved changes), as do `:q` / `:wq`. Closing the last tab
+returns to the browser. A tab shows a dot while any of its screens, `:bg` ones
+included, has unsaved changes.
 
 ## Architecture
 
@@ -35,13 +36,15 @@ to the browser. A tab shows a dot while its buffer has unsaved changes.
                   │  cgo c-archive (GOOS=ios)
   ┌───────────────▼───────────────────────────────────┐
   │  gui/bridge  ──  engine  ──  frontend/grid        │
-  │  (identical to the macOS app; no iOS-only forks)  │
+  │  (shared with the macOS app; a few iOS files)     │
   └───────────────────────────────────────────────────┘
 ```
 
-The bridge, engine, and grid composer are byte-for-byte the same packages the
-macOS app and the terminal editor use; `gui/bridge` cross-compiles to iOS
-unchanged. The only bridge addition made for iPadOS is
+The engine and the grid composer are the same packages the macOS app and the
+terminal editor use. `gui/bridge` is shared with the macOS app and has a few
+parts for iPadOS: the in-process shell (`cmdrunner_ios.go`, `runshell_ios.go`
+and `shellsession.go`, built with the `ios` tag), `GoviSetPollFunc` (for `^C`,
+see below), `GoviShareAppBuffers` (all tabs share the cut buffers), and
 `GoviSetDefaultRecdir`: the engine's default recovery directory
 (`/var/tmp/vi.recover`) is outside an iOS sandbox, so the host points it at
 `<container>/Library/vi.recover` (an `.exrc` `:set recdir` still overrides
@@ -81,20 +84,24 @@ its UIColor twin.
 - **Licenses**: the info button in the browser shows the licenses of GoVi, nvi
   and the Go packages in the app, copied from the top of the source tree.
 
-Closing an editor with unsaved changes (the **Done** button) prompts
-Save-and-Close / Discard / Cancel; `:q` and `:wq` follow nvi rules (the engine
-refuses `:q` on a modified buffer, and a completed quit closes the editor and
-returns to the browser).
+Closing a tab with the **x** asks Save and Close / Discard Changes / Cancel
+about each file in it that has unsaved changes, in split and `:bg` screens
+too. A save that `:w` would refuse stops the close and shows the editor's
+reason. `:q` and `:wq` follow nvi's rules (the engine refuses `:q` on a
+modified buffer), and a completed quit closes the tab; closing the last tab
+returns to the browser.
 
 ## Input
 
 - **Hardware keyboard**: letters, digits, and punctuation arrive through the
-  text-input system. Escape and Control chords (`^A`..`^Z`, `^]`, `^^`, `^_`,
-  `^@`, `^[`, `^\`) are taken from the raw key events (`pressesBegan`) before
+  text-input system. Escape and Control chords (`^A`..`^Z`, `^]`, `^[`, `^\`,
+  and Control-Space for `^@`) are taken from the raw key events (`pressesBegan`) before
   the text-input system can swallow them — on a real iPad it consumes both
   before a `UIKeyCommand` ever fires — so `^F`, `^D`, `^]` (tags) and friends
   reach the engine. The arrows and PageUp/PageDown/Home/End are
-  `UIKeyCommand`s with priority over the system focus engine.
+  `UIKeyCommand`s with priority over the system focus engine. `^^` and `^_`
+  cannot be typed this way on a US keyboard, as `charactersIgnoringModifiers`
+  leaves out Shift; the toolbar's `Ctrl` gives them.
 - **On-screen keyboard**: a toolbar above the keyboard supplies what it
   lacks — `esc`, a sticky `Ctrl` (arms the next tapped character as its C0
   control code), `tab`, `:`, `/`, and the arrow keys. Backspace is `^?`,
@@ -247,13 +254,13 @@ Command Line Tools alone are not enough):
 A "Build govi engine" script phase cross-compiles `gui/bridge` with
 `GOOS=ios` for whatever SDK/architectures Xcode is building, so the Go side
 rebuilds automatically inside Xcode. The phase looks for `go` on `PATH` plus
-`/usr/local/go/bin`, `/opt/homebrew/bin`, and `~/go/bin`.
+`/usr/local/go/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, and `~/go/bin`.
 
 ## Build from the command line
 
 ```sh
 ./gui/ios/build.sh            # simulator app (arm64, ad-hoc signed)
-./gui/ios/build.sh device     # device app (arm64, unsigned)
+./gui/ios/build.sh device     # device app (arm64; unsigned unless CODESIGN_ID is set)
 ```
 
 This produces `gui/build/ios/<target>/GoVi.app` without Xcode's project
@@ -271,7 +278,7 @@ xcrun simctl launch booted org.govi.editor.ios
 
 ### Automation hooks
 
-Two launch arguments exist for headless testing (used from `simctl launch`):
+Four launch arguments exist for headless testing (used from `simctl launch`):
 
 ```sh
 xcrun simctl launch booted org.govi.editor.ios \
@@ -285,10 +292,18 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 `-startfolder path` sets the start folder without the picker.
 
+`-selftest name`, with `-open`, runs a built-in check on the open tab: `select`,
+`clipboard`, `selext`, `momentum`, `spell`, `spellfix`, `cwd`, `shell`,
+`interrupt` or `closecheck`. The results go to the system log, on lines that
+start with `GOVI-SELFTEST`; for `select` look at the screen, and for
+`spellfix` at the file.
+
 ## Not (yet) ported from the macOS app
 
 The honest list:
 
+- no gopls navigation and no `:cscope` (an iPad app cannot run other programs),
+  no `:gui`, one window only
 - no tooltips or Settings window (pinch-to-zoom stands in for font settings; spell checking
   has no off switch)
 - engine input runs on the main thread: the screen does not repaint during a

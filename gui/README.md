@@ -6,8 +6,9 @@ exec'd — there is no terminal and no child process. The same `engine` package
 that backs the terminal frontend drives a Cocoa window here, demonstrating that
 the engine has zero terminal/GUI coupling across its `Frontend`/`View` boundary.
 
-This is the foundation for editor features that go beyond a terminal can offer
-(spell correction, etc.), which will be layered on top.
+It is also the base for features that go beyond what a terminal can offer, such
+as spell checking and tooltips. [`GOVI-THE-MAC-APP.md`](../GOVI-THE-MAC-APP.md) is
+the user's guide.
 
 ## Architecture
 
@@ -33,8 +34,10 @@ This is the foundation for editor features that go beyond a terminal can offer
   └─────────────────────────────────────────────────┘
 ```
 
-- **`engine`** is untouched: the GUI consumes the exact same `Frontend`/`View`
-  contract as the tcell terminal frontend.
+- **`engine`** depends on no GUI library: the app uses the same `Frontend`/`View`
+  contract as the tcell terminal frontend, and besides it the calls for a
+  graphical host in `engine/gui.go` (selections, panes) and
+  `engine/closecheck.go` (what a close would lose).
 - **`frontend/grid`** lays the semantic `View` out into a flat character grid
   (wrapping, gutter, status line, cursor, showmatch) — all the vi presentation
   logic, shared and unit-tested in pure Go. The Swift side is a "dumb terminal"
@@ -46,6 +49,11 @@ This is the foundation for editor features that go beyond a terminal can offer
   the grid in a monospaced font and translates `NSEvent` key presses into engine
   events, and timers for map/showmatch/recovery just like the terminal `Run`
   loop.
+
+Each view runs its engine's input on a serial queue of its own (`engineInput`).
+While a long command runs, the main thread takes only key events, so that `^C`
+can reach `GoviInterrupt`. The bridge's command gate (`gui/bridge/gate.go`) turns
+away other calls into an engine that is busy.
 
 ## Build
 
@@ -62,27 +70,27 @@ This produces `gui/build/GoVi.app`.
 Use the `govi` binary's GUI mode (`govi -g`):
 
 ```sh
-govi -g file1 file2 ...   # opens the files as tabs in one window
-govi -g                   # just launch / focus GoVi.app
-govi -G file              # block until file's tab/window is closed
+govi -g file1 file2 ...   # opens the files, in windows or tabs (Settings)
+govi -g                   # opens an empty Untitled buffer
+govi -G file              # block until no tab has the file open any more
 ```
 
-Multiple files passed together open as **tabs in a single window**. A file that
-is already open is focused rather than duplicated.
+Each file gets a window of its own, or a tab of the front window if Settings ▸
+Open files in says so. A file that is already open is focused rather than
+duplicated.
 
-`govi -g` launches GoVi.app if needed, or hands the files to an **already-running**
-instance via the macOS open-documents event (no custom IPC), and brings it to
-the front — so it works like a normal command-line editor launcher. Re-opening a
-file that's already open just focuses its window. It finds GoVi.app via
-`$GOVI_APP`, then next to the `govi` binary, then `gui/build/GoVi.app` in a
-checkout, then `/Applications/GoVi.app`.
+`govi -g` writes the working directory and the list of files to a payload file in
+`~/Library/Application Support/GoVi/launch`, and runs
+`open "govi://open?ctx=<token>"` (`cmd/govi/launch_darwin.go`). macOS then starts
+GoVi.app or passes the URL to the running one. It has to know the app for that:
+start it once from the Finder after installing it.
 
 ### Taking over a terminal session (`:gui`)
 
 Typing `:gui` in the terminal editor moves that session into GoVi.app. The
 engine writes the whole session -- every buffer's text *including changes never
-written to disk*, cursors, undo/redo stacks, marks, registers, the `:` history,
-the options changed from the startup files' or the defaults, and the file
+written to disk*, cursors, undo/redo stacks, marks, registers, the `:` and search
+histories, the last search and substitution, the options changed from the startup files' or the defaults, and the file
 argument list -- to a session file (`engine/session.go`, JSON with
 a version field), and the launcher hands it over on the same `govi://` route
 `govi -g` uses:
@@ -93,7 +101,7 @@ a version field), and the launcher hands it over on the same `govi://` route
         |  cmd/govi/launch_darwin.go: move it to
         |     ~/Library/Application Support/GoVi/launch/state-XXXX
         |     write payload ctx-XXXX (cwd, one file= per session buffer, state=,
-        |     window= if :gui was given an argument)
+        |     active= for the tab to show, window= if :gui was given an argument)
         v  open "govi://open?ctx=ctx-XXXX"
   GoVi.app  validates the token, opens one tab per file= line, and calls
             GoviLoadSession(handle, state, i) on the i'th tab
@@ -138,7 +146,7 @@ embedded engine instance:
 
 - **Cmd-N** opens a new empty window.
 - **Cmd-T** (or the tab bar's "+") opens a new empty tab in the current window.
-- **Cmd-O** opens one or more files (each in its own window).
+- **Cmd-O** opens one or more files (in windows or tabs, as Settings says).
 - **Cmd-W** (or `:q`) closes the current tab/window; the app quits when the last
   one closes.
 
@@ -231,11 +239,14 @@ tests.
 
 ### Settings
 
-**Cmd-,** opens a Settings window. Currently it sets the **text padding** — the
-inset in pixels between the window edge and the text (default 3) — persisted in
-`UserDefaults` and applied live to all open windows. Padding is a pure rendering
-concern in the view layer (it offsets every cell↔pixel conversion); the engine
-is unaware of it.
+**Cmd-,** opens the Settings window (`macos/Settings.swift`): text padding,
+default size, font, colors, cursor, initial directory, where opened files go,
+selection mode, tab bar, dimensions in the title bar and the warning on close.
+[The guide](../GOVI-THE-MAC-APP.md#settings) lists them with their defaults. They
+are kept in `UserDefaults`. Most apply at once to all open windows; the default
+size and colors and the initial directory apply to new ones. Padding is a pure
+rendering concern in the view layer (it offsets every cell↔pixel conversion);
+the engine is unaware of it.
 
 ### Mouse and clipboard
 
@@ -270,8 +281,8 @@ Whether typed or pasted input acts on a selection is set by the `mode` option
 
 - **terminal** — the selection is copy-only; input is always handled as if
   nothing were selected (keystrokes stay vi commands / insert-mode text).
-- **gui** — typing or pasting replaces the selection (entering insert mode);
-  Cmd-X cuts it.
+- **gui** — typing replaces the selection and enters insert mode; pasting
+  replaces it and stays in the mode it was in; Cmd-X cuts it.
 - **contextual** — gui while in insert mode, terminal in command mode.
 
 Prefixes and aliases (`t`, `passive`, `active`, `hybrid`, …) are accepted when
@@ -290,7 +301,8 @@ Typed text goes through the macOS text-input system (`NSTextInputClient` /
 `interpretKeyEvents`), so Option-accented characters and dead keys compose
 normally: **Option-o** produces `o`-slash, and **Option-u** then **u** produces
 `u`-umlaut (the `¨` shows underlined at the cursor as marked text until the next
-key composes it). IMEs work the same way. Control keys (`^F`, `^D`, `^R`, …) are
+key composes it). IMEs work the same way, except that Return, Tab and Escape go
+to vi even while text is being composed (`isControlKey` comes first). Control keys (`^F`, `^D`, `^R`, …) are
 handled directly so they stay vi commands rather than triggering Cocoa's
 built-in Emacs-style key bindings.
 
@@ -311,4 +323,6 @@ terminal-only `refresh`).
 The engine→grid path the app relies on is covered in pure Go by
 `frontend/grid` (composer unit tests and an end-to-end
 `TestEngineThroughGrid` that drives a real engine with keystrokes and checks the
-composed screen). The Swift layer is a thin renderer over that tested path.
+composed screen). `gui/bridge` has tests of its own, for the command gate, the
+shared buffers, the close check and bad coordinates. The Swift layer is a thin
+renderer over that tested path.

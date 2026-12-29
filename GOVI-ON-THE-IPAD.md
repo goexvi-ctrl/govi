@@ -52,6 +52,9 @@ For a new file, tap the browser's + button (New Text File). It makes an empty
 `Untitled.txt` and opens it. To give the file a name of your own, close it,
 then hold on it in the browser and choose Rename.
 
+The ⓘ button beside the + shows the licenses of GoVi, nvi and the other
+software in the app.
+
 ### The editor screen
 
 ![The editor, with two tabs and a file open](docs/ipad/editor.png)
@@ -272,8 +275,10 @@ same button sets one whenever you are ready.
 ### Tabs
 
 GoVi has one window, and every open file is a tab in it. Tap a tab to switch
-to it. Opening a file that is already open takes you to its tab; you do not
-get a second copy.
+to it. Opening the file a tab was opened with takes you to that tab; you do not
+get a second copy. A file you reached inside a tab, with `:e` or `:vsplit`, is
+not recognized this way: it opens in a new tab, read-only while the first
+still has it.
 
 Each tab is a separate vi session with its own undo history, marks, options
 and `:` history. What they share is vi's yank and delete buffers, named ones
@@ -322,8 +327,10 @@ attached and the on-screen keyboard is hidden.
 
 Everything on the keyboard does what it does in a terminal vi:
 
-*  Escape, and Control with any letter, reach the editor. So do `^]`, `^^`,
-   `^_`, `^@`, `^[` and `^\`.
+*  Escape, and Control with any letter, reach the editor. So do `^]`, `^[`
+   and `^\`, and Control-Space for `^@`. For `^^` and `^_`, tap Ctrl on the
+   key bar and then type `^` or `_`: Control-Shift-6 and Control-Shift-minus
+   do not give them.
 *  The arrows, Page Up, Page Down, Home and End work.
 *  A key held down repeats, so you can hold `j` to run down a file.
 *  Cmd-C, Cmd-X, Cmd-V and Cmd-A are Copy, Cut, Paste and Select All, on the
@@ -370,9 +377,10 @@ There are four ways to select:
 *  Triple-tap a line. All of a long line that wraps is taken.
 *  Drag with a trackpad or mouse. Hold Option for a rectangle.
 
-To change a selection, hold Shift on a hardware keyboard and tap or click. A
-tap after the selection moves its end there, a tap before it moves its start,
-and a tap inside it goes back to what you first selected. A selection made by
+To change a selection, hold Shift on a hardware keyboard and tap or click. What
+you first selected always stays selected. A tap after it moves the selection's
+end there, a tap before it moves the start, and a tap inside it goes back to
+just that. A selection made by
 double-tap grows by whole words, and one made by triple-tap by whole lines;
 Shift with a double-tap or a triple-tap does the same to any selection. With
 nothing selected, Shift-tap selects from the cursor to the tap.
@@ -458,7 +466,7 @@ every command is built in. These all use it:
 | `:shell` | An interactive shell |
 
 The output of `:!` appears at the bottom of the editor screen, and any key
-dismisses it. (On a desktop the `bangcapture` option chooses this; here it is
+dismisses it, except `:`, which starts another ex command. (On a desktop the `bangcapture` option chooses this; here it is
 always on.)
 
 ![The output of a grep command at the bottom of the screen](docs/ipad/command-output.png)
@@ -475,6 +483,11 @@ The shell is modeled on ksh. It has variables, quoting, pipes, redirection,
 `help` prints the full list, with the scripting commands (`export`, `eval`,
 `getopts` and so on). Anything else, `sed` and `awk` among them, answers
 "command not found (external commands are disabled)".
+
+Each command has only its commonest flags, and a wrong one makes it list those
+it has. `ls` has `-a`, `-d` and `-l`; `grep` has `-c -E -F -i -l -n -q -v`;
+`sort` has `-n -r -u`; `head` and `tail` have only `-n`, so it is `head -n 5`
+and not `head -5`; and `chmod` takes octal modes only.
 
 Two of them need explaining:
 
@@ -547,6 +560,9 @@ deleted with the app.
 Pinch to change the text size, from 9 to 28 points. It starts at 15. The size
 belongs to the tab, and it is not remembered: a newly opened file is at 15
 again. The font is the system's fixed-width one.
+
+An error blinks the screen in inverted colors. That is vi's `flash` option, and
+`:set noflash` turns it off.
 
 Text and background follow the iPad's light or dark appearance. Two options
 set them for a tab:

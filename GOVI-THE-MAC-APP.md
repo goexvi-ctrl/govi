@@ -214,7 +214,7 @@ windows that were open are not put back at the next start.
 | Open a new window | File ▸ New (Cmd-N) |
 | Open a new tab in this window | File ▸ New Tab (Cmd-T), or the + at the end of the tab bar |
 | Open files | File ▸ Open… (Cmd-O) |
-| Close the tab or window | Cmd-W, the red button, or `:q` |
+| Close the tab, and the window with its last tab | Cmd-W, or `:q` in the last of its screens |
 | Quit | Cmd-Q, or close the last window |
 
 A tab is a whole editor. It has its own options, argument list, split screens,
@@ -369,7 +369,8 @@ and gui, and any of the names cut short.
 
 Where the table says a selection is replaced, these act on it:
 
-*  A typed character, or Return, replaces it.
+*  A typed character replaces it. Return does not: it drops the selection, and
+   goes to vi.
 *  Backspace or Delete removes it.
 *  Cmd-X cuts it, and Cmd-V replaces it with the clipboard.
 
@@ -449,8 +450,9 @@ changes screens, `^V` quotes the next character. Mac text fields ordinarily
 take some of these as Emacs-style cursor motions; GoVi does not.
 
 The Command key belongs to the menus, and the keys with it are listed under
-[Menus and shortcuts](#menus-and-shortcuts). The arrow keys, Home, End, Page
-Up and Page Down do what they do in the terminal editor.
+[Menus and shortcuts](#menus-and-shortcuts). The arrow keys, Page Up and Page
+Down do what they do in the terminal editor. Home and End do nothing; use `0`
+and `$`.
 
 Backspace is vi's erase key, `^?`. It erases in insert mode and on the `:`
 line. In command mode it is not a command, and vi says so; use `x` or `X`.
@@ -460,8 +462,10 @@ Option-u followed by `u` gives `ü`, and after the first of the two keys the
 pending accent is shown underlined at the cursor until the second completes
 it. The input methods for Chinese, Japanese, Korean and other languages work
 the same way: the text being composed is underlined at the cursor, the list of
-candidates opens next to it, and the finished text goes into the file. In
-command mode the composed character is a vi command like any other key, so
+candidates opens next to it, and the finished text goes into the file. Return,
+Tab and Escape are the exception: they go to vi, even while text is being
+composed, so an input method that takes its text with Return does not work
+well yet. In command mode the composed character is a vi command like any other key, so
 compose text in insert mode.
 
 An error blinks the window in inverted colors for a moment. That is vi's
@@ -661,16 +665,16 @@ opens the files in GoVi.app and returns to the prompt at once. Things to know:
 *  You must be the user who is logged in at the Mac's screen. From an `su` or
    `ssh` session as someone else, `govi -g` says so and stops.
 
-`-G` is the same, but `govi` does not return until the tabs for those files
-have been closed. It needs at least one file. This is what lets a program
+`-G` is the same, but `govi` does not return until no tab has those files open
+any more. It needs at least one file. This is what lets a program
 that starts an editor and waits for it use the app:
 
     export EDITOR='govi -G'
 
 `git commit` then opens its message in a GoVi.app tab and continues when you
-close the tab. Saving is not enough; it is the closing of the tab that `govi
--G` waits for. If several files were named, it waits for all of them. Other
-tabs and windows do not matter, and the app need not quit.
+close the tab. Saving is not enough, but going on to another file in the tab,
+with `:e` or Save As, is. If several files were named, it waits for all of
+them. Other tabs and windows do not matter, and the app need not quit.
 
 Both flags reach the app through macOS, which learns about GoVi.app the first
 time it is started from the Finder. Do that once after installing it.
@@ -841,6 +845,7 @@ a recovery file, in the app or in the terminal, the last line says so:
 
     notes.txt: recovery file exists; use :recover % to restore it
 
+In the app the name is the full path, unless you opened the file with `:e`.
 `:recover %` brings the text back, still unsaved. `govi -r` in a shell lists
 the files that can be recovered.
 
@@ -857,7 +862,8 @@ of what govi does to keep your text, all of which the app does too.
 
 | Menu | Command | Key | What it does |
 |---|---|---|---|
-| GoVi | Settings… | Cmd-, | Open [Settings](#settings) |
+| GoVi | About GoVi | | Nothing yet; it is always gray |
+| | Settings… | Cmd-, | Open [Settings](#settings) |
 | | Quit GoVi | Cmd-Q | Quit, asking about unsaved changes |
 | File | New | Cmd-N | A new window on an Untitled buffer |
 | | New Tab | Cmd-T | A new tab in this window, on an Untitled buffer |
@@ -892,6 +898,7 @@ that is the only question.
    [Shell commands](#shell-commands).
 *  Mac editing keys that vi has commands of its own for. There is no Undo in
    the Edit menu and no Find: undo is `u`, and searching is `/`.
+*  Hide GoVi (Cmd-H), the Services menu and a Help menu.
 *  Putting back the windows and tabs that were open when it last quit.
 *  Opening a file dropped on an editor window. Drop it on the Dock icon.
 *  A font size or a font for one window. They are the same in all.
@@ -900,7 +907,8 @@ that is the only question.
 *  Flags with `govi -g`, other than `-n`.
 
 Not tested: what rests on macOS and not on GoVi's own code. That is Open
-With in the Finder and dropping files on the Dock icon; where macOS puts its
+With in the Finder and dropping files on the Dock icon; whether the red button
+of a window with several tabs closes one tab or all of them; where macOS puts its
 tab commands in the menus, and its "Prefer tabs" setting; the scroll bar that
 stays when macOS shows scroll bars always; the `PATH` an app is given; and
 whether macOS asks for permission the first time `:shell` opens Terminal.
