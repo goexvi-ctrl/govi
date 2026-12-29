@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D608).
+  (D248-D609).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D608, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D609, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 608 (D001-D608). D258-D608 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 609 (D001-D609). D258-D609 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -766,6 +766,7 @@ These were not given a level:
 - [FIXED] [D606](#D606) -- `^V` did not quote a blank in a file name or other ex word
 - [KEEP] [D607](#D607) -- a backslash quotes a blank in a file name
 - [FIXED] [D608](#D608) -- a map of an arrow or another special key did nothing
+- [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
 
 ### nvi-bug group
 
@@ -785,7 +786,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D608 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D609 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -4353,7 +4354,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 3/3 (Right, Del, Insert, PgDn, PgUp, Left at col 0, Right at end of line); Home/End 1/1 with the private terminfo
 - Earlier status: NVI_CORRECTNESS_REVIEW #42 NOT PRESENT (true for command mode only).
 - Notes: command mode matches for all of these keys, as do Up, Down, and Left (col > 0) in insert mode. The goterm terminfo has no kend/khome; the Home/End check used a scratch copy. [D104](#D104) is the `:` line; [D163](#D163) is `#N` maps.
-- **Decided -- keep govi's behavior:** Left/Right/Up/Down in insert mode move the cursor and stay in insert. This is the one decision on record as user-approved. Del, Insert, PgUp, PgDn, Home, End in insert mode were not part of it; Insert/PgUp/PgDn being inert in insert mode was an earlier agent's belief that this is nvi parity (qa/CORNERS.md Part C #10, TestSpecialKeysIgnoredInInsertMode), which this entry contradicts -- ask before changing those. Decided by: user (2026-07-04). Source: qa/VIMISMS.md "DELIBERATE deviation from nvi (user-approved) ... do NOT fix it back"; qa/CORNERS.md Part C #9; commit 0c67f79; engine/viinsert.go insertArrowHoriz/Vert; engine.TestInsertArrowKeys.
+- **Decided -- keep govi's behavior:** Left/Right/Up/Down in insert mode move the cursor and stay in insert (a map of `h j k l` does not change that: [D609](#D609)). This is the one decision on record as user-approved. Del, Insert, PgUp, PgDn, Home, End in insert mode were not part of it; Insert/PgUp/PgDn being inert in insert mode was an earlier agent's belief that this is nvi parity (qa/CORNERS.md Part C #10, TestSpecialKeysIgnoredInInsertMode), which this entry contradicts -- ask before changing those. Decided by: user (2026-07-04). Source: qa/VIMISMS.md "DELIBERATE deviation from nvi (user-approved) ... do NOT fix it back"; qa/CORNERS.md Part C #9; commit 0c67f79; engine/viinsert.go insertArrowHoriz/Vert; engine.TestInsertArrowKeys.
 - nvi's behavior per key (inskeys fix agent, 2026-12-07; not changed, for the user's decision). nvi maps only the four arrow keys in insert mode (cl/cl_term.c m2_tklist); the others arrive as `<Esc>` plus their bytes:
   - Del `\E[3~`, Insert `\E[2~`, PgUp `\E[5~`, PgDn `\E[6~` (also `\E[1~`, `\E[4~`): the insert ends, `[` + digit is cancelled with the bell, `~` toggles the case of the character under the cursor, and the keys typed next run as commands. `wi<Del>x<Esc>` on "alpha beta" gives `"alpha eta"`; `5Gi<PgDn>x<Esc>` on "line 5" gives `"Lne 5"`.
   - Home / End as `\E[H` / `\E[F`: the insert ends, the bell, the next key runs as a command (`"alphabeta"`).
@@ -9817,8 +9818,22 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: runs the map (cursor on line 4). A key is the string the terminal sends, and a map of that string replaces the terminal's own.
 - govi: the map was listed, but the key moved up as before; only `#N` maps of function keys ran.
 - Fixed (2026-12-29, user: fix): a key that is no character is looked up in the maps by the string a terminal sends for it, also after other keys (`:map ^W^V<Up> ...`). The host gives the engine the key and not the string, so the map may have any usual form of it: a map of `^[[A` runs for an Up that arrives as `^[OA`, where nvi ignores it, and maps in a startup file work in GoVi.app. Shift-Tab without a map put a NUL into the text; it does nothing now. Tests: engine/keystrings_test.go TestMapOfKey.
-- Notes: where a key is read unmapped govi still sees one key and nvi its characters: `f<Up>` does nothing in govi, and opens a line with an `A` in nvi. A map of `k` runs for `<Up>` too in nvi, whose Up is a map to `k`; in govi it does not.
+- Notes: where a key is read unmapped govi still sees one key and nvi its characters: `f<Up>` does nothing in govi, and opens a line with an `A` in nvi. A map of `k` is for `<Up>` too: [D609](#D609).
 - Reproduced: 20 maps of keys in a pty on both editors, 2026-12-29
+- Found by: follow-up of [D517](#D517), 2026-12-29
+
+<a id="D609"></a>
+
+### D609 -- a map of `k` was not run by `<Up>` [FIXED]
+- Kind: behavioral
+- Operation(s): the cursor and editing keys in command mode, with a map of the command they stand for
+- Fixture: a file of 6 lines
+- Keys: `:map k 0jj<CR>`, `2G`, `<Up>`
+- nvi: runs the map (cursor on line 4). `<Up>` is itself a map to `k`, whose right side is mapped again with `remap`. The same for `h j l`, `^` (Home), `$` (End), `x` (Delete), `i` (Insert), `^B` and `^F` (Page Up and Down). With `noremap` the key keeps its meaning, and a map of the key itself comes first.
+- govi: moved up.
+- Fixed (2026-12-29, user: follow nvi): in command mode such a key is read as its command when a map begins with that, a longer one (`:map kk`) included. Test: engine/keystrings_test.go TestKeyFollowsMapOfItsCommand.
+- Notes: only in command mode. In text input nvi's arrows are maps to `<Esc>`, the motion and `a`, so a map of `k` or `a` changes them, too; govi's arrows there move within the input ([D223](#D223), decided) and take no notice of such maps.
+- Reproduced: 24 cases in a pty on both editors, 2026-12-29
 - Found by: follow-up of [D517](#D517), 2026-12-29
 
 ## Excluded / not counted

@@ -319,8 +319,12 @@ func (e *Engine) handleKeyEvent(ev KeyEvent) {
 			return
 		}
 		e.flushMapPending()
-		e.dispatchSpecial(ev)
-		return
+		cmd, ok := e.mappedCommand(ev)
+		if !ok {
+			e.dispatchSpecial(ev)
+			return
+		}
+		ev = cmd
 	}
 	if len(e.mapPending) == 0 && len(e.activeMapTable()) == 0 && !e.termKeyStart(ev) {
 		e.dispatchTyped(ev)
@@ -423,7 +427,11 @@ func (e *Engine) resolveMap(forced bool) {
 			// key it stands for (D373).
 			if seq := prefixTermKey(tk, s); seq != "" {
 				e.mapPending = append([]KeyEvent(nil), e.mapPending[len([]rune(seq)):]...)
-				e.dispatchSpecial(tk[seq])
+				if cmd, ok := e.mappedCommand(tk[seq]); ok {
+					e.mapPending = append([]KeyEvent{cmd}, e.mapPending...)
+				} else {
+					e.dispatchSpecial(tk[seq])
+				}
 				forced = false
 				continue
 			}

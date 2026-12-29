@@ -92,6 +92,38 @@ func (e *Engine) keyMap(ev KeyEvent) (lhs, rhs string, ok bool) {
 	return lhs, rhs, ok
 }
 
+// mappedCommand returns the vi command that the key ev, typed in command mode,
+// is to be read as, because there are maps it may begin: nvi's keys are maps
+// to those commands, which are mapped again with remap, so ":map k 0jj" is
+// for <Up> as well (D609). A map of the key itself comes first (keyMap). In
+// text input nvi's arrows are maps as well, to <escape>, the motion and "a",
+// but govi's move within the input (D223), whatever those are mapped to.
+func (e *Engine) mappedCommand(ev KeyEvent) (KeyEvent, bool) {
+	cmd := keyCommands[ev.Key]
+	if cmd == "" || e.scr.mode != ModeCommand || e.mapSuppressed() || !e.scr.opts.Bool("remap") ||
+		!beginsMap(e.scr.maps.command, cmd) {
+		return ev, false
+	}
+	if _, _, ok := e.keyMap(ev); ok {
+		return ev, false
+	}
+	if r := rune(cmd[0]); r < ' ' {
+		return KeyEvent{Rune: r + 0x60, Mods: ModCtrl}, true
+	} else {
+		return KeyEvent{Rune: r}, true
+	}
+}
+
+// beginsMap reports whether s begins a left side in table.
+func beginsMap(table map[string]string, s string) bool {
+	for lhs := range table {
+		if strings.HasPrefix(lhs, s) {
+			return true
+		}
+	}
+	return false
+}
+
 var (
 	// ss3Keys end <escape> O, and <escape> [ 1 ; m.
 	ss3Keys = map[byte]KeyEvent{

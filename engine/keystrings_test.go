@@ -149,3 +149,56 @@ func TestMapOfKey(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyFollowsMapOfItsCommand: in command mode nvi's <Up> is a map to k, and
+// so on, so with remap a map of k is for <Up> as well; each result is nvi's
+// (D609). In text input the arrows stay plain movement (D223).
+func TestKeyFollowsMapOfItsCommand(t *testing.T) {
+	up := KeyEvent{Key: KeyUp}
+	run := func(lhs, rhs string, set string, evs ...any) *Engine {
+		e, _, _ := newTestEngine(t, "l1\nl2\nl3\nl4\nl5\nl6\n")
+		e.SetTermKeys(map[string]KeyEvent{"\x1bOA": up})
+		e.scr.maps.command[lhs] = rhs
+		drive(e, set+"2G")
+		for _, ev := range evs {
+			switch v := ev.(type) {
+			case string:
+				drive(e, v)
+			case SpecialKey:
+				e.Input(KeyEvent{Key: v})
+			}
+		}
+		return e
+	}
+	for _, c := range []struct {
+		lhs, rhs, set string
+		evs           []any
+		line          int64
+	}{
+		{"k", "0jj", "", []any{KeyUp}, 4},
+		{"k", "0jj", ":set noremap\r", []any{KeyUp}, 1},
+		{"k", "0jj", "", []any{"\x1bOA"}, 4}, // the bytes came apart
+		{"j", "jj", "", []any{KeyDown}, 6},   // the second j is mapped again, until one fails
+		{"^", "3G", "", []any{KeyHome}, 3},
+		{"$", "3G", "", []any{KeyEnd}, 3},
+		{"x", "3G", "", []any{KeyDelete}, 3},
+		{"i", "3G", "", []any{KeyInsert}, 3},
+		{"\x06", "3G", "", []any{KeyPageDown}, 3},
+		{"\x02", "3G", "", []any{KeyPageUp}, 3},
+		{"kk", "5G", "", []any{KeyUp, "k"}, 5},
+		{"kk", "5G", "", []any{KeyUp, "x"}, 1},
+		{"j", "5G", "", []any{KeyUp}, 1},
+	} {
+		e := run(c.lhs, c.rhs, c.set, c.evs...)
+		if got := e.cursor().Line; got != c.line {
+			t.Errorf("map %q %q, %v: line %d, want %d", c.lhs, c.rhs, c.evs, got, c.line)
+		}
+	}
+	if got := bufText(run("k", "j", "", "d", KeyUp)); got != "l1\nl4\nl5\nl6" {
+		t.Errorf("d<Up> with a map of k to j: %q", got)
+	}
+	e := run("k", "0jj", "", "iZ", KeyUp, "Y\x1b")
+	if got := bufText(e); got != "lY1\nZl2\nl3\nl4\nl5\nl6" {
+		t.Errorf("text input: %q", got)
+	}
+}
