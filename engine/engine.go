@@ -881,7 +881,8 @@ func (e *Engine) OpenArgs(args []string) error {
 	return e.Open(args[0])
 }
 
-// Close releases any file handles held by the engine's screens.
+// Close releases any file handles held by the engine's screens, the
+// background ones too: a GUI host closes many engines in one process.
 func (e *Engine) Close() error {
 	e.releaseLocks()
 	if e.startupTemp != "" {
@@ -891,12 +892,14 @@ func (e *Engine) Close() error {
 	e.cscopeReset() // terminate any running cscope subprocesses
 	e.goplsStop()
 	var firstErr error
-	for _, s := range e.screens {
-		if s.file != nil {
-			if err := s.file.Close(); err != nil && firstErr == nil {
-				firstErr = err
+	for _, screens := range [][]*screen{e.screens, e.bg} {
+		for _, s := range screens {
+			if s.file != nil {
+				if err := s.file.Close(); err != nil && firstErr == nil {
+					firstErr = err
+				}
+				s.file = nil
 			}
-			s.file = nil
 		}
 	}
 	return firstErr
