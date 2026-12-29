@@ -711,8 +711,7 @@ make clean        # remove build artifacts
   built, and how they are put together
 - [`docs/parity.md`](docs/parity.md): every nvi command and option, and
   whether govi matches it
-- [`docs/nvi.md`](docs/nvi.md): the nvi manual, converted to Markdown; some
-  words and headings were lost
+- [`docs/nvi.md`](docs/nvi.md): the nvi manual
 - [`NOTES.md`](NOTES.md): the architecture, and the boundary between the
   editor engine and a front end
 
@@ -761,6 +760,8 @@ GoVi is distributed under the 3-clause BSD license; see [`LICENSE`](LICENSE).
 
 Parts of GoVi are ported from **nvi**, and [`docs/nvi.md`](docs/nvi.md) is nvi's
 own manual. Those are covered by nvi's license, in [`LICENSE.nvi`](LICENSE.nvi).
+The regular expression engine follows the library by **Henry Spencer** that nvi
+includes; its notice is in the same file.
 
 The binaries also include Go and several Go packages. Their licenses are in
 [`THIRD_PARTY_LICENSES`](THIRD_PARTY_LICENSES), which

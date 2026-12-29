@@ -37,7 +37,7 @@ internal/lsp/      client for gopls
 internal/conformance/  oracle harness: drives C nvi + govi, diffs observable output
 docs/              the nvi manual, and parity.md, govi compared with nvi
 historical/        superseded documents, kept as a record
-scripts/           release, disk image and license scripts
+scripts/           release, disk image, license and manual scripts
 ```
 
 ## The embedding boundary

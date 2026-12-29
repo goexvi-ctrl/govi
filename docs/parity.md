@@ -25,8 +25,8 @@ frontend-specific features (job control, redraw, GUI-only options).
 
 What nvi itself does decides every row. Its manual is in [`nvi.md`](nvi.md), and
 [`nvi-index.md`](nvi-index.md) maps the commands and options to their lines
-there. That file is a conversion with words and headings missing; the manual's
-source is `docs/vi.ref` in the nvi tree.
+there. `scripts/nvi-manual.py` makes that file from the manual's source,
+`docs/vi.ref` in the nvi tree.
 
 **Status legend**
 
