@@ -415,9 +415,13 @@ func (e *Engine) DeleteRange(a, b Pos) {
 // ReplaceSelectionType deletes [a, b) and enters insert mode at a with text as
 // the first inserted run, so the user keeps typing (GUI replace-on-type). The
 // deletion and insertion are one undo unit, closed when insert mode ends (ESC).
+// In insert mode already, they are part of the change that insert began: it is
+// closed only once, so opening another here would leave the log open for good.
 func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
 	a, b = e.hostRange(a, b)
-	e.beginChange()
+	if !e.vi.inserting {
+		e.beginChange()
+	}
 	e.deleteChars(a, b)
 	e.scr.cursor = a
 	e.vi.startInsert(e, a, false, 'c')

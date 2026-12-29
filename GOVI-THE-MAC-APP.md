@@ -376,7 +376,8 @@ Where the table says a selection is replaced, these act on it:
 
 Typing over a selection leaves you in insert mode, the replacement begun, and
 you carry on typing; Escape ends it, and the whole replacement is one change
-to `u`. That matters with `mode=gui`, where it happens in command mode too. A
+to `u`, together with what you had typed before it if you were in insert mode
+already. That matters with `mode=gui`, where it happens in command mode too. A
 paste over a selection leaves you in the mode you were in.
 
 Everywhere else the selection is dropped, and the key does what it would have

@@ -53,6 +53,33 @@ func TestReplaceSelectionType(t *testing.T) {
 	}
 }
 
+// Typing over a selection in insert mode, the default way to do it, left the
+// undo log open: u did nothing from then on, and later changes ran together.
+func TestReplaceSelectionTypeInInsert(t *testing.T) {
+	const text = "hello\nfoo bar baz\nend"
+	for _, tt := range []struct{ keys, typed, want string }{
+		{"i", "Y", "hello\nfoo YX baz\nend"},
+		{"iQ", "Y", "Qhello\nfoo YX baz\nend"},
+	} {
+		e, _, _ := newTestEngine(t, text+"\n")
+		drive(e, tt.keys)
+		e.ReplaceSelectionType(Pos{2, 4}, Pos{2, 7}, tt.typed)
+		drive(e, "X\x1b")
+		if got := bufText(e); got != tt.want {
+			t.Errorf("%q, %q: got %q, want %q", tt.keys, tt.typed, got, tt.want)
+		}
+		drive(e, "x") // a change of its own
+		drive(e, "u")
+		if got := bufText(e); got != tt.want {
+			t.Errorf("%q, %q: after x and u: got %q, want %q", tt.keys, tt.typed, got, tt.want)
+		}
+		drive(e, ".")
+		if got := bufText(e); got != text {
+			t.Errorf("%q, %q: after a second undo: got %q, want %q", tt.keys, tt.typed, got, text)
+		}
+	}
+}
+
 func TestReplaceSelectionText(t *testing.T) {
 	e, _, _ := newTestEngine(t, "hello\n")
 	e.ReplaceSelectionText(Pos{1, 1}, Pos{1, 3}, "XY") // "h" + "XY" + "lo"
