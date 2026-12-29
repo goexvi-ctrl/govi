@@ -1715,7 +1715,16 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 			p.err = fmt.Errorf("Mark %s: not set", keyDisplay(name))
 		}
 		return 0, false
-	case r == '/' || r == '?':
+	case r == '/' || r == '?' || r == '\\':
+		if r == '\\' {
+			// \/ and \? are accepted for historic reasons, and are the
+			// same as / and ? (nvi ex_line, D528).
+			if p.pos+1 >= len(p.s) || p.s[p.pos+1] != '/' && p.s[p.pos+1] != '?' {
+				p.err = errors.New(`\ not followed by / or ?`)
+				return 0, false
+			}
+			p.next()
+		}
 		// Search address: /pat/ scans forward from the line after the current
 		// line, ?pat? backward from the line before; both wrap (wrapscan). The
 		// closing delimiter is optional. An empty pattern reuses the last one.

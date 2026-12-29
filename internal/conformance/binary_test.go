@@ -23,6 +23,8 @@ var batchOutputCases = []struct {
 	{"start-append", "a\nb\n", []string{"a", "new", ".", "%p"}},
 	{"start-step", "a\nb\nc\n", []string{"1", "", "p"}},
 	{"start-context-mark", "a\nb\nc\n", []string{"''=", "'',.p", "''d"}}, // D544
+	// \\/ and \\? are / and ? as addresses (D528).
+	{"addr-backslash", "one\ntwo\nthree\nfour\n", []string{"1", `\/three/p`, `\?two?p`, `1,\/t/p`, `\/t/;\/r/p`, `1m\/four/`, "%p"}},
 	// A command's output goes out as it is, in its place among the lines the
 	// script prints; that of :w !cmd is printed as :p prints lines (D526).
 	{"bang-raw", "a\n", []string{`!printf 'a\rb\tc\r\n'`, `!printf '\n\n'`, `!printf 'x\n\n'`}},

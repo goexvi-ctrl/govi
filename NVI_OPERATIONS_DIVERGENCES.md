@@ -682,7 +682,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes) -- decided: keep govi
 - [FIXED] level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
 - [FIXED] level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
-- level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
+- [FIXED] level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
 - level 3: [D529](#D529) -- :set window=0 stored as 1 in govi
 - [FIXED] level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
 - level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
@@ -8797,7 +8797,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D528"></a>
 
-### D528 -- `\/` and `\?` addresses are not recognized by govi
+### D528 -- `\/` and `\?` addresses are not recognized by govi [FIXED]
 - Kind: behavior
 - Operation(s): the ex addresses `\/RE/` and `\?RE?`
 - Fixture: `f`, 10 lines
@@ -8806,6 +8806,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `script, 2: Unknown command name` for the first, and the script stops.
 - Reproduced: hunt3 (excmds F17, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: vi.ref (Ex Addressing) lists `\/` and `\?` as accepted for historic reasons, and nvi's ex.c says it cannot find any difference from `//` and `??`. Not a nvi bug; govi lacks a documented form. Related: [D079](#D079) (adjacent and combined addresses).
+- Fixed (2026-12-29, user: follow nvi): the two forms are read as `/` and `?` wherever an ex address is, the destination of `:m` and `:t` included; a backslash before anything else is nvi's "\ not followed by / or ?". Test: conformance TestExBatchBinaryConformance addr-backslash; engine TestExAddrBackslash.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D529"></a>

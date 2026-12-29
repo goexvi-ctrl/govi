@@ -310,7 +310,7 @@ the app's "Open files in" setting), and
 screen as `:resize` does the height (D598; also in GoVi.app).
 
 **Ex addressing, scripts and output (all commands).**
-Open: D528 (the `\/` and `\?` addresses are not recognized); D541 (a huge line
+Open: D541 (a huge line
 number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
@@ -531,9 +531,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
-  466 are fixed or closed (they match nvi now, apart from remainders noted in
+  467 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 109 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 34 are open. Every open one is cited above by its number.
+  part) and 33 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
