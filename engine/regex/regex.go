@@ -35,6 +35,10 @@
 //     reproduction.
 //   - Empty pattern compile is allowed; "repeat the last RE" is handled above
 //     this package in the search/substitute layer.
+//
+// Parts of the parser, the character-name table and the matching rules are
+// Henry Spencer's, rewritten in Go and changed; this is not his original
+// software. His notice is in LICENSE.nvi at the top of the source tree.
 package regex
 
 import (
