@@ -55,6 +55,12 @@ type Engine struct {
 	// restorable by :fg/:Fg.
 	bg []*screen
 
+	// closeAsked and closeScr are the state of a host's walk over the files
+	// closing the editor would lose text of (CloseCheckBegin): the files
+	// given so far, and the screen of the one given last.
+	closeAsked map[*exf]bool
+	closeScr   *screen
+
 	// colonHist and searchHist are the lines entered at the ':' and at the
 	// / and ? prompts while the cedit option is set (the first is nvi's
 	// wp->ccl_sp's buffer, vi/v_ex.c). Shared by every comedit window, never

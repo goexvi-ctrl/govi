@@ -667,28 +667,9 @@ func (e *Engine) exWrite(c *exCmd) error {
 		e.noteAltName(arg)
 	}
 	named := arg != ""
-	// nvi readonly guard (common/exf.c file_write): writing the buffer's own file
-	// is refused when `readonly` is set (set by the user, or by the lock option
-	// when another process holds the file), unless forced. Writing to a different
-	// name is allowed -- readonly is a property of the edit session's file.
-	if !c.force && (arg == "" || e.samePath(arg, e.scr.name)) && e.scr.opts.Bool("readonly") {
-		return fmt.Errorf("Read-only file, not written%s", c.overrideHint())
-	}
-	// nvi overwrite guard (common/exf.c file_write): refuse to clobber an
-	// existing file that is not the buffer's own file (or whose name was changed
-	// via :f) unless the write is forced (:w!) or the `writeany` option is set.
-	// Without this, :w other-existing-file silently overwrites it (data loss).
-	// Appending (>>) does not clobber, so nvi skips this check for it.
-	if !c.force && !appendMode && !e.scr.opts.Bool("writeany") {
-		target := arg
-		if target == "" {
-			target = e.scr.name
-		}
-		noname := arg == "" || e.samePath(arg, e.scr.name)
-		if target != "" && (!noname || e.scr.nameChanged) {
-			if _, err := os.Stat(e.resolvePath(target)); err == nil {
-				return fmt.Errorf("%s exists, not written%s", target, c.overrideHint())
-			}
+	if !c.force {
+		if err := e.writeGuards(arg, appendMode, c.overrideHint()); err != nil {
+			return err
 		}
 	}
 	// An appended write, or a write of a partial line range, writes only the
@@ -776,6 +757,36 @@ func (e *Engine) exWrite(c *exCmd) error {
 	return nil
 }
 
+// writeGuards is the refusal of an unforced write to arg ("" is the buffer's
+// own file); hint ends it.
+func (e *Engine) writeGuards(arg string, appendMode bool, hint string) error {
+	own := arg == "" || e.samePath(arg, e.scr.name)
+	// nvi readonly guard (common/exf.c file_write): writing the buffer's own file
+	// is refused when `readonly` is set (set by the user, or by the lock option
+	// when another process holds the file), unless forced. Writing to a different
+	// name is allowed -- readonly is a property of the edit session's file.
+	if own && e.scr.opts.Bool("readonly") {
+		return fmt.Errorf("Read-only file, not written%s", hint)
+	}
+	// nvi overwrite guard (common/exf.c file_write): refuse to clobber an
+	// existing file that is not the buffer's own file (or whose name was changed
+	// via :f) unless the write is forced (:w!) or the `writeany` option is set.
+	// Without this, :w other-existing-file silently overwrites it (data loss).
+	// Appending (>>) does not clobber, so nvi skips this check for it.
+	if !appendMode && !e.scr.opts.Bool("writeany") {
+		target := arg
+		if target == "" {
+			target = e.scr.name
+		}
+		if target != "" && (!own || e.scr.nameChanged) {
+			if _, err := os.Stat(e.resolvePath(target)); err == nil {
+				return fmt.Errorf("%s exists, not written%s", target, hint)
+			}
+		}
+	}
+	return nil
+}
+
 // SetTemporary marks the active buffer as backed by a throwaway temp file, so
 // quitting warns (and discards) like nvi instead of silently writing it. Set by
 // the GUI host for `govi -g` with no file (see GoviSetTemporary).
@@ -802,13 +813,18 @@ func (e *Engine) WriteFailed() bool { return e.scr.writeFailed != "" }
 // plain :w -- writing only updates the throwaway temp, which is still discarded
 // on exit -- matching nvi (which warns after a write too). False for an empty
 // temp buffer (nothing to lose) and for non-temp buffers.
-func (e *Engine) TempDiscardPending() bool {
-	if !e.scr.tempFile {
+func (e *Engine) TempDiscardPending() bool { return tempPending(e.scr) }
+
+// tempPending is TempDiscardPending for the screen s.
+func tempPending(s *screen) bool {
+	if !s.tempFile {
 		return false
 	}
-	s := e.scr
 	return s.store.Lines() > 1 || len(s.lineRunes(1)) > 0
 }
+
+// errNoCloseFile is CloseCheckSave with no file to write.
+var errNoCloseFile = errors.New("No file to write")
 
 // tempExitWarning returns nvi's warning when an unforced exit would discard a
 // temporary buffer's content. The temp file is removed when its window closes,
@@ -850,9 +866,15 @@ func (e *Engine) SaveAs(path string) error {
 
 // Save writes the buffer to path (or the current file when path is empty).
 // An untitled buffer adopts path as its name on the first successful save.
-// It is :w: writing the buffer's own file is refused when the file changed on
+// It is :w, with what :w refuses (writeGuards): a read-only file, a file
+// that exists under a name :f gave the buffer, and a file that changed on
 // disk since it was read or written.
-func (e *Engine) Save(path string) error { return e.save(path, false, overrideHintText) }
+func (e *Engine) Save(path string) error {
+	if err := e.writeGuards(trimExBlanks(path), false, overrideHintText); err != nil {
+		return err
+	}
+	return e.save(path, false, overrideHintText)
+}
 
 // save is Save. force is nvi's FS_FORCE (:w!), which skips the "file modified
 // more recently than this copy" test; hint ends that refusal (see checkNewer).

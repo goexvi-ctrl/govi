@@ -145,6 +145,9 @@ type instance struct {
 
 	tips tips.Cache // tooltipfile contents, reloaded when the file changes
 
+	saveErr   string             // why the last save failed (GoviSaveError)
+	closeFile engine.UnsavedFile // the file a close check is at (closecheck.go)
+
 	// win is the window whose cut buffers the tab uses, nil until
 	// arrangeTabs places it. windowsMu guards it (buffers.go).
 	win *tabWindow
@@ -592,9 +595,11 @@ func GoviModified(h C.longlong) C.int {
 	})
 }
 
-// GoviSave writes the buffer to path (NULL or "" uses the current file).
-// Returns 0 on success, 1 on error, which includes being called while a
-// command runs (a half-done buffer is not written).
+// GoviSave writes the buffer to path (NULL or "" uses the current file), as
+// :w does: a read-only file, and a file that exists under a name :f gave the
+// buffer, are not written. Returns 0 on success, 1 on error, which includes
+// being called while a command runs (a half-done buffer is not written);
+// GoviSaveError says why.
 //
 //export GoviSave
 func GoviSave(h C.longlong, path *C.char) C.int {
@@ -607,10 +612,8 @@ func GoviSave(h C.longlong, path *C.char) C.int {
 		p = C.GoString(path)
 	}
 	var err error
-	if !in.command(func() { err = in.eng.Save(p) }) || err != nil {
-		return 1
-	}
-	return 0
+	ran := in.command(func() { err = in.eng.Save(p) })
+	return in.saved(ran, err)
 }
 
 // GoviSaveAs renames the buffer to path and writes it there (:f path then :w).
@@ -624,10 +627,8 @@ func GoviSaveAs(h C.longlong, path *C.char) C.int {
 	}
 	p := C.GoString(path)
 	var err error
-	if !in.command(func() { err = in.eng.SaveAs(p) }) || err != nil {
-		return 1
-	}
-	return 0
+	ran := in.command(func() { err = in.eng.SaveAs(p) })
+	return in.saved(ran, err)
 }
 
 // GoviMapTimeoutMS is how long, in milliseconds, to wait for another key
