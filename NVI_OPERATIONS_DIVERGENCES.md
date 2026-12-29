@@ -148,7 +148,7 @@ move it.
 
 As of 2026-12-29 every ranked entry is fixed or decided, apart from the remainders
 named in the entries. The open entries are the untagged ones under "Added after the
-ranking" (D517 and later).
+ranking" (D518 and later).
 
 Ranked on 2026-12-07 from this file at commit 24f8cb6, read in full. Nothing was
 re-run: the ranking comes from the entries as written, and the "may be fixed" marks from
@@ -671,7 +671,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 5: [D514](#D514) -- `^V^@` on the colon line ends the line in nvi (nvi bug) -- decided: keep govi
 - [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
 - [FIXED] level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
-- level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key (govi's terminal keys are not maps; proposed keep)
+- [FIXED] level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key
 - level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug; proposed keep)
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
@@ -8631,7 +8631,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D517"></a>
 
-### D517 -- a cursor-key string in a map's right side is not the cursor key
+### D517 -- a cursor-key string in a map's right side is not the cursor key [FIXED]
 - Kind: behavioral
 - Operation(s): a map whose right side contains a terminal key sequence (`^[[A`)
 - Fixture: a file of 3+ lines
@@ -8639,7 +8639,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `^[[A` is remapped through the terminal's cursor-up map to `k` (cursor on line 2).
 - govi: runs `<Esc>`, `[`, `A` and shows "Usage: [[".
 - Reproduced: fixmaps2 agent (goterm), 2026-12-10
-- Notes: nvi's terminal keys are ordinary maps (seq.c, listed by `:map`); govi's are a fixed decode table in the terminal front end (and do not exist in GoVi.app), so they cannot be remapped or listed. Proposed keep: making them maps is a design change for a rare case. Recorded in docs/parity.md (`remap`, `map`). Related: [D158](#D158), [D516](#D516).
+- Notes: nvi's terminal keys are ordinary maps (seq.c, listed by `:map`); govi's are a fixed decode table in the terminal front end (and do not exist in GoVi.app), so they cannot be remapped or listed. Related: [D158](#D158), [D516](#D516). The keys above need a terminal whose Up is `^[[A`; an xterm's is `^[OA` in the mode an editor puts it in, and there nvi does not take `^[[A` as Up either.
+- Fixed (2026-12-29, user: fix): the engine has the strings of the ten cursor and editing keys nvi maps (kcuu1 kcud1 kcub1 kcuf1 khome kend kich1 kdch1 kpp knp), read from the terminal's terminfo entry, an xterm's in GoVi.app. In a map's right side (with `remap`) and in an `@` buffer such a string is the key: in command mode its command takes its place, and is mapped in turn, and in text input the four arrows act, as in nvi. Only the terminal's own form of a key counts, so `iX^[OHello^[` and `^[OPlum^[` still open a line. The rare keys (kil1, kel, kind, kll, kdl1, kri, ked) are left out. Tests: engine/keystrings_test.go TestKeyStringsInMaps, frontend/tcell/keystrings_test.go TestKeyStrings.
 - Found by: fixmaps2 agent
 
 <a id="D518"></a>

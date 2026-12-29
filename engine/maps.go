@@ -544,7 +544,8 @@ func (e *Engine) replayRunes(rs []rune) { e.replay(rs, false) }
 // a mapped key and mappedNext whether the key after it is one: the next of
 // rs, or the caller's next key once rs is used up. A failed command stops a
 // mapped replay (flushMapped, D254). With the remap option the keys of a
-// mapped replay are mapped again as they are read (remapKey, D159).
+// mapped replay are mapped again as they are read (remapKey, D159), and the
+// string of a terminal key is that key (queuedKeyString, D517).
 func (e *Engine) replay(rs []rune, mapped bool) { e.replayFrom(rs, mapped, 0) }
 
 // expandMap runs rhs, the right-hand side of the map whose lhs was just
@@ -578,15 +579,33 @@ func (e *Engine) replayFrom(rs []rune, mapped bool, nomap int) {
 			e.queuedKeys -= len(src.rs) - src.i
 			break
 		}
-		if remap && src.i >= src.nomapEnd && e.remapKey(src, outer) {
-			continue
+		var key SpecialKey // the terminal key the next ones are, if any
+		n := 1
+		if remap && src.i >= src.nomapEnd {
+			if e.remapKey(src, outer) {
+				continue
+			}
+			if seq, k, ok := e.queuedKeyString(src.rs[src.i:]); ok {
+				if n = len([]rune(seq)); e.scr.mode == ModeCommand {
+					// Its command takes its place, and is mapped in turn.
+					cmd := []rune(keyCommands[k])
+					e.queuedKeys += len(cmd) - n
+					src.splice(n, cmd)
+					continue
+				}
+				key = k
+			}
 		}
 		r := src.rs[src.i]
-		e.queuedKeys--
-		src.i++
+		e.queuedKeys -= n
+		src.i += n
 		e.mappedNext = mapped && src.i < len(src.rs) || src.i == len(src.rs) && outer
 		e.curMapped = mapped
-		e.dispatchRune(r)
+		if key != KeyNone {
+			e.dispatchKey(KeyEvent{Key: key})
+		} else {
+			e.dispatchRune(r)
+		}
 		e.placeBetweenCommands()
 	}
 	e.mappedNext, e.curMapped = outer, outerCur
@@ -703,6 +722,20 @@ func (e *Engine) replayQueued(rs []rune, abbrev bool) {
 				e.expandMap(lhs, table[lhs])
 				continue
 			}
+		}
+		if seq, k, ok := e.queuedKeyString(rs[i:]); ok {
+			n := len([]rune(seq))
+			e.queuedKeys -= n
+			src.i += n
+			e.mappedNext = src.i == len(rs) && outer
+			if e.scr.mode == ModeCommand {
+				e.expandMap(seq, keyCommands[k])
+				continue
+			}
+			e.curMapped = true
+			e.dispatchKey(KeyEvent{Key: k})
+			e.placeBetweenCommands()
+			continue
 		}
 		e.queuedKeys--
 		src.i++

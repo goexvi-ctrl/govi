@@ -15,7 +15,7 @@ const flashOn, flashOff = "\x1b[?5h", "\x1b[?5l"
 // setupFlash runs vi on a terminal of type term.
 func setupFlash(t *testing.T, term string) (*engine.Engine, *fakeTty, *Frontend) {
 	t.Helper()
-	if terminfoFlash("xterm-256color") == "" {
+	if terminfoEntry("xterm-256color") == nil {
 		t.Skip("no terminfo entry with a flash for xterm-256color")
 	}
 	t.Setenv("TERM", term)
@@ -123,14 +123,14 @@ func TestTerminfoFlash(t *testing.T) {
 		_, want, _ := strings.Cut(string(out), "\tflash=")
 		want, _, _ = strings.Cut(want, ",\n")
 		want = strings.ReplaceAll(want, `\E`, "\x1b")
-		if got := terminfoFlash(term); got != want {
+		if got := terminfoString(terminfoEntry(term), flashScreen); got != want {
 			t.Errorf("%s: %q, infocmp says %q", term, got, want)
 		}
 	}
 	if n == 0 {
 		t.Skip("infocmp knows no terminal")
 	}
-	if got := terminfoFlash("../x/xterm"); got != "" {
+	if got := terminfoEntry("../x/xterm"); got != nil {
 		t.Errorf("a path as TERM: %q", got)
 	}
 	for _, p := range []string{"/usr/share/terminfo/78/xterm", "/usr/share/terminfo/x/xterm", "/lib/terminfo/x/xterm"} {

@@ -163,6 +163,7 @@ func (f *Frontend) ensureScreen() error {
 func (f *Frontend) Attach(e *engine.Engine) {
 	f.eng = e
 	e.SetTermKeys(termKeys())
+	e.SetKeyStrings(keyStrings(os.Getenv("TERM")))
 }
 
 // Close restores the terminal. It is a no-op if the screen was never

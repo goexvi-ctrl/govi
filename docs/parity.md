@@ -241,7 +241,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `list` | yes | ✅ | ✅ | |
 | `move` | yes | ✅ | ✅ | lines that are moved keep their marks. Deliberate differences (D524): nvi loses the marks of lines moved up; an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
-| `map` | yes | 🟡 | 🟡 | Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps); D517 (a cursor-key string in a map's right side is not remapped to the cursor key); D549 (nvi takes only ^V-quoted bytes as control characters in a map left side, so `:map ^A x` typed as caret and A differs). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
+| `map` | yes | 🟡 | 🟡 | Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps); D549 (nvi takes only ^V-quoted bytes as control characters in a map left side, so `:map ^A x` typed as caret and A differs). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
 | `mkexrc` | yes | 🟡 | 🟡 | write current settings to a file as nvi does. Open: D558 (govi writes `set noprint=` for the empty `print` option). Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
 | `next` | yes | ✅ | ✅ | after a failed write, refuses without `!`, as do `:prev` and `:rew` (catalog D523; see `quit`). Deliberate differences (D194, D193): the refusal and file-entry wording, as for `edit` |
 | `number` | yes | ✅ | ✅ | |
@@ -379,7 +379,7 @@ auditing reads of each name outside `engine/options.go`.
 | `readonly` | yes | ✅ | ✅ | set at open for a file with no write permission. Deliberate difference (D110): `:w!` of such a file replaces it and keeps its mode; nvi says "Permission denied" |
 | `recdir` | yes | ✅ | ✅ | recovery directory; also holds the safety copies a write makes before it truncates a file (see `writecopy`, catalog D522). Deliberate difference (D244, D132): recovery file names, the missing mail file and the recovered-file format differ |
 | `redraw` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
-| `remap` | yes | ✅ | ✅ | on (the default): a map's RHS is mapped again as it is read, as nvi does (an RHS that begins with its own LHS does not map those keys again); a map that never ends runs until ^C, as in nvi, which has no limit. off: the RHS is sent literally. Deliberate difference (D517): a cursor-key string in an RHS is not turned into the key (nvi's terminal keys are maps). Deliberate difference (D159): with `noremap`, nvi does not map keys typed ahead in the same burst (an nvi bug); govi maps them |
+| `remap` | yes | ✅ | ✅ | on (the default): a map's RHS is mapped again as it is read, as nvi does (an RHS that begins with its own LHS does not map those keys again); a map that never ends runs until ^C, as in nvi, which has no limit. off: the RHS is sent literally. A cursor-key string in an RHS is that key, as in nvi (D517). Deliberate difference (D159): with `noremap`, nvi does not map keys typed ahead in the same burst (an nvi bug); govi maps them |
 | `report` | yes | ✅ | ✅ | |
 | `ruler` | yes | ✅ | ✅ | |
 | `scroll` | yes | 🟡 | 🟡 | the line count of ex `^D`; nvi's vi `^D`/`^U` use `defscroll` (a `^D` count), not this option, and nvi's `:z` is sized by `window`. `:set all` shows the nvi-derived default (window/2). Open: D564 with `scroll=0` ex `^D` prints nothing in nvi, one line in govi |
@@ -531,10 +531,10 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 607 entries (D001-D607).
-  458 are fixed or closed (they match nvi now, apart from remainders noted in
+  459 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 104 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 45 are open. Every open one is cited above by its number. Four of
-  them (D517, D518, D533, D536) are called deliberate there, because it
+  part) and 44 are open. Every open one is cited above by its number. Three of
+  them (D518, D533, D536) are called deliberate there, because it
   is proposed to keep them; there is no ruling yet.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

@@ -95,7 +95,7 @@ func terminalFlash() string {
 	if os.Getenv("TMUX") != "" || strings.HasPrefix(name, "tmux") {
 		return ""
 	}
-	return terminfoFlash(name)
+	return terminfoString(terminfoEntry(name), flashScreen)
 }
 
 var paddingRE = regexp.MustCompile(`\$<([0-9]+)(?:\.[0-9]*)?[*/]*>`)
@@ -110,11 +110,11 @@ func splitFlash(s string) (on string, wait time.Duration, off string) {
 	return s[:m[0]], time.Duration(min(ms, 1000)) * time.Millisecond, paddingRE.ReplaceAllString(s[m[1]:], "")
 }
 
-// terminfoFlash finds the entry for terminal type name where ncurses looks for
-// it, and returns its flash_screen string.
-func terminfoFlash(name string) string {
+// terminfoEntry finds the entry for terminal type name where ncurses looks for
+// it; nil if there is none.
+func terminfoEntry(name string) []byte {
 	if name == "" || strings.ContainsAny(name, "/\x00") {
-		return ""
+		return nil
 	}
 	dirs := []string{os.Getenv("TERMINFO")}
 	if home := os.Getenv("HOME"); home != "" {
@@ -130,11 +130,11 @@ func terminfoFlash(name string) string {
 		// The directory is the name's first letter, or that in hex (macOS).
 		for _, sub := range []string{name[:1], strconv.FormatInt(int64(name[0]), 16)} {
 			if data, err := os.ReadFile(filepath.Join(dir, sub, name)); err == nil {
-				return terminfoString(data, flashScreen)
+				return data
 			}
 		}
 	}
-	return ""
+	return nil
 }
 
 // flashScreen is the index of flash_screen among terminfo's strings (term.h).

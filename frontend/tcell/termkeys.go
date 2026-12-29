@@ -45,6 +45,31 @@ func termKeys() map[string]engine.KeyEvent {
 	return m
 }
 
+// terminfoKeys are the indexes among terminfo's strings (term.h) of the keys
+// nvi looks up there (cl/cl_term.c).
+var terminfoKeys = map[int]engine.SpecialKey{
+	59: engine.KeyDelete, 61: engine.KeyDown, 76: engine.KeyHome, 77: engine.KeyInsert,
+	79: engine.KeyLeft, 81: engine.KeyPageDown, 82: engine.KeyPageUp, 83: engine.KeyRight,
+	87: engine.KeyUp, 164: engine.KeyEnd,
+}
+
+// keyStrings is what terminal type term sends for those keys, in the mode the
+// screen puts it in; nil if the type is not known. Unlike termKeySeqs it has
+// one form of each key (D517).
+func keyStrings(term string) map[string]engine.SpecialKey {
+	data := terminfoEntry(term)
+	if data == nil {
+		return nil
+	}
+	m := map[string]engine.SpecialKey{}
+	for n, k := range terminfoKeys {
+		if s := terminfoString(data, n); len(s) > 1 && s[0] == 0x1b {
+			m[s] = k
+		}
+	}
+	return m
+}
+
 // mapWait is how long to wait for another key while the engine holds keys
 // for a possible map or terminal key sequence: MapTimeout, less the time the
 // decoder already held the <escape> when that is the only key held

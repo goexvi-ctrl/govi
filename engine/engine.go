@@ -137,10 +137,11 @@ type Engine struct {
 	// like maps against typed keys (nvi cl/cl_term.c installs them as
 	// maps): an <escape> that may begin one waits escapetime (D373).
 	termKeys   map[string]KeyEvent
-	queuedKeys int          // replay runes (map RHS, @ buffer, paste) not yet dispatched
-	replaySrcs []*replaySrc // the runs of replay runes being dispatched, innermost last
-	mappedNext bool         // the next queued key comes from a map's RHS (see replay)
-	curMapped  bool         // the key being dispatched comes from a map's RHS
+	keyStrings map[string]SpecialKey // SetKeyStrings; nil for an xterm's
+	queuedKeys int                   // replay runes (map RHS, @ buffer, paste) not yet dispatched
+	replaySrcs []*replaySrc          // the runs of replay runes being dispatched, innermost last
+	mappedNext bool                  // the next queued key comes from a map's RHS (see replay)
+	curMapped  bool                  // the key being dispatched comes from a map's RHS
 	// flushMapped is set when a vi command fails with mapped keys queued
 	// after it: the mapped replays drop the rest of their keys (D254).
 	flushMapped bool
