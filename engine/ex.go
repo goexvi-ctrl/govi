@@ -671,7 +671,7 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 			// -c/+cmd command, never prints by default (nvi ex_init.c:284
 			// E_NOPRDEF, ex.c:1301).
 			if e.scr.mode == ModeExText && e.sourcing == 0 && !e.noPrintDefault {
-				return c, e.exPrintLines(c.addr1, c.addr2)
+				return c, e.exPrintLines(c.addr1, c.addr2, c.col2)
 			}
 			// The cursor moves only when the line changes, then to the
 			// first nonblank (nvi ex/ex.c "IF THE LINE CHANGES"); :. and

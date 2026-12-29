@@ -696,13 +696,14 @@ func (e *Engine) ExStep() (text string, ok bool) {
 	} else if next > n {
 		return fmt.Sprintf("Illegal address: only %d lines in the file", n), false
 	}
-	e.scr.cursor = Pos{Line: next, Col: 0}
+	e.scr.setExCursor(next, e.scr.cursor.Col)
 	return e.exLineText(next, e.scr.opts.Bool("number"), false), true
 }
 
 // exPrintLines prints lines [l1, l2] to the ex output and sets the current line
-// to the last one printed -- the ex behavior for a bare line address.
-func (e *Engine) exPrintLines(l1, l2 int64) error {
+// to the last one printed -- the ex behavior for a bare line address. col is
+// the address's column (setExCursor).
+func (e *Engine) exPrintLines(l1, l2 int64, col int) error {
 	// This is nvi's default print command, which the number option
 	// numbers like any print (ex.c E_C_HASH).
 	var out []string
@@ -710,17 +711,34 @@ func (e *Engine) exPrintLines(l1, l2 int64) error {
 		out = append(out, e.exLineText(ln, e.scr.opts.Bool("number"), false))
 	}
 	e.presentExLines(out)
-	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: 0}
+	e.scr.setExCursor(l2, col)
 	return nil
 }
 
+// setExCursor makes ln the current line after a print command, a bare address
+// included. The cursor keeps the last address's column, which shows when vi is
+// entered: the match's for a search, the cursor's for ".", "+", "-" or no
+// address, 0 for a number (nvi ex_pr; D583, D532). In a line that does not
+// reach the column vi stays on the last character; in ex it is 0, which is
+// where nvi's nonblank() puts it when vi is entered.
+func (s *screen) setExCursor(ln int64, col int) {
+	ln = clampLine(s, ln)
+	if s.mode == ModeExText && col >= s.lineLen(ln) {
+		col = 0
+	}
+	s.cursor = Pos{Line: ln, Col: col}
+	s.clampCursor()
+}
+
 // exitExMode returns to vi command mode. Entering vi centers the cursor line
-// in the new screen (nvi vi.c v_init sets SC_SCR_CENTER).
+// in the new screen (nvi vi.c v_init sets SC_SCR_CENTER). The cursor goes on to
+// the next nonblank from the column it has (ex_visual.c).
 func (e *Engine) exitExMode() {
 	e.scr.mode = ModeCommand
 	e.scr.colon = nil
 	e.scr.exTranscript, e.scr.exTranscriptInv = nil, nil
 	e.scr.centerNext = true
+	e.scr.cursor.Col = e.scr.nnbFrom(e.scr.cursor.Line, e.scr.cursor.Col)
 	e.scr.scrollToCursor()
 }
 
@@ -756,7 +774,12 @@ func (e *Engine) exVisual(c *exCmd) error {
 				lno = 1
 			}
 			lno = clampLine(e.scr, lno)
-			e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
+			e.scr.cursor = Pos{Line: lno, Col: e.scr.nnbFrom(lno, e.scr.cursor.Col)}
+		}
+		if a := trimExBlanks(c.arg); a != "" && strings.IndexByte("-.+^", a[0]) >= 0 {
+			// nvi types a z command for these, which goes to the first
+			// nonblank.
+			e.scr.cursor.Col = e.scr.nviNonblank(e.scr.cursor.Line)
 		}
 		switch {
 		case e.startup:
@@ -1364,10 +1387,7 @@ func (e *Engine) printRange(c *exCmd, number, list bool) error {
 	for ln := l1; ln <= l2; ln++ {
 		out = append(out, e.exLineText(ln, number, list))
 	}
-	// The cursor keeps the last address's column: the match's for a search,
-	// the cursor's for "." or no address, 0 for a number (nvi ex_pr; D583).
-	e.scr.cursor = Pos{Line: clampLine(e.scr, l2), Col: col}
-	e.scr.clampCursor()
+	e.scr.setExCursor(l2, col)
 	e.presentExLines(out)
 	return nil
 }

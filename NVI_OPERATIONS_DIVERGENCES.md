@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D610).
+  (D248-D611).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D610, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D611, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 610 (D001-D610). D258-D610 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 611 (D001-D611). D258-D611 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -686,7 +686,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 3: [D529](#D529) -- :set window=0 stored as 1 in govi -- decided: keep govi
 - [FIXED] level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
 - [FIXED] level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
-- level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
+- [FIXED] level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
 - [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
 - level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
 - level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count)
@@ -768,6 +768,7 @@ These were not given a level:
 - [FIXED] [D608](#D608) -- a map of an arrow or another special key did nothing
 - [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
 - level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
+- level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) are ignored by govi
 
 ### nvi-bug group
 
@@ -787,7 +788,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D610 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D611 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -8857,7 +8858,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D532"></a>
 
-### D532 -- Back in vi from ex mode (`Q`), the cursor column after `-` and after a search address
+### D532 -- Back in vi from ex mode (`Q`), the cursor column after `-` and after a search address [FIXED]
 - Kind: behavior
 - Operation(s): `Q`, then an ex command that moves the line (`-`, `/RE/`), then `vi`
 - Fixture: 12 lines; line 1 `the quick brown fox`, line 2 `  jumps over (the) lazy dog.`, line 3 `foo.bar baz_qux  quux`, line 4 `(a b) {c d} [e f]`
@@ -8866,6 +8867,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: row 1 col 0; row 3 col 0.
 - Reproduced: hunt3 (vicmds F17, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: also with a `p` between the commands. Related: [D174](#D174) (start line), [D245](#D245), [D306](#D306), [D521](#D521) (output after `vi`).
+- Fixed (2026-12-29, user: follow nvi): a bare address and a `<newline>` keep the address's column as `:p` does (the match's, the cursor's for `.`, `+` and `-`, 0 for a number), and `vi`, with an address or without, goes from there to the next nonblank. 70 cases compared with nvi; two still differ, both after a line too short for the column that begins with a blank (nvi column 0, govi the first nonblank or the last column). Test: engine/excol_d532_test.go.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D533"></a>
@@ -9871,6 +9873,18 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: such a file can never be written.
 - Reproduced: 2026-12-29
 - Found by: follow-up of [D531](#D531), 2026-12-29
+
+<a id="D611"></a>
+
+### D611 -- `[line] vi[sual] [-|.|+|^] [window_size] [flags]` in ex mode: govi ignores the position, the size and the flags
+- Kind: behavior
+- Operation(s): `Q`, then `vi` with an argument
+- Fixture: 100 lines, 24-row screen
+- Keys: `Q`, `50vi -<CR>`, `H`
+- nvi: types the command `50z-` when vi starts (ex/ex_visual.c): line 50 is the last on the screen, `H` goes to line 28. `50vi +`: line 50 is the first; `50vi ^`: lines 6 to 28; `50vi -5` and `50vi .5` take the count as z's (`H` goes to 32 and 43). The flags `#` and `l` set the number and list options.
+- govi: line 50 is in the middle of the screen in every case, as for `50vi` and `50vi .`, where nvi has it there too.
+- Reproduced: 14 cases in a pty on both editors, 2026-12-29 (the flags were read in the source, not run)
+- Found by: follow-up of [D532](#D532), 2026-12-29
 
 ## Excluded / not counted
 

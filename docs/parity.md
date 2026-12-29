@@ -73,7 +73,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `^Y` | yes | ✅ | ✅ | scroll up by lines |
 | `^Z` | yes | ✅ | — | suspend; GUI has no job control (Suspender unimplemented) |
 | `^[` | yes | ✅ | ✅ | escape / cancel partial command (clears a pending operator, register, or count; bells for a count-only or idle `^[`). |
-| `^\` | yes | 🟡 | 🟡 | switch to ex mode; same as `Q`. Open: D532 cursor column after `vi` back from ex mode |
+| `^\` | yes | ✅ | ✅ | switch to ex mode; same as `Q` |
 | `^]` | yes | ✅ | ✅ | tag push for cursor word |
 | `^^` | yes | ✅ | ✅ | switch to alternate file. Deliberate difference (D193, D194): file-entry status text and the refusal message for a modified buffer are govi's wording |
 
@@ -132,7 +132,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `N` | yes | ✅ | ✅ | reverse last search. Deliberate differences: see `/` |
 | `O` | yes | 🟡 | 🟡 | open line above. Open: D216 an insert above a partly shown top line shows that line from its first row (nvi keeps it cut). Input mode: see the note below the tables. |
 | `P` | yes | 🟡 | 🟡 | paste before cursor. Open: D216 see `O` |
-| `Q` | yes | 🟡 | 🟡 | switch to ex mode. Open: D532 cursor column after `-` or a search address, then `vi`. Deliberate difference (D178): keys typed after `Q` in the same burst run in govi, nvi drops them |
+| `Q` | yes | ✅ | ✅ | switch to ex mode. Deliberate difference (D178): keys typed after `Q` in the same burst run in govi, nvi drops them |
 | `R` | yes | 🟡 | 🟡 | replace characters. Deliberate differences: D043 counted `R` with erased text; D533 and D536 (nvi bugs: a lost character at the wrap margin, a NUL after `$2R`); D590 (nvi bug: `^T` loses text at the end of the line). Input mode: see the note below the tables. |
 | `S` | yes | 🟡 | 🟡 | substitute line(s). Input mode: see the note below the tables. |
 | `T` | yes | ✅ | ✅ | backward to-char search in line. Deliberate differences: D063 see `,`; D064 `dT` `cT` `yT` with the target next to the cursor |
@@ -276,7 +276,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `unmap` | yes | ✅ | ✅ | |
 | `v` (vglobal) | yes | ✅ | ✅ | Deliberate difference (D130): govi also accepts `:vg`...`:vglobal`, which nvi does not know |
 | `version` | yes | ✅ | ✅ | Deliberate difference (D481): in ex mode and startup files the text has no final period; govi's version text is its own (D135) |
-| `visual` / `vi` | yes | 🟡 | 🟡 | ex->vi switch; vi-mode `:vi[sual] file` edits that file (nvi C_VISUAL_VI is `ex_edit`), `:Vi` opens it in a split. Open: D521 (after ex's `vi`, nvi shows no output for the first colon command, govi shows it with a continue prompt); D532 (back in vi from `Q`, the cursor column after `-` or a search address: nvi on the first nonblank or the match, govi at column 0) |
+| `visual` / `vi` | yes | 🟡 | 🟡 | ex->vi switch; vi-mode `:vi[sual] file` edits that file (nvi C_VISUAL_VI is `ex_edit`), `:Vi` opens it in a split. Open: D521 (after ex's `vi`, nvi shows no output for the first colon command, govi shows it with a continue prompt); D611 (the position, window size and flags of `vi` in ex mode, as in `50vi -`, are accepted and ignored) |
 | `viusage` | yes | ✅ | ✅ | |
 | `vsplit` | yes | ✅ | ✅ | |
 | `write` | yes | ✅ | ✅ | Deliberate difference (D525): `:w ./f` is a write of the current file `f`; nvi refuses it with "exists, not written". Deliberate difference (D322): nvi adds "write lock was unavailable" on `:w!` of the current file. Writes into the file itself, as nvi does: a link stays a link, hard links see the new text, and the inode, owner and mode are kept (catalog D522). Deliberate differences: (1) before it truncates an existing regular file, govi writes a safety copy of the text to `recdir` in its recovery-file format (option `writecopy`; for another file or an unnamed buffer the copy is named for the target, so `vi -r TARGET` recovers it); if the copy cannot be made the write is refused, saying why ("NAME: no safety copy (WHY), not written; use ! to override"), and `w!` writes without it -- nvi truncates regardless. (2) When a write fails after the truncation, nvi's "NAME: WARNING: FILE TRUNCATED" is followed by "The text is in a recovery file; recover it with vi -r NAME", and that copy is kept, even across `:q!` and a clean exit, until a later write of the whole buffer to that file succeeds. (3) A ^C before the truncation leaves the file untouched; a ^C during the write is reported as a failed write (nvi counts an interrupted write as a success). (4) A forced write (`w!`) of a file without write permission replaces it and keeps its mode (catalog D110, user decision; nvi: Permission denied); only this case uses a temp file and rename. (5) Any failed write makes leaving the buffer need `!` (see `quit`; catalog D523) |
@@ -511,8 +511,8 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 78 match nvi and
-  24 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 80 match nvi and
+  22 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
 - **Ex commands:** 73 of the 78 ex-command rows are implemented, 54 matching nvi
   and 19 marked 🟡 for open differences. The 5 not implemented are out of scope
@@ -530,8 +530,8 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 610 entries (D001-D610).
-  468 are fixed or closed (they match nvi now, apart from remainders noted in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
+  469 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 110 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and 32 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
