@@ -339,7 +339,7 @@ auditing reads of each name outside `engine/options.go`.
 | `autoindent` | yes | ✅ | ✅ | Deliberate difference (D594): does not act on text pasted in insert mode |
 | `autoprint` | yes | ✅ | ✅ | ex `<`, `>`, `copy`, `delete`, `join`, `move`, `put`, `t`, `u`, `undo` print the current line; off in ex batch mode (`-s`) |
 | `autowrite` | yes | 🟡 | 🟡 | honored by the nvi `file_m1` family (`:n`/`:prev`/`:rew`, tag jumps/pop/push, `^^`), by suspend and by `:!`. After a failed write it also writes an unmodified buffer again (catalog D523). Open: D567 the write before `:!` shows its "N lines, M characters" message; nvi writes silently |
-| `backup` | yes | 🟡 | 🟡 | `:w` first copies the old file to the named backup (`%`, `#`, `!` expanded). Open: D530 nvi also removes shell quotes from the value; govi uses it literally |
+| `backup` | yes | ✅ | ✅ | `:w` first copies the old file to the named backup; the value is expanded as a file name argument is (`%`, `#`, quotes, `~`, `$VAR`). Deliberate difference (D530): a current or alternate file name with a blank or a shell character in it is used as it is; nvi then refuses the write |
 | `beautify` | yes | 🟡 | 🟡 | drops control characters (except tab and form feed) from vi input. Open: D562 ex-mode command lines and `:a`/`:i`/`:c` input keep them; nvi drops them |
 | `cdpath` | yes | ✅ | ✅ | |
 | `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. govi only: it works at the `/` and `?` prompts too, on a history of searches (D601). Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
@@ -519,7 +519,7 @@ Differences that belong to no single command or option above.
   and 23 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (44 match nvi, 17
+- **Options:** 76 nvi options are settable: 61 are functional (45 match nvi, 16
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
@@ -532,9 +532,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
-  463 are fixed or closed (they match nvi now, apart from remainders noted in
+  464 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 109 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 37 are open. Every open one is cited above by its number.
+  part) and 36 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

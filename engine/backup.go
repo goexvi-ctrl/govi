@@ -9,12 +9,13 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"unicode"
 )
 
 // makeBackup copies the current on-disk contents of the file being written to a
 // backup file before the write overwrites it, when the backup option is set
-// (nvi common/exf.c file_backup). The option is a name pattern: '%' expands to
-// the current file name, '%%' is a literal '%', and a leading 'N' requests a
+// (nvi common/exf.c file_backup). The option is a name pattern, expanded as a
+// file name argument is (expandBackupName), and a leading 'N' requests a
 // versioned backup whose name ends in an incrementing number. It is a no-op
 // when backup is unset or the file does not exist yet. given is the file's
 // name as the write names it, for messages about reading it.
@@ -49,9 +50,9 @@ func (e *Engine) makeBackup(target, given string) error {
 	if versioned {
 		pat = pat[1:]
 	}
-	name := expandBackupPercent(pat, e.scr.name)
-	if name == "" {
-		return fmt.Errorf("backup: empty backup file name")
+	name, err := e.expandBackupName(pat, given)
+	if err != nil {
+		return err
 	}
 	bname := e.resolvePath(name)
 	if versioned {
@@ -157,22 +158,174 @@ func backupRefusal(info os.FileInfo, shown string) string {
 	return ""
 }
 
-// expandBackupPercent replaces each unescaped '%' in the backup pattern with the
-// current file name, and '%%' with a literal '%' (nvi argv_exp2's file-name
-// expansion, restricted to the '%' current-file token).
-func expandBackupPercent(pat, curName string) string {
+// expandBackupName turns the backup option's value into the name of the backup,
+// as nvi's argv_exp2 does with a file-name argument (D530): '%' and '#' are the
+// current and the alternate file name, '\%', '\#' and '\!' the character itself,
+// and a value with a shellmeta character is expanded by the shell, so quotes,
+// "~" and "$VAR" work. The result must be one word. A buffer with no name takes
+// the name it is being written to, given, as nvi has renamed it by then.
+//
+// It differs from expandFileArgs, and from nvi, in one thing: a file name put in
+// for '%' or '#' always stands for itself. nvi splits it at a blank and has the
+// shell expand the characters in it, so that with "%.bak" the files "my file"
+// and "it's" could not be written at all. A quoted blank in the value itself
+// ('old copy') is part of the name too.
+func (e *Engine) expandBackupName(pat, given string) (string, error) {
+	cur, alt := e.scr.name, e.scr.altFile
+	if cur == "" || e.scr.tempFile {
+		cur = given
+	}
 	var b strings.Builder
 	for i := 0; i < len(pat); i++ {
-		if pat[i] != '%' {
+		c := pat[i]
+		if c == '\\' && i+1 < len(pat) && strings.IndexByte("%#!", pat[i+1]) >= 0 {
+			i++
 			b.WriteByte(pat[i])
 			continue
 		}
-		if i+1 < len(pat) && pat[i+1] == '%' {
-			b.WriteByte('%')
-			i++
-		} else {
-			b.WriteString(curName)
+		name, mark := cur, backupCurMark
+		if c == '#' {
+			name, mark = alt, backupAltMark
+		} else if c != '%' {
+			b.WriteByte(c)
+			continue
 		}
+		switch {
+		case name == "":
+			return "", fmt.Errorf("No filename to substitute for %c", c)
+		case plainFileName(name):
+			b.WriteString(name)
+		default:
+			// A character of the name could mean something to the split or
+			// to the shell. A mark no value can hold keeps its place.
+			b.WriteString(mark)
+		}
+	}
+	marked := b.String()
+	literal := strings.NewReplacer(backupCurMark, cur, backupAltMark, alt)
+
+	meta := -1
+	if !e.noShell() {
+		meta = strings.IndexAny(marked, e.scr.opts.Str("shellmeta"))
+	}
+	var words []string
+	var err error
+	switch {
+	case meta < 0:
+		words = e.exWords(marked)
+		for i, w := range words {
+			words[i] = literal.Replace(w)
+		}
+	case marked[meta:] == "*":
+		words, err = e.globPrefix(literal.Replace(marked[:meta]))
+	default:
+		words, err = e.shellExpand(`printf '%s\n' `+quoteBackupNames(marked, cur, alt), shellLines)
+	}
+	if err != nil {
+		return "", err
+	}
+	switch len(words) {
+	case 0:
+		return "", errors.New("backup: empty backup file name")
+	case 1:
+		return words[0], nil
+	}
+	return "", fmt.Errorf("%s expanded into too many file names", pat)
+}
+
+// The marks expandBackupName puts in the value where the current and the
+// alternate file name go.
+const (
+	backupCurMark = "\x00\x01"
+	backupAltMark = "\x00\x02"
+)
+
+// plainFileName reports whether no character of name can mean anything to the
+// shell or to the split into words.
+func plainFileName(name string) bool {
+	for _, r := range name {
+		if r < 0x80 && !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("/._-+,:@%", r) {
+			return false
+		}
+	}
+	return true
+}
+
+// quoteBackupNames returns the shell text s with the marks replaced by the two
+// file names, each quoted for the place it is in: outside quotes, in single
+// or double quotes, and in a command substitution, where the quotes start afresh.
+func quoteBackupNames(s, cur, alt string) string {
+	var b strings.Builder
+	type level struct{ sub, quote byte } // sub is '(' or '`' for a substitution
+	stack := []level{{}}
+	for i := 0; i < len(s); i++ {
+		top := &stack[len(stack)-1]
+		c := s[i]
+		if c == 0 && i+1 < len(s) {
+			i++
+			name := cur
+			if s[i] == backupAltMark[1] {
+				name = alt
+			}
+			switch top.quote {
+			case 0:
+				name = "'" + strings.ReplaceAll(name, "'", `'\''`) + "'"
+			case '\'':
+				name = strings.ReplaceAll(name, "'", `'\''`)
+			case '"':
+				name = backslashBefore(name, "\\$`\"")
+			}
+			// The shell takes a backslash off these before it runs the
+			// command in ``.
+			for _, l := range stack {
+				if l.sub == '`' {
+					name = backslashBefore(name, "\\$`")
+				}
+			}
+			b.WriteString(name)
+			continue
+		}
+		b.WriteByte(c)
+		switch {
+		case top.quote == '\'':
+			if c == '\'' {
+				top.quote = 0
+			}
+		case c == '\\':
+			if i+1 < len(s) && s[i+1] != 0 {
+				i++
+				b.WriteByte(s[i])
+			}
+		case c == '`':
+			if top.sub == '`' {
+				stack = stack[:len(stack)-1]
+			} else {
+				stack = append(stack, level{sub: '`'})
+			}
+		case c == '$' && i+1 < len(s) && s[i+1] == '(':
+			i++
+			b.WriteByte('(')
+			stack = append(stack, level{sub: '('})
+		case c == '"':
+			top.quote ^= '"'
+		case top.quote != 0:
+		case c == '\'':
+			top.quote = c
+		case c == ')' && top.sub == '(':
+			stack = stack[:len(stack)-1]
+		}
+	}
+	return b.String()
+}
+
+// backslashBefore returns s with a backslash before each character of chars.
+func backslashBefore(s, chars string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if strings.IndexByte(chars, s[i]) >= 0 {
+			b.WriteByte('\\')
+		}
+		b.WriteByte(s[i])
 	}
 	return b.String()
 }

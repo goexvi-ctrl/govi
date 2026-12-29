@@ -684,7 +684,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
 - level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
 - level 3: [D529](#D529) -- :set window=0 stored as 1 in govi
-- level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
+- [FIXED] level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
 - level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
 - level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
 - [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
@@ -8822,7 +8822,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D530"></a>
 
-### D530 -- The `backup` option value is shell-expanded in nvi (quotes removed); govi uses it literally
+### D530 -- The `backup` option value is shell-expanded in nvi (quotes removed); govi uses it literally [FIXED]
 - Kind: behavior
 - Operation(s): `:set backup=...` then `:w`
 - Fixture: `f`, 10 lines
@@ -8831,6 +8831,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: creates a file literally named `'f.bak'` (with the quotes), mode 600.
 - Reproduced: hunt3 (files F23, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: set.opt.texi (backup) says only `#`, `%` and `!` are expanded, so nvi's quote removal goes beyond the documentation, but it is not clearly wrong. Related: [D433](#D433), [D454](#D454) (backup file creation).
+- Fixed (2026-12-29, user: follow nvi, except for a file name with a blank): the value is expanded as a file name argument is: quotes, `~`, `$VAR`, `$(...)` and patterns go through the shell, `#` is the alternate file name (it was not replaced before), `%%` is the name twice, `\%` a percent sign, and a value that gives more than one name, or none, stops the write with nvi's message. In a buffer with no name `%` is the name being written. Test: engine/backup_d530_test.go.
+- Deliberate difference (user, 2026-12-29): the file name put in for `%` or `#` stands for itself, whatever characters are in it. nvi splits it at a blank and has the shell read it, so with `%.bak` the files `my file` and `it's` cannot be written ("%.bak expanded into too many file names", "Shell expansion failed"). For the same reason a quoted blank in the value itself (`'old copy'`) is part of the name. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D531"></a>
