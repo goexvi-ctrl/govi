@@ -148,7 +148,7 @@ move it.
 
 As of 2026-12-29 every ranked entry is fixed or decided, apart from the remainders
 named in the entries. The open entries are the untagged ones under "Added after the
-ranking" (D518 and later).
+ranking" (D520 and later).
 
 Ranked on 2026-12-07 from this file at commit 24f8cb6, read in full. Nothing was
 re-run: the ranking comes from the entries as written, and the "may be fixed" marks from
@@ -672,7 +672,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D515](#D515) -- govi only: the first ex line typed after SIGQUIT is lost
 - [FIXED] level 5: [D516](#D516) -- `^V` before a cursor key's escape sequence on the colon line: govi decodes the key first
 - [FIXED] level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key
-- level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug; proposed keep)
+- [KEEP] level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug) -- decided: keep govi
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
@@ -922,6 +922,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D504](#D504) | KEEP | `U` reports only the line it changed (nvi bug) | user (2026-12-10) |
 | [D506](#D506) | KEEP | `:set columns=` wider than the terminal | user (2026-12-10) |
 | [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
+| [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -8647,7 +8648,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D518"></a>
 
-### D518 -- `{ }` after `:set para= sect=`: nvi keeps using the last non-empty macro list
+### D518 -- `{ }` after `:set para= sect=`: nvi keeps using the last non-empty macro list [KEEP]
 - Kind: behavioral
 - Operation(s): `{` `}` after both `paragraphs` and `sections` are set empty
 - Fixture: `["a b",".PP","c d","","e f",".SH x","g h"]`
@@ -8655,7 +8656,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `G{` gives (5,0) and `}` gives (1,0): `{ }` still stop at the old macros, because v_buildps (vi/v_paragraph.c) returns early when both strings are empty and keeps its previous list; which list survives depends on the order.
 - govi: `G{` gives (3,0) and `}` gives (3,0): with both options empty only blank and ^L lines count.
 - Reproduced: fixpara agent (goterm), 2026-12-10
-- Notes: likely nvi bug (the early return guards the start-up case where both are NULL). Proposed keep. Related: [D060](#D060).
+- Notes: likely nvi bug (the early return guards the start-up case where both are NULL). Related: [D060](#D060).
+- KEEP (user, 2026-12-29): with both options empty there are no macros to stop at. Do not ask about it again.
 - Found by: fixpara agent
 
 <a id="D519"></a>
