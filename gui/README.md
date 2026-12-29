@@ -301,10 +301,11 @@ Typed text goes through the macOS text-input system (`NSTextInputClient` /
 `interpretKeyEvents`), so Option-accented characters and dead keys compose
 normally: **Option-o** produces `o`-slash, and **Option-u** then **u** produces
 `u`-umlaut (the `¨` shows underlined at the cursor as marked text until the next
-key composes it). IMEs work the same way, except that Return, Tab and Escape go
-to vi even while text is being composed (`isControlKey` comes first). Control keys (`^F`, `^D`, `^R`, …) are
-handled directly so they stay vi commands rather than triggering Cocoa's
-built-in Emacs-style key bindings.
+key composes it). IMEs work the same way. While text is being composed every key
+is offered to the input method first (`interpretComposing`), Return, Tab, Escape
+and Control keys included; one it does not use comes back through `doCommand`.
+Otherwise Control keys (`^F`, `^D`, `^R`, …) are handled directly, so they stay
+vi commands rather than triggering Cocoa's built-in Emacs-style key bindings.
 
 These are GUI-layer features (vi has no selection concept). One screen-cell
 selection model drives highlight and copy for every mode, in `frontend/grid`

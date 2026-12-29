@@ -464,11 +464,11 @@ Option-u followed by `u` gives `ü`, and after the first of the two keys the
 pending accent is shown underlined at the cursor until the second completes
 it. The input methods for Chinese, Japanese, Korean and other languages work
 the same way: the text being composed is underlined at the cursor, the list of
-candidates opens next to it, and the finished text goes into the file. Return,
-Tab and Escape are the exception: they go to vi, even while text is being
-composed, so an input method that takes its text with Return does not work
-well yet. In command mode the composed character is a vi command like any other key, so
-compose text in insert mode.
+candidates opens next to it, and the finished text goes into the file. While
+text is being composed, Return, Tab, Escape, the arrows and the Control keys
+belong to the input method; one that it has no use for goes to vi. In command
+mode the composed character is a vi command like any other key, so compose text
+in insert mode.
 
 An error blinks the window in inverted colors for a moment. That is vi's
 `flash` option, which is on unless you turn it off; with `:set noflash` an

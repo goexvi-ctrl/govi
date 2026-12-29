@@ -35,6 +35,10 @@ final class GoviView: NSView, NSTextInputClient {
     // Pending marked (uncommitted) text from a dead key or IME, e.g. the "¨"
     // after Option-u, shown at the cursor until the next key composes it.
     private var markedText = ""
+    // The key an input method is being offered while it composes, and whether
+    // it has come back to vi (interpretComposing, doCommand).
+    private var composingKey: NSEvent?
+    private var composingKeyDone = false
 
     private var font = Settings.editorFont
     private var characterSpacing = Settings.characterSpacing
@@ -1474,6 +1478,10 @@ final class GoviView: NSView, NSTextInputClient {
     // deliver repeats to insertText/doCommand.
     override func keyDown(with event: NSEvent) {
         hideTooltip()
+        if !markedText.isEmpty {
+            interpretComposing(event)
+            return
+        }
         if isControlKey(event) {
             handleControlKey(event)
             return
@@ -1483,19 +1491,46 @@ final class GoviView: NSView, NSTextInputClient {
             return
         }
         // AppKit makes Home and End scroll the document (scrollToBeginningOfDocument:);
-        // here they are ^ and $, as in the terminal. An input method still sees
-        // them while it is composing.
+        // here they are ^ and $, as in the terminal.
         if let key = specialKey(for: event), key == SK.home || key == SK.end,
-           markedText.isEmpty, !event.modifierFlags.contains(.command) {
+           !event.modifierFlags.contains(.command) {
             dispatchSpecialKey(key)
             return
         }
         interpretKeyEvents([event])
     }
 
+    // interpretComposing gives a key to the input method while text is being
+    // composed: Return, Escape, Tab, the arrows and Control keys mean something
+    // there. One the input method does not use comes back through doCommand.
+    private func interpretComposing(_ event: NSEvent) {
+        composingKey = event
+        composingKeyDone = false
+        interpretKeyEvents([event])
+        composingKey = nil
+    }
+
+    // composingKeyCameBack handles a command for a key offered to an input
+    // method, and returns true if there is nothing more to do. Text still being
+    // composed goes into the file first, so that none is lost. A Control key is
+    // then the vi command it always is, not the Emacs-style motion AppKit makes
+    // of it.
+    private func composingKeyCameBack() -> Bool {
+        guard let event = composingKey else { return false }
+        if composingKeyDone { return true }
+        if !markedText.isEmpty {
+            let text = markedText
+            inputContext?.discardMarkedText()
+            insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        guard event.modifierFlags.contains(.control) else { return false }
+        composingKeyDone = true
+        handleControlKey(event)
+        return true
+    }
+
     // handleRepeatedKey feeds held-key repeats straight to the engine.
     private func handleRepeatedKey(_ event: NSEvent) {
-        guard markedText.isEmpty else { return }
         if event.keyCode == 48 {
             dispatchTab()
             return
@@ -1636,6 +1671,7 @@ final class GoviView: NSView, NSTextInputClient {
     }
 
     override func doCommand(by selector: Selector) {
+        if composingKeyCameBack() { return }
         switch NSStringFromSelector(selector) {
         case "insertNewline:", "insertLineBreak:", "insertParagraphSeparator:":
             dispatchSpecialKey(SK.enter)
