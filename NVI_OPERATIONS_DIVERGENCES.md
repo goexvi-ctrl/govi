@@ -698,7 +698,7 @@ numbered list when the list is next renumbered.
 - level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
 - level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
 - [FIXED] level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
-- level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
+- [FIXED] level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
 - level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
 - [FIXED] level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
 - [KEEP] level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058) -- decided: keep govi
@@ -9010,7 +9010,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D544"></a>
 
-### D544 -- The initial previous-context mark `''` in ex batch mode: the last line in nvi, line 1 in govi
+### D544 -- The initial previous-context mark `''` in ex batch mode: the last line in nvi, line 1 in govi [FIXED]
 - Kind: behavior
 - Operation(s): `''` as the first command of a session
 - Fixture: `f`, 10 lines
@@ -9019,6 +9019,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints `one`; the `''=` line prints `10` (only the first command differs because `''p` moves the cursor).
 - Reproduced: hunt3 (excmds F18, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: extends [D068](#D068) (fixed in vi mode: a loaded file gets the previous-context mark at the cursor, so `d''` right after startup deletes line 1). In ex mode the cursor starts on the last line ([D174](#D174)) but govi's mark is still line 1. After any real motion both agree. Run `''=` alone as the first command to see 10 vs 1.
+- Fixed (2026-12-29, user: follow nvi): the mark starts with the cursor on the last line when a session starts in ex mode, with or without a script, and for a `-c` command, also when the session goes on in vi (`vi -c 'set ai' f`, then `kkd''`). Test: engine/viops_test.go TestInitialPrevContextMarkEx; conformance TestExBatchBinaryConformance start-context-mark. In an empty file the message for `''` still differs ("Illegal address: the file is empty", nvi "Mark ': not set").
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D545"></a>

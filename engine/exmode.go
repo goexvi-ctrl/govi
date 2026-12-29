@@ -67,6 +67,7 @@ func (e *Engine) EnterEx() {
 	if !e.startupCmdRan && !e.startupTagSet {
 		if n := e.scr.store.Lines(); n > 0 {
 			e.scr.cursor = Pos{Line: n, Col: e.scr.firstNonBlank(n)}
+			e.initPrevContext(e.scr) // file_cinit sets it here too (D544)
 		}
 	}
 	e.enterExMode()
@@ -132,6 +133,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	// has moved the cursor (D393).
 	if n := s.store.Lines(); n > 0 && !e.startupTagSet {
 		s.cursor = Pos{Line: n, Col: 0}
+		e.initPrevContext(s) // before the command runs (D544)
 	}
 	wasEx := s.mode == ModeExText
 	savedMsg, savedKind := s.msg, s.msgKind

@@ -225,3 +225,33 @@ func TestInitialPrevContextMark(t *testing.T) {
 		t.Errorf("'' in an empty file: %d bells, want 1", fe.bells)
 	}
 }
+
+// D544: ex starts on the last line, and a -c command runs there; the
+// previous-context mark starts there with the cursor (nvi file_cinit).
+func TestInitialPrevContextMarkEx(t *testing.T) {
+	const f = "a\nb\n  c\n"
+	e, _, _ := newTestEngine(t, f)
+	e.EnterEx()
+	e.TakeMessage()
+	if out := e.ExFeedLine("''="); strings.Join(out, "|") != "3" {
+		t.Errorf("ex: ''= gives %q, want 3", out)
+	}
+	e.ExFeedLine("''d")
+	if got := e.scr.store.Lines(); got != 2 || string(e.scr.lineRunes(1)) != "a" {
+		t.Errorf("ex: after ''d %d lines, the first %q", got, string(e.scr.lineRunes(1)))
+	}
+
+	e, _, _ = newTestEngine(t, f)
+	e.RunStartupCmd("''=", false)
+	if out := e.TakeStartupOutput(); strings.Join(out, "|") != "3" {
+		t.Errorf("-c: ''= gives %q, want 3", out)
+	}
+
+	// In vi, after a -c command that leaves the cursor alone.
+	e, _, _ = newTestEngine(t, f)
+	e.RunStartupCmd("set ai", false)
+	drive(e, "kd''")
+	if got := e.scr.store.Lines(); got != 1 {
+		t.Errorf("vi: d'' from the line above leaves %d lines, want 1", got)
+	}
+}

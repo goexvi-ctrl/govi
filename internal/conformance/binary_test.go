@@ -22,6 +22,7 @@ var batchOutputCases = []struct {
 	{"start-delete", "a\nb\nc\n", []string{"d", ".="}},
 	{"start-append", "a\nb\n", []string{"a", "new", ".", "%p"}},
 	{"start-step", "a\nb\nc\n", []string{"1", "", "p"}},
+	{"start-context-mark", "a\nb\nc\n", []string{"''=", "'',.p", "''d"}}, // D544
 	// A missing address before or after , and ; is the current line, and ;
 	// makes the address before it current (nvi ex_range; D078).
 	{"range-comma-dollar", "a\nb\nc\nd\ne\n", []string{"2", ",$d"}},
