@@ -91,8 +91,8 @@ endif
 # release: build a signed macOS .dmg for upload to a GitHub release. The styled
 # image holds the GoVi.app bundle, the govi CLI, and /Applications +
 # /usr/local/bin symlinks to drag each onto, over a background that arrows each
-# item to its destination (built with dmgbuild; see scripts/dmg/). Version comes
-# from the latest git tag; arch from the build host.
+# item to its destination (built with dmgbuild; see scripts/dmg/). The version
+# comes from the Version file, the architectures from RELEASE_ARCHS.
 #
 # Default builds are ad-hoc signed: runnable locally, but a download is
 # quarantined and must be de-quarantined by hand. Pass a Developer ID to get a
