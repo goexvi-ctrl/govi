@@ -1023,6 +1023,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditorWindow.openScratchTab(in: tabHost)
     }
 
+    // About GoVi: the standard panel. The name, version, icon and copyright
+    // come from Info.plist. Without .version the panel would repeat the
+    // version in parentheses, CFBundleVersion being the same.
+    @objc func showAbout(_ sender: Any?) {
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
+        let credits = NSAttributedString(
+            string: "A reimplementation in Go of nvi, Keith Bostic's version of vi.",
+            attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                         .foregroundColor: NSColor.labelColor, .paragraphStyle: centered])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .version: ""])
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     // Settings… (Cmd-,)
     @objc func showSettings(_ sender: Any?) {
         SettingsWindowController.shared.show()
@@ -1084,7 +1098,9 @@ func makeMenu(target: AppDelegate) -> NSMenu {
     mainMenu.addItem(appItem)
     let appMenu = NSMenu()
     appItem.submenu = appMenu
-    appMenu.addItem(withTitle: "About \(name)", action: nil, keyEquivalent: "")
+    let aboutItem = appMenu.addItem(withTitle: "About \(name)",
+                                    action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "")
+    aboutItem.target = target
     appMenu.addItem(NSMenuItem.separator())
     let settingsItem = appMenu.addItem(withTitle: "Settings…",
                                        action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")

@@ -867,7 +867,7 @@ of what govi does to keep your text, all of which the app does too.
 
 | Menu | Command | Key | What it does |
 |---|---|---|---|
-| GoVi | About GoVi | | Nothing yet; it is always gray |
+| GoVi | About GoVi | | Shows the version of the app |
 | | Settings… | Cmd-, | Open [Settings](#settings) |
 | | Quit GoVi | Cmd-Q | Quit, asking about unsaved changes |
 | File | New | Cmd-N | A new window on an Untitled buffer |
