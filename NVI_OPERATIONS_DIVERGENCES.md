@@ -690,7 +690,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
 - level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
 - level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count)
-- level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug)
+- [KEEP] level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug) -- decided: keep govi
 - level 4: [D537](#D537) -- abbreviation expansion overflow: stale char and message lifetime
 - level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
 - level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi)
@@ -924,6 +924,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
 | [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
+| [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -8896,7 +8897,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D536"></a>
 
-### D536 -- Counted `R` from the last character leaves a NUL after the text in nvi
+### D536 -- Counted `R` from the last character leaves a NUL after the text in nvi [KEEP]
 - Kind: display
 - Operation(s): `R` with a count, started on the last character
 - Fixture: one line `abc`
@@ -8904,7 +8905,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the line shows `abXYXY^@` and `:w` writes 8 characters including a NUL byte; the cursor is at 0,5.
 - govi: the line is `abXYXY` (7 characters); cursor 0,5.
 - Reproduced: hunt3 (vicmds F6, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: nvi looks buggy (a stray NUL is written to the buffer). `l2RXY` matches. The first report also named `$3C` and `wc2$`; the cross-check found those are a different effect (see [D004](#D004), [D281](#D281), [D043](#D043)): `$3CXY` on `abc` matches. Proposed keep.
+- Notes: nvi looks buggy (a stray NUL is written to the buffer). `l2RXY` matches. The first report also named `$3C` and `wc2$`; the cross-check found those are a different effect (see [D004](#D004), [D281](#D281), [D043](#D043)): `$3CXY` on `abc` matches. The same happens from further left when the repeats run past the end of the line (`$h2RXY`).
+- KEEP (user, 2026-12-29): a NUL that was not typed must not get into the file. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D537"></a>
