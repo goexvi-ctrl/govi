@@ -145,6 +145,8 @@ push-tag:
 	fi; \
 	git push origin "$$v" && echo "pushed $$v"
 
+# clean leaves engine/version.go, which is checked in so that a plain go build
+# works; make rewrites it when Version changes.
 clean:
-	rm -rf govi gui/build cmd/govi/govi engine/version.go
+	rm -rf govi gui/build cmd/govi/govi
 	rm -f $(COVER_PROFILE) $(COVER_HTML)
