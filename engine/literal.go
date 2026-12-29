@@ -37,8 +37,11 @@ func isLiteralNextKey(ev KeyEvent) bool {
 		}
 		r = ev.Rune
 	}
-	return r == 0x16 || r == 0x11
+	return isLiteralNext(r)
 }
+
+// isLiteralNext reports whether r is a literal-next character, ^V or ^Q.
+func isLiteralNext(r rune) bool { return r == 0x16 || r == 0x11 }
 
 // ctrlRune maps a control-modified key event to its ASCII control code
 // (^A -> SOH, ^@ -> NUL). The bool is false when the event is not a Ctrl key.

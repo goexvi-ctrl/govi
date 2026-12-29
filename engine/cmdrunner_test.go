@@ -105,7 +105,7 @@ func TestCommandRunnerShellExpand(t *testing.T) {
 	r := &fakeRunner{stdout: "a.go b.go\n"}
 	e.SetCommandRunner(r)
 
-	got, err := e.shellExpand("*.go")
+	got, err := e.shellExpand("echo *.go", e.shellArgv)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,11 +20,24 @@ import (
 // triggers internal filename-prefix completion (argv_lexp). Any other
 // metacharacter forks the user's shell to expand it (argv_sexp). A failed or
 // empty expansion reports nvi's "Shell expansion failed".
+//
+// govi also takes a backslash before a blank as quoting it (D607): "a\ b" is
+// the file "a b". nvi hands that to the shell, which drops the backslash, and
+// then splits the shell's output at the blank.
 func (e *Engine) expandFileArgs(arg string) ([]string, error) {
 	// %/# substitution, identical to argv_fexp's filename characters.
 	expanded, err := e.expandShellNames(arg)
 	if err != nil {
 		return nil, err
+	}
+
+	// With a quoted blank, the rest is scanned without the backslash. The
+	// quote becomes ^V for the split here, and stays a backslash for the
+	// shell, which prints each word on a line of its own.
+	typed := expanded
+	quoted := e.backslashBlank(typed)
+	if quoted {
+		expanded = e.requoteBlanks(typed, "\x16")
 	}
 
 	// Find the first shellmeta character (nvi's metacharacter scan).
@@ -48,11 +61,59 @@ func (e *Engine) expandFileArgs(arg string) ([]string, error) {
 		return e.exWords(expanded), nil
 	case len(rs)-metaIdx == 1 && rs[metaIdx] == '*':
 		// A single trailing '*': internal prefix completion (argv_lexp).
-		return e.globPrefix(string(rs[:metaIdx]))
+		if quoted {
+			expanded = e.requoteBlanks(typed, "")
+		}
+		return e.globPrefix(strings.TrimSuffix(expanded, "*"))
+	case quoted:
+		return e.shellExpand(`printf '%s\n' `+e.requoteBlanks(typed, `\`), shellLines)
 	default:
 		// Anything else: fork the shell to expand it (argv_sexp).
-		return e.shellExpand(expanded)
+		return e.shellExpand("echo "+expanded, e.shellArgv)
 	}
+}
+
+// backslashBlank reports whether s has a blank quoted by a backslash, one that
+// is not itself quoted.
+func (e *Engine) backslashBlank(s string) bool {
+	for i := 0; i+1 < len(s); i++ {
+		if s[i] == '\\' && isExBlank(rune(s[i+1])) {
+			return true
+		}
+		if s[i] == '\\' || e.exEscape(rune(s[i])) {
+			i++
+		}
+	}
+	return false
+}
+
+// requoteBlanks returns s with every blank that a backslash or an escape
+// character quotes quoted by quote instead. Other quoted characters stay as
+// they are.
+func (e *Engine) requoteBlanks(s, quote string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if i+1 == len(s) || s[i] != '\\' && !e.exEscape(rune(s[i])) {
+			b.WriteByte(s[i])
+			continue
+		}
+		if isExBlank(rune(s[i+1])) {
+			b.WriteString(quote)
+		} else {
+			b.WriteByte(s[i])
+		}
+		i++
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// shellLines is the output of printf '%s\n' as words, one to a line.
+func shellLines(out string) []string {
+	if strings.Trim(out, " \t\n") == "" {
+		return nil
+	}
+	return strings.Split(strings.TrimSuffix(out, "\n"), "\n")
 }
 
 // globPrefix implements nvi's argv_lexp: return every file in the prefix's
@@ -101,19 +162,19 @@ func (e *Engine) globPrefix(prefix string) ([]string, error) {
 	return matches, nil
 }
 
-// shellExpand implements nvi's argv_sexp: run "echo <pattern>" through the user's
-// shell (the `shell` option, defaulted from $SHELL), capturing standard output
+// shellExpand implements nvi's argv_sexp: run cmd, "echo <pattern>", through the
+// user's shell (the `shell` option, defaulted from $SHELL), capturing standard output
 // only -- standard error is discarded, as historic vi did, since unmatched
 // patterns produce noise. One trailing newline or carriage return is
-// dropped (argv_sexp), then the output is split on blanks. An embedded
+// dropped (argv_sexp), then split takes the output apart, on blanks. An embedded
 // newline stays inside a word. A shell failure, or output that is empty
 // or only blanks, reports "Shell expansion failed", so behavior tracks
 // whatever the user's shell does with an unmatched pattern.
-func (e *Engine) shellExpand(pattern string) ([]string, error) {
+func (e *Engine) shellExpand(cmd string, split func(string) []string) ([]string, error) {
 	if e.scr.opts.Bool("secure") {
 		return nil, fmt.Errorf("Shell expansions not supported when the secure edit option is set")
 	}
-	out, err := e.runShellStdout("echo " + pattern)
+	out, err := e.runShellStdout(cmd)
 	if errors.Is(err, errInterrupted) {
 		// vi drops nvi's messages for the killed shell while the interrupt
 		// is set: only "Interrupted" shows (D446). Ex shows argv_sexp's:
@@ -128,7 +189,7 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 			if _, _, sig := killedBySignal(werr); ok && sig {
 				e.exEchoMsg(e.placeMsg(bangErrorMsg(sh, werr)), MsgError)
 			}
-			if !ok || utilityFailed(werr) || len(e.shellArgv(out)) == 0 {
+			if !ok || utilityFailed(werr) || len(split(out)) == 0 {
 				e.exEchoMsg(e.placeMsg("Shell expansion failed"), MsgError)
 			}
 		}
@@ -137,7 +198,7 @@ func (e *Engine) shellExpand(pattern string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}
-	fields := e.shellArgv(out)
+	fields := split(out)
 	if len(fields) == 0 {
 		return nil, fmt.Errorf("Shell expansion failed")
 	}

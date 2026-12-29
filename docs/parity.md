@@ -228,7 +228,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490) |
 | `delete` | yes | ✅ | ✅ | |
 | `display` | yes | ✅ | ✅ | buffers / connections / screens / tags all answer as in nvi |
-| `edit` | yes | 🟡 | 🟡 | after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
+| `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | 🟡 | 🟡 | Open: D540 (the "N files to edit" text is repeated on the first `:f` after every `:n`; nvi shows it only on the first `:f` after startup). Deliberate difference (D193): `^G` and `:f` with several arguments differ in the "N files to edit" text. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
@@ -350,7 +350,7 @@ auditing reads of each name outside `engine/options.go`.
 | `escapetime` | yes | ✅ | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there. |
 | `exrc` | yes | ✅ | ✅ | |
 | `extended` | yes | ✅ | ✅ | extended regular expressions for search and `:s` |
-| `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate differences: govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty (D141); it completes only where a command takes a file name, or `:fg` a screen's, and is an ordinary character elsewhere, where nvi completes any word on the `:` and `!` lines (D595). Deliberate difference (D594): a pasted tab does not complete |
+| `filec` | yes | ✅ | ✅ | file-name completion char; completion verified equal. Deliberate differences: govi defaults it to `<tab>` (completion on out of the box) where nvi's default is empty (D141); it completes only where a command takes a file name, or `:fg` a screen's, and is an ordinary character elsewhere, where nvi completes any word on the `:` and `!` lines (D595). Deliberate difference (D594): a pasted tab does not complete. A blank in a completed name gets a backslash (D607) |
 | `fileencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion. nvi built without wide-character support omits it (D138) |
 | `flash` | yes | ✅ | ✅ | on by default: a bell flashes the screen, or beeps if the terminal cannot flash. Deliberate differences (D602): inside tmux, which drops the flash, the bell is rung; bells in quick succession give one flash, and typing does not wait for it. GoVi.app shows the window in inverse video for a moment |
 | `hardtabs` | yes | ⚙️ | ⚙️ | nvi never reads it either |
@@ -530,9 +530,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 606 entries (D001-D606).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 607 entries (D001-D607).
   458 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 102 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 103 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and 46 are open. Every open one is cited above by its number. Five of
   them (D514, D517, D518, D533, D536) are called deliberate there, because it
   is proposed to keep them; there is no ruling yet.

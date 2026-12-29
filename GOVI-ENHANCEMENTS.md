@@ -344,6 +344,8 @@ On the `:` line, press Tab after part of a file name.
 *  If one file matches, the name is filled in. A directory gets a `/` after
    it, ready for the next part.
 *  If several match, they are listed, and the name grows as far as they agree.
+*  A space in the name is written `\ `, so that the command takes it as part of
+   the name (see [Smaller additions](#smaller-additions)).
 
 This works in every command that takes a file name: `:e`, `:n`, `:r`, `:w`,
 `:vsplit`, `:source`, `:cd`, `:cscope add`, the capitalized forms such as
@@ -635,6 +637,8 @@ systems where `ex` and `view` are already something else.
 
 **Behavior:**
 
+*  A backslash puts a space in a file name: `:e my\ file.txt`. nvi takes that
+   for two names. Its own way, `^V^V` before the space, works too.
 *  A line moved with `:move` keeps its marks, whichever way it moves. In nvi a
    line moved up loses them.
 *  `^C` during a filter such as `!}fmt` stops the command and leaves your lines

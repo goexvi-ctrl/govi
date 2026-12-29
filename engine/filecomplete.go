@@ -13,13 +13,42 @@ import (
 )
 
 // colonWordStart returns the rune index where the blank-delimited word before
-// the cursor begins (nvi txt_fc).
-func colonWordStart(colon []rune) int {
-	i := len(colon)
-	for i > 0 && colon[i-1] != ' ' && colon[i-1] != '\t' {
-		i--
+// the cursor begins (nvi txt_fc), looking no further back than from. A blank
+// after a backslash, or after a literal-next character, is part of the word,
+// as it is when the command runs (expandFileArgs).
+func colonWordStart(colon []rune, from int) int {
+	start := from
+	for i := from; i < len(colon); i++ {
+		switch r := colon[i]; {
+		case r == '\\' || isLiteralNext(r):
+			i++
+		case isExBlank(r):
+			start = i + 1
+		}
 	}
-	return i
+	return start
+}
+
+// unquoteBlanks is a file name typed on the colon line as the directory has
+// it: without the backslash, or literal-next character, before a blank.
+func unquoteBlanks(word []rune) string {
+	var b strings.Builder
+	for i := 0; i < len(word); i++ {
+		if (word[i] == '\\' || isLiteralNext(word[i])) && i+1 < len(word) {
+			if !isExBlank(word[i+1]) {
+				b.WriteRune(word[i])
+			}
+			i++
+		}
+		b.WriteRune(word[i])
+	}
+	return b.String()
+}
+
+// quoteBlanks puts a backslash before each blank in a file name, so that the
+// name is one word on the colon line (D607).
+func quoteBlanks(name string) string {
+	return strings.NewReplacer(" ", `\ `, "\t", "\\\t").Replace(name)
 }
 
 // exFilePathCmds lists the ex commands every argument of which is a file or
@@ -186,17 +215,20 @@ func (e *Engine) colonComplete(kind completeKind, from int) {
 		var matches []string
 		var err error
 		start := from
+		word := string(e.scr.colon[start:])
+		quote := quoteBlanks
 		if kind == completeScreen {
-			matches = e.bgNames(string(e.scr.colon[start:]))
+			quote = func(name string) string { return name } // :fg takes the blanks as they are
+			matches = e.bgNames(word)
 		} else {
-			start = max(from, colonWordStart(e.scr.colon))
-			matches, err = globFileNames(string(e.scr.colon[start:]), e.cwd)
+			start = colonWordStart(e.scr.colon, from)
+			word = unquoteBlanks(e.scr.colon[start:])
+			matches, err = globFileNames(word, e.cwd)
 		}
 		if err != nil {
 			e.fe.Bell()
 			return
 		}
-		word := string(e.scr.colon[start:])
 		switch len(matches) {
 		case 0:
 			if !trydir {
@@ -208,7 +240,7 @@ func (e *Engine) colonComplete(kind completeKind, from int) {
 			if repl == word {
 				if isDir(repl) {
 					if !trydir {
-						e.replaceColonWord(start, strings.TrimSuffix(repl, "/")+"/")
+						e.replaceColonWord(start, quote(strings.TrimSuffix(repl, "/")+"/"))
 						trydir = true
 						continue
 					}
@@ -220,7 +252,7 @@ func (e *Engine) colonComplete(kind completeKind, from int) {
 				}
 				return
 			}
-			e.replaceColonWord(start, repl)
+			e.replaceColonWord(start, quote(repl))
 			if isDir(repl) {
 				e.scr.colon = append(e.scr.colon, '/')
 				trydir = true
@@ -240,7 +272,7 @@ func (e *Engine) colonComplete(kind completeKind, from int) {
 			// put on the line is the names as stored, not a normalized
 			// rewrite of what was typed.
 			if completionExtends(prefix, word) {
-				e.replaceColonWord(start, prefix)
+				e.replaceColonWord(start, quote(prefix))
 			}
 			return
 		}

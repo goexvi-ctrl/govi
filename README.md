@@ -354,6 +354,7 @@ Ex commands are entered on the **`:`** line or in **ex (Q)** mode. Many accept a
 
 On the colon line, **Tab** (the **`filec`** character) completes a file name:
 see [File-name completion](GOVI-ENHANCEMENTS.md#file-name-completion).
+A space in a file name is typed `\ `: `:e my\ file.txt`.
 
 ### Buffer and file
 

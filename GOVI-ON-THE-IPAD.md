@@ -156,7 +156,8 @@ it, and `:w` writes to that same file, in iCloud Drive as well as on the iPad.
 **[The start folder](#the-start-folder):**
 Picking a file gives GoVi that file and nothing around it. The start folder is
 one folder you grant in full, and inside it `:e other.txt`, `:w new.txt`,
-`:r`, `:!ls` and file-name completion work as they do on a desktop.
+`:r`, `:!ls` and file-name completion work as they do on a desktop. If a name
+has a space in it, type `\ ` for the space: `:e my\ file.txt`.
 
 **[Tabs](#tabs):**
 Every open file is a tab in one window. `yy` in one tab and `p` in another

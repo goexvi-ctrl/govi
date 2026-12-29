@@ -273,7 +273,7 @@ func TestDescendants(t *testing.T) {
 // The expansion still works, from standard output alone.
 func TestShellExpansionOutput(t *testing.T) {
 	e, _, _ := newTestEngine(t, "a\n")
-	names, err := e.shellExpand("`echo one two; echo err >&2`")
+	names, err := e.shellExpand("echo `echo one two; echo err >&2`", e.shellArgv)
 	if err != nil || strings.Join(names, ",") != "one,two" {
 		t.Fatalf("names %q err %v", names, err)
 	}
