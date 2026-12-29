@@ -1575,7 +1575,11 @@ final class GoviView: NSView, NSTextInputClient {
             mods |= GoviView.modAlt
         }
         let scalars: [Unicode.Scalar]
-        if let c = event.characters, let first = c.unicodeScalars.first, first.value >= 1 && first.value <= 31 {
+        if event.keyCode == 76, event.characters == "\u{3}" {
+            // The keypad's Enter, which macOS sends as character 3, is Return
+            // here and not ^C.
+            scalars = ["\r"]
+        } else if let c = event.characters, let first = c.unicodeScalars.first, first.value >= 1 && first.value <= 31 {
             scalars = Array(c.unicodeScalars)
         } else if let raw = event.charactersIgnoringModifiers {
             scalars = Array(raw.unicodeScalars)

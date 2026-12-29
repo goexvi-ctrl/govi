@@ -453,7 +453,8 @@ The Command key belongs to the menus, and the keys with it are listed under
 [Menus and shortcuts](#menus-and-shortcuts). The arrow keys, Page Up, Page
 Down, Home and End do what they do in the terminal editor: in command mode Home
 is `^`, the first nonblank character of the line, and End is `$`. (On a laptop,
-Home and End are fn with the Left and Right arrows.)
+Home and End are fn with the Left and Right arrows.) Enter on a numeric keypad
+is the same as Return.
 
 Backspace is vi's erase key, `^?`. It erases in insert mode and on the `:`
 line. In command mode it is not a command, and vi says so; use `x` or `X`.
