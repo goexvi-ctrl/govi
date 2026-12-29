@@ -1482,6 +1482,14 @@ final class GoviView: NSView, NSTextInputClient {
             handleRepeatedKey(event)
             return
         }
+        // AppKit makes Home and End scroll the document (scrollToBeginningOfDocument:);
+        // here they are ^ and $, as in the terminal. An input method still sees
+        // them while it is composing.
+        if let key = specialKey(for: event), key == SK.home || key == SK.end,
+           markedText.isEmpty, !event.modifierFlags.contains(.command) {
+            dispatchSpecialKey(key)
+            return
+        }
         interpretKeyEvents([event])
     }
 

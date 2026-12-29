@@ -450,9 +450,10 @@ changes screens, `^V` quotes the next character. Mac text fields ordinarily
 take some of these as Emacs-style cursor motions; GoVi does not.
 
 The Command key belongs to the menus, and the keys with it are listed under
-[Menus and shortcuts](#menus-and-shortcuts). The arrow keys, Page Up and Page
-Down do what they do in the terminal editor. Home and End do nothing; use `0`
-and `$`.
+[Menus and shortcuts](#menus-and-shortcuts). The arrow keys, Page Up, Page
+Down, Home and End do what they do in the terminal editor: in command mode Home
+is `^`, the first nonblank character of the line, and End is `$`. (On a laptop,
+Home and End are fn with the Left and Right arrows.)
 
 Backspace is vi's erase key, `^?`. It erases in insert mode and on the `:`
 line. In command mode it is not a command, and vi says so; use `x` or `X`.
