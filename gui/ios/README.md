@@ -12,8 +12,8 @@ chooses.
 The app is **single-window**: every open document is a **tab** in one editor,
 each tab with its own embedded engine instance (like the tabs of the macOS
 app). The tabs share their yank and delete buffers, which last as long as the
-app runs. Picking a document that is already open focuses its tab rather than
-duplicating it. The **Files** button returns to the browser with the tabs kept
+app runs. Picking a document that a tab has open, in any of its screens, goes to
+that tab rather than duplicating it. The **Files** button returns to the browser with the tabs kept
 alive; **+** opens another document into a new tab via the system picker
 without leaving the editor; the **x** on a tab closes it (asking about each
 file in it that has unsaved changes), as do `:q` / `:wq`. Closing the last tab
@@ -294,8 +294,8 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 `-selftest name`, with `-open`, runs a built-in check on the open tab: `select`,
 `clipboard`, `selext`, `momentum`, `spell`, `spellfix`, `cwd`, `shell`,
-`interrupt` or `closecheck`. The results go to the system log, on lines that
-start with `GOVI-SELFTEST`; for `select` look at the screen, and for
+`interrupt`, `closecheck` or `reopen`. The results go to the system log, on
+lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
 `spellfix` at the file.
 
 ## Not (yet) ported from the macOS app

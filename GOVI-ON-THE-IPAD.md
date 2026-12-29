@@ -276,10 +276,9 @@ same button sets one whenever you are ready.
 ### Tabs
 
 GoVi has one window, and every open file is a tab in it. Tap a tab to switch
-to it. Opening the file a tab was opened with takes you to that tab; you do not
-get a second copy. A file you reached inside a tab, with `:e` or `:vsplit`, is
-not recognized this way: it opens in a new tab, read-only while the first
-still has it.
+to it. Opening a file that a tab already has takes you to that tab, and to the
+split screen it is in; you do not get a second copy. It does not matter whether
+you picked the file or reached it inside the tab with `:e` or `:vsplit`.
 
 Each tab is a separate vi session with its own undo history, marks, options
 and `:` history. What they share is vi's yank and delete buffers, named ones
@@ -292,8 +291,10 @@ when you come back.
 
 Things to know:
 
-*  A tab is named for the file it was opened with, and keeps that name if you
-   `:e` a different file inside it.
+*  A tab is named for the file in its active screen, so the name changes when
+   you `:e` a different file.
+*  A file in a screen you put away with `:bg` counts as open in that tab.
+   Opening it takes you to the tab; `:fg` brings the screen back.
 *  Each tab locks its file. If you `:e` or `:vsplit` a file that another tab
    has open, vi says "already locked, session is read-only".
 *  vi's own split screens still work inside a tab: `:vsplit`, `:E`, `^W` to

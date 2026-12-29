@@ -52,7 +52,8 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // in iPadSSH); a touch, a key or the pane closing stops it.
     private var momentum: MomentumScroller?
 
-    var onTitleChange: ((String) -> Void)?
+    // onStep is called after every input: the file or its state may be another.
+    var onStep: (() -> Void)?
     var onQuit: (() -> Void)?
     // Invoked after input when :shell asked for an interactive shell; the host
     // presents its shell view (the engine has no terminal to hand off to).
@@ -70,6 +71,23 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     var filePath: String {
         guard handle != 0 else { return "" }
         return bridgeString(GoviFilePath(handle))
+    }
+
+    // edits reports whether some screen of this editor, displayed or in the
+    // background, is on the file at path. Mid-command the editor cannot be
+    // asked: go by the file its active screen was last seen on.
+    func edits(_ path: String) -> Bool {
+        guard handle != 0 else { return false }
+        let r = path.withCString { GoviHasFile(handle, UnsafeMutablePointer(mutating: $0), 0) }
+        return r < 0 ? filePath == path : r != 0
+    }
+
+    // showFile makes the split screen that is on the file at path the active
+    // one, if another is. A file in a background screen stays there.
+    func showFile(_ path: String) {
+        guard handle != 0, !engineBusy else { return }
+        path.withCString { GoviShowFile(handle, UnsafeMutablePointer(mutating: $0)) }
+        step()
     }
 
     // setWorkingDirectory moves the editor to dir, as :cd would.
@@ -249,7 +267,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         rows = h
         GoviResize(handle, Int32(rows), Int32(cols))
         recompose()
-        notifyTitle()
+        onStep?()
         setNeedsDisplay()
     }
 
@@ -326,7 +344,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         if GoviTakeShell(handle) != 0 {
             onShellRequest?()
         }
-        notifyTitle()
+        onStep?()
         recompose()
         setNeedsDisplay()
         armTimer()
@@ -337,13 +355,6 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         GoviCompose(handle, Int32(rows), Int32(cols))
         syncColorsFromEngine()
         updateSpelling()
-    }
-
-    private func notifyTitle() {
-        guard let c = GoviTitle(handle) else { return }
-        let t = String(cString: c)
-        GoviFree(c)
-        onTitleChange?(t)
     }
 
     private func syncColorsFromEngine() {

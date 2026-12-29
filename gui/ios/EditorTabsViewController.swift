@@ -8,7 +8,6 @@ private final class EditorTab {
     let securityScoped: Bool
     let view: GoviPadView
     let button = TabButton()
-    var title: String
 
     init?(url: URL, securityScoped: Bool) {
         self.url = url
@@ -18,8 +17,7 @@ private final class EditorTab {
             return nil
         }
         view = v
-        title = url.lastPathComponent
-        button.label.text = title
+        button.label.text = url.lastPathComponent
     }
 
     // shut down releases the engine and the document's security scope.
@@ -29,8 +27,15 @@ private final class EditorTab {
     }
 
     func refreshButton(active: Bool) {
-        button.label.text = (view.unsaved ? "\u{2022} " : "") + url.lastPathComponent
+        button.label.text = (view.unsaved ? "\u{2022} " : "") + name
         button.setActive(active)
+    }
+
+    // name is that of the file the active screen is on. It follows the editor
+    // (:e, :n, :f, a switch of split screens), as in the macOS app.
+    var name: String {
+        let path = view.filePath
+        return path.isEmpty ? url.lastPathComponent : (path as NSString).lastPathComponent
     }
 }
 
@@ -92,7 +97,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     private let tabStrip = UIScrollView()
     private let tabStack = UIStackView()
     private let contentArea = UIView()
-    private var pendingKeys: (path: String, keys: String)?
+    private var pendingKeys: (tab: EditorTab, keys: String)?
 
     // onAllClosed tells the owner the last tab closed and the controller was
     // dismissed, so a fresh one is built next time.
@@ -184,18 +189,18 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         }
         if let pending = pendingKeys {
             pendingKeys = nil
-            if let tab = tab(forPath: pending.path) {
-                tab.view.feedKeys(pending.keys)
+            if tabs.contains(where: { $0 === pending.tab }) {
+                pending.tab.view.feedKeys(pending.keys)
             }
         }
         let args = ProcessInfo.processInfo.arguments
         if !Self.selfTestRan, activeIndex >= 0,
            let i = args.firstIndex(of: "-selftest"), i + 1 < args.count {
             Self.selfTestRan = true
-            if args[i + 1] == "closecheck" {
-                selfTestCloseCheck()
-            } else {
-                tabs[activeIndex].view.selfTest(args[i + 1])
+            switch args[i + 1] {
+            case "closecheck": selfTestCloseCheck()
+            case "reopen": selfTestReopen()
+            default: tabs[activeIndex].view.selfTest(args[i + 1])
             }
         }
     }
@@ -208,25 +213,27 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
 
     // MARK: - Opening
 
-    private func tab(forPath path: String) -> EditorTab? {
-        tabs.first { $0.url.standardizedFileURL.path == path }
+    // tab(editing:) is the tab that has the file at path open now, in any of
+    // its screens, which need not be the file the tab was opened with. The
+    // active tab is asked first, should two have it.
+    private func tab(editing path: String) -> EditorTab? {
+        let active = tabs.indices.contains(activeIndex) ? [tabs[activeIndex]] : []
+        return (active + tabs).first { $0.view.edits(path) }
     }
 
-    // open opens url in a new tab, or focuses the tab that already has it.
-    // Returns false when the engine could not open the file.
+    // open opens url in a new tab, or goes to the tab that already has it, and
+    // to the split screen it is in. Returns false when the engine could not
+    // open the file.
     func open(url: URL, securityScoped: Bool, keys: String? = nil) -> Bool {
         let path = url.standardizedFileURL.path
-        if let existing = tab(forPath: path) {
+        if let existing = tab(editing: path) {
             select(tabs.firstIndex { $0 === existing }!)
-            if let keys = keys { queueKeys(path: path, keys: keys) }
+            existing.view.showFile(path)
+            if let keys = keys { queueKeys(existing, keys: keys) }
             return true
         }
         guard let tab = EditorTab(url: url, securityScoped: securityScoped) else { return false }
-        tab.view.onTitleChange = { [weak self, weak tab] title in
-            guard let self = self, let tab = tab else { return }
-            tab.title = title.isEmpty ? tab.url.lastPathComponent : title
-            self.refreshChrome()
-        }
+        tab.view.onStep = { [weak self] in self?.refreshChrome() }
         tab.view.onQuit = { [weak self, weak tab] in
             // The engine already enforced its quit rules (:q on a modified
             // buffer was refused), so close without prompting.
@@ -255,7 +262,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         tabs.append(tab)
         tabStack.addArrangedSubview(tab.button)
         select(tabs.count - 1)
-        if let keys = keys { queueKeys(path: path, keys: keys) }
+        if let keys = keys { queueKeys(tab, keys: keys) }
         return true
     }
 
@@ -284,11 +291,11 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
 
     // queueKeys feeds an automation key sequence now, or after the controller
     // first appears (-keys at launch arrives before presentation finishes).
-    private func queueKeys(path: String, keys: String) {
+    private func queueKeys(_ tab: EditorTab, keys: String) {
         if view.window != nil {
-            tab(forPath: path)?.view.feedKeys(keys)
+            tab.view.feedKeys(keys)
         } else {
-            pendingKeys = (path, keys)
+            pendingKeys = (tab, keys)
         }
     }
 
@@ -329,7 +336,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
             tab.refreshButton(active: i == activeIndex)
         }
         if activeIndex >= 0 && activeIndex < tabs.count {
-            navigationItem.title = tabs[activeIndex].title
+            navigationItem.title = tabs[activeIndex].name
         }
     }
 
@@ -481,6 +488,53 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
             { log("asked 3"); answer("selftest-third.txt", save: false) },
             { log("closed") },
         ]
+        run()
+    }
+
+    // selfTestReopen checks, for the -selftest reopen launch argument, which
+    // tab a picked file goes to when the tabs have moved to other files than
+    // they were opened with. Results are NSLog'd with a GOVI-SELFTEST prefix.
+    private func selfTestReopen() {
+        guard activeIndex >= 0 else { return }
+        let first = tabs[activeIndex]
+        let dir = first.view.workingDirectory
+        let names = ["reopen-a.txt", "reopen-b.txt", "reopen-c d.txt", "reopen-e.txt"]
+        for n in names {
+            try? n.write(toFile: dir + "/" + n, atomically: true, encoding: .utf8)
+        }
+        func log(_ what: String) {
+            NSLog("GOVI-SELFTEST-REOPEN: %@: title=[%@] tabs=[%@] active=%d file=[%@]", what,
+                  navigationItem.title ?? "",
+                  tabs.map { $0.button.label.text ?? "" }.joined(separator: ", "), activeIndex,
+                  (tabs[activeIndex].view.filePath as NSString).lastPathComponent)
+        }
+        func pick(_ name: String) {
+            _ = open(url: URL(fileURLWithPath: dir + "/" + name), securityScoped: false)
+            log("picked " + name)
+        }
+        func type(_ keys: String) {
+            tabs[activeIndex].view.feedKeys(keys)
+            log("typed " + keys.replacingOccurrences(of: "\r", with: "$"))
+        }
+        // One at a time: a new tab has no room for a split until it is laid out.
+        var steps: [() -> Void] = [
+            { pick(names[0]) },
+            { type(":e reopen-b.txt\r") },
+            { pick(names[1]) }, // the same tab
+            { pick(names[0]) }, // left behind: a tab of its own
+            { type(":vsplit reopen-c\\ d.txt\r") },
+            { pick(names[1]) }, // the tab before
+            { pick(names[0]) }, // the split screen that is not active
+            { pick(names[2]) }, // and the other
+            { type(":Edit reopen-e.txt\r:bg\r") },
+            { [self] in select(0); log("the first tab") },
+            { pick(names[3]) }, // the tab whose background screen has it
+        ]
+        func run() {
+            guard !steps.isEmpty else { return }
+            steps.removeFirst()()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { run() }
+        }
         run()
     }
 
