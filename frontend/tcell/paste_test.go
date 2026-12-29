@@ -54,6 +54,7 @@ func typeTty(t *testing.T, fe *Frontend, reads ...pasteRead) {
 	fe.quote = &quoteTracker{rec: &raw.rec}
 	evs := make(chan tc.Event, 1<<16)
 	ip := tc.NewInputProcessor(evs)
+	esc := false // the input ends with a lone <escape>
 	for {
 		buf := make([]byte, 128)
 		n, err := raw.Read(buf)
@@ -61,16 +62,38 @@ func typeTty(t *testing.T, fe *Frontend, reads ...pasteRead) {
 			break
 		}
 		ip.ScanUTF8(buf[:n])
+		esc = n > 0 && buf[n-1] == '\x1b'
 	}
-	time.Sleep(80 * time.Millisecond) // a lone <escape>
+	// The decoder gives out a lone <escape> from a timer, which runs late on a
+	// busy machine: wait for it, and leave evs open.
+	var got []tc.Event
+	for start := time.Now(); ; {
+		select {
+		case ev := <-evs:
+			got = append(got, ev)
+			continue
+		case <-time.After(80 * time.Millisecond):
+		}
+		if !esc || time.Since(start) > 5*time.Second {
+			break
+		}
+		if n := len(got); n > 0 {
+			if k, ok := got[n-1].(*tc.EventKey); ok && k.Key() == tc.KeyEsc {
+				break
+			}
+		}
+	}
 	last := tc.NewEventMouse(0, 0, 0, 0)
-	evs <- last
+	in := make(chan tc.Event, len(got)+1)
+	for _, ev := range append(got, last) {
+		in <- ev
+	}
 	batches := make(chan []tc.Event)
-	go fe.forwardInterrupts(evs, batches)
+	go fe.forwardInterrupts(in, batches)
 	for b := range batches {
 		for _, ev := range b {
 			if ev == last {
-				close(evs)
+				close(in)
 				break
 			}
 			fe.handleEvent(ev)
