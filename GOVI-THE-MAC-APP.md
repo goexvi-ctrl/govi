@@ -447,8 +447,9 @@ touch the clipboard, and Cmd-C does not fill a vi buffer.
 ### The keyboard
 
 Every Control key goes to vi. `^F` and `^B` page, `^D` and `^U` scroll, `^W`
-changes screens, `^V` quotes the next character. Mac text fields ordinarily
-take some of these as Emacs-style cursor motions; GoVi does not.
+changes screens, `^V` quotes the next character. `^^`, back to the previous
+file, is Control-6, with or without Shift. Mac text fields ordinarily take some
+of these as Emacs-style cursor motions; GoVi does not.
 
 The Command key belongs to the menus, and the keys with it are listed under
 [Menus and shortcuts](#menus-and-shortcuts). The arrow keys, Page Up, Page

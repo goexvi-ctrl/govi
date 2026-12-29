@@ -1620,6 +1620,10 @@ final class GoviView: NSView, NSTextInputClient {
             scalars = ["\r"]
         } else if let c = event.characters, let first = c.unicodeScalars.first, first.value >= 1 && first.value <= 31 {
             scalars = Array(c.unicodeScalars)
+        } else if event.charactersIgnoringModifiers == "6" {
+            // Control-6 is ^^, as in many terminals and on the iPad. (With
+            // Shift down the characters are "^" already.)
+            scalars = ["^"]
         } else if let raw = event.charactersIgnoringModifiers {
             scalars = Array(raw.unicodeScalars)
         } else {
