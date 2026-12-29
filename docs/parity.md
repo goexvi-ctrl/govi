@@ -404,7 +404,7 @@ auditing reads of each name outside `engine/options.go`.
 | `ttywerase` | yes | ✅ | ✅ | `^W` word erase in insert mode, tty style (blank and non-blank classes); setting it clears `altwerase`. Deliberate difference (D056): nvi leaves erased characters drawn until `<Esc>` |
 | `verbose` | yes | 🟡 | 🟡 | vi errors that nvi only rings for show their message ("Search wrapped", "Already at end-of-file", "No changes to undo" and so on). Open: D565 no message for a failed `f` `F` `t` `T` ("x not found"), `;` `,` with no previous search, `'x` or `` `x `` for an unset mark, `%` with no match ("No match character on this line" / "Matching character not found") |
 | `warn` | yes | ✅ | ✅ | `:!` and `!` with a modified buffer say "File modified since last write." (not in `-s` batch mode, not with `autowrite`) |
-| `window` | yes | 🟡 | 🟡 | `:set window=N` resizes the vi map immediately (small-screen growth like `z<count>`) and drives the `^F`/`^B` page distance (`count*window-2`); tracks the terminal on resize unless explicitly set. Open: D529 `:set window=0` is stored as 1; nvi keeps 0 |
+| `window` | yes | ✅ | ✅ | `:set window=N` resizes the vi map immediately (small-screen growth like `z<count>`) and drives the `^F`/`^B` page distance (`count*window-2`); tracks the terminal on resize unless explicitly set. Deliberate difference (D529): `:set window=0` is stored as 1; nvi keeps 0 and crashes in vi mode |
 | `windowname` | yes | ✅ | ⚙️ | the terminal window's title is the file name, as it was given. Deliberate difference (D596): the title the window had comes back when the editor leaves the screen (nvi often leaves it empty), and terminals other than `xterm` are covered. GoVi.app's title bar always shows the file name |
 | `wraplen` | yes | ✅ | ✅ | wraps lines at this many columns while typing in vi and in `:a` input (`wrapmargin` wins when both are set). Deliberate difference (D533): `R` crossing the margin loses one original character in nvi (an nvi bug); govi keeps it |
 | `wrapmargin` | yes | ✅ | ✅ | Deliberate difference (D534): a value as large as the screen width wraps at every word; nvi never wraps then |
@@ -518,7 +518,7 @@ Differences that belong to no single command or option above.
   and 22 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (45 match nvi, 16
+- **Options:** 76 nvi options are settable: 61 are functional (46 match nvi, 15
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
@@ -532,8 +532,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 609 entries (D001-D609).
   467 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 109 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 33 are open. Every open one is cited above by its number.
+  Notes), 110 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 32 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

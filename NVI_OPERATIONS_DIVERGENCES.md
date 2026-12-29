@@ -683,7 +683,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
 - [FIXED] level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
 - [FIXED] level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
-- level 3: [D529](#D529) -- :set window=0 stored as 1 in govi
+- [KEEP] level 3: [D529](#D529) -- :set window=0 stored as 1 in govi -- decided: keep govi
 - [FIXED] level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
 - level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
 - level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
@@ -924,6 +924,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
 | [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
 | [D525](#D525) | KEEP | `:w ./f` writes the current file `f` | user (2026-12-29) |
+| [D529](#D529) | KEEP | `:set window=0` is stored as 1 (nvi keeps 0 and crashes in vi) | user (2026-12-29) |
 | [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
@@ -8811,7 +8812,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D529"></a>
 
-### D529 -- `:set window=0` is stored as 1 in govi
+### D529 -- `:set window=0` is stored as 1 in govi [KEEP]
 - Kind: behavior
 - Operation(s): `:set window=0`, `:set window?`
 - Fixture: any file
@@ -8819,7 +8820,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `window=0`.
 - govi: `window=1`.
 - Reproduced: hunt3 (display F7, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: nvi accepts 0 without complaint; govi clamps it. No documented minimum was found. Related: [D139](#D139) (rejected numbers such as -1), [D152](#D152), [D219](#D219) (the effect of `window`).
+- Notes: nvi accepts 0 without complaint; govi clamps it. No documented minimum was found. Related: [D139](#D139) (rejected numbers such as -1), [D152](#D152), [D219](#D219) (the effect of `window`). In vi mode `:set window=0` makes nvi crash at once (SIGBUS, a map of no lines; measured 2026-12-29). In a script nvi's `1z` then prints the whole file, because the count `window - 1` wraps around.
+- KEEP (user, 2026-12-29): 0 is taken as 1, the smallest size a screen can have. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D530"></a>
