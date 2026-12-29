@@ -679,7 +679,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
 - [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi dropped it). KEEP: govi's marks also follow lines moved up; nvi loses them
-- level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes)
+- [KEEP] level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes) -- decided: keep govi
 - level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
 - level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
 - level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
@@ -923,6 +923,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D506](#D506) | KEEP | `:set columns=` wider than the terminal | user (2026-12-10) |
 | [D514](#D514) | KEEP | `^V^@` on the colon line (nvi bug) | user (2026-12-29) |
 | [D518](#D518) | KEEP | `{ }` with `paragraphs` and `sections` empty (nvi bug) | user (2026-12-29) |
+| [D525](#D525) | KEEP | `:w ./f` writes the current file `f` | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
 
@@ -8753,7 +8754,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D525"></a>
 
-### D525 -- `:w ./f` onto the current file by another spelling: nvi refuses, govi writes
+### D525 -- `:w ./f` onto the current file by another spelling: nvi refuses, govi writes [KEEP]
 - Kind: behavior
 - Operation(s): `:w NAME` where NAME is the edited file spelled differently
 - Fixture: `f`, 10 lines
@@ -8761,7 +8762,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `script, 2: ./f exists, not written; use ! to override`; exit 1; `f` unchanged.
 - govi: writes the file (9 lines); exit 0, no message.
 - Reproduced: hunt3 (excmds F9, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
-- Notes: `w f` (the same spelling) is a plain write in both. nvi compares the name as spelled, so this is a safety check, not clearly a bug. Related: [D109](#D109) (a partial range to the own name), [D322](#D322) (the lock message).
+- Notes: `w f` (the same spelling) is a plain write in both. nvi compares the name as spelled, so it takes `./f` for another file. govi compares the full paths, and makes the checks of a plain `:w`: part of the file, `readonly`, and a file changed on disk are refused. A symbolic link to the file is another name in both. Related: [D109](#D109) (a partial range to the own name), [D322](#D322) (the lock message).
+- KEEP (user, 2026-12-29): the refusal is there to protect another file, and there is none. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D526"></a>
