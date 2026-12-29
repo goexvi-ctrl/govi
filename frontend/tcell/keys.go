@@ -74,10 +74,16 @@ func translateKey(ev *tc.EventKey) engine.Event {
 		return engine.KeyEvent{Key: engine.KeyPageDown, Mods: mods}
 	case tc.KeyInsert:
 		return engine.KeyEvent{Key: engine.KeyInsert, Mods: mods}
+	case tc.KeyBacktab:
+		return engine.KeyEvent{Key: engine.KeyBacktab}
 	}
 
 	if ev.Key() >= tc.KeyF1 && ev.Key() <= tc.KeyF64 {
 		return engine.KeyEvent{Key: engine.KeyFunc, FuncN: int(ev.Key()-tc.KeyF1) + 1, Mods: mods}
+	}
+
+	if ev.Rune() == 0 { // <Clear>, <Pause>: not a NUL
+		return engine.KeyEvent{Key: engine.KeyOther, Mods: mods}
 	}
 
 	// Remaining control codes (e.g. Esc variants) map to their rune.

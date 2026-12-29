@@ -36,7 +36,9 @@ const (
 	KeyPageUp
 	KeyPageDown
 	KeyInsert
-	KeyFunc // function key; FuncN carries the number
+	KeyFunc    // function key; FuncN carries the number
+	KeyBacktab // Shift-Tab: no command, but it can be mapped
+	KeyOther   // a key that nothing is known about; ignored
 )
 
 // KeyEvent is a single keypress. If Key != KeyNone it is a named key and Rune

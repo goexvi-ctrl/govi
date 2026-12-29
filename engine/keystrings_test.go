@@ -65,3 +65,87 @@ func TestKeyStringsInMaps(t *testing.T) {
 		t.Errorf("Up as ^[[A: %q", got)
 	}
 }
+
+// TestMapOfKey: a map whose left side is the string of a cursor, editing or
+// function key is run by the key, whichever form of the string the map has
+// (D608).
+func TestMapOfKey(t *testing.T) {
+	shiftUp := KeyEvent{Key: KeyUp, Mods: ModShift}
+	for _, c := range []struct {
+		lhs  string
+		ev   KeyEvent
+		runs bool
+	}{
+		{"\x1bOA", KeyEvent{Key: KeyUp}, true},
+		{"\x1b[A", KeyEvent{Key: KeyUp}, true},
+		{"\x1b[B", KeyEvent{Key: KeyUp}, false},
+		{"\x1b[1;2A", shiftUp, true},
+		{"\x1b[a", shiftUp, true},
+		{"\x1b[A", shiftUp, false},
+		{"\x1b[1;2A", KeyEvent{Key: KeyUp}, false},
+		{"\x1b[1;5D", KeyEvent{Key: KeyLeft, Mods: ModCtrl}, true},
+		{"\x1b[5~", KeyEvent{Key: KeyPageUp}, true},
+		{"\x1b[5;3~", KeyEvent{Key: KeyPageUp, Mods: ModAlt}, true},
+		{"\x1b[Z", KeyEvent{Key: KeyBacktab}, true},
+		{"\x1bOP", KeyEvent{Key: KeyFunc, FuncN: 1}, true},
+		{"\x1b[15~", KeyEvent{Key: KeyFunc, FuncN: 5}, true},
+		{"\x1b[24~", KeyEvent{Key: KeyFunc, FuncN: 12}, true},
+		{"\x1b[24;2~", KeyEvent{Key: KeyFunc, FuncN: 12, Mods: ModShift}, true},
+		{"\x1b[5~x", KeyEvent{Key: KeyPageUp}, false},
+	} {
+		e, _, _ := newTestEngine(t, "a\nb\nc\nd\n")
+		e.scr.maps.command[c.lhs] = "$iX\x1b"
+		drive(e, "2G")
+		e.Input(c.ev)
+		if got := strings.Contains(bufText(e), "X"); got != c.runs {
+			t.Errorf("%q with %+v: ran %v, want %v", c.lhs, c.ev, got, c.runs)
+		}
+	}
+
+	// A count, a map of a character and the key, :map!, and where keys are
+	// read unmapped.
+	up := KeyEvent{Key: KeyUp}
+	e, _, _ := newTestEngine(t, "one\ntwo\nthree\nfour\n")
+	e.scr.maps.command["\x1bOA"] = "x"
+	e.scr.maps.command["\x17\x1bOA"] = "~"
+	e.scr.maps.insert["\x1bOA"] = "UP"
+	drive(e, "2")
+	e.Input(up)
+	if got := string(e.scr.lineRunes(1)); got != "e" {
+		t.Errorf("count: %q", got)
+	}
+	drive(e, "2G\x17")
+	e.Input(up)
+	if got := string(e.scr.lineRunes(2)); got != "Two" {
+		t.Errorf("^W<Up>: %q", got)
+	}
+	drive(e, "3Gi")
+	e.Input(up)
+	drive(e, "\x1b:s/$/")
+	e.Input(up)
+	drive(e, "/\r")
+	if got := string(e.scr.lineRunes(3)); got != "UPthreeUP" {
+		t.Errorf(":map!: %q", got)
+	}
+	drive(e, "4Gfo") // on the "o"
+	drive(e, "0f")
+	e.Input(up)
+	drive(e, "\x1b")
+	if got := string(e.scr.lineRunes(4)); got != "four" {
+		t.Errorf("f<Up>: %q", got)
+	}
+
+	// Keys with no map and no command leave no trace.
+	for _, k := range []SpecialKey{KeyBacktab, KeyOther} {
+		e, _, _ := newTestEngine(t, "one\n")
+		e.Input(KeyEvent{Key: k})
+		drive(e, "ia")
+		e.Input(KeyEvent{Key: k})
+		drive(e, "b\x1b:s/$/c")
+		e.Input(KeyEvent{Key: k})
+		drive(e, "d/\r")
+		if got := bufText(e); got != "abonecd" || e.scr.msg != "" {
+			t.Errorf("key %v: %q, message %q", k, got, e.scr.msg)
+		}
+	}
+}

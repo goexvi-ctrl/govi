@@ -308,11 +308,16 @@ func (e *Engine) funcKeyMap(ev KeyEvent) (string, bool) {
 // handleKeyEvent is the entry point for a key from Input. A key that stands
 // for a character -- a plain rune, a control key, <Enter>, <Escape>,
 // <Backspace>, <Tab> -- flows through map expansion, so a map whose lhs is a
-// quoted control character fires (D161). Keys with no character (arrows,
-// function keys, Alt-modified keys) flush any partial map and dispatch
-// directly.
+// quoted control character fires (D161). A key with no character (an arrow, a
+// function key) is matched by the string a terminal sends for it (keyMap);
+// else it flushes any partial map and is dispatched directly.
 func (e *Engine) handleKeyEvent(ev KeyEvent) {
 	if _, ok := mapKeyRune(ev); !ok {
+		if lhs, rhs, ok := e.keyMap(ev); ok {
+			e.mapPending = nil
+			e.expandMap(lhs, rhs)
+			return
+		}
 		e.flushMapPending()
 		e.dispatchSpecial(ev)
 		return
@@ -479,9 +484,13 @@ func isStrictPrefixOfTermKey(tk map[string]KeyEvent, s string) bool {
 }
 
 // dispatchSpecial dispatches a key that is no character -- a cursor or
-// function key -- as handleKeyEvent does: a #N map of a function key, else
-// the key itself.
+// function key -- as handleKeyEvent does: a map of the key, else the key
+// itself.
 func (e *Engine) dispatchSpecial(ev KeyEvent) {
+	if lhs, rhs, ok := e.keyMap(ev); ok {
+		e.expandMap(lhs, rhs)
+		return
+	}
 	if rhs, ok := e.funcKeyMap(ev); ok {
 		e.replay(decodeKeys(rhs), true)
 		return

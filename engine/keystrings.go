@@ -1,6 +1,9 @@
 package engine
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // The strings the terminal's cursor and editing keys send. nvi installs them
 // as maps (cl/cl_term.c cl_term_init): in command mode each key's string is
@@ -62,4 +65,108 @@ func (e *Engine) queuedKeyString(rs []rune) (string, SpecialKey, bool) {
 		return seq, k, !input // the others are no maps in text input
 	}
 	return "", KeyNone, false
+}
+
+// keyMap returns the map whose left side is the keys held for a map and then
+// the key ev, a key that is no character. nvi reads such a key as the string
+// the terminal sends, so ":map ^V<PgUp> ..." maps it (D608). The host gives
+// the key, not its string: the end of a left side is taken as a string for ev
+// in any of the forms terminals use, so a startup file's maps work in a
+// terminal of another type and in a GUI, too.
+func (e *Engine) keyMap(ev KeyEvent) (lhs, rhs string, ok bool) {
+	table := e.activeMapTable()
+	if len(table) == 0 || e.mapSuppressed() {
+		return "", "", false
+	}
+	held := pendingString(e.mapPending)
+	for l, r := range table {
+		// Of two forms of one key take the first, not a random one.
+		seq, begins := strings.CutPrefix(l, held)
+		if !begins || ok && l > lhs {
+			continue
+		}
+		if k, isKey := parseKeyString(seq); isKey && k == ev {
+			lhs, rhs, ok = l, r, true
+		}
+	}
+	return lhs, rhs, ok
+}
+
+var (
+	// ss3Keys end <escape> O, and <escape> [ 1 ; m.
+	ss3Keys = map[byte]KeyEvent{
+		'A': {Key: KeyUp}, 'B': {Key: KeyDown}, 'C': {Key: KeyRight}, 'D': {Key: KeyLeft},
+		'H': {Key: KeyHome}, 'F': {Key: KeyEnd},
+		'P': {Key: KeyFunc, FuncN: 1}, 'Q': {Key: KeyFunc, FuncN: 2},
+		'R': {Key: KeyFunc, FuncN: 3}, 'S': {Key: KeyFunc, FuncN: 4},
+	}
+	// csiKeys end <escape> [, in addition to those.
+	csiKeys = map[byte]KeyEvent{
+		'L': {Key: KeyInsert}, 'Z': {Key: KeyBacktab},
+		'a': {Key: KeyUp, Mods: ModShift}, 'b': {Key: KeyDown, Mods: ModShift},
+		'c': {Key: KeyRight, Mods: ModShift}, 'd': {Key: KeyLeft, Mods: ModShift},
+	}
+	// tildeKeys are the numbers in <escape> [ n ~.
+	tildeKeys = map[int]KeyEvent{
+		1: {Key: KeyHome}, 2: {Key: KeyInsert}, 3: {Key: KeyDelete}, 4: {Key: KeyEnd},
+		5: {Key: KeyPageUp}, 6: {Key: KeyPageDown}, 7: {Key: KeyHome}, 8: {Key: KeyEnd},
+	}
+)
+
+// tildeFuncKeys are the numbers of <F1>, <F2>, ... in <escape> [ n ~.
+var tildeFuncKeys = []int{11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 24, 25, 26, 28, 29, 31, 32, 33, 34}
+
+func init() {
+	for i, n := range tildeFuncKeys {
+		tildeKeys[n] = KeyEvent{Key: KeyFunc, FuncN: i + 1}
+	}
+}
+
+// parseKeyString returns the key for which a terminal sends s: a cursor,
+// editing or function key, in the forms of xterm and VT220, with the
+// modifiers of xterm ("^[[1;2A" is Shift-Up).
+func parseKeyString(s string) (KeyEvent, bool) {
+	if len(s) < 3 || s[0] != 0x1b {
+		return KeyEvent{}, false
+	}
+	final := s[len(s)-1]
+	if s[1] == 'O' {
+		k, ok := ss3Keys[final]
+		return k, ok && len(s) == 3
+	}
+	if s[1] != '[' {
+		return KeyEvent{}, false
+	}
+	params := s[2 : len(s)-1]
+	if params == "" {
+		if k, ok := csiKeys[final]; ok {
+			return k, true
+		}
+		k, ok := ss3Keys[final]
+		return k, ok
+	}
+	num, mod, modified := strings.Cut(params, ";")
+	n, err := strconv.Atoi(num)
+	if err != nil {
+		return KeyEvent{}, false
+	}
+	var k KeyEvent
+	var ok bool
+	if final == '~' {
+		k, ok = tildeKeys[n]
+	} else if k, ok = ss3Keys[final]; n != 1 || !modified {
+		ok = false
+	}
+	if modified {
+		m, err := strconv.Atoi(mod)
+		if err != nil || m < 1 || m > 16 {
+			return KeyEvent{}, false
+		}
+		for bit, km := range []Mod{ModShift, ModAlt, ModCtrl} {
+			if (m-1)>>bit&1 != 0 {
+				k.Mods |= km
+			}
+		}
+	}
+	return k, ok
 }
