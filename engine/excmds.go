@@ -432,10 +432,11 @@ func (e *Engine) exShiftLeft(c *exCmd) error  { return e.shift(c, '<') }
 func (e *Engine) shift(c *exCmd, ch rune) error {
 	// Repeated shift characters add levels: :1>> shifts twice, :1<<< thrice
 	// (nvi). The first char was consumed as the command name; count the rest.
+	// They must follow it at once: "> >" is a usage error (ex/ex.c, D527).
 	levels := 1
 	a := []rune(trimExBlanks(c.arg))
 	i := 0
-	for i < len(a) && a[i] == ch {
+	for !c.argBlank && i < len(a) && a[i] == ch {
 		levels++
 		i++
 	}

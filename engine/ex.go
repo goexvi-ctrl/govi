@@ -21,6 +21,7 @@ type exCmd struct {
 	force        bool  // the ! flag
 	buffer       rune  // register name, or 0
 	arg          string
+	argBlank     bool // a blank came before arg
 	def          *exCmdDef
 	newScreen    bool   // command was given capitalized: act in a new split screen
 	pipeRest     string // text after an unescaped '|' separator, run as the next command
@@ -1102,7 +1103,9 @@ func (e *Engine) parseEx(line string) (*exCmd, error) {
 		p.next()
 		c.force = true
 	}
+	start := p.pos
 	p.skipBlanks()
+	c.argBlank = p.pos > start
 	c.arg, c.pipeRest = p.parseArgPipe(c)
 	return c, nil
 }

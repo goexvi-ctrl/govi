@@ -681,7 +681,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi dropped it). KEEP: govi's marks also follow lines moved up; nvi loses them
 - [KEEP] level 2: [D525](#D525) -- :w ./f onto the current file by another spelling (nvi refuses, govi writes) -- decided: keep govi
 - level 3: [D526](#D526) -- Output of !cmd and w !cmd passed through raw by nvi (govi re-lines it)
-- level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
+- [FIXED] level 2: [D527](#D527) -- `> >` and `< <` with a space (nvi usage error, govi double shift)
 - level 3: [D528](#D528) -- \/ and \? addresses not recognized by govi (documented in vi.ref)
 - level 3: [D529](#D529) -- :set window=0 stored as 1 in govi
 - level 2: [D530](#D530) -- backup option value shell-expanded in nvi (quotes removed)
@@ -8781,7 +8781,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D527"></a>
 
-### D527 -- `> >` and `< <` (with a space) are a usage error in nvi, a double shift in govi
+### D527 -- `> >` and `< <` (with a space) are a usage error in nvi, a double shift in govi [FIXED]
 - Kind: behavior
 - Operation(s): `:>`, `:<` with a space between the shift characters
 - Fixture: `f`, 10 lines
@@ -8790,6 +8790,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `2> >` shifts line 2 by two shiftwidths (`%p` shows it indented 16 columns); `2< <` shifts line 2 left; exit 0, no message.
 - Reproduced: hunt3 (excmds F15, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: related [D086](#D086) (shift cursor, flags and counts). `>>` without a space matches.
+- Fixed (2026-12-29, user: follow nvi): the repeated characters count only right after the first one, so `> >`, `> > 2` and `< <` are usage errors and shift nothing. Test: engine/shiftblank_d527_test.go.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D528"></a>
