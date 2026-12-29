@@ -29,7 +29,7 @@ private final class EditorTab {
     }
 
     func refreshButton(active: Bool) {
-        button.label.text = (view.modified ? "\u{2022} " : "") + url.lastPathComponent
+        button.label.text = (view.unsaved ? "\u{2022} " : "") + url.lastPathComponent
         button.setActive(active)
     }
 }
@@ -192,7 +192,11 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         if !Self.selfTestRan, activeIndex >= 0,
            let i = args.firstIndex(of: "-selftest"), i + 1 < args.count {
             Self.selfTestRan = true
-            tabs[activeIndex].view.selfTest(args[i + 1])
+            if args[i + 1] == "closecheck" {
+                selfTestCloseCheck()
+            } else {
+                tabs[activeIndex].view.selfTest(args[i + 1])
+            }
         }
     }
 
@@ -329,34 +333,62 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         }
     }
 
-    // attemptClose closes tab i, prompting first when it has unsaved changes.
+    // attemptClose closes tab i, asking first about each file in it that has
+    // unsaved changes. That is every such file of the tab, not the active
+    // screen's alone: closing the tab ends its other split screens and its
+    // :bg screens too.
     private func attemptClose(at i: Int) {
         let tab = tabs[i]
-        guard tab.view.modified else {
+        guard tab.view.unsaved else {
             closeTab(at: i)
             return
         }
-        let name = tab.url.lastPathComponent
-        let alert = UIAlertController(title: "\u{201C}\(name)\u{201D} has unsaved changes",
-                                      message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Save and Close", style: .default) { [weak self] _ in
-            self?.whenIdle {
-                guard let self = self, let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
-                if tab.view.save() {
-                    self.closeTab(at: i)
-                } else {
-                    self.saveFailed(name: name)
-                }
-            }
-        })
-        alert.addAction(UIAlertAction(title: "Discard Changes", style: .destructive) { [weak self] _ in
-            self?.whenIdle {
-                guard let self = self, let i = self.tabs.firstIndex(where: { $0 === tab }) else { return }
-                self.closeTab(at: i)
-            }
-        })
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(alert, animated: true)
+        select(i) // the questions are about what is in this tab: show it
+        tab.view.beginCloseCheck()
+        askAboutNextUnsaved(tab)
+    }
+
+    // askAboutNextUnsaved asks about the next file of tab that has unsaved
+    // changes, and closes the tab when there is none left to ask about. The
+    // answer comes back through closeAnswered. A displayed screen that is
+    // asked about has become the tab's active screen (nextUnsavedFile), so
+    // the file in question is the one in view.
+    private func askAboutNextUnsaved(_ tab: EditorTab) {
+        guard let i = tabs.firstIndex(where: { $0 === tab }) else { return }
+        switch tab.view.nextUnsavedFile() {
+        case .busy:
+            return // a command is running: nothing was asked, nothing closes
+        case .done:
+            closeTab(at: i)
+        case .file(let file):
+            let name = file.name.isEmpty ? "Untitled" : (file.name as NSString).lastPathComponent
+            let alert = UIAlertController(
+                title: "\u{201C}\(name)\u{201D} has unsaved changes",
+                message: file.background ? "It is in a background screen of this tab." : nil,
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Save and Close", style: .default) { [weak self] _ in
+                self?.whenIdle { self?.closeAnswered(tab, name: name, save: true) }
+            })
+            alert.addAction(UIAlertAction(title: "Discard Changes", style: .destructive) { [weak self] _ in
+                self?.whenIdle { self?.closeAnswered(tab, name: name, save: false) }
+            })
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            present(alert, animated: true)
+        }
+    }
+
+    // closeAnswered acts on the answer to askAboutNextUnsaved's question
+    // about the file name: it is saved or left as it is, and the close goes
+    // on to the tab's next unsaved file. A save that fails stops the close.
+    private func closeAnswered(_ tab: EditorTab, name: String, save: Bool) {
+        guard tabs.contains(where: { $0 === tab }) else { return }
+        if save, let why = tab.view.saveUnsavedFile() {
+            refreshChrome()
+            saveFailed(name: name, reason: why)
+            return
+        }
+        refreshChrome()
+        askAboutNextUnsaved(tab)
     }
 
     private func closeTab(at i: Int) {
@@ -379,11 +411,77 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         select(min(activeIndex, tabs.count - 1))
     }
 
-    func saveFailed(name: String) {
+    // saveFailed says that name was not saved, and why, in the editor's
+    // words: Save and Close refuses what :w refuses (a read-only file, say).
+    private func saveFailed(name: String, reason: String) {
+        var why = reason
+        let hint = "; use ! to override"
+        if why.hasSuffix(hint) {
+            why = String(why.dropLast(hint.count)) + ". To write it anyway, type :w! in the editor."
+        }
         let alert = UIAlertController(title: "Could not save \u{201C}\(name)\u{201D}",
-                                      message: nil, preferredStyle: .alert)
+                                      message: why.isEmpty ? nil : why, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
+    }
+
+    // selfTestCloseCheck drives the close question from the -selftest
+    // closecheck launch argument (touches cannot be injected headlessly). It
+    // changes one file in a split screen and one in a background screen,
+    // leaves the tab's own file unchanged in the active screen, and closes
+    // the tab: the answers are given through closeAnswered, as the alert's
+    // buttons give them. Results are NSLog'd with a GOVI-SELFTEST prefix.
+    private func selfTestCloseCheck() {
+        guard activeIndex >= 0 else { return }
+        let tab = tabs[activeIndex]
+        // Named relative to the working directory: a name too long for the
+        // message line would have vi wait for a key, and eat the next one.
+        let dir = tab.view.workingDirectory
+        let second = dir + "/selftest-second.txt", third = dir + "/selftest-third.txt"
+        try? FileManager.default.removeItem(atPath: second)
+        try? FileManager.default.removeItem(atPath: third)
+        func log(_ what: String) {
+            let alert = presentedViewController as? UIAlertController
+            let read = { (p: String) in (try? String(contentsOfFile: p, encoding: .utf8))
+                .map { $0.replacingOccurrences(of: "\n", with: "$") } ?? "(no file)" }
+            NSLog("GOVI-SELFTEST-CLOSE: %@: tabs=%d alert=[%@] message=[%@] active=[%@] second=[%@] third=[%@]",
+                  what, tabs.count, alert?.title ?? "none", alert?.message ?? "",
+                  (tab.view.filePath as NSString).lastPathComponent, read(second), read(third))
+        }
+        // Each step runs once the alert of the one before is up or gone.
+        var steps: [() -> Void] = []
+        func run() {
+            guard !steps.isEmpty else { return }
+            steps.removeFirst()()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { run() }
+        }
+        func answer(_ name: String, save: Bool) {
+            dismiss(animated: false) { [weak self] in
+                self?.closeAnswered(tab, name: name, save: save)
+            }
+        }
+        steps = [
+            { [self] in
+                tab.view.feedKeys(":Edit selftest-third.txt\rithird\u{1b}:bg\r")
+                tab.view.feedKeys(":Edit selftest-second.txt\risecond\u{1b}:set readonly\r\u{17}")
+                NSLog("GOVI-SELFTEST-CLOSE: setup: activeModified=%d unsaved=%d",
+                      tab.view.activeScreenModified ? 1 : 0, tab.view.unsaved ? 1 : 0)
+                log("before")
+                attemptClose(at: activeIndex)
+            },
+            { log("asked 1"); answer("selftest-second.txt", save: true) },
+            { [self] in
+                log("refused")
+                dismiss(animated: false) { [self] in
+                    tab.view.feedKeys(":set noreadonly\r")
+                    attemptClose(at: activeIndex)
+                }
+            },
+            { log("asked 2"); answer("selftest-second.txt", save: true) },
+            { log("asked 3"); answer("selftest-third.txt", save: false) },
+            { log("closed") },
+        ]
+        run()
     }
 
     // MARK: - Navigation bar

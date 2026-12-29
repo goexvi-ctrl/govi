@@ -65,6 +65,13 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return String(cString: c)
     }
 
+    // filePath is the file the active screen edits ("" for a buffer with
+    // no name).
+    var filePath: String {
+        guard handle != 0 else { return "" }
+        return bridgeString(GoviFilePath(handle))
+    }
+
     // setWorkingDirectory moves the editor to dir, as :cd would.
     func setWorkingDirectory(_ dir: String) {
         guard handle != 0 else { return }
@@ -146,24 +153,65 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         handle = 0
     }
 
-    // modified reports unsaved changes; mid-command (the tab strip refreshed
-    // from the interrupt poll's pump) it is what the engine last said.
-    var modified: Bool {
-        if !engineBusy {
-            lastModified = GoviModified(handle) != 0
+    // unsaved reports whether closing the tab would lose text: unsaved
+    // changes in any of its screens, the other split screens and those put
+    // away with :bg included. Mid-command (the tab strip refreshed from the
+    // interrupt poll's pump) it is what the engine last said.
+    var unsaved: Bool {
+        if handle != 0 && !engineBusy {
+            lastUnsaved = GoviUnsaved(handle) != 0
         }
-        return lastModified
+        return lastUnsaved
     }
-    private var lastModified = false
+    private var lastUnsaved = false
 
-    // save writes the buffer to its file (":w"); returns success. It fails
-    // mid-command rather than write a half-done buffer (callers wait for the
-    // command with afterCommand).
-    func save() -> Bool {
-        guard !engineBusy else { return false }
-        let ok = GoviSave(handle, nil) == 0
+    // activeScreenModified reports unsaved changes in the active screen
+    // alone, which is all a close used to look at (the selftest's contrast).
+    var activeScreenModified: Bool { handle != 0 && !engineBusy && GoviModified(handle) != 0 }
+
+    // The close check: closing the tab ends every screen in it, so the tab
+    // controller asks about each file with unsaved changes in turn.
+    // beginCloseCheck starts the walk over them; nextUnsavedFile gives the
+    // next one, and saveUnsavedFile writes the one given last. Like save
+    // before them they are for use between commands (the controller's
+    // whenIdle); mid-command nextUnsavedFile says .busy, which is not a
+    // reason to close.
+    struct UnsavedFile {
+        let name: String     // as the editor has it; "" for a buffer with no name
+        let background: Bool // in a screen put away with :bg
+    }
+
+    enum CloseCheck {
+        case file(UnsavedFile)
+        case done
+        case busy
+    }
+
+    func beginCloseCheck() {
+        guard handle != 0, !engineBusy else { return }
+        GoviCloseCheckBegin(handle)
+    }
+
+    func nextUnsavedFile() -> CloseCheck {
+        guard handle != 0, !engineBusy else { return .busy }
+        let next = GoviCloseCheckNext(handle)
+        if next < 0 { return .busy }
+        if next == 0 { return .done }
+        step() // a displayed screen asked about is the active one now: show it
+        guard handle != 0 else { return .busy }
+        return .file(UnsavedFile(name: bridgeString(GoviCloseCheckName(handle)),
+                                 background: GoviCloseCheckKind(handle) & 2 != 0))
+    }
+
+    // saveUnsavedFile writes the file nextUnsavedFile gave last to its own
+    // name, as :w would in its screen. It returns nil, or why it was not
+    // written, in the editor's words.
+    func saveUnsavedFile() -> String? {
+        guard handle != 0, !engineBusy else { return "A command is running" }
+        let failed = GoviCloseCheckSave(handle, nil) != 0
+        let why = bridgeString(GoviSaveError(handle))
         step()
-        return ok
+        return failed ? why : nil
     }
 
     // syncRecovery flushes the recovery file, once any running command is

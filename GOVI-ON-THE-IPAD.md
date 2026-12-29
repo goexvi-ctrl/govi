@@ -65,7 +65,7 @@ Across the top, from the left:
    files are made in the browser.
 
 Below that is a row of tabs, one for each open file. A dot before a name means
-the file has changes that are not saved. The × closes the tab.
+the tab holds changes that are not saved. The × closes the tab.
 
 The rest is the file. Lines that hold only a `~` are past the end of it. The
 last line of the screen is where messages appear and where you type `:`
@@ -292,6 +292,14 @@ Things to know:
    has open, vi says "already locked, session is read-only".
 *  vi's own split screens still work inside a tab: `:vsplit`, `:E`, `^W` to
    switch, `:bg` and `:fg`. Tap in a screen to make it the active one.
+*  The × closes the whole tab, its split screens and `:bg` screens included.
+   It asks about each file in the tab that has unsaved changes, one at a
+   time, and makes the screen it is asking about the active one. A file in a
+   background screen stays there, and the question says so. The dot on the
+   tab counts these files too.
+*  Save and Close saves the file as `:w` would. If vi refuses to write it, a
+   read-only file for instance, the alert gives vi's reason and the tab stays
+   open.
 
 ### The key bar
 
