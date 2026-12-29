@@ -768,7 +768,7 @@ These were not given a level:
 - [FIXED] [D608](#D608) -- a map of an arrow or another special key did nothing
 - [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
 - level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
-- level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) are ignored by govi
+- [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
 
 ### nvi-bug group
 
@@ -9876,14 +9876,15 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D611"></a>
 
-### D611 -- `[line] vi[sual] [-|.|+|^] [window_size] [flags]` in ex mode: govi ignores the position, the size and the flags
+### D611 -- `[line] vi[sual] [-|.|+|^] [window_size] [flags]` in ex mode: govi ignores the position, the size and the flags [FIXED]
 - Kind: behavior
 - Operation(s): `Q`, then `vi` with an argument
 - Fixture: 100 lines, 24-row screen
 - Keys: `Q`, `50vi -<CR>`, `H`
-- nvi: types the command `50z-` when vi starts (ex/ex_visual.c): line 50 is the last on the screen, `H` goes to line 28. `50vi +`: line 50 is the first; `50vi ^`: lines 6 to 28; `50vi -5` and `50vi .5` take the count as z's (`H` goes to 32 and 43). The flags `#` and `l` set the number and list options.
+- nvi: types the command `50z-` when vi starts (ex/ex_visual.c): line 50 is the last on the screen, `H` goes to line 28. `50vi +`: line 50 is the first; `50vi ^`: lines 6 to 28. The flags `#` and `l` set the number and list options. A window size does not work: nvi types `50z-5`, but `z` takes its size before the type (`50z5-`), so the screen stays whole and the 5 becomes the count of the next command (after `50vi -5`, `H` acts as `5H` and goes to 32).
 - govi: line 50 is in the middle of the screen in every case, as for `50vi` and `50vi .`, where nvi has it there too.
 - Reproduced: 14 cases in a pty on both editors, 2026-12-29 (the flags were read in the source, not run)
+- Fixed (2026-12-29, user: follow nvi): the position and the flags work as in nvi. The window size does what the manual says ("the number of lines initially displayed"), with the screen of vi's own `50z5-`: `50vi -5` shows lines 46 to 50. nvi's stray count is a bug and is not copied. The same fix keeps the small window of a `z` when a terminal reports an unchanged size, as after `:!`, also in a split. 65 cases compared in a pty: the 50 without a window size, or not affected by it, are the same; 60 cases of the window size against nvi's `z` are the same. Test: `engine/exvisual_d611_test.go`.
 - Found by: follow-up of [D532](#D532), 2026-12-29
 
 ## Excluded / not counted

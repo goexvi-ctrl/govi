@@ -794,6 +794,7 @@ func (e *Engine) resizeToOptions() {
 	lines, cols := o.i["lines"], o.i["columns"]
 	dl, dc := o.di["lines"], o.di["columns"]
 	e.Resize(max(lines-1, 1), cols)
+	e.scr.applyWindowOption() // also when the size is the one there was
 	// nvi f_lines: the ^D / ^U size becomes (lines - 1) / 2.
 	e.scr.defScroll = max((lines-1)/2, 1)
 	for _, s := range e.screens {

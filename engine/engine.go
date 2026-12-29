@@ -1088,6 +1088,7 @@ func (e *Engine) RefreshInterval() time.Duration {
 // row.
 func (e *Engine) Resize(rows, cols int) {
 	first := e.termH == 0
+	changed := e.termH != rows+1 || e.termCols != cols
 	e.termH = rows + 1
 	e.termCols = cols
 	if len(e.screens) <= 1 {
@@ -1096,7 +1097,11 @@ func (e *Engine) Resize(rows, cols int) {
 		s.roff, s.coff = 0, 0
 		s.rows = rows
 		s.cols = cols
-		s.applyWindowOption()
+		if first || resized {
+			// A host that comes back from ex mode or a :! tells the size
+			// again; a smaller window from z stays then.
+			s.applyWindowOption()
+		}
 		switch {
 		case first:
 			// nvi common/main.c: the default ^D/^U size is (window + 1) / 2,
@@ -1110,7 +1115,7 @@ func (e *Engine) Resize(rows, cols int) {
 		s.opts.setGeomDefault("lines", rows+1)
 		s.clampCursor()
 		s.scrollToCursor()
-	} else {
+	} else if changed {
 		e.relayout()
 	}
 	// The first screen shows a recovery report saved at open, with the

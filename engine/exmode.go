@@ -732,11 +732,14 @@ func (s *screen) setExCursor(ln int64, col int) {
 
 // exitExMode returns to vi command mode. Entering vi centers the cursor line
 // in the new screen (nvi vi.c v_init sets SC_SCR_CENTER). The cursor goes on to
-// the next nonblank from the column it has (ex_visual.c).
+// the next nonblank from the column it has (ex_visual.c), and a smaller window
+// from an earlier z is back at the window option's size (v_init).
 func (e *Engine) exitExMode() {
 	e.scr.mode = ModeCommand
 	e.scr.colon = nil
 	e.scr.exTranscript, e.scr.exTranscriptInv = nil, nil
+	e.scr.mapRows = e.scr.windowVal()
+	e.scr.minMapRows = e.scr.mapRows
 	e.scr.centerNext = true
 	e.scr.cursor.Col = e.scr.nnbFrom(e.scr.cursor.Line, e.scr.cursor.Col)
 	e.scr.scrollToCursor()
@@ -755,8 +758,9 @@ func (e *Engine) exVisual(c *exCmd) error {
 		// (ex/ex_visual.c).
 		// The entry's syntax has no "!" (nvi ex_cmd.c C_VISUAL_EX): in
 		// ":vi!" it is left over in the argument (D486).
-		if !exVisualArgOK(c.arg) {
-			return fmt.Errorf("Usage: [line] vi[sual] [-|.|+|^] [window_size] [flags]")
+		pos, err := parseVisualArgs(c)
+		if err != nil {
+			return err
 		}
 		// With the open option off ex may not enter vi (ex_visual.c;
 		// D348). nvi's vi-mode :visual is ex_edit, which does not look.
@@ -776,11 +780,6 @@ func (e *Engine) exVisual(c *exCmd) error {
 			lno = clampLine(e.scr, lno)
 			e.scr.cursor = Pos{Line: lno, Col: e.scr.nnbFrom(lno, e.scr.cursor.Col)}
 		}
-		if a := trimExBlanks(c.arg); a != "" && strings.IndexByte("-.+^", a[0]) >= 0 {
-			// nvi types a z command for these, which goes to the first
-			// nonblank.
-			e.scr.cursor.Col = e.scr.nviNonblank(e.scr.cursor.Line)
-		}
 		switch {
 		case e.startup:
 			// A startup file: vi is where the editor goes next anyway.
@@ -795,7 +794,9 @@ func (e *Engine) exVisual(c *exCmd) error {
 			}
 		default:
 			e.exitExMode()
+			e.visualPosition(pos, c.flags)
 		}
+		c.flags = exFlags{}
 		return nil
 	}
 	if trimExBlanks(c.arg) != "" || c.plus {
@@ -823,18 +824,46 @@ func (e *Engine) exVisual(c *exCmd) error {
 	return e.exEdit(c)
 }
 
-// exVisualArgOK checks the argument of ex mode's :visual against nvi's
-// syntax "2c11": an optional - . + or ^, an optional count, then flags
-// (# l p, + and - offsets).
-func exVisualArgOK(arg string) bool {
-	a := strings.TrimLeft(arg, " \t")
-	if a != "" && strings.ContainsRune("-.+^", rune(a[0])) {
-		a = a[1:]
+// parseVisualArgs parses the argument of ex mode's :visual, nvi's syntax "2c11":
+// what :z takes, but for the "=" and a count of zero.
+func parseVisualArgs(c *exCmd) (zArgs, error) {
+	z, err := parseZArgs(c)
+	switch {
+	case err == errAddrOverflow:
+		return z, err
+	case err != nil || z.types&zEqual != 0:
+		return z, fmt.Errorf("Usage: [line] vi[sual] [-|.|+|^] [window_size] [flags]")
+	case z.hasCount && z.count == 0:
+		return z, fmt.Errorf("Count may not be zero")
 	}
-	a = strings.TrimLeft(a, " \t")
-	a = strings.TrimLeft(a, "0123456789")
-	a = strings.TrimLeft(a, " \t")
-	return strings.Trim(a, "#lp+-. \t") == ""
+	return z, nil
+}
+
+// visualPosition places the cursor line where the argument of ex's :visual
+// asks, now that vi has the screen. nvi types vi's z command, as "50z-10"
+// (ex/ex_visual.c), and sets the option a # or l flag names. Without a position
+// character, or with several, it does neither, whatever the count and flags
+// say (D611). Not copied: z takes the window size before its type, "50z10-", so
+// nvi's keys do not set it, and leave the 10 as the count of the next command
+// typed. Here the size is the window's, as the manual has it.
+func (e *Engine) visualPosition(z zArgs, flags exFlags) {
+	typ, ok := map[int]rune{zDash: '-', zDot: '.', zPlus: '+', zCarat: '^'}[z.types]
+	if !ok {
+		return
+	}
+	s := e.scr
+	switch {
+	case flags.hash && !flags.list && !flags.print:
+		s.opts.b["number"] = true
+	case flags.list && !flags.hash && !flags.print:
+		s.opts.b["list"] = true
+	}
+	prev := s.cursor
+	win := int(min(z.count, int64(s.rows)))
+	if e.screenPosition(e.vi, typ, prev.Line, true, win, z.hasCount) {
+		s.cursor.Col = s.nviNonblank(s.cursor.Line)
+	}
+	e.setPrevContext(prev, s.cursor, absLine)
 }
 
 // exVsplit implements :vsplit [file] -- split the screen vertically and edit the

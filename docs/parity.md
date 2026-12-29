@@ -276,7 +276,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `unmap` | yes | ✅ | ✅ | |
 | `v` (vglobal) | yes | ✅ | ✅ | Deliberate difference (D130): govi also accepts `:vg`...`:vglobal`, which nvi does not know |
 | `version` | yes | ✅ | ✅ | Deliberate difference (D481): in ex mode and startup files the text has no final period; govi's version text is its own (D135) |
-| `visual` / `vi` | yes | 🟡 | 🟡 | ex->vi switch; vi-mode `:vi[sual] file` edits that file (nvi C_VISUAL_VI is `ex_edit`), `:Vi` opens it in a split. Open: D521 (after ex's `vi`, nvi shows no output for the first colon command, govi shows it with a continue prompt); D611 (the position, window size and flags of `vi` in ex mode, as in `50vi -`, are accepted and ignored) |
+| `visual` / `vi` | yes | 🟡 | 🟡 | ex->vi switch; vi-mode `:vi[sual] file` edits that file (nvi C_VISUAL_VI is `ex_edit`), `:Vi` opens it in a split. Open: D521 (after ex's `vi`, nvi shows no output for the first colon command, govi shows it with a continue prompt). Deliberate difference: the window size of `vi` in ex mode (`50vi -5`) works as the manual says; nvi passes it on as the count of the next command (D611) |
 | `viusage` | yes | ✅ | ✅ | |
 | `vsplit` | yes | ✅ | ✅ | |
 | `write` | yes | ✅ | ✅ | Deliberate difference (D525): `:w ./f` is a write of the current file `f`; nvi refuses it with "exists, not written". Deliberate difference (D322): nvi adds "write lock was unavailable" on `:w!` of the current file. Writes into the file itself, as nvi does: a link stays a link, hard links see the new text, and the inode, owner and mode are kept (catalog D522). Deliberate differences: (1) before it truncates an existing regular file, govi writes a safety copy of the text to `recdir` in its recovery-file format (option `writecopy`; for another file or an unnamed buffer the copy is named for the target, so `vi -r TARGET` recovers it); if the copy cannot be made the write is refused, saying why ("NAME: no safety copy (WHY), not written; use ! to override"), and `w!` writes without it -- nvi truncates regardless. (2) When a write fails after the truncation, nvi's "NAME: WARNING: FILE TRUNCATED" is followed by "The text is in a recovery file; recover it with vi -r NAME", and that copy is kept, even across `:q!` and a clean exit, until a later write of the whole buffer to that file succeeds. (3) A ^C before the truncation leaves the file untouched; a ^C during the write is reported as a failed write (nvi counts an interrupted write as a success). (4) A forced write (`w!`) of a file without write permission replaces it and keeps its mode (catalog D110, user decision; nvi: Permission denied); only this case uses a temp file and rename. (5) Any failed write makes leaving the buffer need `!` (see `quit`; catalog D523) |
@@ -531,9 +531,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
-  469 are fixed or closed (they match nvi now, apart from remainders noted in
+  470 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 110 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 32 are open. Every open one is cited above by its number.
+  part) and 31 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
