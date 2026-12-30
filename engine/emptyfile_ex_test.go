@@ -2,6 +2,7 @@ package engine
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -217,5 +218,27 @@ func TestEmptyFilePutRead(t *testing.T) {
 	exLines(t, e, "u")
 	if n := e.scr.store.Lines(); n != 0 {
 		t.Fatalf("undo :r: %d lines, want 0", n)
+	}
+}
+
+// A command that reads an empty file gets nothing, not a newline (nvi
+// ex_writefp); a file of one empty line is a newline.
+func TestEmptyFileToCommandD100(t *testing.T) {
+	for _, tc := range []struct{ text, keys, want string }{
+		{"", ":w !cat > OUT\r", ""},
+		{"a\nb\n", ":%d\r:w !cat > OUT\r", ""},
+		{"a\n", "dd:w !cat > OUT\r", ""},
+		{"", "!!cat > OUT\r", ""},
+		{"\n", ":w !cat > OUT\r", "\n"},
+		{"\n", "!!cat > OUT\r", "\n"},
+		{"a\n\n", ":2w !cat > OUT\r", "\n"},
+	} {
+		e, _, path := newTestEngine(t, tc.text)
+		out := path + ".out"
+		drive(e, strings.ReplaceAll(tc.keys, "OUT", out))
+		got, err := os.ReadFile(out)
+		if err != nil || string(got) != tc.want {
+			t.Errorf("%q on %q: %q, %v; want %q", tc.keys, tc.text, got, err, tc.want)
+		}
 	}
 }

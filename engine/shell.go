@@ -964,10 +964,11 @@ func (e *Engine) filterAbandoned() {
 }
 
 // fileBytes returns lines [l1,l2] as a file would hold them, for a command to
-// read. A line that is not there, the one line of an empty file, is an empty
-// one, and so is one that cannot be read, which is reported (TakeReadErr).
+// read: nothing for the one line vi shows of an empty file (D100). A line that
+// cannot be read is an empty one, and is reported (TakeReadErr).
 func (s *screen) fileBytes(l1, l2 int64) *buffer.Bytes {
 	t := new(buffer.Bytes)
+	l2 = min(l2, s.store.Lines())
 	for l1 <= l2 {
 		n, _, err := buffer.WriteLines(s.store, t, l1, l2, false, nil)
 		if l1 += n; err != nil {

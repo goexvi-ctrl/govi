@@ -2531,6 +2531,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 2/2 (vi), batch
 - Notes: `:%d` then `:w` writes 0 bytes in govi too, so only the `!` filter path writes `"\n"`.
 - Fixed (2026-12-07): the ex layer treats an empty file as 0 lines while vi still shows one empty line: `.`, `$` and `%` are 0 (nvi ex_line, ex_range), `:=` prints 0, and a central check (checkEmptyFileAddrs in engine/ex.go; nvi addr_verify with the E_ADDR* flags of ex_cmd.c) gives "Illegal address: the file is empty" / "The X command doesn't permit an address of 0" where nvi does. `:%!` with no output and `:c` with no text no longer leave a phantom line, so `:w` writes 0 bytes (filterLines in engine/shell.go and exInputFinish in engine/exmode.go re-inserted an empty line). `:a`, `:c`, `:pu` and `:r` default to line 0 of an empty file. In batch, 68 of 70 commands on an empty file now match nvi byte for byte. Left: `:%s/x/y/` on an empty file says "Invalid address" (nvi "No match found"; see [D080](#D080)). Tests: engine/emptyfile_ex_test.go. (Left part done since: matches nvi, 2026-12-29.)
+- Fixed (2026-12-30, user: follow nvi): `:w !cmd` and `!!cmd` on an empty file, or after `:%d`, give the command nothing to read, as nvi's ex_writefp does, where govi sent a newline: `:w !wc -c` says 0, and `:w !cat > out` makes the same file as `:w out`. A file of one empty line is still a newline. Test: engine/emptyfile_ex_test.go TestEmptyFileToCommandD100.
 - Found by: exedit "empty buffer model -- 0 lines (nvi) vs one empty line (govi)"
 
 <a id="D101"></a>
