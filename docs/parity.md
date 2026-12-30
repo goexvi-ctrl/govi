@@ -254,11 +254,11 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept). Deliberate differences: opening a file that has a recovery file says "recovery file exists; use :recover % to restore it" (D352); recovery-file names and format are govi's own (D244, D132); files in `recdir` that belong to another user are not used (D603) |
 | `resize` | yes | ✅ | ✅ | grow/shrink current split |
 | `rewind` | yes | ✅ | ✅ | |
-| `s` (substitute) | yes | ✅ | ✅ | Deliberate differences: (D090) the case escapes convert Unicode letters in govi, ASCII only in nvi; (D535) a failed `:s` with a `\|` in its pattern or replacement does not ring the bell or, in ex mode, report discarded commands, as nvi does though there were none; (D090) a mode `\U` / `\L` after a pending one-shot `\u` / `\l` keeps the one-shot, so `\u\L&` capitalizes (`hELLO` -> `Hello`) and `\l\UBAR` gives `bAR`; nvi keeps one case state, so the mode drops the one-shot (`hello`, `BAR`); the rest is nvi's: a one-shot after a mode ends the mode (`\Ubar\ubaz` -> `BARBaz`, `\L\uXX\E!` -> `XX!`), `\e` / `\E` end a mode and a pending one-shot alike, and a later one-shot or mode replaces an earlier one of the same kind. Where nvi has bugs govi keeps its own result: a flag directly after a count (`s/a/b/ 1g`) works (D273, D402); a count of 0 matches nothing (D299); a count of 2^32 or more is not wrapped (D403); `\>` matches at the start of a later match of a `g` substitution (D338); the cursor after `y` at a `c` prompt stays on the last change (D233); govi also accepts `:sub`...`:substitute` (D130) |
+| `s` (substitute) | yes | ✅ | ✅ | Deliberate differences: (D090) the case escapes convert Unicode letters in govi, ASCII only in nvi; (D535) a failed `:s` with a `\|` in its pattern or replacement does not ring the bell or, in ex mode, report discarded commands, as nvi does though there were none; (D090) a mode `\U` / `\L` after a pending one-shot `\u` / `\l` keeps the one-shot, so `\u\L&` capitalizes (`hELLO` -> `Hello`) and `\l\UBAR` gives `bAR`; nvi keeps one case state, so the mode drops the one-shot (`hello`, `BAR`); the rest is nvi's: a one-shot after a mode ends the mode (`\Ubar\ubaz` -> `BARBaz`, `\L\uXX\E!` -> `XX!`), `\e` / `\E` end a mode and a pending one-shot alike, and a later one-shot or mode replaces an earlier one of the same kind. Where nvi has bugs govi keeps its own result: a flag directly after a count (`s/a/b/ 1g`) works (D273, D402); a count of 2^32 or more is not wrapped (D403); `\>` matches at the start of a later match of a `g` substitution (D338); the cursor after `y` at a `c` prompt stays on the last change (D233); govi also accepts `:sub`...`:substitute` (D130) |
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
 | `set` | yes | ✅ | ✅ | Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` can be set but do nothing (D139, D137, D561) |
 | `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
-| `source` | yes | ✅ | ✅ | |
+| `source` | yes | ✅ | ✅ | Deliberate difference (D630): a `:s` or `/pat` without its closing delimiter ends at the end of its line, as when typed; nvi takes the lines after it into the replacement or the pattern |
 | `stop` | yes | ✅ | — | job control; terminal only |
 | `suspend` | yes | ✅ | — | job control; terminal only |
 | `t` (copy) | yes | ✅ | ✅ | |
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 629 entries (D001-D629).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 630 entries (D001-D630).
   489 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 140 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 141 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D629).
+  (D248-D630).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D629, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D630, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 629 (D001-D629). D258-D629 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 630 (D001-D630). D258-D630 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -787,6 +787,7 @@ These were not given a level:
 - [FIXED] level 3: [D627](#D627) -- blanks at the end of a line in a startup or `:so` file are dropped (a map loses its last blank, `set filec=\<Tab>` its value)
 - [KEEP] level 4: [D628](#D628) -- cscope connections belong to one screen in nvi; govi shares them between the screens -- decided: keep
 - [KEEP] level 5: [D629](#D629) -- quitting after a `:!cmd` leaves the cursor on a new line below the old continue prompt; nvi at the start of the prompt's line -- decided: keep
+- [KEEP] level 4: [D630](#D630) -- in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at its own line; nvi takes the following lines into the replacement or the pattern -- decided: keep
 
 ### nvi-bug group
 
@@ -806,7 +807,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D629 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D630 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -966,6 +967,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D626](#D626) | KEEP | a colon line that is only an address (`:5`) sets the mark that `''` goes to; nvi sets it only when a command follows | user (2026-12-30) |
 | [D628](#D628) | KEEP | cscope connections are shared by all screens; in nvi each screen has its own and a new one starts with none | user (2026-12-30) |
 | [D629](#D629) | KEEP | quitting after a `:!cmd` ends the continue prompt's line, so the shell's prompt has a line of its own; nvi writes the shell's prompt over it | user (2026-12-30) |
+| [D630](#D630) | KEEP | in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at the end of its line, as when typed; nvi puts the lines after it into the replacement or the pattern | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10232,7 +10234,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the blanks are part of the command, as on a typed line: `q` inserts "x ", filec is a \<tab>, tags is "a ".
 - govi: the blanks were removed before the command was run: "x", an empty filec, "a". A blank after a ^V was kept.
 - Reproduced: 2026-12-30
-- Fixed (2026-12-30, user: follow nvi): only the blanks in front of a line are dropped. Commands that take no text (`set ts=4 `, `w `, `e `) work as before with blanks after them. Compared for 75 commands in a `:so` file, in .exrc and in EXINIT. Left: in a `:so` file, a `:s` with no closing delimiter takes the lines after it into its replacement in nvi (seen here, not a matter of blanks). Tests: engine/rcblanks_d627_test.go.
+- Fixed (2026-12-30, user: follow nvi): only the blanks in front of a line are dropped. Commands that take no text (`set ts=4 `, `w `, `e `) work as before with blanks after them. Compared for 75 commands in a `:so` file, in .exrc and in EXINIT. A `:s` with no closing delimiter in a `:so` file is [D630](#D630). Tests: engine/rcblanks_d627_test.go.
 - Found by: regression check of all entries (2026-12-30)
 
 <a id="D628"></a>
@@ -10260,6 +10262,20 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 2026-12-30 (20 cases)
 - KEEP (user, 2026-12-30): the shell's prompt starts on a clean line. Do not ask about it again. Test: cmd/govi/pty_test.go TestPtyQuitEndsPromptLine.
 - Found by: regression check of all entries (2026-12-30), under [D307](#D307)
+
+<a id="D630"></a>
+
+### D630 -- A `:s` or `/pat` without its closing delimiter in a `:so` file [KEEP]
+- Kind: behavioral
+- Operation(s): `:so file` where a line is `s/pat/repl`, `s/pat` or `/pat`, with no closing delimiter
+- Fixture: `"xa1\nxa2\nxa3\n"`, and a file s with the lines `s/a/x` and `set nu`
+- Keys: `1G`, `:so s<CR>`
+- nvi: line 1 becomes three lines, "xx", "set nu" and "1", and `set nu` is not run. The whole file is one string, and the scan for the closing delimiter (ex/ex.c:758) stops only at the delimiter or the end of the string, so the newline and the lines after it go into the replacement. With `s/a/x` as the only line, "xa1" is split into "xx" and "1". After `s/a` or `/a2` the lines go into the pattern: "No match found" or "Pattern not found", and the rest of the file is not run. A delimiter in a later line is taken as the closing one.
+- govi: the command ends at the end of its line, as when it is typed: line 1 is "xx1", then `set nu` runs.
+- Same in both: a closed `s/a/x/`, `s/a/x` as the last line of a file with no final newline, `g/a2/s/a/Q`, the command typed at the colon, and a script read from standard input by `ex -s`.
+- Reproduced: 2026-12-30 (17 cases)
+- KEEP (user, 2026-12-30): nvi's result looks like a bug, since the commands of the script end up in the text. Do not ask about it again. Test: engine/sourcedelim_d630_test.go.
+- Found by: regression check of all entries (2026-12-30), under [D425](#D425)
 
 ## Excluded / not counted
 
