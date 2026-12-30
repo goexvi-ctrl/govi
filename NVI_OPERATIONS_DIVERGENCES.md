@@ -777,7 +777,7 @@ These were not given a level:
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
 - [FIXED] level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
 - [KEEP] level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message above the command's output, nvi loses it -- decided: keep govi
-- level 4: [D620](#D620) -- a filter whose command is killed by a signal: nvi replaces the lines with what it wrote, govi keeps the lines
+- [KEEP] level 4: [D620](#D620) -- a filter whose command is killed by a signal: nvi replaces the lines with what it wrote, govi keeps the lines -- decided: keep govi
 - level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
 
 ### nvi-bug group
@@ -953,6 +953,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D610](#D610) | KEEP | a name below a regular file (`f/x`) opens with a warning that `f` is not a directory; a write to it says the same | user (2026-12-29) |
 | [D612](#D612) | KEEP | `:1,3p\|!cmd` from vi: the printed lines are shown above the output of the command; nvi loses them | user (2026-12-29) |
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
+| [D620](#D620) | KEEP | a filter whose command is killed by a signal leaves the lines in place; nvi replaces them with what it wrote | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10073,7 +10074,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D620"></a>
 
-### D620 -- A filter whose command is killed by a signal
+### D620 -- A filter whose command is killed by a signal [KEEP]
 - Kind: behavioral
 - Operation(s): `!` filter, `:[range]!cmd`
 - Fixture: a file of ten lines
@@ -10082,6 +10083,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the same message, but the lines stay and what the command wrote is dropped.
 - Reproduced: 2026-12-29, 5 cases
 - Notes: a command that exits nonzero has its output put in by both. A filter whose shell cannot start keeps the lines in govi by decision ([D413](#D413)). `^C` in the editor is [D449](#D449).
+- KEEP (user, 2026-12-29): govi keeps the lines, as for a filter stopped with `^C` ([D236](#D236), [D449](#D449)) and one whose shell cannot start. Do not ask about it again.
 - Found by: comparison for [D014](#D014), 2026-12-29
 
 <a id="D621"></a>

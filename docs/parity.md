@@ -82,7 +82,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `<space>` | yes | ✅ | ✅ | move right by columns |
-| `!` | yes | 🟡 | 🟡 | filter lines through a command (operator). Open: D620 when the command is killed by a signal nvi replaces the lines with what it wrote, govi keeps them. Deliberate difference (D547): with no sentence end before the end of the file `!)` from column 0 includes the last line, nvi leaves it out. Deliberate differences: D205 govi echoes the expanded command; D236 `^C` aborts the filter and keeps the range (nvi deletes it) |
+| `!` | yes | ✅ | ✅ | filter lines through a command (operator). Deliberate difference (D620): when the command is killed by a signal nvi replaces the lines with what it wrote, govi keeps them. Deliberate difference (D547): with no sentence end before the end of the file `!)` from column 0 includes the last line, nvi leaves it out. Deliberate differences: D205 govi echoes the expanded command; D236 `^C` aborts the filter and keeps the range (nvi deletes it) |
 | `"` | yes | ✅ | ✅ | select a buffer for the next yank, delete or put |
 | `#` | yes | ✅ | ✅ | increment/decrement number under cursor. Deliberate difference (D589): when it fails after skipping blanks, nvi leaves the cursor on the character after them; govi does not move it |
 | `$` | yes | ✅ | ✅ | move to last column |
@@ -206,7 +206,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `^D` (scroll) | yes | ✅ | ✅ | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode; after other typed text it is ignored (D618) |
-| `!` | yes | 🟡 | 🟡 | filter/run shell command. Open: D620 a filter killed by a signal, see `!` in section 1. Deliberate differences: after `:w\|!cmd` and `:1,3p\|!cmd` govi shows the write message and the lines, above the output, where nvi loses them (D612, D619); govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
+| `!` | yes | ✅ | ✅ | filter/run shell command. Deliberate differences: a filter killed by a signal keeps the lines (D620); after `:w\|!cmd` and `:1,3p\|!cmd` govi shows the write message and the lines, above the output, where nvi loses them (D612, D619); govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
 | `#` | yes | ✅ | ✅ | display numbered lines. Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `&` | yes | ✅ | ✅ | repeat substitution |
 | `*` | yes | ✅ | ✅ | execute buffer (alias of `@`). Deliberate difference (D494, D084): govi accepts an address (`:2*a` runs like `:2@a`) where nvi says "Usage: * [buffer]", and bare `:*a` runs the buffer where nvi fails ("unable to retrieve line 0") on a vi-yanked line |
@@ -499,11 +499,11 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 97 match nvi and
-  5 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 98 match nvi and
+  4 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 64 matching nvi
-  and 9 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 65 matching nvi
+  and 8 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** all 81 nvi options are settable: 61 are functional (54 match nvi, 7
@@ -518,8 +518,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 621 entries (D001-D621).
   496 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 123 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 2 are open.
+  Notes), 124 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 1 is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
