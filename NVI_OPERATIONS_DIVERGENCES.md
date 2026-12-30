@@ -2522,7 +2522,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D101"></a>
 
-### D101 -- :a / :i / :c from vi: no ex input screen; erase keys and `<Esc>` act as in vi [FIXED]
+### D101 -- :a / :i / :c from vi: no ex input screen; erase keys and `<Esc>` act as in vi [KEEP (screen, typeahead, editing keys)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:append` `:insert` `:change` from vi
 - Fixture: `f8` ; `F`
@@ -2532,6 +2532,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the resulting file and cursor line are identical for `:2a :a :0a :$a :2i :0i :1i :2c :2,4c :%c`, the empty forms, and undo. The `"."` terminator, `".."`, `" ."`, `".  "`, ranges, `!`, counts, and the empty buffer also match.
 - Fixed (2026-12-07): from vi, a/i/c show the ex input screen as a bottom block (command line, "Entering ex input mode.", lines, the line being typed, then the continue prompt); `<Esc>` and ^X are text; an interrupt drops the line being typed and returns with "Interrupted"; text after `|` is input (`:2a|x` used to run :x). Left: nvi scrolls the whole screen; nvi flushes typeahead sent with the command; BS/^T follow the tty's stty in nvi. Tests: TestExInputScreenFromVi, frontend/grid TestComposeOverlayExInput. Correction: the entry's `:a|foo` note is wrong; nvi appends foo, then reads more lines.
+- KEEP (user, 2026-12-29), for what was left: (1) nvi scrolls the file up a row for each line typed and shows the change at the end; govi leaves the file in place and shows the new lines when the input ends. (2) nvi throws away text that arrives together with the command, as in a paste, and waits; govi takes it. (3) nvi leaves the line to the terminal, so a Backspace that is not its erase character puts `^H` in the file, and `^T` prints a load line on macOS; in govi Backspace always erases and `^T` is text. Do not ask about it again.
 - Found by: exedit "a / i / c in vi mode -- display mode"; insmap ":append/:insert/:change from vi ... -- ex input screen"
 
 <a id="D102"></a>
@@ -7954,8 +7955,9 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: exit 1, "script, 1: Global/v command running when the file/screen changed", then "Ex command failed: pending commands discarded" (ex/ex.c).
 - govi: the buffer is clean after `|w`, so `:q` quits (before [D456](#D456) it refused with "No write since last change" because the buffer was wrongly still modified).
 - Reproduced: fixd456 agent (batch), 2026-12-09
-- Fixed (2026-12-09, user: lean on Grok): a `:g` or `:v` body command that quits, switches files or switches screens runs, then fails with "Global/v command running when the file/screen changed" and "Ex command failed: pending commands discarded"; the rest of the global and the script stop, as ex.c's SC_EXIT / SC_FSWITCH / SC_SSWITCH check does. `g/h/s/h/j/|w|q` exits 1 and leaves `jello` / `world`. A command that fails first (`:q` on a modified buffer, `:n` with no next file) does not get the global line. An addressed `@` reports "@ with range running when the file/screen changed". Left: `:q` on a modified buffer keeps govi's wording ([D194](#D194), kept); a vi-mode file switch shows the global message without its period (shared status row); [D473](#D473). Tests: engine/globalfs_d466_test.go TestGlobalFileScreenQuit, TestGlobalFileScreenSwitch, TestGlobalFileScreenViAndEx, TestGlobalScreenCommands, TestAddressedAtFileScreen; cmd/govi/batchglobal_test.go TestRun_exBatchGlobalFileScreen.
+- Fixed (2026-12-09, user: lean on Grok): a `:g` or `:v` body command that quits, switches files or switches screens runs, then fails with "Global/v command running when the file/screen changed" and "Ex command failed: pending commands discarded"; the rest of the global and the script stop, as ex.c's SC_EXIT / SC_FSWITCH / SC_SSWITCH check does. `g/h/s/h/j/|w|q` exits 1 and leaves `jello` / `world`. A command that fails first (`:q` on a modified buffer, `:n` with no next file) does not get the global line. An addressed `@` reports "@ with range running when the file/screen changed". Left: `:q` on a modified buffer keeps govi's wording ([D194](#D194), kept); [D473](#D473). Tests: engine/globalfs_d466_test.go TestGlobalFileScreenQuit, TestGlobalFileScreenSwitch, TestGlobalFileScreenViAndEx, TestGlobalScreenCommands, TestAddressedAtFileScreen; cmd/govi/batchglobal_test.go TestRun_exBatchGlobalFileScreen.
 - Also (hunt2, 2026-12-10): an ordinary `q|p` outside `:g` is [D495](#D495).
+- Rechecked 2026-12-29: `:g/v/e! f` from vi shows the global message with its period, the file status below it and the continue prompt, as nvi does (the period was once missing). For a new screen (`:g/four/E f`) nvi draws the message over and asks on a row between the screens; govi shows it on the new screen's status row.
 - Found by: fixd456 agent
 
 <a id="D467"></a>
@@ -8441,7 +8443,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no report in any of these.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (vi), 1/1 (Q mode, four forms)
 - Notes: nvi ex/ex_append.c ex_aci calls del() for `c`, which counts L_DELETED (common/delete.c); the text input itself counts nothing (as [D191](#D191) says). govi reports `:2,4d` alone ("3 lines deleted") but not when text input follows. Not an nvi bug.
-- Fixed (2026-12-10, follow nvi): `:c` counts the lines it deletes (ex_aci calls del), and a command line that ends in ex text input reports when the input ends: in vi on the status row after the continue prompt, in Q mode before the next `:` prompt, and after an interrupt as "Interrupted; 3 lines deleted". `:2,4d|a` reports too. Respects report. Left: nvi scrolls the whole screen for the input. Tests: engine/undodot_d499_test.go TestExInputReportD500.
+- Fixed (2026-12-10, follow nvi): `:c` counts the lines it deletes (ex_aci calls del), and a command line that ends in ex text input reports when the input ends: in vi on the status row after the continue prompt, in Q mode before the next `:` prompt, and after an interrupt as "Interrupted; 3 lines deleted". `:2,4d|a` reports too. Respects report. nvi scrolls the whole screen for the input; kept, see [D101](#D101). Tests: engine/undodot_d499_test.go TestExInputReportD500.
 - Found by: hunt1
 
 <a id="D501"></a>

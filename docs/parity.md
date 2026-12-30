@@ -214,11 +214,11 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `=` | yes | ✅ | ✅ | print line number |
 | `>` | yes | ✅ | ✅ | shift right |
 | `@` | yes | ✅ | ✅ | execute buffer. Deliberate difference (D415): a multi-line buffer runs top to bottom; nvi runs its lines bottom first |
-| `append` | yes | 🟡 | 🟡 | buffer result correct. Open: D101, D500 (in vi nvi scrolls the whole screen for the ex input display, govi keeps the vi screen; nvi flushes typeahead sent with the command; BS and ^T follow the tty settings in nvi). Deliberate difference (D346): in a script the lines of the text count as script lines, so error line numbers differ |
+| `append` | yes | ✅ | ✅ | buffer result correct. Deliberate differences (D101), from vi: nvi scrolls the whole screen for the ex input display, govi keeps the vi screen; nvi throws away text sent together with the command, govi takes it; Backspace and `^T` follow the tty settings in nvi, in govi Backspace erases and `^T` is text. Deliberate difference (D346): in a script the lines of the text count as script lines, so error line numbers differ |
 | `abbreviate` | yes | ✅ | ✅ | Deliberate difference (D537): when an expansion exceeds the limit, as `:ab aa aa x` does, nvi leaves a discarded character on the screen until <Esc> |
 | `args` | yes | ✅ | ✅ | list correct, also when it is too long for one line |
 | `bg` | yes | ✅ | ✅ | background current screen |
-| `change` | yes | 🟡 | 🟡 | same ex-input display differences as `append` (D101, D500); see `append` |
+| `change` | yes | ✅ | ✅ | same deliberate differences in the ex input as `append` (D101); see `append` |
 | `cd` | yes | ✅ | ✅ | Deliberate difference (D392): nvi crashes on `cd` in a startup script (EXINIT, .exrc); govi runs it |
 | `chdir` | yes | ✅ | ✅ | see `cd` (D392) |
 | `copy` | yes | ✅ | ✅ | |
@@ -230,9 +230,9 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | ✅ | ✅ | Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
 | `fg` | yes | ✅ | ✅ | foreground a backgrounded screen |
-| `global` | yes | 🟡 | 🟡 | Open: D466 (a vi-mode file switch inside `:g` shows the global message without its period) |
+| `global` | yes | ✅ | ✅ | |
 | `help` | yes | ✅ | ✅ | |
-| `insert` | yes | 🟡 | 🟡 | same ex-input display differences as `append` (D101, D500); see `append` |
+| `insert` | yes | ✅ | ✅ | same deliberate differences in the ex input as `append` (D101); see `append` |
 | `join` | yes | ✅ | ✅ | On the last line, or as `:$join`, with `nofixeol` (govi only) it removes the final newline, but not in a `:g` (D600) |
 | `k` | yes | ✅ | ✅ | set mark (alias of `mark`). Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `list` | yes | ✅ | ✅ | |
@@ -501,8 +501,8 @@ Differences that belong to no single command or option above.
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
   program corrupted). Of the 102 vi-command rows in section 1, all match nvi,
   apart from the deliberate differences listed in their Notes.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 66 matching nvi
-  and 7 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 70 matching nvi
+  and 3 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** all 81 nvi options are settable: 61 are functional (54 match nvi, 7
