@@ -46,6 +46,16 @@ GOVI_GIT     := $(wildcard $(GOVI_ROOT)/.git/HEAD $(GOVI_ROOT)/.git/index)
 # Written before each libgovi build so a dirty tree gets a fresh build timestamp.
 GOVI_VERSION_FLAGS := $(GOVI_BUILD)/version.flags
 
+# The architectures GOVI_BIN was last built for, rewritten only when they
+# change. Without it, make release after a plain make finds a GoVi for one
+# architecture up to date and ships that in the universal image.
+GOVI_ARCH_STAMP := $(GOVI_BUILD)/archs
+
+.PHONY: govi-arch-force
+$(GOVI_ARCH_STAMP): govi-arch-force
+	@mkdir -p $(GOVI_BUILD)
+	@echo "$(GOVI_ARCHS)" | cmp -s - $@ || echo "$(GOVI_ARCHS)" > $@
+
 # Rebuild libgovi on every make when the tree is dirty so :version's build
 # timestamp reflects this build, not an earlier cached artifact. Forces a full
 # cgo re-archive each iteration while developing with local edits.
@@ -67,7 +77,7 @@ govi-app: $(GOVI_APP)
 # slice links the cgo c-archive built for the matching Go arch. The generated
 # libgovi.h is identical for every 64-bit arch, so one copy serves the Bridging
 # header for all slices.
-$(GOVI_BIN): $(GOVI_VERSION) $(GOVI_GO_SRC) $(GOVI_BRIDGE_GO) $(GOVI_MOD) $(GOVI_GIT) $(GOVI_SWIFT_SRC) $(GOVI_GUI_DIR)/macos/Bridging.h
+$(GOVI_BIN): $(GOVI_VERSION) $(GOVI_GO_SRC) $(GOVI_BRIDGE_GO) $(GOVI_MOD) $(GOVI_GIT) $(GOVI_SWIFT_SRC) $(GOVI_GUI_DIR)/macos/Bridging.h $(GOVI_ARCH_STAMP)
 	@mkdir -p $(GOVI_BUILD)
 	@$(GOVI_VERSION) > $(GOVI_VERSION_FLAGS)
 	@set -e; slices=""; \
