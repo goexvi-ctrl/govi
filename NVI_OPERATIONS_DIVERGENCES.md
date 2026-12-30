@@ -453,7 +453,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D296](#D296) -- `:r file` shows no "N lines, M characters" message -- [FIXED] 2026-12-08
 - [FIXED] level 5: [D297](#D297) -- ex output in a split screen is drawn at the bottom of the terminal, not inside the screen; the divider is not in reverse video -- fixed 2026-12-08
 - [FIXED] level 5: [D298](#D298) -- a prefix of an option name (`:set fo?`) found a govi-only option -- fixed 2026-12-08
-- [KEEP] level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
+- [FIXED] level 5: [D299](#D299) -- `:s/a/b/ 0` -- nvi runs to the last line, govi substitutes nothing
 - [FIXED] level 5: [D300](#D300) -- `:s` with an overflowing count -- nvi says "Count overflow", govi nothing -- [FIXED] 2026-12-08
 - [FIXED] level 4: [D301](#D301) -- a failing `:w !cmd` / `:r !cmd` does not stop a batch script in govi -- [FIXED] 2026-12-08
 - [CLOSED] level 5: [D302](#D302) -- `:!false` in vi mode -- matches nvi at HEAD (2026-12-08)
@@ -899,7 +899,6 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D205](#D205) | KEEP | echo of the expanded ! command | user (2026-12-08) |
 | [D208](#D208) | KEEP | repaint while a command is pending | user (2026-12-08) |
 | [D291](#D291) | KEEP | cursor stays after ^C on the : / line | user (2026-12-08) |
-| [D299](#D299) | KEEP | `:s` count 0 substitutes nothing | user (2026-12-08) |
 | [D308](#D308) | KEEP | `:e` of an unreadable file is refused | user (2026-12-08) |
 | [D309](#D309) | FIXED | superseded by [D522](#D522): a write goes into the file itself, after a safety copy | user (2026-12-10) |
 | [D310](#D310) | KEEP | starting on an unreadable file exits | user (2026-12-08) |
@@ -5554,7 +5553,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D299"></a>
 
-### D299 -- `:s` with a count of 0 [KEEP]
+### D299 -- `:s` with a count of 0 [FIXED]
 - Kind: behavioral
 - Operation(s): `:s/a/b/ 0`
 - Fixture: any file with an `a` on the last line
@@ -5564,6 +5563,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D198 fix agent (goterm), 2026-12-08
 - Notes: not nvi-bug reviewed; nvi's behavior may be an accident of its count arithmetic.
 - **Decided (user, 2026-12-08):** keep govi; nvi's count of 0 running to the last line looks like an accident of its arithmetic.
+- Fixed (2026-12-08, with [D401](#D401); user, 2026-12-30: follow nvi, in place of the decision above): the D401 fix gave `:s` nvi's count rule, so this has matched nvi since then. The last line is addr2+count-1, and the last line of the file when that line does not exist. So a count of 0 on line 1 (addr2+0-1 = 0) changes every line of the file, and on any other line the range is empty: "No match found". Test: engine TestExSubstCountFromZero.
 - Found by: D198 fix agent
 
 <a id="D300"></a>
