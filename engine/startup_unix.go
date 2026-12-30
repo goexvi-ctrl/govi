@@ -175,6 +175,10 @@ func (e *Engine) tryStartupFileAs(path, shown string, rootOwn, rootID bool, skip
 	// path), and the editor exits (D391).
 	data, err := readExScript(path, shown)
 	if err != nil {
+		if e.noStartupQuit {
+			e.startupError(err.Error())
+			return exrcNoPerm, info, nil
+		}
 		return exrcNoPerm, info, err
 	}
 	if err := e.runStartupScript(shown, data); err != nil {

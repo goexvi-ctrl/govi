@@ -358,8 +358,9 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	return C.longlong(h)
 }
 
-// ignoreStartupQuit keeps a startup file from quitting the editor. On the iPad
-// a .exrc that does could not be corrected: only the app itself can open it.
+// ignoreStartupQuit keeps a startup file that quits, or cannot be read, from
+// ending the editor. On the iPad such a .exrc could not be corrected: only the
+// app itself can open it.
 var ignoreStartupQuit = runtime.GOOS == "ios"
 
 // startError is why the last GoviStart failed, "" when it did not.

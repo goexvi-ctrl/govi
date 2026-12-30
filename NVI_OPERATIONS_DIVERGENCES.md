@@ -958,7 +958,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
 | [D620](#D620) | KEEP | a filter whose command is killed by a signal leaves the lines in place; nvi replaces them with what it wrote | user (2026-12-29) |
 | [D623](#D623) | KEEP | GoVi.app: `:!cmd` shows captured output and cannot read the keyboard; `:shell` opens a Terminal window | user (2026-12-30) |
-| [D624](#D624) | KEEP | iPad app: a command that quits in a startup file is an error and the tab opens; nvi exits | user (2026-12-30) |
+| [D624](#D624) | KEEP | iPad app: a command that quits in a startup file, or a startup file that cannot be read, is an error and the tab opens; nvi exits | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10155,13 +10155,13 @@ checked; entries checked only by reading nvi's source say so.
 
 ### D624 -- iPad app: a startup file cannot quit the editor [KEEP]
 - Kind: behavioral (GUI)
-- Operation(s): `q`, `q!`, `wq`, `x` in `.exrc` or `.nexrc` on the iPad
-- Fixture: `~/.exrc` containing `q`
+- Operation(s): `q`, `q!`, `wq`, `x` in `.exrc` or `.nexrc` on the iPad; a startup file that cannot be read
+- Fixture: `~/.exrc` containing `q`; `~/.exrc` larger than 1 MB
 - Keys: open any file
 - nvi: exits before the first screen. The terminal's govi does the same, and in GoVi.app no tab opens and an alert says why ([D183](#D183)).
-- govi: the iPad app reports "A startup file may not quit the editor on this device", with the file's name and the line, in the new tab. As after any other error, the rest of that file is not run. `:q` typed in the editor is not affected.
+- govi: the iPad app reports "A startup file may not quit the editor on this device", with the file's name and the line, in the new tab. As after any other error, the rest of that file is not run. `:q` typed in the editor is not affected. A startup file that cannot be read ([D391](#D391)) is reported in the tab the same way, as "Error: .../.exrc: Cannot allocate memory" for one over 1 MB, and nothing in it is run.
 - Reproduced: by design
-- KEEP (user, 2026-12-30): `.exrc` is in the app's private folder, which the Files app does not show. When it stopped every tab from opening, it could only be corrected by deleting the app. Do not ask about it again. Tests: gui/bridge/startmsgs_test.go TestStartupQuitIgnoredOnIPad.
+- KEEP (user, 2026-12-30): `.exrc` is in the app's private folder, which the Files app does not show. When it stopped every tab from opening, it could only be corrected by deleting the app. Do not ask about it again. Tests: gui/bridge/startmsgs_test.go TestStartupQuitIgnoredOnIPad, TestUnreadableStartupFileOnIPad.
 - Found by: work on [D183](#D183)
 
 ## Excluded / not counted

@@ -134,3 +134,34 @@ func TestStartupQuitIgnoredOnIPad(t *testing.T) {
 		})
 	}
 }
+
+// Nor can one that cannot be read, here because it is over a megabyte. Other
+// hosts start no editor for it, as nvi does (D391).
+func TestUnreadableStartupFileOnIPad(t *testing.T) {
+	defer func(old bool) { ignoreStartupQuit = old }(ignoreStartupQuit)
+	ignoreStartupQuit = true
+	big := strings.Repeat("\" a comment\n", 100000)
+	h, rows := startScreen(t, big)
+	got := rows()
+	flat := strings.ReplaceAll(got, "\n", "")
+	if !strings.Contains(flat, ".nexrc: ") || !strings.Contains(flat, "Error: ") || !strings.Contains(flat, "Press any key") {
+		t.Errorf("first screen:\n%s", got)
+	}
+	GoviKeyRune(as(GoviTopLine(0), h), 'x', 0)
+	if got := rows(); !strings.Contains(got, "2 lines") {
+		t.Errorf("after the key:\n%s", got)
+	}
+
+	ignoreStartupQuit = false
+	home, _ := isolateStartup(t)
+	if err := os.WriteFile(filepath.Join(home, ".nexrc"), []byte(big), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if h := startForTest("", "", "", home, 0); h != 0 {
+		GoviClose(as(GoviTopLine(0), h))
+		t.Error("another host started an editor")
+	}
+	if got := goStr(GoviStartError()); !strings.Contains(got, ".nexrc") {
+		t.Errorf("start error = %q", got)
+	}
+}

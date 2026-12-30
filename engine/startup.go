@@ -16,6 +16,7 @@ const maxExrcSize = 1 << 20 // 1 MiB, matching nvi ex_source.c
 
 // IgnoreStartupQuit makes a command that quits the editor in a startup file an
 // error like any other: it ends that file, is reported, and the editor starts.
+// So is a startup file that cannot be read, for which nvi exits (D391).
 // The iPad app asks for it. Its .exrc is in the app's private folder, so once
 // it stopped every tab from opening nothing could correct it (D624).
 func (e *Engine) IgnoreStartupQuit() { e.noStartupQuit = true }
