@@ -8026,6 +8026,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): a cscope that exits during parse shows the fragment already read as `<dir>: "..."`, then `Error: <dir>: Input/output error`, drops that connection, and does not query later ones. Left: [D491](#D491). Tests: engine TestCscopeDiesMidQueryD452, TestCscopeDieNewlineD468, TestCscopeDieStopsLaterConnectionsD468.
+- Fixed (2026-12-30, user: follow nvi), found by the regression check: with several connections the newest comes first (nvi LIST_INSERT_HEAD), so it is number 1 for `:display connections` and `:cs kill`, and `:cs find` asks it first and lists its matches first; govi kept the order in which they were added. Also for those CSCOPE_DIRS starts. Test: engine/cscope_d452_test.go TestCscopeNewestFirstD468.
 - Found by: fixd452 agent
 
 <a id="D469"></a>

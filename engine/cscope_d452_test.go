@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -607,4 +608,42 @@ func TestCscopeGluedCountPagesD469(t *testing.T) {
 		t.Fatalf("connections = %d after q, want 0", len(e.cscopes))
 	}
 	pidsDead(t, pids)
+}
+
+// D468: the newest connection comes first, as nvi's list has it: it is number
+// 1 for :display and :cs kill, and :cs find asks it first.
+func TestCscopeNewestFirstD468(t *testing.T) {
+	e, dir := mockCscopeDB(t, "die")
+	var dirs []string
+	for _, n := range []string{"d1", "d2", "d3"} {
+		d := filepath.Join(dir, n)
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, cscopeDBFile), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		addMockCscope(t, e, d)
+		dirs = append(dirs, d)
+	}
+	order := func(want ...string) {
+		t.Helper()
+		var got []string
+		for _, c := range e.cscopes {
+			got = append(got, c.dir)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("connections %q, want %q", got, want)
+		}
+	}
+	order(dirs[2], dirs[1], dirs[0])
+	if err := e.RunEx("cscope kill 1"); err != nil {
+		t.Fatal(err)
+	}
+	order(dirs[1], dirs[0])
+	// The first one asked dies, which ends the find and drops it.
+	if err := e.RunEx("cscope find g zz"); err == nil || !strings.Contains(err.Error(), dirs[1]) {
+		t.Fatalf("find: %v, want the error of %s", err, dirs[1])
+	}
+	order(dirs[0])
 }

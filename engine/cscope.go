@@ -227,7 +227,9 @@ func (e *Engine) cscopeAdd(arg string, force bool) error {
 		conn.terminate()
 		return fmt.Errorf("%s: %v", dir, err)
 	}
-	e.cscopes = append(e.cscopes, conn)
+	// The newest connection comes first (nvi LIST_INSERT_HEAD): it is number
+	// 1 in :display and for :cs kill, and :cs find asks it first (D468).
+	e.cscopes = append([]*cscopeConn{conn}, e.cscopes...)
 	return nil
 }
 
