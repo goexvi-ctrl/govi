@@ -38,7 +38,6 @@ func (e *Engine) newSiblingScreen() *screen {
 		regs:          parent.regs, // shared cut buffers (nvi WIN cutq)
 		maps:          parent.maps, // shared maps (nvi GS seq); struct of maps
 		opts:          parent.opts.clone(),
-		roFromPerm:    parent.roFromPerm, // goes with the cloned readonly value
 		cursor:        Pos{Line: 1, Col: 0},
 		top:           1,
 		mode:          ModeCommand,
@@ -555,6 +554,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	// (common/exf.c file_init: same device and inode).
 	if x := e.findExf(s, resolved); x != nil {
 		attachExf(s, x)
+		setOpenReadonly(s, resolved, true)
 		e.homeCursor(s)
 		e.restoreFilePos(s)
 		e.initPrevContext(s)
@@ -564,6 +564,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	// file_init calls rcv_tmp. The closure reads s.exf after a later
 	// attachExf has replaced the empty buffer.
 	defer func() { e.armRecovery(s.exf) }()
+	setOpenReadonly(s, resolved, false) // until the file has been read
 	// A directory is edited as an empty buffer, with nvi's warning (see
 	// openFile). The warning goes ahead of the new screen's status line.
 	if fi, err := os.Stat(resolved); err == nil && !fi.Mode().IsRegular() {

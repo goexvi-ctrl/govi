@@ -673,6 +673,7 @@ func (e *Engine) openFile(path string) error {
 	// (common/exf.c file_init: same device and inode -> postinit).
 	if x := e.findExf(e.scr, resolved); x != nil {
 		e.switchExf(x)
+		setOpenReadonly(e.scr, resolved, true)
 		e.homeCursor(e.scr)
 		e.restoreFilePos(e.scr)
 		e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
@@ -839,11 +840,12 @@ func (s *screen) afterComment() int64 {
 // setOpenReadonly applies nvi's file_init readonly rule (common/exf.c:396-402)
 // to a file just loaded into s: an existing file with no write permission bits,
 // or one the process cannot write (access(2)), is edited with `readonly` set,
-// so an unforced :w, :wq, :x or ZZ refuses to replace it. nvi clears the option
-// again for the next writable file; here only a readonly this rule set is
-// cleared, so -R / view and an explicit :set readonly are left alone.
+// so an unforced :w, :wq, :x or ZZ refuses to replace it. Any other file clears
+// the option, unless -R / view or :set readonly set it in this screen
+// (readonlySet). A file another screen has open is readonly while another
+// editor has it locked; nvi forgets the lock there.
 func setOpenReadonly(s *screen, resolved string, exists bool) {
-	ro := false
+	ro := s.exf.lockedOut
 	if exists {
 		if fi, err := os.Stat(resolved); err == nil && fi.Mode().Perm()&0o222 == 0 {
 			ro = true
@@ -851,16 +853,8 @@ func setOpenReadonly(s *screen, resolved string, exists bool) {
 			ro = true
 		}
 	}
-	switch {
-	case ro:
-		if !s.opts.Bool("readonly") {
-			s.opts.b["readonly"] = true
-			s.roFromPerm = true
-		}
-	case s.roFromPerm:
-		s.opts.b["readonly"] = false
-		s.roFromPerm = false
-	}
+	s.readonlyFile = ro
+	s.opts.b["readonly"] = ro || s.readonlySet
 }
 
 // StartupFile reports whether a startup source (EXINIT, NEXINIT, an exrc

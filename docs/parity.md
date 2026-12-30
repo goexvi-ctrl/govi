@@ -311,8 +311,7 @@ number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
 address of 0"); D614 (the message of a command that failed in
-a map stays for one key more than in nvi); D617 (`:set ro` carries over to the
-new screen of `:E g`; in nvi it does not).
+a map stays for one key more than in nvi).
 A command goes on in the next line after a backslash, as in nvi; the line number of an
 error after one is the file's in govi, and off in nvi (D543).
 Deliberate differences: a `/RE/` address starts at the next line, not at the
@@ -458,7 +457,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | argv[0] `ex`/`nex` -> ex mode | yes | ✅ | govi adds the `goex` spelling (symlink/hardlink to the binary) |
 | `-e` (ex mode) / `-v` (vi mode) | yes | ✅ | with both, the last one wins, as in nvi. Deliberate difference (D545): vi mode uses the terminal even when standard input or output is redirected, so `grep -l foo *.c \| xargs vi` works; nvi refuses. With no terminal at all both print "Vi's standard input and output must be a terminal" and exit 1. In ex mode input that is not a terminal is the script, as in nvi |
 | argv[0] `view`/`nview` -> readonly | yes | ✅ | govi adds the `goview` spelling |
-| `-R` readonly | yes | ✅ | sets the functional `readonly` option. Deliberate difference (D193): on a missing file the status line says "new file: line 1", nvi "new file, readonly: line 1" |
+| `-R` readonly | yes | ✅ | sets the functional `readonly` option, for the first screen; a new one (`:E g`) does not have it, as in nvi. Deliberate difference (D193): on a missing file the status line says "new file: line 1", nvi "new file, readonly: line 1" |
 | `-r` recover (list / named file) | yes | ✅ | same two forms. Deliberate differences: the list is sorted by recovery-file name, nvi lists in directory order (D354); the status line after `-r name` follows govi's file-entry text (D193); other users' recovery files are neither listed nor used (D603) |
 | `-c command` / `+cmd` | yes | ✅ | runs after the file loads; may exit (`-c wq`); one -c only, like nvi. With a `-t` tag that is found, vi runs it as a colon command once vi starts (output and errors on the status row, as nvi). Deliberate difference (D411): in ex mode govi runs it on the tag line, where nvi drops it |
 | `-t tag` | yes | ✅ | excludes `-r`, like nvi; with file args the args list matches nvi's. See `-c` for a `-t` together with `-c` (D411) |
@@ -528,9 +527,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  484 are fixed or closed (they match nvi now, apart from remainders noted in
+  485 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 19 are open. Every open one is cited above by its number.
+  part) and 18 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

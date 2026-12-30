@@ -154,7 +154,7 @@ forms: `+command` is `-c command`, and a bare `-` is `-s`.
 | **`-l`** | Set the `showmatch` option (and `lisp`, which neither govi nor nvi implements; ex says so) |
 | **`-N`** | Do not look for a recovery file when opening a file |
 | **`-n`** | Do not read startup files or `EXINIT`/`NEXINIT` |
-| **`-R`** | Set the `readonly` option (also selected by invoking the binary as `goview`, `view`, or `nview`) |
+| **`-R`** | Set the `readonly` option in the first screen, not in the ones that `:E` and the like open (also selected by invoking the binary as `goview`, `view`, or `nview`) |
 | **`-r`** | List recoverable files (`govi -r`) or recover a named file (`govi -r file`) |
 | **`-S`** | Set the `secure` option: shell access disabled |
 | **`-s`** | **Ex batch mode**: run the ex commands on standard input headlessly (ex only, e.g. `goex -s file < script`; implied when stdin is not a terminal) |

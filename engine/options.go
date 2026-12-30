@@ -502,6 +502,9 @@ func (e *Engine) optsSet(args []string) error {
 			}
 			// Nothing happens if the value is unchanged.
 			if o.b[d.name] == !turnoff {
+				if d.name == "readonly" {
+					e.afterOptSet(d) // on for the file only, until now
+				}
 				if d.name == "gopls" {
 					e.goplsOptSet() // :gopls may have started one with the option off
 				}
@@ -729,6 +732,9 @@ func (e *Engine) afterOptSet(d *optDef) {
 		if e.scr.opts.b[d.name] {
 			e.scr.opts.b[other] = false
 		}
+	case "readonly":
+		// It stays for the files this screen opens next (nvi f_readonly).
+		e.scr.readonlySet = e.scr.opts.b["readonly"]
 	case "secure":
 		// secure is global in nvi (OPT_GLOBAL, common/options.c opts_init):
 		// setting it in one screen sets it in every screen, displayed or

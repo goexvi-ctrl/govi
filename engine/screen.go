@@ -122,10 +122,11 @@ type screen struct {
 	rLast    rune
 	rLastSet bool
 
-	// roFromPerm records that `readonly` was set at open because the file
-	// was not writable (nvi file_init, common/exf.c), so opening a writable
-	// file later clears it again without undoing a -R or :set readonly.
-	roFromPerm bool
+	// readonlySet is on after a -R or :set readonly in this screen: every file
+	// it opens is then readonly (nvi SC_READONLY). A new screen does not have
+	// it (D617). readonlyFile is on when the file itself made the screen
+	// readonly as it was opened (setOpenReadonly).
+	readonlySet, readonlyFile bool
 
 	// tagMatches holds the candidate locations of the most recent :tag or
 	// :cscope find that produced one or more results (nvi's head TAGQ);

@@ -31,7 +31,7 @@ func (e *Engine) sessionOptions(sc *screen) map[string]string {
 		}
 		v := sc.opts.text(d)
 		if d.name == "readonly" {
-			if sc.opts.b["readonly"] || sc.roFromPerm {
+			if sc.opts.b["readonly"] || sc.readonlyFile {
 				m[d.name] = v
 			}
 			continue
@@ -75,6 +75,9 @@ func (e *Engine) applySessionOptions(m map[string]string) {
 				d.name == "bangcapture" && e.bangCaptureForced() ||
 				d.name == "readonly" && s.exf.lockedOut) {
 				continue
+			}
+			if d.name == "readonly" && on == s.opts.b[d.name] {
+				continue // the file did it, not -R or :set
 			}
 			s.opts.b[d.name] = on
 		case optNum:

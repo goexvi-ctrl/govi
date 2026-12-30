@@ -774,7 +774,7 @@ These were not given a level:
 - level 5: [D614](#D614) -- the message of a command that failed in a map stays for one key more than in nvi
 - [FIXED] level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
 - [FIXED] level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
-- level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
+- [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
 
 ### nvi-bug group
 
@@ -9989,7 +9989,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D617"></a>
 
-### D617 -- `:set ro` carries over to a new screen in govi, not in nvi
+### D617 -- `:set ro` carries over to a new screen in govi, not in nvi [FIXED]
 - Kind: behavior
 - Operation(s): `:set readonly`, then `:E g`, `:N` or `:vsplit g`
 - Fixture: files `f` and `g`
@@ -9998,6 +9998,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "Read-only file, not written; use ! to override."
 - Reproduced: 2026-12-29, also with `:E` from a buffer with no file name
 - Notes: in both, `:set ro` then `:e g` in the same screen keeps `readonly`: nvi's SC_READONLY belongs to the screen, and a new screen does not copy it (common/exf.c file_init, common/options_f.c f_readonly).
+- Fixed (2026-12-29, user: follow nvi): `readonly` set by `:set` or `-R` belongs to the screen it was set in, and holds for the files that screen opens. A new screen is readonly when its file cannot be written, and one on the same file (`:E` with no name) shows `readonly` until it opens another. This holds for `view` as well: after `view f`, `:E g` can be written, as in nvi. Three related cases now follow nvi too: `:set ro` on a file that is readonly by its mode holds for the next file; a file opened in a second screen that shares it is checked again; and `readonly` from another editor's lock goes with the next file. 41 cases compared. What still differs: a locked file that a second screen shares is readonly there as well; nvi's file_init forgets the lock (found by reading the source). Tests: `engine/readonlyscreen_d617_test.go`.
 - Found by: follow-up of [D615](#D615), 2026-12-29
 
 ## Excluded / not counted
