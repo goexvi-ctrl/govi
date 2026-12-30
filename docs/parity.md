@@ -372,7 +372,7 @@ auditing reads of each name outside `engine/options.go`.
 | `paragraphs` | yes | ✅ | ✅ | `{`/`}` stop at these macros and the `sections` ones. Deliberate difference (D518): with both options empty govi stops at no macro; nvi keeps the last non-empty list |
 | `path` | yes | ✅ | ✅ | directories searched for a relative file name that is not in the current one, whenever a file is edited (`:e`, `:n`, file arguments, tags), but not on `:r`, as in nvi. Deliberate difference (D241): nvi passes over a directory with a one-letter name |
 | `print` | yes | ⚙️ | ⚙️ | printable-char display is hardcoded, not driven by this option. Open: D140 nvi sends the characters in `print` to the terminal raw |
-| `prompt` | yes | 🟡 | 🟡 | `noprompt` drops the ex `:` prompt. Open: D560 `:set noprompt` typed in a running ex session: nvi keeps showing the prompt, because ex only ever sets its prompt flag; govi drops it at once. Set with `-c` before the session starts, both drop it |
+| `prompt` | yes | ✅ | ✅ | `noprompt` drops the ex `:` prompt. Deliberate difference (D560): `:set noprompt` typed in a running ex session drops it at once; nvi keeps showing it until the next `Q`, because its ex only ever sets the prompt flag. Set with `-c` before the session starts, both drop it |
 | `readonly` | yes | ✅ | ✅ | set at open for a file with no write permission. Deliberate difference (D110): `:w!` of such a file replaces it and keeps its mode; nvi says "Permission denied" |
 | `recdir` | yes | ✅ | ✅ | recovery directory; also holds the safety copies a write makes before it truncates a file (see `writecopy`, catalog D522). Deliberate difference (D244, D132): recovery file names, the missing mail file and the recovered-file format differ |
 | `redraw` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
@@ -515,7 +515,7 @@ Differences that belong to no single command or option above.
   and 11 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (50 match nvi, 11
+- **Options:** 76 nvi options are settable: 61 are functional (51 match nvi, 10
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
@@ -529,8 +529,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
   490 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 117 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 10 are open. Every open one is cited above by its number.
+  Notes), 118 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 9 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

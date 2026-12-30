@@ -714,7 +714,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
 - [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
 - [FIXED] level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, was silent in govi
-- level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
+- [KEEP] level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it -- decided: keep govi
 - level 5: [D561](#D561) -- `:set combined` refusal message
 - [FIXED] level 3: [D562](#D562) -- beautify was not applied to ex command lines and ex text input
 - [KEEP] level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once -- decided: keep govi for the `<Esc>` that ends a map; a typed one is held as in nvi
@@ -942,6 +942,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D539](#D539) | KEEP | `^S` in command mode says "^S isn't a vi command" | user (2026-12-29) |
 | [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
 | [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
+| [D560](#D560) | KEEP | `:set noprompt` typed in ex drops the `:` at once | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -9273,7 +9274,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D560"></a>
 
-### D560 -- `:set noprompt` typed in a running ex session
+### D560 -- `:set noprompt` typed in a running ex session [KEEP]
 - Kind: display
 - Operation(s): `:set noprompt` in ex mode (`Q` from vi, or `ex file`)
 - Fixture: any file
@@ -9282,6 +9283,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: drops the `:` prompt at once.
 - Reproduced: parity review (options agent, goterm), 2026-12-10. With `-c 'set noprompt'` before the session starts, both drop the prompt.
 - Notes: nvi's behavior looks like an implementation shortcut rather than a documented rule.
+- KEEP (user, 2026-12-29): the option does what it says when it is set. nvi's ex loop sets TXT_PROMPT while the option is on and never clears it, so `set prompt` works at once and `set noprompt` only from the next `Q`. Do not ask about it again.
 - Found by: parity review, 2026-12-10
 
 <a id="D561"></a>
