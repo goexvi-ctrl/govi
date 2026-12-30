@@ -111,7 +111,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `{` | yes | ✅ | ✅ | move back paragraph. Deliberate difference (D518): after `:set para= sect=` nvi keeps its last non-empty macro list, govi counts only blank lines |
 | `\|` | yes | ✅ | ✅ | move to column |
 | `}` | yes | ✅ | ✅ | move forward paragraph. Deliberate difference (D518): see `{` |
-| `~` | yes | 🟡 | 🟡 | reverse case. Open: D157 with `tildeop`, the cursor after `~<motion>` (nvi stays at the start, govi uses the yank rule; not decided) |
+| `~` | yes | ✅ | ✅ | reverse case. Deliberate differences (D157), with `tildeop`: the cursor goes where `y` leaves it, where nvi stays put after a backward motion in a line; `~j` and `~k` from mid-line change the whole lines, in nvi the first one only from the cursor on |
 
 ### Letters
 
@@ -499,8 +499,8 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 98 match nvi and
-  4 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 99 match nvi and
+  3 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
 - **Ex commands:** 73 of the 78 ex-command rows are implemented, 66 matching nvi
   and 7 marked 🟡 for open differences. The 5 not implemented are out of scope

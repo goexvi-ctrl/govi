@@ -28,6 +28,43 @@ func TestTildeop(t *testing.T) {
 	}
 }
 
+// D157: ~ with a motion leaves the cursor where y does: ~~ and ~j keep the
+// column, ~b goes to the start of the word.
+func TestTildeopCursor(t *testing.T) {
+	const text = "one\ntwo words\n  three bits\nfour score\n   \n"
+	for _, c := range []struct {
+		at, mot string
+		want    Pos
+	}{
+		{"2Gll", "~", Pos{2, 2}},
+		{"2Gll", "j", Pos{2, 2}},
+		{"3G$", "k", Pos{2, 8}},
+		{"4Gll", "2k", Pos{2, 2}},
+		{"2Gllma4Glll", "'a", Pos{2, 3}},
+		{"2G$", "b", Pos{2, 4}},
+		{"2G$", "0", Pos{2, 0}},
+		{"2G$", "h", Pos{2, 7}},
+		{"2G$", "Fo", Pos{2, 5}},
+		{"2G", "w", Pos{2, 0}},
+		{"4G", "?bi\r", Pos{3, 8}},
+		{"3G$", "1G", Pos{1, 0}},
+		{"G$", "w", Pos{5, 2}},
+	} {
+		ymot := c.mot
+		if ymot == "~" {
+			ymot = "y"
+		}
+		for _, keys := range []string{"~" + c.mot, "y" + ymot} {
+			e, _, _ := newTestEngine(t, text)
+			mustEx(t, e, "set tildeop")
+			drive(e, c.at+keys)
+			if e.scr.cursor != c.want {
+				t.Errorf("%s%q: cursor %v, want %v", c.at, keys, e.scr.cursor, c.want)
+			}
+		}
+	}
+}
+
 func TestInsertHex(t *testing.T) {
 	e, _, _ := newTestEngine(t, "\n")
 	drive(e, "i")

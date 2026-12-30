@@ -139,7 +139,7 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 	}
 	cur := s.cursor
 	m.operateChars(e, op, reg, p1, p2)
-	if op == 'y' && mot.back {
+	if (op == 'y' || op == '~') && mot.back {
 		s.cursor = cur
 	}
 }
@@ -269,8 +269,12 @@ func (m *vimode) operateLines(e *Engine, op, reg rune, l1, l2 int64, mot motion)
 				s.setLine(ln, nl)
 			}
 		}
+		// The cursor goes where y leaves it, as nvi means it to ("we follow
+		// the cursor motion rules for yank commands", v_mulcase; D157).
+		if !mot.doubled {
+			m.linewiseCursor(s, l1, mot.fnb)
+		}
 		e.endChange()
-		s.cursor = Pos{Line: l1, Col: s.firstNonBlank(l1)}
 		m.changed = true
 	}
 }
