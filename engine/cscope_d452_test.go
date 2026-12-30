@@ -647,3 +647,22 @@ func TestCscopeNewestFirstD468(t *testing.T) {
 	}
 	order(dirs[0])
 }
+
+// D628: all screens share the connections, so a find works in a new screen
+// too (in nvi each screen has its own); a deliberate difference.
+func TestCscopeSharedByScreensD628(t *testing.T) {
+	e, dir := mockCscopeDB(t, "noise")
+	addMockCscope(t, e, dir)
+	if err := e.RunEx("Edit " + filepath.Join(dir, "foo.c")); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.screens) != 2 {
+		t.Fatalf("%d screens, want 2", len(e.screens))
+	}
+	if err := e.RunEx("cscope find g zz"); err != nil {
+		t.Fatalf("find in the new screen: %v", err)
+	}
+	if err := e.RunEx("cscope kill 1"); err != nil || len(e.cscopes) != 0 {
+		t.Fatalf("kill in the new screen: %v, %d connections", err, len(e.cscopes))
+	}
+}

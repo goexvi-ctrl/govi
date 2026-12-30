@@ -222,7 +222,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `cd` | yes | ✅ | ✅ | Deliberate difference (D392): nvi crashes on `cd` in a startup script (EXINIT, .exrc); govi runs it |
 | `chdir` | yes | ✅ | ✅ | see `cd` (D392) |
 | `copy` | yes | ✅ | ✅ | |
-| `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490) |
+| `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490); all screens share the connections, where each nvi screen has its own and a new one starts with none (D628) |
 | `delete` | yes | ✅ | ✅ | |
 | `display` | yes | ✅ | ✅ | buffers / connections / screens / tags all answer as in nvi |
 | `edit` | yes | ✅ | ✅ | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Deliberate differences: a name below a regular file (`f/x`) opens as a new file, as in nvi, with the warning that `f` is not a directory, and a write to it says the same (D610); a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 627 entries (D001-D627).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 628 entries (D001-D628).
   488 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 139 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 140 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

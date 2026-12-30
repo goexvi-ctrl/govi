@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D627).
+  (D248-D628).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D627, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D628, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 627 (D001-D627). D258-D627 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 628 (D001-D628). D258-D628 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -785,6 +785,7 @@ These were not given a level:
 - [FIXED] level 3: [D625](#D625) -- a command line that prints several lines and quits (`:1,3p|q`) leaves before the output can be read; nvi waits for a key
 - [KEEP] level 4: [D626](#D626) -- `:5` alone sets the previous context mark; nvi leaves it -- decided: keep
 - [FIXED] level 3: [D627](#D627) -- blanks at the end of a line in a startup or `:so` file are dropped (a map loses its last blank, `set filec=\<Tab>` its value)
+- [KEEP] level 4: [D628](#D628) -- cscope connections belong to one screen in nvi; govi shares them between the screens -- decided: keep
 
 ### nvi-bug group
 
@@ -804,7 +805,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D627 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D628 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -963,6 +964,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D623](#D623) | KEEP | GoVi.app: `:!cmd` shows captured output and cannot read the keyboard; `:shell` opens a Terminal window | user (2026-12-30) |
 | [D624](#D624) | KEEP | iPad app: a command that quits in a startup file, or a startup file that cannot be read, is an error and the tab opens; nvi exits | user (2026-12-30) |
 | [D626](#D626) | KEEP | a colon line that is only an address (`:5`) sets the mark that `''` goes to; nvi sets it only when a command follows | user (2026-12-30) |
+| [D628](#D628) | KEEP | cscope connections are shared by all screens; in nvi each screen has its own and a new one starts with none | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10227,6 +10229,19 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the blanks were removed before the command was run: "x", an empty filec, "a". A blank after a ^V was kept.
 - Reproduced: 2026-12-30
 - Fixed (2026-12-30, user: follow nvi): only the blanks in front of a line are dropped. Commands that take no text (`set ts=4 `, `w `, `e `) work as before with blanks after them. Compared for 75 commands in a `:so` file, in .exrc and in EXINIT. Left: in a `:so` file, a `:s` with no closing delimiter takes the lines after it into its replacement in nvi (seen here, not a matter of blanks). Tests: engine/rcblanks_d627_test.go.
+- Found by: regression check of all entries (2026-12-30)
+
+<a id="D628"></a>
+
+### D628 -- cscope connections are shared by all screens [KEEP]
+- Kind: behavioral
+- Operation(s): `:cs add`, then `:E file`, `:vs` or `:Tag` and `:cs find`, `:cs kill`, `:display connections` in the new screen
+- Fixture: directories x and y with a cscope database each
+- Keys: `:cs add x<CR>`, `:E y/y.c<CR>`, `:display c<CR>`, `:cs find g common<CR>`
+- nvi: "No cscope connections", then "No cscope connections running". Each screen has its own list (EX_PRIVATE cscq, ex/ex_init.c), a new screen starts with an empty one, and a connection added there is not seen in the first screen.
+- govi: ` 1 x (process N)`, and the find goes to the definition in x.
+- Reproduced: 2026-12-30
+- KEEP (user, 2026-12-30): a find that works in nvi works in govi too, and a database does not have to be added again in every screen. With a different database in each screen, a find in either one asks both, and `:display connections` and `:cs kill` count them all. Do not ask about it again. Test: engine/cscope_d452_test.go TestCscopeSharedByScreensD628.
 - Found by: regression check of all entries (2026-12-30)
 
 ## Excluded / not counted
