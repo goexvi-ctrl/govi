@@ -898,6 +898,9 @@ func (m *vimode) insertBackup(e *Engine) bool {
 	return true
 }
 
+// noMoreErase is nvi's txt_nomorech message.
+const noMoreErase = "No more characters to erase"
+
 // eraseBell reports an erase key with nothing to erase: nvi M_BERR, the bell
 // unless verbose is set. A '.' replay and the repeats of a counted insert are
 // silent (nvi TXT_REPLAY). The message, like showmatch's, goes at the next
@@ -912,6 +915,28 @@ func (m *vimode) eraseBell(e *Engine, msg string) {
 	} else {
 		e.fe.Bell()
 	}
+}
+
+// eraseBellNoMore is eraseBell for ^W and ^U at the beginning of the insert.
+// nvi tries to back up over the line's start and then finds nothing to erase:
+// with verbose it says both (D410).
+func (m *vimode) eraseBellNoMore(e *Engine) {
+	s := e.scr
+	first := m.insMsg
+	if first == "" {
+		return // the bell has rung
+	}
+	a := e.newScreenArea(s)
+	a.message(MsgError, first)
+	a.message(MsgError, noMoreErase)
+	if a.totalcount < 2 {
+		s.marea = a
+		e.areaToStatusRow(s)
+	} else {
+		// Text input does not wait at a prompt.
+		s.msg = joinMsg(first, noMoreErase)
+	}
+	m.insMsg = s.msg
 }
 
 // insertEraseTo erases the cursor's line from column to up to the cursor and
@@ -965,7 +990,7 @@ func (m *vimode) insertBackspace(e *Engine) {
 	}
 	col := clampIdx(s.cursor.Col, s.lineLen(s.cursor.Line))
 	if col <= m.insertLo(e) {
-		m.eraseBell(e, "No more characters to erase")
+		m.eraseBell(e, noMoreErase)
 		return
 	}
 	m.insertEraseTo(e, col-1)
@@ -979,13 +1004,14 @@ func (m *vimode) insertBackspace(e *Engine) {
 func (m *vimode) insertEraseStart(e *Engine) (line []rune, col, limit int, ok bool) {
 	s := e.scr
 	if s.cursor.Col == 0 && !m.insertBackup(e) {
+		m.eraseBellNoMore(e)
 		return nil, 0, 0, false
 	}
 	line = s.lineView(s.cursor.Line)
 	col = clampIdx(s.cursor.Col, len(line))
 	limit = m.insertLo(e)
 	if col <= limit {
-		m.eraseBell(e, "No more characters to erase")
+		m.eraseBell(e, noMoreErase)
 		return nil, 0, 0, false
 	}
 	if m.aiCount > limit && col > m.aiCount {

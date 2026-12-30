@@ -4947,6 +4947,7 @@ checked; entries checked only by reading nvi's source say so.
 - Also (hunt1, 2026-12-10): govi rings the bell twice for the discarded map: [D509](#D509).
 - Found by: counts fix agent
 
+- Corrected (2026-12-30): with verbose, the error and "mapped keys discarded" were one message; they are two now (the `;` between them is in inverse video and the blank is not, and on a narrow screen each has a row of its own). The keys a failed colon command throws away no longer answer the prompt that its long message waits at. Tests: engine/msgpairs_test.go TestMapFailedMessagesD254, TestColonMapFailedNarrowD254.
 <a id="D255"></a>
 
 ### D255 -- Splits: the old screen's view after the new screen takes the top [FIXED]
@@ -7235,6 +7236,7 @@ checked; entries checked only by reading nvi's source say so.
 - Fixed (2026-12-09, user: follow nvi): eraseBell sets insMsg, so "No more characters to erase", "Already at the beginning of the insert" and "Illegal character; quote to enter" go at the next key. Test: engine/keysdisp_test.go TestTextInputVerboseMessageGoes.
 - Found by: keysdisp fix agent
 
+- Corrected (2026-12-30): `^W` and `^U` at column 0 where the insert began say "Already at the beginning of the insert; No more characters to erase", as nvi does, which looks twice; govi gave only the first. Test: engine/msgpairs_test.go TestEraseAtInsertStartD410.
 <a id="D411"></a>
 
 ### D411 -- `-t tag` with `-c cmd`: where the command's output goes [FIXED (vi mode)] [KEEP (ex mode)]
@@ -7318,6 +7320,7 @@ checked; entries checked only by reading nvi's source say so.
 - Found by: motion fix agent
 
 <a id="D417"></a>
+- Corrected (2026-12-30): `nG` past the end of the file showed its message without verbose, and always the same one. It is now the bell, or with verbose "Movement past the end-of-file", "Already at end-of-file" on the last line. Test: engine/msgpairs_test.go TestGotoPastEndD416.
 
 ### D417 -- `]]` as an operator target stops at a `}` line in nvi [FIXED]
 - Kind: behavioral
@@ -9122,6 +9125,7 @@ checked; entries checked only by reading nvi's source say so.
 <a id="D544"></a>
 
 ### D544 -- The initial previous-context mark `''` in ex batch mode: the last line in nvi, line 1 in govi [FIXED]
+- Corrected (2026-12-30): the message that such a `:!` failed shows the line break as `^J` ("echo a ^Jb: exited with status 127"), as nvi does with every control character. Test: engine/msgpairs_test.go TestShellErrorLineBreakD543.
 - Kind: behavior
 - Operation(s): `''` as the first command of a session
 - Fixture: `f`, 10 lines

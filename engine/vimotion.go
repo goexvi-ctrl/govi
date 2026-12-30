@@ -330,7 +330,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 			// An explicit line number past the last line is an error in nvi (the
 			// cursor stays put), not a clamp to the last line.
 			if line > s.lineCount() {
-				s.msg, s.msgKind = "Movement past the end-of-file", MsgError
+				e.downErr(cur.Line)
 				return motion{}, false
 			}
 		}

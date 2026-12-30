@@ -833,12 +833,8 @@ func (e *Engine) flushMappedKeys(msg string) {
 	switch {
 	case !s.opts.Bool("verbose"):
 		e.berrBell()
-	case s.msg != "" && len(e.mapMsgs) > 0:
-		e.queueMsg() // endMapMsgs joins them
-		s.msg, s.msgKind = msg, MsgError
-	case s.msg != "":
-		s.msg, s.msgKind = s.msg+"; "+msg, MsgError
 	default:
+		e.queueMsg() // endMapMsgs or viResolve joins them
 		s.msg, s.msgKind = msg, MsgError
 	}
 }

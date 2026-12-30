@@ -1006,9 +1006,10 @@ func (e *Engine) areaKey(ev Event) bool {
 // answerQueued answers the prompt a colon command ended with from the keys
 // the editor already has queued, the rest of the map or @ buffer that typed
 // the command, as nvi's vs_wait takes its key from the input queue: with
-// "map X :1,30p^Mjj" the first j answers and the second moves.
+// "map X :1,30p^Mjj" the first j answers and the second moves. A command that
+// failed has thrown those keys away.
 func (e *Engine) answerQueued() {
-	for a := e.scr.marea; a != nil && a.waiting(); a = e.scr.marea {
+	for a := e.scr.marea; a != nil && a.waiting() && !e.flushMapped; a = e.scr.marea {
 		r, ok := e.takeQueuedKey()
 		if !ok {
 			return

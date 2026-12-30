@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"unicode"
 
 	"govi/engine/buffer"
 )
@@ -574,6 +575,15 @@ func (e *Engine) bangReport(err error) {
 // bangErrorMsg formats a utility failure with nvi proc_wait's wording,
 // truncating a long command to its first 20 characters.
 func bangErrorMsg(cmd string, err error) string {
+	// Control characters show as vi shows them (msg_print): a line break
+	// inside the command is ^J.
+	if strings.ContainsFunc(cmd, unicode.IsControl) {
+		var b strings.Builder
+		for _, r := range cmd {
+			b.WriteString(keyDisplay(r))
+		}
+		cmd = b.String()
+	}
 	if len(cmd) > 20 {
 		cmd = cmd[:20] + " ..."
 	}
