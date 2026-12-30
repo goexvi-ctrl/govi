@@ -353,7 +353,9 @@ func lrShift(off, cnt, first, cols, ss int) (int, bool) {
 // lrAdjust is section 7e of nvi's vs_paint: on a leftright screen, shift the
 // rows so the cursor is on the screen. A shift makes the cursor's column the
 // one j and k keep (nvi recomputes sp->rcm with vs_column after a warp). On
-// the colon line only that line shifts, and the column kept is unchanged.
+// the colon line only that line shifts, and the column kept is unchanged --
+// but for an incremental search that has moved the cursor to a match, which
+// nvi's txt_isrch shows as it would be shown without the line being typed.
 func (s *screen) lrAdjust() {
 	if !s.leftright() || s.cols < 1 {
 		return
@@ -361,14 +363,15 @@ func (s *screen) lrAdjust() {
 	ss := s.opts.Int("sidescroll")
 	first := max(s.cols-s.gutterW(), 1) // nvi SCREEN_COLS, the colon line's too
 	if s.mode == ModeExColon {
-		if !s.colonShifts() {
+		if s.colonShifts() {
+			dl := s.colonDisplayLine()
+			if off, ok := lrShift(s.colonLeft, lrEnd(dl, len(dl.Text)), first, s.cols, ss); ok {
+				s.colonLeft = off
+			}
+		}
+		if s.isrch == nil || !s.isrch.shown {
 			return
 		}
-		dl := s.colonDisplayLine()
-		if off, ok := lrShift(s.colonLeft, lrEnd(dl, len(dl.Text)), first, s.cols, ss); ok {
-			s.colonLeft = off
-		}
-		return
 	}
 	if !s.lineExists(s.cursor.Line) && s.cursor.Line != 1 {
 		return

@@ -385,3 +385,34 @@ func TestLeftRightShiftMath(t *testing.T) {
 		}
 	}
 }
+
+// D143: with leftright, an incremental search shifts the screen to the match
+// while the pattern is typed (nvi txt_isrch calls vs_refresh), and back when
+// the search is given up. Positions are nvi's, from the goterm comparison.
+func TestLeftRightSearchIncr(t *testing.T) {
+	line := ""
+	for i := 0; i < 30; i++ {
+		line += fmt.Sprintf("w%d ", i)
+	}
+	for _, c := range []struct {
+		keys         string
+		col, left, x int
+	}{
+		{"/w2", 6, 0, 6},
+		{"/w29", 106, 32, 74},
+		{"/w29x", 106, 32, 74},        // no match: the screen stays
+		{"/w29\x7f\x7f\x7f", 0, 0, 0}, // erased
+		{"/w29x\x03", 0, 0, 0},        // given up
+		{"/w29\r", 106, 32, 74},
+		{"d/w29", 106, 32, 74},
+	} {
+		e, _, _ := newTestEngine(t, line+"\nshort\n")
+		e.Resize(23, 80)
+		driveCtl(e, ":set leftright searchincr\r"+c.keys)
+		s := e.scr
+		if x := s.lrCursorX(); s.cursor.Col != c.col || s.leftCol != c.left || x != c.x {
+			t.Errorf("%q: column %d shift %d screen column %d, want %d %d %d",
+				c.keys, s.cursor.Col, s.leftCol, x, c.col, c.left, c.x)
+		}
+	}
+}
