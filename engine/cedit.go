@@ -142,30 +142,32 @@ func (e *Engine) ceditAtSearch() bool {
 	return ce != "" && ce[0] != 0x1b && ce[0] != '\r' && ce[0] != '\n'
 }
 
-// ceditTriggerKey reports whether ev is the cedit trigger character (the first
-// character of the option). Special keys are matched the way colonFilecKey
-// matches tab: an <escape> cedit fires on KeyEscape, a tab one on KeyTab.
-func (e *Engine) ceditTriggerKey(ev KeyEvent) bool {
-	ce := e.scr.opts.Str("cedit")
-	if ce == "" {
+// ceditTriggerKey reports whether ev is the cedit trigger character.
+func (e *Engine) ceditTriggerKey(ev KeyEvent) bool { return isOptKey(e.scr.opts.Str("cedit"), ev) }
+
+// isOptKey reports whether ev is the character an option names, the first one
+// of val: the value of cedit or filec. A control character comes as the
+// character or as the letter with ModCtrl, and some as a key of their own: an
+// <escape>, a <tab>, a <carriage-return> and a ^H.
+func isOptKey(val string, ev KeyEvent) bool {
+	if val == "" {
 		return false
 	}
-	ch := rune(ce[0])
-	if ev.Rune == ch {
-		return true
+	ch := rune(val[0])
+	if r, ok := ctrlRune(ev); ok {
+		return r == ch
 	}
-	if ev.Mods&ModCtrl != 0 && ev.Key == KeyNone {
-		if r, ok := ctrlRune(ev); ok && r == ch {
-			return true
-		}
-	}
-	switch {
-	case ch == 0x1b && ev.Key == KeyEscape:
-		return true
-	case ch == '\t' && ev.Key == KeyTab:
-		return true
-	case ch == '\r' && ev.Key == KeyEnter:
-		return true
+	switch ev.Key {
+	case KeyNone:
+		return ev.Rune == ch
+	case KeyEscape:
+		return ch == 0x1b
+	case KeyTab:
+		return ch == '\t'
+	case KeyEnter:
+		return ch == '\r'
+	case KeyBackspace:
+		return ch == '\b'
 	}
 	return false
 }

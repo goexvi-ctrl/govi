@@ -187,17 +187,8 @@ func skipAddrSyntax(p *exParser) {
 	}
 }
 
-func (e *Engine) colonFilecKey(ev KeyEvent) bool {
-	fc := e.scr.opts.Str("filec")
-	if fc == "" {
-		return false
-	}
-	ch := rune(fc[0])
-	if ev.Rune == ch {
-		return true
-	}
-	return ch == '\t' && ev.Key == KeyTab
-}
+// colonFilecKey reports whether ev is the filec character.
+func (e *Engine) colonFilecKey(ev KeyEvent) bool { return isOptKey(e.scr.opts.Str("filec"), ev) }
 
 // colonComplete completes the word before the cursor on the colon line, which
 // starts no earlier than from (nvi txt_fc / argv_lexp).
