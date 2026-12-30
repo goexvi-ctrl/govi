@@ -6481,7 +6481,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D365"></a>
 
-### D365 -- An empty `shell` option: nvi refuses, govi runs /bin/sh [FIXED]
+### D365 -- An empty `shell` option: nvi refuses, govi runs /bin/sh [KEEP (message of `:r !`)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:sh`, `:!cmd` with `shell=` empty, in vi mode and in batch
 - Fixture: `file`
@@ -6493,6 +6493,7 @@ checked; entries checked only by reading nvi's source say so.
 - Proposed (Fable, 2026-12-08): follow nvi. A user who empties `shell` to block shell escapes gets a shell anyway in govi. Check the other users of `shell` (filters, `:r !`, `:w !`, file name expansion) at the same time; the batch text should be nvi's message.
 - **Decided (user, 2026-12-08):** follow the proposal above.
 - Fixed (2026-12-08): with shell empty, :sh, :!, the filters, :r ! and :w ! say "No shell edit option specified" and run nothing (:! and the filters do not fail; ex still prints "!"), and file names are not expanded through the shell. Left: in vi, :r ! shows the message on the status row, nvi on the screen with the continue prompt. Tests: TestEmptyShellOption, TestRun_exBatchShell.
+- KEEP (user, 2026-12-29): in vi the message of `:r !cmd` stays on the status row and nothing waits, as both editors do for `:!cmd` and a filter; nvi shows it on the ex screen with the continue prompt, as both do for `:w !cmd`. Do not ask about it again.
 - Found by: research agent r1term
 
 <a id="D366"></a>

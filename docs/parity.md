@@ -250,7 +250,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `print` | yes | ✅ | ✅ | Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `put` | yes | ✅ | ✅ | |
 | `quit` | yes | ✅ | ✅ | Deliberate differences: (D194) a modified buffer is refused with "No write since last change (use ! to override)" instead of nvi's "File modified since last complete write; write or use ! to override". A temporary buffer (no file named) that holds text refuses `:q`, `:wq`, `:x` and `ZZ` with "File is a temporary; exit will discard modifications", as nvi does for `:wq`; for `:q` nvi says "File modified since last complete write". An empty one, or `:wq!`, exits silently (nvi first shows the message). (D523, user decision) after any failed write -- whole buffer or a range, this file or another, append or not -- `:q`, and the other commands that leave the buffer (`:e`, `:n`, `:prev`, `:rew`, the tag commands, `^^`, `:recover`), refuse without `!` with "The last write of NAME failed; write or use ! to override", even when the buffer had no changes; nvi lets them go ahead (after a truncated write the file's text is then lost). A later successful write of the whole buffer clears this. A refused write (read-only, file exists, partial range, newer on disk, backup failure, no safety copy) does not count, as it leaves the file alone. GoVi.app's close-window warning covers it too. Not covered (D523): `:cd`'s refusal and the `:!` "modified" warning ignore it, and `^G` and showmode still call such a buffer unmodified |
-| `read` | yes | 🟡 | 🟡 | Open: D365 (in vi, `:r !` with an empty `shell` option shows its message on the status row; nvi on the screen with a continue prompt). Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` of the current file; govi does not. In vi, `:r !cmd` read from the terminal shows only ":" on the bottom row while a pasted command line is read (D318) |
+| `read` | yes | ✅ | ✅ | Deliberate difference (D365): in vi, `:r !` with an empty `shell` option shows its message on the status row; nvi on the screen with a continue prompt. Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` of the current file; govi does not. In vi, `:r !cmd` read from the terminal shows only ":" on the bottom row while a pasted command line is read (D318) |
 | `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept). Deliberate differences: opening a file that has a recovery file says "recovery file exists; use :recover % to restore it" (D352); recovery-file names and format are govi's own (D244, D132); files in `recdir` that belong to another user are not used (D603) |
 | `resize` | yes | ✅ | ✅ | grow/shrink current split |
 | `rewind` | yes | ✅ | ✅ | |
@@ -383,7 +383,7 @@ auditing reads of each name outside `engine/options.go`.
 | `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. Deliberate difference (D144): `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match |
 | `sections` | yes | ✅ | ✅ | `[[`/`]]` stop at these macros, `{` and ^L lines |
 | `secure` | yes | ✅ | ✅ | cannot be turned off, as in nvi. Deliberate difference (D128): `set nosecure` is accepted while it is off, so the file that nvi's `:mkexrc` writes is read to its end; nvi stops in it |
-| `shell` | yes | 🟡 | 🟡 | shell for `:!`, filters and `:sh`. Deliberate difference (D412, D413): a relative shell name is searched on `$PATH` (nvi does not search); a filter whose shell cannot start leaves the lines in place (nvi deletes them). Open: D365 with an empty `shell`, `:r !` shows the message on the status row; nvi shows it on the screen with the continue prompt |
+| `shell` | yes | ✅ | ✅ | shell for `:!`, filters and `:sh`. Deliberate difference (D412, D413): a relative shell name is searched on `$PATH` (nvi does not search); a filter whose shell cannot start leaves the lines in place (nvi deletes them). Deliberate difference (D365): with an empty `shell`, `:r !` shows the message on the status row; nvi shows it on the screen with the continue prompt |
 | `shellmeta` | yes | ✅ | ✅ | |
 | `shiftwidth` | yes | ✅ | ✅ | |
 | `showmatch` | yes | 🟡 | ✅ | Open: D371 `A)<Esc>` sent in one write still rings the bell for an unmatched `)` (the tcell frontend holds the `<Esc>`) |
@@ -501,11 +501,11 @@ Differences that belong to no single command or option above.
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
   program corrupted). Of the 102 vi-command rows in section 1, all match nvi,
   apart from the deliberate differences listed in their Notes.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 70 matching nvi
-  and 3 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 71 matching nvi
+  and 2 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 61 are functional (54 match nvi, 7
+- **Options:** all 81 nvi options are settable: 61 are functional (55 match nvi, 6
   have an open difference) and 20 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
