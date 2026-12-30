@@ -445,6 +445,8 @@ type Engine struct {
 	startupInv []bool // which startupOut lines are error messages
 	// startupInWindow: the first screen shows startupOut (ShowStartupOnScreen).
 	startupInWindow bool
+	// noStartupQuit: a startup file cannot quit the editor (IgnoreStartupQuit).
+	noStartupQuit bool
 	// deferredCmd is a -c/+cmd command held back because the first file was
 	// new; it runs when an existing file is next loaded (runDeferredStartupCmd).
 	deferredCmd string

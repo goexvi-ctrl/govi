@@ -428,7 +428,9 @@ func (e *Engine) finishQuit() {
 		e.releaseExf(s) // closes the file unless another screen shows it
 		return
 	}
-	e.removeRecovery()
+	if !e.startup || !e.noStartupQuit { // runStartupScript takes the quit back
+		e.removeRecovery()
+	}
 	e.quit = true
 }
 

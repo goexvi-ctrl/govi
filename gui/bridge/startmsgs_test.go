@@ -95,3 +95,42 @@ func TestStartError(t *testing.T) {
 		t.Errorf("after a start that worked: %q", got)
 	}
 }
+
+// D624: on the iPad a startup file cannot keep every tab from opening. The
+// quit is reported as an error and the file opens.
+func TestStartupQuitIgnoredOnIPad(t *testing.T) {
+	defer func(old bool) { ignoreStartupQuit = old }(ignoreStartupQuit)
+	ignoreStartupQuit = true
+	const want = "A startup file may not quit the editor"
+	for _, tc := range []struct{ name, rc, line string }{
+		{"q", "set nu\nq\nset list\n", ", 2: "},
+		{"q!", "set nu\nq!\n", ", 2: "},
+		{"after e", "set nu\ne\nq\n", ", 3: "},
+		{"xit", "set nu\ne\nx\n", ", 3: "},
+		{"bar", "set nu|q\n", ", 1: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, rows := startScreen(t, tc.rc)
+			got := rows()
+			if flat := strings.ReplaceAll(got, "\n", ""); !strings.Contains(flat, ".nexrc"+tc.line+want) ||
+				!strings.Contains(flat, "Press any key") {
+				t.Errorf("first screen:\n%s", got)
+			}
+			hc := as(GoviTopLine(0), h)
+			GoviKeyRune(hc, 'x', 0)
+			if in := get(hc); in == nil || in.eng.ShouldQuit() {
+				t.Error("the editor is quitting")
+			}
+			if got := rows(); strings.Contains(got, want) || !strings.Contains(got, "     1 ") {
+				t.Errorf("after the key:\n%s", got)
+			}
+			// Typed later, :q quits as ever.
+			for _, r := range ":q!\r" {
+				GoviKeyRune(hc, as(GoviRows(0), int64(r)), 0)
+			}
+			if in := get(hc); in != nil && !in.eng.ShouldQuit() {
+				t.Error(":q! typed in the editor did not quit")
+			}
+		})
+	}
+}

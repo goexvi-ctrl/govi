@@ -28,6 +28,7 @@ package main
 import "C"
 
 import (
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -312,6 +313,9 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	// silent (-s) skips startup files / EXINIT, matching the terminal frontend.
 	if silent == 0 {
 		in.eng.ShowStartupOnScreen()
+		if ignoreStartupQuit {
+			in.eng.IgnoreStartupQuit()
+		}
 		if err := in.eng.LoadStartup(); err != nil {
 			// A startup file that cannot be read ends the editor (D391).
 			setStartError(err.Error())
@@ -353,6 +357,10 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	instMu.Unlock()
 	return C.longlong(h)
 }
+
+// ignoreStartupQuit keeps a startup file from quitting the editor. On the iPad
+// a .exrc that does could not be corrected: only the app itself can open it.
+var ignoreStartupQuit = runtime.GOOS == "ios"
 
 // startError is why the last GoviStart failed, "" when it did not.
 var startError string

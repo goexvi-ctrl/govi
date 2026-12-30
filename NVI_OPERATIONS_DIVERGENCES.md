@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D623).
+  (D248-D624).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D623, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D624, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 623 (D001-D623). D258-D623 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 624 (D001-D624). D258-D624 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -781,6 +781,7 @@ These were not given a level:
 - [FIXED] level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
 - [FIXED] level 2: [D622](#D622) -- after / or ?, j and k use the column from before the search
 - [KEEP] level 5: [D623](#D623) -- GoVi.app: `:!cmd` cannot read the keyboard -- decided: keep
+- [KEEP] level 5: [D624](#D624) -- iPad app: a startup file cannot quit the editor -- decided: keep
 
 ### nvi-bug group
 
@@ -800,7 +801,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D623 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D624 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -957,6 +958,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
 | [D620](#D620) | KEEP | a filter whose command is killed by a signal leaves the lines in place; nvi replaces them with what it wrote | user (2026-12-29) |
 | [D623](#D623) | KEEP | GoVi.app: `:!cmd` shows captured output and cannot read the keyboard; `:shell` opens a Terminal window | user (2026-12-30) |
+| [D624](#D624) | KEEP | iPad app: a command that quits in a startup file is an error and the tab opens; nvi exits | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10148,6 +10150,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: by design; described in GOVI-THE-MAC-APP.md
 - KEEP (user, 2026-12-30): changing it would mean a terminal inside the app. Do not ask about it again.
 - Found by: the last open row of docs/parity.md
+
+<a id="D624"></a>
+
+### D624 -- iPad app: a startup file cannot quit the editor [KEEP]
+- Kind: behavioral (GUI)
+- Operation(s): `q`, `q!`, `wq`, `x` in `.exrc` or `.nexrc` on the iPad
+- Fixture: `~/.exrc` containing `q`
+- Keys: open any file
+- nvi: exits before the first screen. The terminal's govi does the same, and in GoVi.app no tab opens and an alert says why ([D183](#D183)).
+- govi: the iPad app reports "A startup file may not quit the editor on this device", with the file's name and the line, in the new tab. As after any other error, the rest of that file is not run. `:q` typed in the editor is not affected.
+- Reproduced: by design
+- KEEP (user, 2026-12-30): `.exrc` is in the app's private folder, which the Files app does not show. When it stopped every tab from opening, it could only be corrected by deleting the app. Do not ask about it again. Tests: gui/bridge/startmsgs_test.go TestStartupQuitIgnoredOnIPad.
+- Found by: work on [D183](#D183)
 
 ## Excluded / not counted
 

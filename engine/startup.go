@@ -14,6 +14,14 @@ import (
 
 const maxExrcSize = 1 << 20 // 1 MiB, matching nvi ex_source.c
 
+// IgnoreStartupQuit makes a command that quits the editor in a startup file an
+// error like any other: it ends that file, is reported, and the editor starts.
+// The iPad app asks for it. Its .exrc is in the app's private folder, so once
+// it stopped every tab from opening nothing could correct it (D624).
+func (e *Engine) IgnoreStartupQuit() { e.noStartupQuit = true }
+
+var errStartupQuit = errors.New("A startup file may not quit the editor on this device")
+
 // runStartupScript runs the commands of one startup source -- EXINIT, NEXINIT
 // or an exrc file -- before any file has been read in. As in nvi (ex/ex_init.c
 // ex_run_str / ex_run_file, then ex_cmd), the first command that fails ends the
@@ -55,6 +63,9 @@ func (e *Engine) runStartupScript(name, text string) error {
 		}
 		e.countLines = true
 		err := e.exExecute(line)
+		if e.quit && e.noStartupQuit {
+			e.quit, err = false, errStartupQuit
+		}
 		// What the command left on the message line was written on
 		// nvi's ex screen as it was made, before a failure's report
 		// (D427).

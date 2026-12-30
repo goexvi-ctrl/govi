@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 623 entries (D001-D623).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 624 entries (D001-D624).
   486 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 137 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 138 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

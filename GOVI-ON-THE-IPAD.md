@@ -597,7 +597,8 @@ iPad ▸ GoVi.
 
 If a line in the file is wrong, the lines after it are not run, and each new
 tab shows the error, with the line's number, until you correct it. Press any
-key to go on to your text.
+key to go on to your text. A `q` in the file is such an error here. In a
+terminal it would end the editor.
 
 ### What the iPad app does not do
 
