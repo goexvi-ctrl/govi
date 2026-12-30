@@ -675,7 +675,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug) -- decided: keep govi
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
 - [KEEP] level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the wrong file in nvi (nvi bug) -- decided: keep govi
-- level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
+- [KEEP] level 5: [D521](#D521) -- the first colon command's output after ex's `vi` (nvi shows nothing; nvi bug) -- decided: keep govi
 - [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
 - [FIXED] level 2: [D524](#D524) -- A mark follows a line moved by :m in nvi (govi dropped it). KEEP: govi's marks also follow lines moved up; nvi loses them
@@ -947,6 +947,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
 | [D560](#D560) | KEEP | `:set noprompt` typed in ex drops the `:` at once | user (2026-12-29) |
 | [D520](#D520) | KEEP | `:tagprev` after a jump to another file goes to the match's own file; nvi goes to the file that was left | user (2026-12-29) |
+| [D521](#D521) | KEEP | the first colon command after ex's `vi` shows its output; nvi wipes it at once | user (2026-12-29) |
 | [D610](#D610) | KEEP | a name below a regular file (`f/x`) opens with a warning that `f` is not a directory; a write to it says the same | user (2026-12-29) |
 | [D612](#D612) | KEEP | `:1,3p\|!cmd` from vi: the printed lines are shown above the output of the command; nvi loses them | user (2026-12-29) |
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
@@ -8722,7 +8723,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D521"></a>
 
-### D521 -- the first colon command's output after ex's `vi`
+### D521 -- the first colon command's output after ex's `vi` [KEEP]
 - Kind: cosmetic
 - Operation(s): a colon command with output right after switching from ex to vi
 - Fixture: main.txt, 4 lines
@@ -8730,7 +8731,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: no output and no prompt; the screen still shows the file, cursor (1,0).
 - govi: the two lines under the divider and "Press any key to continue [: to enter more ex commands]:".
 - Reproduced: fixmisc3 agent (goterm), 2026-12-10; main session (goterm, 300 ms and 1500 ms between `vi` and the command: the same), 2026-12-10
-- Notes: not traced. nvi loses the output of a command that ran (the cursor moved to line 2), so this looks like an nvi bug. Proposed keep. Related: [D519](#D519).
+- Notes: nvi bug. Ex's `vi` sets SC_EX_WAIT_NO, so that the switch does not wait for a key (ex/ex_visual.c), and the flag stays set until the next colon command is done (vi/vs_msg.c vs_ex_resolve). That command's output is drawn and wiped at once; `:set all` shows nothing either. From the second command on the output is shown. Related: [D519](#D519).
+- KEEP (user, 2026-12-29): govi shows the output and waits. Do not ask about it again.
 - Found by: fixmisc3 agent
 
 <a id="D522"></a>
