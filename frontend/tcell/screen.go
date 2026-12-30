@@ -660,7 +660,9 @@ func (f *Frontend) exScroll(out *os.File) {
 		printMsgLine(out, err.Error(), f.eng.InverseErrors())
 		return
 	}
-	fmt.Fprint(out, "\r\x1b[K")
+	// nvi goes to a new line and back up over the prompt, which shows at the
+	// foot of the screen when nothing is printed (scroll=0).
+	fmt.Fprint(out, "\n\x1b[A\r\x1b[K")
 	for _, o := range lines {
 		fmt.Fprintln(out, o)
 	}

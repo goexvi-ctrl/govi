@@ -155,7 +155,7 @@ func init() {
 		// ^D scrolls: it prints the scroll option's number of lines after
 		// the current one (nvi C_SCROLL, ex_pr). Ex reads it as the command
 		// when ^D is typed at the start of the ":" line.
-		{full: "\x04", fn: (*Engine).exPrint, addr: addr2},
+		{full: "\x04", fn: (*Engine).exScroll, addr: addr2},
 		{full: "!", fn: (*Engine).exBang, wholeLine: true, addr: addr2None},
 		{full: "#", fn: (*Engine).exNumber, addr: addr2},
 		{full: "&", fn: (*Engine).exAmp, addr: addr2 | addrZero},
@@ -887,11 +887,12 @@ func (e *Engine) exCmdDone(c *exCmd) error {
 // scrollAddrs sets the addresses of the ^D command: "The ^D scroll command
 // historically scrolled the value of the scroll option or to EOF. It was an
 // error if the cursor was already at EOF. (Leading addresses were permitted,
-// but were then ignored.)" (nvi ex.c).
+// but were then ignored.)" (nvi ex.c). With the option 0 the range is empty:
+// nothing is printed and the current line stays (D564).
 func (e *Engine) scrollAddrs(c *exCmd) {
 	s := e.scr
 	lno := s.cursor.Line
-	n := int64(max(s.opts.Int("scroll"), 1))
+	n := int64(s.opts.Int("scroll"))
 	c.addrCount = 2
 	c.addr1, c.addr2 = lno+1, lno+n
 	if last := s.store.Lines(); last != 0 && last > lno && c.addr2 > last {

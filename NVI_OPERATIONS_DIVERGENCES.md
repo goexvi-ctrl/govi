@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D617).
+  (D248-D618).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D617, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D618, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 617 (D001-D617). D258-D617 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 618 (D001-D618). D258-D618 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -718,7 +718,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D561](#D561) -- `:set combined` refusal message
 - [FIXED] level 3: [D562](#D562) -- beautify was not applied to ex command lines and ex text input
 - [KEEP] level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once -- decided: keep govi for the `<Esc>` that ends a map; a typed one is held as in nvi
-- level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
+- [FIXED] level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
 - level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
 - [FIXED] level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
 - level 5: [D567](#D567) -- autowrite before :! shows a write message in govi
@@ -775,6 +775,7 @@ These were not given a level:
 - [FIXED] level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
 - [FIXED] level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
+- level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
 
 ### nvi-bug group
 
@@ -794,7 +795,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D617 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D618 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -9334,7 +9335,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D564"></a>
 
-### D564 -- `scroll=0`: ex `^D`
+### D564 -- `scroll=0`: ex `^D` [FIXED]
 - Kind: behavior
 - Operation(s): ex `^D` with `:set scroll=0`
 - Fixture: numbered lines
@@ -9342,6 +9343,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: prints nothing.
 - govi: prints one line.
 - Reproduced: parity review (option checks), 2026-12-10
+- Fixed (2026-12-29, user: follow nvi): with `scroll=0` ex `^D` prints nothing and the current line stays, in ex mode, in `ex`, in a script and for `:^D` from vi. On the last line it still says "Illegal address". The prompt then stands one row above the foot of the screen, as in nvi. Tests: `TestExScrollZero` (engine), `ctrl-d-scroll-zero` (internal/conformance).
 - Found by: parity review, 2026-12-10
 
 <a id="D565"></a>
@@ -10021,6 +10023,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: in both, `:set ro` then `:e g` in the same screen keeps `readonly`: nvi's SC_READONLY belongs to the screen, and a new screen does not copy it (common/exf.c file_init, common/options_f.c f_readonly).
 - Fixed (2026-12-29, user: follow nvi): `readonly` set by `:set` or `-R` belongs to the screen it was set in, and holds for the files that screen opens. A new screen is readonly when its file cannot be written, and one on the same file (`:E` with no name) shows `readonly` until it opens another. This holds for `view` as well: after `view f`, `:E g` can be written, as in nvi. Three related cases now follow nvi too: `:set ro` on a file that is readonly by its mode holds for the next file; a file opened in a second screen that shares it is checked again; and `readonly` from another editor's lock goes with the next file. 41 cases compared. What still differs: a locked file that a second screen shares is readonly there as well; nvi's file_init forgets the lock (found by reading the source). Tests: `engine/readonlyscreen_d617_test.go`.
 - Found by: follow-up of [D615](#D615), 2026-12-29
+
+<a id="D618"></a>
+
+### D618 -- ex mode: `^D` twice after typed text leaves ex mode
+- Kind: behavior
+- Operation(s): `^D` in the middle of a line, in ex mode on a terminal
+- Fixture: ten numbered lines
+- Keys: `Q`, `p`, `^D`, `^D`, `<CR>`; the same in a line of `1a` text and in an answer to `:1,2s/l/X/c`
+- nvi: a `^D` after other characters is ignored (ex/ex_txt.c), however many are typed, and the line can be finished: `p` prints the line. After blanks only, the first `^D` scrolls at once.
+- govi: the second `^D` goes back to vi mode. What was typed of the line is lost, and the keys that follow act as vi commands. After blanks only, the first `^D` does nothing. The file is not changed.
+- Reproduced: 2026-12-29, all three places
+- Notes: the terminal hands over the unfinished line at the first `^D` and reports an end of file at the second; frontend/tcell/screen.go (the ex line loop) takes that for the end of the input, where nvi counts to fifty.
+- Found by: comparison for [D564](#D564), 2026-12-29
 
 ## Excluded / not counted
 

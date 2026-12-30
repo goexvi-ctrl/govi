@@ -1412,6 +1412,15 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 
 // --- print commands (also usable from the vi colon line) ---
 
+// exScroll is the ^D command: a print of the lines scrollAddrs chose, which
+// are none when the scroll option is 0.
+func (e *Engine) exScroll(c *exCmd) error {
+	if c.addr1 > c.addr2 {
+		return nil
+	}
+	return e.exPrint(c)
+}
+
 func (e *Engine) exPrint(c *exCmd) error  { return e.printRange(c, false, false) }
 func (e *Engine) exNumber(c *exCmd) error { return e.printRange(c, true, false) }
 func (e *Engine) exList(c *exCmd) error   { return e.printRange(c, false, true) }

@@ -131,6 +131,31 @@ func TestExScrollCommand(t *testing.T) {
 	}
 }
 
+// D564: with scroll=0 ^D prints nothing and the current line stays. On the
+// last line it is an error, as with any other value.
+func TestExScrollZero(t *testing.T) {
+	e := exModeEngine(t, "a\nb\nc\n", 80)
+	exOut(t, e, "set scroll=0")
+	for ln := int64(1); ln <= 3; ln++ {
+		e.scr.cursor.Line = ln
+		want := ""
+		if ln == 3 {
+			want = "Illegal address: only 3 lines in the file"
+		}
+		got, err := e.ExScroll()
+		msg := ""
+		if err != nil {
+			msg = err.Error()
+		}
+		if len(got) != 0 || msg != want {
+			t.Errorf("^D on line %d = %q, %v", ln, got, err)
+		}
+		if e.scr.cursor.Line != ln {
+			t.Errorf("^D on line %d moved to line %d", ln, e.scr.cursor.Line)
+		}
+	}
+}
+
 // D141: :set all lists the options nvi lists first, laid out as nvi lays
 // them out, and govi's own options after them as a listing of their own;
 // :set with no arguments is unchanged.

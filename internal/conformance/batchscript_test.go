@@ -72,6 +72,7 @@ var batchScriptCases = []struct {
 	{"ctrl-d-rest-error", twenty, nil, []string{"LINES=10"}, []string{"1", "\x04zzz", "1p"}},
 	{"ctrl-d-at-end", twenty, nil, []string{"LINES=10"}, []string{"19", "\x04", "1p"}},
 	{"ctrl-d-last-line", twenty, nil, []string{"LINES=10"}, []string{"$", "\x04", "1p"}},
+	{"ctrl-d-scroll-zero", twenty, nil, []string{"LINES=10"}, []string{"2", "set scroll=0", "\x04", ".=", "$", "\x04", ".="}},
 	{"ctrl-d-append", twenty, nil, []string{"LINES=10"}, []string{"1", "\x04a", "new", ".", ".="}},
 	{"ctrl-d-mid-command", twenty, nil, []string{"LINES=10"}, []string{"1p\x04", ".="}},
 	{"ctrl-d-in-subst", "abc\n", nil, nil, []string{"1s/a/x\x04y/", "1p"}},

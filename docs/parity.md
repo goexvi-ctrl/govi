@@ -205,7 +205,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
-| `^D` (scroll) | yes | ✅ | ✅ | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode |
+| `^D` (scroll) | yes | 🟡 | 🟡 | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode. Open: D618 in ex mode a second `^D` after typed text leaves ex mode; nvi ignores it |
 | `!` | yes | 🟡 | ✅ | filter/run shell command. Open: D612 (in `:1,3p\|!cmd` govi writes the lines on the terminal too, nvi only the output of the command). Deliberate differences: govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
 | `#` | yes | ✅ | ✅ | display numbered lines. Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `&` | yes | ✅ | ✅ | repeat substitution |
@@ -381,7 +381,7 @@ auditing reads of each name outside `engine/options.go`.
 | `remap` | yes | ✅ | ✅ | on (the default): a map's RHS is mapped again as it is read, as nvi does (an RHS that begins with its own LHS does not map those keys again); a map that never ends runs until ^C, as in nvi, which has no limit. off: the RHS is sent literally. A cursor-key string in an RHS is that key, as in nvi (D517), and in command mode a map of `k` is for the Up key as well (D609). Deliberate difference (D159): with `noremap`, nvi does not map keys typed ahead in the same burst (an nvi bug); govi maps them |
 | `report` | yes | ✅ | ✅ | |
 | `ruler` | yes | ✅ | ✅ | |
-| `scroll` | yes | 🟡 | 🟡 | the line count of ex `^D`; nvi's vi `^D`/`^U` use `defscroll` (a `^D` count), not this option, and nvi's `:z` is sized by `window`. `:set all` shows the nvi-derived default (window/2). Open: D564 with `scroll=0` ex `^D` prints nothing in nvi, one line in govi |
+| `scroll` | yes | ✅ | ✅ | the line count of ex `^D`; nvi's vi `^D`/`^U` use `defscroll` (a `^D` count), not this option, and nvi's `:z` is sized by `window`. `:set all` shows the nvi-derived default (window/2); with 0, ex `^D` prints nothing (D564) |
 | `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. Deliberate difference (D144): `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match |
 | `sections` | yes | ✅ | ✅ | `[[`/`]]` stop at these macros, `{` and ^L lines |
 | `secure` | yes | ✅ | ✅ | cannot be turned off, as in nvi. Deliberate difference (D128): `set nosecure` is accepted while it is off, so the file that nvi's `:mkexrc` writes is read to its end; nvi stops in it |
@@ -504,11 +504,11 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 97 match nvi and
   5 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 62 matching nvi
-  and 11 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 61 matching nvi
+  and 12 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 61 are functional (51 match nvi, 10
+- **Options:** all 81 nvi options are settable: 61 are functional (52 match nvi, 9
   have an open difference) and 20 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
@@ -518,8 +518,8 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 1 row (`-s`) carries an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  491 are fixed or closed (they match nvi now, apart from remainders noted in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 618 entries (D001-D618).
+  492 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 118 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and 8 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
