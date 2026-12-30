@@ -2365,7 +2365,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D090"></a>
 
-### D090 -- :s case modifiers: \u followed by \L, and \L followed by \u [FIXED]
+### D090 -- :s case modifiers: \u followed by \L, and \L followed by \u [KEEP (letters outside ASCII)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:s` replacement escapes
 - Fixture: `fs`
@@ -2379,6 +2379,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided (user, 2026-12-09):** left for future discussion; proposal: a mode after a one-shot keeps both (govi), a one-shot after a mode ends the mode (nvi).
 - **Decided (user, 2026-12-09, round 2):** adopt the split rule: a mode after a one-shot keeps both (govi: `\u\Lbar` is `Bar`), a one-shot after a mode ends the mode (nvi: `\Ubar\ubaz` is `BARBaz`, `\L\uXX\E!` is `XX!`).
 - Fixed (2026-12-09, user: the split rule): a one-shot `\u`/`\l` after a mode ends the mode and `\e`/`\E` end a pending one-shot, as nvi's single re_sub state (`\Ubar\ubaz` is `BARBaz`, `\L\uXX\E!` is `XX!`, `\u\Ebar` is `bar`); a mode after a pending one-shot keeps both (govi: `\u\Lbar` is `Bar`, `\u\L&` on `hELLO` is `Hello`, `\l\UBAR` is `bAR`), recorded in docs/parity.md. Of 258 escape combinations, the only lines that differ from nvi are that kept case. Left: case conversion is Unicode in govi, ASCII in nvi. Tests: engine TestSubstCaseEscapes; conformance repl-*.
+- KEEP (user, 2026-12-29): the case escapes change every letter that has two cases, as `~` and `ignorecase` do in govi: `:s/.*/\U&/` on `été` gives `ÉTÉ`; nvi, which takes the text as bytes, gives `éTé`. Do not ask about it again.
 - Found by: exedit "s case modifiers -- \\u followed by \\L ; \\L followed by \\u"
 
 <a id="D091"></a>
