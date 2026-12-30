@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D632).
+  (D248-D633).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D632, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D633, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 632 (D001-D632). D258-D632 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 633 (D001-D633). D258-D633 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -790,6 +790,7 @@ These were not given a level:
 - [KEEP] level 4: [D630](#D630) -- in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at its own line; nvi takes the following lines into the replacement or the pattern -- decided: keep
 - [FIXED] level 4: [D631](#D631) -- a shell command run at startup after other output: the output before it is lost or comes after it -- decided: follow nvi
 - [KEEP] level 5: [D632](#D632) -- after `i` or `R` on a tab the cursor is at the tab's first column, where the text goes in; nvi leaves it at the tab's end until the next key -- decided: keep
+- [KEEP] level 5: [D633](#D633) -- a line of a startup or `:so` file that ends in `^V^V`: nvi takes the end of the line and the next line into the option, map or abbreviation; govi stores one ^V -- decided: keep
 
 ### nvi-bug group
 
@@ -809,7 +810,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D632 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D633 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -971,6 +972,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D629](#D629) | KEEP | quitting after a `:!cmd` ends the continue prompt's line, so the shell's prompt has a line of its own; nvi writes the shell's prompt over it | user (2026-12-30) |
 | [D630](#D630) | KEEP | in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at the end of its line, as when typed; nvi puts the lines after it into the replacement or the pattern | user (2026-12-30) |
 | [D632](#D632) | KEEP | `i` or `R` on a tab puts the cursor at the tab's first column, where the text goes in; nvi leaves it at the tab's end until the next key | user (2026-12-30) |
+| [D633](#D633) | KEEP | `^V^V` at the end of a `:set`, `:map` or `:ab` line in a startup or `:so` file is one ^V, as when typed; nvi takes the end of the line and the next line into the value | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10336,6 +10338,20 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 2026-12-30 (7 cases)
 - KEEP (user, 2026-12-30): nvi's cursor is not where the text goes in. Do not ask about it again. Test: engine/keysdisp_test.go TestRulerTabColumn.
 - Found by: regression check of all entries (2026-12-30), under [D419](#D419)
+
+<a id="D633"></a>
+
+### D633 -- `^V^V` at the end of a line in a startup or `:so` file [KEEP]
+- Kind: behavioral
+- Operation(s): `:set opt=value`, `:map`, `:ab` in `.exrc`, `.nexrc`, EXINIT or a `:so` file
+- Fixture: any file; `s` with the lines `set tags=^V^V` and `set sw=5` (each `^V` one control character)
+- Keys: `:so s`, `:set tags?`; the same with `map q ix^V^V` or `ab q x^V^V` as the first line
+- nvi: looking for the end of the command it sees the second `^V` in front of the newline and takes the newline as quoted, though that `^V` is quoted itself. So tags is a newline and "set" (only a newline when the file has no more lines), and the map and the abbreviation take in the whole next line, which is then not run (`shiftwidth` stays 8). `^V^V^V^V` does the same. Typed, or with more on the line (`set tags=^V^V nu`), the pair is one `^V`.
+- govi: the pair is one `^V` there too: tags is "^V", the map inserts a `^V`, and the next line is run.
+- Same in both: a single `^V` at the end of a line quotes the newline.
+- Reproduced: 2026-12-30 (18 cases)
+- KEEP (user, 2026-12-30, for `:set`; `:map` and `:ab` go the same way): `^V^V` is how a literal `^V` is written, and nvi's result is a bug. `set filec=^V^V` in `.exrc` works in govi. Do not ask about it again. Test: engine/rcblanks_d627_test.go TestFileLineEndsInQuotedCtrlVD633.
+- Found by: second run of the regression check (2026-12-30), under [D595](#D595)
 
 ## Excluded / not counted
 

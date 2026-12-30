@@ -258,7 +258,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
 | `set` | yes | ✅ | ✅ | Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` can be set but do nothing (D139, D137, D561) |
 | `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
-| `source` | yes | ✅ | ✅ | Deliberate difference (D630): a `:s` or `/pat` without its closing delimiter ends at the end of its line, as when typed; nvi takes the lines after it into the replacement or the pattern |
+| `source` | yes | ✅ | ✅ | Deliberate differences: `^V^V` at the end of a `:set`, `:map` or `:ab` line is one `^V`, in startup files too, where nvi takes the next line into the value (D633); a `:s` or `/pat` without its closing delimiter ends at the end of its line, as when typed; nvi takes the lines after it into the replacement or the pattern (D630) |
 | `stop` | yes | ✅ | — | job control; terminal only |
 | `suspend` | yes | ✅ | — | job control; terminal only |
 | `t` (copy) | yes | ✅ | ✅ | |
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 632 entries (D001-D632).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 633 entries (D001-D633).
   490 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 142 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 143 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

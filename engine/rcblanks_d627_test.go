@@ -49,3 +49,24 @@ func TestFileLineKeepsTrailingBlanksD627(t *testing.T) {
 		}
 	}
 }
+
+// D633: a pair of ^V at the end of a line of a :so file is one ^V, and the
+// next line is a command of its own; nvi takes it into the value.
+func TestFileLineEndsInQuotedCtrlVD633(t *testing.T) {
+	for _, tc := range []struct{ line, keys, tags, want string }{
+		{"set tags=\x16\x16", "", "\x16", "a"},
+		{"set tags=x\x16\x16\x16\x16", "", "x\x16\x16", "a"},
+		{"map q ix\x16\x16", "qy\x1b", "tags", "xya"},
+	} {
+		e, _, path := newTestEngine(t, "a\n")
+		f := filepath.Join(filepath.Dir(path), "s.ex")
+		if err := os.WriteFile(f, []byte(tc.line+"\nset sw=5\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		mustEx(t, e, "so "+f)
+		drive(e, tc.keys)
+		if got := e.scr.opts.Str("tags"); got != tc.tags || bufText(e) != tc.want || e.scr.opts.Int("shiftwidth") != 5 {
+			t.Errorf("%q: tags=%q, text %q, sw=%d", tc.line, got, bufText(e), e.scr.opts.Int("shiftwidth"))
+		}
+	}
+}
