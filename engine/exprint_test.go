@@ -157,7 +157,7 @@ func TestSetAllGoviOptionsLast(t *testing.T) {
 		}
 	}
 	// The first row is nvi's: five columns of 16.
-	if want := "noaltwerase     noextended      mesg            noruler         noterse"; out[0] != want {
+	if want := "noaltwerase     noextended      mesg            report=5        term="; !strings.HasPrefix(out[0], want) {
 		t.Errorf("first row = %q, want %q", out[0], want)
 	}
 

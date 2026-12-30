@@ -68,6 +68,10 @@ type optDef struct {
 	noZero bool // numeric option may not be set to 0 (nvi OPT_NOZERO)
 	// noUnset: boolean option that may not be turned off (nvi OPT_NOUNSET).
 	noUnset bool
+	// noSet: boolean option that may not be turned on (nvi OPT_NOSET).
+	noSet bool
+	// noDisp: option that is never listed (nvi OPT_NDISP).
+	noDisp bool
 	// govi: an option nvi does not have. It is found by its full name or
 	// abbreviation but never by a prefix, so that a prefix keeps the meaning
 	// it has in nvi ("h" is hardtabs, "fo" is no option).
@@ -93,6 +97,12 @@ var optDefs = []optDef{
 	{name: "cdpath", typ: optStr},
 	{name: "cedit", typ: optStr},
 	{name: "columns", typ: optNum, dN: 80},
+	// combined, modeline and w300/w1200/w9600 do nothing. They are here so
+	// that an old startup file, or one that nvi's :mkexrc wrote, is read to
+	// its end: a :set that fails stops the file (D561). As in nvi, the first
+	// two can only be off. The w options set the window size of a slow
+	// line, and nvi does nothing with them either.
+	{name: "combined", typ: optBool, noSet: true, noDisp: true},
 	{name: "comment", typ: optBool},
 	{name: "directory", typ: optStr, dS: "/tmp"},
 	{name: "edcompatible", typ: optBool},
@@ -132,6 +142,7 @@ var optDefs = []optDef{
 	{name: "magic", typ: optBool, dB: true},
 	{name: "matchtime", typ: optNum, dN: 7},
 	{name: "mesg", typ: optBool, dB: true},
+	{name: "modeline", typ: optBool, noSet: true},
 	{name: "msgcat", typ: optStr, dS: "./"},
 	// noprint holds characters always displayed in \xNN form (nvi O_NOPRINT,
 	// common/key.c v_key_name); print the reverse.
@@ -188,6 +199,9 @@ var optDefs = []optDef{
 	// most 2 hex digits, entering a byte (0x80 or more as that raw byte).
 	{name: "unicode", typ: optBool, dB: true, govi: true},
 	{name: "verbose", typ: optBool},
+	{name: "w1200", typ: optNum, noDisp: true},
+	{name: "w300", typ: optNum, noDisp: true},
+	{name: "w9600", typ: optNum, noDisp: true},
 	{name: "warn", typ: optBool, dB: true},
 	// Static default mirrors nvi (default lines - 1); Resize re-derives it
 	// from the real geometry (applyWindowOption).
@@ -211,7 +225,7 @@ var optAbbrevs = map[string]string{
 	"ai": "autoindent", "ap": "autoprint", "aw": "autowrite", "bf": "beautify",
 	"co": "columns", "dir": "directory", "eb": "errorbells", "ed": "edcompatible",
 	"ex": "exrc", "fe": "fileencoding", "ht": "hardtabs", "ic": "ignorecase",
-	"ie": "inputencoding", "li": "lines", "nu": "number", "opt": "optimize",
+	"ie": "inputencoding", "li": "lines", "modelines": "modeline", "nu": "number", "opt": "optimize",
 	"para": "paragraphs", "re": "redraw", "ro": "readonly", "scr": "scroll",
 	"sect": "sections", "sh": "shell", "slow": "slowopen", "sm": "showmatch",
 	"smd": "showmode", "sw": "shiftwidth", "tag": "tags", "tl": "taglength",
@@ -489,6 +503,10 @@ func (e *Engine) optsSet(args []string) error {
 				fail("set: the %s option may not be turned off", name)
 				continue
 			}
+			if d.noSet && !turnoff {
+				fail("set: the %s option may never be turned on", name)
+				continue
+			}
 			if equals {
 				fail("set: [no]%s option doesn't take a value", name)
 				continue
@@ -571,6 +589,9 @@ func (e *Engine) optsSet(args []string) error {
 	var out []string
 	if disp != optsNone {
 		out = e.optsDump(disp, selected)
+		if len(out) == 0 && e.scr.mode == ModeExText {
+			out = []string{""} // only options that are never listed
+		}
 	}
 	if len(errs) == 0 {
 		for _, m := range msgs {
@@ -991,6 +1012,9 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 	var opts []shown
 	for i := range optDefs {
 		d := &optDefs[i]
+		if d.noDisp {
+			continue
+		}
 		switch which {
 		case optsChanged:
 			// term is always shown (nvi OPT_ADISP).
@@ -1011,8 +1035,14 @@ func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
 		opts = append(opts, shown{name: d.name, disp: disp, fits: curlen <= colwidth-2})
 	}
 	// The "no" of a boolean that is off does not count: options sort on
-	// their names.
-	sort.Slice(opts, func(i, j int) bool { return opts[i].name < opts[j].name })
+	// their names. nvi's table has escapetime ahead of errorbells.
+	key := func(o shown) string {
+		if o.name == "escapetime" {
+			return "errorb"
+		}
+		return o.name
+	}
+	sort.Slice(opts, func(i, j int) bool { return key(opts[i]) < key(opts[j]) })
 
 	// The options nvi lists come first, laid out as nvi lays them out; the
 	// options it does not show follow as a listing of their own, so that

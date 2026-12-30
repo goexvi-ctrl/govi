@@ -715,7 +715,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
 - [FIXED] level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, was silent in govi
 - [KEEP] level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it -- decided: keep govi
-- level 5: [D561](#D561) -- `:set combined` refusal message
+- [FIXED] level 5: [D561](#D561) -- `:set combined` refusal message
 - [FIXED] level 3: [D562](#D562) -- beautify was not applied to ex command lines and ex text input
 - [KEEP] level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once -- decided: keep govi for the `<Esc>` that ends a map; a typed one is held as in nvi
 - level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
@@ -909,9 +909,9 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D056](#D056) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D105](#D105) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D135](#D135) | OUT OF SCOPE | :open :perl :perldo :tcl :script | unclear |
-| [D139](#D139) | OUT OF SCOPE | lisp, sourceany, modeline, msgcat | unclear |
+| [D139](#D139) | OUT OF SCOPE | what lisp, sourceany, modeline and msgcat do ([D398](#D398) and [D561](#D561) copy the messages of lisp and modeline) | unclear |
 | [D247](#D247) | OUT OF SCOPE | -l lisp | unclear |
-| [D137](#D137) | OUT OF SCOPE | w300/w1200/w9600 | unclear |
+| [D137](#D137) | OUT OF SCOPE | w300/w1200/w9600 do nothing (accepted since [D561](#D561)) | user (slow dialup lines are gone) |
 | [D240](#D240) | FIXED | was out of scope | user, 2026-12-28 |
 | [D241](#D241) | FIXED | was out of scope | user, 2026-12-27 |
 | [D060](#D060) | follow nvi | whole entry | user (2026-12-10) |
@@ -9288,7 +9288,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D561"></a>
 
-### D561 -- `:set combined`: the refusal message
+### D561 -- `:set combined`: the refusal message [FIXED]
 - Kind: cosmetic
 - Operation(s): `:set combined`
 - Fixture: any file
@@ -9297,6 +9297,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "set: no combined option: 'set all' gives all option values"
 - Reproduced: parity review (options agent); main session (batch), 2026-12-10
 - Notes: govi has no `combined` option at all; nvi has it as an OPT_NOSET internal flag. Related: [D139](#D139).
+- More than the message (2026-12-29): nvi takes `set nocombined`, `set nomodeline` and `set w300=5`, `w1200=5`, `w9600=5` without a word. govi had none of the five options, and a `:set` that fails ends the startup file it is in. `set w1200=...` is in old `.exrc` files, and nvi's `:mkexrc` always writes `set nomodeline`.
+- Fixed (2026-12-29, user: accept them and ignore them, because of the startup files; they had been left out because slow dialup lines are gone, [D137](#D137), [D139](#D139)): the five options exist and do nothing. `modeline` (also `modelines`) and `combined` can be turned off, and turning them on is "the modeline option may never be turned on"; the `w` options take a number and are never listed. In nvi they do not change `window` either (checked on a terminal). `:set all` has `nomodeline`, and lists escapetime ahead of errorbells, so its columns are nvi's. As in nvi, `:set com` is no longer short for `comment` (`combined` starts the same). `:mkexrc` does not write `set nomodeline`. About 50 commands compared. Test: `engine/setignored_d561_test.go`.
 - Found by: parity review, 2026-12-10
 
 <a id="D562"></a>

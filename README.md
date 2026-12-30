@@ -537,9 +537,10 @@ colors, selection mode and tooltips. The
 [New options](GOVI-ENHANCEMENTS.md#odds-and-ends) table lists them, with the
 section that explains each.
 
-The table above is a selection. All 76 of nvi's options that govi accepts
-appear in **`:set all`**. Many are inert in govi — they exist for
-compatibility but do not change behavior. See
+The table above is a selection. govi accepts all of nvi's options, and
+**`:set all`** lists the ones that nvi's does. Many are inert in govi — they
+exist for compatibility, so that an existing `.exrc` can be read, but do not
+change behavior. See
 [`docs/parity.md`](docs/parity.md) for the full parity matrix.
 
 ---

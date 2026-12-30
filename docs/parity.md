@@ -239,7 +239,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `move` | yes | ✅ | ✅ | lines that are moved keep their marks. Deliberate differences (D524): nvi loses the marks of lines moved up; an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `map` | yes | ✅ | ✅ | A cursor, editing or function key can be mapped by typing it after a `^V`, as in nvi (D608). Deliberate difference (D551): in nvi the cursor and editing keys are maps, which `:map` lists and `:unmap` can remove; in govi they are not maps, so `:map` lists only the user's own, a function-key map as it was typed (`#1    dd`). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
-| `mkexrc` | yes | ✅ | ✅ | write current settings to a file as nvi does. Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
+| `mkexrc` | yes | ✅ | ✅ | write current settings to a file as nvi does. Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `set nomodeline` (it does nothing, D561) |
 | `next` | yes | ✅ | ✅ | after a failed write, refuses without `!`, as do `:prev` and `:rew` (catalog D523; see `quit`). Deliberate differences (D194, D193): the refusal and file-entry wording, as for `edit` |
 | `number` | yes | ✅ | ✅ | |
 | `open` | yes | ❌ | ❌ | out of scope (also unimplemented in nvi) |
@@ -256,7 +256,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `rewind` | yes | ✅ | ✅ | |
 | `s` (substitute) | yes | 🟡 | 🟡 | Open: D090 (the case escapes convert Unicode letters in govi, ASCII only in nvi). Deliberate differences: (D535) a failed `:s` with a `\|` in its pattern or replacement does not ring the bell or, in ex mode, report discarded commands, as nvi does though there were none; (D090) a mode `\U` / `\L` after a pending one-shot `\u` / `\l` keeps the one-shot, so `\u\L&` capitalizes (`hELLO` -> `Hello`) and `\l\UBAR` gives `bAR`; nvi keeps one case state, so the mode drops the one-shot (`hello`, `BAR`); the rest is nvi's: a one-shot after a mode ends the mode (`\Ubar\ubaz` -> `BARBaz`, `\L\uXX\E!` -> `XX!`), `\e` / `\E` end a mode and a pending one-shot alike, and a later one-shot or mode replaces an earlier one of the same kind. Where nvi has bugs govi keeps its own result: a flag directly after a count (`s/a/b/ 1g`) works (D273, D402); a count of 0 matches nothing (D299); a count of 2^32 or more is not wrapped (D403); `\>` matches at the start of a later match of a `g` substitution (D338); the cursor after `y` at a `c` prompt stays on the last change (D233); govi also accepts `:sub`...`:substitute` (D130) |
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
-| `set` | yes | ✅ | ✅ | Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's, with no `modeline` entry (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` are out of scope (D139, D137) |
+| `set` | yes | ✅ | ✅ | Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` can be set but do nothing (D139, D137, D561) |
 | `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
 | `source` | yes | ✅ | ✅ | |
 | `stop` | yes | ✅ | — | job control; terminal only |
@@ -340,6 +340,7 @@ auditing reads of each name outside `engine/options.go`.
 | `cdpath` | yes | ✅ | ✅ | |
 | `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. govi only: it works at the `/` and `?` prompts too, on a history of searches (D601). Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
 | `columns` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size. Deliberate difference (D506): a value larger than the terminal is not laid out wider than the terminal |
+| `combined` | yes | ⚙️ | ⚙️ | does nothing in nvi either: `nocombined` is accepted, and `combined` "may never be turned on"; never listed (D561) |
 | `comment` | yes | ✅ | ✅ | vi starts on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment (D240) |
 | `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |
 | `edcompatible` | yes | ✅ | ✅ | `:&` and `:s` without a pattern remember the `c` and `g` flags (a given flag toggles it); a new pattern unsets them |
@@ -363,6 +364,7 @@ auditing reads of each name outside `engine/options.go`.
 | `magic` | yes | ✅ | ✅ | |
 | `matchtime` | yes | ✅ | ✅ | |
 | `mesg` | yes | ⚙️ | ⚙️ | nvi turns the terminal's write permission on or off; govi does not |
+| `modeline` | yes | ⚙️ | ⚙️ | does nothing in nvi either: `nomodeline` is accepted (nvi's `:mkexrc` writes it), and `modeline` "may never be turned on". No editor command in a file is ever run (D139, D561) |
 | `msgcat` | yes | ⚙️ | ⚙️ | message catalogs not used. Deliberate difference (D139): nvi reports an unreadable catalog path; govi stores it silently |
 | `noprint` | yes | 🟡 | 🟡 | characters listed show as `\xNN` (`\ooo` with `octal`) on the screen and in `:p`, `:l`, `:#`; control characters stay `^X`; not applied to messages or the colon line. Open: D140 `print` has no effect, so with a character in both strings nvi shows it as is |
 | `number` | yes | ✅ | ✅ | |
@@ -400,6 +402,7 @@ auditing reads of each name outside `engine/options.go`.
 | `timeout` | yes | ✅ | ✅ | a map prefix times out after `keytime`; with `notimeout` it waits for the next key, a lone `<Esc>` too. Deliberate difference (D563): an `<Esc>` that ends a map or an `@` buffer takes effect at once, where nvi holds that one as well |
 | `ttywerase` | yes | ✅ | ✅ | `^W` word erase in insert mode, tty style (blank and non-blank classes); setting it clears `altwerase`. Deliberate difference (D056): nvi leaves erased characters drawn until `<Esc>` |
 | `verbose` | yes | 🟡 | 🟡 | vi errors that nvi only rings for show their message ("Search wrapped", "Already at end-of-file", "No changes to undo" and so on). Open: D565 no message for a failed `f` `F` `t` `T` ("x not found"), `;` `,` with no previous search, `'x` or `` `x `` for an unset mark, `%` with no match ("No match character on this line" / "Matching character not found") |
+| `w300` `w1200` `w9600` | yes | ⚙️ | ⚙️ | the window size on a slow line, in old `.exrc` files: a number is accepted and ignored, as in nvi; never listed (D137, D561) |
 | `warn` | yes | ✅ | ✅ | `:!` and `!` with a modified buffer say "File modified since last write." (not in `-s` batch mode, not with `autowrite`) |
 | `window` | yes | ✅ | ✅ | `:set window=N` resizes the vi map immediately (small-screen growth like `z<count>`) and drives the `^F`/`^B` page distance (`count*window-2`); tracks the terminal on resize unless explicitly set. Deliberate difference (D529): `:set window=0` is stored as 1; nvi keeps 0 and crashes in vi mode |
 | `windowname` | yes | ✅ | ⚙️ | the terminal window's title is the file name, as it was given. Deliberate difference (D596): the title the window had comes back when the editor leaves the screen (nvi often leaves it empty), and terminals other than `xterm` are covered. GoVi.app's title bar always shows the file name |
@@ -407,16 +410,6 @@ auditing reads of each name outside `engine/options.go`.
 | `wrapmargin` | yes | ✅ | ✅ | a value as large as the screen width never wraps, as in nvi |
 | `wrapscan` | yes | ✅ | ✅ | Deliberate difference (D201): where "Search wrapped" appears differs when keys are typed ahead |
 | `writeany` | yes | ✅ | ✅ | |
-
-### Options nvi has that govi omits entirely  *(5)*
-
-| Option | nvi | govi | GoVi.app | Notes |
-|---|---|---|---|---|
-| `combined` | yes | ❌ | ❌ | internal combined-char display flag (`OPT_NOSET`). nvi says "the combined option may never be turned on"; govi says "no combined option" (D561) |
-| `modeline` | yes | ❌ | ❌ | deprecated/off in nvi; not ported. nvi says "the modeline option may never be turned on", govi "no modeline option"; its missing place shifts the later `:set all` columns by one (D139, D141, D298) |
-| `w300` | yes | ❌ | ❌ | baud-rate window alias (`OPT_NDISP`); omitted. nvi accepts it silently; govi says "no w300 option" (D137, out of scope) |
-| `w1200` | yes | ❌ | ❌ | baud-rate window alias (`OPT_NDISP`); omitted. nvi accepts it silently; govi says "no w1200 option" (D137, out of scope) |
-| `w9600` | yes | ❌ | ❌ | baud-rate window alias (`OPT_NDISP`); omitted. nvi accepts it silently; govi says "no w9600 option" (D137, out of scope) |
 
 ### govi-only extension options (not in nvi)
 
@@ -515,11 +508,9 @@ Differences that belong to no single command or option above.
   and 11 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (51 match nvi, 10
-  have an open difference) and 15 are inert placeholders (several inert by
-  design: scripting/terminal-optimization hints). 5 nvi options are omitted
-  entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
-  aliases), so govi's `:set all` is not a literal superset of nvi's. govi adds 13
+- **Options:** all 81 nvi options are settable: 61 are functional (51 match nvi, 10
+  have an open difference) and 20 are inert placeholders (several inert by
+  design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
   safe writes, the final newline, error display and gopls.
 - **Command line:** every nvi flag is accepted (section 4), including ex batch
@@ -528,9 +519,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  490 are fixed or closed (they match nvi now, apart from remainders noted in
+  491 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 118 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 9 are open. Every open one is cited above by its number.
+  part) and 8 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

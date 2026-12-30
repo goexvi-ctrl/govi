@@ -59,6 +59,9 @@ func TestSetAllSortedByOptionName(t *testing.T) {
 		col1 = append(col1, sortKey(f[0]))
 	}
 	for i := 1; i < len(col1); i++ {
+		if col1[i-1] == "escapetime" && col1[i] == "errorbells" {
+			continue // in that order in nvi's table too (D561)
+		}
 		if col1[i] < col1[i-1] {
 			t.Fatalf("first column not name-sorted: %q before %q", col1[i-1], col1[i])
 		}
