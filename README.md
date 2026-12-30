@@ -729,7 +729,7 @@ feature. Notable gaps:
   are not valid UTF-8 are kept as they are and shown as `\xNN`
 - **Suspend** (**`^Z`**, **`:suspend`**) — Unix terminal only; not in GoVi.app
 - Some legacy options are **settable but inert**. Most are in nvi too, but
-  **mesg**, **msgcat**, **print** and **term** do something there (see
+  **mesg**, **msgcat** and **term** do something there (see
   [`docs/parity.md`](docs/parity.md))
 - **`foreground`** / **`background`** colors — **GoVi.app** only
 

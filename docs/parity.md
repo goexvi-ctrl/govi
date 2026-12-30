@@ -364,14 +364,14 @@ auditing reads of each name outside `engine/options.go`.
 | `mesg` | yes | ⚙️ | ⚙️ | nvi turns the terminal's write permission on or off; govi does not |
 | `modeline` | yes | ⚙️ | ⚙️ | does nothing in nvi either: `nomodeline` is accepted (nvi's `:mkexrc` writes it), and `modeline` "may never be turned on". No editor command in a file is ever run (D139, D561) |
 | `msgcat` | yes | ⚙️ | ⚙️ | message catalogs not used. Deliberate difference (D139): nvi reports an unreadable catalog path; govi stores it silently |
-| `noprint` | yes | 🟡 | 🟡 | characters listed show as `\xNN` (`\ooo` with `octal`) on the screen and in `:p`, `:l`, `:#`; control characters stay `^X`; not applied to messages or the colon line. Open: D140 `print` has no effect, so with a character in both strings nvi shows it as is |
+| `noprint` | yes | ✅ | ✅ | characters listed show as `\xNN` (`\ooo` with `octal`) on the screen and in `:p`, `:l`, `:#`; control characters stay `^X`; not applied to messages or the colon line; a character in `print` too is shown as it is (D140) |
 | `number` | yes | ✅ | ✅ | |
 | `octal` | yes | ✅ | ✅ | with `noprint` or a non-printable character, shows `\ooo` instead of `\xNN`: C1 characters (`\205`) and bytes that are not valid UTF-8 (`\377`). Difference: nvi works by bytes, so there a valid multibyte character also comes out as octal bytes; and it uses `octal` for a file name in a message too, where govi does not (see D566) |
 | `open` | yes | ⚙️ | ⚙️ | out of scope |
 | `optimize` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
 | `paragraphs` | yes | ✅ | ✅ | `{`/`}` stop at these macros and the `sections` ones. Deliberate difference (D518): with both options empty govi stops at no macro; nvi keeps the last non-empty list |
 | `path` | yes | ✅ | ✅ | directories searched for a relative file name that is not in the current one, whenever a file is edited (`:e`, `:n`, file arguments, tags), but not on `:r`, as in nvi. Deliberate difference (D241): nvi passes over a directory with a one-letter name |
-| `print` | yes | ⚙️ | ⚙️ | printable-char display is hardcoded, not driven by this option. Open: D140 nvi sends the characters in `print` to the terminal raw |
+| `print` | yes | ✅ | ✅ | characters listed show as they are, also when `noprint` lists them. Deliberate difference (D140): control characters stay `^X`; nvi sends them to the terminal raw and loses the cursor column |
 | `prompt` | yes | ✅ | ✅ | `noprompt` drops the ex `:` prompt. Deliberate difference (D560): `:set noprompt` typed in a running ex session drops it at once; nvi keeps showing it until the next `Q`, because its ex only ever sets the prompt flag. Set with `-c` before the session starts, both drop it |
 | `readonly` | yes | ✅ | ✅ | set at open for a file with no write permission. Deliberate difference (D110): `:w!` of such a file replaces it and keeps its mode; nvi says "Permission denied" |
 | `recdir` | yes | ✅ | ✅ | recovery directory; also holds the safety copies a write makes before it truncates a file (see `writecopy`, catalog D522). Deliberate difference (D244, D132): recovery file names, the missing mail file and the recovered-file format differ |
@@ -505,8 +505,8 @@ Differences that belong to no single command or option above.
   apart from the deliberate differences listed in their Notes. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 61 are functional (55 match nvi, 6
-  have an open difference) and 20 are inert placeholders (several inert by
+- **Options:** all 81 nvi options are settable: 62 are functional (57 match nvi, 5
+  have an open difference) and 19 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
   safe writes, the final newline, error display and gopls.

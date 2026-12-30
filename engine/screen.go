@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"govi/engine/buffer"
 	"govi/engine/mark"
@@ -786,9 +787,20 @@ func extendEntry(ent *dlEntry, cur []rune, tab int, list bool, ps *PrintSet, fol
 func clipWidths(w []int32) []int32 { return w[:len(w):len(w)] }
 
 // printSet returns the noprint and octal options for the display, or nil when
-// noprint is empty and octal is off (the usual case).
+// noprint is empty and octal is off (the usual case). A character in print
+// too is shown as it is: nvi looks there first (common/key.c v_key_name).
+// Control characters stay ^X, print or not; nvi writes them to the terminal
+// (D140).
 func (s *screen) printSet() *PrintSet {
 	np, octal := s.opts.Str("noprint"), s.opts.Bool("octal")
+	if pr := s.opts.Str("print"); np != "" && pr != "" {
+		np = strings.Map(func(r rune) rune {
+			if strings.ContainsRune(pr, r) {
+				return -1
+			}
+			return r
+		}, np)
+	}
 	if np == "" && !octal {
 		return nil
 	}

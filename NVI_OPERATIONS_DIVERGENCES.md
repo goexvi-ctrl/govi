@@ -341,7 +341,7 @@ Notes on the reading:
 135. [FIXED] [D054](#D054) -- showmatch with a counted insert: final cursor -- two columns off
 136. [FIXED] [D147](#D147) -- ttywerase and altwerase both set -- nvi: the last one set wins
 137. [FIXED] [D148](#D148) -- beautify does not strip control characters -- the option has no effect on vi input
-138. [FIXED (noprint)] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
+138. [KEEP (control characters in print)] [FIXED] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
 139. [FIXED (one screen)] [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
 140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
 141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
@@ -3107,7 +3107,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D140"></a>
 
-### D140 -- The print / noprint string options [FIXED (noprint)]
+### D140 -- The print / noprint string options [KEEP (control characters in print)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:set print=` `:set noprint=`
 - Fixture: any
@@ -3115,7 +3115,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `print` and `noprint` are string options; `noprint=b` makes `b` display as `\x62` in the text.
 - govi: `print=` is stored with no display effect. `noprint` -> "no noprint option".
 - Reproduced: 3/3
-- Fixed (2026-12-07) for noprint: it is an option, and its characters show as \xNN (\ooo with octal) on the screen and in :p / :l / :#. Left: `print` is stored but has no display effect (nvi sends the raw character to the terminal; needs a decision); noprint is not applied to messages or the colon line. Test: engine/setopts_test.go TestSetNoprintDisplay.
+- Fixed (2026-12-07) for noprint: it is an option, and its characters show as \xNN (\ooo with octal) on the screen and in :p / :l / :#. Left: noprint is not applied to messages or the colon line. Test: engine/setopts_test.go TestSetNoprintDisplay.
+- Fixed (2026-12-29, user: follow nvi for ordinary characters): a character in `print` is shown as it is, also when `noprint` has it, whichever was set last (common/key.c v_key_name looks in `print` first). KEEP: a control character in `print` still shows as `^X`; nvi writes it to the terminal raw and counts one column for the two it takes, so the cursor goes wrong. Do not ask about it again. In `:p` nvi drops the backslash of some of the `\xNN` (`a\x62cx63`; nvi bug). Test: engine/setopts_test.go TestSetPrintDisplay.
 - Found by: options "set parsing -- escapes and odd tokens"
 
 <a id="D141"></a>

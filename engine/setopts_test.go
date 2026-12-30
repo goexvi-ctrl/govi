@@ -245,6 +245,32 @@ func TestSetNoprintDisplay(t *testing.T) {
 	}
 }
 
+// D140: a character in print is shown as it is, also when noprint has it,
+// whichever was set last. Control characters stay ^X.
+func TestSetPrintDisplay(t *testing.T) {
+	for _, c := range []struct{ set, want string }{
+		{"noprint=bc", `a\x62\x63^A`},
+		{"noprint=bc print=c", `a\x62c^A`},
+		{"print=c noprint=bc", `a\x62c^A`},
+		{"noprint=b print=b", `abc^A`},
+		{"noprint=b print=b print=", `a\x62c^A`},
+		{"print=\x01", `abc^A`},
+	} {
+		e, _, _ := newTestEngine(t, "abc\x01\n")
+		e.Resize(23, 80)
+		if err := e.exExecute("set " + c.set); err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, c := range DisplayCells(e.scr.displayLine(1)) {
+			b.WriteRune(c.Rune)
+		}
+		if b.String() != c.want {
+			t.Errorf("set %q: line %q, want %q", c.set, b.String(), c.want)
+		}
+	}
+}
+
 // D147: ttywerase and altwerase exclude each other; the last one set wins
 // (nvi common/options_f.c f_altwerase / f_ttywerase).
 func TestSetWeraseLastWins(t *testing.T) {

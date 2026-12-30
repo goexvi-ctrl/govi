@@ -802,7 +802,7 @@ func (e *Engine) afterOptSet(d *optDef) {
 		e.fe.Render(e.curView(), ChangeSet{Full: true})
 	case "gopls":
 		e.goplsOptSet()
-	case "noprint", "octal":
+	case "noprint", "print", "octal":
 		// The memoized display lines were built with the old names (nvi
 		// f_print: v_key_ilookup, then reformat the screen).
 		clear(e.scr.dlCache)
