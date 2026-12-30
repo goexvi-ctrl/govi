@@ -403,7 +403,7 @@ auditing reads of each name outside `engine/options.go`.
 | `window` | yes | ✅ | ✅ | `:set window=N` resizes the vi map immediately (small-screen growth like `z<count>`) and drives the `^F`/`^B` page distance (`count*window-2`); tracks the terminal on resize unless explicitly set. Deliberate difference (D529): `:set window=0` is stored as 1; nvi keeps 0 and crashes in vi mode |
 | `windowname` | yes | ✅ | ⚙️ | the terminal window's title is the file name, as it was given. Deliberate difference (D596): the title the window had comes back when the editor leaves the screen (nvi often leaves it empty), and terminals other than `xterm` are covered. GoVi.app's title bar always shows the file name |
 | `wraplen` | yes | ✅ | ✅ | wraps lines at this many columns while typing in vi and in `:a` input (`wrapmargin` wins when both are set). Deliberate difference (D533): `R` crossing the margin loses one original character in nvi (an nvi bug); govi keeps it |
-| `wrapmargin` | yes | ✅ | ✅ | Deliberate difference (D534): a value as large as the screen width wraps at every word; nvi never wraps then |
+| `wrapmargin` | yes | ✅ | ✅ | a value as large as the screen width never wraps, as in nvi |
 | `wrapscan` | yes | ✅ | ✅ | Deliberate difference (D201): where "Search wrapped" appears differs when keys are typed ahead |
 | `writeany` | yes | ✅ | ✅ | |
 
@@ -527,9 +527,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  486 are fixed or closed (they match nvi now, apart from remainders noted in
+  487 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 17 are open. Every open one is cited above by its number.
+  part) and 16 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

@@ -407,12 +407,23 @@ func beautifyBad(r rune) bool {
 	return (r < 0x20 || r == 0x7f) && r != '\t' && r != '\f'
 }
 
+// wrapColumn returns the column past which typed text is broken, or 0 for
+// never. wrapmargin (nvi O_WRAPMARGIN) sets it relative to the right edge
+// (cols - wrapmargin); wraplen (O_WRAPLEN) sets it absolutely. If both are set
+// wrapmargin wins, matching nvi. A wrapmargin as wide as the screen or wider
+// leaves no column to break at, and nothing is broken (D534): nvi's margin is
+// 0 then, or wraps around to a huge unsigned number (vi/v_txt.c v_txt).
+func (s *screen) wrapColumn() int {
+	if wm := s.opts.Int("wrapmargin"); wm > 0 && s.cols > 0 {
+		return max(s.cols-wm, 0)
+	}
+	return s.opts.Int("wraplen")
+}
+
 // maybeWrapMargin implements automatic line breaking during insert: once the
-// cursor passes the break column it breaks the line at the last blank before the
-// current word, moving that word to a new line. wrapmargin (nvi O_WRAPMARGIN)
-// sets the break column relative to the right edge (cols - wrapmargin); wraplen
-// (O_WRAPLEN) sets it absolutely. If both are set wrapmargin wins, matching nvi.
-// r is the character just typed.
+// cursor passes the break column (wrapColumn) it breaks the line at the last
+// blank before the current word, moving that word to a new line. r is the
+// character just typed.
 //
 // As in nvi (vi/v_txt.c txt_margin, then k_cr): the blank is looked for only
 // back to the autoindent or the start of the insert, the <blank>s before the
@@ -421,15 +432,8 @@ func beautifyBad(r rune) bool {
 // <space> typed next be discarded (wm_skip).
 func (m *vimode) maybeWrapMargin(e *Engine, r rune) {
 	s := e.scr
-	wm := s.opts.Int("wrapmargin")
-	wl := s.opts.Int("wraplen")
-	var breakCol int
-	switch {
-	case wm > 0 && s.cols > 0:
-		breakCol = s.cols - wm
-	case wl > 0:
-		breakCol = wl
-	default:
+	breakCol := s.wrapColumn()
+	if breakCol <= 0 {
 		return
 	}
 	line := s.lineView(s.cursor.Line)
@@ -604,7 +608,7 @@ func (m *vimode) plainKeyRun(e *Engine, evs []KeyEvent) int {
 		return 0
 	}
 	// maybeWrapMargin returns at once in exactly this case.
-	if wm := s.opts.Int("wrapmargin"); (wm > 0 && s.cols > 0) || s.opts.Int("wraplen") > 0 {
+	if s.wrapColumn() > 0 {
 		return 0
 	}
 	showmatch := s.opts.Bool("showmatch")

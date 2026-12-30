@@ -688,7 +688,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D531](#D531) -- :!pwd after :cd physical vs logical path (benign, symlinked /tmp only)
 - [FIXED] level 3: [D532](#D532) -- cursor column back in vi after Q and `-` or a search address
 - [KEEP] level 5: [D533](#D533) -- R crossing wraplen loses an original character in nvi (nvi bug) -- decided: keep govi
-- level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
+- [FIXED] level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
 - [KEEP] level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count) -- decided: keep govi
 - [KEEP] level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug) -- decided: keep govi
 - [FIXED] level 4: [D537](#D537) -- abbreviation expansion overflow: stale char (kept) and message lifetime
@@ -8897,7 +8897,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D534"></a>
 
-### D534 -- `wrapmargin` larger than the screen width: nvi never wraps, govi wraps at every word
+### D534 -- `wrapmargin` larger than the screen width: nvi never wraps, govi wraps at every word [FIXED]
 - Kind: behavior
 - Operation(s): `:set wm=N` with N >= the number of columns, then typing
 - Fixture: empty buffer, 80 columns
@@ -8906,6 +8906,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `aaa` and `bbb` on two lines, cursor 1,2; the second case is 5 lines.
 - Reproduced: hunt3 (input F9, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: `wm=79` matches. In nvi (v_txt.c) the margin is columns minus wm, which goes negative, so nvi never wraps; that looks accidental but harmless. Related: [D055](#D055).
+- Fixed (2026-12-29, user: follow nvi): a `wrapmargin` as wide as the screen or wider breaks no line, and `wraplen` does not take its place. It is measured against the screen, so `wm=45` stops wrapping in a `:vsplit` of 40 columns. 25 cases compared. Test: `engine/wrapmargin_d534_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D535"></a>
