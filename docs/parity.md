@@ -130,8 +130,8 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `L` | yes | ✅ | ✅ | move to bottom of screen. Deliberate difference (D475): `L` with a count on a screen the file does not fill counts back from the last real line |
 | `M` | yes | ✅ | ✅ | move to middle of screen |
 | `N` | yes | ✅ | ✅ | reverse last search. Deliberate differences: see `/` |
-| `O` | yes | 🟡 | 🟡 | open line above. Open: D216 an insert above a partly shown top line shows that line from its first row (nvi keeps it cut). Input mode: see the note below the tables. |
-| `P` | yes | 🟡 | 🟡 | paste before cursor. Open: D216 see `O` |
+| `O` | yes | ✅ | ✅ | open line above. Deliberate difference (D216): an insert above a partly shown top line shows that line from its first row (nvi keeps it cut). Input mode: see the note below the tables. |
+| `P` | yes | ✅ | ✅ | paste before cursor. Deliberate difference (D216): see `O` |
 | `Q` | yes | ✅ | ✅ | switch to ex mode. Deliberate difference (D178): keys typed after `Q` in the same burst run in govi, nvi drops them |
 | `R` | yes | ✅ | ✅ | replace characters. Deliberate differences: D043 counted `R` with erased text; D533 and D536 (nvi bugs: a lost character at the wrap margin, a NUL after `$2R`); D590 (nvi bug: `^T` loses text at the end of the line). Input mode: see the note below the tables. |
 | `S` | yes | ✅ | ✅ | substitute line(s). Input mode: see the note below the tables. |
@@ -499,8 +499,8 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 99 match nvi and
-  3 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 101 match nvi and
+  1 is marked 🟡 (`p`): it has an open difference, listed in its Notes by its
   catalog number.
 - **Ex commands:** 73 of the 78 ex-command rows are implemented, 66 matching nvi
   and 7 marked 🟡 for open differences. The 5 not implemented are out of scope
