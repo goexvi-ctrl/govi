@@ -237,7 +237,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `list` | yes | ✅ | ✅ | |
 | `move` | yes | ✅ | ✅ | lines that are moved keep their marks. Deliberate differences (D524): nvi loses the marks of lines moved up; an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
-| `map` | yes | 🟡 | 🟡 | A cursor, editing or function key can be mapped by typing it after a `^V`, as in nvi (D608). Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
+| `map` | yes | ✅ | ✅ | A cursor, editing or function key can be mapped by typing it after a `^V`, as in nvi (D608). Deliberate difference (D551): in nvi the cursor and editing keys are maps, which `:map` lists and `:unmap` can remove; in govi they are not maps, so `:map` lists only the user's own, a function-key map as it was typed (`#1    dd`). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
 | `mkexrc` | yes | ✅ | ✅ | write current settings to a file as nvi does. Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
 | `next` | yes | ✅ | ✅ | after a failed write, refuses without `!`, as do `:prev` and `:rew` (catalog D523; see `quit`). Deliberate differences (D194, D193): the refusal and file-entry wording, as for `edit` |
 | `number` | yes | ✅ | ✅ | |
@@ -269,7 +269,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `tcl` | yes | ❌ | ❌ | out of scope (scripting) |
 | `undo` | yes | ✅ | ✅ | |
 | `unabbreviate` | yes | ✅ | ✅ | |
-| `unmap` | yes | ✅ | ✅ | |
+| `unmap` | yes | ✅ | ✅ | Deliberate difference (D551): the cursor and editing keys are not maps in govi, so it cannot remove them; see `map` |
 | `v` (vglobal) | yes | ✅ | ✅ | Deliberate difference (D130): govi also accepts `:vg`...`:vglobal`, which nvi does not know |
 | `version` | yes | ✅ | ✅ | Deliberate difference (D481): in ex mode and startup files the text has no final period; govi's version text is its own (D135) |
 | `visual` / `vi` | yes | 🟡 | 🟡 | ex->vi switch; vi-mode `:vi[sual] file` edits that file (nvi C_VISUAL_VI is `ex_edit`), `:Vi` opens it in a split. Open: D521 (after ex's `vi`, nvi shows no output for the first colon command, govi shows it with a continue prompt). Deliberate difference: the window size of `vi` in ex mode (`50vi -5`) works as the manual says; nvi passes it on as the count of the next command (D611) |
@@ -510,8 +510,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 96 match nvi and
   6 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 59 matching nvi
-  and 14 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 60 matching nvi
+  and 13 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** 76 nvi options are settable: 61 are functional (48 match nvi, 13
@@ -528,8 +528,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
   479 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 113 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 19 are open. Every open one is cited above by its number.
+  Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 18 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

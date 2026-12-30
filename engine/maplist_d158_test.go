@@ -10,7 +10,8 @@ import (
 // each character as KEY_NAME shows it, the right side at the next multiple
 // of six columns. With none, nvi's M_INFO message (ex/ex_map.c). The
 // expected lines are the nvi oracle's (goterm, batch and vi), less nvi's
-// terminal cursor-key entries, which govi does not have as maps.
+// terminal cursor-key entries, which govi does not have as maps, and with a
+// function-key map as it was typed (D551).
 func TestMapListing(t *testing.T) {
 	e, _, _ := newTestEngine(t, mapFixture)
 	if err := e.exExecute("map"); err != nil {
@@ -40,6 +41,7 @@ func TestMapListing(t *testing.T) {
 	}
 	want := []string{
 		"^A    ^[Afoo",
+		"#1    foo",
 		"Z     ^?",
 		"a     e",
 		"ab    cd",
@@ -55,6 +57,33 @@ func TestMapListing(t *testing.T) {
 	}
 	if got := e.scr.pendingOutput; len(got) != 1 || got[0] != "q     rs" {
 		t.Errorf(":map! listing: %q", got)
+	}
+}
+
+// TestMapListingFuncKey is D551: a function-key map alone is listed, by :map or
+// :map! as it was made, and goes from the list with :unmap.
+func TestMapListingFuncKey(t *testing.T) {
+	for _, bang := range []string{"", "!"} {
+		e, _, _ := newTestEngine(t, mapFixture)
+		if err := e.exExecute("map" + bang + " #1 dd"); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.exExecute("map" + bang); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.scr.pendingOutput; len(got) != 1 || got[0] != "#1    dd" {
+			t.Errorf(":map%s listing: %q, msg %q", bang, got, e.scr.msg)
+		}
+		e.scr.pendingOutput, e.scr.msg = nil, ""
+		if err := e.exExecute("unmap" + bang + " #1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.exExecute("map" + bang); err != nil {
+			t.Fatal(err)
+		}
+		if len(e.scr.pendingOutput) != 0 || !strings.HasSuffix(e.scr.msg, "map entries") {
+			t.Errorf(":map%s after :unmap: %q, msg %q", bang, e.scr.pendingOutput, e.scr.msg)
+		}
 	}
 }
 

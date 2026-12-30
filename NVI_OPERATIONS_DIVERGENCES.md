@@ -705,7 +705,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D548](#D548) -- \<Esc>O / \<Esc>[ in one burst swallowed by govi (variant of D373; timing)
 - [FIXED] level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expanded caret notation (variant of D161)
 - [KEEP] level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 -- the difference settled in [D316](#D316)
-- level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
+- [KEEP] level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158) -- decided: keep govi (#N maps listed: fixed)
 - level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
 - [FIXED] level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
 - level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
@@ -928,6 +928,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D529](#D529) | KEEP | `:set window=0` is stored as 1 (nvi keeps 0 and crashes in vi) | user (2026-12-29) |
 | [D535](#D535) | KEEP | no bell, or "pending commands discarded", for a failed command with a `\|` in its own pattern or text (nvi bug) | user (2026-12-29) |
 | [D545](#D545) | KEEP | vi mode with standard input or output redirected uses the terminal (`xargs vi`); nvi refuses | user (2026-12-29) |
+| [D551](#D551) | KEEP | `:map` lists only the user's maps; nvi's maps of the cursor and editing keys are not maps in govi | user (2026-12-29) |
 | [D563](#D563) | KEEP | with `notimeout`, an `<Esc>` that ends a map or `@` buffer takes effect at once | user (2026-12-29) |
 | [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
@@ -3349,7 +3350,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: the function-key (`#0`-`#9`) listing is also absent.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi for user maps (see [D295](#D295)). govi has no cursor-key maps as map entries: check whether listing them is meaningful and report before inventing any.
-- Fixed (2026-12-10, user: follow nvi): `:map` and `:map!` with no argument list the maps as nvi's seq_dump does (sorted, `^X` names, the right side at the next multiple of 6 columns, the overlay when there is more than one line), or say "No command map entries" / "No input map entries" (M_INFO: silent in a script). govi's cursor keys are a fixed decode table, not maps (not removable with `:unmap`, absent in GoVi.app), so nvi's terminal cursor-key lines are not listed ([D517](#D517)); a `#N` map is not listed (nvi lists the terminal string it is bound to). Test: engine/maplist_d158_test.go TestMapListing.
+- Fixed (2026-12-10, user: follow nvi): `:map` and `:map!` with no argument list the maps as nvi's seq_dump does (sorted, `^X` names, the right side at the next multiple of 6 columns, the overlay when there is more than one line), or say "No command map entries" / "No input map entries" (M_INFO: silent in a script). govi's cursor keys are a fixed decode table, not maps (not removable with `:unmap`, absent in GoVi.app), so nvi's terminal cursor-key lines are not listed ([D517](#D517)); a `#N` map was not listed (it is since [D551](#D551)). Test: engine/maplist_d158_test.go TestMapListing.
 - Found by: insmap ":map -- listing"
 
 <a id="D159"></a>
@@ -9128,7 +9129,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D551"></a>
 
-### D551 -- `:map` listing: nvi shows terminfo default maps, `map #N` maps and a prompt; govi only user maps
+### D551 -- `:map` listing: nvi shows terminfo default maps, `map #N` maps and a prompt; govi only user maps [KEEP]
 - Kind: display
 - Operation(s): `:map`, `:map!`, `map #N`
 - Fixture: 10 lines; TERM=xterm in batch, goterm's TERM on the screen
@@ -9137,6 +9138,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: batch: the first `map` prints nothing, the second lists `x     dd` only. Screen: only `x     dd` and no prompt; an empty `:map` gives `No command map entries.` and `:map!` gives `No input map entries.`.
 - Reproduced: hunt3 (excmds F24, input F5, display F12, files F21, vicmds F19, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: the seeded entries depend on the terminfo of TERM. The function-key map itself works in govi; only the listing differs. Extends [D158](#D158) and [D295](#D295) (fixed: listing of user maps; D158 asks to check the cursor-key maps) and [D163](#D163) (`#N` maps). nvi is not buggy here.
+- Fixed in part (2026-12-29, user): `:map` and `:map!` list a function-key map, as it was typed: `#1    dd`. Before, `:map` said "No command map entries" after `:map #1 dd`. nvi shows the string the terminal sends for the key and its name (`^[OP  dd    function key 1`); govi has no such string for it, and none at all in GoVi.app. Test: engine/maplist_d158_test.go TestMapListing, TestMapListingFuncKey.
+- KEEP (user, 2026-12-29): this is a real difference. In nvi the cursor and editing keys are maps, made from the terminal's terminfo entry when the screen starts, so `:map` lists them (12 for an xterm: `^[OA  k     cursor up` ...; 4 for `:map!`), with the prompt that a list of more than one line gets, and `:unmap` can remove them. In govi those keys are not maps, so `:map` does not list them and `:unmap` does not know them; a `:map` of one still replaces what it does ([D608](#D608)). Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D552"></a>

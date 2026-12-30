@@ -73,15 +73,14 @@ func (e *Engine) exMap(c *exCmd) error {
 // one line per entry, sorted by the left side (nvi keeps its list sorted,
 // seq_set), the left side and then the right side with each character as
 // nvi's KEY_NAME shows it (^X for a control character), the right side
-// starting at the next multiple of six columns (STANDARD_TAB). Function-key
-// maps (#N) are not listed: nvi lists the terminal key string such a map is
-// bound to, under the name "function key N", and govi binds none (D158).
+// starting at the next multiple of six columns (STANDARD_TAB). A function-key
+// map is listed as it was typed, "#1    dd"; nvi lists the string the terminal
+// sends for the key, with "function key 1" after it. nvi's list also has its
+// maps of the cursor and editing keys, which are not maps in govi (D551).
 func mapListing(table map[string]string) []string {
 	keys := make([]string, 0, len(table))
 	for lhs := range table {
-		if !isFuncMapLHS(lhs) {
-			keys = append(keys, lhs)
-		}
+		keys = append(keys, lhs)
 	}
 	sort.Strings(keys)
 	lines := make([]string, 0, len(keys))
