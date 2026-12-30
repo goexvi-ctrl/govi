@@ -514,8 +514,20 @@ func (e *Engine) runColon(line string) {
 // commands after it on the line also reports "Ex command failed: pending
 // commands discarded" (see discardErr).
 func (e *Engine) exExecute(line string) error {
+	// Text that comes from a file counts its lines, for the place in a
+	// message (countLines). Commands run by a command are not counted.
+	place := e.countLines
+	e.countLines = false
+	// went notes that the lines of was before rest, its end, are done.
+	went := func(was, rest string) {
+		if place {
+			e.ifLine += strings.Count(was, "\n") - strings.Count(rest, "\n")
+		}
+	}
 	for {
+		text := line
 		line = skipExLines(line)
+		went(text, line)
 		c, err := e.exExecuteOne(line)
 		if err != nil {
 			if e.exMoreCommands(c, line) {
@@ -553,9 +565,11 @@ func (e *Engine) exExecute(line string) error {
 				e.keepBarMsg()
 				return e.exExecute(rest)
 			})
+			went(line, rest)
 			return nil
 		}
 		e.keepBarMsg()
+		went(line, c.pipeRest)
 		line = c.pipeRest
 	}
 }
@@ -1374,6 +1388,9 @@ func (p *exParser) parseArgPipe(c *exCmd) (arg, rest string) {
 				continue
 			}
 		} else if r == '|' || r == '\n' {
+			if c.def.full == "set" && endsInSetQuote(b.String(), p.e.exEscape) {
+				b.WriteRune(r)
+			}
 			return fin(b.String()), string(s[i+1:])
 		}
 		b.WriteRune(r)

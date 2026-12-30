@@ -30,6 +30,20 @@ func quotesNewline(line string) bool {
 	return n%2 == 1 || strings.HasSuffix(line, "\\")
 }
 
+// endsInSetQuote reports whether arg, a :set's words, ends in a backslash or a
+// ^V that quotes what comes next. nvi makes every backslash of a :set a ^V once
+// it has found the end of the command (ex/ex.c), and its argv_exp3 then takes
+// the <newline> or '|' there into the last word: "set ai\" fails, as there is
+// no option of that name, and "set tags=a\" sets a value with a <newline>
+// (D559). The command ends there all the same.
+func endsInSetQuote(arg string, esc func(rune) bool) bool {
+	quoted := false
+	for _, r := range arg {
+		quoted = !quoted && (r == '\\' || esc(r))
+	}
+	return quoted
+}
+
 // ExLineContinues reports whether line, read at the ex prompt or from a
 // script, goes on in the next line, which the host then reads with no prompt
 // and appends after a <newline>. The text of an a, i or c and the answer to a

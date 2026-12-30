@@ -416,7 +416,7 @@ func (e *Engine) runStartupColon() {
 	e.statusMsg = ""
 	oldName, oldLine := e.ifName, e.ifLine
 	e.ifName, e.ifLine = "-c option", 1
-	e.colonPlace = true
+	e.colonPlace, e.countLines = true, true
 	e.runColon(cmd)
 	e.colonPlace = false
 	e.ifName, e.ifLine = oldName, oldLine

@@ -713,7 +713,7 @@ numbered list when the list is next renumbered.
 - level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
 - level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
 - [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
-- level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, silent in govi
+- [FIXED] level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, was silent in govi
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
 - level 5: [D561](#D561) -- `:set combined` refusal message
 - level 3: [D562](#D562) -- beautify is not applied to ex command lines and ex text input
@@ -9020,7 +9020,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt3 (excmds F10 and input F3, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: extends [D095](#D095) (fixed: `:g` a/i/c text taken from after `|`) and [D106](#D106) (fixed: `^V^J` in the replacement), which did not cover a `\` at the end of an input line continued on the next line. vi.ref documents `\<newline>` in replacement text. A bare `2a\` fails in both. The first report's `g/./a|X` sub-case is a different cause (nvi fails with `Illegal address`, govi appends X after every line); not examined here. Related: [D346](#D346).
 - Fixed (2026-12-29, user: follow nvi): a line that ends in a backslash takes in the next one in a script, a `:so` file, a startup file and ex mode, there with no prompt; in a file a `^V` at the end of the line does it, too. A `:g`, `:v` or `:!` ends at a `<newline>` with no backslash before it, `:r !` and `:w !` at any, and so does a comment; what follows is the next command (it was part of the command, also in `-c` and EXINIT). A script that ends after such a backslash does not run the command, and exits 1. Tests: engine/exlines_d543_test.go, cmd/govi TestRun_batchContinuedLines.
-- Left: after a command of several lines nvi's line numbers in error messages are off (it counts the lines of a `:s` as one, and those of a `:g` twice); govi names the line in the file on which the command starts. A `set` line that ends in a backslash is [D559](#D559).
+- Left: after a command of several lines nvi's line numbers in error messages are off (it counts the lines of a `:s` as one, and those of a `:g` twice); govi names the line in the file on which the command starts. A `set` line that ends in a backslash is [D559](#D559), where the line numbers after such a line were also put right.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D544"></a>
@@ -9229,7 +9229,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D559"></a>
 
-### D559 -- A trailing backslash in a sourced `set` line is an error in nvi, accepted in govi
+### D559 -- A trailing backslash in a sourced `set` line is an error in nvi, accepted in govi [FIXED]
 - Kind: behavior
 - Operation(s): `:so FILE` where a line ends in a backslash
 - Fixture: `t.ex` containing the single line `set ai\`
@@ -9238,6 +9238,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: silent; exit 0 (the option is set).
 - Reproduced: hunt3 (files F11, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: the same family as [D543](#D543) (backslash-newline continuation). The other half of the first report, an `a` command with text lines in a sourced file, fails in both at different points (nvi `s.ex, 1: Ex command failed: pending commands discarded`; govi `s.ex, 2: The line command is unknown` and the same pending-discarded line) and is already described in [D127](#D127). The nvi error looks like nvi treating the continuation as a literal.
+- Cause: nvi finds the end of the command first, then makes every backslash of a `:set` a ^V (ex/ex.c), so one at the end quotes the <newline>, or the `|`, that ended the command. That character joins the last word: `set ai\` has no such option, `set tags=a\` sets a value with a <newline>, and the next command runs all the same.
+- Fixed (2026-12-29, user: follow nvi): the same in govi, in a script, a `:so` file, EXINIT, `-c` and ex mode. Also, an error in the command after a line that ends in a backslash (`set`, `map`, `ab`) names its own line, not the one before it, and a `-c` text of several lines counts them. 96 cases compared; those that differ are doubled backslashes ([D137](#D137)) and the "Press Enter to continue" of a failed `-c` in a script ([D320](#D320)). On the `:` line govi shows a <newline> in a value as `^J`; nvi breaks the line there. Test: `engine/setnl_d559_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D560"></a>

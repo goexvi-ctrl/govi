@@ -443,7 +443,9 @@ func (e *Engine) optsSet(args []string) error {
 	// the command fail: lisp's message does not (nvi f_lisp returns 0).
 	var msgs setErrors
 	fail := func(format string, a ...any) {
-		m := fmt.Sprintf(format, a...)
+		// A quoted <newline> in a word shows as ^J; a line of its own
+		// would be another message.
+		m := strings.ReplaceAll(fmt.Sprintf(format, a...), "\n", "^J")
 		errs = append(errs, m)
 		msgs = append(msgs, m)
 	}

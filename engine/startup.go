@@ -53,6 +53,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 		if e.scr.msg == status {
 			e.scr.msg, e.scr.msgKind = "", MsgNone
 		}
+		e.countLines = true
 		err := e.exExecute(line)
 		// What the command left on the message line was written on
 		// nvi's ex screen as it was made, before a failure's report
@@ -79,7 +80,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 					e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, m, false)
 					continue
 				}
-				e.startupError(msgAt(name, i+1, m))
+				e.startupError(msgAt(name, e.ifLine, m))
 			}
 			return nil
 		}
@@ -301,9 +302,10 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 			continue
 		}
 		e.ifName, e.ifLine = name, i+1
+		e.countLines = true
 		err := e.exExecute(line)
 		if sc := e.scr.subConfirm; sc != nil {
-			lno, next := i+1, next
+			lno, next := e.ifLine, next // the answers change e.ifLine
 			sc.then = append(sc.then, func(err error) error {
 				if err != nil {
 					return done(fail(lno, err))
@@ -313,7 +315,7 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 			return nil
 		}
 		if err != nil {
-			return done(fail(i+1, err))
+			return done(fail(e.ifLine, err))
 		}
 		if e.Interrupted() {
 			return done(errInterrupted) // ex.c:1384 an interrupt acts as an error

@@ -314,6 +314,9 @@ type Engine struct {
 	// ifName is empty for a command the user typed.
 	ifName string
 	ifLine int
+	// countLines tells the next exExecute that its text is from the place
+	// ifName and ifLine give, so that ifLine follows the lines of it.
+	countLines bool
 
 	// inColon is set while a command typed on the vi colon line runs
 	// (runColon): only then does a :! go to the terminal, because only

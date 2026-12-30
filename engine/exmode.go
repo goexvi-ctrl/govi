@@ -153,8 +153,10 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	oldName, oldLine := e.ifName, e.ifLine
 	e.ifName, e.ifLine = "-c option", 1
 	e.intrUnseen = false
+	e.countLines = true
 	err := e.exExecute(cmd)
 	e.inStartupCmd = false
+	errLine := e.ifLine
 	e.ifName, e.ifLine = oldName, oldLine
 	e.batchStartup = false
 	out, inv := e.exOut, e.exOutInv
@@ -197,7 +199,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 				continue
 			}
 			if !sourced {
-				m = msgAt("-c option", 1, m)
+				m = msgAt("-c option", errLine, m)
 			}
 			out, inv = appendMarked(out, inv, m, true)
 		}
@@ -534,6 +536,7 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, text, !ok)
 		return e.exOut, nil
 	}
+	e.countLines = e.ifName != "" // a script
 	return e.exFeedDone(e.exExecute(line), silent)
 }
 
@@ -667,6 +670,11 @@ func (e *Engine) ExScroll() ([]string, error) {
 	err := e.exExecute("\x04")
 	return e.exOut, err
 }
+
+// ScriptLine is the line of the script the last command run stood on: the one
+// SetScriptLine gave, or one after it when the text it ran holds several
+// commands.
+func (e *Engine) ScriptLine() int { return e.ifLine }
 
 // SetScriptLine records that the next batch command is line n of the script
 // on standard input, so an error message it shows without failing (a :!

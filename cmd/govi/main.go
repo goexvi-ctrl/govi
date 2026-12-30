@@ -803,6 +803,9 @@ func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io
 		eng.SetScriptLine(lineno)
 	}
 	out, err := eng.ExBatchLine(cmd)
+	if scripted {
+		lineno = eng.ScriptLine()
+	}
 	before, visual := eng.BatchVisual()
 	if !visual {
 		before = len(out)
