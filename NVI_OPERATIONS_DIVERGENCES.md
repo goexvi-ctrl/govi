@@ -695,7 +695,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
 - [KEEP] level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi) -- decided: keep govi
 - [FIXED] level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
-- level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
+- [KEEP] level 5: [D541](#D541) -- huge line number: Address value overflow (wording) -- decided: keep govi
 - [FIXED] level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
 - [FIXED] level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
 - [FIXED] level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
@@ -940,6 +940,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
 | [D539](#D539) | KEEP | `^S` in command mode says "^S isn't a vi command" | user (2026-12-29) |
+| [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -8999,7 +9000,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D541"></a>
 
-### D541 -- A huge line number: nvi `Address value overflow`, govi `Illegal address: only 10 lines in the file`
+### D541 -- A huge line number: nvi `Address value overflow`, govi `Illegal address: only 10 lines in the file` [KEEP]
 - Kind: cosmetic
 - Operation(s): an address too large for a number
 - Fixture: `f`, 10 lines
@@ -9008,6 +9009,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `script, 1: Illegal address: only 10 lines in the file`; exit 1.
 - Reproduced: hunt3 (excmds F31, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: both refuse; only the wording differs. Related: [D030](#D030) (vi counts), [D080](#D080) (addresses past the end).
+- KEEP (user, 2026-12-29): nvi keeps line numbers in 32 bits, so the overflow message comes from 4294967296 up; govi has 64 bits and gives it only for numbers that do not fit those. Up to 4294967295 the two agree, and both refuse the command in every case. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D542"></a>

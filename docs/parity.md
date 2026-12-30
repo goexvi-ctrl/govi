@@ -307,15 +307,15 @@ the app's "Open files in" setting), and
 screen as `:resize` does the height (D598; also in GoVi.app).
 
 **Ex addressing, scripts and output (all commands).**
-Open: D541 (a huge line
-number is "Illegal address: only N lines" where nvi says "Address value
-overflow"); D555 (a default-address command on an emptied buffer says
+Open: D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
 address of 0"); D614 (the message of a command that failed in
 a map stays for one key more than in nvi).
 A command goes on in the next line after a backslash, as in nvi; the line number of an
 error after one is the file's in govi, and off in nvi (D543).
-Deliberate differences: a `/RE/` address starts at the next line, not at the
+Deliberate differences: a line number from 4294967296 up is "Illegal address:
+only N lines in the file" where nvi, with 32-bit line numbers, says "Address
+value overflow" (D541); a `/RE/` address starts at the next line, not at the
 cursor column (D077); a script line that holds only an address, and `set list`
 or `1p` lines, do not abort the script as they do in nvi (nvi bugs) (D175, D331); the exit
 status of a script that ends without `q` (nvi exits 1 in some cases, D345); a failing command whose argument holds a
@@ -529,8 +529,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
   488 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 115 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 14 are open. Every open one is cited above by its number.
+  Notes), 116 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 13 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
