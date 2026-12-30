@@ -357,7 +357,7 @@ auditing reads of each name outside `engine/options.go`.
 | `keytime` | yes | ✅ | ✅ | map-prefix wait in tenths of a second (default 6); after it the typed prefix is used as is; 0 never times out |
 | `leftright` | yes | 🟡 | 🟡 | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Open: D143 a burst of keys shifts per key (nvi skips the refresh while keys wait); tabs when the width is not a multiple of `tabstop` use govi's column rule; `wrapmargin` does not use nvi's column rule; incremental search does not shift the match into view. Deliberate difference (D492, D493): nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed |
 | `lines` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size |
-| `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi. Open: D556 in batch mode `-e -l` nvi prints that message, govi prints nothing |
+| `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
 | `lock` | yes | 🟡 | 🟡 | Open: D557 the message and prompt for a file another editor holds ("already locked, session is read-only") differ. Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` and `:w!` of the file it is editing |
 | `magic` | yes | ✅ | ✅ | |
@@ -465,7 +465,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | `-w size` | yes | ✅ | records the size pre-terminal; the first resize clamps and applies it (nvi f_window) |
 | `-s` batch/silent (ex only) | yes | 🟡 | headless ex script on stdin, no prompts; implied by redirected stdin in ex mode (nvi G_SCRIPTED); errors in vi mode like nvi. Verified against the oracle binary-to-binary by `internal/conformance` TestExBatchBinaryConformance. Open: D485 with redirected stdin nvi also reads vi keys from that stdin. Deliberate difference (D330): with no TERM, or an unknown one, a script runs in govi; nvi stops with "unknown terminal type" and exit 1 |
 | `-S` secure | yes | ✅ | sets the functional `secure` option |
-| `-l` lisp + showmatch | yes | 🟡 | `showmatch` functional; `lisp` inert in both editors, and setting it says "The lisp option is not implemented" as in nvi. Open: D556 with `-e -l` and a piped stdin nvi prints that message at startup, govi prints nothing |
+| `-l` lisp + showmatch | yes | ✅ | `showmatch` functional; `lisp` inert in both editors, and setting it says "The lisp option is not implemented" as in nvi; `ex -l` says so at the start |
 | `-F` (no snapshot) | error msg | ✅ | prints the same "no longer supported" warning and continues |
 | `-` (= `-s`) historic | yes | ✅ | translated like `+cmd` (nvi v_obsolete) |
 | `-n` skip startup files/EXINIT | no | ✅ | govi extension (nvi has no such flag; its `-s` also skips startup as part of batch mode, as does govi's) |
@@ -524,13 +524,13 @@ Differences that belong to no single command or option above.
   safe writes, the final newline, error display and gopls.
 - **Command line:** every nvi flag is accepted (section 4), including ex batch
   `-s`, the `ex`/`view` program names (plus `goex`/`goview` spellings) and the
-  historic `+cmd`/`-` forms; 2 rows (`-s`, `-l`) carry an open difference.
+  historic `+cmd`/`-` forms; 1 row (`-s`) carries an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  488 are fixed or closed (they match nvi now, apart from remainders noted in
+  489 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 117 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 12 are open. Every open one is cited above by its number.
+  part) and 11 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

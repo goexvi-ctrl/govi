@@ -357,8 +357,14 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// cannot fail.
 	if opts.Lisp {
 		// lisp and showmatch; ex prints lisp's "not implemented" message
-		// before its first prompt, vi does not show it (D398).
-		eng.SetLispArg(exMode && !batch)
+		// before its first prompt, vi does not show it (D398). For a
+		// script it is the first line of output, with -s too (D556).
+		eng.SetLispArg(exMode)
+		if batch {
+			for _, m := range eng.TakeExStartMessages() {
+				fmt.Fprintln(stdout, m)
+			}
+		}
 	}
 	if opts.Readonly || viewProgname(progname) {
 		_ = eng.RunEx("set readonly")

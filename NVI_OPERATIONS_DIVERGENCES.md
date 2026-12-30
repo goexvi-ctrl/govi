@@ -710,7 +710,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
 - [FIXED] level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
 - [KEEP] level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100) -- decided: keep govi
-- level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
+- [FIXED] level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
 - level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
 - [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
 - [FIXED] level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, was silent in govi
@@ -9216,7 +9216,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D556"></a>
 
-### D556 -- `-l` in batch mode: nvi prints `The lisp option is not implemented`, govi nothing
+### D556 -- `-l` in batch mode: nvi prints `The lisp option is not implemented`, govi nothing [FIXED]
 - Kind: cosmetic
 - Operation(s): starting with `-l`
 - Fixture: `f`
@@ -9225,6 +9225,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: prints nothing; exit 0.
 - Reproduced: hunt3 (files F13, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: extends [D398](#D398) (fixed: ex `-l` prints the message; its test uses the program name `goex` and `-n`) and [D247](#D247). The `-e -l` start with a piped stdin still prints nothing, so the fix does not reach it (a gap or a regression on this path).
+- Fixed (2026-12-29, user: follow nvi): with a script on standard input the message is the first line of output, with `-s` too, ahead of the messages of `-w`, `-t`, `-r`, `-c` and a directory. 16 command lines compared; what still differs is the "Press Enter to continue" that eats a script line ([D320](#D320)), the exit status without `q` ([D345](#D345)), and that nvi prints the message also before vi refuses to start without a terminal. Test: TestRun_batchLispFlag (cmd/govi).
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D557"></a>

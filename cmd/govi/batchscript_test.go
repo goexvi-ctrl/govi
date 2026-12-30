@@ -227,3 +227,26 @@ func TestRun_batchContinuedLines(t *testing.T) {
 		}
 	}
 }
+
+// TestRun_batchLispFlag is D556: with -l the script's output starts with
+// lisp's "not implemented" message, also with -s, as in nvi. The script runs
+// on, and a set lisp in it has its own message.
+func TestRun_batchLispFlag(t *testing.T) {
+	const msg = "The lisp option is not implemented\n"
+	file := writeFixture(t, "a\nb\n")
+	for _, c := range []struct {
+		args         []string
+		script, want string
+	}{
+		{[]string{"-l", file}, "set lisp? showmatch?\n1p\nq\n", msg + "lisp            showmatch\na\n"},
+		{[]string{"-s", "-l", file}, "1p\nq\n", msg + "a\n"},
+		{[]string{"-s", "-l", "-c", "2p", file}, "1p\nq\n", msg + "b\na\n"},
+		{[]string{"-s", "-l", file}, "set nolisp\nq\n", msg + "script, 1: " + msg},
+		{[]string{"-s", file}, "1p\nq\n", "a\n"},
+	} {
+		code, stdout, stderr := runBatchIO(t, "goex", c.args, true, c.script)
+		if code != 0 || stdout != c.want || stderr != "" {
+			t.Errorf("%q %q: %d, stdout %q, stderr %q, want %q", c.args, c.script, code, stdout, stderr, c.want)
+		}
+	}
+}
