@@ -235,6 +235,9 @@ func (e *Engine) exEdit(c *exCmd) error {
 	if e.scr.mustWrite() && !c.force && !e.exfShared(e.scr) {
 		return e.scr.leaveErr("No write since last change (use :e! to override)")
 	}
+	if err := e.tempExitWarning(c.force); err != nil {
+		return err // file_m3 (D613)
+	}
 	// Open returns to the cursor position the file was last left at, as for
 	// any file edited before (common/exf.c file_cinit FR_CURSORSET); that
 	// includes re-editing the current file (":e!" to discard changes).
@@ -314,22 +317,23 @@ func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 // which nvi follows): the switch fails with nvi's "File readonly,
 // modifications not auto-written" (autoWrite, D362). A buffer whose last
 // write failed is refused as a modified one is, with a message that says
-// so (mustWrite, D523).
+// so (mustWrite, D523). A temporary buffer is refused after a write too: its
+// text is only in the throwaway file (file_m3, D613).
 func (e *Engine) checkModified(force bool, msg string) error {
-	if !e.scr.mustWrite() || force {
+	if force {
 		return nil
 	}
-	if e.scr.opts.Bool("autowrite") {
-		if err := e.autoWrite(overrideHintText); err != nil {
-			return err
+	if e.scr.mustWrite() {
+		if e.scr.opts.Bool("autowrite") {
+			if err := e.autoWrite(overrideHintText); err != nil {
+				return err
+			}
+			e.keepWriteMsg() // shown with the next file's status line (D554)
+		} else if !e.exfShared(e.scr) { // nvi file_m1: ep->refcnt > 1, the changes stay reachable
+			return e.scr.leaveErr(msg)
 		}
-		e.keepWriteMsg() // shown with the next file's status line (D554)
-		return nil
 	}
-	if e.exfShared(e.scr) {
-		return nil // nvi file_m1: ep->refcnt > 1, the changes stay reachable
-	}
-	return e.scr.leaveErr(msg)
+	return e.tempExitWarning(force)
 }
 
 // exNext is nvi's ex_next (ex/ex_args.c): ":n[!] [+cmd] [file ...]". File

@@ -1129,8 +1129,11 @@ func (e *Engine) exRecover(c *exCmd) error {
 	// modified or there is nothing to recover. A recovery that works does not
 	// change it either: rcv_read's file_init is called without FS_SETALT.
 	e.scr.altFile = name
-	if e.scr.mustWrite() && !c.force {
+	if e.scr.mustWrite() && !c.force && !e.exfShared(e.scr) {
 		return e.scr.leaveErr("No write since last change (use :recover! to override)")
+	}
+	if err := e.tempExitWarning(c.force); err != nil {
+		return err // nvi file_m2 ends in file_m3 (D613)
 	}
 	if err := e.Recover(name); err != nil {
 		var nr *noRecoveryError

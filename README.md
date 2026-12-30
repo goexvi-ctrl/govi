@@ -169,7 +169,8 @@ of them.
 **`govi [-g]` with no file** opens a *temporary* buffer (backed by a `vi.XXXXXX`
 file in the temp directory, like nvi), which is **deleted when govi exits**.
 Because the temporary file is discarded, **`:wq`/`:x`/`ZZ`/`:q` warn
-("File is a temporary; exit will discard modifications") instead of quitting** —
+("File is a temporary; exit will discard modifications") instead of quitting**,
+and so do **`:e`/`:n`/`:tag`** and the other commands that go to another file —
 save your work with **`:w file`** (which adopts that name), or discard it with
 **`:q!`**.
 

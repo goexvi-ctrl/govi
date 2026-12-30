@@ -842,6 +842,7 @@ var errNoCloseFile = errors.New("No file to write")
 // tempExitWarning returns nvi's warning when an unforced exit would discard a
 // temporary buffer's content. The temp file is removed when its window closes,
 // so writing it is pointless: the user must :w a real file, or :q!/ZQ to discard.
+// Going to another file loses it as well (D613).
 func (e *Engine) tempExitWarning(force bool) error {
 	if !force && e.TempDiscardPending() {
 		return fmt.Errorf("File is a temporary; exit will discard modifications")

@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D613).
+  (D248-D615).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D613, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D615, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 613 (D001-D613). D258-D613 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 615 (D001-D615). D258-D615 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -770,7 +770,9 @@ These were not given a level:
 - level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
 - [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
 - level 5: [D612](#D612) -- `:1,3p|!cmd`: govi prints the lines again on the terminal, before the command's output
-- level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
+- [FIXED] level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
+- level 5: [D614](#D614) -- the message of a command that failed in a map stays for one key more than in nvi
+- level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
 
 ### nvi-bug group
 
@@ -790,7 +792,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D613 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D615 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -9930,7 +9932,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D613"></a>
 
-### D613 -- After `:w` in a buffer with no file name, `:e f`, `:n f` and `:tag foo` leave it and lose the text; nvi refuses
+### D613 -- After `:w` in a buffer with no file name, `:e f`, `:n f` and `:tag foo` leave it and lose the text; nvi refuses [FIXED]
 - Kind: behavior
 - Operation(s): the commands that change the file, in the temporary buffer of a `vi` with no file
 - Fixture: files `f` and `g`, a `tags` file with `foo`
@@ -9939,7 +9941,34 @@ checked; entries checked only by reading nvi's source say so.
 - govi: goes to the other file. The text was only in the temporary file, which is removed at the end of the session.
 - Reproduced: 2026-12-29
 - Notes: nvi's file_m1 and file_m2 end in file_m3 (common/exf.c), so every command that leaves a file makes this check. govi makes it for `:q`, `:wq`, `:x`, `ZZ` and `:wn` only.
+- Fixed (2026-12-29, user: follow nvi): `:e`, `:n`, `:prev`, `:rew`, `:tag`, `^]`, `^T`, `^^` and `:recover` refuse without `!`, with nvi's message; with autowrite the file is written first. `:recover` in one of two screens on a modified file is no longer refused, as the other screen still has the text. About 40 cases compared. What still differs: an empty temporary buffer is left without a word ([D194](#D194)), and `:e!` with no name reads the temporary file again, where nvi makes a new empty one and the text is gone. Tests: `engine/templeave_d613_test.go`.
 - Found by: follow-up of [D554](#D554), 2026-12-29
+
+<a id="D614"></a>
+
+### D614 -- The message of a command that failed in a map stays on the row for one key more than in nvi
+- Kind: display
+- Operation(s): `:map` whose text holds a colon command that fails, with more keys after it
+- Fixture: any file of 3 lines
+- Keys: `:map X :zzz^V<CR>j<CR>`, then `X`, then `<Space>`
+- nvi: "The zzz command is unknown." after `X`; the row is blank after `<Space>`.
+- govi: the message is still there after `<Space>`; the next key clears it.
+- Reproduced: 2026-12-29
+- Notes: with nothing after the command in the map (`:map X :zzz^V<CR>`) both clear it at `<Space>`.
+- Found by: follow-up of [D613](#D613), 2026-12-29
+
+<a id="D615"></a>
+
+### D615 -- `:E` and `:vsplit` from a buffer with no file name: nvi opens a new empty buffer, govi a second copy of the temporary file
+- Kind: behavior
+- Operation(s): `:E`, `:vsplit` (no argument) in the temporary buffer of a `vi` with no file
+- Fixture: none
+- Keys: started with no file: `ix<Esc>:E<CR>`; and `:E<CR>`, `ix<Esc>:w<CR>:q<CR>`
+- nvi: the new screen is a temporary buffer of its own, empty ("new file"). `:q` there after `:w` is refused with "File is a temporary; exit will discard modifications."
+- govi: the new screen reads the first buffer's temporary file from the disk: the text as it was last written, with "recovery file exists; use :recover % to restore it" when the first buffer has changes. The two screens are not tied: a change in one is not in the other, and each `:w` writes over the same file. The new screen is not marked as temporary, so `:q` after `:w` closes it without a warning.
+- Reproduced: 2026-12-29
+- Notes: nvi's ex_edit makes a new temporary file "because there is special exit processing of them, and reuse is tricky" (ex/ex_edit.c). The same rule is behind `:e!` with no name ([D613](#D613)).
+- Found by: follow-up of [D613](#D613), 2026-12-29
 
 ## Excluded / not counted
 

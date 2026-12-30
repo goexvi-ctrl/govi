@@ -310,9 +310,10 @@ Open: D541 (a huge line
 number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
-address of 0"); D613 (after `:w` in a buffer with no file
-name, `:e`, `:n` and `:tag` leave it, and the text is lost; nvi refuses without
-`!`).
+address of 0"); D614 (the message of a command that failed in
+a map stays for one key more than in nvi); D615 (`:E` and `:vsplit` with no name,
+from a buffer with no file name, open a second copy of the temporary file; nvi
+opens a new empty buffer).
 A command goes on in the next line after a backslash, as in nvi; the line number of an
 error after one is the file's in govi, and off in nvi (D543).
 Deliberate differences: a `/RE/` address starts at the next line, not at the
@@ -527,10 +528,10 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 2 rows (`-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 613 entries (D001-D613).
-  481 are fixed or closed (they match nvi now, apart from remainders noted in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 615 entries (D001-D615).
+  482 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 18 are open. Every open one is cited above by its number.
+  part) and 19 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
