@@ -93,6 +93,16 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	} else {
 		e.termNewline(tr) // the command may write: below its ':' line
 	}
+	if e.scr.mode != ModeExText {
+		// What the commands before this one on the line printed and said
+		// comes above its output (D619).
+		for _, l := range e.takeOutput() {
+			tr.TermWrite(l + "\n")
+		}
+		for _, m := range e.takeBangMsgs(cmd) {
+			e.termWriteMsg(tr, m.text, m.kind == MsgError)
+		}
+	}
 	if warn != "" {
 		tr.TermWrite(warn + "\n")
 	}
@@ -193,6 +203,18 @@ func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (
 		return lines, interruptedWith("", err)
 	}
 	return lines, err
+}
+
+// takeOutput takes the output the colon command has collected so far, what it
+// printed before it switched screens first.
+func (e *Engine) takeOutput() []string {
+	var out []string
+	if p := e.pages; p != nil && p.start != nil && p.start != e.scr {
+		out, p.start.pendingOutput = p.start.pendingOutput, nil
+	}
+	out = append(out, e.scr.pendingOutput...)
+	e.scr.pendingOutput = nil
+	return out
 }
 
 // termWriteMsg writes a message line on the terminal: an error message in

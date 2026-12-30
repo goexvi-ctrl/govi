@@ -95,6 +95,25 @@ func (e *Engine) presentedOutput() {
 	e.fe.Render(e.curView(), ChangeSet{Full: true})
 }
 
+// takeBangMsgs takes the messages the commands before a :!cmd on its vi colon
+// line left (":w|!make"), to be shown above the command's output. nvi loses
+// them when it leaves the screen for the command (D619). The echo of the
+// command (D205) stays on the status row, and the status line of a file
+// entered is shown last, as after any command. In ex mode the messages have
+// been written already.
+func (e *Engine) takeBangMsgs(cmd string) []queuedMsg {
+	s := e.scr
+	if s.mode == ModeExText || e.startup {
+		return nil
+	}
+	if s.msg != e.statusMsg && s.msg != e.termEcho && s.msg != "!"+cmd {
+		e.queueMsg()
+	}
+	msgs := e.msgQueue
+	e.msgQueue = nil
+	return msgs
+}
+
 // runBangNoRange executes :!cmd without a line range. In the terminal the
 // command is given the terminal, as nvi does (runBangTerminal); with
 // bangcapture set, or in a host with no terminal to give (GoVi.app), its
@@ -124,6 +143,13 @@ func (e *Engine) runBangNoRange(cmd string) error {
 			e.termEcho = e.scr.msg // the bang echo (D205) stays on the status row
 		}
 		return e.runBangTerminal(tr, cmd, warn)
+	}
+	for _, m := range e.takeBangMsgs(cmd) {
+		text := m.text
+		if m.kind != MsgNone {
+			text = colonMsgText(text)
+		}
+		e.showOutput([]string{text})
 	}
 	if warn != "" {
 		// nvi ex_exec_proc writes it on the terminal before running the

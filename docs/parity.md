@@ -206,7 +206,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `^D` (scroll) | yes | ✅ | ✅ | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode; after other typed text it is ignored (D618) |
-| `!` | yes | 🟡 | ✅ | filter/run shell command. Open: D612 (in `:1,3p\|!cmd` govi writes the lines on the terminal too, nvi only the output of the command), D619 (after `:w\|!cmd` govi shows the write message below the output, nvi loses it). Deliberate differences: govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
+| `!` | yes | 🟡 | ✅ | filter/run shell command. Open: D612 (in `:1,3p\|!cmd` govi writes the lines on the terminal too, nvi only the output of the command). Deliberate differences: after `:w\|!cmd` govi shows the write message, above the output, where nvi loses it (D619); govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
 | `#` | yes | ✅ | ✅ | display numbered lines. Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `&` | yes | ✅ | ✅ | repeat substitution |
 | `*` | yes | ✅ | ✅ | execute buffer (alias of `@`). Deliberate difference (D494, D084): govi accepts an address (`:2*a` runs like `:2@a`) where nvi says "Usage: * [buffer]", and bare `:*a` runs the buffer where nvi fails ("unable to retrieve line 0") on a vi-yanked line |
@@ -520,8 +520,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 619 entries (D001-D619).
   495 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 118 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 6 are open. Every open one is cited above by its number.
+  Notes), 119 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 5 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

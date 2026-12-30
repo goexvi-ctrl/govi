@@ -776,7 +776,7 @@ These were not given a level:
 - [FIXED] level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
 - [FIXED] level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
-- level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message after the command's output, nvi loses it
+- [KEEP] level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message above the command's output, nvi loses it -- decided: keep govi
 
 ### nvi-bug group
 
@@ -946,6 +946,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
 | [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
 | [D560](#D560) | KEEP | `:set noprompt` typed in ex drops the `:` at once | user (2026-12-29) |
+| [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -9954,7 +9955,7 @@ checked; entries checked only by reading nvi's source say so.
 - Fixture: 60 lines, 24-row screen
 - Keys: `:1,3p|!echo hi<CR>`
 - nvi: writes the three lines on the vi screen, then leaves it for `!echo hi`: the terminal shows `hi` and the prompt only, and the lines cannot be read.
-- govi: the terminal shows the three lines, `hi`, and the prompt.
+- govi: the terminal shows the three lines, `hi`, and the prompt. (Until 2026-12-29 `hi` came first; fixed with [D619](#D619).)
 - Reproduced: 2026-12-29, also with `:1p|!echo hi` and with the last page of `:%p|!echo hi`
 - Notes: govi writes what the line printed before the command on purpose (termFlush), see [D526](#D526).
 - Found by: follow-up of [D552](#D552), 2026-12-29
@@ -10044,15 +10045,16 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D619"></a>
 
-### D619 -- `:w|!cmd` from vi: the message before the `!`
+### D619 -- `:w|!cmd` from vi: the message before the `!` [KEEP]
 - Kind: cosmetic
 - Operation(s): a command that leaves a message, then `|!cmd`, from vi
 - Fixture: a file of three lines
 - Keys: `x`, `:w|!echo hi<CR>`; also `:w|f|!echo hi<CR>`, `:n|!echo hi<CR>` with `autowrite`
 - nvi: shows only `hi`; the message is lost when it leaves the screen for the command.
-- govi: shows `hi`, then "f: 3 lines, 5 characters", then the prompt.
+- govi: shows "f: 3 lines, 5 characters", then `hi`, then the prompt (it was `hi` first until the decision below).
 - Reproduced: 2026-12-29
 - Notes: the same in ex mode in both: the message, then `hi`. [D567](#D567) was this for the write `autowrite` does.
+- KEEP (user, 2026-12-29): the user asked for the write and should see that it was done, so govi shows the message, above the output, as both editors do in ex mode and nvi does for a line typed after `:` at the continue prompt. The lines that commands before the `!` printed come above the output too (they came below it: [D612](#D612)). With `bangcapture` and in GoVi.app the order is the same. Do not ask about it again. Test: `engine/bangmsgs_d619_test.go`.
 - Found by: comparison for [D567](#D567), 2026-12-29
 
 ## Excluded / not counted
