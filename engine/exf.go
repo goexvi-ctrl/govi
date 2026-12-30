@@ -38,6 +38,11 @@ type exf struct {
 	// write does not.
 	newFile  bool
 	tempFile bool // backed by a throwaway temp file (govi -g, no file); discarded on exit
+	// tmpPath is the temporary file behind a buffer the engine itself opened
+	// with no file name (:E, a startup :e), removed when the last screen leaves the
+	// buffer (releaseExf) or the engine closes. The host's own, of a start
+	// with no file, is the host's to remove.
+	tmpPath string
 
 	// file releases the private snapshot of the file that backs a paged
 	// buffer (buffer.NewPagedFile), if any. nil for an in-memory buffer.
@@ -157,7 +162,7 @@ func (e *Engine) findExf(s *screen, resolved string) *exf {
 	for _, list := range [][]*screen{e.screens, e.bg} {
 		for _, t := range list {
 			x := t.exf
-			if x == nil || x.name == "" || x.tempFile || t.comedit {
+			if x == nil || x.name == "" || t.comedit {
 				continue
 			}
 			if x == s.exf && !e.exfShared(s) {
@@ -189,8 +194,18 @@ func (e *Engine) releaseExf(s *screen) {
 		}
 		s.exf.removeRecovery()
 		s.exf.releaseLock()
+		s.exf.removeTemp()
 	}
 	detachExf(s)
+}
+
+// removeTemp deletes the temporary file the engine made for x (nvi file_end:
+// unlink(frp->tname)).
+func (x *exf) removeTemp() {
+	if x.tmpPath != "" {
+		os.Remove(x.tmpPath)
+		x.tmpPath = ""
+	}
 }
 
 // eachExf calls f once for every file shown by some screen, displayed or in

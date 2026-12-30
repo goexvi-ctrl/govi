@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D615).
+  (D248-D617).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D615, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D617, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 615 (D001-D615). D258-D615 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 617 (D001-D617). D258-D617 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -772,7 +772,9 @@ These were not given a level:
 - level 5: [D612](#D612) -- `:1,3p|!cmd`: govi prints the lines again on the terminal, before the command's output
 - [FIXED] level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
 - level 5: [D614](#D614) -- the message of a command that failed in a map stays for one key more than in nvi
-- level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
+- [FIXED] level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
+- level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
+- level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
 
 ### nvi-bug group
 
@@ -792,7 +794,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D615 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D617 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -9959,7 +9961,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D615"></a>
 
-### D615 -- `:E` and `:vsplit` from a buffer with no file name: nvi opens a new empty buffer, govi a second copy of the temporary file
+### D615 -- `:E` and `:vsplit` from a buffer with no file name: nvi opens a new empty buffer, govi a second copy of the temporary file [FIXED]
 - Kind: behavior
 - Operation(s): `:E`, `:vsplit` (no argument) in the temporary buffer of a `vi` with no file
 - Fixture: none
@@ -9968,7 +9970,34 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the new screen reads the first buffer's temporary file from the disk: the text as it was last written, with "recovery file exists; use :recover % to restore it" when the first buffer has changes. The two screens are not tied: a change in one is not in the other, and each `:w` writes over the same file. The new screen is not marked as temporary, so `:q` after `:w` closes it without a warning.
 - Reproduced: 2026-12-29
 - Notes: nvi's ex_edit makes a new temporary file "because there is special exit processing of them, and reuse is tricky" (ex/ex_edit.c). The same rule is behind `:e!` with no name ([D613](#D613)).
+- Fixed (2026-12-29, user: follow nvi): `:E`, `:vsplit` and `:Vi` with no name give a new empty buffer there, on a temporary file of its own in `directory`, with the warning on `:q`. The file is removed when the buffer is left or the session ends. `:E %` shows the same buffer in both screens. About 45 cases compared. What still differs: when the temporary file cannot be made, govi says so and nvi says nothing; `:e!` in a temporary buffer reads what was written ([D613](#D613)), and the buffer stays temporary, so that `:q` warns (after `:w`, `:e!` it did not). Also, `:gui` now takes the text of a temporary buffer along after a plain `:w`: GoVi.app read it from the file, which the ending terminal session removes. Tests: `engine/tempsplit_d615_test.go`.
 - Found by: follow-up of [D613](#D613), 2026-12-29
+
+<a id="D616"></a>
+
+### D616 -- `u` in one screen, `^W`, then `u` in the other screen does nothing
+- Kind: behavior
+- Operation(s): `u` in two screens on different files
+- Fixture: files `f` (`a`, `b`, `c`) and `g`
+- Keys: on `f`: `x`, `:E g<CR>`, `x`, `u`, `^W`, `u`
+- nvi: the last `u` undoes the `x` in `f`.
+- govi: the last `u` changes nothing: it is taken as the `u` that undoes the first `u`.
+- Reproduced: 2026-12-29
+- Notes: nvi keeps the direction of `u` in the file (`ep->lundo`, F_UNDO; vi/v_undo.c). Without the `u` in `g`, `u` in `f` works in both.
+- Found by: follow-up of [D615](#D615), 2026-12-29
+
+<a id="D617"></a>
+
+### D617 -- `:set ro` carries over to a new screen in govi, not in nvi
+- Kind: behavior
+- Operation(s): `:set readonly`, then `:E g`, `:N` or `:vsplit g`
+- Fixture: files `f` and `g`
+- Keys: on `f`: `:set ro<CR>`, `:E g<CR>`, `x`, `:w<CR>`
+- nvi: writes `g`; `:set ro?` there says `noreadonly`.
+- govi: "Read-only file, not written; use ! to override."
+- Reproduced: 2026-12-29, also with `:E` from a buffer with no file name
+- Notes: in both, `:set ro` then `:e g` in the same screen keeps `readonly`: nvi's SC_READONLY belongs to the screen, and a new screen does not copy it (common/exf.c file_init, common/options_f.c f_readonly).
+- Found by: follow-up of [D615](#D615), 2026-12-29
 
 ## Excluded / not counted
 

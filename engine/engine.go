@@ -351,9 +351,6 @@ type Engine struct {
 	// in EXINIT or an exrc file; nvi sets sp->frp): it is the first file,
 	// and the command-line files follow it (see StartupFile).
 	startupFile bool
-	// startupTemp is the temporary file a startup :edit with no name and
-	// no file edits (nvi file_init with no name), removed by Close.
-	startupTemp string
 	// exStartMsgs are messages given before any screen exists (-l),
 	// printed by ex before its first prompt (TakeExStartMessages).
 	exStartMsgs []string
@@ -519,6 +516,12 @@ func (e *Engine) switchExf(x *exf) {
 		s.stale = s.snapshotText()
 	}
 	if s.exf != x {
+		// ":e!" in a temporary buffer reads its file again: it is still the
+		// throwaway one.
+		if old := s.exf; old != nil && old.tempFile && old.name == x.name {
+			x.tempFile = true
+			x.tmpPath, old.tmpPath = old.tmpPath, ""
+		}
 		// The screen leaves its file; the old file (its handle, recovery
 		// file and lock) lives on if another screen still shows it (nvi
 		// file_end with refcnt > 1).
@@ -896,10 +899,7 @@ func (e *Engine) OpenArgs(args []string) error {
 func (e *Engine) Close() error {
 	e.endPaused()
 	e.releaseLocks()
-	if e.startupTemp != "" {
-		os.Remove(e.startupTemp)
-		e.startupTemp = ""
-	}
+	e.eachExf((*exf).removeTemp)
 	e.cscopeReset() // terminate any running cscope subprocesses
 	e.goplsStop()
 	var firstErr error

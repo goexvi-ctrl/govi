@@ -503,6 +503,6 @@ func (e *Engine) editStartupTemp() error {
 		return err
 	}
 	e.SetTemporary()
-	e.startupTemp = tmp
+	e.scr.exf.tmpPath = tmp
 	return nil
 }

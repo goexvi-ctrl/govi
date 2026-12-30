@@ -204,8 +204,13 @@ func (e *Engine) sessionBuffer(sc *screen, background bool) SessionBuffer {
 // another program changed or removed the file. The receiving host would read
 // that text under this buffer's undo history, or none at all.
 func (e *Engine) sessionNeedsText(sc *screen) bool {
-	if sc.name == "" || sc.tempFile || sc.dirty() {
+	if sc.name == "" || sc.dirty() {
 		return false
+	}
+	// The temporary file goes when this session ends, which may be before the
+	// receiving host reads it.
+	if sc.tempFile {
+		return tempPending(sc)
 	}
 	if sc.nameChanged {
 		return true

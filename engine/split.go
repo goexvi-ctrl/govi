@@ -433,8 +433,8 @@ func (e *Engine) finishQuit() {
 }
 
 // editNewScreen opens name in a new horizontally split screen (the E_NEWSCREEN
-// path of nvi's :edit/:Edit). An empty name re-edits the current screen's file
-// in the new screen.
+// path of nvi's :edit/:Edit). An empty name edits the current screen's file in
+// the new screen, or a new empty buffer when that has no file name.
 func (e *Engine) editNewScreen(name string) error {
 	return e.newScreenEdit(name, (*Engine).splitHoriz)
 }
@@ -466,7 +466,17 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 	}{parent.hmap(), parent.roff, parent.coff, parent.cols}
 	nq := len(e.msgQueue)
 	attached, loaded := false, false
-	if name == "" && parent.name != "" && !parent.tempFile && !parent.comedit {
+	if name == "" && (parent.tempFile || parent.comedit || parent.name == "") {
+		// A buffer with no file name is not shared: the new screen gets a new
+		// empty one, with a temporary file of its own ("special exit processing
+		// of them, and reuse is tricky", nvi ex_edit; D615).
+		tmp, err := e.MakeTempFile()
+		if err != nil {
+			return err
+		}
+		e.loadScreenFile(ns, tmp)
+		ns.tempFile, ns.newFile, ns.tmpPath = true, true, tmp
+	} else if name == "" {
 		attached = true
 		// No name: the new screen shares the current file, cursor and all
 		// (nvi ex_edit attach -> ex_N_edit copies sp->ep, lno and cno).
@@ -474,9 +484,6 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		ns.cursor = parent.cursor
 		ns.top = parent.cursor.Line // nvi vs_split: _HMAP(new)->lno = sp->lno
 	} else {
-		if name == "" {
-			name = parent.name
-		}
 		loaded = e.loadScreenFile(ns, name)
 	}
 	if argv == nil && ns.name != "" {
