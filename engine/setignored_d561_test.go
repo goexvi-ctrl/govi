@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -60,5 +62,25 @@ func TestSetIgnoredOptionsD561(t *testing.T) {
 	}
 	if i := slices.Index(names, "nomodeline"); i < 0 {
 		t.Error("set all does not list nomodeline")
+	}
+}
+
+// :mkexrc writes "set nomodeline", as nvi's does, and neither combined nor
+// the w options (nvi OPT_NOSAVE).
+func TestMkexrcIgnoredOptionsD561(t *testing.T) {
+	e, _, _ := newTestEngine(t, "a\n")
+	rc := filepath.Join(t.TempDir(), "rc")
+	mustEx(t, e, "mkexrc "+rc)
+	b, err := os.ReadFile(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "\nset nomodeline\n") {
+		t.Error("no \"set nomodeline\"")
+	}
+	for _, n := range []string{"combined", "w300", "w1200", "w9600"} {
+		if strings.Contains(string(b), n) {
+			t.Errorf("%s is written", n)
+		}
 	}
 }

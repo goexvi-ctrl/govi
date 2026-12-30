@@ -97,8 +97,8 @@ func (e *Engine) saveSeqs(w *bufio.Writer, prefix string, table map[string]strin
 
 // mkexrcOrder is the order of nvi's option table (common/options.c optlist),
 // which opts_save follows; it is alphabetical except that escapetime comes
-// before errorbells. It leaves out nvi's OPT_NOSAVE options (columns, lines,
-// lisp, term, w300, w1200, w9600). Options govi does not have are skipped when
+// before errorbells. It leaves out nvi's OPT_NOSAVE options (columns, combined,
+// lines, lisp, term, w300, w1200, w9600). Options govi does not have are skipped when
 // writing, and so are govi's own GUI options (foreground, background, mode,
 // refresh, tooltip*), which nvi would reject, so the file stays usable by nvi.
 // govi's unicode, which changes editing, fixeol and inverseerrors are written only
@@ -108,7 +108,7 @@ func (e *Engine) saveSeqs(w *bufio.Writer, prefix string, table map[string]strin
 var mkexrcOrder = []string{
 	"altwerase", "autoindent", "autoprint", "autowrite", "backup",
 	"bangcapture", "beautify",
-	"cdpath", "cedit", "combined", "comment", "directory", "edcompatible",
+	"cdpath", "cedit", "comment", "directory", "edcompatible",
 	"escapetime", "errorbells", "exrc", "extended", "filec", "fileencoding",
 	"fixeol", "flash", "gopls", "hardtabs", "iclower", "ignorecase", "inputencoding", "inverseerrors",
 	"keytime", "leftright", "list", "lock", "magic", "matchtime", "mesg", "modeline",
