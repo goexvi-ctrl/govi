@@ -31,6 +31,14 @@ type exf struct {
 	// across nested brackets or a :w inside a :g.
 	mutSeq      uint64
 	ackedMutSeq uint64
+	// undone is the direction of the last undo step on this file (nvi
+	// ep->lundo and F_UNDO; D616). A literal 'u' toggles it and takes one
+	// step, while a '.' that immediately follows a 'u' (screen.uCcnt) takes
+	// another step in the same direction: uuu... toggles undo and redo, and u
+	// then . . walks one way until another 'u' flips it. It is true after an
+	// undo, and false after a redo, any change, and in a file just read in,
+	// so that the next 'u' undoes.
+	undone      bool
 	nameChanged bool // :f renamed the buffer; cleared on write (nvi FR_NAMECHANGE)
 	// newFile: the file did not exist when it was read in (nvi FR_NEWFILE,
 	// common/exf.c file_init). The next status line shown says "new file"

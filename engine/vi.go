@@ -177,19 +177,10 @@ type vimode struct {
 	// lingerScr is the screen whose message line keeps an earlier message
 	// while the current command is typed (see linger).
 	lingerScr *screen
-
-	// undo state (nvi semantics). Undo/redo has a direction: a literal 'u'
-	// toggles the direction and takes one step, while a '.' that immediately
-	// follows a 'u' (screen.uCcnt) takes another step in the SAME direction.
-	// Thus uuu... toggles undo/redo, and u then . . walks in one direction,
-	// until another 'u' flips it. lastStepRedo is the direction of the most
-	// recent step (true = redo/forward).
-	lastStepRedo bool
 }
 
-// newVimode initializes the machine. lastStepRedo starts true so the first 'u'
-// (which toggles the direction) performs an undo.
-func newVimode() *vimode { return &vimode{lastStepRedo: true} }
+// newVimode initializes the machine.
+func newVimode() *vimode { return &vimode{} }
 
 func effCount(c int) int {
 	if c <= 0 {
@@ -406,7 +397,7 @@ func (m *vimode) finishCommand(e *Engine) {
 				e.scr.dotPutReg = 0
 			}
 		}
-		// Undo direction (lastStepRedo) is reset in endChange only when a line
+		// Undo direction (exf.undone) is reset in endChange only when a line
 		// was actually mutated (nvi common/log.c log_line clears F_UNDO), so a
 		// dot-recording command that changed no line (e.g. << on an unindented
 		// line, >> on an empty line, ~ on digits) leaves the direction alone.
@@ -1081,9 +1072,9 @@ func (m *vimode) doUndoCommand(e *Engine, fromDot bool) {
 // (v_undo). ex_undo leaves the direction unchanged when the log call fails.
 func (m *vimode) undoStep(e *Engine, fromDot, viFailFlips bool) (ok, redo bool) {
 	s := e.scr
-	redo = m.lastStepRedo
+	redo = !s.undone
 	if !fromDot {
-		redo = !m.lastStepRedo // literal 'u' toggles direction
+		redo = s.undone // literal 'u' toggles direction
 	}
 	var cur undo.Pos
 	// Lines the step inserts or deletes move the marks and the other screens
@@ -1097,7 +1088,7 @@ func (m *vimode) undoStep(e *Engine, fromDot, viFailFlips bool) (ok, redo bool) 
 	unhook()
 	if !ok {
 		if viFailFlips {
-			m.lastStepRedo = redo
+			s.undone = !redo
 		}
 		return false, redo
 	}
@@ -1105,7 +1096,7 @@ func (m *vimode) undoStep(e *Engine, fromDot, viFailFlips bool) (ok, redo bool) 
 	s.clampCursor()
 	s.modified = true
 	e.noteRecovery()
-	m.lastStepRedo = redo
+	s.undone = !redo
 	return true, redo
 }
 
@@ -1765,7 +1756,7 @@ func (m *vimode) restoreLine(e *Engine) {
 		if n > 0 {
 			s.modified = true
 			e.noteRecovery()
-			m.lastStepRedo = false // a following 'u' redoes the oldest step
+			s.undone = true // a following 'u' redoes the oldest step
 		}
 	case found && !slices.Equal(img, s.lineRunes(line)):
 		e.beginChange()
@@ -2047,10 +2038,8 @@ func (e *Engine) endChange() {
 	}
 	// A committed buffer change starts a fresh undo group: the next 'u' should
 	// undo it (nvi common/log.c log_line clears F_UNDO).
-	if e.vi != nil {
-		e.vi.lastStepRedo = true
-		e.scr.uCcnt = 0
-	}
+	e.scr.undone = false
+	e.scr.uCcnt = 0
 }
 
 // normalizeKey maps special keys to their command-mode rune equivalents so the

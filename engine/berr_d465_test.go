@@ -7,7 +7,7 @@ import "testing"
 // and stay silent even with verbose.
 
 func TestViUndoBoundaryVerbose(t *testing.T) {
-	// A fresh file: the first 'u' is an undo (lastStepRedo starts true, and
+	// A fresh file: the first 'u' is an undo (exf.undone starts false, and
 	// a literal u toggles before the log call, as nvi's v_undo does). It
 	// fails, and the direction stays toggled, so the next 'u' is a redo.
 	e, fe, _ := newTestEngine(t, "hello\n")
@@ -15,12 +15,12 @@ func TestViUndoBoundaryVerbose(t *testing.T) {
 		t.Fatal(err)
 	}
 	drive(e, "u")
-	if e.scr.msg != "No changes to undo" || fe.bells != 0 || e.vi.lastStepRedo {
-		t.Fatalf("first u: msg %q bells %d redo %v", e.scr.msg, fe.bells, e.vi.lastStepRedo)
+	if e.scr.msg != "No changes to undo" || fe.bells != 0 || !e.scr.undone {
+		t.Fatalf("first u: msg %q bells %d redo %v", e.scr.msg, fe.bells, !e.scr.undone)
 	}
 	drive(e, "u")
-	if e.scr.msg != "No changes to re-do" || fe.bells != 0 || !e.vi.lastStepRedo {
-		t.Fatalf("second u: msg %q bells %d redo %v", e.scr.msg, fe.bells, e.vi.lastStepRedo)
+	if e.scr.msg != "No changes to re-do" || fe.bells != 0 || e.scr.undone {
+		t.Fatalf("second u: msg %q bells %d redo %v", e.scr.msg, fe.bells, !e.scr.undone)
 	}
 
 	// '.' repeats the undo in the direction already chosen (VC_ISDOT does
@@ -30,8 +30,8 @@ func TestViUndoBoundaryVerbose(t *testing.T) {
 		t.Fatal(err)
 	}
 	drive(e, "u.")
-	if e.scr.msg != "No changes to undo" || fe.bells != 0 || e.vi.lastStepRedo {
-		t.Fatalf("u.: msg %q bells %d redo %v", e.scr.msg, fe.bells, e.vi.lastStepRedo)
+	if e.scr.msg != "No changes to undo" || fe.bells != 0 || !e.scr.undone {
+		t.Fatalf("u.: msg %q bells %d redo %v", e.scr.msg, fe.bells, !e.scr.undone)
 	}
 
 	e, fe, _ = newTestEngine(t, "hello\n")
