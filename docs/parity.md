@@ -472,7 +472,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 |---|---|---|---|
 | Split screens (`^W`, `:vsplit`, `:E`, `:resize`) | ✅ | ✅ | multi-pane rendering added to the grid frontend. Deliberate differences: `:Ta tag` then `:tagpop` in the new screen returns to the line where `:Ta` was typed, nvi to line 1 (D395); the rows behind the overlay are scrolled in govi, not in nvi, when ex output scrolls up over a screen not at the top of the file (D489) |
 | Job control (`^Z`, `:stop`, `:suspend`) | ✅ | — | GUI does not implement `Suspender` |
-| Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app shows its captured output (`bangcapture` always on; nvi has no GUI, so there is no catalog entry). |
+| Shell escape (`:!`, `:shell`, `!` filter) | ✅ | ✅ | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app has no terminal and shows the captured output (`bangcapture` always on). Deliberate difference (D623): a command that reads the keyboard does not work there; `:shell` opens a Terminal window |
 | Screen backgrounding (`:bg`/`:fg`) | ✅ | ✅ | engine-level screen management |
 | Redraw (`^L`/`^R`) | ✅ | — | terminal forces a full `Sync()` to recover a corrupted tty; ordinary paints still diff to changed cells and coalesce bursts (`refresh`). GUI has no tty to corrupt. Deliberate difference (D437, D105): after a wrapped colon line is shortened the terminal keeps the extra blank row until the command ends and GoVi.app drops it, where nvi leaves the erased glyphs drawn |
 
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 622 entries (D001-D622).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 623 entries (D001-D623).
   486 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 136 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 137 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

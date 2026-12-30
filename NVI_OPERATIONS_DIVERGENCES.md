@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D622).
+  (D248-D623).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D622, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D623, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 622 (D001-D622). D258-D622 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 623 (D001-D623). D258-D623 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -780,6 +780,7 @@ These were not given a level:
 - [KEEP] level 4: [D620](#D620) -- a filter whose command is killed by a signal: nvi replaces the lines with what it wrote, govi keeps the lines -- decided: keep govi
 - [FIXED] level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
 - [FIXED] level 2: [D622](#D622) -- after / or ?, j and k use the column from before the search
+- [KEEP] level 5: [D623](#D623) -- GoVi.app: `:!cmd` cannot read the keyboard -- decided: keep
 
 ### nvi-bug group
 
@@ -799,7 +800,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D622 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D623 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -955,6 +956,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D612](#D612) | KEEP | `:1,3p\|!cmd` from vi: the printed lines are shown above the output of the command; nvi loses them | user (2026-12-29) |
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
 | [D620](#D620) | KEEP | a filter whose command is killed by a signal leaves the lines in place; nvi replaces them with what it wrote | user (2026-12-29) |
+| [D623](#D623) | KEEP | GoVi.app: `:!cmd` shows captured output and cannot read the keyboard; `:shell` opens a Terminal window | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10132,6 +10134,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: `n`, `N`, `^A` and a search as the motion of an operator were right.
 - Fixed (2026-12-30): a search that succeeds sets the column (nvi V_RCM_SET), with a line offset the first nonblank's; a failed one leaves it. Also, `/pat/z.` keeps "Search wrapped", which the z command had cleared. Checked: 20 cases, with `searchincr`, `leftright`, `number`, tabs and an empty pattern. Test: engine/searchincr_test.go TestSearchKeepsColumn.
 - Found by: comparison for [D143](#D143), 2026-12-30
+
+<a id="D623"></a>
+
+### D623 -- GoVi.app: `:!cmd` cannot read the keyboard [KEEP]
+- Kind: behavioral (GUI)
+- Operation(s): `:!cmd` in GoVi.app
+- Fixture: any file
+- Keys: `:!less f`; `:!git add -p`
+- nvi: n/a (no GUI); in a terminal the command gets the terminal and its keys, as in govi there ([D307](#D307)).
+- govi: GoVi.app has no terminal behind its window. The command's output is captured and shown in the window (`bangcapture` is always on), so `:!make`, `:!ls` and filters work, and a command that reads the keyboard does not. `:shell` opens a Terminal window in the same directory for those.
+- Reproduced: by design; described in GOVI-THE-MAC-APP.md
+- KEEP (user, 2026-12-30): changing it would mean a terminal inside the app. Do not ask about it again.
+- Found by: the last open row of docs/parity.md
 
 ## Excluded / not counted
 
