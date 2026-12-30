@@ -75,6 +75,17 @@ func TestRun_batchDirectory(t *testing.T) {
 	}
 }
 
+// D610: the warning for a name below a regular file is printed the same way,
+// and the script goes on until its write fails.
+func TestRun_batchNotDirectory(t *testing.T) {
+	file := writeFixture(t, "a\n")
+	code, stdout, stderr := runBatchIO(t, "goex", []string{"-s", file + "/x"}, true, "f\nw\nq!\n")
+	want := "Warning: " + file + " is not a directory\n"
+	if code != 1 || !strings.HasPrefix(stdout, want) || !strings.HasSuffix(stdout, "Error: script, 2: "+file+" is not a directory\n") || stderr != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
 // TestRun_batchVisual: :visual in a script fails, as there is no terminal
 // for vi. What the rest of its line prints, and the error, go to standard
 // error, an error with "ex/vi: " in front, as nvi's message queue does at

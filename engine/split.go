@@ -577,8 +577,12 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	}
 	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(s)...)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if isNoFile(err) {
 			s.newFile = true // the status line after the split says so
+			if m := e.notDirMsg(name, err); m != "" {
+				e.msgQueue = append(e.msgQueue, queuedMsg{"Warning: " + m, MsgError})
+				s.keepOpenMsgs = true // the whole of it, as for the lock (D557)
+			}
 		} else {
 			s.msg = fileSysErr(name, err).Error()
 			s.msgKind = MsgError

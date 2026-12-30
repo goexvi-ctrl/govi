@@ -995,6 +995,9 @@ func (e *Engine) writeErr(name string, err error) error {
 		return err
 	}
 	e.scr.writeFailed = name
+	if m := e.notDirMsg(name, err); m != "" {
+		return errors.New("Error: " + m)
+	}
 	return writeFailErr(name, err)
 }
 

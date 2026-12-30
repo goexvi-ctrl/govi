@@ -225,7 +225,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490) |
 | `delete` | yes | ✅ | ✅ | |
 | `display` | yes | ✅ | ✅ | buffers / connections / screens / tags all answer as in nvi |
-| `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D610 a name below a regular file (`f/x`) is an error, where nvi opens it as a new file that cannot be written. Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
+| `edit` | yes | ✅ | ✅ | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Deliberate differences: a name below a regular file (`f/x`) opens as a new file, as in nvi, with the warning that `f` is not a directory, and a write to it says the same (D610); a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | ✅ | ✅ | Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
@@ -504,8 +504,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 97 match nvi and
   5 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 63 matching nvi
-  and 10 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 64 matching nvi
+  and 9 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** all 81 nvi options are settable: 61 are functional (54 match nvi, 7
@@ -520,8 +520,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 619 entries (D001-D619).
   495 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 120 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 4 are open. Every open one is cited above by its number.
+  Notes), 121 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 3 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

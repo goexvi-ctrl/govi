@@ -767,7 +767,7 @@ These were not given a level:
 - [KEEP] [D607](#D607) -- a backslash quotes a blank in a file name
 - [FIXED] [D608](#D608) -- a map of an arrow or another special key did nothing
 - [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
-- level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
+- [KEEP] level 5: [D610](#D610) -- a name below a regular file (`f/x`) opens as a new file, as in nvi, with a warning that nvi does not give -- decided: govi's warning
 - [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
 - [KEEP] level 5: [D612](#D612) -- `:1,3p|!cmd`: govi shows the printed lines above the command's output, nvi loses them -- decided: keep govi
 - [FIXED] level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
@@ -946,6 +946,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
 | [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
 | [D560](#D560) | KEEP | `:set noprompt` typed in ex drops the `:` at once | user (2026-12-29) |
+| [D610](#D610) | KEEP | a name below a regular file (`f/x`) opens with a warning that `f` is not a directory; a write to it says the same | user (2026-12-29) |
 | [D612](#D612) | KEEP | `:1,3p\|!cmd` from vi: the printed lines are shown above the output of the command; nvi loses them | user (2026-12-29) |
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
 
@@ -9924,7 +9925,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D610"></a>
 
-### D610 -- A name below a regular file (`f/x`): a new file in nvi, an error in govi
+### D610 -- A name below a regular file (`f/x`): a new file in nvi, an error in govi [KEEP (the warning)] [FIXED]
 - Kind: behavior
 - Operation(s): a file argument, `:e`
 - Fixture: `f`, a regular file
@@ -9933,6 +9934,9 @@ checked; entries checked only by reading nvi's source say so.
 - govi: "Error: f/x: Not a directory" at once; as an argument govi does not start, and `:e` stays in the file.
 - Notes: such a file can never be written.
 - Reproduced: 2026-12-29
+- Fixed (2026-12-29): `f/x` opens as a new, empty file wherever a file is opened, as in nvi, so one such name among the arguments no longer keeps govi from starting.
+- KEEP (user, 2026-12-29: "do what nvi does but also give the error that f is not a directory"): opening it shows "Warning: f is not a directory", ahead of the status line, as both editors warn of a directory; `:e` and `:n` then wait for a key. A write to such a name says "Error: f is not a directory", where nvi says "Error: f/x: Not a directory". The part named is the first one that is not a directory (`f` for `f/a/b`). Do not ask about it again. Tests: `engine/notdir_d610_test.go`, TestRun_batchNotDirectory (cmd/govi).
+- Notes: `:e f/` opens `f` in govi; nvi opens a new file named `f/`. The other commands that take a file name (`:r`, `:so`, `:mkexrc`) keep nvi's "Error: f/x: Not a directory".
 - Found by: follow-up of [D531](#D531), 2026-12-29
 
 <a id="D611"></a>

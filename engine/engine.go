@@ -649,7 +649,7 @@ func (e *Engine) openFile(path string) error {
 	resolved := e.canonicalPath(name)
 	// nvi backs a file that does not exist with a temporary file made in the
 	// directory option, and the edit fails when it cannot be made (D242).
-	if _, err := os.Stat(resolved); os.IsNotExist(err) {
+	if _, err := os.Stat(resolved); isNoFile(err) {
 		tmp, err := e.MakeTempFile()
 		if err != nil {
 			return err
@@ -700,9 +700,12 @@ func (e *Engine) openFile(path string) error {
 	}
 	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(e.scr)...)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if isNoFile(err) {
 			e.replaceBuffer(buffer.New(), name)
 			setOpenReadonly(e.scr, resolved, false)
+			if m := e.notDirMsg(name, err); m != "" {
+				e.msgErrQueued("Warning: " + m)
+			}
 			e.scr.msg = fmt.Sprintf("%s: %snew file: line %d", e.scr.name, e.fileCountText(e.scr), e.scr.cursor.Line)
 			e.scr.msgKind = MsgInfo
 			e.queueFileStatus()
