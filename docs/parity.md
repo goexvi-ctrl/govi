@@ -307,8 +307,6 @@ the app's "Open files in" setting), and
 screen as `:resize` does the height (D598; also in GoVi.app).
 
 **Ex addressing, scripts and output (all commands).**
-Open: D614 (the message of a command that failed in
-a map stays for one key more than in nvi).
 A command goes on in the next line after a backslash, as in nvi; the line number of an
 error after one is the file's in govi, and off in nvi (D543).
 Deliberate differences: a line number from 4294967296 up is "Illegal address:
@@ -519,9 +517,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 619 entries (D001-D619).
-  495 are fixed or closed (they match nvi now, apart from remainders noted in
+  496 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 121 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 3 are open. Every open one is cited above by its number.
+  part) and 2 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

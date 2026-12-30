@@ -599,6 +599,14 @@ func (e *Engine) replayFrom(rs []rune, mapped bool, nomap int) {
 		} else {
 			e.dispatchRune(r)
 		}
+		if mapped && e.flushMapped {
+			// The command failed and the rest of the map is gone before
+			// the screen is refreshed for it, so nothing mapped waits
+			// then (the message goes at the next key, D614).
+			e.queuedKeys -= len(src.rs) - src.i
+			src.i = len(src.rs)
+			e.mappedNext = false
+		}
 		e.placeBetweenCommands()
 	}
 	e.mappedNext, e.curMapped = outer, outerCur

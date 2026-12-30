@@ -771,7 +771,7 @@ These were not given a level:
 - [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
 - [KEEP] level 5: [D612](#D612) -- `:1,3p|!cmd`: govi shows the printed lines above the command's output, nvi loses them -- decided: keep govi
 - [FIXED] level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
-- level 5: [D614](#D614) -- the message of a command that failed in a map stays for one key more than in nvi
+- [FIXED] level 5: [D614](#D614) -- the message of a command that failed in a map stays for one key more than in nvi
 - [FIXED] level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
 - [FIXED] level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
@@ -9982,7 +9982,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D614"></a>
 
-### D614 -- The message of a command that failed in a map stays on the row for one key more than in nvi
+### D614 -- The message of a command that failed in a map stays on the row for one key more than in nvi [FIXED]
 - Kind: display
 - Operation(s): `:map` whose text holds a colon command that fails, with more keys after it
 - Fixture: any file of 3 lines
@@ -9991,6 +9991,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the message is still there after `<Space>`; the next key clears it.
 - Reproduced: 2026-12-29
 - Notes: with nothing after the command in the map (`:map X :zzz^V<CR>`) both clear it at `<Space>`.
+- Fixed (2026-12-29, user: follow nvi): the message goes at the next key. govi threw the rest of the map away only after it had refreshed the screen for the failed command, so the message was kept as for a map that goes on. 28 cases compared, also with `verbose`, `noremap`, a map in a map and an `@` buffer. Test: `engine/mapfailmsg_d614_test.go`.
 - Found by: follow-up of [D613](#D613), 2026-12-29
 
 <a id="D615"></a>
