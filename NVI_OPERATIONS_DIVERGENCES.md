@@ -716,7 +716,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, was silent in govi
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
 - level 5: [D561](#D561) -- `:set combined` refusal message
-- level 3: [D562](#D562) -- beautify is not applied to ex command lines and ex text input
+- [FIXED] level 3: [D562](#D562) -- beautify was not applied to ex command lines and ex text input
 - level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once
 - level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
 - level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
@@ -9270,7 +9270,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D562"></a>
 
-### D562 -- beautify in ex command lines and ex text input
+### D562 -- beautify in ex command lines and ex text input [FIXED]
 - Kind: behavior
 - Operation(s): `:set beautify` with ex command lines and `:a`/`:i`/`:c` input
 - Fixture: a line `abc`
@@ -9278,6 +9278,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: drops ^A and ^B (keeps tab and ^L) from the substitute's text and from the appended line.
 - govi: keeps them. vi-mode input matches ([D148](#D148)).
 - Reproduced: parity review (option checks, batch), 2026-12-10
+- Fixed (2026-12-29, user: follow nvi): the lines ex reads, from a script or at its prompt, and the text of `:a`, `:i` and `:c` lose their control characters but <tab> and <form-feed>, a ^V and the character it quotes too; also the <newline> after a backslash. A `:so` file and the answer to a `:s///c` question do not, as in nvi. Two nvi bugs are not copied: after `set nobf` nvi goes on dropping them in ex (ex/ex.c only ever sets the flag), and it drops the bytes 0x80-0x9f inside a UTF-8 character, which breaks the character. 25 batch cases and 9 in a pty. Test: `engine/beautify_d562_test.go`.
 - Found by: parity review, 2026-12-10
 
 <a id="D563"></a>

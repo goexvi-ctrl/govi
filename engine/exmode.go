@@ -509,6 +509,7 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 		return []string{QuitCommandDisplay}, nil
 	}
 
+	line = e.exBeautify(line)
 	trimmed := trimExBlanks(line)
 	switch trimmed {
 	case "vi", "visual", "vis":
@@ -1135,6 +1136,7 @@ func globalInputText(text string) (lines [][]rune, rest string) {
 // any other is collected, and the next line gets its indent.
 func (e *Engine) exInputLine(st *exInputState, line string) {
 	s := e.scr
+	line = e.exBeautify(line)
 	r := []rune(line)
 	if st.screen != nil {
 		st.screen = append(st.screen, FormatColonLine(r, s.opts.Int("tabstop"), false, s.statusCols()))
@@ -1353,7 +1355,7 @@ func (e *Engine) exModeKey(ev KeyEvent) {
 				s.exCont += cmd + "\n"
 				return
 			}
-			cmd, s.exCont = s.exCont+cmd, ""
+			cmd, s.exCont = e.exBeautify(s.exCont+cmd), ""
 			trimmed := trimExBlanks(cmd)
 			switch trimmed {
 			case "vi", "visual", "vis":

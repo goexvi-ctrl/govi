@@ -49,7 +49,24 @@ func endsInSetQuote(arg string, esc func(rune) bool) bool {
 // and appends after a <newline>. The text of an a, i or c and the answer to a
 // :s///c question do not.
 func (e *Engine) ExLineContinues(line string) bool {
+	line = e.exBeautify(line)
 	return strings.HasSuffix(line, "\\") && !e.ExCollecting() && !e.ExConfirming()
+}
+
+// exBeautify is what the beautify option leaves of a line read by ex -- at its
+// prompt, from a script, or as the text of an a, i or c: no control character
+// but <tab> and <form-feed>, quoted or not (nvi ex/ex_txt.c TXT_BEAUTIFY). The
+// answer to a :s///c question and a :source'd file are read as they are (D562).
+func (e *Engine) exBeautify(line string) string {
+	if !e.scr.opts.Bool("beautify") {
+		return line
+	}
+	return strings.Map(func(r rune) rune {
+		if beautifyBad(r) {
+			return -1
+		}
+		return r
+	}, line)
 }
 
 // skipExLines takes the empty lines and the comment lines off the front of

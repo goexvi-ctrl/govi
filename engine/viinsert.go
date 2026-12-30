@@ -384,11 +384,16 @@ func (m *vimode) phClear(e *Engine) {
 // inserted, and rings the bell, or with verbose shows a message (nvi v_txt.c
 // ins_ch, "Illegal character; quote to enter", M_BERR).
 func (m *vimode) beautifyDrops(e *Engine, r rune) bool {
-	if !e.scr.opts.Bool("beautify") || r == '\t' || r == '\f' || (r >= 0x20 && r != 0x7f) {
+	if !e.scr.opts.Bool("beautify") || !beautifyBad(r) {
 		return false
 	}
 	m.eraseBell(e, "Illegal character; quote to enter")
 	return true
+}
+
+// beautifyBad reports whether r is a character the beautify option drops.
+func beautifyBad(r rune) bool {
+	return (r < 0x20 || r == 0x7f) && r != '\t' && r != '\f'
 }
 
 // maybeWrapMargin implements automatic line breaking during insert: once the
