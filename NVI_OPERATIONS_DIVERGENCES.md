@@ -830,7 +830,7 @@ group), with the protected part named on their line.
 - [D105](#D105) -- [KEEP] (2026-12-09) -- ^W on the colon line leaves text drawn in nvi
 - [FIXED] [D119](#D119) -- decided 2026-12-10: follow nvi; implemented -- :display b format
 - [FIXED] [D120](#D120) -- decided 2026-12-10: follow nvi; matched already -- :display c / s
-- [KEEP (columns with tabs)] [FIXED] [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance); implemented 7972816
+- [KEEP (columns with tabs, bursts)] [FIXED] [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance); implemented 7972816
 - [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
 - [FIXED] [D226](#D226) -- decided 2026-12-29: follow nvi -- blank cell before "$" under list
 - [D236](#D236) -- [KEEP] (2026-12-09) -- ^C during a filter
@@ -3155,7 +3155,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D143"></a>
 
-### D143 -- leftright and sidescroll are not implemented [KEEP (columns with tabs)] [FIXED]
+### D143 -- leftright and sidescroll are not implemented [KEEP (columns with tabs, bursts)] [FIXED]
 - Kind: behavioral
 - Operation(s): `leftright` `sidescroll`
 - Fixture: line 1 = 120 chars (`"0123456789"` x 12), `"short"`, a 200-char line
@@ -3169,6 +3169,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Also (hunt1, 2026-12-10): the "Left" notes confirmed 3/3; a sidescroll step that overshoots the cursor is [D505](#D505).
 - Fixed (2026-12-30, user: follow nvi): with `searchincr` the screen shifts to the match while the pattern is typed, as txt_isrch's refresh does, and back when the search is given up. A pattern typed so fast that nvi skips the refreshes in between can leave the screen where it was a key earlier. The `wrapmargin` difference was not found again (6 cases). Test: engine/leftright_test.go TestLeftRightSearchIncr.
 - KEEP (user, 2026-12-30): `N|`, `j` and `k` with tabs past the right edge, when the width is not a multiple of `tabstop`. govi goes to the character that covers the column (`60|` to column 60); nvi to column 58 in the test, since vs_colpos sets its count to 0 at a tab that crosses the width when `leftright` is set, where its comment says when lines are folded (an nvi bug). Do not ask about it again.
+- KEEP (user, 2026-12-30): keys that arrive in a burst. nvi works out the shift once, when no key waits; govi for each key, so the screen is the one slow typing gives (`A` and 50 characters at once: the cursor at screen column 80 in nvi, 64 in govi). Do not ask about it again.
 - Found by: options "leftright -- not implemented (long lines still wrap)"
 
 <a id="D144"></a>

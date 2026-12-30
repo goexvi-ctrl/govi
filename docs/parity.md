@@ -354,7 +354,7 @@ auditing reads of each name outside `engine/options.go`.
 | `ignorecase` | yes | ✅ | ✅ | |
 | `inputencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion |
 | `keytime` | yes | ✅ | ✅ | map-prefix wait in tenths of a second (default 6); after it the typed prefix is used as is; 0 never times out |
-| `leftright` | yes | 🟡 | 🟡 | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Open: D143 a burst of keys shifts per key (nvi skips the refresh while keys wait). Deliberate differences: with tabs and a width that is not a multiple of `tabstop`, `N\|`, `j` and `k` go to the character at the column, where nvi miscounts (D143); nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed (D492, D493) |
+| `leftright` | yes | ✅ | ✅ | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Deliberate differences: keys that arrive in a burst shift the screen one by one, as typed slowly, where nvi shifts it once at the end (D143); with tabs and a width that is not a multiple of `tabstop`, `N\|`, `j` and `k` go to the character at the column, where nvi miscounts (D143); nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed (D492, D493) |
 | `lines` | yes | ✅ | ✅ | Deliberate differences: with split screens nvi sends the other screens to the background, govi keeps the layout and scales it (D142); a value larger than the terminal is laid out as large as the terminal (D506). In the GUI a value from a startup file is replaced by the window's size |
 | `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
@@ -504,8 +504,8 @@ Differences that belong to no single command or option above.
   apart from the deliberate differences listed in their Notes. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 62 are functional (60 match nvi, 2
-  have an open difference) and 19 are inert placeholders (several inert by
+- **Options:** all 81 nvi options are settable: 62 are functional (61 match nvi, 1
+  has an open difference) and 19 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
   safe writes, the final newline, error display and gopls.
