@@ -73,7 +73,8 @@ func TestNoopCommandsStayUnmodified(t *testing.T) {
 			if msg := msgOf(e); !strings.Contains(msg, "unmodified") {
 				t.Fatalf("%s: :f = %q, want unmodified", tc.name, msg)
 			}
-			drive(e, ":q\r")
+			// The space ends the wait after a status line of two rows.
+			drive(e, " :q\r")
 			if !e.ShouldQuit() {
 				t.Fatalf("%s: :q refused with %q", tc.name, msgOf(e))
 			}

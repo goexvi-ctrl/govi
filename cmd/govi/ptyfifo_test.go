@@ -98,7 +98,8 @@ func TestPtyFIFO(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		s.send(":w\r")
 		waitFile(t, path, "alpha\none\ntwo\nbeta\n")
-		s.send(":q\r")
+		// The space ends the wait: the messages took more than one row.
+		s.send(" :q\r")
 		s.waitExit()
 	})
 }

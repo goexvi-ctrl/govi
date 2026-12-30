@@ -463,11 +463,16 @@ func (e *Engine) runColon(line string) {
 		}
 	}
 	if e.scr.mode == ModeExText || e.ShouldQuit() {
-		// Quitting skips vs_ex_resolve. The message is still shown, with
-		// its period, before the screen goes (nvi vs_msg / vs_ex_resolve
-		// on the way out).
+		// The editor is leaving. A single message is still shown, with its
+		// period, before the screen goes (nvi vs_msg / vs_ex_resolve on the
+		// way out); more than one line waits for a key first.
 		if e.ShouldQuit() && e.scr.mode != ModeExText {
-			e.finishQuitColonMsg()
+			if e.run != nil && !e.termOut {
+				e.exResolve(start, swPlain)
+				e.waitQuit()
+			} else {
+				e.finishQuitColonMsg()
+			}
 			// Quitting skips exResolve, which is what remembers that this
 			// message already has its period (viResolve would drop it).
 			e.colonMsg = e.scr.msg

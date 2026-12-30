@@ -1002,8 +1002,10 @@ func (x *exf) relockAfterWrite(resolved string) {
 }
 
 // ShouldQuit reports whether a quit command has been issued; the host event
-// loop should stop feeding input and tear down once this is true.
-func (e *Engine) ShouldQuit() bool { return e.quit }
+// loop should stop feeding input and tear down once this is true. It is not
+// yet while the output of the command line that quit waits for a key
+// (waitQuit).
+func (e *Engine) ShouldQuit() bool { return e.quit && !e.Paused() }
 
 // ClearQuit resets the quit flag after the host cancels a close (:q with unsaved
 // changes, or a dismissed save sheet).

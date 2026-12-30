@@ -165,3 +165,21 @@ func TestUnreadableStartupFileOnIPad(t *testing.T) {
 		t.Errorf("start error = %q", got)
 	}
 }
+
+// D625: the window stays open while the output of a command line that quits
+// waits for a key.
+func TestQuitWaitsForOutput(t *testing.T) {
+	h, rows := startScreen(t, "")
+	hc := as(GoviTopLine(0), h)
+	typeKeys(h, ":1,2p|q\r")
+	if GoviShouldQuit(hc) != 0 {
+		t.Fatal("quit before the output was read")
+	}
+	if got := rows(); !strings.Contains(got, "Press any key to continue") {
+		t.Errorf("screen:\n%s", got)
+	}
+	typeKeys(h, "x")
+	if GoviShouldQuit(hc) == 0 {
+		t.Error("still open after the key")
+	}
+}

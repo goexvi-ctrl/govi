@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D624).
+  (D248-D625).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D624, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D625, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 624 (D001-D624). D258-D624 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 625 (D001-D625). D258-D625 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -782,6 +782,7 @@ These were not given a level:
 - [FIXED] level 2: [D622](#D622) -- after / or ?, j and k use the column from before the search
 - [KEEP] level 5: [D623](#D623) -- GoVi.app: `:!cmd` cannot read the keyboard -- decided: keep
 - [KEEP] level 5: [D624](#D624) -- iPad app: a startup file cannot quit the editor -- decided: keep
+- [FIXED] level 3: [D625](#D625) -- a command line that prints several lines and quits (`:1,3p|q`) leaves before the output can be read; nvi waits for a key
 
 ### nvi-bug group
 
@@ -801,7 +802,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D624 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D625 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -10178,6 +10179,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: by design
 - KEEP (user, 2026-12-30): `.exrc` is in the app's private folder, which the Files app does not show. When it stopped every tab from opening, it could only be corrected by deleting the app. Do not ask about it again. Tests: gui/bridge/startmsgs_test.go TestStartupQuitIgnoredOnIPad, TestUnreadableStartupFileOnIPad.
 - Found by: work on [D183](#D183)
+
+<a id="D625"></a>
+
+### D625 -- Output of a command line that quits is never seen [FIXED]
+- Kind: behavioral
+- Operation(s): `:q`, `:q!`, `:wq`, `:x` after a command that prints more than one line
+- Fixture: a file of 8 lines
+- Keys: `:1,3p|q`; `:1,3p|wq`; `:so s` with `1,3p` and `q` in s; `:1,3p`, then `:q` at the prompt
+- nvi: shows the lines and "Press any key to continue: ", and exits after a key (vi/v_ex.c v_ex calls vs_ex_resolve before SC_EXIT is looked at; SC_EXIT makes it the prompt without "[: to enter more ex commands]"). One line of output or one message does not wait.
+- govi: exited at once.
+- Reproduced: 2026-12-30
+- Fixed (2026-12-30, user: follow nvi): the editor waits as nvi does. Any key ends the wait, `:` and ^C too, or the next key of a map that is running. When the lines of an earlier command are still on the screen, a `:q` typed at their prompt waits once more, as in nvi and as `:q` after a `:!cmd` did already. A signal, or closing the window in GoVi.app, ends the wait. A command run by the host rather than typed does not wait. The text is written, and the recovery file removed, before the wait. Compared in 61 cases. Left: a screen that closes (`:1,3p|q` in one of two screens) shows its output in the screen that is left, where nvi shows it in its own. Tests: engine/quitwait_d625_test.go, gui/bridge/startmsgs_test.go TestQuitWaitsForOutput.
+- Found by: regression check of all entries (2026-12-30)
 
 ## Excluded / not counted
 

@@ -138,7 +138,10 @@ func TestEngineColonQuitGuard(t *testing.T) {
 		t.Fatal("expected error message")
 	}
 
+	// The message took two lines of the 40-column screen and is still there,
+	// so the output waits for a key before the editor ends (D625).
 	typeColon(e, "q!")
+	drive(e, " ")
 	if !e.ShouldQuit() {
 		t.Fatal(":q! must quit")
 	}

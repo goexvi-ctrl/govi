@@ -313,6 +313,15 @@ func (e *Engine) pageLines(from *screen, n *int) bool {
 // -- the rest of a map, an @ buffer or a paste -- answers before the
 // terminal does. The interrupt stays set for the command to see.
 func (e *Engine) waitPage() (quit bool) {
+	w := e.waitKey()
+	if w.quit {
+		e.interrupted.Store(true)
+	}
+	return w.quit
+}
+
+// waitKey waits for the key that answers a prompt.
+func (e *Engine) waitKey() pageWake {
 	r := e.run
 	var w pageWake
 	if r.ending || e.interrupted.Load() || e.terminating.Load() {
@@ -328,10 +337,22 @@ func (e *Engine) waitPage() (quit bool) {
 		// An interrupt the host noted on its own answers as its key does.
 		w.quit = w.quit || e.interrupted.Load()
 	}
-	if w.quit {
-		e.interrupted.Store(true)
+	return w
+}
+
+// waitQuit waits, when a command line that ends the editor has printed more
+// than one line, for the key that ends "Press any key to continue": nvi
+// resolves the output before it looks at SC_EXIT (vi/v_ex.c v_ex, D466).
+// The editor is not leaving for the host until then (ShouldQuit).
+func (e *Engine) waitQuit() {
+	s := e.scr
+	for a := s.marea; a != nil && a.waiting(); a.cur++ {
+		w := e.waitKey()
+		if w.quit && (a.pages[a.cur].wtype == swQuit || w.key != 'q') {
+			break
+		}
 	}
-	return w.quit
+	s.marea = nil
 }
 
 // pageQuitErr is the error a command that ran to its end returns after q at
