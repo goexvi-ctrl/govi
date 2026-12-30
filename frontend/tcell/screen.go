@@ -65,6 +65,10 @@ type Frontend struct {
 	// a vi read filter has set the display aside (TermRead, with readHeld
 	// set): the screen is suspended, and TermReturn resumes it.
 	termLeft bool
+	// termOpen reports that the last line on the normal screen is not ended
+	// (a continue prompt): Close ends it, so that the shell's prompt gets a
+	// line of its own (D629).
+	termOpen bool
 	readHeld bool
 	// sigCh is the channel the editor's signals arrive on (installSignals),
 	// set aside while a :! command runs on the terminal (TermRun).
@@ -176,7 +180,20 @@ func (f *Frontend) Close() {
 		f.closed = true
 		currentFlash.end()
 		f.scr.Fini()
+		if f.termOpen {
+			f.termOpen = false
+			os.Stdout.WriteString("\n")
+		}
 		disarmEmergency()
+	}
+}
+
+// setTermOpen notes whether the last line on the normal screen is not ended
+// (termOpen). What is written while the full-screen display is held for a
+// read filter is not on the normal screen.
+func (f *Frontend) setTermOpen(open bool) {
+	if !f.readHeld {
+		f.termOpen = open
 	}
 }
 
@@ -375,6 +392,7 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 // Like nvi (cl/cl_screen.c cl_screen), ex starts on the last line of the
 // terminal, so the prompt and the output scroll up from the bottom row.
 func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
+	f.termOpen = false // ex ends its lines itself
 	if f.inited {
 		currentFlash.end()
 		if err := f.scr.Suspend(); err != nil {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 
 	tc "github.com/gdamore/tcell/v2"
@@ -64,4 +65,5 @@ func printMsgLine(w io.Writer, s string, inverse bool) {
 // (engine.TermStandout).
 func (f *Frontend) TermWriteStandout(s string) {
 	writeStandout(os.Stdout, s)
+	f.setTermOpen(!strings.HasSuffix(s, "\n"))
 }

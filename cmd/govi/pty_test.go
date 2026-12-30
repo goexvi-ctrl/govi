@@ -536,6 +536,40 @@ func TestPtyBangOnTerminal(t *testing.T) {
 	s.assertCooked()
 }
 
+// D629: leaving from the full-screen display after a :!cmd ends the line of
+// the continue prompt left on the normal screen, so that the shell's prompt
+// gets a line of its own. With nothing left there, nothing is written.
+func TestPtyQuitEndsPromptLine(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	for _, c := range []struct {
+		keys []string // each waits for the display to come back
+		want bool
+	}{
+		{nil, false},
+		{[]string{":!echo hi\r", "x"}, true},
+		{[]string{":r !echo hi\r"}, false},
+	} {
+		s := startPtySession(t, "govi", exFixture(t))
+		s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+		for _, k := range c.keys {
+			s.send(k)
+			if k == "x" {
+				s.waitOutput(func(o string) bool { return strings.Count(o, smcup) == 2 })
+			} else if c.want {
+				s.waitOutput(func(o string) bool { return strings.Contains(o, "more ex commands]: ") })
+			} else {
+				s.waitOutput(func(o string) bool { return strings.Contains(o, "hi") })
+			}
+		}
+		s.send(":q!\r")
+		s.waitExit()
+		o := s.output()
+		if got := strings.Contains(o[strings.LastIndex(o, rmcup):], "\n"); got != c.want {
+			t.Errorf("%q: newline after the last rmcup %v, want %v: %q", c.keys, got, c.want, o[strings.LastIndex(o, rmcup):])
+		}
+	}
+}
+
 // D318: :r !cmd in vi gives the command the terminal as its standard input,
 // as nvi's FILTER_READ does, without leaving the alternate screen: the
 // terminal is cooked meanwhile, at the start of the bottom row, and the

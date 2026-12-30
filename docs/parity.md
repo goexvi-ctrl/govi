@@ -206,7 +206,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | Command | nvi | govi | GoVi.app | Notes |
 |---|---|---|---|---|
 | `^D` (scroll) | yes | ✅ | ✅ | prints a screenful after the current line and stays in ex mode, in the vi overlay and in `Q` mode; after other typed text it is ignored (D618) |
-| `!` | yes | ✅ | ✅ | filter/run shell command. Deliberate differences: a filter killed by a signal keeps the lines (D620); after `:w\|!cmd` and `:1,3p\|!cmd` govi shows the write message and the lines, above the output, where nvi loses them (D612, D619); govi echoes the expanded command on the status row (D205); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
+| `!` | yes | ✅ | ✅ | filter/run shell command. Deliberate differences: a filter killed by a signal keeps the lines (D620); after `:w\|!cmd` and `:1,3p\|!cmd` govi shows the write message and the lines, above the output, where nvi loses them (D612, D619); govi echoes the expanded command on the status row (D205); quitting later starts a new line below the old continue prompt, where nvi writes the shell's prompt over it (D629); ^C during a filter, or an interrupted `:%!`, leaves the lines in place where nvi deletes them (D236, D449); a filter whose shell cannot be started leaves the lines (D413); a relative `shell` name is found through PATH (D412); a command run after the directory of a `:cd` was removed fails (D578). In GoVi.app the output of `:!cmd` is always captured into the editor (D307) |
 | `#` | yes | ✅ | ✅ | display numbered lines. Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
 | `&` | yes | ✅ | ✅ | repeat substitution |
 | `*` | yes | ✅ | ✅ | execute buffer (alias of `@`). Deliberate difference (D494, D084): govi accepts an address (`:2*a` runs like `:2@a`) where nvi says "Usage: * [buffer]", and bare `:*a` runs the buffer where nvi fails ("unable to retrieve line 0") on a vi-yanked line |
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 628 entries (D001-D628).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 629 entries (D001-D629).
   488 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 140 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 141 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

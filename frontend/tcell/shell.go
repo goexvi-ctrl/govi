@@ -15,6 +15,7 @@ func (f *Frontend) RunShell(shell, cwd string, inExMode bool) error {
 	// A startup file's :sh runs before the screen has started: there is
 	// nothing to suspend, and resuming it would crash (D447).
 	if !inExMode && f.inited && !f.closed && !f.suspended {
+		f.termOpen = false // the newline below ends the line
 		currentFlash.end()
 		if err := f.scr.Suspend(); err != nil {
 			return err

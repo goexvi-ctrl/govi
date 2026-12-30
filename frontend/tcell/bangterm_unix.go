@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -66,6 +67,9 @@ func (f *Frontend) TermReturn() {
 // TermWrite writes s on the terminal.
 func (f *Frontend) TermWrite(s string) {
 	os.Stdout.WriteString(s)
+	if s != "" {
+		f.setTermOpen(!strings.HasSuffix(s, "\n"))
+	}
 }
 
 // TermRun runs c with the terminal as its standard input, output and error.
@@ -141,6 +145,7 @@ func (f *Frontend) runOnTerminal(c *exec.Cmd) (bool, error) {
 	takeBack := keepForeground(os.Stdin)
 	err := c.Run()
 	takeBack()
+	f.setTermOpen(false)
 
 	interrupted := false
 	var later []os.Signal
@@ -186,6 +191,7 @@ func (f *Frontend) runOnTerminal(c *exec.Cmd) (bool, error) {
 		}
 	}
 	if interrupted {
+		f.setTermOpen(true) // the terminal's "^C"
 		// With how the command ended, for ex's message (D458).
 		return true, err
 	}
@@ -205,6 +211,7 @@ func (f *Frontend) TermKey(prompt string, queued func() (rune, bool)) (rune, err
 		prompt += "\x1b[K"
 	}
 	os.Stdout.WriteString(prompt)
+	f.setTermOpen(true)
 	fd := int(os.Stdin.Fd())
 	old, err := term.MakeRaw(fd)
 	if err != nil {
@@ -220,6 +227,7 @@ func (f *Frontend) TermKey(prompt string, queued func() (rune, bool)) (rune, err
 // command line in raw mode (readTermLine), from what TermKey reads.
 func (f *Frontend) TermLine(queued func() (rune, bool)) (string, engine.TermLineEnd, error) {
 	os.Stdout.WriteString("\r\x1b[K:")
+	f.setTermOpen(true)
 	fd := int(os.Stdin.Fd())
 	old, err := term.MakeRaw(fd)
 	if err != nil {
