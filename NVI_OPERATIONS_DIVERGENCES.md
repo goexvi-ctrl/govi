@@ -344,7 +344,7 @@ Notes on the reading:
 138. [KEEP (control characters in print)] [FIXED] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
 139. [KEEP (split screens)] [FIXED] [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
 140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
-141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
+141. [KEEP (GoVi.app launcher)] [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
 142. [FIXED] [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
 143. [FIXED] [D156](#D156) -- filec: file-name completion display on the ex line -- unverified (1/1)
 144. [FIXED] [D154](#D154) -- shell: $0 of the shell that runs :! commands -- "/bin/sh" where nvi gives "sh"
@@ -4687,7 +4687,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D242"></a>
 
-### D242 -- The directory option is not implemented [FIXED]
+### D242 -- The directory option is not implemented [KEEP (GoVi.app launcher)] [FIXED]
 - Kind: behavioral
 - Operation(s): `directory`
 - Fixture: default ; `EXINIT='set nolock directory=<dir>/nope'` (missing) and `directory=<dir>/tmpd` (exists)
@@ -4697,6 +4697,7 @@ additions and 11 corrections (listed at the end of this section).
 - Reproduced: 2/2 (each case)
 - Earlier status: docs/parity.md lists `directory` as inert.
 - Fixed (2026-12-07): the temp file for a session with no file is made in `directory`, and editing a file that does not exist fails as in nvi when no temp file can be made there ("Error: Unable to create temporary file: ...", "No directory edit option specified"); the default is `$TMPDIR` as it is. Left: GoVi.app's launcher still makes its temp in `$TMPDIR`. Test: engine/setopts_test.go TestDirectoryOption.
+- KEEP (user, 2026-12-30): the file behind a new Untitled window of GoVi.app, `govi -g` with no file and an unnamed buffer handed over by `:gui` is made in `$TMPDIR`, whatever `directory` says. It is made before any startup file is read, and the app knows its throwaway files by that place. Do not ask about it again.
 - Found by: parity: docs/parity.md `directory` row
 
 <a id="D243"></a>

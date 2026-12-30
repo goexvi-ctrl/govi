@@ -340,7 +340,7 @@ auditing reads of each name outside `engine/options.go`.
 | `columns` | yes | ✅ | ✅ | Deliberate differences: with split screens nvi sends the other screens to the background, govi keeps the layout and scales it (D142); a value larger than the terminal is not laid out wider than the terminal (D506). In the GUI a value from a startup file is replaced by the window's size |
 | `combined` | yes | ⚙️ | ⚙️ | does nothing in nvi either: `nocombined` is accepted, and `combined` "may never be turned on"; never listed (D561) |
 | `comment` | yes | ✅ | ✅ | vi starts on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment (D240) |
-| `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |
+| `directory` | yes | ✅ | ✅ | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Deliberate difference (D242): the file behind a new Untitled window of GoVi.app is always made in `$TMPDIR` |
 | `edcompatible` | yes | ✅ | ✅ | `:&` and `:s` without a pattern remember the `c` and `g` flags (a given flag toggles it); a new pattern unsets them |
 | `errorbells` | yes | ⚙️ | ⚙️ | nvi never reads it either |
 | `escapetime` | yes | ✅ | ✅ | times an `<Esc>` that may begin a terminal key sequence, as nvi times its terminal key maps (0 or `notimeout`: no limit), and a `:map` starting with `<Esc>`; GoVi.app gets keys as events, so a lone `<Esc>` is taken at once there. |
@@ -504,7 +504,7 @@ Differences that belong to no single command or option above.
   apart from the deliberate differences listed in their Notes. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 62 are functional (59 match nvi, 3
+- **Options:** all 81 nvi options are settable: 62 are functional (60 match nvi, 2
   have an open difference) and 19 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
