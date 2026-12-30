@@ -588,7 +588,10 @@ func (e *Engine) putChars(after bool, txt register.Text) Pos {
 	lastIdx := len(txt.Lines) - 1
 	last := txt.Lines[lastIdx].Unpack()
 	s.appendLine(insLine, append(slices.Clip(last), tail...))
-	s.cursor = Pos{Line: insLine + 1, Col: len(last)}
+	// On the last character put, so that the next copy of a counted p follows
+	// it (D017): column -1, before the line, when the text ends with a line
+	// break.
+	s.cursor = Pos{Line: insLine + 1, Col: len(last) - 1}
 	return start
 }
 

@@ -155,7 +155,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `m` | yes | ✅ | ✅ | set mark |
 | `n` | yes | ✅ | ✅ | repeat last search. Deliberate differences: see `/` |
 | `o` | yes | ✅ | ✅ | open line below. Input mode: see the note below the tables. |
-| `p` | yes | 🟡 | 🟡 | paste after cursor. Open: D017 a multi-line characterwise counted `p` is off by one (needs a decision). Deliberate difference (D017): govi's counted characterwise `p` is clean, nvi's interleaves the copies (an nvi bug) |
+| `p` | yes | ✅ | ✅ | paste after cursor. Deliberate difference (D017): govi's counted characterwise `p` is clean, nvi's interleaves the copies (an nvi bug) |
 | `r` | yes | ✅ | ✅ | replace one char. Deliberate difference (D316, D550): `r` on an empty file rings where nvi shows "Error: unable to retrieve line 1" |
 | `s` | yes | ✅ | ✅ | substitute char. Input mode: see the note below the tables. |
 | `t` | yes | ✅ | ✅ | forward to-char search in line. Deliberate difference (D063): see `,` |
@@ -499,9 +499,8 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 101 match nvi and
-  1 is marked 🟡 (`p`): it has an open difference, listed in its Notes by its
-  catalog number.
+  program corrupted). Of the 102 vi-command rows in section 1, all match nvi,
+  apart from the deliberate differences listed in their Notes.
 - **Ex commands:** 73 of the 78 ex-command rows are implemented, 66 matching nvi
   and 7 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and

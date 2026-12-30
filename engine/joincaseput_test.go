@@ -103,8 +103,9 @@ func TestTildeCountCrossesLines(t *testing.T) {
 
 // TestCountedPutCharwise covers a count on P and p with a characterwise
 // buffer (D017). nvi's P (vi/v_put.c v_Put) puts every copy at the original
-// cursor, so the copies come out whole; govi's counted p deliberately stays
-// as it is (the clean copies; nvi's p interleaves them -- an nvi bug, [KEEP]).
+// cursor, so the copies come out whole; govi's counted p
+// deliberately gives clean copies too (nvi's interleaves them -- an nvi bug,
+// [KEEP]).
 func TestCountedPutCharwise(t *testing.T) {
 	for _, c := range []struct {
 		name, initial, keys, want string
@@ -119,7 +120,14 @@ func TestCountedPutCharwise(t *testing.T) {
 		{"yw3P u", "abc def\n", "yw3Pu", "abc def", 0},
 		{"xl3P", "abc def\n", "xl3P", "baaac def", 1},
 		{"multi-line 3P", "abc\ndef\n", "ly/e\r0k3P", "bc\ndbc\ndbc\ndabc\ndef", 0},
-		// Counted p is unchanged (D017 [KEEP]).
+		// Counted p: clean copies, also of text that crosses a line.
+		{"multi-line p", "abc\ndef\n", "ly/e\r1G0p", "abc\ndbc\ndef", 1},
+		{"multi-line 2p", "abc\ndef\n", "ly/e\r1G02p", "abc\ndbc\ndbc\ndef", 1},
+		{"multi-line 3p", "abc\ndef\n", "ly/e\r1G03p", "abc\ndbc\ndbc\ndbc\ndef", 1},
+		{"multi-line $2p", "abc\ndef\n", "ly/e\r1G$2p", "abcbc\ndbc\nd\ndef", 3},
+		{"three-line 2p", "abc\nx\ndef\n", "ly/e\r1G02p", "abc\nx\ndbc\nx\ndbc\nx\ndef", 1},
+		{"multi-line p.", "abc\ndef\n", "ly/e\r1G02p1G0.", "abc\ndbc\ndbc\ndbc\ndbc\ndef", 1},
+		{"multi-line 2p u", "abc\ndef\n", "ly/e\r1G02pu", "abc\ndef", 0},
 		{"yw3p", "abc def\n", "yw3p", "aabc abc abc bc def", 1},
 		{"y/e 2p", "abc def\n", "y/e\r2p", "aabc dabc dbc def", 1},
 		{"x3p", "abc def\n", "x3p", "baaac def", 1},
