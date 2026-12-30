@@ -174,22 +174,12 @@ var needFileCmds = map[string]bool{
 	"write": true, "wq": true, "wn": true, "xit": true, "@": true,
 }
 
-// rcLine trims the blanks around a line of a startup or :source file, but
-// not a blank that a ^V quotes (nvi ex.c QUOTING NOTE; D160). A
-// <carriage-return> is not a blank: it stays, so a CR-LF file fails as in
-// nvi (D183, D137), and "map x :s/a/b/^V^M" keeps its <carriage-return>.
-func rcLine(raw string) string {
-	s := strings.TrimLeft(raw, " \t")
-	end := len(strings.TrimRight(s, " \t"))
-	q := 0
-	for q < end && s[end-1-q] == 0x16 {
-		q++
-	}
-	if q%2 == 1 && end < len(s) {
-		end++
-	}
-	return s[:end]
-}
+// rcLine drops the blanks in front of a line of a startup or :source file.
+// Those at its end belong to the command, as they do on a typed line: a map's
+// text keeps them, and "set filec=\<Tab>" needs its last character (D627). A <carriage-return> stays too, so a CR-LF file
+// fails as in nvi (D183, D137), and "map x :s/a/b/^V^M" keeps its
+// <carriage-return> (D160).
+func rcLine(raw string) string { return strings.TrimLeft(raw, " \t") }
 
 // maxSourceDepth bounds :source nesting. nvi has no limit -- a file that
 // sources itself with no error to stop it loops until interrupted -- but govi
