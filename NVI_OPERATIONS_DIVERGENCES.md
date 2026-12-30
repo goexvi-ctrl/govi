@@ -801,7 +801,7 @@ bug. They are not in the ranked list.
 - [D057](#D057) -- db / dB / cb / yb from column 0 reaching the previous line -- keep govi (nvi's start column wraps below 0: it deletes the whole last line or yanks the whole next line)
 - [D063](#D063) -- ; and , after a failed t / T -- keep govi (nvi repeats an f / F search)
 - [D064](#D064) -- dT / cT / yT with the target right next to the cursor -- keep govi (nvi builds a reversed range and deletes the target)
-- [D077](#D077) -- A /RE/ address starts searching at the cursor column -- keep govi (POSIX and exref: search from the next line); nvi has done this since 1993; the user decided to keep govi, 2026-12-10
+- [D077](#D077) -- A /RE/ address starts searching at the cursor column -- keep govi (POSIX and exref: search from the next line); nvi has done this since 1993; the user decided to keep govi, 2026-12-10, and for `?RE?` 2026-12-30
 - [D132](#D132) -- :preserve / :recover: recovered content -- keep govi (the oracle build's :preserve leaves an empty backing file; nvi 1.81.6 recovers the text like govi); also covered by [KEEP (format)], and reproduced only 1/1
 - [D159](#D159) -- noremap: a map typed in the same burst does not fire in nvi -- keep govi for this sub-case (stale pointer in nvi's key.c). The rest of the entry, recursive `remap`, was decided 2026-12-10: follow nvi (fixed b6fcc29)
 - [D175](#D175) -- A batch script line that is only an address stops nvi's script -- keep govi (nvi aborts with SIGABRT); ideally apply the last p / l / # format to the bare address
@@ -937,7 +937,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D119](#D119) | follow nvi | whole entry | user (2026-12-10) |
 | [D120](#D120) | follow nvi | whole entry | user (2026-12-10) |
 | [D125](#D125) | follow nvi | :display t | user (2026-12-10) |
-| [D077](#D077) | KEEP | /RE/ address starts at the next line (nvi bug) | user (2026-12-10) |
+| [D077](#D077) | KEEP | /RE/ address starts at the next line, ?RE? at the line before (nvi bug) | user (2026-12-10; ?RE? 2026-12-30) |
 | [D253](#D253) | KEEP | `2C` across lines (nvi bug) | user (2026-12-10) |
 | [D497](#D497) | KEEP | empty tags file: no EINVAL line (nvi bug) | user (2026-12-10) |
 | [D503](#D503) | KEEP | `U` after a filter restores the line (as D010) | user (2026-12-10) |
@@ -1024,7 +1024,7 @@ says "decide", the entry has the decision by now, except for D157, which was fix
 | [D063](#D063) | `;`/`,` after a failed `t`/`T` repeat an `f`/`F` search | likely, medium-high | keep govi |
 | [D064](#D064) | `dT`/`cT`/`yT` with an adjacent target build a reversed range and delete the target | likely, high | keep govi |
 | [D072](#D072) | `:p` with `list` set omits the trailing `$` | likely, medium-high | keep govi's `$`; still adopt nvi's `^I` escaping |
-| [D077](#D077) | a `/RE/` address starts at the cursor column, not the next line | likely, medium-high | keep govi |
+| [D077](#D077) | a `/RE/` or `?RE?` address starts at the cursor column, not the next line or the one before | likely, medium-high | keep govi |
 | [D080](#D080) | `:2d 9`, `:2>9`, `:2ya 9` fail with "unable to retrieve line" instead of clamping | likely, high | decide: clamp, as nvi's comment and POSIX say |
 | [D084](#D084) | `:*a` runs the buffer on line 0 (missing table flag) | likely, high | keep govi for `:*` |
 | [D088](#D088) | `2p #` / `2p l` print the line twice | likely, high | keep govi |
@@ -2201,9 +2201,10 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: line 3 `"cc foo bar"`, cursor col 0 -> `/foo/` finds line 3 itself and deletes it. `3;/foo/d` deletes 3..3. `/bar/;+1d` deletes 1..2. `/foo/,/bar/d` deletes 3..3. options: the cursor stays at (0,0); `:/FOO/p` prints line 1.
 - govi: searches from the next line: deletes `"ee foo"` (line 5); 3..5; 2..3; "The second address is smaller than the first". options: (2,0); prints line 3.
 - Reproduced: 3/3
-- Notes: `?RE?` backward searches matched in every case tried.
+- Notes: `?RE?` backward searches matched in every case tried. (Not with the cursor past a match on the current line, see below.)
 - nvi-bug review (nb2): **likely nvi bug**, confidence medium-high. likely nvi bug: the address search starts at the cursor column (ex.c:1916), so whether the current line matches depends on the match column ("b foo" on the current line is found, "foo b" is skipped); exref and POSIX describe the next line containing the RE. Recommendation: govi keeps its current behavior (search from the next line, as POSIX and exref say); long-standing in nvi (since at least 1993).
 - **Decided (user, 2026-12-10, parked doc):** keep govi (nvi bug): a `/RE/` address starts at the next line, as POSIX and nvi's own ex reference say.
+- KEEP (user, 2026-12-30), `?RE?` too: with the cursor at the end of line 5 `"ee foo"`, nvi's `:?foo?p` prints line 5 and govi's line 3; `d` deletes those lines. govi starts at the line before, by the same rule. Do not ask about it again. Test: engine/readdr_d077_test.go.
 - Found by: exedit "ex address search -- /RE/ begins at the cursor column"; options Coverage (iclower/ignorecase note)
 
 <a id="D078"></a>
