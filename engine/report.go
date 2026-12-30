@@ -106,7 +106,8 @@ func (e *Engine) viReport() {
 	switch {
 	case s.marea != nil && s.marea.waiting():
 		s.marea.afterMsg = joinMsg(s.marea.afterMsg, msg)
-	case s.msg == "":
+	case s.msg == "" || len(e.mapMsgs) > 0:
+		e.queueMsg() // endMapMsgs joins them
 		s.msg, s.msgKind = msg, MsgInfo
 	default:
 		s.msg = joinMsg(s.msg, msg)

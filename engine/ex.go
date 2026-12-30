@@ -523,7 +523,7 @@ func (e *Engine) runColon(line string) {
 	}
 	// A command line that went on into ex text input (:c, :2,4d|a)
 	// reports when the input ends (exInputFinish).
-	if (interrupted || !e.mappedKeysWaiting()) && e.scr.exInput == nil && e.scr.mode != ModeExColon {
+	if (interrupted || e.mapOver()) && e.scr.exInput == nil && e.scr.mode != ModeExColon {
 		e.colonReport()
 	}
 	e.colonMsg = e.scr.msg

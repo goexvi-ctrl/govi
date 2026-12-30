@@ -293,6 +293,14 @@ type Engine struct {
 	rowKind     MessageKind
 	rowResolved string
 	rowEcho     bool
+	// mapMsgs are the messages that commands of a map left while more keys
+	// of it wait, on screen mapMsgScr (see carryMapMsgs). mapMsgsOnly: the
+	// status row shows nothing but those. statusRow is the row's text when
+	// it is the status line of a file just entered (nvi SC_STATUS).
+	mapMsgs     []mapMsg
+	mapMsgScr   *screen
+	mapMsgsOnly bool
+	statusRow   string
 	// exFnFailed is set when an ex command's own function failed, as
 	// against its parsing (unknown command, bad address, usage): nvi's
 	// ex_cmd ends a scripted session for the first (SC_EXIT_FORCE) but not
@@ -1378,6 +1386,7 @@ func (e *Engine) input(ev Event) {
 	e.noteInsertRecovery()
 	e.noteDiskChange()
 	e.showRecoveryMsgs()
+	e.endMapMsgs()
 	if e.scr.msg != before.msg || e.statusMsg != "" || len(e.msgQueue) > 0 {
 		e.viResolve()
 	}
@@ -1503,6 +1512,7 @@ func (e *Engine) enterCmdline(prefix rune) {
 // : / ? ! prompt line (nvi v_txt initializes abb and ec_flags per input).
 func (e *Engine) startPromptInput() {
 	s := e.scr
+	e.mapMsgs = nil // the prompt takes the row
 	s.cmdAbState, s.cmdAbOff, s.cmdMapOff = e.abStart(), false, false
 	s.colonLeft = 0 // the line starts unshifted (v_txt.c: TMAP[1].coff = 0)
 }
@@ -1527,6 +1537,10 @@ func (e *Engine) cmdlineKey(ev KeyEvent) {
 		if (prefix == '/' || prefix == '?') && (e.bells != bells ||
 			e.scr.msgKind == MsgError && e.scr.msg != "" && e.scr.msg != searchWrappedMsg) {
 			e.viCommandFailed()
+			if e.flushMapped {
+				e.settleUndo()
+				e.viReport()
+			}
 		}
 	}
 	onEscape := func() {
@@ -1666,7 +1680,7 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		// sticky column (nvi vi/v_ex.c v_ex_done sets VM_RCM_SET).
 		e.scr.setRCM()
 		e.scr.desiredEOL = false
-		if !e.mappedKeysWaiting() {
+		if e.mapOver() {
 			e.settleUndo() // the vi loop after the ':' command (nvi vi/vi.c)
 		}
 	}

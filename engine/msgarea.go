@@ -597,9 +597,13 @@ func (e *Engine) msgFits(msg string) bool {
 func (e *Engine) exResolve(start *screen, wtype swType) {
 	s := e.scr
 	e.exResolved = ""
+	status := ""
 	defer func() {
 		if e.scr.marea == nil {
 			e.exResolved = e.scr.msg
+			if status != "" {
+				e.statusRow = e.scr.msg
+			}
 		}
 	}()
 	out := start.pendingOutput
@@ -611,7 +615,6 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	}
 	msgs := e.msgQueue
 	e.msgQueue = nil
-	status := ""
 	switch {
 	case s.msg == "":
 	case s.msg == e.statusMsg:

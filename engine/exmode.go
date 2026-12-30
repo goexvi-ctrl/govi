@@ -15,6 +15,7 @@ import (
 // enterExMode switches from vi command mode into ex mode. Unlike Vim, the 4.4BSD
 // ex prints no banner -- it simply drops to a ":" prompt.
 func (e *Engine) enterExMode() {
+	e.mapMsgs = nil // the screen goes
 	e.backgroundOtherScreens()
 	e.scr.mode = ModeExText
 	e.scr.colon = nil

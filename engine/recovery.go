@@ -94,7 +94,8 @@ func (e *Engine) noteRecovery() {
 	}
 	x.recoverEarly = false
 	if first && e.scr.mode == ModeCommand && e.scr.marea == nil {
-		e.scr.rcvSwept = true
+		// Not over a message in use (nvi vs_busy: totalcount != 0).
+		e.scr.rcvSwept = len(e.mapMsgs) == 0
 	}
 }
 

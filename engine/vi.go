@@ -277,7 +277,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 		// nvi's vi loop logs the cursor after each command that is not
 		// followed by more keys of a map (vi/vi.c log_cursor): the redo
 		// cursor of a change the command made.
-		if !e.mappedKeysWaiting() {
+		if e.mapOver() {
 			// nvi vs_resolve: the M_BERR bells of the command (D509).
 			e.ringScheduledBell()
 			e.settleUndo()
@@ -440,6 +440,7 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 	}
 	m.cmdQuote = false
 	s.msg, s.msgKind = "", MsgNone
+	e.statusRow = ""
 	// The text put back on the row for display is not a message this
 	// command posted. Clearing it here lets the same words count again.
 	e.rowEcho = false

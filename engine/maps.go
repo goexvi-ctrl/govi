@@ -833,6 +833,9 @@ func (e *Engine) flushMappedKeys(msg string) {
 	switch {
 	case !s.opts.Bool("verbose"):
 		e.berrBell()
+	case s.msg != "" && len(e.mapMsgs) > 0:
+		e.queueMsg() // endMapMsgs joins them
+		s.msg, s.msgKind = msg, MsgError
 	case s.msg != "":
 		s.msg, s.msgKind = s.msg+"; "+msg, MsgError
 	default:
@@ -845,6 +848,10 @@ func (e *Engine) flushMappedKeys(msg string) {
 // middle of a map does not re-log the cursor for undo (vi/v_itxt.c
 // LOG_CORRECT).
 func (e *Engine) mappedKeysWaiting() bool { return e.mappedNext }
+
+// mapOver reports whether no key of a map follows the command that has just
+// run: none was queued, or it failed and they were thrown away.
+func (e *Engine) mapOver() bool { return !e.mappedNext || e.flushMapped }
 
 // keysWaiting reports whether more input is already queued ahead of the
 // command being executed: replay runes still to dispatch, or typed input held

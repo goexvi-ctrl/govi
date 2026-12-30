@@ -778,7 +778,7 @@ These were not given a level:
 - [FIXED] level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
 - [KEEP] level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message above the command's output, nvi loses it -- decided: keep govi
 - [KEEP] level 4: [D620](#D620) -- a filter whose command is killed by a signal: nvi replaces the lines with what it wrote, govi keeps the lines -- decided: keep govi
-- level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
+- [FIXED] level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
 
 ### nvi-bug group
 
@@ -10088,7 +10088,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D621"></a>
 
-### D621 -- The message of a vi command in a map is lost
+### D621 -- The message of a vi command in a map is lost [FIXED]
 - Kind: cosmetic
 - Operation(s): a map that runs a vi command that leaves a message, then another command
 - Fixture: a file of ten lines
@@ -10097,6 +10097,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no message; "10 lines added; 10 lines deleted".
 - Reproduced: 2026-12-29
 - Notes: typed in one burst (`^Gx`) the two are the same. "Search wrapped" in a map is withheld by decision ([D201](#D201)).
+- Fixed (2026-12-29, user: follow nvi): nvi's vi loop resolves messages only when no mapped key waits (vi/vi.c, vs_resolve), so they stay until the map ends, joined with "; " while they fit on the status row (vs_msg), else on lines that wait for a key; a message after a colon command's starts a new line. govi had treated each as the file status after `:e`, which goes after one more command ([D513](#D513)). A prompt or text input in the map takes the row, and so does scrolling. The change report of a map whose later command fails (`6ddj6ddj`) came one key late; now it comes at once. 134 cases compared. Left, all nvi's doing: after a prompt in the map nvi leaves its text on the row and writes the next message behind it (`:f          ; n: unmodified: ...`), or shows it as a line of its own and waits; after a scroll the next message starts with a stray "; "; and when a second line of messages comes up in mid-map its prompt swallows the next key of the map (`:f<CR>^Gx` does not delete), where govi asks at the end of the map and runs every key. When a map goes to another screen and on, that screen's file status stays one command longer than in nvi. Test: engine/mapmsgs_d621_test.go.
 - Found by: comparison for [D014](#D014), 2026-12-29
 
 ## Excluded / not counted
