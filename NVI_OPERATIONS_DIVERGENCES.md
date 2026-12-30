@@ -704,7 +704,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058) -- decided: keep govi
 - [FIXED] level 2: [D548](#D548) -- \<Esc>O / \<Esc>[ in one burst swallowed by govi (variant of D373; timing)
 - [FIXED] level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expanded caret notation (variant of D161)
-- level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 (variant of D203)
+- [KEEP] level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 -- the difference settled in [D316](#D316)
 - level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
 - level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
 - level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
@@ -9110,7 +9110,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D550"></a>
 
-### D550 -- `rx` on an empty file: 2 bells in govi, 1 in nvi
+### D550 -- `rx` on an empty file: 2 bells in govi, 1 in nvi [KEEP]
 - Kind: behavior
 - Operation(s): `r` on an empty buffer
 - Fixture: an empty file (0 bytes)
@@ -9119,6 +9119,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: 2 bells; the screen is unchanged.
 - Reproduced: hunt3 (display F14, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: also in one write, in chunks and key by key. `5rx` that fails on a non-empty file gives 1 bell in both. In the same file `rZ` differs the other way: nvi shows `Error: unable to retrieve line 1` and does not bell, govi bells and shows nothing (see [D316](#D316), an nvi bug). Extends [D203](#D203) (fixed: matching boundary bells on an empty buffer for `x dd yy >> << Y`), which did not list `r`.
+- KEEP (2026-12-29): a duplicate of [D316](#D316), where nvi's `r` on an empty buffer was found to be an nvi bug and not copied. Tested key by key: `r` fails at once in both editors and the next key is a command of its own. On an empty file nvi's `r` shows "Error: unable to retrieve line 1" and does not ring; govi rings, as both do on an empty line. The `x` then rings once in both. 23 cases; only those seven on an empty file differ, all in the `r`. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D551"></a>

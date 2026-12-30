@@ -156,7 +156,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `n` | yes | ✅ | ✅ | repeat last search. Deliberate differences: see `/` |
 | `o` | yes | 🟡 | 🟡 | open line below. Input mode: see the note below the tables. |
 | `p` | yes | 🟡 | 🟡 | paste after cursor. Open: D017 a multi-line characterwise counted `p` is off by one (needs a decision). Deliberate difference (D017): govi's counted characterwise `p` is clean, nvi's interleaves the copies (an nvi bug) |
-| `r` | yes | 🟡 | 🟡 | replace one char. Open: D550 `rx` on an empty file rings 2 bells (nvi 1). Deliberate difference (D316): `rZ` on an empty file rings where nvi shows "Error: unable to retrieve line 1" |
+| `r` | yes | ✅ | ✅ | replace one char. Deliberate difference (D316, D550): `r` on an empty file rings where nvi shows "Error: unable to retrieve line 1" |
 | `s` | yes | 🟡 | 🟡 | substitute char. Input mode: see the note below the tables. |
 | `t` | yes | ✅ | ✅ | forward to-char search in line. Deliberate difference (D063): see `,` |
 | `u` | yes | ✅ | ✅ | undo (toggles undo/redo like nvi). Deliberate difference (D579): undoing an insert into a file that a command emptied leaves no line; nvi leaves an empty one, which stays at the end when the rest is undone |
@@ -511,8 +511,8 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 80 match nvi and
-  22 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 81 match nvi and
+  21 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
 - **Ex commands:** 73 of the 78 ex-command rows are implemented, 54 matching nvi
   and 19 marked 🟡 for open differences. The 5 not implemented are out of scope
@@ -532,8 +532,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
   472 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 112 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 27 are open. Every open one is cited above by its number.
+  Notes), 113 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 26 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
