@@ -74,6 +74,8 @@ func (e *Engine) runStartupScript(name, text string) error {
 		e.flushStartupMsg()
 		if e.statusMsg == "" {
 			e.statusMsg = status
+		} else {
+			e.startSwitch = true // the command entered a file (D357)
 		}
 		if s := e.scr; s.msg == "" && e.statusMsg != "" {
 			s.msg, s.msgKind = e.statusMsg, MsgInfo

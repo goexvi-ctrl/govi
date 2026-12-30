@@ -414,13 +414,15 @@ type Engine struct {
 	// it starts on the tag line instead of the last line (D393).
 	startupTagSet bool
 	// startSwitch is nvi's SC_FSWITCH as the -t lookup at startup leaves
-	// it (ex_tag_nswitch). Nothing clears it until the first command is
+	// it (ex_tag_nswitch), or a -c or startup-file command that entered a
+	// file (D357). Nothing clears it until the first command is
 	// done (vi/vi.c after each command, ex/ex.c after each ex command
 	// line), so when that command is a colon command its last prompt is
 	// the plain one, as after any file switch (vs_ex_resolve SCROLL_W):
 	// "Press any key to continue: ", where ':' only dismisses it (D519).
-	// startSwitchEx notes that ex mode has run a command line since.
-	startSwitch, startSwitchEx bool
+	// startSwitchEx notes that ex mode has run a command line since,
+	// startSwitchColon that a ':' has been typed in vi.
+	startSwitch, startSwitchEx, startSwitchColon bool
 	// tagExScreen is set for a -t lookup nvi runs while the screen is still
 	// ex's: ex mode, or vi with -c (common/main.c switches to vi before
 	// ex_tag_first only when there is no -c). Open then starts on the last

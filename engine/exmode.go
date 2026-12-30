@@ -211,6 +211,11 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	switch {
 	case status != "":
 		cur.msg, cur.msgKind = status, MsgInfo
+		if cur == s {
+			// nvi's SC_FSWITCH, still set when vi starts: the first
+			// command's prompt is the short one (D357, D519).
+			e.startSwitch = true
+		}
 	case cur == s:
 		// The vi status row keeps the file-load message, as nvi's does.
 		s.msg, s.msgKind = savedMsg, savedKind

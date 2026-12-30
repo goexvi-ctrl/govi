@@ -269,3 +269,47 @@ func TestStartupTagFirstPromptD519(t *testing.T) {
 	e.removeRecovery()
 	e.Close()
 }
+
+// TestStartupFilePromptD357: a -c command, EXINIT or an exrc file that enters
+// a file leaves the first command's prompt the short one, as -t does (D519).
+// A ':' that is given up counts as the first command.
+func TestStartupFilePromptD357(t *testing.T) {
+	for _, c := range []struct {
+		cmd, exinit, keys, prompt string
+	}{
+		{"e g.txt", "", ":1,2p\r", promptContinue},
+		{"n g.txt", "", ":1,2p\r", promptContinue},
+		{"e", "", ":1,2p\r", promptContinue},
+		{"e g.txt|zzz", "", ":1,2p\r", promptContinue},
+		{"", "e g.txt", ":1,2p\r", promptContinue},
+		{"2", "e g.txt", ":1,2p\r", promptContinue},
+		{"e g.txt", "", ":1,2p\r\r:1,2p\r", promptLastPage},
+		{"e g.txt", "", "j:1,2p\r", promptLastPage},
+		{"e g.txt", "", ":\x1b:1,2p\r", promptLastPage},
+		{"e g.txt", "", ":a\x7f\x7f:1,2p\r", promptLastPage},
+		{"E g.txt", "", ":1,2p\r", promptLastPage},
+		{"set nu", "", ":1,2p\r", promptLastPage},
+	} {
+		startupDir(t)
+		e := newBareEngine(t)
+		if c.exinit != "" {
+			if err := e.runStartupScript("EXINIT", c.exinit); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := e.Open("f.txt"); err != nil {
+			t.Fatal(err)
+		}
+		if c.cmd != "" {
+			e.RunStartupCmd(c.cmd, false)
+		}
+		e.TakeStartupOutput()
+		e.Resize(11, 60)
+		drive(e, c.keys)
+		if _, _, prompt := page(e); prompt != c.prompt {
+			t.Errorf("-c %q EXINIT %q, %q: prompt %q, want %q", c.cmd, c.exinit, c.keys, prompt, c.prompt)
+		}
+		e.removeRecovery()
+		e.Close()
+	}
+}

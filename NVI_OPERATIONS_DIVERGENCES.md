@@ -6404,6 +6404,7 @@ checked; entries checked only by reading nvi's source say so.
 - Related (research agent r4excfg, 2026-12-08): `-c 'e g.txt'` is the one `e` form that runs in nvi and in govi; the startup-script `e`, `n`, `tag` forms are [D388](#D388).
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): a `-c` command that edits a file no longer prints its status line; vi starts with it on the status line, shortened, with no prompt (in govi's [D193](#D193) wording; the cut point differs because the text is longer). Also `-c 'e g.txt|p'`. Test: engine/startupout_test.go TestStartupCmdFileStatusD357.
+- Fixed (2026-12-30, user: follow nvi), found by the regression check: when a `-c` command, EXINIT or .exrc has entered a file (`e`, `n`, `rew`, `ta`), the first colon command of vi that needs a prompt ends with "Press any key to continue:", where `:` only dismisses it, as after `-t` ([D519](#D519)); govi gave the longer prompt. A `:` that is given up with <Esc> or <Backspace> counts as that first command, also after `-t`. Test: engine/startupout_test.go TestStartupFilePromptD357.
 - Found by: D339-D344 fix agent
 
 <a id="D358"></a>
