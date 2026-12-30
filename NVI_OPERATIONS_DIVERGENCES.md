@@ -7715,6 +7715,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `pwd` prints the launch directory (frontend/tcell/shell.go RunShell has no cmd.Dir); `-c 'cd /usr|sh'` is right.
 - Reproduced: verification agent vproc (goterm), 2026-12-08, at 04a0b6e
 - Fixed (2026-12-09, user: lean on Grok): `:sh` from a startup file or a batch script starts in the directory `:cd` last set: ShellRunner.RunShell receives that directory and the tcell, batch, macOS GUI (the AppleScript cds into it) and iOS hosts start the shell there. `:!`, filters, `:r !`, `:w !`, backticks and tag lookup already used it; cscope still starts in its database directory, as nvi's `cd dname && exec cscope` does. govi's `pwd` shows the path `:cd` was given (`/tmp/...`) where nvi's shows the physical one (`/private/tmp/...`); same directory. Tests: engine/shellcwd_test.go TestD447StartupShellCwd, TestD447ChildrenUseCd, TestD447StartupBangCwd; frontend/tcell/shell_test.go TestRunShellUsesCwd; cmd/govi/batchshell_test.go TestRun_exBatchShellCwd; gui/bridge/shellcwd_test.go TestTerminalShellScriptCds.
+- Fixed again (2026-12-30): since 2026-12-24 (tcell 65461f6) govi crashed when the shell of a startup file's `:sh` exited, because it resumed a screen that had not started. It now goes on to the file (nvi crashes there). Test: cmd/govi/pty_test.go TestPtyStartupShell.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-19); verified 2026-12-08
 
 <a id="D448"></a>

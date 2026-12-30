@@ -598,6 +598,28 @@ func TestPtyQThenViNoBell(t *testing.T) {
 	s.waitExit()
 }
 
+// D447: a :sh in a startup file runs before the screen has started. When the
+// shell exits the editor goes on; it used to crash resuming that screen.
+func TestPtyStartupShell(t *testing.T) {
+	bin, err := conformance.GoviBinary() // builds it: before HOME changes
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("EXINIT", "sh")
+	s := startPtyCmd(t, exec.Command(bin, "-N", exFixture(t)))
+	s.send("echo in-the-$((40+2))-shell\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, "in-the-42-shell") })
+	s.send("exit\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) || strings.Contains(o, "panic") })
+	if o := s.output(); strings.Contains(o, "panic") {
+		t.Fatalf("crash when the shell exits: %q", o[strings.Index(o, "panic"):])
+	}
+	s.send(":q\r")
+	s.waitExit()
+}
+
 // D343: at the startup "Press Enter to continue: " (here after a failing -c
 // command) every character but the newline rings the bell, as nvi's wait
 // loop does (common/main.c). D342: a ^C there ends the wait instead of
