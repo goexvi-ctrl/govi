@@ -4126,6 +4126,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Note (2026-12-07): the `taglength` sub-case now matches nvi (checked by the leftovers fix agent after the ^] keyword change).
 - Fixed (2026-12-08): an unreadable tags file is reported (`Error: tags: <reason>`) after "tag not found", once per file until the option changes or the file reads. A tag address that fails after a file switch is shown before the new file's status line (joined with "; " after ^], an overlay after `:ta`). Tests: engine/l5msgs_test.go TestTagMissingTagsFile, TestTagAddressErrorThenStatus.
 - Also (hunt2, 2026-12-10): an empty (zero-byte) tags file is [D497](#D497).
+- Corrected (2026-12-30): behind the messages of a `^]` or `^^` that switches files, the screen kept the new file's text; it now keeps the old text until the key, as after a colon command and in nvi. Test: engine/areatext_test.go TestTextBehindMessagesD206.
 - Found by: normmisc Cosmetic ("^] errors")
 
 <a id="D207"></a>
@@ -4634,6 +4635,7 @@ additions and 11 corrections (listed at the end of this section).
 - Notes: arguably govi's result is the safer one. `^C` during `:!sleep`, `:r !sleep`, and `:w !sleep` matches.
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** ^C aborts a blocking command at once in govi ("this is how govi improves on nvi"); whether that extends to restoring the filtered range was not stated. Decided by: earlier session. Source: engine/interrupt.go:93.
 - **Decided (user, 2026-12-09):** keep govi.
+- Note (2026-12-30): two passing differences stay in the bottom row while a filter runs. After a `|` (`:1s/a/x/|r !sleep 9`) nvi has already drawn the first change and blanked the row, and govi still shows the command line; when a map types the command, nvi shows it there and govi does not.
 - Found by: pnew: parity-new.md Corrections 3 (^C row); parity: parity-gaps-report #4
 
 <a id="D237"></a>
@@ -7249,6 +7251,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: tags fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi in vi mode (the -c command runs after the jump as a colon command, output on the status row); keep govi in ex mode (nvi drops the command).
 - Fixed (2026-12-09, user: follow nvi in vi mode, keep govi in ex mode): in vi the `-c` command runs after the `-t` jump as a colon command (nvi's file_cinit queues it); output and errors ("-c option, 1: ... .") go on the status row with no prompt and no file status line, and `''` goes to the last line as in nvi. Ex mode still runs the command on the tag line. Left: [D478](#D478). Tests: engine/startupout_test.go TestStartupColonAfterTagD411; cmd/govi/startupout_test.go TestRun_commandAfterTagD411.
+- Corrected (2026-12-30): a colon command whose output waits for a key and whose cursor ends off the screen (`:40,42p`) scrolled the text behind the output at once. The text now stays until the key, as in nvi. nvi also draws none, or only the first, of the changes such a command makes until then; govi shows them. Test: engine/areatext_test.go TestTextBehindMessagesD206.
 - Found by: tags fix agent
 
 <a id="D412"></a>
@@ -8055,6 +8058,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixd452 agent (mock cscope), 2026-12-09
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): lines before `cscope: N lines` are shown as `<dir>: "..."` in 2047-byte chunks (nvi's fgets); the count has to start a chunk and end with a newline. A full vi screen waits at `Press any key to continue [q to quit]`; a key reads more. Left: [D490](#D490). Tests: engine TestParseCscopeCountD469, TestCscopeNoiseBeforeCountD469, TestCscopePreambleChunksD469, TestCscopeEndlessNoisePagesD469, TestCscopePageSpaceThenQuitD469, TestCscopeGluedCountPagesD469, TestCscopeQueryStderrFloodD452.
+- Corrected (2026-12-30): after the first page's key the output began anew below the file's text. It now goes on over the prompt, so that the next page begins with the end of the one before, as in nvi. Test: engine/cscope_d452_test.go TestCscopeNextPageD469.
 - Found by: fixd452 agent
 
 <a id="D470"></a>

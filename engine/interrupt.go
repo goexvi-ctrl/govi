@@ -311,6 +311,7 @@ func (e *Engine) ClearInterrupt() { e.clearInterrupt() }
 // map's expansion has not: the key is still a command-level interrupt, with
 // its bell (intrEcho).
 func (e *Engine) endInput() {
+	e.inInput = false
 	s := e.scr
 	e.intrKey = e.intrSeen && e.interrupted.Load() && !e.intrBySignal.Load() &&
 		s.mode == ModeCommand && e.vi.idle() && !e.quit && e.intrEcho == "" &&

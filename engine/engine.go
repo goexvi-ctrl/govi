@@ -346,7 +346,9 @@ type Engine struct {
 	// left the full-screen display for the terminal's normal screen (nvi
 	// SC_SCR_EXWROTE on the terminal path); termEcho is the bang echo
 	// (D205) set on the status row meanwhile, kept there for the return.
-	inColon  bool
+	inColon bool
+	// inInput is set while input handles an event.
+	inInput  bool
 	termOut  bool
 	termEcho string
 	termIntr bool // a command run while termOut was interrupted: no wait
@@ -536,7 +538,9 @@ func (e *Engine) replaceBuffer(store buffer.LineStore, name string) {
 // already open in another screen (nvi file_init sharing an EXF).
 func (e *Engine) switchExf(x *exf) {
 	s := e.scr
-	if e.inColon && s.stale == nil && s.exf != x {
+	// A command that switches the file leaves the old text on the screen
+	// behind the messages it makes (D332, D206).
+	if (e.inColon || e.inInput) && s.stale == nil && s.exf != x {
 		s.stale = s.snapshotText()
 	}
 	if s.exf != x {
@@ -1383,6 +1387,7 @@ func (e *Engine) input(ev Event) {
 		return
 	}
 	defer e.endInput()
+	e.inInput = true
 	e.flushMapped = false
 	switch v := ev.(type) {
 	case KeyEvent:
@@ -1484,7 +1489,12 @@ func (e *Engine) input(ev Event) {
 	}
 	e.refreshOtherStatus()
 	e.scr.clampCursor()
-	e.scr.scrollToCursor()
+	// Behind a message area the screen keeps its place: nvi's refresh, which
+	// scrolls to the cursor, comes when the area is gone (D411).
+	if a := e.scr.marea; a == nil {
+		e.scr.stale = nil
+		e.scr.scrollToCursor()
+	}
 	// The refresh at the top of the next vi-loop iteration: the last
 	// command of a map, or a command that was typed.
 	e.viLoopRefresh()

@@ -71,6 +71,13 @@ if ($mode eq "noise") {
     while (<STDIN>) {}
     exit 0;
 }
+if ($mode eq "lines") {
+    my $line = <STDIN>;
+    print "noise $_\n" for 1 .. 12;
+    print "cscope: 0 lines\n>> ";
+    while (<STDIN>) {}
+    exit 0;
+}
 if ($mode eq "long") {
     my $line = <STDIN>;
     print "x" x 3000, "\ncscope: 0 lines\n>> ";
@@ -586,6 +593,39 @@ func TestCscopePageSpaceThenQuitD469(t *testing.T) {
 		t.Fatalf("connections = %d after q, want 0", len(e.cscopes))
 	}
 	pidsDead(t, pids)
+}
+
+// D469: the output after a page's prompt goes on over that prompt: the next page
+// begins with the end of the one before.
+func TestCscopeNextPageD469(t *testing.T) {
+	e, dir := mockCscopeDB(t, "lines")
+	addMockCscope(t, e, dir)
+	e.Resize(10, len(dir)+20) // one message on a row
+	pids := connPIDs(e)
+	callWithin(t, 3*time.Second, pids, func() error {
+		drive(e, ":cs find g zz\r")
+		return nil
+	})
+	noise := func(from, to int) (out []string) {
+		for i := from; i <= to; i++ {
+			out = append(out, fmt.Sprintf("%s: \"noise %d\".", dir, i))
+		}
+		return out
+	}
+	lines, divider, prompt := page(e)
+	if !slices.Equal(lines, noise(1, 9)) || !divider || prompt != promptMorePages {
+		t.Errorf("page 1: %q %v\n%s", prompt, divider, strings.Join(lines, "\n"))
+	}
+	drive(e, " ")
+	lines, divider, prompt = page(e)
+	want := append(noise(4, 12), "No matches for query.")
+	if !slices.Equal(lines, want) || divider || prompt != promptLastPage {
+		t.Errorf("page 2: %q %v\n%s", prompt, divider, strings.Join(lines, "\n"))
+	}
+	drive(e, " ")
+	if e.scr.marea != nil {
+		t.Error("still waiting after the last page")
+	}
 }
 
 // D469: 300KB of 'x' with the count glued onto the same line is not a count

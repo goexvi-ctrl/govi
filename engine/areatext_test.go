@@ -1,0 +1,53 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// topRowText is what the first row of the text area shows.
+func topRowText(e *Engine) string {
+	v := e.curView()
+	return string(v.Line(v.Viewport().Top).Text)
+}
+
+// TestTextBehindMessagesD206: while messages wait for a key, the text above
+// them is what was there: the old file after ^^ (D206), and the same lines
+// when the command has moved the cursor off the screen (D411).
+func TestTextBehindMessagesD206(t *testing.T) {
+	e, _, path := newTestEngine(t, "one\ntwo\n")
+	other := filepath.Join(filepath.Dir(path), "other")
+	if err := os.WriteFile(other, []byte("OTHER\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	drive(e, ":e "+other+"\r:e!#\r")
+	if a := e.scr.marea; a != nil && a.waiting() {
+		drive(e, " ")
+	}
+	was := topRowText(e)
+	drive(e, "x")
+	e.scr.opts.b["autowrite"] = true
+	driveCtl(e, "\x1e")
+	if e.scr.marea == nil {
+		t.Fatalf("^^ with a change to write: no messages waiting, %q", e.scr.msg)
+	}
+	if got := topRowText(e); got != was[1:] {
+		t.Errorf("behind the messages: %q, want %q", got, was[1:])
+	}
+	drive(e, " ")
+	if got := topRowText(e); got == was[1:] {
+		t.Errorf("after the key: still %q", got)
+	}
+
+	e, _, _ = newTestEngine(t, strings.Join(numbered(1, 60), "\n")+"\n")
+	drive(e, ":40,42p\r")
+	if e.scr.marea == nil || e.scr.top != 1 || e.scr.cursor.Line != 42 {
+		t.Errorf(":40,42p: top %d, cursor %d", e.scr.top, e.scr.cursor.Line)
+	}
+	drive(e, " ")
+	if s := e.scr; s.top == 1 || s.cursor.Line != 42 {
+		t.Errorf("after the key: top %d, cursor %d", s.top, s.cursor.Line)
+	}
+}

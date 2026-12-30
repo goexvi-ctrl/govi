@@ -86,6 +86,10 @@ type msgArea struct {
 	pages []msgPage
 	cur   int
 
+	// prompted: the bottom row still has the prompt of a wait that has been
+	// answered. The next line goes over it, the area having scrolled already.
+	prompted bool
+
 	// afterMsg is a status line to show when the area is dismissed.
 	afterMsg string
 	// filec marks a file-name completion list, which goes away at the next
@@ -291,9 +295,10 @@ func (a *msgArea) output(mtype MessageKind, text string) {
 					a.divider = false
 				}
 			}
-			if a.totalcount != 0 {
+			if a.totalcount != 0 && !a.prompted {
 				a.scroll(swQuit)
 			}
+			a.prompted = false
 			a.scr[a.lastLine()] = msgRow{kind: mrText}
 			a.totalcount++
 			a.linecount++
@@ -999,6 +1004,9 @@ func (e *Engine) areaKey(ev Event) bool {
 		r = 0x03
 	}
 	e.answerArea(r)
+	if e.scr.marea == nil {
+		e.scr.scrollToCursor() // held back while the area was up
+	}
 	e.fe.Render(e.curView(), ChangeSet{Full: true})
 	return true
 }

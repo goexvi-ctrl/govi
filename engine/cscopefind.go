@@ -267,6 +267,9 @@ func (e *Engine) cscopeScreenFull() bool {
 		rows = e.termH
 	}
 	a := newMsgArea(rows, cols)
+	if live := e.scr.marea; live != nil && !live.waiting() {
+		a = live.clone() // the pages before this one
+	}
 	for _, m := range msgs {
 		a.show(m)
 	}
@@ -417,7 +420,12 @@ func (e *Engine) resumeCscope(s *screen) {
 	}
 	e.cscopeCont = nil
 	startExf := s.exf
-	e.dismissArea(s)
+	// The output goes on where it was, over the prompt.
+	if a := s.marea; a != nil {
+		a.prompted, a.lcontinue = true, 0
+	}
+	s.pendingOutput = nil
+	s.msg, s.msgKind = "", MsgNone
 	err := e.cscopeDrain(cont)
 	if errors.Is(err, errCscopePage) {
 		e.cscopeCont = cont
@@ -445,6 +453,9 @@ func (e *Engine) resumeCscope(s *screen) {
 	wtype := swEx
 	if e.scr != s || e.scr.exf != startExf {
 		wtype = swPlain
+	}
+	if s.marea != nil && s.msg == "" && len(s.pendingOutput) == 0 && len(e.msgQueue) == 0 {
+		e.dismissArea(s) // nothing more to show
 	}
 	e.exResolve(s, wtype)
 }
