@@ -6926,6 +6926,7 @@ checked; entries checked only by reading nvi's source say so.
 - Proposed (Fable, 2026-12-08): follow nvi. Wording only; the user follows nvi on wording. Engine message formatting for startup sources.
 - **Decided (user, 2026-12-08):** follow the proposal above.
 - Fixed (2026-12-08): "Error: " comes before the place ("Error: EXINIT, 1: ..."), also in :so files and -c; an address before a file is read in gives "Command failed, no file read in yet."; an M_INFO message from a startup source has no place. Tests: engine TestStartupSysErrPrefixD390, TestStartupNoFileMessagesD390, TestStartupScriptNoFileYet.
+- Fixed (2026-12-30, user: follow nvi), found by the regression check: an error in a file that EXINIT or .exrc reads with `:so` names only that file (`sub, 2: The foo command is unknown`); govi put the startup source in front as well (`EXINIT, 1: sub, 2: ...`). An M_INFO message from a sourced file ("The tags stack is empty") has no place and is not inverse, wherever the `:so` was given. Left, an nvi slip: once a sourced file has ended without an error, nvi goes on using its name and counting its lines, so `so sub` on line 1 of .exrc and an error on line 2 gives `sub, 4: ...`; govi names .exrc, 2. Test: engine/startsource_d390_test.go TestStartupSourcedErrorPlaceD390.
 - Found by: research agent r4excfg
 
 <a id="D391"></a>

@@ -29,7 +29,8 @@ var errStartupQuit = errors.New("A startup file may not quit the editor on this 
 // source: its later lines do not run. The error is reported as
 // "name, line: message" (msgq's if_name prefix), followed, when more commands
 // were left, by "Ex command failed: pending commands discarded" (ex/ex.c
-// ex_cmd). The messages are kept for the host to show before the first screen
+// ex_cmd). An error in a file the source reads with :so names only that file
+// and its line. The messages are kept for the host to show before the first screen
 // with "Press Enter to continue" (see TakeStartupOutput). A carriage return is
 // part of the line, as in nvi, so a CRLF file fails on its first command.
 //
@@ -81,6 +82,8 @@ func (e *Engine) runStartupScript(name, text string) error {
 			if strings.TrimSpace(strings.Join(lines[next:], "")) != "" {
 				err = withDiscard(err)
 			}
+			var se *SourceError
+			sourced := errors.As(err, &se) // has the file's place already
 			for j, m := range strings.Split(err.Error(), "\n") {
 				if m == "" {
 					continue // errQuiet: the command failed with no message
@@ -92,7 +95,10 @@ func (e *Engine) runStartupScript(name, text string) error {
 					e.startupOut, e.startupInv = appendMsg(e.startupOut, e.startupInv, m, MsgInfo)
 					continue
 				}
-				e.startupError(msgAt(name, e.ifLine, m))
+				if !sourced {
+					m = msgAt(name, e.ifLine, m)
+				}
+				e.startupError(m)
 			}
 			return nil
 		}
@@ -198,10 +204,15 @@ type SourceError struct {
 
 func (e *SourceError) Error() string {
 	// Each message of the error gets the place (a failure that discarded
-	// the rest of the file is two messages).
+	// the rest of the file is two messages), but msgq puts none on an
+	// M_INFO one ("The tags stack is empty"; D390).
 	var msgs []string
-	for _, m := range strings.Split(e.Err.Error(), "\n") {
-		if m != "" { // errQuiet: a failure with no message
+	for i, m := range strings.Split(e.Err.Error(), "\n") {
+		switch {
+		case m == "": // errQuiet: a failure with no message
+		case i == 0 && msgKindOf(e.Err) == MsgInfo:
+			msgs = append(msgs, m)
+		default:
 			msgs = append(msgs, msgAt(e.File, e.Line, m))
 		}
 	}

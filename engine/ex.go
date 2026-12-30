@@ -283,9 +283,12 @@ type infoErr struct{ msg string }
 func (e *infoErr) Error() string { return e.msg }
 
 // msgKindOf is the kind of the first message of an ex command's error:
-// MsgInfo for an infoFail, else MsgError. Any further messages (the
-// pending-commands report) are errors.
+// MsgInfo for an infoFail, in a :source'd file too, else MsgError. Any further
+// messages (the pending-commands report) are errors.
 func msgKindOf(err error) MessageKind {
+	if s, ok := err.(*SourceError); ok {
+		err = s.Err
+	}
 	if d, ok := err.(*discardErr); ok {
 		err = d.err
 	}
