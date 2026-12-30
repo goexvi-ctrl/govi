@@ -383,10 +383,15 @@ func (e *Engine) runColon(line string) {
 		// nvi's vi loop reports it after the command is resolved (vi.c
 		// gc_err_noflush), so it gets no period.
 		interrupted = true
-		if p := e.pages; e.pageQuit() {
-			if p.discarded {
-				e.berrBell()
-			}
+		// ex_cmd took it for a failure: it throws away the commands and
+		// the mapped keys that wait, which only rings the bell. With
+		// verbose nvi writes messages for that, but its redraw takes
+		// them off the screen at once.
+		if (e.mappedNext || e.pageQuit() && e.pages.discarded) && !e.scr.opts.Bool("verbose") {
+			e.berrBell()
+		}
+		e.flushMapped = e.flushMapped || e.mappedNext
+		if e.pageQuit() {
 			// Nothing waits after an interrupt (vs_ex_resolve).
 			start.pendingOutput, e.scr.pendingOutput = nil, nil
 			e.clearInterrupt()
@@ -503,16 +508,10 @@ func (e *Engine) runColon(line string) {
 	// (nvi reports from vs_resolve, after the command is done), but not
 	// between the commands of a map.
 	if interrupted {
-		msg := "Interrupted"
-		if e.mappedNext {
-			// The rest of a map is thrown away (vi.c v_event_flush).
-			e.flushMapped = true
-			msg = "Interrupted: mapped keys discarded"
-		}
 		s := e.scr
 		alone := s.marea == nil && s.msg == ""
-		e.afterColonMsg(MsgError, msg)
-		if alone && !e.mappedKeysWaiting() && s.exInput == nil {
+		e.afterColonMsg(MsgError, "Interrupted")
+		if alone && s.exInput == nil {
 			// The report joins it: nothing finished that line (vs_msg).
 			if rpt := s.modRpt(); rpt != "" {
 				e.joinInterrupted(rpt)
@@ -521,7 +520,7 @@ func (e *Engine) runColon(line string) {
 	}
 	// A command line that went on into ex text input (:c, :2,4d|a)
 	// reports when the input ends (exInputFinish).
-	if !e.mappedKeysWaiting() && e.scr.exInput == nil && e.scr.mode != ModeExColon {
+	if (interrupted || !e.mappedKeysWaiting()) && e.scr.exInput == nil && e.scr.mode != ModeExColon {
 		e.colonReport()
 	}
 	e.colonMsg = e.scr.msg

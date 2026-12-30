@@ -113,7 +113,8 @@ func TestPageWaitQueuedKeys(t *testing.T) {
 		{":%p\rq", 60, "Interrupted"},
 		{":1,30p\rjj", 30, ""}, // the page, then the last prompt
 		{":1,30p\rjjj", 31, ""},
-		{":g/line/p\rqj", 24, "Interrupted: mapped keys discarded"},
+		{":g/line/p\rqj", 24, "Interrupted"},
+		{":g/line/s/l/L/p\rqx", 24, "Interrupted; 24 lines changed"},
 		{":1,3p\r:2p\rjj", 3, ""},
 	} {
 		e, _, _ := newTestEngine(t, sixty())
