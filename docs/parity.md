@@ -248,7 +248,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `preserve` | yes | ✅ | ✅ | snapshot goes to `recdir` and survives a clean exit for `-r` recovery. Deliberate differences: govi's own recovery-file format and names, no companion recover-mail file (D244); a recovered buffer holds the text where the oracle's is empty (D132) |
 | `previous` | yes | ✅ | ✅ | |
 | `print` | yes | ✅ | ✅ | Deliberate difference (D327): nvi prints the last line again after a print with flags (`1,2p l`); govi prints the range once |
-| `put` | yes | ✅ | ✅ | |
+| `put` | yes | ✅ | ✅ | Deliberate difference (D083): after several lines the cursor is on the last one, as in POSIX and vim; nvi leaves it on the first |
 | `quit` | yes | ✅ | ✅ | Deliberate differences: (D194) a modified buffer is refused with "No write since last change (use ! to override)" instead of nvi's "File modified since last complete write; write or use ! to override". A temporary buffer (no file named) that holds text refuses `:q`, `:wq`, `:x` and `ZZ` with "File is a temporary; exit will discard modifications", as nvi does for `:wq`; for `:q` nvi says "File modified since last complete write". An empty one, or `:wq!`, exits silently (nvi first shows the message). (D523, user decision) after any failed write -- whole buffer or a range, this file or another, append or not -- `:q`, and the other commands that leave the buffer (`:e`, `:n`, `:prev`, `:rew`, the tag commands, `^^`, `:recover`), refuse without `!` with "The last write of NAME failed; write or use ! to override", even when the buffer had no changes; nvi lets them go ahead (after a truncated write the file's text is then lost). A later successful write of the whole buffer clears this. A refused write (read-only, file exists, partial range, newer on disk, backup failure, no safety copy) does not count, as it leaves the file alone. GoVi.app's close-window warning covers it too. Not covered (D523): `:cd`'s refusal and the `:!` "modified" warning ignore it, and `^G` and showmode still call such a buffer unmodified |
 | `read` | yes | ✅ | ✅ | Deliberate difference (D365): in vi, `:r !` with an empty `shell` option shows its message on the status row; nvi on the screen with a continue prompt. Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` of the current file; govi does not. In vi, `:r !cmd` read from the terminal shows only ":" on the bottom row while a pasted command line is read (D318) |
 | `recover` | yes | ✅ | ✅ | govi extension: `:recover` also takes the path of a recovery file (`:recover /var/tmp/vi.recover/recover.f.txt.123`) and recovers that one; nvi accepts only a file name (catalog D353, kept). Deliberate differences: opening a file that has a recovery file says "recovery file exists; use :recover % to restore it" (D352); recovery-file names and format are govi's own (D244, D132); files in `recdir` that belong to another user are not used (D603) |
@@ -514,8 +514,8 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 622 entries (D001-D622).
-  487 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 135 are deliberate (kept on purpose, or out of scope, wholly or in
+  486 are fixed or closed (they match nvi now, apart from remainders noted in
+  Notes), 136 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

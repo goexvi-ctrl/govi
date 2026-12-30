@@ -309,7 +309,7 @@ Notes on the reading:
 103. [FIXED] [D091](#D091) -- `:s` and `:&` with a count -- the count is ignored on `&`; past EOF it is an error instead of clamping
 104. [FIXED] [D232](#D232) -- `:g` running an `:s` with an unclosed replacement drops its trailing blanks -- `:g/b/s/b/  ` loses the blanks
 105. [FIXED] [D214](#D214) -- `:pu` of a characterwise buffer opens a new line -- nvi puts it after the cursor character like p. Not nvi-bug reviewed: nvi's `:0pu` "unable to retrieve line 0" looks like a quirk, do not copy it
-106. [FIXED (:pu!)] [D083](#D083) -- `:pu` leaves the cursor on the last put line (nvi: the first); `:pu!` is accepted -- possible nvi bug (POSIX agrees with govi): user decides
+106. [KEEP (cursor)] [FIXED (:pu!)] [D083](#D083) -- `:pu` leaves the cursor on the last put line (nvi: the first); `:pu!` is accepted -- possible nvi bug (POSIX agrees with govi): decided: keep govi
 107. [FIXED] [D084](#D084) -- `:@` cannot run a buffer filled by ex `:ya` / `:d`; `:@A`; `:@a x` -- "Buffer a is empty" although `:pu a` works. Excluded: `:*a` ([KEEP], and an nvi bug)
 108. [FIXED] [D079](#D079) -- Adjacent or combined addresses are not rejected -- `.1d` deletes the current line (nvi: the next); `$$`, `%1`, `1/foo/` are accepted
 109. [FIXED] [D250](#D250) -- A bare ' address with no mark name is accepted -- nvi: "No mark name supplied"
@@ -981,7 +981,7 @@ proposed course.
 Most of these concern only one sub-case of the entry; the rest of the entry still stands
 as a govi divergence to fix. "Keep govi" means govi's current behavior for that sub-case
 is the right one and the divergence should be accepted, not fixed. Where the last column
-says "decide", the entry has the decision by now, except for D083 and D157.
+says "decide", the entry has the decision by now, except for D157, which was fixed on 2026-12-29.
 
 | Entry | nvi defect (sub-case) | Verdict, confidence | Course for govi |
 |---|---|---|---|
@@ -1022,7 +1022,7 @@ says "decide", the entry has the decision by now, except for D083 and D157.
 | [D201](#D201) | no "Search wrapped" when a search starts on the last character of the file | likely, high | keep govi |
 | [D025](#D025) | `J` on `["","cd"]` leaves the cursor at col 1 (doc says col 0) | possibly, low-medium | keep govi for this sub-case |
 | [D030](#D030) | count overflow check misses some wraps | possibly, medium | decide one policy; do not copy the wrap |
-| [D083](#D083) | `:pu` cursor on the first put line (POSIX: last) | possibly, medium | decide (govi matches POSIX) |
+| [D083](#D083) | `:pu` cursor on the first put line (POSIX: last) | possibly, medium | keep govi (user, 2026-12-30; govi matches POSIX) |
 | [D090](#D090) | `:s` `\u\L` / `\L\u` share one case state | possibly, medium/low | [FIXED] split rule (mode after one-shot: govi; one-shot after mode: nvi) |
 | [D129](#D129) | cursor after multi-line `:r !cmd` on the last line (POSIX: first) | possibly, low-medium | decide (govi matches POSIX) |
 | [D144](#D144) | `searchincr`: `<CR>` accepts a partial match, doc says it beeps | possibly, low | keep govi (user, 2026-12-08) |
@@ -2260,7 +2260,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D083"></a>
 
-### D083 -- :pu leaves the cursor on the last put line (nvi: the first) [FIXED (:pu!)]
+### D083 -- :pu leaves the cursor on the last put line (nvi: the first) [KEEP (cursor)] [FIXED (:pu!)]
 - Kind: behavioral
 - Operation(s): `:pu`
 - Fixture: `f8`
@@ -2272,6 +2272,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi-bug review (nb2): **possibly nvi bug**, confidence medium. POSIX says :put leaves the current line on the last line put; nvi reuses vi p's first-line rule (common/put.c). govi matches POSIX here. Recommendation: needs a decision (POSIX vs oracle); low impact.
 - Correction from the re-check of earlier documents (section 12): Notes say "the buffer contents match". True only for linewise buffers ([D214](#D214)).
 - Fixed (2026-12-07), the `:pu!` part: :put has syntax "b" with no force flag (ex_cmd.c), so `!` is the buffer name ("Buffer ! is empty"); :pu's empty-buffer messages are nvi's. Test: TestExPutBangIsBuffer. The catalog's 'usage error' for `:pu!` was wrong. The cursor after a linewise `:pu` is unchanged, for the user's decision.
+- KEEP (user, 2026-12-30): `:pu` of several lines leaves the cursor, and the current line of ex, on the last one, as POSIX says and vim does; nvi on the first. Do not ask about it again.
 - Found by: exedit "pu -- cursor lands on last put line, nvi on first"
 
 <a id="D084"></a>
