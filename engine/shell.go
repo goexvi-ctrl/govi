@@ -657,7 +657,7 @@ func (e *Engine) exBang(c *exCmd) error {
 		// autowrite is set. When it is not written (a readonly file,
 		// D362, or a failed write) the command is not run, and ex_bang
 		// returns at once: no closing "!", and no error either.
-		if err := e.autoWrite(""); err != nil {
+		if err := e.bangAutoWrite(); err != nil {
 			e.bangReport(err)
 			return nil
 		}
@@ -681,6 +681,25 @@ func (e *Engine) exBang(c *exCmd) error {
 	if e.scr.mode == ModeExText || e.startup {
 		e.bangEcho("!")
 	}
+	return nil
+}
+
+// bangAutoWrite is the autowrite of a :!cmd with no address. The write's
+// "file: N lines, M characters" heads the command's output in ex. In vi nvi
+// has left the screen for the command before the message is shown, and it is
+// lost; govi leaves it out too (D567), and what the message line held before
+// (the echo of the command, D205) stays.
+func (e *Engine) bangAutoWrite() error {
+	s := e.scr
+	msg, kind := s.msg, s.msgKind
+	s.msg, s.msgKind = "", MsgNone
+	if err := e.autoWrite(""); err != nil {
+		return err
+	}
+	if s.msg != "" && (s.mode == ModeExText || e.startup) && !e.exSilent {
+		e.exEchoMsg(s.msg, s.msgKind)
+	}
+	s.msg, s.msgKind = msg, kind
 	return nil
 }
 

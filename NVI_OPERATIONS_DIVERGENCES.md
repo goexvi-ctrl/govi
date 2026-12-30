@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D618).
+  (D248-D619).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D618, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D619, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 618 (D001-D618). D258-D618 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 619 (D001-D619). D258-D619 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -721,7 +721,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
 - [FIXED] level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
 - [FIXED] level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
-- level 5: [D567](#D567) -- autowrite before :! shows a write message in govi
+- [FIXED] level 5: [D567](#D567) -- autowrite before :! shows a write message in govi
 
 These were not given a level:
 
@@ -776,6 +776,7 @@ These were not given a level:
 - [FIXED] level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
 - [FIXED] level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
+- level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message after the command's output, nvi loses it
 
 ### nvi-bug group
 
@@ -795,7 +796,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D618 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D619 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -9375,7 +9376,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D567"></a>
 
-### D567 -- autowrite before `:!` shows the write message
+### D567 -- autowrite before `:!` shows the write message [FIXED]
 - Kind: cosmetic
 - Operation(s): `:!cmd` with `autowrite` set and a modified buffer
 - Fixture: any file
@@ -9383,6 +9384,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: writes the file without a message.
 - govi: shows "f: 2 lines, 13 characters" for the write.
 - Reproduced: parity review (option checks, goterm), 2026-12-10
+- Notes: in ex mode nvi does show the message, ahead of the command's output; govi showed it after.
+- Fixed (2026-12-29, user: follow nvi in both): from vi the message is left out, and in ex mode it comes before the output of the command. The file is written as before, and a readonly file is refused with the same message. 25 cases compared. Test: `engine/autowritebang_d567_test.go`.
 - Found by: parity review, 2026-12-10
 
 <a id="D568"></a>
@@ -10038,6 +10041,19 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: the terminal hands over the unfinished line at the first `^D` and reports an end of file at the second; frontend/tcell/screen.go (the ex line loop) takes that for the end of the input, where nvi counts to fifty.
 - Fixed (2026-12-29, user: follow nvi, the blanks included): the line loop now takes a `^D` where nvi's ex_txt does. After typed text it is dropped, in a command, in `a`/`i`/`c` text, in an answer to `:s///c` and on a line a command goes on in; after blanks only it scrolls at once. A `^D` entered with `^V` counts as well. Found and fixed with it: with `noprompt` a `^D` at the start of a line left ex mode, and Return left the empty row above the line it printed; in ex mode `0^D` and `^^D` now take the autoindent away (from vi, `:a` leaves the `0` or `^` in the line, in both editors); a control key typed in the same burst as `Q` reached ex as an Escape. 40 cases compared, the text and the commands' results the same. What still differs: nvi does not show the line again after a `^D` has changed the autoindent, so the old indent stays on the screen (the line itself is right); govi shows the new one. Tests: `TestPtyExCtrlDInLine` (cmd/govi), `TestCutTyped` and `TestEventBytesControlKeys` (frontend/tcell), the `0^D` cases in `engine/exputinput_test.go`.
 - Found by: comparison for [D564](#D564), 2026-12-29
+
+<a id="D619"></a>
+
+### D619 -- `:w|!cmd` from vi: the message before the `!`
+- Kind: cosmetic
+- Operation(s): a command that leaves a message, then `|!cmd`, from vi
+- Fixture: a file of three lines
+- Keys: `x`, `:w|!echo hi<CR>`; also `:w|f|!echo hi<CR>`, `:n|!echo hi<CR>` with `autowrite`
+- nvi: shows only `hi`; the message is lost when it leaves the screen for the command.
+- govi: shows `hi`, then "f: 3 lines, 5 characters", then the prompt.
+- Reproduced: 2026-12-29
+- Notes: the same in ex mode in both: the message, then `hi`. [D567](#D567) was this for the write `autowrite` does.
+- Found by: comparison for [D567](#D567), 2026-12-29
 
 ## Excluded / not counted
 
