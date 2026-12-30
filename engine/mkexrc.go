@@ -126,7 +126,7 @@ var mkexrcOrder = []string{
 // fixed value for others; either way the default is not written, so a default
 // setup writes the same lines as nvi.
 var mkexrcNullStr = map[string]bool{
-	"backup": true, "cedit": true, "filec": true, "print": true,
+	"backup": true, "cedit": true, "filec": true, "noprint": true, "print": true,
 	"fileencoding": true, "inputencoding": true,
 }
 

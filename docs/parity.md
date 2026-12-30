@@ -242,7 +242,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `move` | yes | ✅ | ✅ | lines that are moved keep their marks. Deliberate differences (D524): nvi loses the marks of lines moved up; an undo in nvi can bring a deleted mark back on the wrong line; in govi it stays deleted |
 | `mark` | yes | ✅ | ✅ | Deliberate difference (D472): a non-ASCII mark name is accepted; nvi's byte-only build refuses it |
 | `map` | yes | 🟡 | 🟡 | A cursor, editing or function key can be mapped by typing it after a `^V`, as in nvi (D608). Open: D551 (nvi's listing also shows the terminal key maps, `#N` maps and a continue prompt; govi lists only user maps, and its cursor keys are not maps). Deliberate difference (D159): with `noremap`, keys typed ahead in the same burst are mapped in govi, not in nvi. Deliberate difference (D514): `^V^@` on the colon line is part of the map; nvi ends the line there |
-| `mkexrc` | yes | 🟡 | 🟡 | write current settings to a file as nvi does. Open: D558 (govi writes `set noprint=` for the empty `print` option). Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
+| `mkexrc` | yes | ✅ | ✅ | write current settings to a file as nvi does. Deliberate differences (D128): govi leaves out `set nosecure` (nvi writes it and its own `:set` then refuses it) and writes no `modeline` line (no such option, D139) |
 | `next` | yes | ✅ | ✅ | after a failed write, refuses without `!`, as do `:prev` and `:rew` (catalog D523; see `quit`). Deliberate differences (D194, D193): the refusal and file-entry wording, as for `edit` |
 | `number` | yes | ✅ | ✅ | |
 | `open` | yes | ❌ | ❌ | out of scope (also unimplemented in nvi) |
@@ -367,7 +367,7 @@ auditing reads of each name outside `engine/options.go`.
 | `matchtime` | yes | ✅ | ✅ | |
 | `mesg` | yes | ⚙️ | ⚙️ | nvi turns the terminal's write permission on or off; govi does not |
 | `msgcat` | yes | ⚙️ | ⚙️ | message catalogs not used. Deliberate difference (D139): nvi reports an unreadable catalog path; govi stores it silently |
-| `noprint` | yes | 🟡 | 🟡 | characters listed show as `\xNN` (`\ooo` with `octal`) on the screen and in `:p`, `:l`, `:#`; control characters stay `^X`; not applied to messages or the colon line. Open: D140 `print` has no effect, so with a character in both strings nvi shows it as is; D558 `:mkexrc` writes `set noprint=` for the empty value, nvi writes no line |
+| `noprint` | yes | 🟡 | 🟡 | characters listed show as `\xNN` (`\ooo` with `octal`) on the screen and in `:p`, `:l`, `:#`; control characters stay `^X`; not applied to messages or the colon line. Open: D140 `print` has no effect, so with a character in both strings nvi shows it as is |
 | `number` | yes | ✅ | ✅ | |
 | `octal` | yes | 🟡 | 🟡 | with `noprint` or a non-printable character, shows `\ooo` instead of `\xNN` (C1 characters: `\205`). Open: D566 an invalid UTF-8 byte shows as `\xff` in govi and `\377` in nvi (nvi works by bytes, so there a valid multibyte character also comes out as octal bytes) |
 | `open` | yes | ⚙️ | ⚙️ | out of scope |
@@ -514,8 +514,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 81 match nvi and
   21 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 54 matching nvi
-  and 19 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 55 matching nvi
+  and 18 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** 76 nvi options are settable: 61 are functional (46 match nvi, 15
@@ -531,9 +531,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
-  472 are fixed or closed (they match nvi now, apart from remainders noted in
+  473 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 113 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 26 are open. Every open one is cited above by its number.
+  part) and 25 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

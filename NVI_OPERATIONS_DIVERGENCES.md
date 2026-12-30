@@ -712,7 +712,7 @@ numbered list when the list is next renumbered.
 - level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100)
 - level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
 - level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
-- level 3: [D558](#D558) -- :mkexrc writes `set noprint=` in govi (uncovered part of the old U33)
+- [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
 - level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, silent in govi
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
 - level 5: [D561](#D561) -- `:set combined` refusal message
@@ -9215,7 +9215,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D558"></a>
 
-### D558 -- `:mkexrc` writes `set noprint=` for the empty `print` option in govi
+### D558 -- `:mkexrc` writes `set noprint=` for the empty `noprint` option in govi [FIXED]
 - Kind: cosmetic
 - Operation(s): `:mkexrc FILE`
 - Fixture: `f`, 10 lines
@@ -9224,6 +9224,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `x.rc` has an extra line `set noprint=` (between `set msgcat=./` and `set number`).
 - Reproduced: hunt3 (files F20 and excmds F25, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: `print` is a string option; its empty value is shown as `noprint=""` by `:set print?` in both, and sourcing `set noprint=` is harmless in both. govi writes the line, nvi skips an empty string. The other two differences in the file, nvi's `set nomodeline` and `set nosecure`, are known: [D128](#D128) (nvi writes `set nosecure`, which its own `:set` refuses; not copied), [D139](#D139), [D141](#D141). Related: [D140](#D140).
+- Fixed (2026-12-29, user: follow nvi): `noprint`, a string option of its own, joins the options that are left out while they have no value; once set it is written. Test: `engine/mkexrc_d558_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D559"></a>
