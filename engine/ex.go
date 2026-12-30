@@ -504,7 +504,10 @@ func (e *Engine) runColon(line string) {
 		// vs_scroll does while parse is still in its fgets loop (D469).
 		wtype = swQuit
 	}
-	if !(e.termOut && !wasOut && e.termResolve(start, wtype)) {
+	if !e.termOut || wasOut {
+		e.exResolve(start, wtype)
+	} else if !e.termResolve(start, wtype) {
+		interrupted = true // a command typed at its prompt, too
 		e.exResolve(start, wtype)
 	}
 	e.answerQueued()

@@ -517,6 +517,9 @@ func TestPtyBangOnTerminal(t *testing.T) {
 		i := strings.LastIndex(o, smcup)
 		return strings.Count(o, smcup) == 3 && strings.Contains(o[i:], "Interrupted")
 	})
+	if o := s.output(); !strings.Contains(o, "sleep 10: received signal: Interrupt") {
+		t.Fatalf("no report of how the interrupted command ended: %q", o)
+	}
 	// :q at the terminal prompt: a plain prompt, then the editor exits
 	// from the normal screen, leaving the terminal cooked.
 	s.send(":!true\r")

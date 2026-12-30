@@ -23,6 +23,9 @@ type termStub struct {
 	ran       []string
 	reads     []string // the read filters run with TermRead
 	readOut   string   // what an interrupted TermRead's command wrote first
+	intrErr   error    // how the interrupted command ended
+
+	interruptFrom int // TermRun is interrupted from this command on
 }
 
 type termStubLine struct {
@@ -36,8 +39,8 @@ func (f *termStub) TermReturn()        { f.returns++; f.tr.WriteString("<return>
 
 func (f *termStub) TermRun(c *exec.Cmd) (bool, error) {
 	f.ran = append(f.ran, c.Args[len(c.Args)-1])
-	if f.interrupt {
-		return true, nil
+	if f.interrupt && len(f.ran) > f.interruptFrom {
+		return true, f.intrErr
 	}
 	c.Stdin = strings.NewReader(f.stdin)
 	c.Stdout, c.Stderr = &f.tr, &f.tr
@@ -235,6 +238,46 @@ func TestBangTerminalInterrupt(t *testing.T) {
 	}
 	if got := string(e.scr.lineRunes(1)); got != "abc" {
 		t.Fatalf("line = %q", got)
+	}
+}
+
+// How a command that a ^C ended finished is written on the normal screen
+// (nvi proc_wait), when it did not end with status 0 (D307).
+func TestBangTerminalInterruptMessage(t *testing.T) {
+	kill := exec.Command("/bin/sh", "-c", "kill -INT $$").Run()
+	exit4 := exec.Command("/bin/sh", "-c", "exit 4").Run()
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{nil, ""},
+		{kill, "sleep 5: received signal: Interrupt\n"},
+		{exit4, "sleep 5: exited with status 4\n"},
+	} {
+		e, fe, _ := newTermStubEngine(t, "abc\n")
+		fe.interrupt, fe.intrErr = true, c.err
+		drive(e, ":!sleep 5\r")
+		if got, want := fe.tr.String(), "<leave>\n"+c.want+"<return>"; got != want {
+			t.Errorf("%v:\n got %q\nwant %q", c.err, got, want)
+		}
+		if e.scr.msg != "Interrupted" || e.scr.msgKind != MsgError {
+			t.Errorf("%v: msg %q kind %v", c.err, e.scr.msg, e.scr.msgKind)
+		}
+	}
+
+	// Typed at the continue prompt, the command is reported the same way.
+	e, fe, _ := newTermStubEngine(t, "abc\n")
+	fe.interrupt, fe.intrErr = true, kill
+	fe.keys = []rune{':'}
+	fe.lines = []termStubLine{{"!sleep 5", TermLineEnter}}
+	fe.interruptFrom = 1
+	drive(e, ":!true\r")
+	want := "<leave>\n" + promptLastPage + "\r:!sleep 5\nsleep 5: received signal: Interrupt\n<return>"
+	if got := fe.tr.String(); got != want {
+		t.Errorf("at the prompt:\n got %q\nwant %q", got, want)
+	}
+	if e.scr.msg != "Interrupted" {
+		t.Errorf("at the prompt: msg %q, want no period", e.scr.msg)
 	}
 }
 

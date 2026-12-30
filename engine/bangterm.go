@@ -111,10 +111,16 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	interrupted, err := tr.TermRun(c)
 	if interrupted {
 		e.termIntr = e.termOut // vi: termResolve goes back without the wait
-		if e.scr.mode == ModeExText && utilityFailed(err) {
-			// ex: proc_wait says how the utility ended (D458); exBang
-			// writes the closing "!" before the "Interrupted".
-			e.exEchoMsg(e.placeMsg(bangErrorMsg(cmd, err)), MsgError)
+		if utilityFailed(err) {
+			// nvi's proc_wait says how the utility ended (D458), from
+			// vi on the normal screen (D307). exBang writes ex's
+			// closing "!" before the "Interrupted".
+			msg := e.placeMsg(bangErrorMsg(cmd, err))
+			if e.scr.mode == ModeExText {
+				e.exEchoMsg(msg, MsgError)
+			} else {
+				e.termWriteMsg(tr, msg, MsgError)
+			}
 		}
 		return errInterrupted
 	}
@@ -364,7 +370,7 @@ func (e *Engine) termColon(line string) {
 		return
 	}
 	if errors.Is(err, errInterrupted) {
-		e.scr.msg, e.scr.msgKind = errInterrupted.Error(), MsgError
+		e.scr.msg, e.scr.msgKind = "", MsgNone // runColon reports it
 		e.termIntr = true
 		return
 	}
