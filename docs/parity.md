@@ -262,7 +262,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `stop` | yes | ✅ | — | job control; terminal only |
 | `suspend` | yes | ✅ | — | job control; terminal only |
 | `t` (copy) | yes | ✅ | ✅ | |
-| `tag` | yes | 🟡 | 🟡 | Open: D125 (nvi ignores a one-character tags file name). Deliberate differences: `:Ta tag` then `:tagpop` returns to the line where `:Ta` was typed, nvi to line 1 (D395); an empty tags file gives only "tag not found" (D497) |
+| `tag` | yes | ✅ | ✅ | Deliberate differences: nvi ignores a one-character tags file name (D125, an nvi bug); `:Ta tag` then `:tagpop` returns to the line where `:Ta` was typed, nvi to line 1 (D395); an empty tags file gives only "tag not found" (D497) |
 | `tagnext` | yes | ✅ | ✅ | |
 | `tagpop` | yes | ✅ | ✅ | Deliberate difference (D395): after `:Ta tag` then `:tagpop`, govi returns to the line where `:Ta` was typed, nvi to line 1 |
 | `tagprev` | yes | ✅ | ✅ | Deliberate difference (D520): after a jump to another file it goes to the match's own file, nvi to the file that was left (an nvi bug) |
@@ -501,8 +501,8 @@ Differences that belong to no single command or option above.
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
   program corrupted). Of the 102 vi-command rows in section 1, all match nvi,
   apart from the deliberate differences listed in their Notes.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 72 matching nvi
-  and 1 marked 🟡 (`tag`) for an open difference. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, all matching nvi
+  apart from the deliberate differences listed in their Notes. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** all 81 nvi options are settable: 61 are functional (55 match nvi, 6

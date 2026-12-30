@@ -2864,7 +2864,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D125"></a>
 
-### D125 -- Tags: :tagp arguments, the tag stack, path resolution, unsorted files, line past EOF [FIXED]
+### D125 -- Tags: :tagp arguments, the tag stack, path resolution, unsorted files, line past EOF [KEEP (one-character tags file name)] [FIXED]
 - Kind: behavioral
 - Operation(s): `:tagp` `:Ta` `:display t` `:ta` `:tagnext` `^]`; the `tags` option
 - Fixture: as in [D124](#D124) ; normmisc: an unsorted tags file (`"foo"`, `"bar"`), cursor on `bar`
@@ -2886,6 +2886,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): `tags=` with 2-3 files, missing files, entries relative to the tags file, pop / next / prev with counts, `:tagtop`, `^T`, taglength 0-4 and 10 with `:tag`, `^]` and `-t`, and the common address forms match (about 110 cases; `:display t` still differs). New residue: `:Ta bar` then `:tagp` returns, but to a different line when the tag target is in another file ([D395](#D395)); a tag jump does not set the search pattern ([D397](#D397)); exotic address forms ([D396](#D396)); `:tag` into another file is placed differently ([D393](#D393)).
 - **Decided (user, 2026-12-10, parked doc):** follow nvi for `:display t`: newest first, with nvi's `*` and the starting entry.
 - Fixed (2026-12-10, user: follow nvi): `:display t` lists the tag stack newest first, every match of each group (number on the first line only), `*` on the current match, and the starting entry last. Columns as in nvi: name in 30 columns or "..." plus its last 26 characters, the tag from 55 columns on, cut to cols-35. "Display too small." at 34 columns or fewer, also printed in a script (an error message from a command that succeeds is printed in batch mode, as nvi's msgq drops only M_INFO; hunt2's 1103-case batch sweep is unchanged by this). A match current when a jump left it is named by the file left ([D520](#D520)). A cscope group shows its query ("g bar"). Tests: engine/displaycmd_test.go TestDisplayTagsNvi, TestDisplayTagsGroups, TestFormatTagLine, TestDisplayTagsCscopeQuery, TestDisplayTagsTooSmallBatch.
+- KEEP (user, 2026-12-29): govi reads a tags file whose name is one character long (`:set tags=t`). nvi drops it without a word (ex_tagf_alloc keeps a name only if its length is `> 1`, meaning to skip empty ones; nvi bug). Do not ask about it again.
 - Found by: exfile "tag/tagpop/tagtop -- ... argument handling"; normmisc "^] -- tags file lookup"; modesearch ":tag! / ^] / :tagnext with a modified buffer or empty stack"
 
 <a id="D126"></a>
