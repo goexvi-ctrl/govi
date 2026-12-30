@@ -620,7 +620,7 @@ func (e *Engine) keepWriteMsg() {
 		e.flushStartupMsg()
 	case s.mode == ModeExText:
 		if !e.exSilent {
-			e.exEcho(s.msg)
+			e.exEchoMsg(s.msg, s.msgKind)
 		}
 		s.msg, s.msgKind = "", MsgNone
 	default:

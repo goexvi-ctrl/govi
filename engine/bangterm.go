@@ -81,7 +81,7 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	}
 	if e.scr.mode == ModeExText {
 		for i, l := range e.exOut {
-			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
+			e.termWriteMsg(tr, l, e.exOutKind(i))
 		}
 		e.exOut, e.exOutInv = nil, nil
 	} else if !e.termOut {
@@ -100,7 +100,7 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 			tr.TermWrite(l + "\n")
 		}
 		for _, m := range e.takeBangMsgs(cmd) {
-			e.termWriteMsg(tr, m.text, m.kind == MsgError)
+			e.termWriteMsg(tr, m.text, m.kind)
 		}
 	}
 	if warn != "" {
@@ -127,7 +127,7 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 			if e.scr.mode == ModeExText {
 				e.exEchoMsg(msg, MsgError)
 			} else {
-				e.termWriteMsg(tr, msg, true)
+				e.termWriteMsg(tr, msg, MsgError)
 			}
 		}
 	}
@@ -179,7 +179,7 @@ func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) (
 		// host writes on nvi's ex screen once the command is done
 		// (D360).
 		for i, l := range e.exOut {
-			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
+			e.termWriteMsg(tr, l, e.exOutKind(i))
 		}
 		e.exOut, e.exOutInv = nil, nil
 	} else if e.termOut && e.termNL {
@@ -220,9 +220,12 @@ func (e *Engine) takeOutput() []string {
 // termWriteMsg writes a message line on the terminal: an error message in
 // standout, as nvi does (vi/vs_msg.c vs_msg in ex mode: the line, with its
 // newline, between the standout codes), unless noinverseerrors is set or the
-// host cannot.
-func (e *Engine) termWriteMsg(tr TerminalRunner, msg string, err bool) {
-	if so, ok := tr.(TermStandout); ok && err && e.InverseErrors() {
+// host cannot. A line of output (MsgNone) is written as it is.
+func (e *Engine) termWriteMsg(tr TerminalRunner, msg string, kind MessageKind) {
+	if kind != MsgNone {
+		msg = MessageText(msg)
+	}
+	if so, ok := tr.(TermStandout); ok && kind == MsgError && e.InverseErrors() {
 		so.TermWriteStandout(msg + "\n")
 		return
 	}
@@ -392,11 +395,11 @@ func (e *Engine) termFlush(tr TerminalRunner, start *screen) {
 	}
 	for _, m := range items {
 		e.termNewline(tr)
-		e.termWriteMsg(tr, m.text, m.kind == MsgError)
+		e.termWriteMsg(tr, m.text, m.kind)
 	}
 	if s := e.scr; s.msg != "" && s.msg != e.termEcho && s.msg != e.statusMsg {
 		e.termNewline(tr)
-		e.termWriteMsg(tr, s.msg, s.msgKind == MsgError)
+		e.termWriteMsg(tr, s.msg, s.msgKind)
 		s.msg = ""
 	}
 	for _, l := range e.outAfterMsgs {

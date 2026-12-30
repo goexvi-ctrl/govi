@@ -333,7 +333,7 @@ func (e *Engine) runShellTerminal(tr TerminalRunner, shell, cmd string) error {
 	switch {
 	case e.scr.mode == ModeExText:
 		for i, l := range e.exOut {
-			e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
+			e.termWriteMsg(tr, l, e.exOutKind(i))
 		}
 		e.exOut, e.exOutInv = nil, nil
 		tr.TermWrite("\n")
@@ -365,7 +365,7 @@ func (e *Engine) runShellTerminal(tr TerminalRunner, shell, cmd string) error {
 		return nil
 	}
 	for _, m := range msgs {
-		e.termWriteMsg(tr, e.placeMsg(m), true)
+		e.termWriteMsg(tr, e.placeMsg(m), MsgError)
 	}
 	if left {
 		tr.TermReturn()

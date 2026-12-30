@@ -197,16 +197,16 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 			if i == 0 && msgKindOf(err) == MsgInfo {
 				// nvi msgq puts the "-c option, 1: " prefix and the inverse
 				// video only on M_ERR messages.
-				out, inv = appendMarked(out, inv, m, false)
+				out, inv = appendMsg(out, inv, m, MsgInfo)
 				continue
 			}
 			if !sourced {
 				m = msgAt("-c option", errLine, m)
 			}
-			out, inv = appendMarked(out, inv, m, true)
+			out, inv = appendMsg(out, inv, m, MsgError)
 		}
 	case cur.msg != "" && cur.msg != status && !silent:
-		out, inv = appendMarked(out, inv, cur.msg, cur.msgKind == MsgError)
+		out, inv = appendMsg(out, inv, cur.msg, cur.msgKind)
 	}
 	switch {
 	case status != "":
@@ -275,16 +275,17 @@ func (e *Engine) AddStartupMessage(msg string) {
 
 // startupError adds an error message to the startup output.
 func (e *Engine) startupError(msg string) {
-	e.startupLine(msg, true)
+	e.startupLine(msg, MsgError)
 }
 
-// startupLine adds a line to the startup output; err marks an error message.
+// startupLine adds a line to the startup output: a message of the kind, or
+// a line of output (MsgNone).
 // What a startup source (EXINIT, an exrc file) writes goes there: nvi runs
 // the sources on the ex screen, so their output and their messages are
 // written on the terminal, and main then waits for Enter before vi starts
 // (common/main.c SC_SCR_EX, vi/vs_msg.c vs_msg; D427).
-func (e *Engine) startupLine(s string, err bool) {
-	e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, s, err)
+func (e *Engine) startupLine(s string, kind MessageKind) {
+	e.startupOut, e.startupInv = appendMsg(e.startupOut, e.startupInv, s, kind)
 }
 
 // ShowStartupOnScreen asks that the first screen show what the startup files
@@ -336,7 +337,7 @@ func (e *Engine) showStartupOnScreen() {
 // has none of it (D554).
 func (e *Engine) ShowOpenMessages() {
 	for _, m := range e.msgQueue {
-		e.startupLine(m.text, m.kind == MsgError)
+		e.startupLine(m.text, m.kind)
 	}
 	e.msgQueue = nil
 }
@@ -352,11 +353,11 @@ func (e *Engine) flushStartupMsg() {
 	if s.msg == "" || s.msg == e.statusMsg {
 		return
 	}
-	m, err := s.msg, s.msgKind == MsgError
-	if w := e.msgWhere(); err && w != "" && !strings.HasPrefix(m, w) && !strings.HasPrefix(m, "Error: "+w) {
+	m, kind := s.msg, s.msgKind
+	if w := e.msgWhere(); kind == MsgError && w != "" && !strings.HasPrefix(m, w) && !strings.HasPrefix(m, "Error: "+w) {
 		m = e.placeMsg(m)
 	}
-	e.startupLine(m, err)
+	e.startupLine(m, kind)
 	s.msg, s.msgKind = e.statusMsg, MsgNone
 	if s.msg != "" {
 		s.msgKind = MsgInfo
@@ -430,12 +431,34 @@ func appendMarked(lines []string, marks []bool, s string, mark bool) ([]string, 
 	return append(lines, s), marks
 }
 
+// appendMsg appends s, a message of the given kind, to lines as it is shown
+// (MessageText), and marks it when it is an error message. A line of output
+// (MsgNone) is appended as it is.
+func appendMsg(lines []string, marks []bool, s string, kind MessageKind) ([]string, []bool) {
+	if kind != MsgNone {
+		s = MessageText(s)
+	}
+	return appendMarked(lines, marks, s, kind == MsgError)
+}
+
+// exOutKind is the kind to write line i of exOut with: an error message, or a
+// line as it is (an informative message in it is MessageText already).
+func (e *Engine) exOutKind(i int) MessageKind {
+	if i < len(e.exOutInv) && e.exOutInv[i] {
+		return MsgError
+	}
+	return MsgNone
+}
+
 // TakeMessage returns and clears the pending status message, if any. A
 // line-oriented ex host prints it before the first prompt (e.g. the file-load
 // line at an ex-mode startup), where a screen host shows it on the status row.
 func (e *Engine) TakeMessage() (string, MessageKind) {
 	m, k := e.scr.msg, e.scr.msgKind
 	e.scr.msg, e.scr.msgKind = "", MsgNone
+	if k != MsgNone {
+		m = MessageText(m)
+	}
 	return m, k
 }
 
@@ -624,8 +647,11 @@ func (e *Engine) exFeedDone(err error, silent bool) ([]string, error) {
 			if e.scripted && e.ifName != "" && !sourced {
 				m = msgAt(e.ifName, e.ifLine, m)
 			}
-			isErr := i > 0 || msgKindOf(err) == MsgError
-			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, isErr)
+			kind := MsgError
+			if i == 0 {
+				kind = msgKindOf(err)
+			}
+			e.exOut, e.exOutInv = appendMsg(e.exOut, e.exOutInv, m, kind)
 		}
 	} else if e.scr.msg != "" && e.ExActive() {
 		// A command that put a vi screen in front (:q bringing back a
@@ -647,7 +673,7 @@ func (e *Engine) exFeedDone(err error, silent bool) ([]string, error) {
 			show = false
 		}
 		if show {
-			e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, m, e.scr.msgKind == MsgError)
+			e.exOut, e.exOutInv = appendMsg(e.exOut, e.exOutInv, m, e.scr.msgKind)
 		}
 		e.scr.msg = ""
 	}
@@ -713,7 +739,7 @@ func (e *Engine) ExInterrupt() string {
 		lines := e.exOut
 		e.exOut, e.exOutInv = nil, nil
 		if err != nil {
-			lines = append(lines, strings.Split(err.Error(), "\n")...)
+			lines = append(lines, strings.Split(MessageText(err.Error()), "\n")...)
 		}
 		return strings.Join(lines, "\n")
 	}
@@ -972,7 +998,7 @@ func (e *Engine) exVsplit(c *exCmd) error {
 // (Q line mode), otherwise appended to the in-screen transcript.
 func (e *Engine) exEcho(s string) {
 	if e.startup {
-		e.startupLine(s, false)
+		e.startupLine(s, MsgNone)
 		return
 	}
 	if e.exLineMode {
@@ -986,16 +1012,15 @@ func (e *Engine) exEcho(s string) {
 // an error message (kind MsgError), which nvi's ex writes in inverse video
 // (vi/vs_msg.c vs_msg, SA_INVERSE).
 func (e *Engine) exEchoMsg(s string, kind MessageKind) {
-	err := kind == MsgError
 	if e.startup {
-		e.startupLine(s, err)
+		e.startupLine(s, kind)
 		return
 	}
 	if e.exLineMode {
-		e.exOut, e.exOutInv = appendMarked(e.exOut, e.exOutInv, s, err)
+		e.exOut, e.exOutInv = appendMsg(e.exOut, e.exOutInv, s, kind)
 		return
 	}
-	e.scr.exTranscript, e.scr.exTranscriptInv = appendMarked(e.scr.exTranscript, e.scr.exTranscriptInv, s, err)
+	e.scr.exTranscript, e.scr.exTranscriptInv = appendMsg(e.scr.exTranscript, e.scr.exTranscriptInv, s, kind)
 }
 
 // showOutput presents multi-line command output: appended to the transcript in

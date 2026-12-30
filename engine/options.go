@@ -682,7 +682,7 @@ func (e *Engine) msgInfoQueued(m string) {
 	switch {
 	case e.batch || e.exSilent || e.silent:
 	case e.startup:
-		e.startupLine(m, false)
+		e.startupLine(m, MsgInfo)
 	case e.scr.mode == ModeExText:
 		e.exEchoMsg(m, MsgInfo)
 	default:

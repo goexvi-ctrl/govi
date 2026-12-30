@@ -176,13 +176,33 @@ func msgDisplayText(s string) string {
 	return b.String()
 }
 
+// MessageText is a message (nvi msgq, msgq_str) as it is written, on the
+// screen or on the terminal: nvi's msgq_str puts what the message quotes in
+// it through KEY_NAME (common/msg.c msg_print), so a control character, a
+// <tab> too, is shown as ^X and never reaches the terminal (D183). Lines of
+// output are not messages: a <tab> in one is a blank on vi's screen
+// (msgDisplayText), and ex prints them as they are. Text that has been
+// through it stays the same.
+func MessageText(s string) string {
+	return msgDisplayText(strings.ReplaceAll(s, "\t", "^I"))
+}
+
+// msgKindText is what the screen shows for s, a message, or a line of
+// output (MsgNone).
+func msgKindText(s string, kind MessageKind) string {
+	if kind == MsgNone {
+		return msgDisplayText(s)
+	}
+	return MessageText(s)
+}
+
 // msgColumns returns the screen columns each leading run of rs takes when
-// shown as a message (msgDisplayText): col[i] for rs[:i], len(rs)+1 entries.
-// A <tab> is one column, as msgDisplayText makes it a space.
+// shown as a message (MessageText): col[i] for rs[:i], len(rs)+1 entries.
+// A <tab> is the two columns of ^I.
 func msgColumns(rs []rune) []int {
 	col := make([]int, len(rs)+1)
 	for i, r := range rs {
-		w := 1
+		w := 2
 		if r != '\t' {
 			w = runeWidth(r, col[i], 8, false)
 		}
@@ -241,7 +261,7 @@ func msgCut(s string, cols int) string {
 // the screen continues on the next row (nvi's ex printing wraps its output at
 // the screen width, ex_prchars).
 func (a *msgArea) output(mtype MessageKind, text string) {
-	text = msgDisplayText(strings.ReplaceAll(text, "\t", " "))
+	text = msgKindText(text, mtype)
 	openEnd := false
 	for text != "" {
 		if a.lcontinue >= a.cols {
@@ -319,7 +339,7 @@ func (a *msgArea) message(mtype MessageKind, line string) {
 		padding += len(promptOneLine)
 	}
 	maxcols := a.cols - 1
-	rs := []rune(msgDisplayText(line))
+	rs := []rune(MessageText(line))
 	// col[i] is the number of screen columns rs[:i] takes. nvi measures
 	// the message in bytes; govi measures it in columns, so a line of wide
 	// characters is split where the screen ends.
@@ -398,7 +418,7 @@ func (a *msgArea) modeline(text string) {
 	if a.totalcount == 0 {
 		return
 	}
-	text = msgDisplayText(text)
+	text = MessageText(text)
 	if w := msgWidth(text); w < a.lcontinue {
 		text += strings.Repeat(" ", a.lcontinue-w)
 	}
@@ -585,7 +605,7 @@ func (e *Engine) msgFits(msg string) bool {
 	if cols < 1 {
 		return true
 	}
-	return msgWidth(msgDisplayText(msg)) <= cols-1
+	return msgWidth(MessageText(msg)) <= cols-1
 }
 
 // exResolve is nvi's vs_ex_resolve, run when a command typed on the colon

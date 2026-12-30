@@ -36,11 +36,11 @@ func (e *Engine) flushBeforeSuspend() {
 		return
 	}
 	for i, l := range e.exOut {
-		e.termWriteMsg(tr, l, i < len(e.exOutInv) && e.exOutInv[i])
+		e.termWriteMsg(tr, l, e.exOutKind(i))
 	}
 	e.exOut, e.exOutInv = nil, nil
 	if s := e.scr; s.msg != "" {
-		e.termWriteMsg(tr, s.msg, s.msgKind == MsgError)
+		e.termWriteMsg(tr, s.msg, s.msgKind)
 		s.msg, s.msgKind = "", MsgNone
 	}
 }

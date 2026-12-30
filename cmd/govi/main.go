@@ -429,7 +429,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		fe.Close()
 		entries, err := eng.ListRecoverable()
 		if err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
+			fmt.Fprintf(stderr, "%s: %s\n", progname, engine.MessageText(err.Error()))
 			return 1
 		}
 		if len(entries) == 0 {
@@ -448,7 +448,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	} else if opts.Recover {
 		if err := eng.Recover(openArgs[0]); err != nil {
 			fe.Close()
-			fmt.Fprintln(stderr, err) // nvi rcv_read's message has no prefix
+			fmt.Fprintln(stderr, engine.MessageText(err.Error())) // nvi rcv_read's message has no prefix
 			return 1
 		}
 	} else if len(openArgs) == 0 {
@@ -458,19 +458,19 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		tmpPath, err := eng.MakeTempFile()
 		if err != nil {
 			fe.Close()
-			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
+			fmt.Fprintf(stderr, "%s: %s\n", progname, engine.MessageText(err.Error()))
 			return 1
 		}
 		defer os.Remove(tmpPath)
 		if err := eng.Open(tmpPath); err != nil {
 			fe.Close()
-			fmt.Fprintf(stderr, "%s: %v\n", progname, err)
+			fmt.Fprintf(stderr, "%s: %s\n", progname, engine.MessageText(err.Error()))
 			return 1
 		}
 		eng.SetTemporary()
 	} else if err := eng.OpenArgs(openArgs); err != nil {
 		fe.Close()
-		fmt.Fprintf(stderr, "%s: %v\n", progname, err)
+		fmt.Fprintf(stderr, "%s: %s\n", progname, engine.MessageText(err.Error()))
 		return 1
 	}
 	if exMode || len(opts.Commands) > 0 {
@@ -861,10 +861,10 @@ func batchErrors(err error, lineno int, scripted bool) []string {
 	}
 	var se *engine.SourceError
 	if errors.As(err, &se) {
-		return []string{err.Error()}
+		return []string{engine.MessageText(err.Error())}
 	}
 	var lines []string
-	for _, m := range strings.Split(err.Error(), "\n") {
+	for _, m := range strings.Split(engine.MessageText(err.Error()), "\n") {
 		if m == "" {
 			continue
 		}
@@ -880,13 +880,13 @@ func scriptErrors(err error, lineno int) []string {
 	// line, not the script's (nvi msgq uses the innermost if_name).
 	var se *engine.SourceError
 	if errors.As(err, &se) {
-		return []string{err.Error()}
+		return []string{engine.MessageText(err.Error())}
 	}
 	var lines []string
 	// One line per message (a :set reports each bad argument). A system
 	// error (nvi M_SYSERR, "Error: name: reason") keeps its "Error: " in
 	// front of the place (common/msg.c).
-	for _, m := range strings.Split(err.Error(), "\n") {
+	for _, m := range strings.Split(engine.MessageText(err.Error()), "\n") {
 		if m == "" {
 			// A message nvi does not show in a script (an M_INFO one);
 			// the script still stops (D321).

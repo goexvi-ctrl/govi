@@ -174,7 +174,7 @@ func (e *Engine) exFile(c *exCmd) error {
 // message of the colon command, so it ends with a period (D192).
 func (e *Engine) exStatusLine(s string) {
 	if e.scr.mode == ModeExText {
-		e.printLine(s)
+		e.printLine(MessageText(s))
 		return
 	}
 	e.scr.msg, e.scr.msgKind = s, MsgInfo

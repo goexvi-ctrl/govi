@@ -261,3 +261,19 @@ func TestRun_batchLispFlag(t *testing.T) {
 		}
 	}
 }
+
+// D183: a control character a message quotes is written as ^X; a line of
+// output is written as it is. The lines are nvi's.
+func TestRun_batchMessageControlChars(t *testing.T) {
+	for _, c := range []struct{ script, stdout string }{
+		{"set nu\r\n", "script, 1: set: no nu^M option: 'set all' gives all option values\n"},
+		{"so no\x01\x1bfile\n", "Error: script, 1: no^A^[file: No such file or directory\n"},
+		{"cd /no\x16\tne\n", "Error: script, 1: /no^Ine: No such file or directory\n"},
+		{"1p\nset tags=x\x01y|set tags?\nq\n", "a\ntags=\"x\x01y\"\n"},
+	} {
+		_, stdout, stderr := runBatchIO(t, "goex", []string{"-s", writeFixture(t, "a\nb\n")}, true, c.script)
+		if stdout != c.stdout || stderr != "" {
+			t.Errorf("%q: stdout %q (stderr %q), want %q", c.script, stdout, stderr, c.stdout)
+		}
+	}
+}

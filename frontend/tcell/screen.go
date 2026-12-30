@@ -529,7 +529,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 				fmt.Fprintln(out, o)
 			}
 			if cerr != nil {
-				for _, m := range strings.Split(cerr.Error(), "\n") {
+				for _, m := range strings.Split(engine.MessageText(cerr.Error()), "\n") {
 					if m != "" {
 						printMsgLine(out, m, f.eng.InverseErrors())
 					}
@@ -677,7 +677,7 @@ func (f *Frontend) exScroll(out *os.File) {
 	lines, err := f.eng.ExScroll()
 	if err != nil {
 		fmt.Fprintln(out)
-		printMsgLine(out, err.Error(), f.eng.InverseErrors())
+		printMsgLine(out, engine.MessageText(err.Error()), f.eng.InverseErrors())
 		return
 	}
 	// nvi goes to a new line and back up over the prompt, which shows at the

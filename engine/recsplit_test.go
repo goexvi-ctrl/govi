@@ -356,7 +356,7 @@ func TestStartupOnScreenThenRecoveryNotice(t *testing.T) {
 	b := writeTemp(t, t.TempDir(), "b.txt", "one\ntwo\n")
 	writeRecFile(t, recdir, "recover.b.txt.1", b, "x\n")
 	e.ShowStartupOnScreen()
-	e.startupLine("rc, 1: an error", true)
+	e.startupLine("rc, 1: an error", MsgError)
 	if err := e.Open(b); err != nil {
 		t.Fatal(err)
 	}

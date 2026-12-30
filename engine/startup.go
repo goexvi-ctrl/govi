@@ -89,7 +89,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 					// msgq puts the place, and the inverse video, only
 					// on an M_ERR message ("The tags stack is empty"
 					// has neither; D390).
-					e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, m, false)
+					e.startupOut, e.startupInv = appendMsg(e.startupOut, e.startupInv, m, MsgInfo)
 					continue
 				}
 				e.startupError(msgAt(name, e.ifLine, m))

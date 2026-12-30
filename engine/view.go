@@ -50,7 +50,7 @@ func (v view) Message() (string, MessageKind) {
 		return fitStatus(confirmPrompt, v.s.statusCols()), MsgNone
 	}
 	if v.s.msg != "" {
-		return fitStatus(msgDisplayText(v.s.msg), v.s.statusCols()), v.s.msgKind
+		return fitStatus(msgKindText(v.s.msg, v.s.msgKind), v.s.statusCols()), v.s.msgKind
 	}
 	if v.s.lingerShown() {
 		return v.s.linger, v.s.lingerKind
@@ -73,7 +73,7 @@ func (v view) WindowTitle() string {
 	if !v.s.opts.Bool("windowname") {
 		return ""
 	}
-	return strings.ReplaceAll(msgDisplayText(v.s.statusName()), "\n", "^J")
+	return strings.ReplaceAll(MessageText(v.s.statusName()), "\n", "^J")
 }
 
 func (v view) Modified() bool { return v.s.dirty() }
@@ -137,7 +137,7 @@ func (v view) MessageInverse() []Span {
 	if s.msgKind != MsgError {
 		return nil
 	}
-	return []Span{{Start: 0, End: len([]rune(msgDisplayText(s.msg))), Style: StyleReverse}}
+	return []Span{{Start: 0, End: len([]rune(MessageText(s.msg))), Style: StyleReverse}}
 }
 
 func (v view) PendingOutputFirst() bool {
@@ -207,9 +207,9 @@ func (sv screenView) Message() (string, MessageKind) {
 		return sv.colonDisplayMessage(), MsgNone
 	}
 	if sv.s.msg != "" {
-		return fitStatus(msgDisplayText(sv.s.msg), sv.s.statusCols()), sv.s.msgKind
+		return fitStatus(msgKindText(sv.s.msg, sv.s.msgKind), sv.s.statusCols()), sv.s.msgKind
 	}
-	return fitStatus(msgDisplayText(sv.modeline()), sv.s.statusCols()), MsgNone
+	return fitStatus(MessageText(sv.modeline()), sv.s.statusCols()), MsgNone
 }
 
 // modeline builds nvi's persistent per-screen status divider (vi/vs_refresh.c
@@ -252,7 +252,7 @@ func splitModelineName(name string, maxCols int) string {
 	if maxCols < 1 {
 		maxCols = 1
 	}
-	r := []rune(msgDisplayText(name))
+	r := []rune(MessageText(name))
 	start := 0
 	for i := len(r) - 1; i >= 0; i-- {
 		if r[i] == '/' {

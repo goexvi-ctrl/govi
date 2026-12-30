@@ -1037,7 +1037,7 @@ func (e *Engine) recoveryNotice(m string) {
 	case e.inColon:
 		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgInfo})
 	case e.rcvAtStartup || e.startup:
-		e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, m, false)
+		e.startupOut, e.startupInv = appendMsg(e.startupOut, e.startupInv, m, MsgInfo)
 	default:
 		e.recoverMsgs = append(e.recoverMsgs, queuedMsg{text: m, kind: MsgInfo})
 	}

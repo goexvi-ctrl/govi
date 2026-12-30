@@ -318,7 +318,7 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 		}
 		if err := in.eng.LoadStartup(); err != nil {
 			// A startup file that cannot be read ends the editor (D391).
-			setStartError(err.Error())
+			setStartError(engine.MessageText(err.Error()))
 			abandonStart(in)
 			return 0
 		}
@@ -345,7 +345,7 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 		err := in.eng.Open(p)
 		in.eng.SetRecoveryCheck(true)
 		if err != nil {
-			setStartError(err.Error())
+			setStartError(engine.MessageText(err.Error()))
 			abandonStart(in)
 			return 0
 		}
