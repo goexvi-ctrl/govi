@@ -470,7 +470,7 @@ func (e *Engine) prepBang(cmd string) (string, error) {
 // or ex's closing "!" -- to the ex output/transcript in ex mode, or the message
 // line in vi mode (nvi vs_update; later reporting may overwrite it there).
 func (e *Engine) bangEcho(s string) {
-	if e.exSilent {
+	if e.silentNow() {
 		return
 	}
 	if e.startup {
@@ -878,7 +878,8 @@ func (e *Engine) readFromCommand(cmd string) (lines []buffer.Image, failed, err 
 		}
 		e.exEcho(echo)
 	} else if modified {
-		e.bangEcho("!" + cmd)
+		// As bangEcho in vi, but in a silent session too.
+		e.scr.msg, e.scr.msgKind = "!"+cmd, MsgNone
 	}
 	if e.noShell() {
 		return nil, nil, errors.New(noShellMsg) // ex_filter (D365)

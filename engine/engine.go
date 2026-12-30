@@ -651,6 +651,19 @@ func (e *Engine) Scripted() bool { return e.scripted }
 // the batch host), as opposed to one ExBatchLine.
 func (e *Engine) SilentSession() bool { return e.silent || e.batch }
 
+// silentNow reports nvi's SC_EX_SILENT for the command being run: a silent
+// session, or a line a host runs silently.
+func (e *Engine) silentNow() bool { return e.exSilent || e.SilentSession() }
+
+// infoMsg puts an informative message (nvi M_INFO) on the message line. A
+// silent session drops it, in vi too (common/msg.c, SC_EX_SILENT; D485).
+func (e *Engine) infoMsg(m string) {
+	if e.silentNow() {
+		return
+	}
+	e.scr.msg, e.scr.msgKind = m, MsgInfo
+}
+
 // EndScript ends a scripted ex session whose command failed (nvi ex.c
 // returns 1 when G_SCRIPTED). The host exits 1.
 func (e *Engine) EndScript() {

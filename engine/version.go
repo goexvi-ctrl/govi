@@ -39,7 +39,6 @@ func VersionString() string {
 }
 
 func (e *Engine) exVersion(*exCmd) error {
-	e.scr.msg = VersionString()
-	e.scr.msgKind = MsgInfo
+	e.infoMsg(VersionString())
 	return nil
 }

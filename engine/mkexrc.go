@@ -52,7 +52,7 @@ func (e *Engine) exMkexrc(c *exCmd) error {
 	if err := f.Close(); err != nil {
 		return mkexrcErr(name, err)
 	}
-	e.scr.msg, e.scr.msgKind = "New exrc file: "+name, MsgInfo
+	e.infoMsg("New exrc file: " + name)
 	return nil
 }
 

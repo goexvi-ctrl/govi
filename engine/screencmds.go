@@ -385,7 +385,7 @@ func (e *Engine) displayTags() error {
 	s := e.scr
 	n := len(s.tagStack)
 	if n == 0 {
-		s.msg, s.msgKind = tagStackEmptyMsg, MsgInfo
+		e.infoMsg(tagStackEmptyMsg)
 		return nil
 	}
 	cols := s.statusCols()
@@ -464,7 +464,7 @@ func formatTagLine(num int, first bool, file, tag string, current bool, cols int
 // width, with each over-long name wrapped to the terminal width.
 func (e *Engine) displayScreens() error {
 	if len(e.bg) == 0 {
-		e.scr.msg, e.scr.msgKind = "No background screens to display", MsgInfo
+		e.infoMsg("No background screens to display")
 		return nil
 	}
 	cols := e.scr.statusCols()
@@ -524,7 +524,7 @@ func (e *Engine) displayBuffers() error {
 	order := regs.Order()
 	def := regs.Get(0)
 	if len(order) == 0 && def.Empty() {
-		e.scr.msg, e.scr.msgKind = "No cut buffers to display", MsgInfo
+		e.infoMsg("No cut buffers to display")
 		return nil
 	}
 	var lines []string

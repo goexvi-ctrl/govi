@@ -141,7 +141,7 @@ func (e *Engine) cscopeDrain(cont *cscopeCont) error {
 		e.queueMsg()
 	}
 	if len(cont.matches) == 0 {
-		e.scr.msg, e.scr.msgKind = "No matches for query", MsgInfo
+		e.infoMsg("No matches for query")
 		return nil
 	}
 	// The group's tag is the query as nvi's create_cs_cmd stores it in

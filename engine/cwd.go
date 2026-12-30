@@ -201,8 +201,7 @@ func (e *Engine) exCd(c *exCmd) error {
 		abs, err := e.cdTo(base + "/" + dir)
 		if err == nil {
 			e.cwd = abs
-			e.scr.msg = fmt.Sprintf("New current directory: %s", abs)
-			e.scr.msgKind = MsgInfo
+			e.infoMsg("New current directory: " + abs)
 			return nil
 		}
 		cdErr = err

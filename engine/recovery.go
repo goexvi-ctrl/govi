@@ -1112,7 +1112,7 @@ func (e *Engine) exPreserve(c *exCmd) error {
 		return fileSysErr(snap, err)
 	}
 	e.preserved = append(e.preserved, snap)
-	e.scr.msg, e.scr.msgKind = "File preserved", MsgInfo
+	e.infoMsg("File preserved")
 	return nil
 }
 

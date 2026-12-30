@@ -94,12 +94,21 @@ func (s *screen) modRpt() string {
 	return b.String()
 }
 
+// modRpt is s.modRpt for a report that is shown: a silent session has none.
+func (e *Engine) modRpt(s *screen) string {
+	msg := s.modRpt()
+	if e.silentNow() {
+		return ""
+	}
+	return msg
+}
+
 // viReport shows the report at the end of a vi command (nvi vs_resolve).
 // A message the command left is joined by "; " (vs_msg); with output
 // waiting at a continue prompt, the report comes once it is dismissed.
 func (e *Engine) viReport() {
 	s := e.scr
-	msg := s.modRpt()
+	msg := e.modRpt(s)
 	if msg == "" {
 		return
 	}
@@ -120,7 +129,7 @@ func (e *Engine) viReport() {
 // own: the two then wait at "Press any key to continue" (vs_msg draws the
 // divider for the second line, vs_resolve waits with SCROLL_W).
 func (e *Engine) colonReport() {
-	if msg := e.scr.modRpt(); msg != "" {
+	if msg := e.modRpt(e.scr); msg != "" {
 		e.afterColonMsg(MsgInfo, msg)
 	}
 }
@@ -171,11 +180,7 @@ func (e *Engine) joinInterrupted(rpt string) {
 // messages as they are made.
 func (e *Engine) exReport() {
 	s := e.scr
-	if e.exSilent {
-		s.modRpt()
-		return
-	}
-	msg := s.modRpt()
+	msg := e.modRpt(s)
 	if msg == "" {
 		return
 	}

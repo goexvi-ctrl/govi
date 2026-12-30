@@ -59,3 +59,52 @@ func TestExSilentNotScriptedD485(t *testing.T) {
 		t.Fatalf("nosuch lines %+v", lines)
 	}
 }
+
+// TestSilentSessionInfoD485: a silent session at a terminal shows no
+// informative message and no change report, in ex or in vi; errors, output
+// that was asked for and :f stay (nvi common/msg.c, SC_EX_SILENT).
+func TestSilentSessionInfoD485(t *testing.T) {
+	const text = "a\nb\nc\nd\ne\nf\ng\nh\n"
+	quiet := []string{"display b", "w! new", "w! >>new", "r new", "1,7d", "u", "ve", "ab", "map", "map!",
+		"display t", "display s", "tagp", "mk! rc", "cd ."}
+	t.Chdir(t.TempDir())
+
+	e, _, _ := newTestEngine(t, text)
+	e.SetExSilent()
+	e.EnterEx()
+	e.TakeMessage()
+	for _, c := range quiet {
+		if out, _ := e.ExFeedResult(c); len(out) != 0 {
+			t.Errorf("ex :%s: %v, want nothing", c, out)
+		}
+	}
+	if out, _ := e.ExFeedResult("!echo hi"); len(out) != 1 || out[0].Text != "hi" {
+		t.Errorf("ex :!echo hi: %v, want only hi", out)
+	}
+	for _, c := range []string{"set report?", "f", "1p", "zzz", "display c"} {
+		if out, _ := e.ExFeedResult(c); len(out) != 1 {
+			t.Errorf("ex :%s: %v, want one line", c, out)
+		}
+	}
+
+	e, _, _ = newTestEngine(t, text)
+	e.SetExSilent()
+	var keys []string
+	for _, c := range quiet {
+		keys = append(keys, ":"+c+"\r")
+	}
+	for _, k := range append(keys, "1G7dd") {
+		drive(e, k)
+		if m := e.scr.msg; m != "" || e.scr.marea != nil {
+			t.Errorf("vi %q: message %q, area %v", k, m, e.scr.marea != nil)
+		}
+	}
+	ctrlKey(e, 't')
+	if e.scr.msg != "" {
+		t.Errorf("^T: message %q", e.scr.msg)
+	}
+	ctrlKey(e, 'g')
+	if e.scr.msg == "" {
+		t.Error("^G: no message")
+	}
+}

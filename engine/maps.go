@@ -47,9 +47,9 @@ func (e *Engine) exMap(c *exCmd) error {
 		if lines := mapListing(table); len(lines) > 0 {
 			e.showOutput(lines)
 		} else if c.force {
-			e.scr.msg, e.scr.msgKind = "No input map entries", MsgInfo
+			e.infoMsg("No input map entries")
 		} else {
-			e.scr.msg, e.scr.msgKind = "No command map entries", MsgInfo
+			e.infoMsg("No command map entries")
 		}
 		return nil
 	}
@@ -172,7 +172,7 @@ func (e *Engine) exAbbreviate(c *exCmd) error {
 		if lines := mapListing(e.scr.maps.abbrev); len(lines) > 0 {
 			e.showOutput(lines)
 		} else {
-			e.scr.msg, e.scr.msgKind = "No abbreviations to display", MsgInfo
+			e.infoMsg("No abbreviations to display")
 		}
 		return nil
 	}

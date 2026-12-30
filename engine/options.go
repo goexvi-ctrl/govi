@@ -680,7 +680,7 @@ func (e *Engine) msgErrQueued(m string) {
 // carries no place, and a silent session drops it.
 func (e *Engine) msgInfoQueued(m string) {
 	switch {
-	case e.batch || e.exSilent || e.silent:
+	case e.silentNow():
 	case e.startup:
 		e.startupLine(m, MsgInfo)
 	case e.scr.mode == ModeExText:

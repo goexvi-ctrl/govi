@@ -135,7 +135,7 @@ func (e *Engine) runBangNoRange(cmd string) error {
 	// ex_bang).
 	warn := ""
 	if e.scr.dirty() && !e.scr.opts.Bool("autowrite") &&
-		e.scr.opts.Bool("warn") && !e.startup && !e.exSilent {
+		e.scr.opts.Bool("warn") && !e.startup && !e.silentNow() {
 		warn = "File modified since last write."
 	}
 	if onTerm {

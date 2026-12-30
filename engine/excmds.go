@@ -752,7 +752,7 @@ func (e *Engine) exWrite(c *exCmd) error {
 		// nvi (common/exf.c): "<name>: appended: N lines, M characters" for an
 		// append, otherwise "<name>: N lines, M characters"; a file that did
 		// not exist is a "new file:", appended to or not.
-		e.scr.msg, e.scr.msgKind = e.writeMsg(target, wasNew, appendMode, noeol, n, b), MsgInfo
+		e.infoMsg(e.writeMsg(target, wasNew, appendMode, noeol, n, b))
 		return nil
 	}
 	// Save resolves the name against the current directory at write time; pass it
@@ -981,7 +981,7 @@ func (e *Engine) save(path string, force bool, hint string) error {
 	// nvi write message (common/exf.c): "<name>: [new file: ]N lines, M
 	// characters" -- no quotes, and the count is bytes but labeled "characters"
 	// (historic). Matches the file-open status wording.
-	e.scr.msg, e.scr.msgKind = e.writeMsg(given, wasNew, false, noeol, n, b), MsgInfo
+	e.infoMsg(e.writeMsg(given, wasNew, false, noeol, n, b))
 	return nil
 }
 
@@ -1438,7 +1438,7 @@ func (e *Engine) exRead(c *exCmd) error {
 	}
 	s.clampCursor()
 	if readMsg != "" {
-		s.msg, s.msgKind = readMsg, MsgInfo
+		e.infoMsg(readMsg)
 	}
 	return nil
 }

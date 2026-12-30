@@ -270,7 +270,7 @@ var errVisualNoTerm = errors.New("")
 // silent mode (nvi SC_EX_SILENT, set by -s or a script on standard input)
 // does not show; the command fails all the same (D321).
 func (e *Engine) infoFail(msg string) error {
-	if e.exSilent || e.silent {
+	if e.silentNow() {
 		return errQuiet
 	}
 	return &infoErr{msg}
@@ -524,7 +524,7 @@ func (e *Engine) runColon(line string) {
 		e.afterColonMsg(MsgError, "Interrupted")
 		if alone && s.exInput == nil {
 			// The report joins it: nothing finished that line (vs_msg).
-			if rpt := s.modRpt(); rpt != "" {
+			if rpt := e.modRpt(s); rpt != "" {
 				e.joinInterrupted(rpt)
 			}
 		}

@@ -210,7 +210,7 @@ func (e *Engine) exTagPrev(c *exCmd) error {
 	if len(s.tagMatches) == 0 {
 		// nvi ex_tag_prev reports it (M_INFO) and succeeds, unlike
 		// :tagnext, so a script goes on.
-		s.msg, s.msgKind = tagStackEmptyMsg, MsgInfo
+		e.infoMsg(tagStackEmptyMsg)
 		return nil
 	}
 	if s.tagMatchIdx <= 0 {
@@ -667,7 +667,7 @@ const tagStackEmptyMsg = "The tags stack is empty"
 // jump (nvi v_tagpop, an unforced :tagpop).
 func (e *Engine) tagPop() error {
 	if len(e.scr.tagStack) == 0 {
-		return &infoErr{tagStackEmptyMsg} // M_INFO: not in inverse video
+		return e.infoFail(tagStackEmptyMsg) // M_INFO: not in inverse video
 	}
 	return e.tagPopTo(len(e.scr.tagStack)-1, false)
 }
