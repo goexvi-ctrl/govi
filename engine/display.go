@@ -281,7 +281,8 @@ func appendFoldWidths(widths []int32, runes []rune, start, tabstop int, list boo
 // control character is (^X) if it is one, else as \xNN, or as \ooo with
 // octal set. A <tab> is a control character: it still expands to the tabstop (nvi
 // vs_line.c handles it before the character name). With octal set, a C1
-// control character, which is always shown by its name, is shown as \ooo too.
+// control character and a raw file byte, which are always shown by name, are
+// shown as \ooo too (D451, D566).
 // A nil *PrintSet is an empty noprint with nooctal.
 type PrintSet struct {
 	NoPrint []rune
@@ -289,7 +290,7 @@ type PrintSet struct {
 }
 
 // name returns the cells a noprint character, or with octal set a C1 control
-// character, is shown as, or false when r is neither (or is a control
+// character or a raw file byte, is shown as, or false when r is neither (or is a control
 // character, which already shows as ^X).
 func (ps *PrintSet) name(r rune) ([]rune, bool) {
 	if ps == nil || r < 0x20 || r == 0x7f {
@@ -300,8 +301,10 @@ func (ps *PrintSet) name(r rune) ([]rune, bool) {
 			return ps.byteName(r), true
 		}
 	}
-	if ps.Octal && isC1(r) {
-		return ps.byteName(r), true
+	if ps.Octal {
+		if _, ok := hexName(r); ok {
+			return ps.byteName(r), true
+		}
 	}
 	return nil, false
 }

@@ -365,7 +365,7 @@ auditing reads of each name outside `engine/options.go`.
 | `msgcat` | yes | ⚙️ | ⚙️ | message catalogs not used. Deliberate difference (D139): nvi reports an unreadable catalog path; govi stores it silently |
 | `noprint` | yes | 🟡 | 🟡 | characters listed show as `\xNN` (`\ooo` with `octal`) on the screen and in `:p`, `:l`, `:#`; control characters stay `^X`; not applied to messages or the colon line. Open: D140 `print` has no effect, so with a character in both strings nvi shows it as is |
 | `number` | yes | ✅ | ✅ | |
-| `octal` | yes | 🟡 | 🟡 | with `noprint` or a non-printable character, shows `\ooo` instead of `\xNN` (C1 characters: `\205`). Open: D566 an invalid UTF-8 byte shows as `\xff` in govi and `\377` in nvi (nvi works by bytes, so there a valid multibyte character also comes out as octal bytes) |
+| `octal` | yes | ✅ | ✅ | with `noprint` or a non-printable character, shows `\ooo` instead of `\xNN`: C1 characters (`\205`) and bytes that are not valid UTF-8 (`\377`). Difference: nvi works by bytes, so there a valid multibyte character also comes out as octal bytes; and it uses `octal` for a file name in a message too, where govi does not (see D566) |
 | `open` | yes | ⚙️ | ⚙️ | out of scope |
 | `optimize` | yes | ⚙️ | ⚙️ | out of scope (terminal draw hint) |
 | `paragraphs` | yes | ✅ | ✅ | `{`/`}` stop at these macros and the `sections` ones. Deliberate difference (D518): with both options empty govi stops at no macro; nvi keeps the last non-empty list |
@@ -514,7 +514,7 @@ Differences that belong to no single command or option above.
   and 12 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (48 match nvi, 13
+- **Options:** 76 nvi options are settable: 61 are functional (49 match nvi, 12
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
@@ -527,9 +527,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  485 are fixed or closed (they match nvi now, apart from remainders noted in
+  486 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 18 are open. Every open one is cited above by its number.
+  part) and 17 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

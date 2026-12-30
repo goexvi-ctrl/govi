@@ -720,7 +720,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once -- decided: keep govi for the `<Esc>` that ends a map; a typed one is held as in nvi
 - level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
 - level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
-- level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
+- [FIXED] level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
 - level 5: [D567](#D567) -- autowrite before :! shows a write message in govi
 
 These were not given a level:
@@ -5974,6 +5974,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D305 fix agent (batch), 2026-12-08
 - Notes: nvi bug; record only, keep govi.
 - **Decided (user, 2026-12-08):** keep govi (nvi bug).
+- Note (2026-12-29): in a script `set list`, `p` prints the line without the `$` in nvi, with it in govi.
 - Found by: D305 fix agent
 
 <a id="D332"></a>
@@ -9338,7 +9339,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D566"></a>
 
-### D566 -- octal: an invalid UTF-8 byte
+### D566 -- octal: an invalid UTF-8 byte [FIXED]
 - Kind: display
 - Operation(s): `:set octal` with `:l` and the screen
 - Fixture: a line `a`, byte 0xff, `b`
@@ -9347,6 +9348,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `a\xffb$`. C1 characters match (`\205`); a valid multibyte character is printed as itself in govi and as octal bytes in nvi ([D472](#D472), deliberate).
 - Reproduced: main session and parity review (batch), 2026-12-10
 - Notes: related [D451](#D451), [D243](#D243).
+- Fixed (2026-12-29, user: follow nvi in the C locale): with `octal` set, a byte that is not valid UTF-8 shows as `\ooo` on the screen and in `:p`, `:l` and `:nu`, as C1 characters did. Without it the byte stays `\xNN`, in any locale: nvi's raw byte in a UTF-8 locale is not copied, as a terminal cannot show it. Left: a file name with such a byte in a message (`:f`): nvi follows `octal` there too (`a\377b`); govi shows `\xNN` in vi, and writes the byte itself in ex mode. Compared with nvi in the C locale on the screen (folded lines, `list`, `number`, `leftright`, cursor columns, edits) and in ex. Test: TestRawByteOctal (engine/unicodedisplay_test.go).
 - Found by: main session, 2026-12-10
 
 <a id="D567"></a>

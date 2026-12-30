@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -76,6 +77,42 @@ func TestC1ControlExPrint(t *testing.T) {
 	}
 	if got := exOut(t, e, "set octal", "1p"); !slices.Equal(got, []string{`a\200b`}) {
 		t.Fatalf("octal 1p = %q", got)
+	}
+}
+
+// D566: with octal set a byte that is not valid UTF-8 is \ooo as well, on the
+// screen and in ex output, in the same four columns; the text is not changed.
+func TestRawByteOctal(t *testing.T) {
+	e, _, path := newTestEngine(t, "a\xffb\xc3\u00e9\n")
+	e.exExecute("set octal")
+	if got := screenRow(e, 1); got != `a\377b\303é` {
+		t.Fatalf("octal screen row %q", got)
+	}
+	if w := e.scr.displayWidth(1); w != 11 {
+		t.Fatalf("display width %d, want 11", w)
+	}
+	drive(e, "2l")
+	if got := e.scr.displayCursorColOf(1, e.scr.cursor.Col); got != 5 {
+		t.Fatalf("2l: display col %d, want 5", got)
+	}
+	e.exExecute("set list")
+	if got := screenRow(e, 1); got != `a\377b\303é$` {
+		t.Fatalf("octal list row %q", got)
+	}
+	e.exExecute("set nooctal nolist")
+	if got := screenRow(e, 1); got != `a\xffb\xc3é` {
+		t.Fatalf("nooctal screen row %q", got)
+	}
+	drive(e, "x:w\r")
+	if b, err := os.ReadFile(path); err != nil || string(b) != "a\xff\xc3\u00e9\n" {
+		t.Fatalf("file %q, %v", b, err)
+	}
+
+	e = exModeEngine(t, "a\xffb\n", 80)
+	for _, c := range [][2]string{{"1p", `a\377b`}, {"1l", `a\377b$`}, {"1nu", `     1  a\377b`}} {
+		if got := exOut(t, e, "set octal", c[0]); !slices.Equal(got, []string{c[1]}) {
+			t.Errorf("octal %s = %q, want %q", c[0], got, c[1])
+		}
 	}
 }
 
