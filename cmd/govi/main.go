@@ -532,10 +532,28 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 
 	stopIntr()
 	runEditor(fe)
+	if f, ok := fe.(interface{ StartError() error }); ok && f.StartError() != nil {
+		fmt.Fprintln(stderr, startErrorMsg(progname, f.StartError()))
+		return 1
+	}
 	if eng.ScriptFailed() {
 		return 1
 	}
 	return 0
+}
+
+// noTerminalMsg is nvi's message for vi mode without a terminal.
+const noTerminalMsg = "ex/vi: Vi's standard input and output must be a terminal"
+
+// startErrorMsg is the message for a screen that did not start. The screen is
+// /dev/tty, whatever standard input and output are, so "grep -l x * | xargs vi"
+// works, where nvi refuses. With no terminal at all the message is nvi's (D545).
+func startErrorMsg(progname string, err error) string {
+	var pe *fs.PathError
+	if errors.As(err, &pe) && pe.Path == "/dev/tty" {
+		return noTerminalMsg
+	}
+	return fmt.Sprintf("%s: cannot initialize terminal: %v", progname, err)
 }
 
 // catchStartupInterrupts passes a SIGINT -- the terminal is still in cooked
@@ -818,7 +836,7 @@ func runScriptLine(eng *engine.Engine, cmd string, lineno int, stdout, stderr io
 		}
 		return false
 	}
-	fmt.Fprintln(stderr, "ex/vi: Vi's standard input and output must be a terminal")
+	fmt.Fprintln(stderr, noTerminalMsg)
 	return false
 }
 

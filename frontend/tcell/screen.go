@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -86,6 +85,8 @@ type Frontend struct {
 	// may still come.
 	raw     *rawTty
 	cutLate bool
+
+	startErr error // see StartError
 
 	inEventBurst bool
 	paintPending bool
@@ -212,7 +213,7 @@ func (f *Frontend) Run() {
 			continue
 		}
 		if err := f.ensureScreen(); err != nil {
-			fmt.Fprintf(os.Stderr, "%s: cannot initialize terminal: %v\n", filepath.Base(os.Args[0]), err)
+			f.startErr = err
 			return
 		}
 		// Entering (or returning to) vi: repaint the full-screen display.
@@ -224,6 +225,9 @@ func (f *Frontend) Run() {
 		}
 	}
 }
+
+// StartError is the reason the screen could not start, which ended Run, or nil.
+func (f *Frontend) StartError() error { return f.startErr }
 
 // relaySignals passes the signals of in on to the channel it returns, until
 // stop is called. A fatal one is also reported to the engine at once

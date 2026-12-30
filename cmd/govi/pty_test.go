@@ -60,7 +60,12 @@ func startPtySession(t *testing.T, progname string, args ...string) *ptySession 
 		bin = link
 	}
 	// -N: the tests do not look for recovery files on open.
-	cmd := exec.Command(bin, append([]string{"-n", "-N"}, args...)...)
+	return startPtyCmd(t, exec.Command(bin, append([]string{"-n", "-N"}, args...)...))
+}
+
+// startPtyCmd starts cmd on a fresh PTY.
+func startPtyCmd(t *testing.T, cmd *exec.Cmd) *ptySession {
+	t.Helper()
 	// The shell is /bin/sh, not the user's: :! runs $SHELL, and a shell's
 	// own line reading may set the terminal's modes (ksh's read builtin
 	// turns off icanon and echo), which would hide what govi set.

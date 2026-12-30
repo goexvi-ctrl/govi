@@ -699,7 +699,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
 - [FIXED] level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
 - [FIXED] level 2: [D544](#D544) -- initial '' mark in ex batch mode (variant of D068)
-- level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent)
+- [KEEP] level 3: [D545](#D545) -- vi -v with piped stdin: exit 1 vs 0 (variant of D337; harness-dependent) -- decided: govi uses the terminal when there is one; without one it fails as nvi does (fixed)
 - [FIXED] level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
 - [KEEP] level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058) -- decided: keep govi
 - [FIXED] level 2: [D548](#D548) -- \<Esc>O / \<Esc>[ in one burst swallowed by govi (variant of D373; timing)
@@ -928,6 +928,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D525](#D525) | KEEP | `:w ./f` writes the current file `f` | user (2026-12-29) |
 | [D529](#D529) | KEEP | `:set window=0` is stored as 1 (nvi keeps 0 and crashes in vi) | user (2026-12-29) |
 | [D535](#D535) | KEEP | no bell, or "pending commands discarded", for a failed command with a `\|` in its own pattern or text (nvi bug) | user (2026-12-29) |
+| [D545](#D545) | KEEP | vi mode with standard input or output redirected uses the terminal (`xargs vi`); nvi refuses | user (2026-12-29) |
 | [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
@@ -9038,7 +9039,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D545"></a>
 
-### D545 -- `vi -v f` with stdin a pipe: nvi refuses with exit 1, govi tries /dev/tty and exits 0
+### D545 -- `vi -v f` with stdin a pipe: nvi refuses with exit 1, govi tries /dev/tty and exits 0 [KEEP]
 - Kind: behavior
 - Operation(s): starting vi mode when stdin is not a terminal
 - Fixture: `f`
@@ -9047,6 +9048,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: opens /dev/tty; with no controlling terminal it prints `govi: cannot initialize terminal: open /dev/tty: device not configured` and exits 0.
 - Reproduced: hunt3 (files F19, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: extends [D337](#D337) and [D485](#D485) (fixed: `:vi` from a script gives the nvi message and exit 1), which did not cover starting in vi mode. The case needs a harness without a controlling tty; with one, govi would run on /dev/tty while nvi still refuses. The exit status 0 after a failed terminal setup looks like the govi bug.
+- KEEP (user, 2026-12-29): at a terminal, vi mode works with standard input or output redirected (`vi f </dev/null`, `vi f >out`, `grep -l foo *.c | xargs vi`), where nvi refuses. Do not ask about it again. ex is different and the same as nvi: input that is not a terminal is its script, so `| xargs ex` reads an empty one and ends at once (`xargs -o ex` is interactive).
+- Fixed (2026-12-29, user): with no terminal at all govi prints nvi's message on standard error and exits 1. Left: the messages of a failed `-t` waiting for the screen, which nvi writes there too, are not shown. Test: `cmd/govi/noterminal_d545_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D546"></a>

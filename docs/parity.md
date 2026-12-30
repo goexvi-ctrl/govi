@@ -459,7 +459,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | `file ...` args | yes | ✅ | multiple files build the args list. Deliberate differences: the file-entry status line reads "f: 5 lines, 30 characters" where nvi says "f: unmodified: line 1", with no "N files to edit" (D193); on an unreadable file govi exits with `govi: Error: ...` where nvi opens the editor and shows the error (D310) |
 | no file | yes | ✅ | throwaway `$TMPDIR/vi.*` buffer, removed on exit |
 | argv[0] `ex`/`nex` -> ex mode | yes | ✅ | govi adds the `goex` spelling (symlink/hardlink to the binary) |
-| `-e` (ex mode) / `-v` (vi mode) | yes | 🟡 | with both, the last one wins, as in nvi. Open: D545 `vi -v f` with stdin a pipe: nvi refuses ("Vi's standard input and output must be a terminal", exit 1); govi tries /dev/tty and, with none, prints `cannot initialize terminal` and exits 0 |
+| `-e` (ex mode) / `-v` (vi mode) | yes | ✅ | with both, the last one wins, as in nvi. Deliberate difference (D545): vi mode uses the terminal even when standard input or output is redirected, so `grep -l foo *.c \| xargs vi` works; nvi refuses. With no terminal at all both print "Vi's standard input and output must be a terminal" and exit 1. In ex mode input that is not a terminal is the script, as in nvi |
 | argv[0] `view`/`nview` -> readonly | yes | ✅ | govi adds the `goview` spelling |
 | `-R` readonly | yes | ✅ | sets the functional `readonly` option. Deliberate difference (D193): on a missing file the status line says "new file: line 1", nvi "new file, readonly: line 1" |
 | `-r` recover (list / named file) | yes | ✅ | same two forms. Deliberate differences: the list is sorted by recovery-file name, nvi lists in directory order (D354); the status line after `-r name` follows govi's file-entry text (D193); other users' recovery files are neither listed nor used (D603) |
@@ -527,13 +527,13 @@ Differences that belong to no single command or option above.
   safe writes, the final newline, error display and gopls.
 - **Command line:** every nvi flag is accepted (section 4), including ex batch
   `-s`, the `ex`/`view` program names (plus `goex`/`goview` spellings) and the
-  historic `+cmd`/`-` forms; 3 rows (`-v`, `-s`, `-l`) carry an open difference.
+  historic `+cmd`/`-` forms; 2 rows (`-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
   471 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 111 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 29 are open. Every open one is cited above by its number.
+  Notes), 112 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 28 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading
