@@ -400,7 +400,7 @@ auditing reads of each name outside `engine/options.go`.
 | `term` | yes | ⚙️ | ⚙️ | frontend owns the terminal type. Open: D139 `:set term=foo` ends the session in nvi ("foo: No such file or directory"); govi stores the value |
 | `terse` | yes | ⚙️ | ⚙️ | nvi never reads it either |
 | `tildeop` | yes | ✅ | ✅ | |
-| `timeout` | yes | 🟡 | 🟡 | a map prefix times out after `keytime`. Open: D563 with `notimeout` nvi also holds a lone `<Esc>` (and a map that ends in one) until the next key; govi acts on it at once |
+| `timeout` | yes | ✅ | ✅ | a map prefix times out after `keytime`; with `notimeout` it waits for the next key, a lone `<Esc>` too. Deliberate difference (D563): an `<Esc>` that ends a map or an `@` buffer takes effect at once, where nvi holds that one as well |
 | `ttywerase` | yes | ✅ | ✅ | `^W` word erase in insert mode, tty style (blank and non-blank classes); setting it clears `altwerase`. Deliberate difference (D056): nvi leaves erased characters drawn until `<Esc>` |
 | `verbose` | yes | 🟡 | 🟡 | vi errors that nvi only rings for show their message ("Search wrapped", "Already at end-of-file", "No changes to undo" and so on). Open: D565 no message for a failed `f` `F` `t` `T` ("x not found"), `;` `,` with no previous search, `'x` or `` `x `` for an unset mark, `%` with no match ("No match character on this line" / "Matching character not found") |
 | `warn` | yes | ✅ | ✅ | `:!` and `!` with a modified buffer say "File modified since last write." (not in `-s` batch mode, not with `autowrite`) |
@@ -518,7 +518,7 @@ Differences that belong to no single command or option above.
   and 17 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (47 match nvi, 14
+- **Options:** 76 nvi options are settable: 61 are functional (48 match nvi, 13
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
@@ -532,8 +532,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
   475 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 113 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 23 are open. Every open one is cited above by its number.
+  Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 22 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

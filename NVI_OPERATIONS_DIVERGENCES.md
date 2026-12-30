@@ -717,7 +717,7 @@ numbered list when the list is next renumbered.
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
 - level 5: [D561](#D561) -- `:set combined` refusal message
 - [FIXED] level 3: [D562](#D562) -- beautify was not applied to ex command lines and ex text input
-- level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once
+- [KEEP] level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once -- decided: keep govi for the `<Esc>` that ends a map; a typed one is held as in nvi
 - level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
 - level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
 - level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
@@ -929,6 +929,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D529](#D529) | KEEP | `:set window=0` is stored as 1 (nvi keeps 0 and crashes in vi) | user (2026-12-29) |
 | [D535](#D535) | KEEP | no bell, or "pending commands discarded", for a failed command with a `\|` in its own pattern or text (nvi bug) | user (2026-12-29) |
 | [D545](#D545) | KEEP | vi mode with standard input or output redirected uses the terminal (`xargs vi`); nvi refuses | user (2026-12-29) |
+| [D563](#D563) | KEEP | with `notimeout`, an `<Esc>` that ends a map or `@` buffer takes effect at once | user (2026-12-29) |
 | [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
@@ -9283,7 +9284,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D563"></a>
 
-### D563 -- notimeout: a lone `<Esc>` is held for the next key
+### D563 -- notimeout: a lone `<Esc>` is held for the next key [KEEP]
 - Kind: behavior
 - Operation(s): `:set notimeout` with `<Esc>` in input mode, and a map whose expansion ends in `<Esc>`
 - Fixture: empty file
@@ -9292,6 +9293,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: ends the input at once (cursor (0,3)).
 - Reproduced: parity review (option checks, goterm, twice), 2026-12-10
 - Notes: related [D548](#D548) (escapetime).
+- Re-checked (2026-12-29, 19 cases in a pty): in a terminal govi holds a typed `<Esc>` as nvi does, in text input, command mode and at the `:` and `/` prompts. GoVi.app gets the `<Esc>` as a key and does not wait. What differs is an `<Esc>` that ends a map or an `@` buffer: nvi holds that one too and does not show the text the map typed until the next key; govi runs the map to its end. The file is the same.
+- KEEP (user, 2026-12-29): the `<Esc>` of a map has nothing to wait for, and in nvi the map seems to have done nothing. Do not ask about it again.
 - Found by: parity review, 2026-12-10
 
 <a id="D564"></a>
