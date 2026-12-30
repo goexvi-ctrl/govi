@@ -845,6 +845,7 @@ func (e *Engine) tempExitWarning(force bool) error {
 // by :w. A temp buffer becomes an ordinary file at the new path; the throwaway
 // vi.XXXXXX on disk is left for the host to remove when the tab closes.
 func (e *Engine) SaveAs(path string) error {
+	e.endPaused()
 	path = trimExBlanks(path)
 	if path == "" {
 		return fmt.Errorf("No filename")
@@ -875,6 +876,7 @@ func (e *Engine) SaveAs(path string) error {
 // that exists under a name :f gave the buffer, and a file that changed on
 // disk since it was read or written.
 func (e *Engine) Save(path string) error {
+	e.endPaused()
 	if err := e.writeGuards(trimExBlanks(path), false, overrideHintText); err != nil {
 		return err
 	}

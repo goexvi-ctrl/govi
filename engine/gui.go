@@ -103,6 +103,9 @@ func (e *Engine) LineSelectRange(line int64) (Pos, Pos) {
 // like any windowed app; the next edit or motion brings the cursor back into
 // view. top is clamped so the buffer always fills from a real line.
 func (e *Engine) ScrollLines(delta int) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	setScreenTop(e.scr, e.scr.top+int64(delta))
 }
 
@@ -133,6 +136,9 @@ func (e *Engine) PaneCount() int { return len(e.screens) }
 // ScrollLinesPane is ScrollLines for the pane at index i (which need not be
 // the active one -- macOS scrolls the view under the pointer).
 func (e *Engine) ScrollLinesPane(i, delta int) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	if i < 0 || i >= len(e.screens) {
 		return
 	}
@@ -144,6 +150,9 @@ func (e *Engine) ScrollLinesPane(i, delta int) {
 // into the buffer. Backs absolute scroller-thumb positioning, which would
 // drift if expressed as deltas.
 func (e *Engine) SetPaneTop(i int, top int64) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	if i < 0 || i >= len(e.screens) {
 		return
 	}
@@ -154,6 +163,9 @@ func (e *Engine) SetPaneTop(i int, top int64) {
 // (switchScreen) both the screen left and the one entered get the transient
 // status line.
 func (e *Engine) FocusPane(i int) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	if i < 0 || i >= len(e.screens) || i == e.cur {
 		return
 	}
@@ -173,6 +185,9 @@ func (e *Engine) FocusPane(i int) {
 // a no-op. Unlike :resize it sets no transient status (a drag repaints
 // continuously).
 func (e *Engine) DragDividerRows(i, delta int) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	if i < 0 || i >= len(e.screens) || delta == 0 {
 		return
 	}
@@ -213,6 +228,9 @@ func (e *Engine) DragDividerRows(i, delta int) {
 // segment moves. Clamped so every pane on the shrinking side keeps
 // minScreenCols text columns; without any pane to the right it is a no-op.
 func (e *Engine) DragDividerCols(i, delta int) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	if i < 0 || i >= len(e.screens) || delta == 0 {
 		return
 	}
@@ -353,6 +371,9 @@ func resizedScreens(scs ...*screen) {
 // MoveCursorTo positions the cursor at line/col, clamping into the buffer, and
 // scrolls it into view. Backs click-to-position.
 func (e *Engine) MoveCursorTo(line int64, col int) {
+	if e.Paused() {
+		return // a command waits for a key
+	}
 	s := e.scr
 	if line < 1 {
 		line = 1
@@ -403,6 +424,7 @@ func (e *Engine) RangeText(a, b Pos) string {
 // DeleteRange deletes [a, b) as one undo unit, leaving the cursor at a. Backs
 // cut and deleting a selection with Backspace/Delete.
 func (e *Engine) DeleteRange(a, b Pos) {
+	e.endPaused()
 	a, b = e.hostRange(a, b)
 	e.beginChange()
 	e.deleteChars(a, b)
@@ -418,6 +440,7 @@ func (e *Engine) DeleteRange(a, b Pos) {
 // In insert mode already, they are part of the change that insert began: it is
 // closed only once, so opening another here would leave the log open for good.
 func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
+	e.endPaused()
 	a, b = e.hostRange(a, b)
 	if !e.vi.inserting {
 		e.beginChange()
@@ -442,6 +465,7 @@ func (e *Engine) ReplaceSelectionType(a, b Pos, text string) {
 // ReplaceSelectionText deletes [a, b), inserts text at a as one undo unit, and
 // stays in command mode (GUI paste over a selection).
 func (e *Engine) ReplaceSelectionText(a, b Pos, text string) {
+	e.endPaused()
 	a, b = e.hostRange(a, b)
 	e.beginChange()
 	e.deleteChars(a, b)
@@ -454,6 +478,7 @@ func (e *Engine) ReplaceSelectionText(a, b Pos, text string) {
 // InsertText inserts text at the cursor caret as one undo unit (GUI paste with
 // no selection).
 func (e *Engine) InsertText(text string) {
+	e.endPaused()
 	s := e.scr
 	at := Pos{Line: s.cursor.Line, Col: s.cursor.Col}
 	e.beginChange()

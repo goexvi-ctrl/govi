@@ -435,6 +435,7 @@ func (e *Engine) resumeCscope(s *screen) {
 	}
 	if cont.after != "" {
 		e.keepBarMsg()
+		defer e.startPages(s)()
 		if err2 := e.exExecute(cont.after); err2 != nil {
 			e.queueMsg()
 			msgs := strings.Split(err2.Error(), "\n")

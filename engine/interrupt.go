@@ -84,7 +84,7 @@ func (e *Engine) Interrupted() bool {
 			e.pollCount = 0
 			if now := time.Now(); now.Sub(e.lastPoll) >= 25*time.Millisecond {
 				e.lastPoll = now
-				e.poller.PollInterrupt()
+				e.pollHost()
 			}
 		}
 	}

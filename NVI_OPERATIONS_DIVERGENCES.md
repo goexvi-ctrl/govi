@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D611).
+  (D248-D612).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D611, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D612, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 611 (D001-D611). D258-D611 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 612 (D001-D612). D258-D612 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -706,7 +706,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expanded caret notation (variant of D161)
 - [KEEP] level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 -- the difference settled in [D316](#D316)
 - [KEEP] level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158) -- decided: keep govi (#N maps listed: fixed)
-- level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
+- [FIXED] level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
 - [FIXED] level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
 - level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
 - level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100)
@@ -769,6 +769,7 @@ These were not given a level:
 - [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
 - level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
 - [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
+- level 5: [D612](#D612) -- `:1,3p|!cmd`: govi prints the lines again on the terminal, before the command's output
 
 ### nvi-bug group
 
@@ -788,7 +789,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D611 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D612 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -9144,15 +9145,16 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D552"></a>
 
-### D552 -- `Interrupted` shown after `q` at the more prompt of `:g/line/p`
+### D552 -- `q` at the more prompt of `:g/line/p` did not stop the command [FIXED]
 - Kind: display
 - Operation(s): answering `q` at the more prompt of a long `:g` listing
 - Fixture: 40 lines `line`
 - Keys: `:g/line/p<CR>`, then `q` (a second write)
-- nvi: no message; 1 bell.
-- govi: the status row shows `Interrupted`; no bell. A further key clears it.
+- nvi: `Interrupted` on the status row; 1 bell. (The first report said no message; the second run shows it.) nvi stops the command itself at the prompt, so `:g/line/s/l/L/p` and `q` changes 24 of 60 lines and leaves the cursor on line 24.
+- govi: the status row shows `Interrupted`; no bell. The command had run to its end before the first page was shown: all 60 lines were changed, and `:%p|1,30d` and `q` still deleted the 30 lines.
 - Reproduced: hunt3 (excmds F37, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: `:1,40p` then `q` matches in both. Extends [D204](#D204) and [D215](#D215) (fixed: `^C` or `q` at the more prompt ends the listing and shows Interrupted, tested for `:%p`), which did not cover the `:g` path.
+- Fixed (2026-12-29, user: follow nvi): a command typed at the colon prompt, or run from a map or an `@` buffer, waits each time its output fills the screen (vs_msg.c vs_scroll, vs_wait) with only what is shown done, and goes on at a key. `q` or `^C` stops it there: `:g`, `:v`, `:s`, `@` and the commands after a `|` do no more, one `u` undoes what was done, the message is "Interrupted; 24 lines changed", and thrown-away commands ring the bell. Keys queued behind the command, the rest of a map for example, answer the prompts, the last one ("[: to enter more ex commands]") too; govi ran them as commands. In the apps a click or a scroll is ignored at such a prompt, and Save, a paste or closing the window ends the command first, as `q` does. A command given with `-c`, in a startup file or in ex mode still prints without stopping. 201 cases compared on the screen, at three sizes: what differs is `:set all` (other options), the row above the first page, and which rows show above a prompt when the message and the report take two lines. Code: `engine/pagewait.go`. Tests: `engine/pagewait_d552_test.go`, conformance TestViConformance page-*, gui/bridge TestPagedCommandAcrossThreads.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D553"></a>
@@ -9910,6 +9912,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 14 cases in a pty on both editors, 2026-12-29 (the flags were read in the source, not run)
 - Fixed (2026-12-29, user: follow nvi): the position and the flags work as in nvi. The window size does what the manual says ("the number of lines initially displayed"), with the screen of vi's own `50z5-`: `50vi -5` shows lines 46 to 50. nvi's stray count is a bug and is not copied. The same fix keeps the small window of a `z` when a terminal reports an unchanged size, as after `:!`, also in a split. 65 cases compared in a pty: the 50 without a window size, or not affected by it, are the same; 60 cases of the window size against nvi's `z` are the same. Test: `engine/exvisual_d611_test.go`.
 - Found by: follow-up of [D532](#D532), 2026-12-29
+
+<a id="D612"></a>
+
+### D612 -- `:1,3p|!echo hi`: govi prints the lines on the terminal too, nvi does not
+- Kind: display
+- Operation(s): a printing command, then `:!cmd`, on one colon line in vi
+- Fixture: 60 lines, 24-row screen
+- Keys: `:1,3p|!echo hi<CR>`
+- nvi: writes the three lines on the vi screen, then leaves it for `!echo hi`: the terminal shows `hi` and the prompt only, and the lines cannot be read.
+- govi: the terminal shows the three lines, `hi`, and the prompt.
+- Reproduced: 2026-12-29, also with `:1p|!echo hi` and with the last page of `:%p|!echo hi`
+- Notes: govi writes what the line printed before the command on purpose (termFlush), see [D526](#D526).
+- Found by: follow-up of [D552](#D552), 2026-12-29
 
 ## Excluded / not counted
 

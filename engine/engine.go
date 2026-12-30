@@ -139,6 +139,8 @@ type Engine struct {
 	termKeys   map[string]KeyEvent
 	keyStrings map[string]SpecialKey // SetKeyStrings; nil for an xterm's
 	queuedKeys int                   // replay runes (map RHS, @ buffer, paste) not yet dispatched
+	run        *inputRun             // the event being worked on by a goroutine that can wait (pagewait.go)
+	pages      *pagePlayer           // follows the output of the colon command in progress
 	replaySrcs []*replaySrc          // the runs of replay runes being dispatched, innermost last
 	mappedNext bool                  // the next queued key comes from a map's RHS (see replay)
 	curMapped  bool                  // the key being dispatched comes from a map's RHS
@@ -556,6 +558,7 @@ func (e *Engine) switchExf(x *exf) {
 // and a -c command held back for a new first file (RunStartupCmd) runs now if
 // this file exists.
 func (e *Engine) Open(path string) error {
+	e.endPaused()
 	if err := e.openFile(path); err != nil {
 		return err
 	}
@@ -877,6 +880,7 @@ func (e *Engine) FollowStartupFile(files []string) {
 // OpenArgs sets the file argument list and opens the first file. With no
 // arguments it leaves the initial empty buffer.
 func (e *Engine) OpenArgs(args []string) error {
+	e.endPaused()
 	e.scr.argv = args
 	e.scr.argIdx = 0
 	if len(args) == 0 {
@@ -888,6 +892,7 @@ func (e *Engine) OpenArgs(args []string) error {
 // Close releases any file handles held by the engine's screens, the
 // background ones too: a GUI host closes many engines in one process.
 func (e *Engine) Close() error {
+	e.endPaused()
 	e.releaseLocks()
 	if e.startupTemp != "" {
 		os.Remove(e.startupTemp)
@@ -984,7 +989,10 @@ func (e *Engine) ClearQuit() { e.quit = false }
 
 // RunEx executes an ex command programmatically (e.g. from a GUI menu or host
 // configuration), as if typed on the colon line without the leading ':'.
-func (e *Engine) RunEx(cmd string) error { return e.exExecute(cmd) }
+func (e *Engine) RunEx(cmd string) error {
+	e.endPaused()
+	return e.exExecute(cmd)
+}
 
 // curView builds the read-only View over the editor state: a plain single-screen
 // view when unsplit, or a renderView enumerating every screen when split. All
@@ -1005,7 +1013,7 @@ func (e *Engine) WithView(fn func(View)) { fn(e.curView()) }
 // MapPending reports whether input is buffered awaiting more keys to resolve a
 // possible map. A host can use this to arm a key-timeout (sending a
 // TimeoutEvent) so an ambiguous map prefix does not hang.
-func (e *Engine) MapPending() bool { return len(e.mapPending) > 0 }
+func (e *Engine) MapPending() bool { return len(e.mapPending) > 0 && !e.Paused() }
 
 // QuotingNext reports whether a ^V quotes the next key: in text input
 // (nvi vi/v_txt.c K_VLNEXT) or on the colon line, the input line of an ex
@@ -1069,7 +1077,7 @@ func (e *Engine) MapTimeout() time.Duration {
 
 // MatchPending reports whether a showmatch bracket flash is active, so the host
 // can arm a timer (matchtime tenths of a second) to clear it.
-func (e *Engine) MatchPending() bool { return e.scr.matchActive }
+func (e *Engine) MatchPending() bool { return e.scr.matchActive && !e.Paused() }
 
 // MatchTime returns the showmatch flash duration in tenths of a second.
 func (e *Engine) MatchTime() int { return e.scr.opts.Int("matchtime") }
@@ -1254,8 +1262,8 @@ func (e *Engine) snap() snap {
 		confirm: s.subConfirm != nil, linger: s.lingerShown()}
 }
 
-// Input feeds one event to the engine and repaints as needed.
-func (e *Engine) Input(ev Event) {
+// input is Input's work for one event.
+func (e *Engine) input(ev Event) {
 	switch v := ev.(type) {
 	case PasteEvent:
 		e.setPaste(v.Start)

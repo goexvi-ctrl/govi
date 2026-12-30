@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -312,5 +313,46 @@ func TestGateCloseDuringCommand(t *testing.T) {
 	GoviCompose(hc, 24, 80)
 	if GoviClose(hc); closes.Load() != 1 {
 		t.Error("a second GoviClose closed the engine again")
+	}
+}
+
+// D552: a command whose output fills the screen waits between two calls into
+// the bridge, which a serial queue may make on different threads.
+func TestPagedCommandAcrossThreads(t *testing.T) {
+	h, in, _ := gateEditor(t)
+	hc := as(GoviTopLine(0), h)
+	ci := GoviRows(0)
+	// Each call comes in on a thread of its own.
+	onThread := func(f func()) {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			runtime.LockOSThread() // never unlocked: the thread ends with it
+			f()
+		}()
+		<-done
+	}
+	onThread(func() { typeColon(h, "g/xx/s//yy/p") })
+	onThread(func() { pressEnter(h) })
+	for i := 0; i < 3; i++ {
+		if !in.eng.Paused() {
+			t.Fatalf("not waiting at page %d", i+1)
+		}
+		onThread(func() { GoviKeyRune(hc, as(ci, ' '), 0) })
+	}
+	onThread(func() { GoviKeyRune(hc, as(ci, 'q'), 0) })
+	if in.eng.Paused() {
+		t.Fatal("still waiting after q")
+	}
+	n := 0
+	in.eng.WithView(func(v engine.View) {
+		for l := int64(1); l <= 200; l++ {
+			if strings.HasPrefix(string(v.Line(l).Text), "yy") {
+				n++
+			}
+		}
+	})
+	if n < 80 || n > 120 {
+		t.Errorf("%d lines changed after four pages of 24 rows", n)
 	}
 }

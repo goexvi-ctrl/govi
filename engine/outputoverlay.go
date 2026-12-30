@@ -68,7 +68,7 @@ func (s *screen) pendingOutputPrompt() string {
 // quit]" one, with more output to come.
 func (s *screen) pendingHasMorePages() bool {
 	a := s.marea
-	return a != nil && a.waiting() && a.cur < len(a.pages)-1
+	return a != nil && a.waiting() && a.pages[a.cur].wtype == swQuit
 }
 
 // clearPendingOutput drops any command output and the message area.

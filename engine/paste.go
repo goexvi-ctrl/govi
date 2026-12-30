@@ -37,7 +37,7 @@ func (e *Engine) setPaste(on bool) {
 		return
 	}
 	// A typed key held for a map cannot go on into the paste.
-	for len(e.mapPending) > 0 {
+	for len(e.mapPending) > 0 && !e.Paused() {
 		e.Input(TimeoutEvent{})
 	}
 	s := e.scr

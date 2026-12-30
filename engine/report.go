@@ -148,6 +148,23 @@ func (e *Engine) afterColonMsg(kind MessageKind, msg string) {
 	}
 }
 
+// joinInterrupted adds the report to "Interrupted" on the status row, after
+// "; ", or on a line of its own when the two do not fit there (vs_msg).
+func (e *Engine) joinInterrupted(rpt string) {
+	s := e.scr
+	if both := joinMsg(s.msg, rpt); e.msgFits(both) {
+		s.msg = both
+		return
+	}
+	a := e.msgAreaFor(s)
+	a.message(s.msgKind, s.msg)
+	a.message(MsgInfo, rpt)
+	a.lcontinue = 0
+	s.msg, s.msgKind = "", MsgNone
+	a.scroll(swPlain)
+	e.showArea(s, 0)
+}
+
 // exReport prints the report after an ex command in ex mode (nvi ex/ex.c
 // ex_cmd). A message the command left comes first, as nvi prints its
 // messages as they are made.

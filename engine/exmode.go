@@ -64,6 +64,7 @@ func (e *Engine) ExActive() bool { return e.scr.mode == ModeExText }
 // or a -t tag that was found (its search follows file_cinit), owns the cursor
 // instead.
 func (e *Engine) EnterEx() {
+	e.endPaused()
 	if !e.startupCmdRan && !e.startupTagSet {
 		if n := e.scr.store.Lines(); n > 0 {
 			e.scr.cursor = Pos{Line: n, Col: e.scr.firstNonBlank(n)}
@@ -949,6 +950,7 @@ func (e *Engine) showOutput(lines []string) {
 		return
 	}
 	e.scr.pendingOutput = append(e.scr.pendingOutput, split...)
+	e.pageOutput()
 }
 
 // printLine emits a line of command output: to the transcript in ex mode, or to
@@ -969,6 +971,7 @@ func (e *Engine) printLine(s string) {
 		e.gMsgSet = false
 		if len(e.scr.pendingOutput) > 0 {
 			e.scr.pendingOutput = append(e.scr.pendingOutput, s)
+			e.pageOutput()
 			return
 		}
 		e.gMsg, e.gMsgSet = s, true
@@ -1647,4 +1650,5 @@ func (e *Engine) presentExLines(lines []string) {
 		return
 	}
 	e.scr.pendingOutput = append(e.scr.pendingOutput, split...)
+	e.pageOutput()
 }

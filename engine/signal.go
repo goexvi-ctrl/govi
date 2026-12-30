@@ -98,6 +98,12 @@ func SignalInfoFor(sig os.Signal) SignalInfo {
 // the terminal and print ExitMessage() before exiting.
 func (e *Engine) OnSignal(sig os.Signal) SignalInfo {
 	info := SignalInfoFor(sig)
+	if e.Paused() && info.Action != SigActSuspend && info.Action != SigActResize && info.Action != SigActNone {
+		e.endPaused()
+		if info.Action == SigActInterrupt {
+			return info // that was the interrupt
+		}
+	}
 	switch info.Action {
 	case SigActInterrupt:
 		e.flushMapPending()

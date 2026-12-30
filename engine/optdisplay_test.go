@@ -11,7 +11,7 @@ func TestSetAllShowsManyOptions(t *testing.T) {
 	// environment, so pin it for a deterministic display.
 	t.Setenv("CDPATH", "")
 	e, _, _ := newTestEngine(t, "x\n")
-	e.Resize(23, 80)
+	e.Resize(99, 80) // all of it on one page
 	drive(e, ":set all\r")
 	out := e.scr.pendingOutput
 	if out == nil {
@@ -37,7 +37,7 @@ func TestSetAllShowsManyOptions(t *testing.T) {
 
 func TestSetAllSortedByOptionName(t *testing.T) {
 	e, _, _ := newTestEngine(t, "x\n")
-	e.Resize(23, 80)
+	e.Resize(99, 80) // all of it on one page
 	drive(e, ":set all\r")
 	out := e.scr.pendingOutput
 

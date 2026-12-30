@@ -264,6 +264,9 @@ func (e *Engine) subst(c *exCmd, re *regex.Regex, flags string, l1, l2 int64, fl
 	for lno <= end {
 		if e.Interrupted() {
 			e.endChange() // balance beginChange; keep the subs already made
+			if any {
+				e.substFinalCursor(orig, lastLine, lastCol) // nvi leaves its loop as at the end
+			}
 			return errInterrupted
 		}
 		in := s.lineView(lno)
@@ -675,6 +678,9 @@ func (e *Engine) endSubstConfirm(err error) error {
 	if err == nil && sc.c != nil && !sc.lflag && !sc.nflag && !sc.pflag {
 		sc.c.autoprint = true // nvi ex_subst.c E_AUTOPRINT
 	}
+	if !sc.line {
+		defer e.startPages(s)()
+	}
 	for i, f := range sc.then {
 		err = f(err)
 		if p := e.scr.subConfirm; p != nil {
@@ -748,6 +754,14 @@ func (e *Engine) substConfirmViDone(err error) {
 	s := e.scr
 	var q confirmQuitErr
 	quit := errors.As(err, &q)
+	if e.pageQuit() {
+		quit, err = true, nil
+		if e.pages.discarded {
+			e.berrBell()
+		}
+		s.pendingOutput = nil
+		e.clearInterrupt()
+	}
 	var msgs []string
 	if err != nil && err != errSilent {
 		for _, m := range strings.Split(err.Error(), "\n") {
@@ -767,7 +781,7 @@ func (e *Engine) substConfirmViDone(err error) {
 		}
 		s.msg, s.msgKind = msgs[n-1], MsgError
 	}
-	if s.msg != "" || len(e.msgQueue) > 0 || len(s.pendingOutput) > 0 {
+	if s.msg != "" || len(e.msgQueue) > 0 || len(s.pendingOutput) > 0 || s.marea != nil {
 		e.exResolve(s, swEx)
 		e.colonMsg = s.msg
 	}
@@ -1082,6 +1096,9 @@ func (e *Engine) globalRun(cmd string, i int) error {
 		if err != nil {
 			// The body's failure discards the rest of the :global.
 			e.gBodyFailed = true
+			if e.pageQuit() {
+				e.pages.discarded = true
+			}
 			return e.globalEnd(s, withDiscard(err))
 		}
 	}

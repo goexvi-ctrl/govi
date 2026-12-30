@@ -220,6 +220,7 @@ func (e *Engine) sessionNeedsText(sc *screen) bool {
 // WriteSession writes the session to path as a session file. The file is
 // written with mode 0600: it holds buffer text that was never saved.
 func (e *Engine) WriteSession(path string) error {
+	e.endPaused()
 	data, err := json.Marshal(e.Session())
 	if err != nil {
 		return err
@@ -253,6 +254,7 @@ func ReadSession(path string) (*Session, error) {
 // its text replaces whatever was loaded, so the user sees their unwritten
 // changes and the file on disk is left alone.
 func (e *Engine) ApplySession(s *Session, i int) error {
+	e.endPaused()
 	if s == nil {
 		return fmt.Errorf("no session")
 	}

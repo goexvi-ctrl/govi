@@ -16,10 +16,11 @@ import (
 // quit]: ". When the command is done, one line stays on the status row with
 // no wait; more than one ends with a continue prompt.
 //
-// govi runs the command to completion first and then plays its output
-// through this model: msgArea keeps a virtual copy of the screen rows and
-// records a page for every wait, which the frontends draw as the bottom rows
-// of the screen (see view.PendingOutput).
+// msgArea keeps a virtual copy of the screen rows and records a page for every
+// wait, which the frontends draw as the bottom rows of the screen (see
+// view.PendingOutput). A colon command's output is collected and played
+// through this model when the command is done; one whose output fills the
+// screen waits there for a key before it goes on (pagewait.go).
 
 // divideStr is nvi's divider between the screen and the output (vs_divider).
 const divideStr = "+=+=+=+=+=+=+=+"
@@ -100,6 +101,27 @@ func newMsgArea(rows, cols int) *msgArea {
 		cols = 2
 	}
 	return &msgArea{rows: rows, cols: cols, scr: make([]msgRow, rows)}
+}
+
+// clone returns a copy of the area, to write in without changing a.
+func (a *msgArea) clone() *msgArea {
+	c := *a
+	c.scr = append([]msgRow(nil), a.scr...)
+	c.pages = a.pages[:len(a.pages):len(a.pages)]
+	return &c
+}
+
+// resized returns the area with what fits of its bottom rows on a screen of
+// another size.
+func (a *msgArea) resized(rows, cols int) *msgArea {
+	c := newMsgArea(rows, cols)
+	n := min(len(a.scr), len(c.scr))
+	copy(c.scr[len(c.scr)-n:], a.scr[len(a.scr)-n:])
+	c.totalcount = min(a.totalcount, c.lastLine())
+	c.linecount = min(a.linecount, c.lastLine())
+	c.divider = a.divider && a.totalcount == c.totalcount
+	c.mtype, c.afterMsg = a.mtype, a.afterMsg
+	return c
 }
 
 // lastLine is nvi's LASTLINE(sp); maxRows is sp->t_maxrows.
@@ -528,16 +550,24 @@ func (a *msgArea) setColonRow(line string) {
 // command (vs_output and vs_scroll work in the screen's rows).
 func (e *Engine) msgAreaFor(s *screen) *msgArea {
 	if s.marea == nil {
-		rows, cols := s.rows+1, s.cols
-		if s.rows < 1 {
-			rows = e.termH
-		}
-		if cols < 1 {
-			cols = e.termCols
-		}
-		s.marea = newMsgArea(rows, cols)
+		s.marea = e.newScreenArea(s)
 	}
 	return s.marea
+}
+
+// newScreenArea returns an empty message area for s.
+func (e *Engine) newScreenArea(s *screen) *msgArea { return newMsgArea(e.screenAreaSize(s)) }
+
+// screenAreaSize is the size of s's message area.
+func (e *Engine) screenAreaSize(s *screen) (rows, cols int) {
+	rows, cols = s.rows+1, s.cols
+	if s.rows < 1 {
+		rows = e.termH
+	}
+	if cols < 1 {
+		cols = e.termCols
+	}
+	return max(rows, 1), max(cols, 2)
 }
 
 // msgCols is the width of the screen's message area (nvi sp->cols).
@@ -913,6 +943,32 @@ func (e *Engine) areaKey(ev Event) bool {
 	if k, isKey := ev.(KeyEvent); isKey && colonInterrupt(k) {
 		r = 0x03
 	}
+	e.answerArea(r)
+	e.fe.Render(e.curView(), ChangeSet{Full: true})
+	return true
+}
+
+// answerQueued answers the prompt a colon command ended with from the keys
+// the editor already has queued, the rest of the map or @ buffer that typed
+// the command, as nvi's vs_wait takes its key from the input queue: with
+// "map X :1,30p^Mjj" the first j answers and the second moves.
+func (e *Engine) answerQueued() {
+	for a := e.scr.marea; a != nil && a.waiting(); a = e.scr.marea {
+		r, ok := e.takeQueuedKey()
+		if !ok {
+			return
+		}
+		if !e.keysWaiting() {
+			e.mappedNext = false
+		}
+		e.answerArea(r)
+	}
+}
+
+// answerArea acts on r, the key that answers the prompt on the screen.
+func (e *Engine) answerArea(r rune) {
+	s := e.scr
+	a := s.marea
 	pg := a.pages[a.cur]
 	a.cur++
 	quit := pg.wtype == swQuit && (r == 'q' || r == 0x03)
@@ -942,8 +998,6 @@ func (e *Engine) areaKey(ev Event) bool {
 	default:
 		e.dismissArea(s)
 	}
-	e.fe.Render(e.curView(), ChangeSet{Full: true})
-	return true
 }
 
 // areaPage returns what the frontends draw for the area: the rows above the

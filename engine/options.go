@@ -815,6 +815,7 @@ func (e *Engine) resizeToOptions() {
 
 // SetStrOption sets a string option (host defaults before LoadStartup).
 func (e *Engine) SetStrOption(name, value string) error {
+	e.endPaused()
 	d, err := resolveOpt(name)
 	if err != nil {
 		return err

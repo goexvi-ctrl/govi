@@ -119,6 +119,9 @@ func (e *Engine) noteInsertRecovery() {
 // NeedsRecoverySync reports that some file has changes not yet in its recovery
 // file, so a host can flush them with SyncRecovery after a brief idle.
 func (e *Engine) NeedsRecoverySync() bool {
+	if e.Paused() {
+		return false // the command that waits is not done
+	}
 	need := false
 	e.eachExf(func(x *exf) {
 		if x.recoverDirty && x.modified && !x.recoverOff && x.name != "" {
@@ -134,6 +137,9 @@ func (e *Engine) NeedsRecoverySync() bool {
 // for it (syncRecovery). As a host calls it between keys, it shows the
 // report itself.
 func (e *Engine) SyncRecovery() {
+	if e.Paused() {
+		return
+	}
 	var errs []error
 	e.eachExf(func(x *exf) {
 		if err := e.syncRecovery(x, true); err != nil {
@@ -869,6 +875,7 @@ func (e *Engine) checkRecoveryOnOpen() {
 // deliver a ^C (GoVi.app, once the window is up). It is not run inside Input,
 // so it drops an interrupt left when it is done, as Input does.
 func (e *Engine) CheckRecovery() {
+	e.endPaused()
 	defer e.clearInterrupt()
 	e.checkRecovery()
 }
@@ -919,6 +926,7 @@ func (e *Engine) showBusy(msg string) {
 // recovered text gets a new recovery file of its own, and the file named is
 // never removed.
 func (e *Engine) Recover(name string) error {
+	e.endPaused()
 	rec, err := e.findRecovery(name)
 	if err != nil {
 		return err

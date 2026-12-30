@@ -1,6 +1,9 @@
 package conformance
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // viConformanceCases are vi-mode keystroke scripts whose observable result
 // (final buffer contents) must match the C nvi oracle exactly.
@@ -90,10 +93,23 @@ var viConformanceCases = []struct {
 	{"U-snapshot-refresh", "hello\nworld\n", "xjxkxU"},
 	{"U-then-u", "hello\n", "xxxUu"},
 	{"U-then-edit", "abcdef\n", "xUx"},
+	// A command whose output fills the screen waits for a key in the middle,
+	// and q ends it there (D552).
+	{"page-q-g-delete", pageLines, ":g/line/p|d\rq"},
+	{"page-q-g-subst", pageLines, ":g/line/s/l/L/p\r q"},
+	{"page-q-subst", pageLines, ":%s/l/L/p\rq"},
+	{"page-q-bar", pageLines, ":%p|1,30d\rq"},
+	{"page-on-bar", pageLines, ":%p|1,30d\r       "},
+	{"page-q-undo", pageLines, ":g/line/s/l/L/p\rqu"},
+	{"page-q-dot-line", pageLines, ":g/line/s/l/L/p\rqx"},
+	{"page-map", pageLines, ":map X :1,30p\x16\rjjjx\rX"},
 }
 
 // TestViConformance pins govi's vi-mode behavior to nvi. It needs both an nvi
 // oracle and a working PTY; it skips otherwise.
+// pageLines is more than a screenful.
+var pageLines = strings.Repeat("line\n", 60)
+
 func TestViConformance(t *testing.T) {
 	oracle := FindOracle()
 	if oracle == "" {

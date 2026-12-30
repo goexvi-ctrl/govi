@@ -46,6 +46,7 @@ func (e *Engine) Unsaved() bool {
 // CloseCheckBegin starts a walk over the files closing the editor would lose
 // text of. CloseCheckNext gives them one at a time.
 func (e *Engine) CloseCheckBegin() {
+	e.endPaused()
 	e.closeAsked = map[*exf]bool{}
 	e.closeScr = nil
 }
@@ -84,6 +85,7 @@ func (e *Engine) CloseCheckNext() (UnsavedFile, bool) {
 // CloseCheckSave writes the file CloseCheckNext gave last: to its own name
 // when path is empty (Save), else to path, which becomes its name (SaveAs).
 func (e *Engine) CloseCheckSave(path string) error {
+	e.endPaused()
 	s := e.closeScr
 	if s == nil || s.exf == nil {
 		return errNoCloseFile
@@ -142,6 +144,7 @@ func (e *Engine) HasFile(path string, pending bool) bool {
 // screen, if one does and is not active already. A file only a background
 // screen shows stays there.
 func (e *Engine) ShowFile(path string) {
+	e.endPaused()
 	if e.fileScreen(path, []*screen{e.scr}) != nil {
 		return
 	}

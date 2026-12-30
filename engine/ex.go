@@ -378,10 +378,19 @@ func (e *Engine) runColon(line string) {
 		}
 	}()
 	interrupted, shown := false, false
+	defer e.startPages(start)()
 	if err := e.exExecute(line); errors.Is(err, errInterrupted) {
 		// nvi's vi loop reports it after the command is resolved (vi.c
 		// gc_err_noflush), so it gets no period.
 		interrupted = true
+		if p := e.pages; e.pageQuit() {
+			if p.discarded {
+				e.berrBell()
+			}
+			// Nothing waits after an interrupt (vs_ex_resolve).
+			start.pendingOutput, e.scr.pendingOutput = nil, nil
+			e.clearInterrupt()
+		}
 	} else if err != nil && err != errSilent {
 		msgs := strings.Split(err.Error(), "\n")
 		// "pending commands discarded" is an M_BERR message: in vi only
@@ -482,6 +491,7 @@ func (e *Engine) runColon(line string) {
 	if !(e.termOut && !wasOut && e.termResolve(start, wtype)) {
 		e.exResolve(start, wtype)
 	}
+	e.answerQueued()
 	// The old file's text stays only under a message area (D332).
 	if start.marea == nil {
 		start.stale = nil
@@ -499,11 +509,19 @@ func (e *Engine) runColon(line string) {
 			e.flushMapped = true
 			msg = "Interrupted: mapped keys discarded"
 		}
+		s := e.scr
+		alone := s.marea == nil && s.msg == ""
 		e.afterColonMsg(MsgError, msg)
+		if alone && !e.mappedKeysWaiting() && s.exInput == nil {
+			// The report joins it: nothing finished that line (vs_msg).
+			if rpt := s.modRpt(); rpt != "" {
+				e.joinInterrupted(rpt)
+			}
+		}
 	}
 	// A command line that went on into ex text input (:c, :2,4d|a)
 	// reports when the input ends (exInputFinish).
-	if !e.mappedKeysWaiting() && e.scr.exInput == nil {
+	if !e.mappedKeysWaiting() && e.scr.exInput == nil && e.scr.mode != ModeExColon {
 		e.colonReport()
 	}
 	e.colonMsg = e.scr.msg
@@ -529,8 +547,12 @@ func (e *Engine) exExecute(line string) error {
 		line = skipExLines(line)
 		went(text, line)
 		c, err := e.exExecuteOne(line)
+		err = e.pageQuitErr(err)
 		if err != nil {
 			if e.exMoreCommands(c, line) {
+				if e.pageQuit() {
+					e.pages.discarded = true
+				}
 				err = withDiscard(err)
 			}
 			return err
