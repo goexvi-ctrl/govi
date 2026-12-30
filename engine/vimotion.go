@@ -413,11 +413,13 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		return e.findMotion(key, charArg, count)
 	case ';':
 		if e.vi.findCmd == 0 {
+			e.markBerr("No previous F, f, T or t search")
 			return motion{}, false
 		}
 		return e.findMotion(e.vi.findCmd, e.vi.findChar, count)
 	case ',':
 		if e.vi.findCmd == 0 {
+			e.markBerr("No previous F, f, T or t search")
 			return motion{}, false
 		}
 		return e.findMotion(reverseFind(e.vi.findCmd), e.vi.findChar, count)
@@ -442,6 +444,7 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 	case markCharMotion:
 		mk, ok := s.marks.Get(charArg)
 		if !ok {
+			e.markBerr(s.noMarkMsg(charArg))
 			return motion{}, false
 		}
 		// nvi vi/v_mark.c mark(): "Historically, BQMARKS for character
@@ -465,9 +468,19 @@ func (e *Engine) computeMotion(key rune, count int, explicit bool, charArg rune)
 		if mk, ok := s.marks.Get(charArg); ok {
 			return motion{to: Pos{Line: mk.Line, Col: s.nviNonblank(clampLine(s, mk.Line))}, linewise: true}, true
 		}
+		e.markBerr(s.noMarkMsg(charArg))
 		return motion{}, false
 	}
 	return motion{}, false
+}
+
+// noMarkMsg says why the mark name gives no position (nvi common/mark.c
+// mark_get).
+func (s *screen) noMarkMsg(name rune) string {
+	if s.marks.Deleted(name) {
+		return "Mark " + keyDisplay(name) + ": the line was deleted"
+	}
+	return "Mark " + keyDisplay(name) + ": not set"
 }
 
 // downErr and upErr report a line motion that ran past the end or the start
@@ -586,6 +599,7 @@ func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 				}
 			}
 			if found < 0 {
+				e.markBerr(keyDisplay(ch) + " not found")
 				return motion{}, false
 			}
 			pos = found
@@ -606,6 +620,7 @@ func (e *Engine) findMotion(cmd, ch rune, count int) (motion, bool) {
 				}
 			}
 			if found < 0 {
+				e.markBerr(keyDisplay(ch) + " not found")
 				return motion{}, false
 			}
 			pos = found

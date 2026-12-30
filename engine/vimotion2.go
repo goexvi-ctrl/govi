@@ -57,12 +57,14 @@ func (e *Engine) matchMotion() (motion, bool) {
 		}
 	}
 	if start < 0 {
+		e.markBerr("No match character on this line")
 		return motion{}, false
 	}
 	want := isBracket(ch)
 	forward := isOpenBracket(ch)
 	p, ok := s.matchBracket(Pos{Line: s.cursor.Line, Col: start}, ch, want, forward)
 	if !ok {
+		e.markBerr("Matching character not found")
 		return motion{}, false
 	}
 	return motion{to: p, inclusive: true, wholeLines: true}, true

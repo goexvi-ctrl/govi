@@ -547,10 +547,7 @@ func (e *Engine) searchLineAddr(rs []rune, i int, cur Pos) (pos Pos, delta bool,
 		name := rs[i+1]
 		mk, ok := s.marks.Get(name)
 		if !ok {
-			if s.marks.Deleted(name) {
-				return Pos{}, false, 0, false, fmt.Errorf("Mark %s: the line was deleted", keyDisplay(name))
-			}
-			return Pos{}, false, 0, false, fmt.Errorf("Mark %s: not set", keyDisplay(name))
+			return Pos{}, false, 0, false, fmt.Errorf("%s", s.noMarkMsg(name))
 		}
 		pos, isAddr = Pos{Line: mk.Line, Col: mk.Col}, true
 		i += 2

@@ -401,7 +401,7 @@ auditing reads of each name outside `engine/options.go`.
 | `tildeop` | yes | ✅ | ✅ | |
 | `timeout` | yes | ✅ | ✅ | a map prefix times out after `keytime`; with `notimeout` it waits for the next key, a lone `<Esc>` too. Deliberate difference (D563): an `<Esc>` that ends a map or an `@` buffer takes effect at once, where nvi holds that one as well |
 | `ttywerase` | yes | ✅ | ✅ | `^W` word erase in insert mode, tty style (blank and non-blank classes); setting it clears `altwerase`. Deliberate difference (D056): nvi leaves erased characters drawn until `<Esc>` |
-| `verbose` | yes | 🟡 | 🟡 | vi errors that nvi only rings for show their message ("Search wrapped", "Already at end-of-file", "No changes to undo" and so on). Open: D565 no message for a failed `f` `F` `t` `T` ("x not found"), `;` `,` with no previous search, `'x` or `` `x `` for an unset mark, `%` with no match ("No match character on this line" / "Matching character not found") |
+| `verbose` | yes | ✅ | ✅ | vi errors that nvi only rings for show their message ("Search wrapped", "Already at end-of-file", "No changes to undo" and so on). |
 | `w300` `w1200` `w9600` | yes | ⚙️ | ⚙️ | the window size on a slow line, in old `.exrc` files: a number is accepted and ignored, as in nvi; never listed (D137, D561) |
 | `warn` | yes | ✅ | ✅ | `:!` and `!` with a modified buffer say "File modified since last write." (not in `-s` batch mode, not with `autowrite`) |
 | `window` | yes | ✅ | ✅ | `:set window=N` resizes the vi map immediately (small-screen growth like `z<count>`) and drives the `^F`/`^B` page distance (`count*window-2`); tracks the terminal on resize unless explicitly set. Deliberate difference (D529): `:set window=0` is stored as 1; nvi keeps 0 and crashes in vi mode |
@@ -508,7 +508,7 @@ Differences that belong to no single command or option above.
   and 11 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 61 are functional (52 match nvi, 9
+- **Options:** all 81 nvi options are settable: 61 are functional (53 match nvi, 8
   have an open difference) and 20 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
@@ -519,9 +519,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 618 entries (D001-D618).
-  493 are fixed or closed (they match nvi now, apart from remainders noted in
+  494 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 118 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 7 are open. Every open one is cited above by its number.
+  part) and 6 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

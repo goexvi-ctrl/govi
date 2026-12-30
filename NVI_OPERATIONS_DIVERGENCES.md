@@ -719,7 +719,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 3: [D562](#D562) -- beautify was not applied to ex command lines and ex text input
 - [KEEP] level 3: [D563](#D563) -- notimeout: nvi holds a lone `<Esc>`, govi acts at once -- decided: keep govi for the `<Esc>` that ends a map; a typed one is held as in nvi
 - [FIXED] level 5: [D564](#D564) -- scroll=0: ex ^D prints a line in govi, nothing in nvi
-- level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
+- [FIXED] level 5: [D565](#D565) -- verbose: no message for failed f/t/;/,/mark/% in govi
 - [FIXED] level 4: [D566](#D566) -- octal: invalid byte shown as \xNN in govi, \ooo in nvi
 - level 5: [D567](#D567) -- autowrite before :! shows a write message in govi
 
@@ -9348,7 +9348,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D565"></a>
 
-### D565 -- verbose: messages for failed character searches, marks and `%`
+### D565 -- verbose: messages for failed character searches, marks and `%` [FIXED]
 - Kind: cosmetic
 - Operation(s): `:set verbose` with failing `` f F t T ; , ' ` % ``
 - Fixture: a line `abc (def`
@@ -9356,6 +9356,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: "z not found", "No previous F, f, T or t search", "Mark a: not set", "No match character on this line", "Matching character not found".
 - govi: no message (the bell only).
 - Reproduced: parity review (option checks, about 90 keys with and without verbose; only these differ), 2026-12-10
+- Fixed (2026-12-29, user: follow nvi): with `verbose` these commands show nvi's message in place of the bell, also as the motion of an operator and when `.` repeats one; a mark whose line is gone says "Mark a: the line was deleted". Without `verbose` they ring as before. 70 cases compared. Test: `engine/verbosemotion_d565_test.go`.
 - Found by: parity review, 2026-12-10
 
 <a id="D566"></a>

@@ -1751,11 +1751,7 @@ func (p *exParser) parseAddrBase(cur int64) (int64, bool) {
 		}
 		// An unset or deleted mark is an error, and the command does not run
 		// (nvi ex.c:1886 ex_line -> mark_get, mark.c:117-124).
-		if p.e.scr.marks.Deleted(name) {
-			p.err = fmt.Errorf("Mark %s: the line was deleted", keyDisplay(name))
-		} else {
-			p.err = fmt.Errorf("Mark %s: not set", keyDisplay(name))
-		}
+		p.err = errors.New(p.e.scr.noMarkMsg(name))
 		return 0, false
 	case r == '/' || r == '?' || r == '\\':
 		if r == '\\' {
