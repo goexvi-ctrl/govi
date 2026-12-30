@@ -314,7 +314,7 @@ only N lines in the file" where nvi, with 32-bit line numbers, says "Address
 value overflow" (D541); in ex, a buffer that `%d` emptied is like a file that
 was always empty, where nvi's current line is then 0: other messages, `c` is
 refused, and `u` after the next command undoes the `%d` too (D555); a `/RE/` address starts at the next line, not at the
-cursor column (D077); a script line that holds only an address, and `set list`
+cursor column (D077); an address alone (`:5`) sets the mark that `''` goes to (D626); a script line that holds only an address, and `set list`
 or `1p` lines, do not abort the script as they do in nvi (nvi bugs) (D175, D331); the exit
 status of a script that ends without `q` (nvi exits 1 in some cases, D345); a failing command whose argument holds a
 `|` gives no "pending commands discarded" (D336, D358).
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 625 entries (D001-D625).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 626 entries (D001-D626).
   487 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 138 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 139 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

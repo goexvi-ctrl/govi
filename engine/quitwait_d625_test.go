@@ -26,7 +26,7 @@ func TestQuitWaitsForOutputD625(t *testing.T) {
 		{"x:1,2p|q|zzz\r", " ", nil, ""}, // refused
 		{":1p|2p|x\r", " ", []string{"l1", "l2"}, text},
 		{":map X :1,2p\x16\x16|q\x16\x16\x16\r\rX", " ", []string{"l1", "l2"}, text},
-		{":map X :1,2p\x16\x16|q\x16\x16\x16\rj\rX", "", nil, text}, // the j answers
+		{":map X :1,2p\x16\x16|q\x16\x16\x16\rj\rX", "", nil, text},  // the j answers
 		{":1,3p\r:q\r", " ", []string{"l1", "l2", "l3", ":q"}, text}, // the output is still there
 		{":1p|q\r", "", nil, text},
 		{":set ts?|q\r", "", nil, text},

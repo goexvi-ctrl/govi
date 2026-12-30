@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D625).
+  (D248-D626).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D625, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D626, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 625 (D001-D625). D258-D625 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 626 (D001-D626). D258-D626 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -783,6 +783,7 @@ These were not given a level:
 - [KEEP] level 5: [D623](#D623) -- GoVi.app: `:!cmd` cannot read the keyboard -- decided: keep
 - [KEEP] level 5: [D624](#D624) -- iPad app: a startup file cannot quit the editor -- decided: keep
 - [FIXED] level 3: [D625](#D625) -- a command line that prints several lines and quits (`:1,3p|q`) leaves before the output can be read; nvi waits for a key
+- [KEEP] level 4: [D626](#D626) -- `:5` alone sets the previous context mark; nvi leaves it -- decided: keep
 
 ### nvi-bug group
 
@@ -802,7 +803,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D625 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D626 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -960,6 +961,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D620](#D620) | KEEP | a filter whose command is killed by a signal leaves the lines in place; nvi replaces them with what it wrote | user (2026-12-29) |
 | [D623](#D623) | KEEP | GoVi.app: `:!cmd` shows captured output and cannot read the keyboard; `:shell` opens a Terminal window | user (2026-12-30) |
 | [D624](#D624) | KEEP | iPad app: a command that quits in a startup file, or a startup file that cannot be read, is an error and the tab opens; nvi exits | user (2026-12-30) |
+| [D626](#D626) | KEEP | a colon line that is only an address (`:5`) sets the mark that `''` goes to; nvi sets it only when a command follows | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -10191,6 +10193,19 @@ checked; entries checked only by reading nvi's source say so.
 - govi: exited at once.
 - Reproduced: 2026-12-30
 - Fixed (2026-12-30, user: follow nvi): the editor waits as nvi does. Any key ends the wait, `:` and ^C too, or the next key of a map that is running. When the lines of an earlier command are still on the screen, a `:q` typed at their prompt waits once more, as in nvi and as `:q` after a `:!cmd` did already. A signal, or closing the window in GoVi.app, ends the wait. A command run by the host rather than typed does not wait. The text is written, and the recovery file removed, before the wait. Compared in 61 cases. Left: a screen that closes (`:1,3p|q` in one of two screens) shows its output in the screen that is left, where nvi shows it in its own. Tests: engine/quitwait_d625_test.go, gui/bridge/startmsgs_test.go TestQuitWaitsForOutput.
+- Found by: regression check of all entries (2026-12-30)
+
+<a id="D626"></a>
+
+### D626 -- `:5` alone sets the previous context mark [KEEP]
+- Kind: behavioral
+- Operation(s): a colon line that is only an address: `:5`, `:$`, `:'a`, `:/RE/`, `:2,5`; then `''`, `d''`
+- Fixture: a file of 30 lines
+- Keys: `3G8G:5<CR>''`
+- nvi: line 3. The mark is not set for an address alone (ex/ex.c: "This is done before the absolute mark gets set; historically, "/a/,/b/" did NOT set vi's absolute mark, but "/a/,/b/d" did"). `:5p` and `5G` do set it.
+- govi: line 8, as after `5G` or `:5p`. `:+3` sets no mark in either editor.
+- Reproduced: 2026-12-30
+- KEEP (user, 2026-12-30): nvi's manual says that any address given to an ex command counts as an absolute movement, and `''` then goes back to where `:5` was typed. Do not ask about it again. Test: engine/bareaddr_d626_test.go TestBareAddressSetsPrevContextD626.
 - Found by: regression check of all entries (2026-12-30)
 
 ## Excluded / not counted

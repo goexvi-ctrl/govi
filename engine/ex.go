@@ -726,7 +726,8 @@ func (e *Engine) exExecuteOne(line string) (*exCmd, error) {
 	// A non-relative address (number, $, 'mark, /?) records the previous context
 	// at the pre-command position, whether the command is a bare goto (:15) or an
 	// addressed command (:15d). nvi does this in the ex loop before execution
-	// (ex/ex.c E_ABSMARK); it deliberately does not fire for . + - or %.
+	// (ex/ex.c E_ABSMARK), but not for a bare goto (D626, kept as it is here);
+	// it deliberately does not fire for . + - or %.
 	if c.absAddr {
 		e.setPrevContext(e.scr.cursor, Pos{}, absAlways)
 	}
