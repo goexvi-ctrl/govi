@@ -363,12 +363,7 @@ func (s *screen) lrAdjust() {
 	ss := s.opts.Int("sidescroll")
 	first := max(s.cols-s.gutterW(), 1) // nvi SCREEN_COLS, the colon line's too
 	if s.mode == ModeExColon {
-		if s.colonShifts() {
-			dl := s.colonDisplayLine()
-			if off, ok := lrShift(s.colonLeft, lrEnd(dl, len(dl.Text)), first, s.cols, ss); ok {
-				s.colonLeft = off
-			}
-		}
+		s.lrAdjustColon()
 		if s.isrch == nil || !s.isrch.shown {
 			return
 		}
@@ -390,4 +385,17 @@ func (s *screen) lrAdjust() {
 	}
 	s.leftCol = off
 	s.desiredCol = s.vsColumn()
+}
+
+// lrAdjustColon is lrAdjust's part for the line being typed. It is shifted
+// also while a message area is up and the text keeps its place.
+func (s *screen) lrAdjustColon() {
+	if s.mode != ModeExColon || s.cols < 1 || !s.colonShifts() {
+		return
+	}
+	dl := s.colonDisplayLine()
+	first := max(s.cols-s.gutterW(), 1)
+	if off, ok := lrShift(s.colonLeft, lrEnd(dl, len(dl.Text)), first, s.cols, s.opts.Int("sidescroll")); ok {
+		s.colonLeft = off
+	}
 }

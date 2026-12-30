@@ -1494,6 +1494,8 @@ func (e *Engine) input(ev Event) {
 	if a := e.scr.marea; a == nil {
 		e.scr.stale = nil
 		e.scr.scrollToCursor()
+	} else {
+		e.scr.lrAdjustColon()
 	}
 	// The refresh at the top of the next vi-loop iteration: the last
 	// command of a map, or a command that was typed.

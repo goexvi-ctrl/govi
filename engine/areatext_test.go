@@ -51,3 +51,17 @@ func TestTextBehindMessagesD206(t *testing.T) {
 		t.Errorf("after the key: top %d, cursor %d", s.top, s.cursor.Line)
 	}
 }
+
+// On a leftright screen the command typed at the messages' prompt shifts as
+// any other does, though the text above keeps its place.
+func TestLongCommandAtMessagesLeftright(t *testing.T) {
+	e, _, _ := newTestEngine(t, "one\ntwo\n")
+	drive(e, ":set leftright\r:set wm?|set ts?\r")
+	if a := e.scr.marea; a == nil || !a.waiting() {
+		t.Fatal("no messages waiting")
+	}
+	drive(e, ":"+strings.Repeat("y", e.scr.cols+10)+"zz")
+	if got := (view{s: e.scr}).colonDisplayMessage(); !strings.HasSuffix(got, "yzz") || len(got) >= e.scr.cols {
+		t.Errorf("the command's row: %q", got)
+	}
+}

@@ -8360,6 +8360,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixz agent (goterm), 2026-12-09
 - Notes: the screen and cursor after the overlay is dismissed are the same in both. Not specific to `:z`; compare [D071](#D071).
 - **Decided (user, 2026-12-09, round 2):** keep govi: a transient picture; the screen after it is the same.
+- Note (2026-12-30): since the fix of [D411](#D411) the rows no longer scroll before the key, as in nvi. After `30G:31,33p` the screen is the same as in nvi; after `:set nu|5,7p` the rows are still shown with numbers.
 - Found by: fixz agent
 
 <a id="D490"></a>
