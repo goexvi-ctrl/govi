@@ -525,7 +525,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D368](#D368) -- Q `stop` with autowrite: the write message comes after the resume -- decided: follow nvi
 - [FIXED] level 5: [D369](#D369) -- batch `sh`: nvi runs the shell, govi says "Shell not available" and stops -- decided: follow nvi
 - [FIXED] level 5: [D370](#D370) -- `matchtime=0`: nvi holds the showmatch flash until the next key -- decided: follow nvi
-- [FIXED] level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
+- [KEEP (`<Esc>` in one write)] [FIXED] level 5: [D371](#D371) -- showmatch with no matching bracket: nvi rings the bell ("Unmatched )" with verbose), govi is silent -- decided: follow nvi
 - [FIXED] level 5: [D372](#D372) -- showmatch with the match above the screen: govi parks the cursor in the corner for matchtime -- decided: follow nvi
 - [FIXED] level 4: [D373](#D373) -- `escapetime` / `notimeout` ignored for a lone `<Esc>` and the terminal's cursor keys (the "Left" part of D151) -- decided: follow nvi; GoVi.app differs
 - [FIXED] level 3: [D374](#D374) -- `d0 d^ y0 y^ c0 c^ >0 <0` with an empty range: nvi fails with a bell, govi acts (`c0X<Esc>` inserts) -- decided: follow nvi
@@ -8240,7 +8240,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: fixstartenv agent (code reading after the D473 fix), 2026-12-09
 - Notes: [D473](#D473) fixed the message prefix and exit status for this case. Also: vi with redirected stdin does not make a later `Q` a script, where nvi does.
 - **Decided (user, 2026-12-09, round 2):** follow nvi (low importance).
-- Fixed (2026-12-09, user: follow nvi, low importance): `vi -e -s` at a terminal is silent (autoprint, prompt, verbose, warn off; no startup files) on the real ex screen, so `:vi` enters vi and a/i/c autoindent. Redirected stdin stays the headless batch host. Vi with redirected stdin is G_SCRIPTED: a later `Q` reads a script ("script, N:", exit 1 on the first failure). Left: nvi also reads vi keys from that stdin (cl/cl_read.c). Tests: engine TestExSilentNotScriptedD485; frontend/tcell TestScriptedExFeedStopsD485; cmd/govi TestRun_exDashSOnTTYD473, TestRun_viScriptedStdinD485.
+- Fixed (2026-12-09, user: follow nvi, low importance): `vi -e -s` at a terminal is silent (autoprint, prompt, verbose, warn off; no startup files) on the real ex screen, so `:vi` enters vi and a/i/c autoindent. Redirected stdin stays the headless batch host. Vi with redirected stdin is G_SCRIPTED: a later `Q` reads a script ("script, N:", exit 1 on the first failure). That nvi would also read vi keys from that stdin (cl/cl_read.c) never happens: it refuses to start vi there (7 cases, 2026-12-30), and govi starting it, with the keys from the terminal, is the user's choice ([D545](#D545)). Tests: engine TestExSilentNotScriptedD485; frontend/tcell TestScriptedExFeedStopsD485; cmd/govi TestRun_exDashSOnTTYD473, TestRun_viScriptedStdinD485.
 - Found by: fixstartenv agent
 
 <a id="D486"></a>

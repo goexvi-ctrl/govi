@@ -454,7 +454,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | `-c command` / `+cmd` | yes | ✅ | runs after the file loads; may exit (`-c wq`); one -c only, like nvi. With a `-t` tag that is found, vi runs it as a colon command once vi starts (output and errors on the status row, as nvi). Deliberate difference (D411): in ex mode govi runs it on the tag line, where nvi drops it |
 | `-t tag` | yes | ✅ | excludes `-r`, like nvi; with file args the args list matches nvi's. See `-c` for a `-t` together with `-c` (D411) |
 | `-w size` | yes | ✅ | records the size pre-terminal; the first resize clamps and applies it (nvi f_window) |
-| `-s` batch/silent (ex only) | yes | 🟡 | headless ex script on stdin, no prompts; implied by redirected stdin in ex mode (nvi G_SCRIPTED); errors in vi mode like nvi. Verified against the oracle binary-to-binary by `internal/conformance` TestExBatchBinaryConformance. Open: D485 with redirected stdin nvi also reads vi keys from that stdin. Deliberate difference (D330): with no TERM, or an unknown one, a script runs in govi; nvi stops with "unknown terminal type" and exit 1 |
+| `-s` batch/silent (ex only) | yes | ✅ | headless ex script on stdin, no prompts; implied by redirected stdin in ex mode (nvi G_SCRIPTED); errors in vi mode like nvi. Verified against the oracle binary-to-binary by `internal/conformance` TestExBatchBinaryConformance. Deliberate difference (D330): with no TERM, or an unknown one, a script runs in govi; nvi stops with "unknown terminal type" and exit 1 |
 | `-S` secure | yes | ✅ | sets the functional `secure` option |
 | `-l` lisp + showmatch | yes | ✅ | `showmatch` functional; `lisp` inert in both editors, and setting it says "The lisp option is not implemented" as in nvi; `ex -l` says so at the start |
 | `-F` (no snapshot) | error msg | ✅ | prints the same "no longer supported" warning and continues |
@@ -511,7 +511,7 @@ Differences that belong to no single command or option above.
   safe writes, the final newline, error display and gopls.
 - **Command line:** every nvi flag is accepted (section 4), including ex batch
   `-s`, the `ex`/`view` program names (plus `goex`/`goview` spellings) and the
-  historic `+cmd`/`-` forms; 1 row (`-s`) carries an open difference.
+  historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 622 entries (D001-D622).
