@@ -66,7 +66,8 @@ type optDef struct {
 	dN     int
 	dS     string
 	noZero bool // numeric option may not be set to 0 (nvi OPT_NOZERO)
-	// noUnset: boolean option that may not be turned off (nvi OPT_NOUNSET).
+	// noUnset: boolean option that may not be turned off once it is on
+	// (nvi OPT_NOUNSET).
 	noUnset bool
 	// noSet: boolean option that may not be turned on (nvi OPT_NOSET).
 	noSet bool
@@ -499,7 +500,10 @@ func (e *Engine) optsSet(args []string) error {
 		}
 		switch d.typ {
 		case optBool:
-			if (d.noUnset || d.name == "bangcapture" && e.bangCaptureForced()) && turnoff {
+			// nvi refuses "nosecure" with secure off as well, and so
+			// stops in the middle of the file its own :mkexrc wrote.
+			// With nothing to turn off govi takes it (D128).
+			if (d.noUnset && o.b[d.name] || d.name == "bangcapture" && e.bangCaptureForced()) && turnoff {
 				fail("set: the %s option may not be turned off", name)
 				continue
 			}

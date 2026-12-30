@@ -909,6 +909,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D056](#D056) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D105](#D105) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D135](#D135) | OUT OF SCOPE | :open :perl :perldo :tcl :script | unclear |
+| [D128](#D128) | KEEP | `set nosecure` is accepted while `secure` is off (nvi refuses it, and stops in its own :mkexrc file) | user (2026-12-29) |
 | [D139](#D139) | OUT OF SCOPE | what lisp, sourceany, modeline and msgcat do ([D398](#D398) and [D561](#D561) copy the messages of lisp and modeline) | unclear |
 | [D247](#D247) | OUT OF SCOPE | -l lisp | unclear |
 | [D137](#D137) | OUT OF SCOPE | w300/w1200/w9600 do nothing (accepted since [D561](#D561)) | user (slow dialup lines are gone) |
@@ -2912,6 +2913,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Fixed (2026-12-07): `:mkexrc[!] file` writes abbreviations, maps, input maps and every saveable option in nvi's order and format (ex_mkexrc, seq_save, opts_save); govi's GUI options and nvi's NOSAVE options are left out so nvi can read the file. Code: engine/mkexrc.go. Test: engine/arglist_test.go TestMkexrc.
 - Fixed (2026-12-07), reading back: `:set` now takes the backslash-blank ([D137](#D137)), and `set nosecure` is left out of the file. Not copied (nvi bug): nvi writes `set nosecure`, which its own :set refuses ("the secure option may not be turned off"), so sourcing nvi's :mkexrc file stops at that line and discards the rest; govi's file reads back whole. Test: engine/arglist_test.go TestMkexrc sources the whole file.
+- KEEP (user, 2026-12-29): govi takes `set nosecure` while `secure` is off, as there is nothing to turn off, and reads nvi's :mkexrc file to its end (with [D561](#D561) for `set nomodeline`); nvi stops in it. With `secure` on it is refused as before ([D145](#D145)). Do not ask about it again. Test: TestSetNoSecureWhenOff.
 - Found by: exfile "mkexrc -- command missing"
 
 <a id="D129"></a>
@@ -3174,6 +3176,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: accepted (`nosecure`).
 - Reproduced: 3/3
 - Fixed (2026-12-07): `secure` is now OPT_NOUNSET and global, as in nvi (common/options.c): `nosecure` (also `nosecure?`, `nosecure=x`, and govi's `secure!` when on) fails with "set: the secure option may not be turned off" whether or not secure is on; the rest of the `:set` line still applies (and `:set` fails, dropping the rest of a `|` chain). `:set secure` now applies to every split and background screen: before, `:E f`, `:set secure`, `^Ww`, `:!cmd` (or `:bg`, `:set secure`, `:fg`, `:!cmd`) ran the shell. 43 commands checked with secure set: apart from that, govi never ran a shell where nvi refuses. Tests: engine/secure_test.go TestSetSecureMayNotBeTurnedOff, TestSetNoSecureWhenOff, TestSetContinuesAfterError, TestSecureIsGlobal. Left: EXINIT errors are silent ([D183](#D183)); `secure=0` wording ([D210](#D210)); `secure!` when off ([D137](#D137)). (Left part done since: matches nvi, 2026-12-29.)
+- Changed (2026-12-29, user): `nosecure` is an error only while `secure` is on ([D128](#D128)). It still cannot be turned off.
 - Found by: options "secure -- can be turned off"
 
 <a id="D146"></a>

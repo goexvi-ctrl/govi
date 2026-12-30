@@ -25,16 +25,19 @@ func TestSetSecureMayNotBeTurnedOff(t *testing.T) {
 	}
 }
 
-// nvi checks OPT_NOUNSET whether or not the option is on, so "nosecure"
-// fails even when secure was never set (EXINIT="set nosecure"); secure
-// stays off.
+// nvi refuses "nosecure" with secure off too, and so ends a startup file its
+// own :mkexrc wrote at that line. govi has nothing to turn off, and goes on
+// (user, 2026-12-29; D128).
 func TestSetNoSecureWhenOff(t *testing.T) {
 	e, _, _ := newTestEngine(t, "x\n")
-	if err := e.exExecute("set nosecure"); err == nil {
-		t.Fatal(":set nosecure with secure off: want an error")
+	if err := e.runStartupScript(".exrc", "set nosecure\nset sw=3\n"); err != nil {
+		t.Fatal(err)
+	}
+	if out := e.TakeStartupOutput(); len(out) > 0 || e.scr.opts.Int("shiftwidth") != 3 {
+		t.Errorf("output %q, sw %d", out, e.scr.opts.Int("shiftwidth"))
 	}
 	if e.scr.opts.Bool("secure") {
-		t.Fatal(":set nosecure turned secure on")
+		t.Error(":set nosecure turned secure on")
 	}
 }
 

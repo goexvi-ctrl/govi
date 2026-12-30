@@ -384,7 +384,7 @@ auditing reads of each name outside `engine/options.go`.
 | `scroll` | yes | 🟡 | 🟡 | the line count of ex `^D`; nvi's vi `^D`/`^U` use `defscroll` (a `^D` count), not this option, and nvi's `:z` is sized by `window`. `:set all` shows the nvi-derived default (window/2). Open: D564 with `scroll=0` ex `^D` prints nothing in nvi, one line in govi |
 | `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. Deliberate difference (D144): `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match |
 | `sections` | yes | ✅ | ✅ | `[[`/`]]` stop at these macros, `{` and ^L lines |
-| `secure` | yes | ✅ | ✅ | |
+| `secure` | yes | ✅ | ✅ | cannot be turned off, as in nvi. Deliberate difference (D128): `set nosecure` is accepted while it is off, so the file that nvi's `:mkexrc` writes is read to its end; nvi stops in it |
 | `shell` | yes | 🟡 | 🟡 | shell for `:!`, filters and `:sh`. Deliberate difference (D412, D413): a relative shell name is searched on `$PATH` (nvi does not search); a filter whose shell cannot start leaves the lines in place (nvi deletes them). Open: D365 with an empty `shell`, `:r !` shows the message on the status row; nvi shows it on the screen with the continue prompt |
 | `shellmeta` | yes | ✅ | ✅ | |
 | `shiftwidth` | yes | ✅ | ✅ | |
