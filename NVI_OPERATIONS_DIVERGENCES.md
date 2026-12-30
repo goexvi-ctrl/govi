@@ -342,7 +342,7 @@ Notes on the reading:
 136. [FIXED] [D147](#D147) -- ttywerase and altwerase both set -- nvi: the last one set wins
 137. [FIXED] [D148](#D148) -- beautify does not strip control characters -- the option has no effect on vi input
 138. [KEEP (control characters in print)] [FIXED] [D140](#D140) -- print / noprint options -- `noprint` is unknown, `print` has no effect
-139. [FIXED (one screen)] [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
+139. [KEEP (split screens)] [FIXED] [D142](#D142) -- `:set lines=` / `columns=` do not resize the screen -- the value is only stored
 140. [FIXED] [D139](#D139) -- Option values nvi rejects are stored silently -- `ts=-1`, `sidescroll=0`, `columns=0`, `paragraphs=abc`, `term=foo`. Excluded: lisp, sourceany, modeline, msgcat ([OUT OF SCOPE]; copying nvi's messages for them was never decided: ask)
 141. [FIXED] [D242](#D242) -- The directory option is not implemented -- temp files ignore it
 142. [FIXED] [D155](#D155) -- cedit: history recall and the ESC form -- unverified (1/1)
@@ -3138,7 +3138,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 
 <a id="D142"></a>
 
-### D142 -- :set lines= / columns= do not resize the screen [FIXED (one screen)]
+### D142 -- :set lines= / columns= do not resize the screen [KEEP (split screens)] [FIXED]
 - Kind: behavioral
 - Operation(s): `lines` `columns`
 - Fixture: `nl(100)` or one 120-char line
@@ -3149,6 +3149,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Fixed (2026-12-07): `:set lines=N` / `columns=N` lay the screen out at that size, as nvi's screen restart does. The rest of the terminal is blank, ^D/^U scroll (lines-1)/2, `:set` lists the values as changed, and a terminal resize sets them back. Tests: engine/vimisc_test.go TestSetLinesColumnsResizes, frontend/tcell/screen_test.go TestSetLinesColumnsResizes. Still different: with split screens nvi backgrounds the other screens.
 - Fixed (2026-12-30, user: follow nvi): `lines` and `columns` set by EXINIT, .exrc or `-c` are the size of the first screen, and `window` follows `lines` at once. A set size stays after `:!` and after `Q` and `:vi`, where govi used the terminal's again; a resize of the terminal, or ^Z and `fg`, sets it back in both. The `scroll` option keeps the value the terminal's size gave it at the start, or the one a startup file set. The continue prompt after `:!` is cut to `columns`. A value larger than the terminal is laid out as large as the terminal ([D506](#D506)), so `window` is then 23 on 24 rows where nvi says 39 for `lines=40`. In GoVi.app and on the iPad the window's size is the first screen's, whatever a startup file sets. Checked: 14 cases, each with several of `lines=12`, `lines=6`, `lines=40`, `columns=40`, `scroll=3` in EXINIT. Tests: engine/vimisc_test.go TestStartupLinesColumns, TestSetLinesColumnsResizes, engine/bangterm_test.go TestBangTerminalPromptWidth, cmd/govi/ptystartup_test.go TestPtyStartupLinesOption.
 - Also (hunt1, 2026-12-10): `:set columns=` larger than the terminal is [D506](#D506).
+- KEEP (user, 2026-12-30): `:set lines=` or `columns=` with split screens. nvi restarts its screen, which sends the other screens to the background ("1 screens backgrounded; use :display to list them"); govi keeps the layout and scales it to the new size. Do not ask about it again.
 - Found by: options "lines / columns -- `:set lines=N` / `:set columns=N` do not resize the screen"; exfile "set -- syntax differences"
 
 <a id="D143"></a>

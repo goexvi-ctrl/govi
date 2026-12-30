@@ -337,7 +337,7 @@ auditing reads of each name outside `engine/options.go`.
 | `beautify` | yes | ✅ | ✅ | drops control characters (except tab and form feed) from vi input, ex command lines and `:a`/`:i`/`:c` text. nvi bugs not copied (D562): in ex `set nobeautify` has no effect, and some UTF-8 characters lose bytes |
 | `cdpath` | yes | ✅ | ✅ | |
 | `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. govi only: it works at the `/` and `?` prompts too, on a history of searches (D601). Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
-| `columns` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens. Deliberate difference (D506): a value larger than the terminal is not laid out wider than the terminal. In the GUI a value from a startup file is replaced by the window's size |
+| `columns` | yes | ✅ | ✅ | Deliberate differences: with split screens nvi sends the other screens to the background, govi keeps the layout and scales it (D142); a value larger than the terminal is not laid out wider than the terminal (D506). In the GUI a value from a startup file is replaced by the window's size |
 | `combined` | yes | ⚙️ | ⚙️ | does nothing in nvi either: `nocombined` is accepted, and `combined` "may never be turned on"; never listed (D561) |
 | `comment` | yes | ✅ | ✅ | vi starts on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment (D240) |
 | `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |
@@ -355,7 +355,7 @@ auditing reads of each name outside `engine/options.go`.
 | `inputencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion |
 | `keytime` | yes | ✅ | ✅ | map-prefix wait in tenths of a second (default 6); after it the typed prefix is used as is; 0 never times out |
 | `leftright` | yes | 🟡 | 🟡 | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Open: D143 a burst of keys shifts per key (nvi skips the refresh while keys wait); tabs when the width is not a multiple of `tabstop` use govi's column rule; `wrapmargin` does not use nvi's column rule; incremental search does not shift the match into view. Deliberate difference (D492, D493): nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed |
-| `lines` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens. Deliberate difference (D506): a value larger than the terminal is laid out as large as the terminal. In the GUI a value from a startup file is replaced by the window's size |
+| `lines` | yes | ✅ | ✅ | Deliberate differences: with split screens nvi sends the other screens to the background, govi keeps the layout and scales it (D142); a value larger than the terminal is laid out as large as the terminal (D506). In the GUI a value from a startup file is replaced by the window's size |
 | `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
 | `lock` | yes | ✅ | ✅ | a file another editor holds opens read-only, with "NAME already locked, session is read-only" ahead of the status line; in a new screen nvi hides all of that but the name, govi does not (D557). Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` and `:w!` of the file it is editing |
@@ -504,7 +504,7 @@ Differences that belong to no single command or option above.
   apart from the deliberate differences listed in their Notes. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 62 are functional (57 match nvi, 5
+- **Options:** all 81 nvi options are settable: 62 are functional (59 match nvi, 3
   have an open difference) and 19 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
