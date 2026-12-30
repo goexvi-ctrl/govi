@@ -59,11 +59,13 @@ type screen struct {
 	// smLog, smTop, smTopText and smTopRows record the buffer, the top line,
 	// its text (the store's immutable view, not a copy) and the rows it had
 	// on the screen at the last scrollToCursor, so that an edit of a partly
-	// shown top line can be seen at the next (smTopEdited).
+	// shown top line can be seen at the next (smTopEdited). smSet is a line
+	// that counts as edited then even with the same text; 0 for none.
 	smLog     *undo.Log
 	smTop     int64
 	smTopText []rune
 	smTopRows int
+	smSet     int64
 
 	// Split-screen placement in the display (nvi SCR roff/coff). A screen
 	// occupies display rows [roff, roff+rows) for text and row roff+rows for its
@@ -911,7 +913,22 @@ func (s *screen) screenLines(lno int64) int {
 	if s.leftright() {
 		return 1 // nvi vs_screens: left-right screens are always 1
 	}
-	return WrapRowCount(s.displayWidth(lno), s.cols, s.gutterW())
+	ent := s.dlLookup(lno)
+	w := ent.width
+	if s.inputCell(lno, ent.dl) {
+		w++
+	}
+	return WrapRowCount(w, s.cols, s.gutterW())
+}
+
+// inputCell reports whether line lno, shown as dl, has a blank cell for the
+// cursor after its text (DisplayLine.InputCell): while text is typed at the
+// end of the line, as nvi's v_txt.c keeps a CH_CURSOR character there
+// (TXT_APPENDEOL). A leftright line has one row in any case, and with list
+// the cursor is on the $ (D226).
+func (s *screen) inputCell(lno int64, dl DisplayLine) bool {
+	return lno == s.cursor.Line && (s.mode == ModeInsert || s.mode == ModeReplace) &&
+		s.cursor.Col >= len(dl.Text) && !dl.List && !s.leftright()
 }
 
 // rowAddr addresses one physical screen row: a buffer line and which of its
@@ -1104,6 +1121,7 @@ type visMemo struct {
 	tab        int
 	list       bool
 	leftright  bool
+	input      bool // line has the cursor's own cell (inputCell)
 }
 
 // cursorVisibleFast reports whether the cursor line is certainly visible from
@@ -1124,13 +1142,14 @@ func (s *screen) cursorVisibleFast() bool {
 	tab := s.opts.Int("tabstop")
 	list := s.opts.Bool("list")
 	lr := s.leftright()
+	in := !lr && s.inputCell(c, s.displayLine(c))
 	if c < s.top || c > s.lineCount() || mapH <= 0 {
 		v.ok = false
 		return false
 	}
 	gen := s.log.Gen()
 	if v.ok && v.log == s.log && v.top == s.top && v.line == c && v.mapH == mapH &&
-		v.cols == s.cols && v.gutter == g && v.tab == tab && v.list == list && v.leftright == lr {
+		v.cols == s.cols && v.gutter == g && v.tab == tab && v.list == list && v.leftright == lr && v.input == in {
 		if v.gen == gen {
 			return true
 		}
@@ -1154,7 +1173,7 @@ func (s *screen) cursorVisibleFast() bool {
 		return c == s.top
 	}
 	*v = visMemo{ok: true, log: s.log, gen: gen, top: s.top, line: c, used: used,
-		lineRows: s.screenLines(c), mapH: mapH, cols: s.cols, gutter: g, tab: tab, list: list, leftright: lr}
+		lineRows: s.screenLines(c), mapH: mapH, cols: s.cols, gutter: g, tab: tab, list: list, leftright: lr, input: in}
 	return true
 }
 

@@ -177,10 +177,8 @@ command, as in nvi.
 `{NULL}`; both say "g isn't a vi command"), `K`, `v`, `V`, `^O`, `^_`, `=`.*
 
 **Input mode** (`i a A I o O c C s S R` and the other commands that enter it).
-Open: D538 typing exactly to the right margin leaves `~` on the wrapped row
-(blank in nvi); D553 typing a long wrapped line near the bottom scrolls only as
-far as the text (nvi keeps a row for the cursor); D226 with `list`, nvi leaves a
-blank cell before `$` while typing at the end of a line (kept for now).
+Open: D226 with `list`, nvi leaves a blank cell before `$` while typing at the
+end of a line (kept for now).
 Deliberate differences:
 D056 erased characters are redrawn at once (nvi leaves them drawn); D222 `^S`
 is inserted (nvi's tty takes it); D223 in insert mode Del, Insert, PgUp, PgDn,
@@ -531,9 +529,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
-  476 are fixed or closed (they match nvi now, apart from remainders noted in
+  478 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 21 are open. Every open one is cited above by its number.
+  part) and 19 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

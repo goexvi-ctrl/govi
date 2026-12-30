@@ -102,6 +102,11 @@ type DisplayLine struct {
 	Widths []int32
 	Spans  []Span
 	List   bool // :set list; a trailing $ is shown after Text
+	// InputCell is set on the line text is being typed at the end of: a
+	// blank cell for the cursor comes after Text (nvi's CH_CURSOR), so the
+	// cursor has a row of its own when the text ends at the right margin.
+	// It is never set together with List, whose $ is in that cell.
+	InputCell bool
 	// Print is the noprint option's characters, drawn in \xNN form; nil
 	// when noprint is empty.
 	Print *PrintSet

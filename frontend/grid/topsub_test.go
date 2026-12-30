@@ -53,3 +53,39 @@ func TestComposeTopSub(t *testing.T) {
 		t.Errorf("Locate(0,0) = %+v, want line 2 col 120", at)
 	}
 }
+
+// TestComposeInputRow: text typed up to the right margin has a blank row under
+// it for the cursor, and the next line of the file comes below that row
+// (catalog D538).
+func TestComposeInputRow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "f.txt")
+	if err := os.WriteFile(path, []byte("abc\nghi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := engine.New(noopFrontend{}, engine.Options{})
+	if err := e.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	e.Resize(5, 20)
+	a20 := strings.Repeat("a", 20)
+	feed(e, "o"+a20)
+	g := compose(e, 6, 20)
+	for y, want := range []string{"abc", a20, "", "ghi", "~"} {
+		if got := row(&g, y); got != want {
+			t.Errorf("row %d = %q, want %q", y, got, want)
+		}
+	}
+	if !g.CursorVisible || g.CursorX != 0 || g.CursorY != 2 {
+		t.Errorf("cursor (%d,%d) vis=%v, want (0,2)", g.CursorX, g.CursorY, g.CursorVisible)
+	}
+	// A click on the blank row is the end of the line, one below it the
+	// next line.
+	e.WithView(func(v engine.View) {
+		if at := grid.Locate(v, 6, 20, 5, 2); at != (engine.Pos{Line: 2, Col: 20}) {
+			t.Errorf("Locate(5,2) = %+v, want line 2 col 20", at)
+		}
+		if at := grid.Locate(v, 6, 20, 1, 3); at != (engine.Pos{Line: 3, Col: 1}) {
+			t.Errorf("Locate(1,3) = %+v, want line 3 col 1", at)
+		}
+	})
+}

@@ -50,6 +50,10 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	// v_txt paints as text input starts, and that first paint is
 	// forced, so a message kept for one command is consumed here.
 	e.viPaintOnly(true)
+	if s.cursor.Col >= s.lineLen(s.cursor.Line) {
+		// nvi puts CH_CURSOR at the end of the line and redraws it.
+		s.smSet = s.cursor.Line
+	}
 	m.insertEnter = s.cursor // where this insertion began (bounds ^U)
 	// Autoindent-erase (^D) state. A plain insert on an existing line has no
 	// autoindent characters (nvi: tp->ai is 0 unless the line was auto-opened),
@@ -75,6 +79,10 @@ func (m *vimode) insertKey(e *Engine, ev KeyEvent) {
 	// still queued does not: that refresh is skipped and the row stays
 	// until a later one.
 	defer func() {
+		if m.inserting {
+			// Every key redraws the line, one that leaves it the same too.
+			e.scr.smSet = e.scr.cursor.Line
+		}
 		if !e.keysWaiting() {
 			e.viPaintOnly(false)
 		}
@@ -1301,6 +1309,13 @@ func (m *vimode) finishInsert(e *Engine) {
 	m.aiResolve(e)
 
 	m.saveInsKeys()
+
+	// The first line of an input of several is stored, and so redrawn, now
+	// (nvi txt_resolve: db_set for it, db_append without a screen update
+	// for the others).
+	if len(m.insBreaks) > 0 {
+		s.smSet = m.insBreaks[0].line
+	}
 
 	m.inserting = false
 	m.replaceMode = false

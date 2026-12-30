@@ -133,7 +133,7 @@ func (s *screen) smNlines(from rowAddr, to int64, max int) int {
 // smRecord notes the buffer, the top line's text and the rows it shows, for
 // smTopEdited.
 func (s *screen) smRecord() {
-	s.smLog, s.smTop = s.log, s.top
+	s.smLog, s.smTop, s.smSet = s.log, s.top, 0
 	s.smTopText = nil
 	if s.lineExists(s.top) {
 		s.smTopText = s.lineView(s.top)
@@ -150,7 +150,8 @@ func (s *screen) smRecord() {
 // (HANDLE_WEIRDNESS), or when a changed line needs exactly the rows it had on
 // the screen (vs_sm_reset). The line counts as edited when the text at its
 // line number is not what it was; this depends only on the buffer, not on
-// how the edit reached it.
+// how the edit reached it. The exception is smSet, the first line of an input
+// of several lines, which nvi redraws when the input ends (D553).
 func (s *screen) smTopEdited() bool {
 	if s.smLog != s.log {
 		return true
@@ -162,7 +163,7 @@ func (s *screen) smTopEdited() bool {
 	if s.lineExists(s.top) {
 		now = s.lineView(s.top)
 	}
-	if sameRunes(now, s.smTopText) || s.smTopRows >= s.mapH() {
+	if sameRunes(now, s.smTopText) && s.smSet != s.top || s.smTopRows >= s.mapH() {
 		return false
 	}
 	return s.smScreens(s.top) != s.smTopRows

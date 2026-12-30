@@ -346,13 +346,13 @@ func runeWidthP(r rune, col, tabstop int, list bool, ps *PrintSet) int {
 }
 
 // DisplayLineWidth returns the total display width of dl, including the trailing
-// $ when list mode is on.
+// $ when list mode is on and the cursor's cell of the line being typed.
 func DisplayLineWidth(dl DisplayLine) int {
 	w := 0
 	for _, n := range dl.Widths {
 		w += int(n)
 	}
-	if dl.List {
+	if dl.List || dl.InputCell {
 		w++
 	}
 	return w
@@ -567,6 +567,8 @@ func displayCells(dl DisplayLine, i1, i2, limit int) []Cell {
 	}
 	if dl.List && i2 == len(dl.Text) {
 		cells = append(cells, Cell{Rune: '$', Style: StyleNormal})
+	} else if dl.InputCell && i2 == len(dl.Text) {
+		cells = append(cells, Cell{Rune: ' ', Style: StyleNormal})
 	}
 	return cells
 }

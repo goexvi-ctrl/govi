@@ -23,7 +23,9 @@ func (v view) Line(lno int64) DisplayLine {
 	if t := v.s.staleShown(); t != nil {
 		return t.line(lno)
 	}
-	return v.s.displayLine(lno)
+	dl := v.s.displayLine(lno)
+	dl.InputCell = v.s.inputCell(lno, dl)
+	return dl
 }
 
 func (v view) Cursor() Pos { return v.s.cursor }

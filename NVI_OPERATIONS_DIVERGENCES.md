@@ -692,7 +692,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count) -- decided: keep govi
 - [KEEP] level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug) -- decided: keep govi
 - [FIXED] level 4: [D537](#D537) -- abbreviation expansion overflow: stale char (kept) and message lifetime
-- level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
+- [FIXED] level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
 - level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi)
 - level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
 - level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
@@ -707,7 +707,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 -- the difference settled in [D316](#D316)
 - level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
 - level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
-- level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
+- [FIXED] level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
 - level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
 - level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100)
 - level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
@@ -8945,7 +8945,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D538"></a>
 
-### D538 -- Typing exactly to the right margin: the wrapped row is blank in nvi, `~` in govi
+### D538 -- Typing exactly to the right margin: the wrapped row is blank in nvi, `~` in govi [FIXED]
 - Kind: display
 - Operation(s): insert text so the line is exactly the screen width (or a tab fills the row)
 - Fixture: empty buffer, 80 columns
@@ -8954,6 +8954,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: that row shows `~`; after the `<BS>` it shows `~`. Cursor positions are the same.
 - Reproduced: hunt3 (input F20, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: 79 `a` matches. Related: [D216](#D216), [D217](#D217) (a tab cut at the margin), [D394](#D394) (a message exactly the screen width).
+- Fixed (2026-12-29, user: follow nvi): while text is typed at the end of a line, the line has one more blank cell, for the cursor (nvi's CH_CURSOR, vi/v_txt.c TXT_APPENDEOL), so a line that ends at the right margin takes one more row and pushes the next lines down. In the middle of a file the cursor used to sit on the text of the next line. The row goes at `<Esc>`. The engine counts the cell in `screenLines` (`inputCell`) and the frontends get it as `DisplayLine.InputCell`. Tests: engine/inputrow_d538_test.go, TestComposeInputRow (frontend/grid), TestFrontendInputRow (frontend/tcell).
+- Kept: after a `<BS>` govi draws the row blank, without the erased character (D056). With `list` the cursor stays on the `$` ([D226](#D226)). With a `^V` pending in the last column nvi already has the extra row; govi opens it at the next key.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D539"></a>
@@ -9152,7 +9154,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D553"></a>
 
-### D553 -- Scrolling when typing a long wrapped line pushes the cursor row off the bottom
+### D553 -- Scrolling when typing a long wrapped line pushes the cursor row off the bottom [FIXED]
 - Kind: display
 - Operation(s): `o` or `O` with a long text line, then Enter and more text
 - Fixture: 8 lines `line N text`; screen 8 rows by 40 columns
@@ -9161,6 +9163,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: rows 0-3 are full `x` rows, row 4 is 20 `x`, rows 5 and 6 are `y` rows; cursor 7,39 (on the status row).
 - Reproduced: hunt3 (input F17, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: nvi keeps a row for the cursor after the last `y`; govi scrolls only as far as the text. The first report's short-line cases (12 `x<CR>` after `GO`, `3Gox...` on a 4-row screen) differ only when the keys arrive in one write and are type-ahead artifacts. Extends [D216](#D216) (fixed: viewport placement for wrapped and tall lines, not O/P above a cut top line) and [D467](#D467) to the typing-time case.
+- Fixed (2026-12-29) with [D538](#D538): the cursor's cell counts in the scroll too, so the screen scrolls until the cursor's row is on it. Two more rules of nvi's vs_sm_reset were missing for a line whose first rows are above the screen: every key typed on it, and `A` or `a` at its end, shows it again from its first row, and so does `<Esc>` for the first line of an input of several lines (txt_resolve stores that line then). Left: `O` above such a line ([D216](#D216)). Not copied: after `<CR><Esc>` with the first line of the input partly above the screen, nvi leaves the cursor on row 0 while the current line is lower down. Test: engine/inputrow_d538_test.go.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D554"></a>
