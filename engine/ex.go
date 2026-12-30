@@ -329,24 +329,27 @@ func withDiscard(err error) error {
 	return &discardErr{err}
 }
 
-// withDiscard is the function withDiscard, but at startup an interrupt is
-// marked too: nvi's ex reports the discarded commands there, where vi, which
-// shows no message while the interrupt is set, does not (D631). The report is
-// made by startupIntr.
+// withDiscard is the function withDiscard, but at startup, on the colon line
+// and at ex's prompt an interrupt is marked too. Ex reports the discarded
+// commands (intrDiscardMsg, D631); vi only rings the bell for them (runColon).
 func (e *Engine) withDiscard(err error) error {
 	var d *discardErr
-	if (e.startup || e.inStartupCmd) && errors.Is(err, errInterrupted) && !errors.As(err, &d) {
+	if (e.startup || e.inStartupCmd || e.inColon || e.exPrompting()) && errors.Is(err, errInterrupted) && !errors.As(err, &d) {
 		return &discardErr{err}
 	}
 	return withDiscard(err)
 }
 
-// startupIntr is what an interrupt that ended a startup command leaves to
-// report: that pending commands were discarded, with its place (name and line
-// unless a :source'd file gave it), or "". nvi says no "Interrupted" there: the
-// interrupt stays set, and vi reports it after its first command, as for a
-// ^C at the startup prompt (D342, D458).
-func startupIntr(err error, name string, line int) string {
+// exPrompting reports whether a command line typed at ex's prompt runs, not a
+// line of a script.
+func (e *Engine) exPrompting() bool { return e.exLineMode && !e.exSilent && !e.scripted }
+
+// intrDiscardMsg is what an interrupt that ended an ex command (err) has ex
+// report before "Interrupted": that pending commands were discarded, with the
+// place (name and line unless a :source'd file gave it), or "". At startup
+// nvi says no "Interrupted": the interrupt stays set, and vi reports it after
+// its first command, as for a ^C at the startup prompt (D342, D458).
+func intrDiscardMsg(err error, name string, line int) string {
 	var d *discardErr
 	if !errors.As(err, &d) {
 		return ""
@@ -354,6 +357,9 @@ func startupIntr(err error, name string, line int) string {
 	var se *SourceError
 	if errors.As(err, &se) {
 		name, line = se.File, se.Line
+	}
+	if name == "" {
+		return pendingDiscardedMsg
 	}
 	return msgAt(name, line, pendingDiscardedMsg)
 }
@@ -422,7 +428,8 @@ func (e *Engine) runColon(line string) {
 		// the mapped keys that wait, which only rings the bell. With
 		// verbose nvi writes messages for that, but its redraw takes
 		// them off the screen at once.
-		if (e.mappedNext || e.pageQuit() && e.pages.discarded) && !e.scr.opts.Bool("verbose") {
+		var d *discardErr
+		if (e.mappedNext || errors.As(err, &d) || e.pageQuit() && e.pages.discarded) && !e.scr.opts.Bool("verbose") {
 			e.berrBell()
 		}
 		e.flushMapped = e.flushMapped || e.mappedNext
@@ -557,7 +564,7 @@ func (e *Engine) runColon(line string) {
 		if alone && s.exInput == nil {
 			// The report joins it: nothing finished that line (vs_msg).
 			if rpt := e.modRpt(s); rpt != "" {
-				e.joinInterrupted(rpt)
+				e.joinReport(rpt)
 			}
 		}
 	}
@@ -624,7 +631,7 @@ func (e *Engine) exExecute(line string) error {
 			rest := c.pipeRest
 			sc.then = append(sc.then, func(err error) error {
 				if err != nil {
-					return withDiscard(err)
+					return e.withDiscard(err)
 				}
 				if err := e.keepBarMsg(); err != nil {
 					return err

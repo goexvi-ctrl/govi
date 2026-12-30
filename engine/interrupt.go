@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -214,6 +215,7 @@ func (e *Engine) awaitCmd(c *exec.Cmd, finish func() (string, error)) (string, e
 		}
 		return r.out, r.err
 	case <-e.interruptCh:
+		e.intrSeen = true
 		kill := interruptCmd(c, !e.intrBySignal.Load())
 		ci := &cmdInterrupted{end: make(chan struct{})}
 		// Read the delay here, not in the goroutine, which can outlive the
@@ -302,6 +304,37 @@ var cmdKillDelay = time.Second
 // and an ex mode command line (ExFeed). Without it a ^C typed then would stop
 // the first search or :g that follows.
 func (e *Engine) ClearInterrupt() { e.clearInterrupt() }
+
+// endInput ends input's work for an event: an interrupt left over goes, as
+// at nvi's CLR_INTERRUPT. When it stopped the command, back in command mode
+// with its "Interrupted" shown, the ^C has done its work. One that stopped a
+// map's expansion has not: the key is still a command-level interrupt, with
+// its bell (intrEcho).
+func (e *Engine) endInput() {
+	s := e.scr
+	e.intrKey = e.intrSeen && e.interrupted.Load() && !e.intrBySignal.Load() &&
+		s.mode == ModeCommand && e.vi.idle() && !e.quit && e.intrEcho == "" &&
+		(s.marea != nil || strings.HasPrefix(s.msg, "Interrupted"))
+	e.clearInterrupt()
+}
+
+// dropIntrKey reports whether ev is the key of the ^C that stopped the
+// command before it. nvi's ^C is a signal and never a key as well: taken for
+// one it would ring the bell and replace the command's report (D574).
+func (e *Engine) dropIntrKey(ev Event) bool {
+	was := e.intrKey
+	switch v := ev.(type) {
+	case KeyEvent:
+		e.intrKey = false
+		return was && colonInterrupt(v)
+	case InterruptEvent:
+		e.intrKey = false
+		return was
+	case StringEvent:
+		e.intrKey = false
+	}
+	return false
+}
 
 // clearInterrupt resets both interrupt representations. It is deferred at the
 // top of Engine.Input so the reset happens when the command finishes: this

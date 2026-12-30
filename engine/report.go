@@ -119,7 +119,7 @@ func (e *Engine) viReport() {
 		e.queueMsg() // endMapMsgs joins them
 		s.msg, s.msgKind = msg, MsgInfo
 	default:
-		s.msg = joinMsg(s.msg, msg)
+		e.joinReport(msg)
 	}
 }
 
@@ -158,19 +158,20 @@ func (e *Engine) afterColonMsg(kind MessageKind, msg string) {
 	}
 }
 
-// joinInterrupted adds the report to "Interrupted" on the status row, after
-// "; ", or on a line of its own when the two do not fit there (vs_msg).
-func (e *Engine) joinInterrupted(rpt string) {
+// joinReport adds the report to the message on the status row, after "; ", or
+// on a line of its own when the two do not fit there (vs_msg). Only the first
+// of the two is inverse, when it is an error.
+func (e *Engine) joinReport(rpt string) {
 	s := e.scr
-	if both := joinMsg(s.msg, rpt); e.msgFits(both) {
-		s.msg = both
-		return
-	}
 	a := e.msgAreaFor(s)
 	a.message(s.msgKind, s.msg)
 	a.message(MsgInfo, rpt)
 	a.lcontinue = 0
 	s.msg, s.msgKind = "", MsgNone
+	if a.totalcount < 2 {
+		e.areaToStatusRow(s)
+		return
+	}
 	a.scroll(swPlain)
 	e.showArea(s, 0)
 }

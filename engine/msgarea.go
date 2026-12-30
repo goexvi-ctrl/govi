@@ -1037,8 +1037,7 @@ func (e *Engine) answerArea(r rune) {
 	}
 	switch {
 	case quit:
-		e.dismissArea(s)
-		s.msg, s.msgKind = "Interrupted", MsgError
+		e.interruptArea(s)
 	case a.waiting():
 		// The next screenful.
 	case pg.wtype == swEx && r == ':':
@@ -1047,12 +1046,27 @@ func (e *Engine) answerArea(r rune) {
 		s.pendingOutput = nil
 		s.msg, s.msgKind = "", MsgNone
 		e.enterCmdline(':')
+	case pg.wtype == swEx && r == 0x03 && e.cscopeCont == nil:
+		// An interrupt at the last prompt of an ex command: the vi loop
+		// says so (vs_wait sets G_INTERRUPTED, vi.c gc_err_noflush).
+		e.interruptArea(s)
 	case e.cscopeCont != nil && pg.wtype == swQuit:
 		// The key continues the find: another screenful, or the count
 		// line and the rest of the query (D469).
 		e.resumeCscope(s)
 	default:
 		e.dismissArea(s)
+	}
+}
+
+// interruptArea ends the message area with "Interrupted", which a report
+// that waited for the area joins.
+func (e *Engine) interruptArea(s *screen) {
+	e.dismissArea(s)
+	rpt := s.msg
+	s.msg, s.msgKind = "Interrupted", MsgError
+	if rpt != "" {
+		e.joinReport(rpt)
 	}
 }
 

@@ -1211,7 +1211,7 @@ func (e *Engine) atRun(addressed bool, lines []buffer.Image, lno, l2 int64, j in
 		}
 		for ; j < len(lines); j++ {
 			if e.Interrupted() {
-				return withDiscard(errInterrupted)
+				return e.withDiscard(errInterrupted)
 			}
 			if ran {
 				// The last line's message, as after a '|'.
@@ -1225,7 +1225,7 @@ func (e *Engine) atRun(addressed bool, lines []buffer.Image, lno, l2 int64, j in
 				nl, nj := lno, j+1
 				sc.then = append(sc.then, func(err error) error {
 					if err != nil {
-						return withDiscard(err)
+						return e.withDiscard(err)
 					}
 					if err := e.keepBarMsg(); err != nil {
 						return err
@@ -1237,7 +1237,7 @@ func (e *Engine) atRun(addressed bool, lines []buffer.Image, lno, l2 int64, j in
 			if err != nil {
 				// nvi runs the buffer from the command queue (ex_at), so
 				// a failure discards it (ex_cmd: at_found).
-				return withDiscard(err)
+				return e.withDiscard(err)
 			}
 			if e.quit {
 				break

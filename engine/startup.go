@@ -85,7 +85,7 @@ func (e *Engine) runStartupScript(name, text string) error {
 				err = e.withDiscard(err)
 			}
 			if errors.Is(err, errInterrupted) {
-				if m := startupIntr(err, name, e.ifLine); m != "" {
+				if m := intrDiscardMsg(err, name, e.ifLine); m != "" {
 					e.startupError(m)
 				}
 				// Taken here, so that it stops nothing else.
@@ -316,8 +316,8 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 		switch {
 		case errors.As(err, &q):
 			return withDiscard(err) // q at a question: as an interrupt
-		case errors.Is(err, errInterrupted) && !e.startup && !e.inStartupCmd:
-			return err
+		case errors.Is(err, errInterrupted) && !e.startup && !e.inStartupCmd && !e.exPrompting():
+			return e.withDiscard(err)
 		case errors.As(err, &se) || err == errSilent:
 			return err // already located in a nested file, or no message
 		}

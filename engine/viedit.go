@@ -491,6 +491,7 @@ func (e *Engine) put(m *vimode, after bool) {
 	}
 
 	e.beginChange()
+	was := s.cursor
 	var firstStart Pos
 	firstSet, interrupted := false, false
 	for i := 0; i < count; i++ {
@@ -508,7 +509,8 @@ func (e *Engine) put(m *vimode, after bool) {
 		}
 		if i > 0 && e.Interrupted() {
 			// A ^C keeps the copies put so far (vi/v_put.c), and the
-			// command, which failed, is not the dot command.
+			// command, which failed, is not the dot command and does
+			// not move the cursor (D574).
 			s.msg, s.msgKind = errInterrupted.Error(), MsgError
 			interrupted = true
 			break
@@ -539,6 +541,9 @@ func (e *Engine) put(m *vimode, after bool) {
 	// already positions at the first non-blank of the first put line.
 	if firstSet {
 		s.cursor = firstStart
+	}
+	if interrupted {
+		s.cursor = was
 	}
 	e.endChange()
 	m.changed = !interrupted

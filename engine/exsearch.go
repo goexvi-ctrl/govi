@@ -1087,7 +1087,7 @@ func (e *Engine) globalRun(cmd string, i int) error {
 			next := i + 1
 			sc.then = append(sc.then, func(err error) error {
 				if err != nil {
-					return e.globalEnd(s, withDiscard(err))
+					return e.globalEnd(s, e.withDiscard(err))
 				}
 				return e.globalRun(cmd, next)
 			})
@@ -1099,7 +1099,7 @@ func (e *Engine) globalRun(cmd string, i int) error {
 			if e.pageQuit() {
 				e.pages.discarded = true
 			}
-			return e.globalEnd(s, withDiscard(err))
+			return e.globalEnd(s, e.withDiscard(err))
 		}
 	}
 	// nvi's final cursor is the line of the last insert/delete a body command

@@ -4945,9 +4945,9 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: not run (from nvi's source); 2026-12-07: goterm, `":map Q /zzz^V^Mdd"` and `":map Q kdd"` -- nvi deletes nothing
 - Fixed (2026-12-07): a failed vi command (a bell, an error message, or `<Esc>` cancelling a partial command), a failed / ? search or a failed : command discards the mapped keys queued right after it (nvi v_event_flush(CH_MAPPED); ex/ex.c also flushes after a failed ex command); keys typed ahead or pushed by @ still run. The message shows only with verbose (otherwise a bell), as nvi's M_BERR. Not probed: nvi also discards mapped keys on ^C. Test: engine/mapsnvi_test.go TestMapFailedCommandFlushes.
 - Also (hunt1, 2026-12-10): govi rings the bell twice for the discarded map: [D509](#D509).
+- Corrected (2026-12-30): with verbose, the error and "mapped keys discarded" were one message; they are two now (the `;` between them is in inverse video and the blank is not, and on a narrow screen each has a row of its own). The keys a failed colon command throws away no longer answer the prompt that its long message waits at. Tests: engine/msgpairs_test.go TestMapFailedMessagesD254, TestColonMapFailedNarrowD254.
 - Found by: counts fix agent
 
-- Corrected (2026-12-30): with verbose, the error and "mapped keys discarded" were one message; they are two now (the `;` between them is in inverse video and the blank is not, and on a narrow screen each has a row of its own). The keys a failed colon command throws away no longer answer the prompt that its long message waits at. Tests: engine/msgpairs_test.go TestMapFailedMessagesD254, TestColonMapFailedNarrowD254.
 <a id="D255"></a>
 
 ### D255 -- Splits: the old screen's view after the new screen takes the top [FIXED]
@@ -7234,9 +7234,9 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: the insMsg field added for [D371](#D371) handles this for showmatch; setting it in eraseBell would fix it.
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): eraseBell sets insMsg, so "No more characters to erase", "Already at the beginning of the insert" and "Illegal character; quote to enter" go at the next key. Test: engine/keysdisp_test.go TestTextInputVerboseMessageGoes.
+- Corrected (2026-12-30): `^W` and `^U` at column 0 where the insert began say "Already at the beginning of the insert; No more characters to erase", as nvi does, which looks twice; govi gave only the first. Test: engine/msgpairs_test.go TestEraseAtInsertStartD410.
 - Found by: keysdisp fix agent
 
-- Corrected (2026-12-30): `^W` and `^U` at column 0 where the insert began say "Already at the beginning of the insert; No more characters to erase", as nvi does, which looks twice; govi gave only the first. Test: engine/msgpairs_test.go TestEraseAtInsertStartD410.
 <a id="D411"></a>
 
 ### D411 -- `-t tag` with `-c cmd`: where the command's output goes [FIXED (vi mode)] [KEEP (ex mode)]
@@ -7317,10 +7317,10 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: motion fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi (recheck after [D465](#D465)).
 - Fixed (2026-12-09, user: follow nvi): already fixed by the [D465](#D465) merge (bbe37e4); rechecked h, dh, dk, d|, d0, empty-file dG, dd, 3dd, dj, yk, ch, $dl, Gj: the message with no bell. Test: engine/keysdisp_test.go TestFailedMotionVerboseNoBell.
+- Corrected (2026-12-30): `nG` past the end of the file showed its message without verbose, and always the same one. It is now the bell, or with verbose "Movement past the end-of-file", "Already at end-of-file" on the last line. Test: engine/msgpairs_test.go TestGotoPastEndD416.
 - Found by: motion fix agent
 
 <a id="D417"></a>
-- Corrected (2026-12-30): `nG` past the end of the file showed its message without verbose, and always the same one. It is now the bell, or with verbose "Movement past the end-of-file", "Already at end-of-file" on the last line. Test: engine/msgpairs_test.go TestGotoPastEndD416.
 
 ### D417 -- `]]` as an operator target stops at a `}` line in nvi [FIXED]
 - Kind: behavioral
@@ -8500,6 +8500,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt1 (goterm, frozen govi 3df68d3), 2026-12-10: 3/3 (vi), 1/1 (Q mode, four forms)
 - Notes: nvi ex/ex_append.c ex_aci calls del() for `c`, which counts L_DELETED (common/delete.c); the text input itself counts nothing (as [D191](#D191) says). govi reports `:2,4d` alone ("3 lines deleted") but not when text input follows. Not an nvi bug.
 - Fixed (2026-12-10, follow nvi): `:c` counts the lines it deletes (ex_aci calls del), and a command line that ends in ex text input reports when the input ends: in vi on the status row after the continue prompt, in Q mode before the next `:` prompt, and after an interrupt as "Interrupted; 3 lines deleted". `:2,4d|a` reports too. Respects report. nvi scrolls the whole screen for the input; kept, see [D101](#D101). Tests: engine/undodot_d499_test.go TestExInputReportD500.
+- Corrected (2026-12-30): in "Interrupted; 3 lines deleted" only "Interrupted;" is in inverse video, as in nvi. Test: engine/intrreport_test.go TestInterruptedReportD500.
 - Found by: hunt1
 
 <a id="D501"></a>
@@ -9120,12 +9121,12 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: extends [D095](#D095) (fixed: `:g` a/i/c text taken from after `|`) and [D106](#D106) (fixed: `^V^J` in the replacement), which did not cover a `\` at the end of an input line continued on the next line. vi.ref documents `\<newline>` in replacement text. A bare `2a\` fails in both. The first report's `g/./a|X` sub-case is a different cause (nvi fails with `Illegal address`, govi appends X after every line); not examined here. Related: [D346](#D346).
 - Fixed (2026-12-29, user: follow nvi): a line that ends in a backslash takes in the next one in a script, a `:so` file, a startup file and ex mode, there with no prompt; in a file a `^V` at the end of the line does it, too. A `:g`, `:v` or `:!` ends at a `<newline>` with no backslash before it, `:r !` and `:w !` at any, and so does a comment; what follows is the next command (it was part of the command, also in `-c` and EXINIT). A script that ends after such a backslash does not run the command, and exits 1. Tests: engine/exlines_d543_test.go, cmd/govi TestRun_batchContinuedLines.
 - Left: after a command of several lines nvi's line numbers in error messages are off (it counts the lines of a `:s` as one, and those of a `:g` twice); govi names the line in the file on which the command starts. A `set` line that ends in a backslash is [D559](#D559), where the line numbers after such a line were also put right.
+- Corrected (2026-12-30): the message that such a `:!` failed shows the line break as `^J` ("echo a ^Jb: exited with status 127"), as nvi does with every control character. Test: engine/msgpairs_test.go TestShellErrorLineBreakD543.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D544"></a>
 
 ### D544 -- The initial previous-context mark `''` in ex batch mode: the last line in nvi, line 1 in govi [FIXED]
-- Corrected (2026-12-30): the message that such a `:!` failed shows the line break as `^J` ("echo a ^Jb: exited with status 127"), as nvi does with every control character. Test: engine/msgpairs_test.go TestShellErrorLineBreakD543.
 - Kind: behavior
 - Operation(s): `''` as the first command of a session
 - Fixture: `f`, 10 lines
@@ -9249,6 +9250,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt3 (excmds F37, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: `:1,40p` then `q` matches in both. Extends [D204](#D204) and [D215](#D215) (fixed: `^C` or `q` at the more prompt ends the listing and shows Interrupted, tested for `:%p`), which did not cover the `:g` path.
 - Fixed (2026-12-29, user: follow nvi): a command typed at the colon prompt, or run from a map or an `@` buffer, waits each time its output fills the screen (vs_msg.c vs_scroll, vs_wait) with only what is shown done, and goes on at a key. `q` or `^C` stops it there: `:g`, `:v`, `:s`, `@` and the commands after a `|` do no more, one `u` undoes what was done, the message is "Interrupted; 24 lines changed", and thrown-away commands ring the bell. Keys queued behind the command, the rest of a map for example, answer the prompts, the last one ("[: to enter more ex commands]") too; govi ran them as commands. The mapped keys left after a `q` or `^C` are thrown away with a bell and the message is plain "Interrupted" (govi said "Interrupted: mapped keys discarded", which nvi keeps for vi commands), with the report on the same row. In the apps a click or a scroll is ignored at such a prompt, and Save, a paste or closing the window ends the command first, as `q` does. A command given with `-c`, in a startup file or in ex mode still prints without stopping. 201 cases compared on the screen, at three sizes: what differs is the blank row above, `:set all` (other options), the row above the first page, and which rows show above a prompt when the message and the report take two lines. Code: `engine/pagewait.go`. Tests: `engine/pagewait_d552_test.go`, conformance TestViConformance page-*, gui/bridge TestPagedCommandAcrossThreads.
+- Corrected (2026-12-30): a `^C` that stops a colon command rings the bell when more commands were pending (after a `|`, in a `:g`, a `:so` file or an `@` buffer), as nvi does; in ex mode there is "Ex command failed: pending commands discarded" before "Interrupted". A `^C` at the last prompt of a command's output says "Interrupted". nvi also takes a `|` inside a shell command for a pending command (`:!sleep 9|cat`): its comment calls the test a guess, and it is not copied. Tests: engine/intrreport_test.go TestInterruptDiscardD552, TestInterruptAtLastPromptD552.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D553"></a>
@@ -9521,6 +9523,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: `vi fifo` and `:e` do not wait and warn "is not a regular file". `:r`, `:so` and `:w` wait for the other end; `^C` and the signals end the wait, but not once a process that does nothing has the other end open.
 - govi: every one of them waited in open(2) for ever; `^C`, SIGHUP and SIGTERM did nothing.
 - Fixed (2026-12-24): files are opened with O_NONBLOCK, as in nvi, and `:r` and `:w` of a FIFO wait so that a `^C` or a fatal signal ends it at any time (engine/fifo_unix.go). `:so fifo` does not wait at all (a FIFO is an empty script in both). A fatal signal now also stops any other command that looks for `^C`, such as a long `:g`; a write into a regular file is left to finish. Test: cmd/govi/ptyfifo_test.go TestPtyFIFO.
+- Note (2026-12-30): after a `^C` during `:r fifo` or `:w! fifo` nvi shows the typed line, "Interrupted" and "Press any key to continue". The error message ("Interrupted system call") takes a row, but vs_output writes nothing while the interrupt is set, so the row still has the command. govi shows only "Interrupted". The bell govi rang there is gone (see [D574](#D574)).
 - Found by: stress test (S7), 2026-12-24
 
 <a id="D573"></a>
@@ -9545,6 +9548,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: stops at once: "Interrupted; 5017503 lines added".
 - govi: went on, using more and more memory (7 GB after 18 s).
 - Fixed (2026-12-24): the put looks for the `^C` after each copy (engine/viedit.go put). The copies made stay, `u` removes them all, and `.` still repeats the command before the put. Test: engine/interrupt_stage2_test.go TestInterruptStopsCountedPut.
+- Corrected (2026-12-30): the cursor stays where it was, and the message is "Interrupted; N lines added", with no bell. The report was made and then lost: the frontends also send the `^C` as a key, which rang the bell and wrote "Interrupted" over it. That key is now dropped when the `^C` has stopped a command (Engine.dropIntrKey); this goes for every command a `^C` stops. Test: engine/intrreport_test.go TestPutInterruptD574.
 - Found by: stress test (S8), 2026-12-24
 
 <a id="D575"></a>

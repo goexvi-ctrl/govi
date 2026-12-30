@@ -181,7 +181,7 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	case errors.Is(err, errInterrupted) && !silent:
 		// What the command said before goes with the startup output
 		// (D458).
-		if m := startupIntr(err, "-c option", errLine); m != "" {
+		if m := intrDiscardMsg(err, "-c option", errLine); m != "" {
 			out, inv = appendMsg(out, inv, m, MsgError)
 		}
 		e.startupCmdIntr = startupIntrSeen
@@ -641,6 +641,13 @@ func (e *Engine) exFeedDone(err error, silent bool) ([]string, error) {
 		if silent {
 			e.statusPending = false
 			return e.exOut, err
+		}
+		if errors.Is(err, errInterrupted) && e.exPrompting() {
+			// ex_cmd's message, then the ex loop's.
+			if m := intrDiscardMsg(err, "", 0); m != "" {
+				e.exOut, e.exOutInv = appendMsg(e.exOut, e.exOutInv, m, MsgError)
+			}
+			err = errInterrupted
 		}
 		var se *SourceError
 		sourced := errors.As(err, &se)
@@ -1275,11 +1282,11 @@ func (e *Engine) exInputInterrupt() {
 		if s.mode != ModeExText {
 			// The report exInputFinish left follows it: "Interrupted;
 			// 3 lines deleted" (D500).
-			msg := "Interrupted"
-			if s.msg != "" {
-				msg = joinMsg(msg, s.msg)
+			rpt := s.msg
+			s.msg, s.msgKind = "Interrupted", MsgError
+			if rpt != "" {
+				e.joinReport(rpt)
 			}
-			s.msg, s.msgKind = msg, MsgError
 		}
 	}
 }

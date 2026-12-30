@@ -225,6 +225,10 @@ type Engine struct {
 	startIntr bool
 	intrSeen  bool
 
+	// intrKey: the last command was stopped by a ^C and said so. The
+	// frontend also sends that ^C as a key, which is dropped (dropIntrKey).
+	intrKey bool
+
 	// intrEcho is the message of an interrupt that stopped a map's
 	// expansion (remapKey). The terminal also sends the ^C as a key once
 	// the expansion stops; that key reports intrEcho in place of its
@@ -1375,7 +1379,10 @@ func (e *Engine) input(ev Event) {
 	// this command's interruptible loops observe the flag first, then drops only
 	// an interrupt left over once the command is done, so it cannot leak into the
 	// next command.
-	defer e.clearInterrupt()
+	if e.dropIntrKey(ev) {
+		return
+	}
+	defer e.endInput()
 	e.flushMapped = false
 	switch v := ev.(type) {
 	case KeyEvent:

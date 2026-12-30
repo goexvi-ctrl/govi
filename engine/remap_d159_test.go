@@ -121,7 +121,7 @@ func TestRemapKeepsMapRules(t *testing.T) {
 // oracle with goterm.
 func TestRemapInterrupt(t *testing.T) {
 	// The interrupt is already set when the expansion starts.
-	e, _, _ := newTestEngine(t, mapFixture)
+	e, fe, _ := newTestEngine(t, mapFixture)
 	for _, cmd := range []string{"map X Y", "map Y X"} {
 		if err := e.exExecute(cmd); err != nil {
 			t.Fatal(err)
@@ -133,8 +133,8 @@ func TestRemapInterrupt(t *testing.T) {
 		t.Errorf("X<->Y: msg %q line 1 %q", e.scr.msg, bufLine(e, 1))
 	}
 	ctrl(e, 'c')
-	if e.scr.msg != "Interrupted" {
-		t.Errorf("X<->Y, the ^C key: msg %q", e.scr.msg)
+	if e.scr.msg != "Interrupted" || fe.bells != 1 {
+		t.Errorf("X<->Y, the ^C key: msg %q, %d bells", e.scr.msg, fe.bells)
 	}
 	drive(e, "jx")
 	if bufLine(e, 2) != "indented line" {
@@ -165,7 +165,7 @@ func TestRemapInterrupt(t *testing.T) {
 	}
 
 	// Count digits from a map: the ^C ends the count as an interrupt.
-	e, fe, _ := newTestEngine(t, mapFixture)
+	e, fe, _ = newTestEngine(t, mapFixture)
 	if err := e.exExecute("map x 2x"); err != nil {
 		t.Fatal(err)
 	}
