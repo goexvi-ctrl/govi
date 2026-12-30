@@ -1872,6 +1872,6 @@ func (p *exParser) skipBlanks() {
 // gotoLine moves the cursor to the first non-blank of line lno.
 func (e *Engine) gotoLine(lno int64) {
 	lno = clampLine(e.scr, lno)
-	e.scr.cursor = Pos{Line: lno, Col: e.scr.firstNonBlank(lno)}
+	e.scr.cursor = Pos{Line: lno, Col: e.scr.nviNonblank(lno)}
 	e.scr.clampCursor()
 }

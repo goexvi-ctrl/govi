@@ -386,7 +386,7 @@ func (e *Engine) goplsPlace(m tagMatch, tag string, switched bool) {
 			}
 		}
 	}
-	s.cursor = Pos{Line: lno, Col: s.firstNonBlank(lno)}
+	s.cursor = Pos{Line: lno, Col: s.nviNonblank(lno)}
 	s.clampCursor()
 	e.tagAddrErr(switched, tag+": the line has changed since gopls was asked")
 }

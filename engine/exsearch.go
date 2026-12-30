@@ -335,7 +335,7 @@ func (e *Engine) substFinalCursor(orig Pos, lastLine int64, lastCol int) {
 		return
 	}
 	ln := clampLine(s, lastLine)
-	s.cursor = Pos{Line: ln, Col: s.firstNonBlank(ln)}
+	s.cursor = Pos{Line: ln, Col: s.nviNonblank(ln)}
 }
 
 // confirmPrompt is nvi's question for each :s///c candidate in vi. It is not

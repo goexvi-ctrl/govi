@@ -68,7 +68,7 @@ func (e *Engine) EnterEx() {
 	e.endPaused()
 	if !e.startupCmdRan && !e.startupTagSet {
 		if n := e.scr.store.Lines(); n > 0 {
-			e.scr.cursor = Pos{Line: n, Col: e.scr.firstNonBlank(n)}
+			e.scr.cursor = Pos{Line: n, Col: e.scr.nviNonblank(n)}
 			e.initPrevContext(e.scr) // file_cinit sets it here too (D544)
 		}
 	}

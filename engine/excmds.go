@@ -254,9 +254,10 @@ func (e *Engine) exPut(c *exCmd) error {
 	s.appendLines(at, txt.Lines)
 	s.rptCount(rptAdded, int64(len(txt.Lines))) // nvi common/put.c
 	e.endChange()
-	// POSIX and govi: the last line put; nvi the first (catalog D083).
-	last := at + int64(len(txt.Lines))
-	s.cursor = Pos{Line: clampLine(s, last), Col: 0}
+	// POSIX and govi: the last line put; nvi the first (catalog D083). The
+	// column is its first nonblank (nvi common/put.c; D066).
+	last := clampLine(s, at+int64(len(txt.Lines)))
+	s.cursor = Pos{Line: last, Col: s.nviNonblank(last)}
 	return nil
 }
 
@@ -1433,7 +1434,7 @@ func (e *Engine) exRead(c *exCmd) error {
 	}
 	s.cursor.Line = clampLine(s, lno)
 	if filter && s.mode != ModeExText {
-		s.cursor.Col = s.firstNonBlank(s.cursor.Line)
+		s.cursor.Col = s.nviNonblank(s.cursor.Line)
 	}
 	s.clampCursor()
 	if readMsg != "" {

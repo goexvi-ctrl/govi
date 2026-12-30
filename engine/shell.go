@@ -760,7 +760,7 @@ func (e *Engine) filterLines(l1, l2 int64, cmd string) error {
 	// writes 0 bytes rather than a phantom "\n".
 	e.endChange()
 	tl := clampLine(s, l1)
-	s.cursor = Pos{Line: tl, Col: s.firstNonBlank(tl)}
+	s.cursor = Pos{Line: tl, Col: s.nviNonblank(tl)}
 	if err != nil {
 		e.bangError(cmd, err) // nonzero exit, reported after the replacement
 	}

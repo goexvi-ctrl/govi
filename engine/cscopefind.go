@@ -540,7 +540,7 @@ func (e *Engine) cscopeSearch(m tagMatch) error {
 		}
 		lno = pos.Line
 	}
-	s.cursor = Pos{Line: lno, Col: s.firstNonBlank(lno)}
+	s.cursor = Pos{Line: lno, Col: s.nviNonblank(lno)}
 	s.clampCursor()
 	return nil
 }

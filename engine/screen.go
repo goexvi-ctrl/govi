@@ -358,18 +358,6 @@ func (s *screen) lineView(lno int64) []rune {
 // lineLen returns the rune length of buffer line lno.
 func (s *screen) lineLen(lno int64) int { return len(s.lineView(lno)) }
 
-// firstNonBlank returns the column of the first non-blank rune on line lno, or
-// 0 if the line is empty or all blanks.
-func (s *screen) firstNonBlank(lno int64) int {
-	r := s.lineView(lno)
-	for i, c := range r {
-		if c != ' ' && c != '\t' {
-			return i
-		}
-	}
-	return 0
-}
-
 // dirty reports unsaved buffer changes. Every line-edit primitive sets
 // modified immediately (matching nvi's db_set/db_append/db_insert/db_delete),
 // including edits still inside an open beginChange/endChange bracket (e.g.
