@@ -45,7 +45,7 @@ func TestNameBelowRegularFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		if q := e.msgQueue; e.scr.name != "a.txt/x" || len(q) == 0 ||
-			q[len(q)-1] != (queuedMsg{"Warning: a.txt is not a directory", MsgError}) || !e.scr.keepOpenMsgs {
+			q[len(q)-1] != (queuedMsg{text: "Warning: a.txt is not a directory", kind: MsgError}) || !e.scr.keepOpenMsgs {
 			t.Errorf("%s: in %s, messages %v", cmd, e.scr.name, q)
 		}
 	}

@@ -168,7 +168,7 @@ func (e *Engine) carryMapMsgs() {
 	e.msgQueue = nil
 	if s.msg != "" {
 		final := s.msg == e.colonMsg || s.msg == e.exResolved
-		e.mapMsgs = append(e.mapMsgs, mapMsg{queuedMsg{s.msg, s.msgKind}, final})
+		e.mapMsgs = append(e.mapMsgs, mapMsg{queuedMsg{text: s.msg, kind: s.msgKind}, final})
 		s.msg, s.msgKind = "", MsgNone
 	}
 	e.rowText, e.rowResolved = "", ""

@@ -68,6 +68,7 @@ type pagePlayer struct {
 	s     *screen  // the screen area stands for
 	area  *msgArea // nil until there is output
 	n0, n int      // how much of start's and s's output area has
+	nm    int      // how many of the queued messages area has (placeMsgs)
 	quit  bool     // a prompt was answered with q, or an interrupt
 	// discarded: the quit threw commands away, which rings the bell.
 	discarded bool
@@ -250,7 +251,7 @@ func (p *pagePlayer) reset(e *Engine) {
 	if s != p.start && p.start.marea != nil {
 		s.marea, p.start.marea = p.start.marea, nil
 	}
-	p.s, p.n0, p.n = s, 0, 0
+	p.s, p.n0, p.n, p.nm = s, 0, 0, 0
 	if s.marea != nil {
 		p.area = s.marea.clone()
 		return
@@ -263,8 +264,13 @@ func (p *pagePlayer) reset(e *Engine) {
 func (e *Engine) pageLines(from *screen, n *int) bool {
 	p := e.pages
 	for *n < len(from.pendingOutput) {
-		p.area.output(MsgNone, from.pendingOutput[*n]+"\n")
-		*n++
+		if q := e.msgQueue; p.nm < len(q) && q[p.nm].at == from && q[p.nm].after <= *n {
+			p.area.show(q[p.nm]) // made before the line
+			p.nm++
+		} else {
+			p.area.output(MsgNone, from.pendingOutput[*n]+"\n")
+			*n++
+		}
 		if !p.area.waiting() {
 			continue
 		}
@@ -274,7 +280,13 @@ func (e *Engine) pageLines(from *screen, n *int) bool {
 		a := p.area
 		s.marea = a
 		from.pendingOutput = append([]string(nil), from.pendingOutput[*n:]...)
-		*n = 0
+		e.msgQueue = append([]queuedMsg(nil), e.msgQueue[p.nm:]...)
+		for i := range e.msgQueue {
+			if m := &e.msgQueue[i]; m.at == from {
+				m.after = max(m.after-*n, 0)
+			}
+		}
+		*n, p.nm = 0, 0
 		for a.waiting() {
 			quit := e.waitPage()
 			a.cur++

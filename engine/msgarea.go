@@ -610,7 +610,6 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	var open []queuedMsg
 	if s != start {
 		out = append(append([]string(nil), out...), s.pendingOutput...)
-		start.pendingOutput = nil
 		open, s.openMsgs = s.openMsgs, nil
 	}
 	msgs := e.msgQueue
@@ -623,7 +622,7 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 		// A line of output (printLine): no period.
 		out = append(append([]string(nil), out...), s.msg)
 	default:
-		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+		msgs = append(msgs, queuedMsg{text: s.msg, kind: s.msgKind})
 	}
 	// A file entered earlier on a '|' line keeps its status line when a
 	// later command's message replaced it: nvi shows it last, whatever
@@ -647,8 +646,12 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 		out, after = append(out, after...), nil
 	}
 
+	items := placeMsgs(start, out, msgs)
+	if s != start {
+		start.pendingOutput = nil
+	}
 	if len(open) > 0 {
-		e.resolveOpenMsgs(s, open, out, msgs, after, status)
+		e.resolveOpenMsgs(s, open, items, after, status)
 		return
 	}
 
@@ -669,10 +672,7 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 	}
 	a := e.msgAreaFor(s)
 	first := len(a.pages)
-	for _, l := range out {
-		a.output(MsgNone, l+"\n")
-	}
-	for _, m := range msgs {
+	for _, m := range items {
 		if exWrote {
 			// Written on the ex screen: as it is (vs_msg SC_SCR_EXWROTE).
 			a.output(m.kind, m.text+"\n")
@@ -718,7 +718,7 @@ func (e *Engine) exResolve(start *screen, wtype swType) {
 // the screen's modeline over the last message line and shows the file's
 // status line, and waits for a key when the messages took more than one
 // line (vs_refresh, vs_resolve).
-func (e *Engine) resolveOpenMsgs(s *screen, open []queuedMsg, out []string, msgs []queuedMsg, after []string, status string) {
+func (e *Engine) resolveOpenMsgs(s *screen, open, items []queuedMsg, after []string, status string) {
 	ml := screenView{view: view{s: s}, split: true}.modeline()
 	a := e.msgAreaFor(s)
 	first := len(a.pages)
@@ -731,10 +731,7 @@ func (e *Engine) resolveOpenMsgs(s *screen, open []queuedMsg, out []string, msgs
 		}
 		a.show(m)
 	}
-	for _, l := range out {
-		a.output(MsgNone, l+"\n")
-	}
-	for _, m := range msgs {
+	for _, m := range items {
 		a.show(m)
 	}
 	for _, l := range after {
@@ -826,7 +823,7 @@ func (e *Engine) viResolveQueue() {
 	case s.msg != "" && s.msg == e.statusMsg:
 		status = s.msg
 	case s.msg != "":
-		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+		msgs = append(msgs, queuedMsg{text: s.msg, kind: s.msgKind})
 	}
 	e.statusMsg = ""
 	a := e.msgAreaFor(s)
@@ -923,13 +920,45 @@ func (e *Engine) truncStatus(msg string) string {
 type queuedMsg struct {
 	text string
 	kind MessageKind
+	// at, for a message kept by keepBarMsg, is where it goes in the
+	// command line's output: before line after of what at printed. A
+	// message without a place (at nil) follows all the output.
+	at    *screen
+	after int
+}
+
+// placeMsgs puts the output of a command line (out: what start printed,
+// then what s did) and its messages in the order nvi writes them: a message
+// with a place goes ahead of the output printed after it (":=|p", D127), the
+// others follow the output.
+func placeMsgs(start *screen, out []string, msgs []queuedMsg) []queuedMsg {
+	items := make([]queuedMsg, 0, len(out)+len(msgs))
+	n := 0
+	lines := func(to int) {
+		for ; n < min(to, len(out)); n++ {
+			items = append(items, queuedMsg{text: out[n]})
+		}
+	}
+	for _, m := range msgs {
+		to := len(out)
+		if m.at != nil {
+			to = m.after
+			if m.at != start {
+				to += len(start.pendingOutput)
+			}
+		}
+		lines(to)
+		items = append(items, m)
+	}
+	lines(len(out))
+	return items
 }
 
 // queueMsg keeps the current message so that a later one does not replace
 // it: both are shown, as nvi shows every message.
 func (e *Engine) queueMsg() {
 	if s := e.scr; s.msg != "" {
-		e.msgQueue = append(e.msgQueue, queuedMsg{s.msg, s.msgKind})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: s.msg, kind: s.msgKind})
 		s.msg, s.msgKind = "", MsgNone
 	}
 }

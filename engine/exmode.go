@@ -309,7 +309,7 @@ func (e *Engine) showStartupOnScreen() {
 	case s.msg != "" && s.msg == e.statusMsg:
 		status = s.msg
 	case s.msg != "":
-		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+		msgs = append(msgs, queuedMsg{text: s.msg, kind: s.msgKind})
 	}
 	e.statusMsg = ""
 	a := e.msgAreaFor(s)

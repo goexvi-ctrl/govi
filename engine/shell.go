@@ -531,7 +531,7 @@ func (e *Engine) reportShellFail(msgs []string) {
 	if len(msgs) > 1 {
 		e.queueMsg()
 		for _, m := range msgs[:len(msgs)-1] {
-			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 		}
 	}
 	e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], MsgError

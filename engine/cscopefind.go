@@ -253,7 +253,7 @@ func (e *Engine) cscopeScreenFull() bool {
 	var msgs []queuedMsg
 	msgs = append(msgs, e.msgQueue...)
 	if e.scr.msg != "" {
-		msgs = append(msgs, queuedMsg{e.scr.msg, e.scr.msgKind})
+		msgs = append(msgs, queuedMsg{text: e.scr.msg, kind: e.scr.msgKind})
 	}
 	if len(msgs) == 0 {
 		return false

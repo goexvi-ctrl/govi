@@ -777,7 +777,7 @@ func (e *Engine) substConfirmViDone(err error) {
 	if n := len(msgs); n > 0 {
 		e.queueMsg()
 		for _, m := range msgs[:n-1] {
-			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 		}
 		s.msg, s.msgKind = msgs[n-1], MsgError
 	}

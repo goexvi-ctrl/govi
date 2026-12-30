@@ -296,6 +296,9 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 		return err
 	}
 	fail := func(lno int, err error) error {
+		if e.pageQuit() {
+			e.pages.discarded = true // the rest of the file, with a bell
+		}
 		var se *SourceError
 		var q confirmQuitErr
 		switch {
@@ -307,12 +310,20 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 		// The rest of the file, and whatever sourced it, is discarded.
 		return &SourceError{File: name, Line: lno, Err: withDiscard(err)}
 	}
+	ran := false
 	for next := i; i < len(lines); i = next {
 		var line string
 		line, next = commandLines(lines, i)
 		if line == "" || strings.HasPrefix(line, "\"") {
 			continue
 		}
+		if ran {
+			// What the last line said is shown too, as after a '|' (D127).
+			if err := e.keepBarMsg(); err != nil {
+				return done(err)
+			}
+		}
+		ran = true
 		e.ifName, e.ifLine = name, i+1
 		e.countLines = true
 		err := e.exExecute(line)
@@ -321,6 +332,9 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 			sc.then = append(sc.then, func(err error) error {
 				if err != nil {
 					return done(fail(lno, err))
+				}
+				if err := e.keepBarMsg(); err != nil {
+					return done(err)
 				}
 				return e.sourceRun(name, lines, next, oldName, oldLine)
 			})

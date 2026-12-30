@@ -947,7 +947,7 @@ func (m *vimode) cancelCommand(e *Engine) {
 func (e *Engine) tagKeyError(err error) {
 	msgs := strings.Split(err.Error(), "\n")
 	for _, m := range msgs[:len(msgs)-1] {
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 	}
 	k := MsgError
 	if len(msgs) == 1 {

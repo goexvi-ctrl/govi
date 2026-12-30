@@ -689,7 +689,7 @@ func (e *Engine) msgInfoQueued(m string) {
 		if e.scr.msg != e.statusMsg {
 			e.queueMsg()
 		}
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgInfo})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgInfo})
 	}
 }
 

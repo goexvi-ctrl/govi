@@ -1200,6 +1200,7 @@ func (e *Engine) atRun(addressed bool, lines []buffer.Image, lno, l2 int64, j in
 		e.atRangeDepth++
 		defer func() { e.atRangeDepth-- }()
 	}
+	ran := false
 	for ; lno <= l2 && !e.quit; lno, j = lno+1, 0 {
 		if addressed && j == 0 {
 			if lno > e.scr.store.Lines() {
@@ -1211,12 +1212,22 @@ func (e *Engine) atRun(addressed bool, lines []buffer.Image, lno, l2 int64, j in
 			if e.Interrupted() {
 				return withDiscard(errInterrupted)
 			}
+			if ran {
+				// The last line's message, as after a '|'.
+				if err := e.keepBarMsg(); err != nil {
+					return err
+				}
+			}
+			ran = true
 			err := e.exExecute(string(lines[j].Unpack()))
 			if sc := e.scr.subConfirm; sc != nil {
 				nl, nj := lno, j+1
 				sc.then = append(sc.then, func(err error) error {
 					if err != nil {
 						return withDiscard(err)
+					}
+					if err := e.keepBarMsg(); err != nil {
+						return err
 					}
 					return e.atRun(addressed, lines, nl, l2, nj)
 				})

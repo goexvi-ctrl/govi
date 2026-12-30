@@ -369,13 +369,13 @@ func (e *Engine) termColon(line string) {
 		e.queueMsg()
 	}
 	for _, m := range strings.Split(err.Error(), "\n") {
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 	}
 }
 
 // termFlush writes on the terminal the output and messages the commands left
-// since the last flush: the output, then the messages, then the output that
-// follows them (nvi vs_msg, writing at the bottom of the normal screen). The
+// since the last flush: the output and the messages in their order
+// (placeMsgs), then the output that follows them (nvi vs_msg, writing at the bottom of the normal screen). The
 // bang echo is kept for the status row (D205) and the status line of a file
 // entered is kept for after the return.
 func (e *Engine) termFlush(tr TerminalRunner, start *screen) {
@@ -383,19 +383,17 @@ func (e *Engine) termFlush(tr TerminalRunner, start *screen) {
 	if e.scr != start {
 		out = append(append([]string(nil), out...), e.scr.pendingOutput...)
 	}
+	items := placeMsgs(start, out, e.msgQueue)
 	start.pendingOutput, e.scr.pendingOutput = nil, nil
+	e.msgQueue = nil
 	write := func(l string) {
 		e.termNewline(tr)
 		tr.TermWrite(l + "\n")
 	}
-	for _, l := range out {
-		write(l)
-	}
-	for _, m := range e.msgQueue {
+	for _, m := range items {
 		e.termNewline(tr)
 		e.termWriteMsg(tr, m.text, m.kind == MsgError)
 	}
-	e.msgQueue = nil
 	if s := e.scr; s.msg != "" && s.msg != e.termEcho && s.msg != e.statusMsg {
 		e.termNewline(tr)
 		e.termWriteMsg(tr, s.msg, s.msgKind == MsgError)

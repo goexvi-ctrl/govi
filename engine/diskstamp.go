@@ -125,5 +125,5 @@ func (e *Engine) noteDiskChange() {
 		return
 	}
 	// The command's own message, if any, follows it.
-	e.msgQueue = append(e.msgQueue, queuedMsg{diskChangedMsg, MsgError})
+	e.msgQueue = append(e.msgQueue, queuedMsg{text: diskChangedMsg, kind: MsgError})
 }

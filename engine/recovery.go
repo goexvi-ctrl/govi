@@ -249,9 +249,9 @@ func (e *Engine) recoveryFailed(err error) {
 		case e.scr.mode == ModeExText:
 			e.exEchoMsg(m, MsgError)
 		case e.inColon:
-			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 		default:
-			e.recoverMsgs = append(e.recoverMsgs, queuedMsg{m, MsgError})
+			e.recoverMsgs = append(e.recoverMsgs, queuedMsg{text: m, kind: MsgError})
 		}
 	}
 }
@@ -1035,11 +1035,11 @@ func (e *Engine) recoveryNotice(m string) {
 	case e.scr.mode == ModeExText:
 		e.exEchoMsg(m, MsgInfo)
 	case e.inColon:
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgInfo})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgInfo})
 	case e.rcvAtStartup || e.startup:
 		e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, m, false)
 	default:
-		e.recoverMsgs = append(e.recoverMsgs, queuedMsg{m, MsgInfo})
+		e.recoverMsgs = append(e.recoverMsgs, queuedMsg{text: m, kind: MsgInfo})
 	}
 }
 

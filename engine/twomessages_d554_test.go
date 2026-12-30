@@ -98,7 +98,7 @@ func TestTwoMessagesNewScreen(t *testing.T) {
 			t.Fatal(err)
 		}
 		q := e.msgQueue
-		if e.scr.name != "d" || len(q) == 0 || q[len(q)-1] != (queuedMsg{"Warning: d is not a regular file", MsgError}) ||
+		if e.scr.name != "d" || len(q) == 0 || q[len(q)-1] != (queuedMsg{text: "Warning: d is not a regular file", kind: MsgError}) ||
 			e.scr.msg != "d: unmodified: line 1" {
 			t.Errorf("%s: in %s, messages %v, %q", cmd, e.scr.name, q, e.scr.msg)
 		}

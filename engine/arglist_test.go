@@ -255,7 +255,7 @@ func TestDirectoryAsFile(t *testing.T) {
 	if e.scr.name != "sub" || e.scr.store.Lines() != 0 {
 		t.Fatalf(":e sub: name %q, %d lines", e.scr.name, e.scr.store.Lines())
 	}
-	if q := e.msgQueue; len(q) == 0 || q[len(q)-1] != (queuedMsg{"Warning: sub is not a regular file", MsgError}) ||
+	if q := e.msgQueue; len(q) == 0 || q[len(q)-1] != (queuedMsg{text: "Warning: sub is not a regular file", kind: MsgError}) ||
 		e.scr.msg != "sub: unmodified: line 1" {
 		t.Fatalf(":e sub messages %v, %q", q, e.scr.msg)
 	}

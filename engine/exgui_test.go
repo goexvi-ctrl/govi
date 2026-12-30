@@ -273,6 +273,6 @@ func TestGuiHandoffFailureRestoresLock(t *testing.T) {
 		t.Fatal("the lock was not taken back: a second editor opened the file writable")
 	}
 	if want := path + " already locked, session is read-only"; len(again.msgQueue) != 1 || again.msgQueue[0].text != want {
-		t.Fatalf("messages = %q, want %q", again.msgQueue, want)
+		t.Fatalf("messages = %v, want %v", again.msgQueue, want)
 	}
 }

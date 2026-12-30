@@ -441,7 +441,7 @@ func (e *Engine) runColon(line string) {
 				if i == 0 {
 					k = first
 				}
-				e.msgQueue = append(e.msgQueue, queuedMsg{m, k})
+				e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: k})
 			}
 			e.scr.msg, e.scr.msgKind = msgs[len(msgs)-1], MsgError
 		} else if len(msgs) == 1 {
@@ -586,13 +586,17 @@ func (e *Engine) exExecute(line string) error {
 				if err != nil {
 					return withDiscard(err)
 				}
-				e.keepBarMsg()
+				if err := e.keepBarMsg(); err != nil {
+					return err
+				}
 				return e.exExecute(rest)
 			})
 			went(line, rest)
 			return nil
 		}
-		e.keepBarMsg()
+		if err := e.keepBarMsg(); err != nil {
+			return err
+		}
 		went(line, c.pipeRest)
 		line = c.pipeRest
 	}
@@ -603,8 +607,18 @@ func (e *Engine) exExecute(line string) error {
 // made (common/msg.c msgq), ":w|w" giving "f: 3 lines, 9 characters; f: 3
 // lines, 9 characters." in vi. In ex mode it is printed now; in vi it joins
 // the message queue. The status line of a file just entered stays where it
-// is (it is shown after the messages, exResolve).
-func (e *Engine) keepBarMsg() {
+// is (it is shown after the messages, exResolve). The error is an interrupt:
+// the message filled the screen, and q at the prompt ended the command line.
+func (e *Engine) keepBarMsg() error {
+	e.keepMsg()
+	if !e.pageQuit() {
+		return nil
+	}
+	e.pages.discarded = true
+	return e.pageQuitErr(nil)
+}
+
+func (e *Engine) keepMsg() {
 	s := e.scr
 	if e.startup && !e.inGlobal {
 		e.flushStartupMsg() // written on nvi's ex screen (D427)
@@ -631,8 +645,18 @@ func (e *Engine) keepBarMsg() {
 		s.msg, s.msgKind = "", MsgNone
 		return
 	}
+	if s.msgKind == MsgNone && s.msg != e.statusMsg {
+		// A line of output (printLine): what follows goes below it, and
+		// it counts toward a full screen.
+		s.pendingOutput = append(s.pendingOutput, s.msg)
+		s.msg = ""
+		e.pageOutput()
+		return
+	}
 	if s.msg != e.statusMsg {
 		e.queueMsg()
+		m := &e.msgQueue[len(e.msgQueue)-1]
+		m.at, m.after = s, len(s.pendingOutput)
 	}
 }
 
@@ -803,7 +827,7 @@ func (e *Engine) finishQuitColonMsg() {
 	var msgs []queuedMsg
 	msgs = append(msgs, e.msgQueue...)
 	if s.msg != "" && s.msg != e.statusMsg && s.msgKind != MsgNone {
-		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+		msgs = append(msgs, queuedMsg{text: s.msg, kind: s.msgKind})
 	}
 	if len(msgs) == 0 {
 		return

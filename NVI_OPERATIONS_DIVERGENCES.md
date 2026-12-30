@@ -2923,6 +2923,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Notes: an a/i input mode inside a sourced file is odd in both and differs: nvi says "Entering ex input mode.", govi "The new command is unknown".
 - Fixed (2026-12-07): `:so` rewritten (engine/startup.go): the first error stops the file and anything that sourced it, reported as "file, line: ..."; print output is shown; `:1so` and a bare `:so` are usage errors; `%` and `~` are expanded; a missing file says "No such file or directory"; a bare address line does not print. Remaining differences are in the ex-overlay display and also happen from a plain `:` line. Tests: TestExSourceStopsAtError, TestExSourceArgs, TestExSourceOutput, TestRun_exBatchSourceError.
+- Found when the entry was re-tested (2026-12-30): lines of the file that each leave one message (`=\n$=\n`, `set ts?\nset sw?\n`, `w a1\nw a2\n`) overwrote each other, so only the last was shown. A message and printed lines came out in the wrong order, there and on a `|` line (`:=|p` showed the line, then the number).
+- Fixed (2026-12-30, user: follow nvi): every line's messages are shown, in the order they were made, for `:so`, for `:@` and on a `|` line. One-line answers count toward a full screen, so q at the "q to quit" prompt drops the rest of the file. Left: the bell of a failed line rings before the continue prompt, in nvi after it; `:@` still runs its lines from first to last ([D415](#D415)). Tests: engine/sourcemsgs_test.go.
 - Found by: exfile "source -- error does not abort the file; output lost; recursion hangs"
 
 <a id="D128"></a>

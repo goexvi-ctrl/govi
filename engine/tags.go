@@ -433,10 +433,10 @@ func (e *Engine) runStartupColon() {
 func (e *Engine) ShowStartupTagError(msg string) {
 	s := e.scr
 	for _, m := range strings.Split(msg, "\n") {
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 	}
 	if s.msg != "" && s.msg != e.statusMsg {
-		e.msgQueue = append(e.msgQueue, queuedMsg{s.msg, s.msgKind})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: s.msg, kind: s.msgKind})
 		s.msg, s.msgKind = "", MsgNone
 	}
 }
@@ -508,12 +508,12 @@ func (e *Engine) tagAddrErr(switched bool, msgs ...string) {
 	}
 	if switched && s.msg != "" && s.msg == e.statusMsg && s.mode != ModeExText {
 		for _, m := range msgs {
-			e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+			e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 		}
 		return
 	}
 	for _, m := range msgs[:len(msgs)-1] {
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgError})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgError})
 	}
 	s.msg, s.msgKind = msgs[len(msgs)-1], MsgError
 }

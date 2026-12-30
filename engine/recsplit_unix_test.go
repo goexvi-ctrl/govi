@@ -120,15 +120,15 @@ func TestLockedFileNoRecoveryCheck(t *testing.T) {
 	if tryFileLock(f) != lockSuccess {
 		t.Fatal("could not lock b.txt")
 	}
-	want := []queuedMsg{{b + " already locked, session is read-only", MsgInfo}}
+	want := []queuedMsg{{text: b + " already locked, session is read-only", kind: MsgInfo}}
 	status := b + ": 1 lines, 4 characters"
 	openMsg(t, e, b)
 	if !reflect.DeepEqual(e.msgQueue, want) || e.scr.msg != status {
-		t.Errorf("first file: messages %q, %q, want %q, %q", e.msgQueue, e.scr.msg, want, status)
+		t.Errorf("first file: messages %v, %v, want %v, %v", e.msgQueue, e.scr.msg, want, status)
 	}
 	e.CheckRecovery()
 	if !reflect.DeepEqual(e.msgQueue, want) || e.scr.msg != status {
-		t.Errorf("CheckRecovery: messages %q, %q, want %q, %q", e.msgQueue, e.scr.msg, want, status)
+		t.Errorf("CheckRecovery: messages %v, %v, want %v, %v", e.msgQueue, e.scr.msg, want, status)
 	}
 	e.msgQueue = nil
 	openMsg(t, e, a)
@@ -136,7 +136,7 @@ func TestLockedFileNoRecoveryCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(e.msgQueue, want) || e.scr.msg != status {
-		t.Errorf(":e: messages %q, %q, want %q, %q", e.msgQueue, e.scr.msg, want, status)
+		t.Errorf(":e: messages %v, %v, want %v, %v", e.msgQueue, e.scr.msg, want, status)
 	}
 	f.Close()
 	if msg := openMsg(t, e, b); !strings.Contains(msg, "recovery file exists") {

@@ -572,7 +572,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	// A directory is edited as an empty buffer, with nvi's warning (see
 	// openFile). The warning goes ahead of the new screen's status line.
 	if fi, err := os.Stat(resolved); err == nil && !fi.Mode().IsRegular() {
-		e.msgQueue = append(e.msgQueue, queuedMsg{fmt.Sprintf("Warning: %s is not a regular file", name), MsgError})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: fmt.Sprintf("Warning: %s is not a regular file", name), kind: MsgError})
 		if fi.IsDir() {
 			return false
 		}
@@ -582,7 +582,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 		if isNoFile(err) {
 			s.newFile = true // the status line after the split says so
 			if m := e.notDirMsg(name, err); m != "" {
-				e.msgQueue = append(e.msgQueue, queuedMsg{"Warning: " + m, MsgError})
+				e.msgQueue = append(e.msgQueue, queuedMsg{text: "Warning: " + m, kind: MsgError})
 				s.keepOpenMsgs = true // the whole of it, as for the lock (D557)
 			}
 		} else {
@@ -600,7 +600,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 		// Ahead of the new screen's status line, as for a directory. nvi's
 		// modeline hides all of it but the file name; the user has to see
 		// that the file cannot be written, so govi keeps it (D557).
-		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgInfo})
+		e.msgQueue = append(e.msgQueue, queuedMsg{text: m, kind: MsgInfo})
 		s.keepOpenMsgs = true
 	}
 	// The cursor starts at line 1's first nonblank, as in Open (nvi
