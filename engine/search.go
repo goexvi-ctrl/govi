@@ -773,6 +773,7 @@ func (e *Engine) searchCurrentWord(opposite bool) error {
 	s := e.scr
 	pattern, col, ok := s.curWordPattern()
 	if !ok {
+		e.vi.refuseKeys() // nvi v_cmd takes the word (V_KEYW)
 		return e.curWordErr()
 	}
 	s.cursor.Col = col
@@ -850,6 +851,7 @@ func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 	m.count, m.haveCount = 0, false
 	if err != nil {
 		s.msg, s.msgKind = err.Error(), MsgError
+		m.keepColumn() // the motion failed
 		return
 	}
 	e.noteSearchWrap(wrapped)
@@ -857,6 +859,7 @@ func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 	// fails (nvi v_correct: "Search wrapped to original position").
 	if target == start {
 		e.searchWrapOriginErr()
+		m.keepColumn()
 		m.changed = false
 		return
 	}

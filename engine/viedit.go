@@ -117,6 +117,11 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 			return
 		}
 		e.startFilter(l1, l2)
+		if !mot.doubled {
+			// !j left at its prompt has VM_RCM only; a filter that runs
+			// sets the column when it is done.
+			m.keepColumn()
+		}
 		return
 	}
 	// The < and > shift operators always work on whole lines.
@@ -933,6 +938,9 @@ func (e *Engine) synthOperator(m *vimode, op, motionKey rune) {
 	m.setEOL = false
 	if !ok {
 		e.failMotionBell()
+		if motionKey == '$' {
+			m.keepColumn() // x, X and s have no motion to fail
+		}
 		return
 	}
 	m.operate(e, op, reg, mot)
@@ -950,6 +958,7 @@ func (e *Engine) synthLineOperator(m *vimode, op rune) {
 		m.consumeReg()
 		e.downErr(e.scr.cursor.Line)
 		e.failMotionBell()
+		m.keepColumn()
 		return
 	}
 	reg := m.consumeReg()

@@ -333,6 +333,7 @@ func (e *Engine) tagJumpWord() error {
 	// (vi/v_ex.c), so on "-foo" the tag is "-foo".
 	kw, col, ok := e.scr.curWord()
 	if !ok {
+		e.vi.refuseKeys()
 		return e.curWordErr()
 	}
 	e.scr.cursor.Col = col

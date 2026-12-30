@@ -958,6 +958,7 @@ func (e *Engine) startFilter(l1, l2 int64) {
 func (e *Engine) filterAbandoned() {
 	if m := e.vi; m != nil && !m.replaying {
 		m.yanked = true // sets dot without changing the buffer
+		m.keepColumn()  // operate has seen to it
 		m.finishCommand(e)
 	}
 }

@@ -168,10 +168,13 @@ func (e *Engine) editIncrement(delta int64, count int) error {
 
 // editAlternate implements ^^: switch to the alternate (previously edited) file.
 func (e *Engine) editAlternate() error {
+	// Up to :edit itself, ^^ leaves the column j and k go back to alone.
 	if e.scr.altFile == "" {
+		e.vi.keepColumn()
 		return fmt.Errorf("No previous file to edit") // vi/v_ex.c v_switch
 	}
 	if err := e.checkModified(false, "No write since last change"); err != nil {
+		e.vi.keepColumn()
 		return err
 	}
 	return e.Open(e.scr.altFile)

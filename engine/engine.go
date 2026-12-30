@@ -1722,6 +1722,8 @@ func (e *Engine) runCmdline(prefix rune, line string) {
 		}
 		if err := e.filterLines(l1, l2, cmd); err != nil {
 			e.scr.msg, e.scr.msgKind = err.Error(), MsgError
+			e.scr.setRCM() // nvi v_exec_ex ends in v_ex_done
+			e.scr.desiredEOL = false
 			return
 		}
 		// The vi ! operator finishes here, after its command keys were

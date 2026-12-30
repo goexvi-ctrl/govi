@@ -55,8 +55,9 @@ type vimode struct {
 	findChar rune
 
 	// cursor-column maintenance: preserveCol means this command keeps the
-	// desired display column (j/k/^F...); setEOL means it makes the column
-	// sticky to the end of line ($).
+	// desired display column (j, k, m, ^G, a command that was never read to
+	// its end: see keepColumn); setEOL means it makes the column sticky to
+	// the end of line ($).
 	preserveCol bool
 	setEOL      bool
 
@@ -341,6 +342,7 @@ func (m *vimode) bufferNameKey(e *Engine, ev KeyEvent) (name rune, more bool) {
 		if ev.Key != KeyEscape && ev.Rune != 0x1b {
 			e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
 		}
+		m.refuseKeys()
 		m.reg = 0
 		m.count, m.haveCount = 0, false
 		m.op, m.opCount, m.opReg = 0, 0, 0
@@ -379,8 +381,8 @@ func (m *vimode) cmdFailed(e *Engine, ev KeyEvent, start, atName, rChar bool) bo
 // finishCommand records the dot command when a buffer-changing command fully
 // completes, and clears transient state.
 func (m *vimode) finishCommand(e *Engine) {
-	// Maintain the desired display column for vertical motions: j/k/^F/...
-	// preserve it; $ only sets the end-of-line flag and keeps the old column
+	// Maintain the desired display column for vertical motions: j, k and the
+	// commands without a VM_RCM_SET flag preserve it (keepColumn); $ only sets the end-of-line flag and keeps the old column
 	// (nvi VM_RCM_SETLAST does not update sp->rcm), which ^E and ^Y still use;
 	// every other command resets it to the cursor's column.
 	if m.preserveCol || m.setEOL {
@@ -421,6 +423,27 @@ func (m *vimode) finishCommand(e *Engine) {
 	m.opCount = 0
 	m.opReg = 0
 	m.putReg = 0
+}
+
+// keepColumn makes the command that is ending leave the column j and k go
+// back to alone. nvi's vi loop sets that column (sp->rcm) after a command
+// whose VM_RCM_SET, SETFNB or SETNNB flag is up, whether or not its function
+// succeeded: fz with no z resets it. It keeps it after
+//   - a command whose vikeys[] entry has none of the flags: m ^E ^G ^L ^R ^W
+//     ^Y Z, and ^^ before it gets to a file;
+//   - keys v_cmd refused, before it copied the flags (refuseKeys);
+//   - an operator whose motion failed: v_motion has cleared the flags (D069).
+func (m *vimode) keepColumn() { m.preserveCol = true }
+
+// refuseKeys is keepColumn for a command that fails while its keys are read
+// (nvi v_cmd: a cancelled or unknown command, a count or buffer it does not
+// take). With an operator pending the keys are its motion's, and the
+// operator's own flags are up already, so the column is set. Call it before
+// the operator is dropped.
+func (m *vimode) refuseKeys() {
+	if m.op == 0 {
+		m.keepColumn()
+	}
 }
 
 // commandKey dispatches one key in command mode.
@@ -518,6 +541,7 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 
 	r := normalizeKey(ev)
 	if r == 0 {
+		m.refuseKeys()
 		return
 	}
 
@@ -533,6 +557,7 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			s.msg = "Only one buffer may be specified"
 		}
 		s.msgKind = MsgError
+		m.refuseKeys()
 		m.reg = 0
 		m.count, m.haveCount = 0, false
 		return
@@ -645,6 +670,8 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 			m.searchStart = s.cursor
 			m.op, m.opCount, m.opReg = 0, 0, 0
 			m.count, m.haveCount = 0, false
+			// Until the search succeeds, its motion has failed.
+			m.keepColumn()
 		} else {
 			m.searchOp = 0
 		}
@@ -656,8 +683,10 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		// searches again in the same direction with the last RE and no
 		// offset (nvi vi/v_search.c v_exaddr, VC_ISDOT).
 		if m.replaying && m.searchOp != 0 {
+			m.preserveCol = false
 			if err := e.runSearchLine("", dir); err != nil {
 				s.msg, s.msgKind = err.Error(), MsgError
+				m.keepColumn()
 			}
 			return
 		}
@@ -668,6 +697,7 @@ func (m *vimode) commandKey(e *Engine, ev KeyEvent) {
 		// its motion (nvi vi/vi.c checks V_SECURE before v_motion), so the
 		// keys after it run as commands.
 		if r == '!' && m.op == 0 && e.scr.opts.Bool("secure") {
+			m.refuseKeys()
 			m.reg = 0
 			m.count, m.haveCount = 0, false
 			s := e.scr
@@ -786,6 +816,7 @@ func (m *vimode) rejectMotion(e *Engine, name string, isCmd bool) {
 // countOverflow refuses the command whose count does not fit, with nvi's
 // message (vi/vi.c v_count); the whole partial command is discarded (D030).
 func (m *vimode) countOverflow(e *Engine) {
+	m.refuseKeys()
 	e.scr.msg, e.scr.msgKind = viCountOverflowMsg, MsgError
 	m.op, m.opCount, m.opReg = 0, 0, 0
 	m.reg = 0
@@ -850,6 +881,7 @@ func opUsage(op rune) string {
 // follow run as new commands ("3mj" reports the usage, then j moves down).
 // For a motion, nvi reports the operator's usage.
 func (m *vimode) rejectCount(e *Engine, usage string) {
+	m.refuseKeys()
 	if m.op != 0 {
 		usage = opUsage(m.op)
 	}
@@ -894,6 +926,7 @@ func (m *vimode) illegalBuffer(e *Engine, key rune) bool {
 // bell, even with verbose. An idle <ESC> is COMMANDMODE, the M_BERR
 // "Already in command mode".
 func (m *vimode) cancelCommand(e *Engine) {
+	m.refuseKeys()
 	partial := m.op != 0 || m.reg != 0
 	counted := m.haveCount
 	m.op, m.opCount, m.opReg = 0, 0, 0
@@ -956,6 +989,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		m.doMotion(e, 'k', 0)
 	case 'g': // file information
 		e.fileInfo()
+		m.keepColumn()
 	case 'a': // search forward for the word under the cursor
 		if m.op != 0 {
 			m.searchWordMotion(e)
@@ -980,6 +1014,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		// and the partial command is gone. This also keeps the message visible
 		// when the ^C that aborted a long operation arrives as a trailing key
 		// event: commandKey cleared the message, and this restores it.
+		m.refuseKeys()
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		m.reg = 0
 		s.msg, s.msgKind = e.intrMsg(), MsgError
@@ -987,6 +1022,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		// vi.c v_cmd E_INTERRUPT).
 		e.fe.Bell()
 	case 'w': // ^W: switch to the next split screen (nvi v_screen)
+		m.keepColumn() // the screen gone to has its own
 		if s.comedit {
 			// You can't leave a colon command-line edit window (nvi
 			// v_screen.c SC_COMEDIT).
@@ -1000,6 +1036,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 	case 'l', 'r': // ^L / ^R: force a full redraw (nvi v_redraw), recovering the
 		// display from tty output another program produced
 		e.redrawRequested = true
+		m.keepColumn()
 	case '\\': // ^\ switch to ex mode (nvi v_cmd.c 034)
 		e.handleCtrlBackslash()
 	case 'z': // suspend editor (^Z)
@@ -1011,6 +1048,7 @@ func (m *vimode) ctrlKey(e *Engine, r rune) {
 		// says so, with no bell. (^V and ^Q are skipped in commandKey.)
 		if !nviCtrlCmd(r) {
 			s.msg, s.msgKind = keyDisplay(r&0x1f)+" isn't a vi command", MsgError
+			m.refuseKeys()
 			m.reg = 0 // the buffer goes too (D604)
 		}
 	}
@@ -1045,11 +1083,13 @@ func (m *vimode) searchWordMotion(e *Engine) {
 	target, wrapped, ok := e.searchFrom(re, start, searchFwd)
 	if !ok {
 		s.msg, s.msgKind = e.searchFailErr(searchFwd).Error(), MsgError
+		m.keepColumn()
 		return
 	}
 	e.noteSearchWrap(wrapped)
 	if target == start {
 		e.searchWrapOriginErr()
+		m.keepColumn()
 		return
 	}
 	m.operate(e, op, reg, motion{to: target, promote: true, cutReq: true})
@@ -1194,6 +1234,9 @@ func (m *vimode) doMotion(e *Engine, key rune, charArg rune) {
 	case '%', markCharMotion, '(', ')', '{', '}':
 		mot.cutReq = true // nvi VM_CUTREQ
 	}
+	if pureMotion && (key == 'j' || key == 'k' || key == '$') {
+		m.keepColumn() // no VM_RCM_SET flag, so not even when they fail
+	}
 	m.applyMotionOrOp(e, mot, ok)
 	if pureMotion && ok && cls != absNone {
 		e.setPrevContext(prev, e.scr.cursor, cls)
@@ -1215,6 +1258,9 @@ func (m *vimode) applyMotionOrOp(e *Engine, mot motion, ok bool) {
 			e.failMotionBell()
 		} else {
 			e.motionBerrSet = false
+		}
+		if m.op != 0 {
+			m.keepColumn() // the operator's motion failed
 		}
 		m.op, m.opCount, m.opReg = 0, 0, 0
 		return
@@ -1270,6 +1316,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		// An interrupt ends the command (v_key E_INTERRUPT; vi.c "236|
 		// Interrupted").
 		e.scr.msg, e.scr.msgKind = "Interrupted", MsgError
+		m.refuseKeys()
 		m.zLine = 0
 		m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 		m.count, m.haveCount = 0, false
@@ -1286,6 +1333,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		// buffer and operator with it (nvi vi/vi.c v_cmd KEY -> esc; and
 		// vi/v_replace.c, where r<escape> just returns), so the count does
 		// not carry over to the next command.
+		m.refuseKeys()
 		m.zLine = 0
 		m.zCount2, m.zCount2Set, m.zCount2Over = 0, false, false
 		m.count, m.haveCount = 0, false
@@ -1302,6 +1350,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 		m.doMotion(e, key, c)
 	case 'm':
 		e.scr.marks.Set(c, mark.Mark{Line: e.scr.cursor.Line, Col: e.scr.cursor.Col})
+		m.keepColumn()
 	case '`':
 		m.doMotion(e, markCharMotion, c)
 	case '\'':
@@ -1315,6 +1364,7 @@ func (m *vimode) charArg(e *Engine, ev KeyEvent) {
 			}
 			return
 		}
+		m.keepColumn() // ZZ has no VM_RCM flag, Zx is refused
 		switch c {
 		case 'Z': // ZZ: write if modified, then quit (nvi v_zexit)
 			def, _ := findCmd("xit")
@@ -1513,12 +1563,19 @@ func (e *Engine) execBuffer(name rune) bool {
 		e.fe.Bell()
 		return false
 	}
+	// @ itself sets the column j and k go back to (VM_RCM_SET), before the
+	// buffer's commands, which then set or keep it as they would when typed.
+	s.setRCM()
+	s.desiredEOL = false
 	outer := e.atBufferRunes
 	e.atBufferRunes = true
 	e.atDepth++
 	e.replayAtBuffer(rs)
 	e.atDepth--
 	e.atBufferRunes = outer
+	if !e.vi.pendingState() {
+		e.vi.keepColumn()
+	}
 	if e.atDepth == 0 {
 		e.atAbort = false
 	}
@@ -1630,8 +1687,10 @@ func (m *vimode) editKey(e *Engine, r rune) {
 		m.xchar = true // nvi v_xchar: "No characters to delete"
 		e.synthOperator(m, 'd', 'l')
 		m.xchar = false
+		m.preserveCol = false // no motion of v_motion's that could fail
 	case 'X':
 		e.synthOperator(m, 'd', 'h')
+		m.preserveCol = false
 	case 'D':
 		// nvi ignores a count on D (delete to end of the current line only);
 		// "2D" does not also take the next line as vim would.
@@ -1701,6 +1760,7 @@ func (m *vimode) editKey(e *Engine, r rune) {
 		// this, with no bell (an M_ERR message, vi/vi.c v_cmd), and drops
 		// the count and the buffer: 3gj moves one line (D604).
 		s.msg, s.msgKind = keyDisplay(r)+" isn't a vi command", MsgError
+		m.refuseKeys()
 		m.count, m.haveCount = 0, false
 		m.reg = 0
 	}
@@ -1796,6 +1856,7 @@ func (m *vimode) repeatDot(e *Engine) {
 	s := e.scr
 	if len(s.dot) == 0 {
 		s.msg, s.msgKind = "No command to repeat", MsgError // nvi vi/vi.c v_cmd
+		m.refuseKeys()
 		// The count and buffer go with the failed command. A count left
 		// behind kept the command pending: "2." then x deleted two
 		// characters, and "2." then dd was recorded as "2.dd", a dot
@@ -1873,6 +1934,9 @@ func (m *vimode) repeatDot(e *Engine) {
 		}
 	}
 	m.replaying = false
+	if !m.pendingState() {
+		m.keepColumn() // the repeated command has set the column, or kept it
+	}
 }
 
 // setDotPutDigit rewrites the register digit of a recorded numbered-register
