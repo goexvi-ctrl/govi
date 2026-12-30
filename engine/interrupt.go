@@ -133,14 +133,11 @@ func (e *Engine) StartupInterrupted() {
 }
 
 // reportStartupInterrupt reports the startup interrupt once the first vi
-// command that ev was part of is done: in command mode, with no command,
-// colon line, ex text input, :s confirmation or map in progress.
-func (e *Engine) reportStartupInterrupt(ev Event) {
-	switch ev.(type) {
-	case KeyEvent, StringEvent:
-	default:
-		return
-	}
+// command is done: in command mode, with no command, colon line, ex text
+// input, :s confirmation or map in progress. Input calls it when keys have
+// run; a lone <escape>, held as the start of a cursor key's sequence, runs
+// when its wait times out (D373).
+func (e *Engine) reportStartupInterrupt() {
 	if e.ExActive() {
 		// Q is a vi command too: vi reports the interrupt as it leaves,
 		// and the line is printed ahead of ex's first prompt. Ex itself

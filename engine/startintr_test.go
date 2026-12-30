@@ -58,6 +58,26 @@ func TestStartupInterrupted(t *testing.T) {
 		})
 	}
 
+	// With a terminal's key sequences known, a lone <escape> is held until
+	// escapetime is over: the command it ends reports then, not after the
+	// next one.
+	t.Run("held escape", func(t *testing.T) {
+		for _, keys := range []string{"ix\x1b", "\x1b"} {
+			e, _ := start(t)
+			e.SetTermKeys(map[string]KeyEvent{"\x1b[A": {Key: KeyUp}})
+			// A timeout with nothing held is no command.
+			e.Input(TimeoutEvent{})
+			drive(e, keys)
+			if m := msg(e); m != "" || !e.MapPending() {
+				t.Fatalf("%q: message %q, <escape> held %v", keys, m, e.MapPending())
+			}
+			e.Input(TimeoutEvent{})
+			if m := msg(e); m != "Interrupted" || e.startIntr {
+				t.Errorf("%q: message %q after the <escape>, pending %v", keys, m, e.startIntr)
+			}
+		}
+	})
+
 	// A command's own message comes first: ^G shows the status and then
 	// "Interrupted", which together wait for a key.
 	t.Run("ctrl-g", func(t *testing.T) {

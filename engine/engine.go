@@ -1404,11 +1404,13 @@ func (e *Engine) input(ev Event) {
 		}
 	}
 
+	keysRan := false // ev brought keys, or ended the wait of keys held for a map
 	switch v := ev.(type) {
 	case ResizeEvent:
 		e.Resize(v.Rows, v.Cols)
 		return
 	case StringEvent:
+		keysRan = true
 		// Pasted text: literal in text input, else keys that bypass map
 		// expansion.
 		if e.paste == pasteText {
@@ -1417,6 +1419,7 @@ func (e *Engine) input(ev Event) {
 			e.replayRunes([]rune(v.Text))
 		}
 	case KeyEvent:
+		keysRan = true
 		if e.paste == pasteText {
 			if r, ok := literalRune(v); ok {
 				e.pasteRunes([]rune{r})
@@ -1431,13 +1434,14 @@ func (e *Engine) input(ev Event) {
 		if e.scr.matchActive {
 			e.scr.matchActive = false // showmatch flash elapsed
 		} else {
+			keysRan = e.MapPending()
 			e.mapTimeout()
 		}
 	default:
 		// SuspendEvent: nothing to do.
 	}
-	if e.startIntr {
-		e.reportStartupInterrupt(ev)
+	if e.startIntr && keysRan {
+		e.reportStartupInterrupt()
 	}
 
 	// A message left by a vi command that is wider than the screen is split

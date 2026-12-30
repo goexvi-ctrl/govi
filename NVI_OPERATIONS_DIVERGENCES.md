@@ -6172,6 +6172,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: D323 fix agent (goterm), 2026-12-08
 - **Decided (user, 2026-12-08):** fix (govi bug).
 - Fixed (2026-12-08, user: fix): ^C at the startup prompt ends the wait (nvi common/main.c, E_INTERRUPT) and vi starts with no file status line. The first command runs with the interrupt set (a search or `:s` stops at once), then shows "Interrupted" after its own message; Q prints it before ex's first prompt. A fatal signal at the prompt ends the editor. Left: a `:`/`/` line as the first command shows "Interrupted" alone where nvi shows a two-line page (as [D291](#D291) chose); `:1,2p` still prints; `:g` rings no bell; after ^G nvi blanks the status text. Found, not changed: [D355](#D355). Tests: engine/startintr_test.go TestStartupInterrupted; frontend/tcell TestStartupWait; cmd/govi/pty_test.go TestPtyStartupPrompt.
+- Fixed again (2026-12-30): since [D373](#D373) a lone `<Esc>` is held for escapetime as the possible start of a cursor key, so a command it ended (`ix<Esc>`) showed "Interrupted" only after the next one. Test: TestStartupInterrupted "held escape".
 - Found by: D323 fix agent
 
 <a id="D343"></a>
