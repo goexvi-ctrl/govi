@@ -179,10 +179,11 @@ func (e *Engine) runStartupCmdNow(cmd string, silent bool) (ok bool) {
 	}
 	switch {
 	case errors.Is(err, errInterrupted) && !silent:
-		// nvi's ex_run_str reports no "Interrupted": the interrupt stays
-		// set, and vi reports it after its first command, as for a ^C at
-		// the startup prompt (D342). What the command said before goes
-		// with the startup output (D458).
+		// What the command said before goes with the startup output
+		// (D458).
+		if m := startupIntr(err, "-c option", errLine); m != "" {
+			out, inv = appendMsg(out, inv, m, MsgError)
+		}
 		e.startupCmdIntr = startupIntrSeen
 		if e.intrUnseen {
 			e.startupCmdIntr = startupIntrUnseen

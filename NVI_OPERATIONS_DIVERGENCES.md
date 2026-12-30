@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D630).
+  (D248-D631).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D630, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D631, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 630 (D001-D630). D258-D630 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 631 (D001-D631). D258-D631 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -788,6 +788,7 @@ These were not given a level:
 - [KEEP] level 4: [D628](#D628) -- cscope connections belong to one screen in nvi; govi shares them between the screens -- decided: keep
 - [KEEP] level 5: [D629](#D629) -- quitting after a `:!cmd` leaves the cursor on a new line below the old continue prompt; nvi at the start of the prompt's line -- decided: keep
 - [KEEP] level 4: [D630](#D630) -- in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at its own line; nvi takes the following lines into the replacement or the pattern -- decided: keep
+- [FIXED] level 4: [D631](#D631) -- a shell command run at startup after other output: the output before it is lost or comes after it -- decided: follow nvi
 
 ### nvi-bug group
 
@@ -807,7 +808,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D630 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D631 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -10279,6 +10280,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 2026-12-30 (17 cases)
 - KEEP (user, 2026-12-30): nvi's result looks like a bug, since the commands of the script end up in the text. Do not ask about it again. Test: engine/sourcedelim_d630_test.go.
 - Found by: regression check of all entries (2026-12-30), under [D425](#D425)
+
+<a id="D631"></a>
+
+### D631 -- A shell command run at startup writes ahead of the output before it [FIXED]
+- Kind: behavioral
+- Operation(s): `:!cmd`, `:sh`, `:r !cmd`, `:w !cmd` and filters from `-c` or a startup file, after something else has been printed
+- Fixture: `"a\nb\n"`
+- Keys: `-c '1p|!echo hi'`; `EXINIT=zzz` with `-c '!echo hi'`; `-c '1p|sh'`; `EXINIT` with `set ts?` and `!sleep 9` on two lines, then ^C
+- nvi: everything is written as it is made, from the terminal's last row: "a", "hi", "!", then "Press Enter to continue". The newline before `:sh` counts as output, so Enter is asked for after the shell too. After the ^C: "EXINIT, 2: sleep 9: received signal: Interrupt", "!", and "Ex command failed: pending commands discarded" when more commands were pending; vi says "Interrupted" after its first command.
+- govi: the startup output was written when all commands were done. "hi" was at the top of the screen, "a" was lost, and an error from EXINIT pushed "hi" off the screen. The shell started at the top, and vi started without asking for Enter. After the ^C: "EXINIT, 2: Interrupted", and the look for recovery files was stopped.
+- Reproduced: 2026-12-30 (75 cases)
+- Fixed (2026-12-30, user: follow nvi): before a shell command runs, the startup output so far is written on the terminal (engine flushStartupOut, TerminalRunner.StartupWrite). A lone `:!cmd` still writes where the editor was started, as in nvi. The ^C is reported as in nvi, also in a file read with `:so` at startup. Left: `:sh` in EXINIT crashes nvi when the shell ends; ^C during `-c '%!sleep 9'` empties the file in nvi, not in govi; a `-c` command after an interrupted EXINIT runs in govi. Tests: engine/startshell_d631_test.go; cmd/govi TestPtyStartupShell.
+- Found by: regression check of all entries (2026-12-30), under [D247](#D247)
 
 ## Excluded / not counted
 

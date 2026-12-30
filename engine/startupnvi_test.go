@@ -327,7 +327,11 @@ func TestStartupBangD389(t *testing.T) {
 	if want := []string{"true", "false"}; !reflect.DeepEqual(fe.ran, want) {
 		t.Errorf("ran on the terminal %q, want %q", fe.ran, want)
 	}
-	want := []string{"!", "EXINIT, 2: false: exited with status 1", "!"}
+	// The first "!" is written before the second command runs (D631).
+	if got := fe.tr.String(); got != "<startup>!\n" {
+		t.Errorf("on the terminal %q", got)
+	}
+	want := []string{"EXINIT, 2: false: exited with status 1", "!"}
 	if out := e.TakeStartupOutput(); !reflect.DeepEqual(out, want) {
 		t.Errorf("startup output %q, want %q", out, want)
 	}

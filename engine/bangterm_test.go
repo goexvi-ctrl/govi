@@ -35,7 +35,13 @@ type termStubLine struct {
 
 func (f *termStub) TermLeave() error   { f.leaves++; f.tr.WriteString("<leave>"); return nil }
 func (f *termStub) TermWrite(s string) { f.tr.WriteString(s) }
-func (f *termStub) TermReturn()        { f.returns++; f.tr.WriteString("<return>") }
+func (f *termStub) StartupWrite(lines []ExLine) {
+	f.tr.WriteString("<startup>")
+	for _, l := range lines {
+		f.tr.WriteString(l.Text + "\n")
+	}
+}
+func (f *termStub) TermReturn() { f.returns++; f.tr.WriteString("<return>") }
 
 func (f *termStub) TermRun(c *exec.Cmd) (bool, error) {
 	f.ran = append(f.ran, c.Args[len(c.Args)-1])

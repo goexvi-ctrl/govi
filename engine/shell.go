@@ -78,6 +78,7 @@ func (e *Engine) runShellLines(cmd string, input *buffer.Bytes, cols, rows int) 
 // runShellTo runs cmd with its output going to w. When it has ended,
 // output is called for what runShellTo returns.
 func (e *Engine) runShellTo(w io.Writer, output func() string, cmd string, input io.Reader, cols, rows int) (string, error) {
+	e.flushStartupOut()
 	shell := e.shellProg()
 	c := ShellCommand(shell, cmd)
 	c.Dir = e.commandDir()
@@ -283,8 +284,13 @@ func (e *Engine) exShell(*exCmd) error {
 	if !ok {
 		return fmt.Errorf("Shell not available")
 	}
-	if tr, ok := e.host.(TerminalRunner); ok && e.termOut {
-		e.termNewline(tr) // typed at the terminal prompt: below its ':' line
+	if tr, ok := e.host.(TerminalRunner); ok {
+		if e.termOut {
+			e.termNewline(tr) // typed at the terminal prompt: below its ':' line
+		} else if e.startup {
+			e.flushStartupOut()
+			tr.StartupWrite([]ExLine{{}}) // as in runShellTerminal
+		}
 	}
 	// Startup and batch :sh do not take shellTerminal (no screen of their
 	// own). -c does, and runShellTerminal sets Cmd.Dir. Pass the same
@@ -331,6 +337,11 @@ func (e *Engine) shellTerminal() (TerminalRunner, bool) {
 func (e *Engine) runShellTerminal(tr TerminalRunner, shell, cmd string) error {
 	left := false
 	switch {
+	case e.inStartupCmd:
+		// nvi's newline is output like any other: on the terminal's
+		// last row, and the host waits for Enter afterwards (D631).
+		e.flushStartupOut()
+		tr.StartupWrite([]ExLine{{}})
 	case e.scr.mode == ModeExText:
 		for i, l := range e.exOut {
 			e.termWriteMsg(tr, l, e.exOutKind(i))

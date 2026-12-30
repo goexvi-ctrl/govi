@@ -133,21 +133,26 @@ func TestStartupCmdFileStatusD357(t *testing.T) {
 
 // D360: a -c read filter writes ex's "!" on the startup ex screen, ahead of
 // the utility's failure or the autoprinted line, also when the utility reads
-// the terminal (nvi ex_read.c writes it in ex whatever happens next).
+// the terminal (nvi ex_read.c writes it in ex whatever happens next). It is
+// written before the utility runs (D631).
 func TestStartupReadFilterBangD360(t *testing.T) {
 	for _, c := range []struct {
 		cmd  string
 		want []string
 	}{
-		{"r !echo a; false", []string{"!", "-c option, 1: echo a; false: exited with status 1"}},
-		{"r !echo a", []string{"!", "a"}},
+		{"r !echo a; false", []string{"-c option, 1: echo a; false: exited with status 1"}},
+		{"r !echo a", []string{"a"}},
 	} {
 		startupDir(t)
-		e := New(&termStub{}, Options{})
+		fe := &termStub{}
+		e := New(fe, Options{})
 		if err := e.Open("f.txt"); err != nil {
 			t.Fatal(err)
 		}
 		e.RunStartupCmd(c.cmd, false)
+		if got := fe.tr.String(); got != "<startup>!\n<read></read>" {
+			t.Errorf("-c %q: on the terminal %q", c.cmd, got)
+		}
 		if got := e.TakeStartupOutput(); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("-c %q: startup output %q, want %q", c.cmd, got, c.want)
 		}

@@ -664,6 +664,12 @@ func TestPtyStartupShell(t *testing.T) {
 	s.send("echo in-the-$((40+2))-shell\r")
 	s.waitOutput(func(o string) bool { return strings.Contains(o, "in-the-42-shell") })
 	s.send("exit\r")
+	// nvi's newline before the shell is startup output: Enter is asked for
+	// (D631).
+	s.waitOutput(func(o string) bool {
+		return strings.Contains(o, "Press Enter to continue: ") || strings.Contains(o, "panic")
+	})
+	s.send("\r")
 	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) || strings.Contains(o, "panic") })
 	if o := s.output(); strings.Contains(o, "panic") {
 		t.Fatalf("crash when the shell exits: %q", o[strings.Index(o, "panic"):])

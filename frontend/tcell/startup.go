@@ -61,6 +61,18 @@ func writeStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
 	}
 }
 
+// StartupWrite writes lines before the screen starts
+// (engine.TerminalRunner). Only the first call moves the cursor, so what a
+// command run in between writes stays above the next lines, as in nvi (D631).
+func (f *Frontend) StartupWrite(lines []engine.ExLine) {
+	rows := 0
+	if !f.startWrote {
+		rows = exScreenRows(f.eng.IntOption("lines"))
+	}
+	f.startWrote = true
+	writeStartupLines(os.Stdout, rows, lines)
+}
+
 // WriteStartupLines writes what a quitting -c command left to print (the
 // "file: N lines, M characters" of -c wq) to w, the terminal's standard
 // output, as nvi's ex screen does: starting on the terminal's last row, or on

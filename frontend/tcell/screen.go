@@ -55,6 +55,9 @@ type Frontend struct {
 	// startOut is set while a session that starts in ex mode has shown its
 	// startup messages: ex goes on below them.
 	startOut bool
+	// startWrote is set once StartupWrite has written on the terminal,
+	// until the startup is over.
+	startWrote bool
 
 	// suspended is set while the tcell screen is Suspend()ed for the Q ex-mode
 	// line REPL. Painting is forbidden: tcell's disengage resizes the cell
@@ -276,8 +279,8 @@ func (f *Frontend) relaySignals(in <-chan os.Signal) (out <-chan os.Signal, stop
 	return ch, func() { close(done) }
 }
 
-// startupPause shows what the -c/+cmd command printed, before any screen
-// exists, and waits for a line, as nvi's main does when ex had to write to
+// startupPause shows what the -c/+cmd command printed and a command run in
+// between has not already had written (StartupWrite), before any screen exists, and waits for a line, as nvi's main does when ex had to write to
 // the terminal during startup (common/main.c, SC_SCR_EX): the output, from
 // the bottom row of the terminal (writeStartupLines), then "Press Enter to
 // continue: ", read in cooked mode up to a newline (startupWait).
@@ -296,8 +299,9 @@ func (f *Frontend) startupPause(sigCh <-chan os.Signal) (exit bool) {
 	out := f.eng.TakeStartupLines()
 	cmdIntr, noWait := f.eng.TakeStartupInterrupt()
 	intr := false
-	if len(out) != 0 {
-		writeStartupLines(os.Stdout, exScreenRows(f.eng.IntOption("lines")), out)
+	if len(out) != 0 || f.startWrote {
+		f.StartupWrite(out)
+		f.startWrote = false
 		f.startOut = f.eng.ExActive()
 		fmt.Fprint(os.Stdout, "Press Enter to continue: ")
 		if !noWait {

@@ -79,6 +79,9 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	if e.startup {
 		return e.runBangStartup(tr, cmd)
 	}
+	if e.inStartupCmd {
+		e.flushStartupOut()
+	}
 	if e.scr.mode == ModeExText {
 		for i, l := range e.exOut {
 			e.termWriteMsg(tr, l, e.exOutKind(i))
@@ -140,20 +143,42 @@ func (e *Engine) runBangTerminal(tr TerminalRunner, cmd, warn string) error {
 	return nil
 }
 
+// flushStartupOut writes what the startup commands have given so far on the
+// terminal, before a command that may write there runs, as nvi, which writes
+// everything at once, has it (D631). Nothing is written, and the terminal's
+// cursor stays where it is, when there is no output yet: a lone :!cmd writes
+// where the editor was started. It does nothing once the editor has started,
+// and for a host with no terminal, which shows the output when it starts.
+func (e *Engine) flushStartupOut() {
+	tr, ok := e.host.(TerminalRunner)
+	if !ok || !e.startup && !e.inStartupCmd {
+		return
+	}
+	lines := e.TakeStartupLines()
+	if e.inStartupCmd {
+		lines = append(lines, e.exLines(e.exOut, e.exOutInv)...)
+		e.exOut, e.exOutInv = nil, nil
+	}
+	if len(lines) > 0 {
+		tr.StartupWrite(lines)
+	}
+}
+
 // runBangStartup runs a :! of a startup source (EXINIT, an exrc file) on the
 // terminal, which is still the one the editor was started on: what the
-// command writes goes there, before the startup messages, as in nvi. A
+// command writes goes there, after what the startup has written, as in nvi. A
 // utility that fails is reported with the startup messages (nvi proc_wait's
 // msgq, with the source's place), ahead of ex's closing "!" (D389).
 func (e *Engine) runBangStartup(tr TerminalRunner, cmd string) error {
+	e.flushStartupOut()
 	c := ShellCommand(e.shellProg(), cmd)
 	c.Dir = e.commandDir()
 	interrupted, err := tr.TermRun(c)
+	if err != nil && (!interrupted || utilityFailed(err)) {
+		e.startupError(e.msgWhere() + bangErrorMsg(cmd, err))
+	}
 	if interrupted {
 		return errInterrupted
-	}
-	if err != nil {
-		e.startupError(e.msgWhere() + bangErrorMsg(cmd, err))
 	}
 	return nil
 }
@@ -180,10 +205,8 @@ func (e *Engine) readTerminal() (TerminalRunner, TermReader, bool) {
 // errInterrupted: nvi reads in what the utility wrote before it was killed,
 // and the command then fails.
 func (e *Engine) runReadTerminal(tr TerminalRunner, rd TermReader, cmd string) ([]buffer.Image, error) {
-	if e.scr.mode == ModeExText && !e.inStartupCmd {
-		// A -c command's lines stay with the startup output, which the
-		// host writes on nvi's ex screen once the command is done
-		// (D360).
+	e.flushStartupOut()
+	if e.scr.mode == ModeExText {
 		for i, l := range e.exOut {
 			e.termWriteMsg(tr, l, e.exOutKind(i))
 		}

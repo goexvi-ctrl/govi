@@ -329,6 +329,35 @@ func withDiscard(err error) error {
 	return &discardErr{err}
 }
 
+// withDiscard is the function withDiscard, but at startup an interrupt is
+// marked too: nvi's ex reports the discarded commands there, where vi, which
+// shows no message while the interrupt is set, does not (D631). The report is
+// made by startupIntr.
+func (e *Engine) withDiscard(err error) error {
+	var d *discardErr
+	if (e.startup || e.inStartupCmd) && errors.Is(err, errInterrupted) && !errors.As(err, &d) {
+		return &discardErr{err}
+	}
+	return withDiscard(err)
+}
+
+// startupIntr is what an interrupt that ended a startup command leaves to
+// report: that pending commands were discarded, with its place (name and line
+// unless a :source'd file gave it), or "". nvi says no "Interrupted" there: the
+// interrupt stays set, and vi reports it after its first command, as for a
+// ^C at the startup prompt (D342, D458).
+func startupIntr(err error, name string, line int) string {
+	var d *discardErr
+	if !errors.As(err, &d) {
+		return ""
+	}
+	var se *SourceError
+	if errors.As(err, &se) {
+		name, line = se.File, se.Line
+	}
+	return msgAt(name, line, pendingDiscardedMsg)
+}
+
 // exMoreCommands reports whether line has commands after the one that failed
 // (c, nil when the line did not parse): c's text after a '|'. For a line that
 // did not parse, nvi guesses (ex_cmd err:) by looking for a '|' or <newline>
@@ -566,7 +595,7 @@ func (e *Engine) exExecute(line string) error {
 				if e.pageQuit() {
 					e.pages.discarded = true
 				}
-				err = withDiscard(err)
+				err = e.withDiscard(err)
 			}
 			return err
 		}

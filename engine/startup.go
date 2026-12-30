@@ -82,7 +82,16 @@ func (e *Engine) runStartupScript(name, text string) error {
 		}
 		if err != nil && err != errSilent {
 			if strings.TrimSpace(strings.Join(lines[next:], "")) != "" {
-				err = withDiscard(err)
+				err = e.withDiscard(err)
+			}
+			if errors.Is(err, errInterrupted) {
+				if m := startupIntr(err, name, e.ifLine); m != "" {
+					e.startupError(m)
+				}
+				// Taken here, so that it stops nothing else.
+				e.startupCmdIntr = startupIntrSeen
+				e.clearInterrupt()
+				return nil
 			}
 			var se *SourceError
 			sourced := errors.As(err, &se) // has the file's place already
@@ -307,11 +316,13 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 		switch {
 		case errors.As(err, &q):
 			return withDiscard(err) // q at a question: as an interrupt
-		case errors.As(err, &se) || errors.Is(err, errInterrupted) || err == errSilent:
-			return err // already located in a nested file, ^C, or no message
+		case errors.Is(err, errInterrupted) && !e.startup && !e.inStartupCmd:
+			return err
+		case errors.As(err, &se) || err == errSilent:
+			return err // already located in a nested file, or no message
 		}
 		// The rest of the file, and whatever sourced it, is discarded.
-		return &SourceError{File: name, Line: lno, Err: withDiscard(err)}
+		return &SourceError{File: name, Line: lno, Err: e.withDiscard(err)}
 	}
 	ran := false
 	for next := i; i < len(lines); i = next {
@@ -347,7 +358,7 @@ func (e *Engine) sourceRun(name string, lines []string, i int, oldName string, o
 			return done(fail(e.ifLine, err))
 		}
 		if e.Interrupted() {
-			return done(errInterrupted) // ex.c:1384 an interrupt acts as an error
+			return done(fail(e.ifLine, errInterrupted)) // ex.c:1384 an interrupt acts as an error
 		}
 		if e.quit {
 			return done(nil)

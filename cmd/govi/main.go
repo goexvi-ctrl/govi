@@ -392,13 +392,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 			// other startup messages: no program name (D391).
 			fe.Close()
 			eng.AddStartupMessage(err.Error())
-			tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), eng.TakeStartupLines())
+			writeStartupOutput(fe, stdout, eng)
 			return 1
 		}
 		if eng.ShouldQuit() {
 			// What the startup files wrote stays on the terminal, as
 			// after a -c command that quits (D427).
-			tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), eng.TakeStartupLines())
+			writeStartupOutput(fe, stdout, eng)
 			return 0
 		}
 	}
@@ -533,7 +533,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		// What the quitting command printed (-c wq: "file: N lines, M
 		// characters") goes on nvi's ex screen, from the terminal's last
 		// row (D211, D323).
-		tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), eng.TakeStartupLines())
+		writeStartupOutput(fe, stdout, eng)
 		return 0
 	}
 
@@ -554,6 +554,18 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return 1
 	}
 	return 0
+}
+
+// writeStartupOutput writes the startup output on the terminal when the editor
+// ends without a screen: below what is there already when the frontend has
+// written some of it (a :! command among the startup commands).
+func writeStartupOutput(fe editorHost, stdout io.Writer, eng *engine.Engine) {
+	lines := eng.TakeStartupLines()
+	if tr, ok := fe.(engine.TerminalRunner); ok && len(lines) > 0 {
+		tr.StartupWrite(lines)
+		return
+	}
+	tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), lines)
 }
 
 // noTerminalMsg is nvi's message for vi mode without a terminal.

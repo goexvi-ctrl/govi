@@ -309,6 +309,11 @@ type TerminalRunner interface {
 	// line up), or else the next prompt over the line. After TermLineEmpty
 	// it is at the start of the ":" line.
 	TermLine(queued func() (rune, bool)) (string, TermLineEnd, error)
+	// StartupWrite writes lines on the terminal before any screen has
+	// started: the first call moves to the terminal's last row, as nvi's ex
+	// screen does. The host then waits for Enter before the first screen,
+	// even with nothing left to show.
+	StartupWrite(lines []ExLine)
 	// TermReturn goes back to the full-screen display; the next Render
 	// paints it whole. It does nothing when TermLeave did nothing.
 	TermReturn()
