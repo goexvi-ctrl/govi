@@ -65,3 +65,31 @@ func TestLongCommandAtMessagesLeftright(t *testing.T) {
 		t.Errorf("the command's row: %q", got)
 	}
 }
+
+// A command that changes the number of lines above the screen leaves the text
+// on it in place while the messages wait; when it deletes the top line too,
+// the text starts at the cursor.
+func TestTextBehindMessagesKeepsPlace(t *testing.T) {
+	for _, tc := range []struct{ cmd, want string }{
+		{"1,5d", "line 20"},
+		{"1co0", "line 20"},
+		{"1,5d|u", "line 20"},
+		{"45d", "line 20"},
+		{"18,22d", "line 23"},
+		{"1,59d", "line 60"},
+	} {
+		e, _, _ := newTestEngine(t, strings.Join(numbered(1, 60), "\n")+"\n")
+		drive(e, "20Gz\r")
+		want := topRowText(e)
+		if tc.want != "line 20" {
+			want = strings.Replace(want, "20", tc.want[5:], 1)
+		}
+		drive(e, ":"+tc.cmd+"|set wm?|set ts?\r")
+		if a := e.scr.marea; a == nil || !a.waiting() {
+			t.Fatalf("%s: no messages waiting", tc.cmd)
+		}
+		if got := topRowText(e); got != want {
+			t.Errorf("%s: top row %q, want %q", tc.cmd, got, want)
+		}
+	}
+}

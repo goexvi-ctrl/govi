@@ -7262,6 +7262,7 @@ checked; entries checked only by reading nvi's source say so.
 - **Decided (user, 2026-12-09):** follow nvi in vi mode (the -c command runs after the jump as a colon command, output on the status row); keep govi in ex mode (nvi drops the command).
 - Fixed (2026-12-09, user: follow nvi in vi mode, keep govi in ex mode): in vi the `-c` command runs after the `-t` jump as a colon command (nvi's file_cinit queues it); output and errors ("-c option, 1: ... .") go on the status row with no prompt and no file status line, and `''` goes to the last line as in nvi. Ex mode still runs the command on the tag line. Left: [D478](#D478). Tests: engine/startupout_test.go TestStartupColonAfterTagD411; cmd/govi/startupout_test.go TestRun_commandAfterTagD411.
 - Corrected (2026-12-30): a colon command whose output waits for a key and whose cursor ends off the screen (`:40,42p`) scrolled the text behind the output at once. The text now stays until the key, as in nvi. nvi also draws none, or only the first, of the changes such a command makes until then; govi shows them. Test: engine/areatext_test.go TestTextBehindMessagesD206.
+- Corrected (2026-12-30): behind the messages the text also keeps its place when the command puts lines in above the screen or deletes some (`:1,5d|set wm?|set ts?`), and a long command typed at their prompt scrolls sideways on a leftright screen. Tests: TestTextBehindMessagesKeepsPlace, TestLongCommandAtMessagesLeftright.
 - Found by: tags fix agent
 
 <a id="D412"></a>

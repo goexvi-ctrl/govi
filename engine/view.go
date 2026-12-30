@@ -36,7 +36,12 @@ func (v view) Viewport() Viewport {
 	if t := v.s.staleShown(); t != nil {
 		return t.vp
 	}
-	return v.s.viewport()
+	vp := v.s.viewport()
+	if v.s.marea != nil {
+		a := v.s.heldTop()
+		vp.Top, vp.TopSub = a.lno, a.sub
+	}
+	return vp
 }
 
 func (v view) Message() (string, MessageKind) {

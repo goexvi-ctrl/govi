@@ -133,12 +133,35 @@ func (s *screen) smNlines(from rowAddr, to int64, max int) int {
 // smRecord notes the buffer, the top line's text and the rows it shows, for
 // smTopEdited.
 func (s *screen) smRecord() {
-	s.smLog, s.smTop, s.smSet = s.log, s.top, 0
+	s.smLog, s.smTop, s.smSet, s.smCount = s.log, s.top, 0, s.lineCount()
 	s.smTopText = nil
 	if s.lineExists(s.top) {
 		s.smTopText = s.lineView(s.top)
 	}
 	s.smTopRows = min(s.smScreens(s.top)-s.topSub, s.mapH())
+}
+
+// heldTop is the row at the top of the screen while messages wait for a key
+// and the text keeps its place. The top line has another number once a
+// command has put lines in above it or deleted some; nvi's map follows it
+// (vs_change). When the line itself is gone the text starts at the cursor.
+func (s *screen) heldTop() rowAddr {
+	d := s.lineCount() - s.smCount
+	if d == 0 || s.smLog != s.log || s.smTop != s.top || s.isLine(s.top, s.smTopText) {
+		return s.hmap()
+	}
+	if s.isLine(s.top+d, s.smTopText) {
+		return rowAddr{s.top + d, s.topSub}
+	}
+	if c := s.cursor.Line; d < 0 && c < s.top && c >= 1 {
+		return rowAddr{c, 0}
+	}
+	return s.hmap()
+}
+
+// isLine reports whether line lno is there and holds text.
+func (s *screen) isLine(lno int64, text []rune) bool {
+	return lno >= 1 && s.lineExists(lno) && sameRunes(s.lineView(lno), text)
 }
 
 // smTopEdited reports whether an edit since the last scrollToCursor redrew a

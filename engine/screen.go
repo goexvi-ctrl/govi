@@ -65,6 +65,7 @@ type screen struct {
 	smLog     *undo.Log
 	smTop     int64
 	smTopText []rune
+	smCount   int64 // the buffer's lines then
 	smTopRows int
 	smSet     int64
 
