@@ -356,14 +356,16 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// nvi's opts_init-then-exrc order. The option names are fixed, so these
 	// cannot fail.
 	if opts.Lisp {
-		// lisp and showmatch; ex prints lisp's "not implemented" message
-		// before its first prompt, vi does not show it (D398). For a
-		// script it is the first line of output, with -s too (D556).
-		eng.SetLispArg(exMode)
+		// lisp and showmatch, and lisp's "not implemented" message. It
+		// goes on the terminal's last row now, ahead of all other startup
+		// output; the vi screen covers it, and it is seen again after :q,
+		// Q or a :! command (D247). For a script it is the first line of
+		// output, with -s too (D556).
+		m := eng.SetLispArg()
 		if batch {
-			for _, m := range eng.TakeExStartMessages() {
-				fmt.Fprintln(stdout, m)
-			}
+			fmt.Fprintln(stdout, m.Text)
+		} else {
+			tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), []engine.ExLine{m})
 		}
 	}
 	if opts.Readonly || viewProgname(progname) {

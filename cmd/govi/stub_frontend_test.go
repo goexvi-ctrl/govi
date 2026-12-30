@@ -595,13 +595,32 @@ func TestRun_startupEditsFirstFile(t *testing.T) {
 	})
 }
 
-// TestRun_lispFlagMessage is D398: -l sets lisp, whose "not implemented"
-// message ex prints before its first prompt; vi does not show it, as in nvi.
+// TestRun_lispFlagMessage is D247 and D398: -l sets lisp, whose "not
+// implemented" message is written at once, ahead of all other startup output,
+// in ex and in vi, and also when a startup command quits.
 func TestRun_lispFlagMessage(t *testing.T) {
-	if m := startEngineAs(t, "goex", []string{"-l", "-n"}).TakeExStartMessages(); len(m) != 1 || m[0] != "The lisp option is not implemented" {
-		t.Errorf("ex -l: %q", m)
+	const msg = "The lisp option is not implemented\n"
+	f := filepath.Join(t.TempDir(), "f")
+	if err := os.WriteFile(f, []byte("a\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if m := startEngineAs(t, "govi", []string{"-l", "-n"}).TakeExStartMessages(); m != nil {
-		t.Errorf("vi -l: %q", m)
+	for _, c := range []struct {
+		prog string
+		args []string
+		want string
+	}{
+		{"goex", []string{"-l", "-n"}, msg},
+		{"govi", []string{"-l", "-n"}, msg},
+		{"govi", []string{"-l", "-n", "-c", "set ts?|q", f}, msg + "tabstop=8\n"},
+		{"govi", []string{"-n"}, ""},
+	} {
+		t.Setenv("TMPDIR", t.TempDir())
+		code, stdout, stderr := captureRunAs(t, c.prog, c.args, func() {
+			useStubFrontend()
+			runEditor = func(editorHost) {}
+		})
+		if code != 0 || stdout != c.want {
+			t.Errorf("%s %q = %d, stdout %q, want %q (stderr %q)", c.prog, c.args, code, stdout, c.want, stderr)
+		}
 	}
 }

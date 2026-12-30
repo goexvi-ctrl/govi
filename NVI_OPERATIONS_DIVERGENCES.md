@@ -4806,6 +4806,7 @@ additions and 11 corrections (listed at the end of this section).
 - Checked (2026-12-08): not a message difference: nvi prints the same `-F option no longer supported` text, hidden by its ex-mode screen clear ([D176](#D176), now fixed).
 - Re-checked (research agent r4excfg, 2026-12-08; catmerge, HEAD 27ed928): "`vi -l` matches" stands for the plain `vi -l f.txt` run (silent in both), but with another startup message nvi lists "The lisp option is not implemented" first (`-l -c 'set nolisp'`, `-e -l`). Only the message question is left: [D398](#D398).
 - Closed (main session, 2026-12-09): nothing left here: `-F` is the same message in both (hidden in nvi by the ex screen clear, [D176](#D176), fixed), and the `-l` lisp message is [D398](#D398), fixed.
+- Fixed (2026-12-30, by the decision in D398): the message was left out when startup messages were shown, and with plain `vi -l`; see [D398](#D398).
 - Found by: parity: docs/parity.md (startup flags)
 
 ### Existing entries amended by this re-check
@@ -7063,6 +7064,7 @@ checked; entries checked only by reading nvi's source say so.
 - Proposed (Fable, 2026-12-08): needs the user: should govi print nvi's "The lisp option is not implemented."? Recommendation: yes; the statement is equally true of govi, the option's behavior already matches, and the user follows nvi on messages. Note the effect: `set lisp` in EXINIT then gives a Press Enter prompt at every start, as in nvi.
 - **Decided (user, 2026-12-08):** follow nvi: print "The lisp option is not implemented." when lisp is set, as nvi does.
 - Fixed (2026-12-08): any change of lisp says "The lisp option is not implemented" without failing the :set: on the status row, in ex, as "EXINIT, 1: ..." / "\<file>, N: ..." / "-c option, 1: ..." with the Press Enter prompt at startup; ex -l prints it before the file status, vi -l does not. Tests: engine TestLispMessageD398, TestLispArgD398; cmd/govi TestRun_lispFlagMessage.
+- Corrected (2026-12-30): `vi -l` says it too. nvi writes the message on the terminal's last row before the first screen, so it heads the startup messages, and the vi screen only covers it: it is seen again after `:q`, `Q`, `:sh` or a `:!cmd`, and ahead of the list of `-r`. govi now writes it at the same moment (55 cases compared). Tests: engine TestLispArgD398; cmd/govi TestRun_lispFlagMessage, TestPtyLispFlagMessage.
 - Found by: research agent r4excfg
 
 <a id="D399"></a>

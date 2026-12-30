@@ -367,9 +367,6 @@ type Engine struct {
 	// in EXINIT or an exrc file; nvi sets sp->frp): it is the first file,
 	// and the command-line files follow it (see StartupFile).
 	startupFile bool
-	// exStartMsgs are messages given before any screen exists (-l),
-	// printed by ex before its first prompt (TakeExStartMessages).
-	exStartMsgs []string
 	inGlobal    bool // a :g/:v body is running (nvi SC_EX_GLOBAL)
 	// atRangeDepth counts addressed :@ runs (nvi AGV_AT). A file or screen
 	// change while it is non-zero fails the command, as it does inside :g/:v.

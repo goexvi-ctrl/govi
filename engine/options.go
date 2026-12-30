@@ -628,23 +628,13 @@ func (e *Engine) optsSet(args []string) error {
 const lispMsg = "The lisp option is not implemented"
 
 // SetLispArg applies the -l flag before the startup files, as nvi's
-// opts_init does: lisp and showmatch are set. f_lisp's message is queued
-// before any screen exists; nvi's ex prints it ahead of the file's status
-// line and vi never shows it, so it is kept only when ex is true (D398).
-func (e *Engine) SetLispArg(ex bool) {
+// opts_init does: lisp and showmatch are set. It returns f_lisp's message,
+// which the host writes at once: nvi writes it on the terminal before
+// anything else, in vi too, where the vi screen then covers it (D247, D398).
+func (e *Engine) SetLispArg() ExLine {
 	o := &e.scr.opts
 	o.b["lisp"], o.b["showmatch"] = true, true
-	if ex {
-		e.exStartMsgs = append(e.exStartMsgs, lispMsg)
-	}
-}
-
-// TakeExStartMessages returns and clears the messages queued before any
-// screen existed (SetLispArg), which ex mode prints before the first prompt.
-func (e *Engine) TakeExStartMessages() []string {
-	m := e.exStartMsgs
-	e.exStartMsgs = nil
-	return m
+	return ExLine{Text: lispMsg, Inverse: e.InverseErrors()}
 }
 
 // msgErr shows an error message from a command that does not fail (nvi

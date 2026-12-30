@@ -456,7 +456,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | `-w size` | yes | ✅ | records the size pre-terminal; the first resize clamps and applies it (nvi f_window) |
 | `-s` batch/silent (ex only) | yes | ✅ | headless ex script on stdin, no prompts; implied by redirected stdin in ex mode (nvi G_SCRIPTED); errors in vi mode like nvi. Verified against the oracle binary-to-binary by `internal/conformance` TestExBatchBinaryConformance. Deliberate difference (D330): with no TERM, or an unknown one, a script runs in govi; nvi stops with "unknown terminal type" and exit 1 |
 | `-S` secure | yes | ✅ | sets the functional `secure` option |
-| `-l` lisp + showmatch | yes | ✅ | `showmatch` functional; `lisp` inert in both editors, and setting it says "The lisp option is not implemented" as in nvi; `ex -l` says so at the start |
+| `-l` lisp + showmatch | yes | ✅ | `showmatch` functional; `lisp` inert in both editors, and setting it says "The lisp option is not implemented" as in nvi; `-l` writes that on the terminal at the start, where the vi screen then covers it |
 | `-F` (no snapshot) | error msg | ✅ | prints the same "no longer supported" warning and continues |
 | `-` (= `-s`) historic | yes | ✅ | translated like `+cmd` (nvi v_obsolete) |
 | `-n` skip startup files/EXINIT | no | ✅ | govi extension (nvi has no such flag; its `-s` also skips startup as part of batch mode, as does govi's) |

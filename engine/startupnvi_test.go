@@ -441,23 +441,15 @@ func TestLispMessageD398(t *testing.T) {
 }
 
 // D398: -l sets lisp and showmatch before the startup; its message is
-// printed by ex before the first prompt, and never shown by vi.
+// for the host to write.
 func TestLispArgD398(t *testing.T) {
 	e := newBareEngine(t)
-	e.SetLispArg(false)
+	m := e.SetLispArg()
 	if !e.scr.opts.Bool("lisp") || !e.scr.opts.Bool("showmatch") {
 		t.Fatal("-l did not set lisp and showmatch")
 	}
-	if m := e.TakeExStartMessages(); m != nil {
-		t.Errorf("vi: messages %q", m)
-	}
-	e = newBareEngine(t)
-	e.SetLispArg(true)
-	if m := e.TakeExStartMessages(); !reflect.DeepEqual(m, []string{lispMsg}) {
-		t.Errorf("ex: messages %q", m)
-	}
-	if m := e.TakeExStartMessages(); m != nil {
-		t.Errorf("taken twice: %q", m)
+	if want := (ExLine{Text: lispMsg, Inverse: true}); m != want {
+		t.Errorf("message %v, want %v", m, want)
 	}
 }
 

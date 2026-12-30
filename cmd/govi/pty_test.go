@@ -570,6 +570,21 @@ func TestPtyQuitEndsPromptLine(t *testing.T) {
 	}
 }
 
+// D247: vi -l writes lisp's message on the terminal's last row before vi's
+// screen covers it.
+func TestPtyLispFlagMessage(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", "-l", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) && strings.Contains(o, "f.txt") })
+	s.send(":q!\r")
+	s.waitExit()
+	o := s.output()
+	at, vi := strings.Index(o, "The lisp option is not implemented"), strings.Index(o, smcup)
+	if at < 0 || at > vi || !strings.Contains(o[:at], "\x1b[24;1H") {
+		t.Errorf("before vi's screen: %q", o[:vi])
+	}
+}
+
 // D318: :r !cmd in vi gives the command the terminal as its standard input,
 // as nvi's FILTER_READ does, without leaving the alternate screen: the
 // terminal is cooked meanwhile, at the start of the bottom row, and the
