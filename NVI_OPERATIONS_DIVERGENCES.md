@@ -709,7 +709,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
 - [FIXED] level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
 - [FIXED] level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
-- level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100)
+- [KEEP] level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100) -- decided: keep govi
 - level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
 - level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
 - [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
@@ -941,6 +941,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
 | [D539](#D539) | KEEP | `^S` in command mode says "^S isn't a vi command" | user (2026-12-29) |
 | [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
+| [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -9200,7 +9201,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D555"></a>
 
-### D555 -- A default-address command on an emptied buffer: nvi `doesn't permit an address of 0`, govi `Illegal address: the file is empty`
+### D555 -- A default-address command on an emptied buffer: nvi `doesn't permit an address of 0`, govi `Illegal address: the file is empty` [KEEP]
 - Kind: cosmetic
 - Operation(s): `:p`, `:d` and similar after the buffer was emptied in the session
 - Fixture: `f`, 10 lines
@@ -9209,6 +9210,8 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `script, 2: Illegal address: the file is empty`; exit 1.
 - Reproduced: hunt3 (excmds F26, cross-check vb), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: a file that is empty from the start gives `the file is empty` in both. Extends [D100](#D100) (fixed: a central check gives `the file is empty` or `doesn't permit an address of 0` where nvi does) and [D080](#D080); a buffer emptied during the session was not covered.
+- Cause and further effects (2026-12-29, about 40 commands compared in scripts): `%d` leaves nvi's current line at 0 (ex/ex_delete.c), where an empty file that was just opened has 1. So `s`, `&` and `~`, which permit 0, go on to "No match found" / "No previous regular expression"; `c` is refused, though it works on a file that was always empty; and one `u` after `%d` and then `pu`, `a` or `r` undoes both commands. The last looks like an nvi bug: common/log.c takes a saved cursor at line 0 (OOBLNO) to mean that none is saved, and logs no mark between the two commands. govi says "the file is empty", accepts `c`, and undoes one command at a time.
+- KEEP (user, 2026-12-29): govi's result is the same however the file came to be empty, and it says what is wrong. Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D556"></a>
