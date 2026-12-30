@@ -189,8 +189,9 @@ copied: autoindent, `wrapmargin`, `wraplen`, showmatch, abbreviations and `:map!
 do not act on it, and an `<Esc>` in it does not end the insert; D150 a tab typed over a change
 that holds tabs.
 
-**Not tied to one key.** Open: D539 `^S` in command mode says "^S isn't a vi
-command" (nvi shows nothing). Deliberate differences: D597 the
+**Not tied to one key.** Deliberate differences: D539 `^S` in command
+mode says "^S isn't a vi command" (nvi does not see the key: the terminal stops
+its output); D597 the
 first edit of a file that another program has changed says "File changed on disk
 since it was read"; D200 govi
 adds "Movement past the end-of-file" for counts past the end; D208 govi repaints
@@ -528,8 +529,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
   487 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 16 are open. Every open one is cited above by its number.
+  Notes), 115 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 15 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

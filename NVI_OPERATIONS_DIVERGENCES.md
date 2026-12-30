@@ -693,7 +693,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug) -- decided: keep govi
 - [FIXED] level 4: [D537](#D537) -- abbreviation expansion overflow: stale char (kept) and message lifetime
 - [FIXED] level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
-- level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi)
+- [KEEP] level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi) -- decided: keep govi
 - level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
 - level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
 - [FIXED] level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
@@ -939,6 +939,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D547](#D547) | KEEP | `d)` `y)` `c)` `>)` to the end of the file include the last line (nvi bug) | user (2026-12-29) |
 | [D533](#D533) | KEEP | `R` across the `wraplen` margin (nvi bug) | user (2026-12-29) |
 | [D536](#D536) | KEEP | counted `R` past the end of the line (nvi bug) | user (2026-12-29) |
+| [D539](#D539) | KEEP | `^S` in command mode says "^S isn't a vi command" | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -8969,7 +8970,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D539"></a>
 
-### D539 -- `^S` in command mode: govi shows `^S isn't a vi command`, nvi shows nothing
+### D539 -- `^S` in command mode: govi shows `^S isn't a vi command`, nvi shows nothing [KEEP]
 - Kind: display
 - Operation(s): typing `^S` in vi command mode
 - Fixture: 5 lines `one` .. `five`
@@ -8978,6 +8979,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `^S isn't a vi command`.
 - Reproduced: hunt3 (display F15, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: under the PTY the tty driver's IXON swallows `^S` before nvi reads it, as in insert mode ([D222](#D222), kept); govi puts the terminal in raw mode and sees the key. `^Q` also differs: nvi leaves the status row, govi shows the file info line `f: 5 lines, 24 characters` (the load-message difference, not new). Related: [D203](#D203), [D409](#D409).
+- KEEP (user, 2026-12-29): nvi does not see the key, as the terminal takes `^S` to stop its output until `^Q`. govi does not bring that back; the message is harmless, and this goes with [D222](#D222). Do not ask about it again.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D540"></a>
