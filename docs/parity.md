@@ -218,7 +218,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `>` | yes | ✅ | ✅ | shift right |
 | `@` | yes | ✅ | ✅ | execute buffer. Deliberate difference (D415): a multi-line buffer runs top to bottom; nvi runs its lines bottom first |
 | `append` | yes | 🟡 | 🟡 | buffer result correct. Open: D101, D500 (in vi nvi scrolls the whole screen for the ex input display, govi keeps the vi screen; nvi flushes typeahead sent with the command; BS and ^T follow the tty settings in nvi). Deliberate difference (D346): in a script the lines of the text count as script lines, so error line numbers differ |
-| `abbreviate` | yes | 🟡 | 🟡 | Open: D537 (an expansion that exceeds the limit, `:ab aa aa x`: govi leaves a stale character and keeps the message after <Esc>) |
+| `abbreviate` | yes | ✅ | ✅ | Deliberate difference (D537): when an expansion exceeds the limit, as `:ab aa aa x` does, nvi leaves a discarded character on the screen until <Esc> |
 | `args` | yes | ✅ | ✅ | list correct, also when it is too long for one line |
 | `bg` | yes | ✅ | ✅ | background current screen |
 | `change` | yes | 🟡 | 🟡 | same ex-input display differences as `append` (D101, D500); see `append` |
@@ -514,8 +514,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 81 match nvi and
   21 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 56 matching nvi
-  and 17 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 57 matching nvi
+  and 16 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** 76 nvi options are settable: 61 are functional (48 match nvi, 13
@@ -531,9 +531,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 611 entries (D001-D611).
-  475 are fixed or closed (they match nvi now, apart from remainders noted in
+  476 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 22 are open. Every open one is cited above by its number.
+  part) and 21 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

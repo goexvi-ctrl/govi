@@ -691,7 +691,7 @@ numbered list when the list is next renumbered.
 - level 5: [D534](#D534) -- wrapmargin larger than the screen: nvi never wraps (nvi accident)
 - [KEEP] level 3: [D535](#D535) -- failed :s with \| bells in nvi only (bell count) -- decided: keep govi
 - [KEEP] level 5: [D536](#D536) -- counted R from the last character leaves a NUL in nvi (nvi bug) -- decided: keep govi
-- level 4: [D537](#D537) -- abbreviation expansion overflow: stale char and message lifetime
+- [FIXED] level 4: [D537](#D537) -- abbreviation expansion overflow: stale char (kept) and message lifetime
 - level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
 - level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi)
 - level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
@@ -8931,7 +8931,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D537"></a>
 
-### D537 -- Abbreviation expansion overflow (`:ab aa aa x`): stale character and message lifetime
+### D537 -- Abbreviation expansion overflow (`:ab aa aa x`): stale character and message lifetime [FIXED]
 - Kind: display
 - Operation(s): an abbreviation whose expansion contains its own lhs, then the trigger key
 - Fixture: one line `x`; `:ab aa aa x`
@@ -8940,6 +8940,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: without Esc the first row shows `xa` (same cursor 0,2, same message text); after Esc the message row still shows `Abbreviation exceeded expansion limit: characters discarded`.
 - Reproduced: hunt3 (input F19, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: related [D166](#D166), [D167](#D167), [D225](#D225) (abbreviations).
+- Fixed (2026-12-29, user: follow nvi): the message goes at the next key typed, so the row shows the mode again. Kept (user, 2026-12-29): the stale `a` that nvi leaves on the screen past the cursor is not drawn, as in [D056](#D056); it is not in the text. Do not ask about it again. Test: `engine/abbrevmsg_d537_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D538"></a>

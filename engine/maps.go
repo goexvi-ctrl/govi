@@ -998,6 +998,7 @@ func (e *Engine) abbrevCount() bool {
 	if e.abCnt++; e.abCnt > maxAbbrevExpansion {
 		e.abFlush = true
 		e.scr.msg, e.scr.msgKind = "Abbreviation exceeded expansion limit: characters discarded", MsgError
+		e.vi.insMsg = e.scr.msg // it goes at the next key (D537)
 		return false
 	}
 	return true

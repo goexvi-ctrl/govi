@@ -70,12 +70,13 @@ func TestAbbrevExpansionIsInput(t *testing.T) {
 	// "ab aa aa aa" expands for ever: nvi stops after 256 keys and drops
 	// the rest, leaving "start a".
 	e, _, _ := newTestEngine(t, insmapG)
-	driveCtl(e, ":ab aa aa aa\rAaa \x1b")
-	if got := firstLine(e); got != "start a" {
-		t.Errorf("self abbreviation: got %q, want %q", got, "start a")
-	}
+	driveCtl(e, ":ab aa aa aa\rAaa ")
 	if !strings.Contains(e.scr.msg, "Abbreviation exceeded expansion limit") {
 		t.Errorf("self abbreviation: message %q", e.scr.msg)
+	}
+	driveCtl(e, "\x1b")
+	if got := firstLine(e); got != "start a" {
+		t.Errorf("self abbreviation: got %q, want %q", got, "start a")
 	}
 
 	// An arrow key ends the word as nvi's <Esc><motion>a input map does.
