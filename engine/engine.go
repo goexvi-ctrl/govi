@@ -68,11 +68,19 @@ type Engine struct {
 	// close.
 	colonHist, searchHist cmdHistory
 
-	// termH/termCols are the full terminal geometry last given to Resize: termH
-	// is the total number of display rows (text rows of all screens plus one
-	// status row per screen), termCols the width.
+	// termH/termCols are the size the screens are laid out in: termH is the
+	// total number of display rows (text rows of all screens plus one status
+	// row per screen), termCols the width. termH is 0 until the first Resize.
 	termH    int
 	termCols int
+
+	// hostLines and hostCols are the terminal's own size, as last given to
+	// Resize. setLines and setCols are what :set lines= and columns= asked
+	// for, 0 when the terminal's size is used. startSized tells that the host
+	// gave the terminal's size before the startup files (SetStartupSize).
+	hostLines, hostCols int
+	setLines, setCols   int
+	startSized          bool
 
 	// msgQueue holds messages an ex command set before a later one replaced
 	// screen.msg (queueMsg); statusMsg is the status line of a file just
@@ -1107,12 +1115,63 @@ func (e *Engine) RefreshInterval() time.Duration {
 // status row); cols the width. The engine tracks the full terminal height
 // (rows+1) so it can lay out split screens, each of which carries its own status
 // row.
+//
+// A size set with :set lines= or columns= stays until the terminal's own size
+// changes: a host tells the same size again when it comes back from ex mode or
+// a :! (nvi restarts the screen from O_LINES and O_COLUMNS each time).
+// One set by a startup file is the size of the first screen in a host that
+// called SetStartupSize; in a GUI the window's size counts (D142).
 func (e *Engine) Resize(rows, cols int) {
 	first := e.termH == 0
-	changed := e.termH != rows+1 || e.termCols != cols
-	e.termH = rows + 1
-	e.termCols = cols
+	changed := rows+1 != e.hostLines || cols != e.hostCols
+	if first && !e.startSized || !first && changed {
+		e.setLines, e.setCols = 0, 0
+	}
+	e.hostLines, e.hostCols = rows+1, cols
+	e.layout()
+	// The first screen shows a recovery report saved at open, with the
+	// file status (nvi vs_resolve when SC_SCR_VI is first set).
+	if first {
+		e.showOpenRecovery()
+		// Messages saved for the first screen (a -t tag that was not
+		// found, D430) go ahead of the file's status line.
+		if len(e.msgQueue) > 0 {
+			e.viResolve()
+		}
+		// A -c command queued for vi after a -t jump (D411).
+		e.runStartupColon()
+	}
+	e.fe.Render(e.curView(), ChangeSet{Full: true})
+}
+
+// Continued is Resize for a host that comes back from a stop (^Z). The size is
+// then the terminal's again, in place of one set with :set lines= or columns=,
+// as nvi compares the two there (cl/cl_funcs.c cl_suspend).
+func (e *Engine) Continued(rows, cols int) {
+	e.hostLines, e.hostCols = 0, 0
+	e.Resize(rows, cols)
+}
+
+// layout lays the screens out in the terminal, or in the part of it that the
+// lines and columns options give; rows past that part stay blank. A value
+// larger than the terminal is not laid out larger (D506), and lines=1 still
+// has one text row and the status line.
+func (e *Engine) layout() {
+	first := e.termH == 0
+	lines, cols := e.hostLines, e.hostCols
+	if e.setLines > 0 {
+		lines = min(lines, max(e.setLines, 2))
+	}
+	if e.setCols > 0 {
+		cols = min(cols, e.setCols)
+	}
+	changed := e.termH != lines || e.termCols != cols
+	e.termH, e.termCols = lines, cols
+	for _, s := range e.screens {
+		e.geomOptions(s)
+	}
 	if len(e.screens) <= 1 {
+		rows := lines - 1
 		s := e.scr
 		resized := s.rows != rows || s.cols != cols
 		s.roff, s.coff = 0, 0
@@ -1131,27 +1190,31 @@ func (e *Engine) Resize(rows, cols int) {
 		case resized:
 			s.defScroll = 0 // re-derive the half-page size from the new height
 		}
-		// Keep the columns/lines options in step with the terminal geometry.
-		s.opts.setGeomDefault("columns", cols)
-		s.opts.setGeomDefault("lines", rows+1)
 		s.clampCursor()
 		s.scrollToCursor()
 	} else if changed {
 		e.relayout()
 	}
-	// The first screen shows a recovery report saved at open, with the
-	// file status (nvi vs_resolve when SC_SCR_VI is first set).
-	if first {
-		e.showOpenRecovery()
-		// Messages saved for the first screen (a -t tag that was not
-		// found, D430) go ahead of the file's status line.
-		if len(e.msgQueue) > 0 {
-			e.viResolve()
-		}
-		// A -c command queued for vi after a -t jump (D411).
-		e.runStartupColon()
+}
+
+// geomOptions stores the size in s's options: lines and columns are what :set
+// gave, else the terminal's size, and their defaults are the terminal's, so
+// :set lists a set size as changed. nvi derives the scroll option from the
+// terminal's size once, before the startup files, and changes it no more; a
+// host without that step has it follow the size until it is set.
+func (e *Engine) geomOptions(s *screen) {
+	o := s.opts
+	o.setGeomDefault("lines", e.hostLines)
+	o.setGeomDefault("columns", e.hostCols)
+	if e.setLines > 0 {
+		o.i["lines"] = e.setLines
 	}
-	e.fe.Render(e.curView(), ChangeSet{Full: true})
+	if e.setCols > 0 {
+		o.i["columns"] = e.setCols
+	}
+	if !e.startSized && o.i["scroll"] == o.di["scroll"] {
+		o.setGeomDefault("scroll", max((e.hostLines-1)/2, 1))
+	}
 }
 
 // relayout rescales the split layout to the new terminal size, preserving its
@@ -1247,8 +1310,7 @@ func (e *Engine) relayoutStack() {
 func (e *Engine) finishRelayout(s *screen) {
 	s.applyWindowOption()
 	s.defScroll = 0
-	s.opts.setGeomDefault("columns", e.termCols)
-	s.opts.setGeomDefault("lines", e.termH)
+	e.geomOptions(s)
 	s.clampCursor()
 	s.scrollToCursor()
 }

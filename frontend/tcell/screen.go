@@ -52,6 +52,10 @@ type Frontend struct {
 	// it has the emergency restore (emergency.go).
 	realTTY bool
 
+	// startOut is set while a session that starts in ex mode has shown its
+	// startup messages: ex goes on below them.
+	startOut bool
+
 	// suspended is set while the tcell screen is Suspend()ed for the Q ex-mode
 	// line REPL. Painting is forbidden: tcell's disengage resizes the cell
 	// buffer to 0x0 while keeping the old w/h, and a draw against that spins
@@ -276,7 +280,8 @@ func (f *Frontend) startupPause(sigCh <-chan os.Signal) (exit bool) {
 	cmdIntr, noWait := f.eng.TakeStartupInterrupt()
 	intr := false
 	if len(out) != 0 {
-		writeStartupLines(os.Stdout, exScreenRows(), out)
+		writeStartupLines(os.Stdout, exScreenRows(f.eng.IntOption("lines")), out)
+		f.startOut = f.eng.ExActive()
 		fmt.Fprint(os.Stdout, "Press Enter to continue: ")
 		if !noWait {
 			intr, exit = startupWait(os.Stdin, os.Stdout, sigCh, f.handleSignal)
@@ -394,7 +399,11 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 
 	out := os.Stdout
 	tty := exScreenTTY()
-	io.WriteString(out, exScreenStart(exScreenRows()))
+	if !f.startOut {
+		// After startup messages the ex screen is there already.
+		io.WriteString(out, exScreenStart(exScreenRows(f.eng.IntOption("lines"))))
+	}
+	f.startOut = false
 	if f.inited {
 		// Q (or ^\) from vi: nvi's v_exmode writes a newline "to move
 		// out of the vi screen", so the last row of what the normal

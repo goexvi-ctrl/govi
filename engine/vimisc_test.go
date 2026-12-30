@@ -188,9 +188,80 @@ func TestSetLinesColumnsResizes(t *testing.T) {
 	if e.scr.rows != 1 || e.scr.opts.Int("lines") != 1 {
 		t.Errorf("lines=1: rows %d, lines=%d", e.scr.rows, e.scr.opts.Int("lines"))
 	}
+	// The host tells the same size again after a :! or ex mode: no change.
 	e.Resize(10, 40)
-	if e.scr.opts.Int("lines") != 11 || e.scr.opts.Int("columns") != 40 {
-		t.Errorf("after a terminal resize lines=%d columns=%d, want 11 40",
-			e.scr.opts.Int("lines"), e.scr.opts.Int("columns"))
+	if e.scr.rows != 1 || e.scr.cols != 30 || e.scr.opts.Int("lines") != 1 || e.scr.opts.Int("columns") != 30 {
+		t.Errorf("after the same size again: screen %dx%d lines=%d columns=%d, want 1x30 1 30",
+			e.scr.rows, e.scr.cols, e.scr.opts.Int("lines"), e.scr.opts.Int("columns"))
+	}
+	// After a stop the size is the terminal's again.
+	e.Continued(10, 40)
+	if e.scr.rows != 10 || e.scr.cols != 40 || e.scr.opts.Int("lines") != 11 || e.scr.opts.Int("columns") != 40 {
+		t.Errorf("after a stop: screen %dx%d lines=%d columns=%d, want 10x40 11 40",
+			e.scr.rows, e.scr.cols, e.scr.opts.Int("lines"), e.scr.opts.Int("columns"))
+	}
+	// A value larger than the terminal keeps the terminal's layout (D506).
+	e.exExecute("set lines=30 columns=90")
+	if e.scr.rows != 10 || e.scr.cols != 40 || e.scr.opts.Int("lines") != 30 || e.scr.opts.Int("columns") != 90 {
+		t.Errorf("larger than the terminal: screen %dx%d lines=%d columns=%d, want 10x40 30 90",
+			e.scr.rows, e.scr.cols, e.scr.opts.Int("lines"), e.scr.opts.Int("columns"))
+	}
+	e.Resize(12, 50)
+	if e.scr.rows != 12 || e.scr.cols != 50 || e.scr.opts.Int("lines") != 13 || e.scr.opts.Int("columns") != 50 {
+		t.Errorf("after a terminal resize: screen %dx%d lines=%d columns=%d, want 12x50 13 50",
+			e.scr.rows, e.scr.cols, e.scr.opts.Int("lines"), e.scr.opts.Int("columns"))
+	}
+}
+
+// TestStartupLinesColumns (D142, D356): lines and columns set by a startup
+// file are the size of the first screen, and window follows lines, when the
+// host told the terminal's size first. The scroll option stays as the
+// terminal's size made it. A window in a GUI, which does not, keeps its size.
+func TestStartupLinesColumns(t *testing.T) {
+	for _, c := range []struct {
+		name, set                                string
+		sized                                    bool
+		rows, cols, lines, columns, window, half int
+	}{
+		{"smaller", "set lines=12 columns=40", true, 11, 40, 12, 40, 11, 6},
+		{"lines", "set lines=12", true, 11, 80, 12, 80, 11, 6},
+		{"window", "set window=5 lines=12", true, 11, 80, 12, 80, 5, 3},
+		{"larger", "set lines=40 columns=100", true, 23, 80, 40, 100, 23, 12},
+		{"gui", "set lines=12 columns=40", false, 23, 80, 24, 80, 23, 12},
+	} {
+		e := newUnsizedEngine(t)
+		if c.sized {
+			e.SetStartupSize(24, 80)
+		}
+		mustEx(t, e, c.set)
+		if w := e.scr.opts.Int("window"); c.sized && c.name != "larger" && w != c.window {
+			t.Errorf("%s: window=%d before the screen, want %d", c.name, w, c.window)
+		}
+		for i := 0; i < 2; i++ { // tcell tells the size twice at the start
+			e.Resize(23, 80)
+			o := e.scr.opts
+			if e.scr.rows != c.rows || e.scr.cols != c.cols || o.Int("lines") != c.lines ||
+				o.Int("columns") != c.columns || o.Int("window") != c.window || e.scr.halfPage() != c.half {
+				t.Errorf("%s: screen %dx%d lines=%d columns=%d window=%d ^D %d, want %dx%d %d %d %d %d",
+					c.name, e.scr.rows, e.scr.cols, o.Int("lines"), o.Int("columns"), o.Int("window"), e.scr.halfPage(),
+					c.rows, c.cols, c.lines, c.columns, c.window, c.half)
+			}
+			if o.Int("scroll") != 11 {
+				t.Errorf("%s: scroll=%d, want 11", c.name, o.Int("scroll"))
+			}
+		}
+		e.Resize(29, 90)
+		if o := e.scr.opts; e.scr.rows != 29 || e.scr.cols != 90 || o.Int("lines") != 30 || o.Int("columns") != 90 {
+			t.Errorf("%s: after a terminal resize %dx%d lines=%d columns=%d", c.name,
+				e.scr.rows, e.scr.cols, o.Int("lines"), o.Int("columns"))
+		}
+	}
+
+	// A scroll value from a startup file is kept.
+	e := newUnsizedEngine(t)
+	mustEx(t, e, "set scroll=3")
+	e.Resize(23, 80)
+	if n := e.scr.opts.Int("scroll"); n != 3 {
+		t.Errorf("scroll=%d after the first screen, want 3", n)
 	}
 }

@@ -337,7 +337,7 @@ auditing reads of each name outside `engine/options.go`.
 | `beautify` | yes | ✅ | ✅ | drops control characters (except tab and form feed) from vi input, ex command lines and `:a`/`:i`/`:c` text. nvi bugs not copied (D562): in ex `set nobeautify` has no effect, and some UTF-8 characters lose bytes |
 | `cdpath` | yes | ✅ | ✅ | |
 | `cedit` | yes | ✅ | ✅ | colon-line edit char; history, `<CR>` run and `:q` in the edit window match. govi only: it works at the `/` and `?` prompts too, on a history of searches (D601). Deliberate difference (D155): the edit window is named `[Command edit window]` in the status line; nvi shows its temp file |
-| `columns` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size. Deliberate difference (D506): a value larger than the terminal is not laid out wider than the terminal |
+| `columns` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens. Deliberate difference (D506): a value larger than the terminal is not laid out wider than the terminal. In the GUI a value from a startup file is replaced by the window's size |
 | `combined` | yes | ⚙️ | ⚙️ | does nothing in nvi either: `nocombined` is accepted, and `combined` "may never be turned on"; never listed (D561) |
 | `comment` | yes | ✅ | ✅ | vi starts on the first line after a leading `#` or `//` comment, or on the line that ends a leading `/* */` comment (D240) |
 | `directory` | yes | ✅ | 🟡 | temp-file directory; default follows `$TMPDIR` like nvi, an unusable one gives the same error. Open: D242 GoVi.app's launcher still makes its temp file in `$TMPDIR` |
@@ -355,7 +355,7 @@ auditing reads of each name outside `engine/options.go`.
 | `inputencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion |
 | `keytime` | yes | ✅ | ✅ | map-prefix wait in tenths of a second (default 6); after it the typed prefix is used as is; 0 never times out |
 | `leftright` | yes | 🟡 | 🟡 | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Open: D143 a burst of keys shifts per key (nvi skips the refresh while keys wait); tabs when the width is not a multiple of `tabstop` use govi's column rule; `wrapmargin` does not use nvi's column rule; incremental search does not shift the match into view. Deliberate difference (D492, D493): nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed |
-| `lines` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size |
+| `lines` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens. Deliberate difference (D506): a value larger than the terminal is laid out as large as the terminal. In the GUI a value from a startup file is replaced by the window's size |
 | `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
 | `lock` | yes | ✅ | ✅ | a file another editor holds opens read-only, with "NAME already locked, session is read-only" ahead of the status line; in a new screen nvi hides all of that but the name, govi does not (D557). Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` and `:w!` of the file it is editing |
@@ -379,7 +379,7 @@ auditing reads of each name outside `engine/options.go`.
 | `remap` | yes | ✅ | ✅ | on (the default): a map's RHS is mapped again as it is read, as nvi does (an RHS that begins with its own LHS does not map those keys again); a map that never ends runs until ^C, as in nvi, which has no limit. off: the RHS is sent literally. A cursor-key string in an RHS is that key, as in nvi (D517), and in command mode a map of `k` is for the Up key as well (D609). Deliberate difference (D159): with `noremap`, nvi does not map keys typed ahead in the same burst (an nvi bug); govi maps them |
 | `report` | yes | ✅ | ✅ | |
 | `ruler` | yes | ✅ | ✅ | |
-| `scroll` | yes | ✅ | ✅ | the line count of ex `^D`; nvi's vi `^D`/`^U` use `defscroll` (a `^D` count), not this option, and nvi's `:z` is sized by `window`. `:set all` shows the nvi-derived default (window/2); with 0, ex `^D` prints nothing (D564) |
+| `scroll` | yes | ✅ | ✅ | the line count of ex `^D`; nvi's vi `^D`/`^U` use `defscroll` (a `^D` count), not this option, and nvi's `:z` is sized by `window`. The default is (lines - 1) / 2 for the terminal's size at the start, as in nvi; with 0, ex `^D` prints nothing (D564) |
 | `searchincr` | yes | ✅ | ✅ | incremental `/` and `?`. Deliberate difference (D144): `<CR>` after a pattern that is only partly matched runs the full search; nvi keeps the partial match |
 | `sections` | yes | ✅ | ✅ | `[[`/`]]` stop at these macros, `{` and ^L lines |
 | `secure` | yes | ✅ | ✅ | cannot be turned off, as in nvi. Deliberate difference (D128): `set nosecure` is accepted while it is off, so the file that nvi's `:mkexrc` writes is read to its end; nvi stops in it |
@@ -490,7 +490,6 @@ Differences that belong to no single command or option above.
 | File contents | Deliberate difference (D243): bytes that are not valid UTF-8 survive editing and `:w` unchanged, as in nvi, but govi draws each as `\xNN` (4 columns), so after `j` the cursor can land on another character than in nvi | ✅ |
 | Ex addresses | Deliberate difference (D591): after a failed command with an address past the end of the file before `;` (`:9;1p`), nvi goes to line 1 and takes the next key to dismiss its messages; govi goes to the last line and takes the key as a command | ✅ |
 | Locale | Deliberate difference (D575): the terminal and the file are UTF-8 whatever character set `LC_ALL`, `LC_CTYPE` or `LANG` names. Bytes typed reach the file unchanged, as in nvi; nvi shows non-ASCII text as `\xNN` in the C locale and converts in others | ✅ |
-| Startup files | Open: D323 with `EXINIT='set lines=6|...'` nvi starts on row 5, govi on the terminal's last row; D356 an `EXINIT` `set lines=` does not survive the first screen (`:set lines?` says 24 in govi, the set value in nvi) | 🟡 |
 | Startup prompt | Deliberate differences: a `:` or `/` line as the first command at the "Press Enter to continue" prompt shows "Interrupted" alone where nvi shows a two-line page, and nvi blanks the status text after `^G` (D342, as D291); keys typed ahead at that prompt echo `:1p` on its own row where nvi overwrites the prompt (D482, D178) | ✅ |
 
 ---

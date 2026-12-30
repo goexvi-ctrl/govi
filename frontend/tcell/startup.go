@@ -37,13 +37,17 @@ func exScreenStart(rows int) string {
 	return fmt.Sprintf("\x1b[%d;1H", rows)
 }
 
-// exScreenRows is the terminal height for exScreenStart: 0 when the output
-// is not a terminal, so nothing is moved.
-func exScreenRows() int {
+// exScreenRows is the height for exScreenStart: the lines option, at most the
+// terminal's own height, and 0 when the output is not a terminal, so nothing
+// is moved.
+func exScreenRows(lines int) int {
 	if !exScreenTTY() {
 		return 0
 	}
 	_, h := termSize()
+	if lines > 0 {
+		h = min(h, lines)
+	}
 	return h
 }
 
@@ -59,11 +63,12 @@ func writeStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
 
 // WriteStartupLines writes what a quitting -c command left to print (the
 // "file: N lines, M characters" of -c wq) to w, the terminal's standard
-// output, as nvi's ex screen does: starting on the terminal's last row.
+// output, as nvi's ex screen does: starting on the terminal's last row, or on
+// the last row of the size that the lines option, rows, gives.
 // Nothing is written when there are no lines.
-func WriteStartupLines(w io.Writer, lines []engine.ExLine) {
+func WriteStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
 	if len(lines) == 0 {
 		return
 	}
-	writeStartupLines(w, exScreenRows(), lines)
+	writeStartupLines(w, exScreenRows(rows), lines)
 }

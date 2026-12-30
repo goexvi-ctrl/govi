@@ -1063,9 +1063,6 @@ func (s *screen) applyWindowOption() {
 	}
 	s.mapRows = s.windowVal()
 	s.minMapRows = s.mapRows
-	// nvi f_lines: a geometry change also re-derives the related scroll
-	// value (displayed by :set all; vi's ^D/^U use defscroll, not this).
-	s.opts.setGeomDefault("scroll", s.windowVal()/2)
 }
 
 // windowVal is the effective window option value (nvi O_WINDOW after

@@ -393,3 +393,14 @@ func TestBangTerminalQueuedKey(t *testing.T) {
 		t.Fatalf("queuedKeys = %d", e.queuedKeys)
 	}
 }
+
+// The continue prompt at the terminal is cut to the screen's width, so that
+// it stays on one row of a narrow screen (nvi vs_wait).
+func TestBangTerminalPromptWidth(t *testing.T) {
+	e, fe, _ := newTermStubEngine(t, "abc\n")
+	fe.keys = []rune{'q'}
+	drive(e, ":set columns=30\r:!echo one\r")
+	if got, want := fe.tr.String(), "<leave>\none\n"+promptLastPage[:30]+"<return>"; got != want {
+		t.Errorf("terminal %q, want %q", got, want)
+	}
+}

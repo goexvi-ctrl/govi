@@ -812,10 +812,8 @@ func (e *Engine) afterOptSet(d *optDef) {
 	case "lines", "columns":
 		// nvi cl_optchange: a new lines or columns value restarts the
 		// screen at that size (vi/vi.c v_init sizes it from O_LINES and
-		// O_COLUMNS). Before the first Resize there is no screen yet.
-		if e.termH > 0 {
-			e.resizeToOptions()
-		}
+		// O_COLUMNS).
+		e.setSize(d.name)
 	case "window":
 		// nvi f_window clamps to O_LINES-1 (at least 1). Before the first
 		// Resize the screen's row count is still 0; the lines option is
@@ -842,23 +840,32 @@ func (e *Engine) afterOptSet(d *optDef) {
 	}
 }
 
-// resizeToOptions lays the screen out at the size the lines and columns
-// options give, as if the terminal had that size; rows past it stay blank.
-// The options keep the values set (lines=1 still shows one text row and the
-// status line), and their defaults stay the terminal's, so :set lists them as
-// changed. The next real terminal resize sets them back.
-func (e *Engine) resizeToOptions() {
-	o := e.scr.opts
-	lines, cols := o.i["lines"], o.i["columns"]
-	dl, dc := o.di["lines"], o.di["columns"]
-	e.Resize(max(lines-1, 1), cols)
-	e.scr.applyWindowOption() // also when the size is the one there was
-	// nvi f_lines: the ^D / ^U size becomes (lines - 1) / 2.
-	e.scr.defScroll = max((lines-1)/2, 1)
-	for _, s := range e.screens {
-		s.opts.i["lines"], s.opts.i["columns"] = lines, cols
-		s.opts.di["lines"], s.opts.di["columns"] = dl, dc
+// setSize takes a new value of the lines or columns option. Before the first
+// Resize there is no screen yet: the value is kept for it, and only the window
+// option follows (nvi f_lines).
+func (e *Engine) setSize(name string) {
+	s := e.scr
+	n := s.opts.i[name]
+	if name == "columns" {
+		e.setCols = n
+		if e.termH > 0 {
+			ds := s.defScroll
+			e.layout()
+			s.defScroll = ds // the ^D / ^U size is about lines
+		}
+		return
 	}
+	e.setLines = n
+	if e.termH == 0 {
+		if w := s.opts.i["window"]; w == s.opts.di["window"] || w > n {
+			s.opts.setGeomDefault("window", max(n-1, 1))
+			s.winUserSet = false
+		}
+		return
+	}
+	e.layout()
+	s.applyWindowOption() // also when the size is the one there was
+	s.defScroll = max((n-1)/2, 1)
 }
 
 // SetStrOption sets a string option (host defaults before LoadStartup).

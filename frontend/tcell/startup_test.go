@@ -46,14 +46,14 @@ func TestExScreenStart(t *testing.T) {
 // with the test's standard streams not a terminal, the lines as they are.
 func TestWriteStartupLinesExported(t *testing.T) {
 	var b bytes.Buffer
-	WriteStartupLines(&b, nil)
+	WriteStartupLines(&b, 24, nil)
 	if b.Len() != 0 {
 		t.Errorf("no lines: wrote %q", b.String())
 	}
 	if exScreenTTY() {
 		t.Skip("standard input and output are a terminal")
 	}
-	WriteStartupLines(&b, []engine.ExLine{{Text: "f: 1 line, 2 characters"}})
+	WriteStartupLines(&b, 24, []engine.ExLine{{Text: "f: 1 line, 2 characters"}})
 	if want := "f: 1 line, 2 characters\n"; b.String() != want {
 		t.Errorf("got %q, want %q", b.String(), want)
 	}

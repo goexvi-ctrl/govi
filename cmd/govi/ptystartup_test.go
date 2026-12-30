@@ -29,3 +29,39 @@ func TestPtyStartupPromptThenQD355(t *testing.T) {
 		s.waitExit()
 	}
 }
+
+// D142, D323: with lines set at startup, the startup messages, the first
+// screen and ex mode use that many rows of the terminal; ex mode that follows
+// startup messages goes on below them.
+func TestPtyStartupLinesOption(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	const row6, bottom = "\x1b[6;1H", "\x1b[24;1H"
+	prompt := "Press Enter to continue: "
+	s := startPtySession(t, "govi", "-c", "set lines=6|zzz", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, prompt) })
+	if o := s.output(); !strings.HasPrefix(o, row6) || strings.Contains(o, bottom) {
+		t.Errorf("startup message: %q, want it on row 6", o)
+	}
+	s.send("\r")
+	s.waitOutput(func(o string) bool { return strings.Contains(o, smcup) })
+	s.send("Q")
+	s.waitOutput(func(o string) bool {
+		i := strings.LastIndex(o, rmcup)
+		return i >= 0 && strings.Contains(o[i:], row6+"\r\n") && strings.HasSuffix(o, ":")
+	})
+	s.send("set lines?\nq\n")
+	s.waitExit()
+	if o := s.output(); !strings.Contains(o, "lines=6") {
+		t.Errorf("lines after Q: %q", o)
+	}
+
+	s = startPtySession(t, "govi", "-e", "-c", "set lines=6|zzz", exFixture(t))
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, prompt) })
+	s.send("\r")
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, "\n:") })
+	s.send("q\n")
+	s.waitExit()
+	if n := strings.Count(s.output(), row6); n != 1 {
+		t.Errorf("ex: moved to row 6 %d times, want once: %q", n, s.output())
+	}
+}

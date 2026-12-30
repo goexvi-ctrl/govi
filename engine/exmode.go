@@ -1545,6 +1545,7 @@ func (e *Engine) SetExSize(lines, cols int) {
 // default becomes lines-1, as opts_init's window default does.
 func (e *Engine) SetStartupSize(lines, cols int) {
 	lines, cols = max(lines, 1), max(cols, 1)
+	e.startSized = true
 	s := e.scr
 	s.opts.setGeomDefault("lines", lines)
 	s.opts.setGeomDefault("columns", cols)

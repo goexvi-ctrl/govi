@@ -32,6 +32,6 @@ func (f *Frontend) Suspend() error {
 	}
 	f.scr.Sync()
 	w, h := f.scr.Size()
-	f.eng.Resize(textRows(h), w)
+	f.eng.Continued(textRows(h), w)
 	return nil
 }

@@ -390,7 +390,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 			// other startup messages: no program name (D391).
 			fe.Close()
 			eng.AddStartupMessage(err.Error())
-			tcellfe.WriteStartupLines(stdout, eng.TakeStartupLines())
+			tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), eng.TakeStartupLines())
 			return 1
 		}
 		if eng.ShouldQuit() {
@@ -528,7 +528,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		// What the quitting command printed (-c wq: "file: N lines, M
 		// characters") goes on nvi's ex screen, from the terminal's last
 		// row (D211, D323).
-		tcellfe.WriteStartupLines(stdout, eng.TakeStartupLines())
+		tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), eng.TakeStartupLines())
 		return 0
 	}
 

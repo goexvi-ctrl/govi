@@ -262,7 +262,7 @@ func (e *Engine) termResolve(start *screen, wtype swType) bool {
 			tr.TermWrite("\r")
 			e.termNL, e.termGap = false, true
 		}
-		k, err := tr.TermKey(termPrompt(wtype), e.takeQueuedKey)
+		k, err := tr.TermKey(e.termPrompt(wtype), e.takeQueuedKey)
 		if err != nil {
 			break
 		}
@@ -336,12 +336,16 @@ func (e *Engine) termNewline(tr TerminalRunner) {
 }
 
 // termPrompt is the continue prompt for wtype (nvi msg_cmsg CMSG_CONT_EX or
-// CMSG_CONT).
-func termPrompt(wtype swType) string {
+// CMSG_CONT), cut to the screen's width (vs_wait).
+func (e *Engine) termPrompt(wtype swType) string {
+	p := promptContinue
 	if wtype == swEx {
-		return promptLastPage
+		p = promptLastPage
 	}
-	return promptContinue
+	if c := e.scr.cols; c > 0 && len(p) > c {
+		p = p[:c]
+	}
+	return p
 }
 
 // termColon runs an ex command typed after ':' at the terminal continue
