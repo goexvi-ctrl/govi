@@ -283,10 +283,13 @@ func init() { engine.TuneGC() }
 // GoviStart creates an editor and opens path (empty path starts a scratch
 // buffer). foreground and background are host defaults for new tabs (#RGB,
 // #RRGGBB, or a color name; empty means system default). Startup files and
-// :set may override them per tab. Returns a handle, or 0 on error.
+// :set may override them per tab. What the startup files print, their errors
+// above all, is shown on the first screen. Returns a handle, or 0 on error, with
+// the reason in GoviStartError.
 //
 //export GoviStart
 func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlong {
+	setStartError("")
 	in := &instance{fe: &host{}}
 	in.eng = engine.New(in.fe, engine.Options{})
 	configureEngine(in.eng)
@@ -308,13 +311,17 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	p := C.GoString(path)
 	// silent (-s) skips startup files / EXINIT, matching the terminal frontend.
 	if silent == 0 {
+		in.eng.ShowStartupOnScreen()
 		if err := in.eng.LoadStartup(); err != nil {
+			// A startup file that cannot be read ends the editor (D391).
+			setStartError(err.Error())
 			abandonStart(in)
 			return 0
 		}
 		if in.eng.ShouldQuit() {
 			// A startup file that quits (":e" then ":q") has already created
 			// the vi.XXXXXX temp an unnamed edit uses. Close drops it (D444).
+			setStartError("A startup file (.exrc or EXINIT) quit the editor.")
 			abandonStart(in)
 			return 0
 		}
@@ -334,6 +341,7 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 		err := in.eng.Open(p)
 		in.eng.SetRecoveryCheck(true)
 		if err != nil {
+			setStartError(err.Error())
 			abandonStart(in)
 			return 0
 		}
@@ -344,6 +352,25 @@ func GoviStart(path, foreground, background, cwd *C.char, silent C.int) C.longlo
 	insts[h] = in
 	instMu.Unlock()
 	return C.longlong(h)
+}
+
+// startError is why the last GoviStart failed, "" when it did not.
+var startError string
+
+func setStartError(msg string) {
+	instMu.Lock()
+	startError = msg
+	instMu.Unlock()
+}
+
+// GoviStartError returns why the last GoviStart failed, for the host's alert
+// (malloc'd; the caller frees it).
+//
+//export GoviStartError
+func GoviStartError() *C.char {
+	instMu.RLock()
+	defer instMu.RUnlock()
+	return C.CString(startError)
 }
 
 // abandonStart closes an engine GoviStart will not hand back. Every failure

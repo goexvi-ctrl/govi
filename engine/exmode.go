@@ -287,6 +287,48 @@ func (e *Engine) startupLine(s string, err bool) {
 	e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, s, err)
 }
 
+// ShowStartupOnScreen asks that the first screen show what the startup files
+// printed and their errors, and wait for a key. A window has no terminal to
+// write them on before the screen starts, as nvi does (D183).
+func (e *Engine) ShowStartupOnScreen() { e.startupInWindow = true }
+
+// showStartupOnScreen shows the startup output as the output of a command is
+// shown: line by line, whatever opening the file reported below it, and the
+// file's status line once a key has ended the wait. Even one line waits, as
+// nvi's "Press Enter to continue" at the start does.
+func (e *Engine) showStartupOnScreen() {
+	s := e.scr
+	if !e.startupInWindow || len(e.startupOut) == 0 || s.mode != ModeCommand || s.marea != nil {
+		return
+	}
+	lines := e.TakeStartupLines()
+	e.showRecoveryMsgs()
+	msgs, status := e.msgQueue, ""
+	e.msgQueue = nil
+	switch {
+	case s.msg != "" && s.msg == e.statusMsg:
+		status = s.msg
+	case s.msg != "":
+		msgs = append(msgs, queuedMsg{s.msg, s.msgKind})
+	}
+	e.statusMsg = ""
+	a := e.msgAreaFor(s)
+	for _, l := range lines {
+		kind := MsgNone
+		if l.Inverse {
+			kind = MsgError
+		}
+		a.output(kind, l.Text+"\n")
+	}
+	for _, m := range msgs {
+		a.show(m)
+	}
+	a.finish()
+	a.scroll(swPlain)
+	a.afterMsg = status
+	e.showArea(s, 0)
+}
+
 // ShowOpenMessages moves what opening the first file queued ahead of its
 // status line (the warning for a directory) to the startup output. The host
 // calls it when nvi's screen is still ex's as the file is opened, in ex mode

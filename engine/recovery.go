@@ -897,14 +897,22 @@ func (e *Engine) checkRecovery() {
 	if e.scr.exf != nil && (e.scr.exf.recoverOff || e.scr.exf.lockedOut) {
 		return
 	}
-	switch rec, intr := e.scanRecovery(e.scr.name, true); {
+	s, msg := e.scr, ""
+	switch rec, intr := e.scanRecovery(s.name, true); {
 	case intr:
-		e.scr.msg = fmt.Sprintf("%s: search for recovery files interrupted", e.scr.name)
-		e.scr.msgKind = MsgInfo
+		msg = fmt.Sprintf("%s: search for recovery files interrupted", s.name)
 	case rec != nil:
-		e.scr.msg = fmt.Sprintf("%s: recovery file exists; use :recover %% to restore it", e.scr.name)
-		e.scr.msgKind = MsgInfo
+		msg = fmt.Sprintf("%s: recovery file exists; use :recover %% to restore it", s.name)
+	default:
+		return
 	}
+	if a := s.marea; a != nil && a.waiting() {
+		// The startup output waits for a key (ShowStartupOnScreen): the
+		// notice comes after it, in place of the file's status line.
+		a.afterMsg = msg
+		return
+	}
+	s.msg, s.msgKind = msg, MsgInfo
 }
 
 // showBusy shows msg as a busy message through the host's BusyIndicator, or

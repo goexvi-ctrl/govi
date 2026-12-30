@@ -595,6 +595,10 @@ and `:w`. Tabs opened after that use it. The file is deleted with the app, so
 keep a copy if it grows long: `:w ~/Documents/exrc.txt` puts one in On My
 iPad ▸ GoVi.
 
+If a line in the file is wrong, the lines after it are not run, and each new
+tab shows the error, with the line's number, until you correct it. Press any
+key to go on to your text.
+
 ### What the iPad app does not do
 
 *  Go code navigation with gopls, and `:cscope`. Each would have to run

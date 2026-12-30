@@ -128,7 +128,7 @@ class DocumentBrowser: UIDocumentBrowserViewController, UIDocumentBrowserViewCon
         let tabs = ensureEditor()
         guard tabs.open(url: url, securityScoped: securityScoped, keys: keys) else {
             let alert = UIAlertController(title: "Could not open file",
-                                          message: url.lastPathComponent,
+                                          message: url.lastPathComponent + GoviPadView.startError,
                                           preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             (presentedViewController ?? self).present(alert, animated: true)

@@ -345,3 +345,34 @@ func TestSplitSharedFileNoRecoveryCheck(t *testing.T) {
 		}
 	}
 }
+
+// GoVi.app shows the startup files' errors in the window and looks for a
+// recovery file once the window is up (D183). The notice waits its turn: it
+// comes after the key, in place of the file's status line.
+func TestStartupOnScreenThenRecoveryNotice(t *testing.T) {
+	const want = "recovery file exists; use :recover % to restore it"
+	e, _, recdir := newScanEngine(t, 0)
+	e.SetRecoveryCheck(false)
+	b := writeTemp(t, t.TempDir(), "b.txt", "one\ntwo\n")
+	writeRecFile(t, recdir, "recover.b.txt.1", b, "x\n")
+	e.ShowStartupOnScreen()
+	e.startupLine("rc, 1: an error", true)
+	if err := e.Open(b); err != nil {
+		t.Fatal(err)
+	}
+	e.Resize(10, 200)
+	if a := e.scr.marea; a == nil || !a.waiting() {
+		t.Fatal("the startup error does not wait for a key")
+	}
+	e.CheckRecovery()
+	if e.scr.marea == nil || strings.Contains(e.scr.msg, want) {
+		t.Fatalf("CheckRecovery ended the wait or wrote over it: %q", e.scr.msg)
+	}
+	drive(e, "x")
+	if e.scr.marea != nil || !strings.Contains(e.scr.msg, want) {
+		t.Errorf("after the key: message = %q, want the recovery notice", e.scr.msg)
+	}
+	if e.scr.exf.modified || e.scr.mode != ModeCommand {
+		t.Error("the key was also run as a command")
+	}
+}

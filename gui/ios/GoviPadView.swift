@@ -96,6 +96,15 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         dir.withCString { GoviSetCwd(handle, UnsafeMutablePointer(mutating: $0)) }
     }
 
+    // startError is why the last init?(path:) failed (an unreadable .exrc, for
+    // one), for the message of an alert after the file's name.
+    static var startError: String {
+        guard let c = GoviStartError() else { return "" }
+        defer { GoviFree(c) }
+        let why = String(cString: c)
+        return why.isEmpty ? "" : "\n" + why
+    }
+
     // MARK: - Lifecycle
 
     init?(path: String) {
@@ -110,7 +119,7 @@ class GoviPadView: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
                 }
             }
         }
-        if h == 0 { return nil }
+        if h == 0 { return nil } // GoviPadView.startError says why
         GoviShareAppBuffers(h) // the app has one window: its tabs share the cut buffers
         handle = h
         super.init(frame: .zero)

@@ -443,6 +443,8 @@ type Engine struct {
 	// before the first screen (see RunStartupCmd / TakeStartupOutput).
 	startupOut []string
 	startupInv []bool // which startupOut lines are error messages
+	// startupInWindow: the first screen shows startupOut (ShowStartupOnScreen).
+	startupInWindow bool
 	// deferredCmd is a -c/+cmd command held back because the first file was
 	// new; it runs when an existing file is next loaded (runDeferredStartupCmd).
 	deferredCmd string
@@ -1132,6 +1134,7 @@ func (e *Engine) Resize(rows, cols int) {
 	// The first screen shows a recovery report saved at open, with the
 	// file status (nvi vs_resolve when SC_SCR_VI is first set).
 	if first {
+		e.showStartupOnScreen()
 		e.showOpenRecovery()
 		// Messages saved for the first screen (a -t tag that was not
 		// found, D430) go ahead of the file's status line.

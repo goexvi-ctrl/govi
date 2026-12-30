@@ -829,6 +829,12 @@ applied first, so a `set` line in a startup file overrides them.
 A file is read when a tab opens. Edit your `.exrc` and the tabs opened
 afterwards have the change; the open ones do not.
 
+If a line in a startup file is wrong, the rest of that file is not run, and the
+new tab shows the error with the file's name and the line number. Press a key
+to go on to your text. The message comes up in every new tab until the line is
+corrected. Anything a startup file prints, such as the output of a `!` command,
+is shown the same way.
+
 `EXINIT` and `NEXINIT` are honored if the app has them in its environment. It
 usually does not, because they are set in a shell's startup files and the app
 is not started by your shell. If you have relied on `EXINIT`, move the

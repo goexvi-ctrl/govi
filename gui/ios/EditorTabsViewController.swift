@@ -586,7 +586,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         }
         if !open(url: url, securityScoped: true) {
             let alert = UIAlertController(title: "Could not open file",
-                                          message: url.lastPathComponent,
+                                          message: url.lastPathComponent + GoviPadView.startError,
                                           preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             present(alert, animated: true)

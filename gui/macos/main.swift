@@ -109,6 +109,10 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         guard handle != 0 else {
             let alert = NSAlert()
             alert.messageText = "Could not open “\(path)”."
+            if let c = GoviStartError() {
+                alert.informativeText = String(cString: c) // an unreadable .exrc, for one
+                GoviFree(c)
+            }
             alert.runModal()
             return nil
         }
