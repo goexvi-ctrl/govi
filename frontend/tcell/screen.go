@@ -6,8 +6,6 @@
 package tcell
 
 import (
-	"bufio"
-	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -394,7 +392,6 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		}
 	}()
 
-	in := bufio.NewReader(os.Stdin)
 	out := os.Stdout
 	tty := exScreenTTY()
 	io.WriteString(out, exScreenStart(exScreenRows()))
@@ -422,23 +419,25 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		f.eng.TakeMessage()
 	}
 
-	// One line is read at a time, by a goroutine, so that a signal can be
-	// taken while the read waits. A read is only started when the previous
-	// one has been taken, so nothing is read from the terminal after ex
-	// mode is left.
+	// The terminal is read by a goroutine, one read at a time, so that a
+	// signal can be taken while the read waits. A read is only started when
+	// what the previous one returned has been used, so nothing is read from
+	// the terminal after ex mode is left.
 	type readResult struct {
-		line string
-		err  error
+		b   []byte
+		err error
 	}
 	readCh := make(chan readResult, 1)
 	reading := false
 	eofs := 0
 	reprompt := true
-	// Keys the raw screen already took, ahead of Q (D482). Each finished
-	// line is echoed on its own: the tty did not echo them, and a whole
-	// buffer echoed at once would show the next line before this one runs.
-	ahead := f.exAhead
+	// What is read and not used yet. It starts with the keys the raw screen
+	// already took, ahead of Q (D482). Each line of those is echoed on its
+	// own: the tty did not echo them, and a whole buffer echoed at once
+	// would show the next line before this one runs.
+	pend, ahead := f.exAhead, true
 	f.exAhead = nil
+	typed := "" // the line so far, when a ^D came in the middle of it
 	scriptLine := 0
 	cont := "" // the lines read so far of a command that goes on
 	for f.eng.ExActive() && !f.eng.ShouldQuit() {
@@ -450,34 +449,24 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			fmt.Fprint(out, prompt)
 		}
 		reprompt = true
-		var line string
-		var err error
-		interrupted := false
-		if l, rest, ok := popAheadLine(ahead); ok {
-			ahead = rest
-			fmt.Fprintf(out, "%s\n", l)
-			line = l
-		} else {
-			if len(ahead) > 0 {
-				// A partial line, finished on the tty.
-				fmt.Fprint(out, string(ahead))
-				in = bufio.NewReader(io.MultiReader(bytes.NewReader(ahead), os.Stdin))
-				ahead = nil
-			}
+		if len(pend) == 0 {
+			ahead = false
 			if !reading {
 				reading = true
 				go func() {
 					defer restoreOnPanic()
-					line, err := in.ReadString('\n')
-					readCh <- readResult{line, err}
+					b := make([]byte, 64<<10)
+					n, err := os.Stdin.Read(b)
+					readCh <- readResult{b[:n], err}
 				}()
 			}
+			var res readResult
+			interrupted := false
 		wait:
 			for {
 				select {
-				case res := <-readCh:
+				case res = <-readCh:
 					reading = false
-					line, err = res.line, res.err
 					break wait
 				case sig := <-sigCh:
 					// An interrupt while a line is read: the terminal has
@@ -501,40 +490,29 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 					}
 				}
 			}
-		}
-		if interrupted {
-			cont = ""
-			continue
-		}
-		// nvi's ex_txt drops a ^D at the start of a line a command goes
-		// on in.
-		if err != nil && line == "" && tty && cont != "" && eofs < 50 {
-			eofs++
-			reprompt = false
-			continue
-		}
-		// A ^D at the start of an a/i/c text line reaches us as an EOF
-		// from the tty; ex reads it as the autoindent key (nvi ex_txt), so
-		// redraw the line with the new indent and keep reading.
-		if err != nil && line == "" && tty && f.eng.ExInputEOF() {
-			fmt.Fprint(out, "\r\x1b[K")
-			continue
-		}
-		// A ^D at the start of a :s///c answer is discarded (nvi ex_txt),
-		// and the answer is read on, after the terminal's echo of it.
-		if err != nil && line == "" && tty && f.eng.ExConfirmCtrlD() {
-			reprompt = false
-			continue
-		}
-		// A ^D at the start of the ":" line is the ex ^D command, which
-		// scrolls (nvi cl_read turns the tty's EOF into the VEOF
-		// character; only fifty in a row are an end of file).
-		if err != nil && line == "" && tty && prompt == ":" && eofs < 50 {
-			eofs++
-			f.exScroll(out)
-			continue
-		}
-		if err != nil { // EOF or read error: return to visual mode
+			switch {
+			case interrupted:
+				typed, cont = "", ""
+				continue
+			case len(res.b) > 0:
+				eofs = 0
+				pend = res.b
+				if tty && pend[len(pend)-1] != '\n' {
+					// The tty hands over an unfinished line when ^D is
+					// typed, without the ^D (nvi cl_read puts it back).
+					pend = append(pend, ctrlD)
+				}
+				reprompt = false
+				continue
+			case tty && eofs < 50:
+				// A ^D with nothing before it reaches us as an end of file;
+				// only fifty in a row are one (nvi cl_read).
+				eofs++
+				pend = []byte{ctrlD}
+				reprompt = false
+				continue
+			}
+			// End of file or a read error: return to visual mode.
 			fmt.Fprintln(out)
 			// A :s///c question left unanswered fails (nvi ex_txt).
 			lines, cerr := f.eng.ExConfirmEOF()
@@ -551,8 +529,41 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			f.eng.RunEx("visual")
 			return
 		}
-		eofs = 0
-		line = strings.TrimRight(line, "\r\n")
+		var text string
+		var end byte
+		text, end, pend = cutTyped(pend, ahead)
+		if ahead {
+			fmt.Fprint(out, text)
+			if end == '\n' {
+				fmt.Fprintln(out)
+			}
+		}
+		typed += text
+		switch end {
+		case 0: // the rest is still to come
+			reprompt = false
+			continue
+		case ctrlD:
+			// nvi ex_txt: on a ":" line with nothing but blanks before it, ^D
+			// is the command that scrolls. In a/i/c text it works on the
+			// autoindent. Anywhere else it is dropped: after other
+			// characters, in an answer to :s///c and on a line a command
+			// goes on in.
+			switch {
+			case f.eng.ExCollecting():
+				if typed, reprompt = f.eng.ExInputCtrlD(typed); reprompt {
+					fmt.Fprint(out, "\r\x1b[K")
+				}
+			case cont == "" && !f.eng.ExConfirming() && strings.Trim(typed, " \t") == "":
+				typed = ""
+				f.exScroll(out)
+			default:
+				reprompt = false
+			}
+			continue
+		}
+		line := strings.TrimRight(typed, "\r")
+		typed = ""
 		if f.eng.Scripted() {
 			scriptLine++
 		}
@@ -563,13 +574,13 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		first := scriptLine - strings.Count(cont, "\n")
 		line, cont = cont+line, ""
 
-		// A bare <enter> at the ":" prompt steps to the next line. nvi replaces
-		// the prompt with that line, so the terminal (which already echoed the
-		// newline after ":") is moved back up to overwrite the prompt line; a
-		// failed step leaves the ":" and prints the message below it.
-		// A line of only a Unicode space is a command, not a blank
-		// line: nvi's ex prompt skips space and tab only.
-		if prompt == ":" && strings.Trim(line, " \t") == "" {
+		// A bare <enter> at the ":" prompt, shown or not (noprompt), steps to
+		// the next line. nvi replaces the prompt with that line, so the
+		// terminal (which already echoed the newline after ":") is moved back
+		// up to overwrite the prompt line; a failed step leaves the ":" and
+		// prints the message below it. A line of only a Unicode space is a
+		// command, not a blank line: nvi's ex prompt skips space and tab only.
+		if !f.eng.ExCollecting() && !f.eng.ExConfirming() && strings.Trim(line, " \t") == "" {
 			if text, ok := f.eng.ExStep(); ok {
 				fmt.Fprintf(out, "\x1b[A\r\x1b[K%s\r\n", text)
 			} else {

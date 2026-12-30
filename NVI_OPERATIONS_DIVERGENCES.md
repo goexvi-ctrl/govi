@@ -775,7 +775,7 @@ These were not given a level:
 - [FIXED] level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
 - [FIXED] level 3: [D616](#D616) -- `u` in one screen, `^W`, then `u` in the other does nothing: govi keeps the direction of `u` once, nvi for each file
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
-- level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
+- [FIXED] level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
 
 ### nvi-bug group
 
@@ -2533,7 +2533,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: autoindent applies to ex text lines: `"  new"`, `"  x"`; after `"\tindented line"`, `"\tfoo"`, `"\tbar"`; typed `"\tfoo"` under ai gives `"\t\tfoo"`, `"\t\tbar"`; `^D` outdents (`"\tbar"`).
 - govi: no autoindent (`"x"`, `"foo"`, `"bar"` flush left). In Q mode, `^D` after `"\tfoo"` ends or kills the input, so no lines are appended (buffer unchanged).
 - Reproduced: 3/3
-- Fixed (2026-12-07): ex text input applies autoindent (not with `!`, not in a script): the addressed line's indent first, then the previous line's; "." after the indent ends input; ^D at the indent outdents, in the terminal's cooked Q mode too (it arrives as EOF). Not copied: `:2,$c` with ai fails in nvi ("unable to retrieve line"). 0^D/^^D never fire in nvi's canonical-mode input and do not in govi. Test: TestExInputAutoindent.
+- Fixed (2026-12-07): ex text input applies autoindent (not with `!`, not in a script): the addressed line's indent first, then the previous line's; "." after the indent ends input; ^D at the indent outdents, in the terminal's cooked Q mode too (it arrives as EOF). Not copied: `:2,$c` with ai fails in nvi ("unable to retrieve line"). From vi, 0^D/^^D never fire in nvi's canonical-mode input and do not in govi (in ex mode they do: [D618](#D618)). Test: TestExInputAutoindent.
 - Found by: exedit "a / i / c in vi mode" (Notes); insmap ":append/:insert/:change with autoindent"
 
 <a id="D103"></a>
@@ -10026,7 +10026,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D618"></a>
 
-### D618 -- ex mode: `^D` twice after typed text leaves ex mode
+### D618 -- ex mode: `^D` twice after typed text leaves ex mode [FIXED]
 - Kind: behavior
 - Operation(s): `^D` in the middle of a line, in ex mode on a terminal
 - Fixture: ten numbered lines
@@ -10035,6 +10035,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the second `^D` goes back to vi mode. What was typed of the line is lost, and the keys that follow act as vi commands. After blanks only, the first `^D` does nothing. The file is not changed.
 - Reproduced: 2026-12-29, all three places
 - Notes: the terminal hands over the unfinished line at the first `^D` and reports an end of file at the second; frontend/tcell/screen.go (the ex line loop) takes that for the end of the input, where nvi counts to fifty.
+- Fixed (2026-12-29, user: follow nvi, the blanks included): the line loop now takes a `^D` where nvi's ex_txt does. After typed text it is dropped, in a command, in `a`/`i`/`c` text, in an answer to `:s///c` and on a line a command goes on in; after blanks only it scrolls at once. A `^D` entered with `^V` counts as well. Found and fixed with it: with `noprompt` a `^D` at the start of a line left ex mode, and Return left the empty row above the line it printed; in ex mode `0^D` and `^^D` now take the autoindent away (from vi, `:a` leaves the `0` or `^` in the line, in both editors); a control key typed in the same burst as `Q` reached ex as an Escape. 40 cases compared, the text and the commands' results the same. What still differs: nvi does not show the line again after a `^D` has changed the autoindent, so the old indent stays on the screen (the line itself is right); govi shows the new one. Tests: `TestPtyExCtrlDInLine` (cmd/govi), `TestCutTyped` and `TestEventBytesControlKeys` (frontend/tcell), the `0^D` cases in `engine/exputinput_test.go`.
 - Found by: comparison for [D564](#D564), 2026-12-29
 
 ## Excluded / not counted

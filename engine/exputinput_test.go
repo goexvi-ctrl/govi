@@ -137,8 +137,8 @@ func TestExInputAutoindent(t *testing.T) {
 		{"empty line keeps indent", ff, ":set ai\r:2a\r\rx\r.\r ", "alpha beta gamma\n\tindented line\n\t\n\tx\n  two spaces\nlast", 0, 0},
 		{"! turns it off", ff, ":set ai\r:2a!\rx\r.\r ", "alpha beta gamma\n\tindented line\nx\n  two spaces\nlast", 0, 0},
 		{":0a", ff, ":set ai\r:0a\rx\r.\r ", "x\nalpha beta gamma\n\tindented line\n  two spaces\nlast", 0, 0},
-		// ^D after a typed 0 or ^ is discarded: nvi reads the line in
-		// canonical mode, where ^D comes through only at its start.
+		// ^D after a typed 0 or ^ is discarded: from vi nvi reads the line
+		// in canonical mode, where ^D comes through only at its start.
 		{"0^D", "\tx\ny\n", ":set ai\r:1a\r0\x04z\rw\r.\r ", "\tx\n\t0z\n\tw\ny", 0, 0},
 		// nvi fails ("unable to retrieve line 2") when :c changes the last
 		// line; govi takes no indent.
@@ -146,7 +146,7 @@ func TestExInputAutoindent(t *testing.T) {
 	})
 
 	// A line host (the terminal's cooked ex) prints the indent as the
-	// prompt and gets back the rest of the line; its ^D arrives as an EOF.
+	// prompt and gets back the rest of the line; the host reports a ^D.
 	e, _, _ := newTestEngine(t, ff)
 	e.EnterEx()
 	e.ExFeedLine("set ai")
@@ -158,16 +158,37 @@ func TestExInputAutoindent(t *testing.T) {
 	if p := e.ExPrompt(); p != "\t\t" {
 		t.Errorf("second prompt %q", p)
 	}
-	if !e.ExInputEOF() || e.ExPrompt() != "\t" {
-		t.Errorf("^D: prompt %q", e.ExPrompt())
+	if rest, redraw := e.ExInputCtrlD(""); rest != "" || !redraw || e.ExPrompt() != "\t" {
+		t.Errorf("^D: %q, %v, prompt %q", rest, redraw, e.ExPrompt())
+	}
+	if rest, redraw := e.ExInputCtrlD("ba"); rest != "ba" || redraw || e.ExPrompt() != "\t" {
+		t.Errorf("^D after text: %q, %v, prompt %q", rest, redraw, e.ExPrompt())
 	}
 	e.ExFeedLine("bar")
 	e.ExFeedLine(".")
 	if got := bufText(e); got != "alpha beta gamma\n\tindented line\n\t\tfoo\n\tbar\n  two spaces\nlast" {
 		t.Errorf("line host: %q", got)
 	}
-	if e.ExInputEOF() {
-		t.Errorf("ExInputEOF with no input active")
+	if rest, redraw := e.ExInputCtrlD("x"); rest != "x" || redraw {
+		t.Errorf("ExInputCtrlD with no input active: %q, %v", rest, redraw)
+	}
+
+	// 0^D and ^^D take the indent away; after ^^D the next line has it
+	// again (nvi ex_txt).
+	e, _, _ = newTestEngine(t, "\tx\n")
+	e.EnterEx()
+	e.ExFeedLine("set ai")
+	e.ExFeedLine("a")
+	for _, c := range []string{"^", "0"} {
+		if rest, redraw := e.ExInputCtrlD(c); rest != "" || !redraw || e.ExPrompt() != "" {
+			t.Errorf("%s^D: %q, %v, prompt %q", c, rest, redraw, e.ExPrompt())
+		}
+		e.ExFeedLine(c + "a")
+		e.ExFeedLine(c + "b")
+	}
+	e.ExFeedLine(".")
+	if got := bufText(e); got != "\tx\n^a\n\t^b\n0a\n0b" {
+		t.Errorf("^^D and 0^D: %q", got)
 	}
 
 	// A batch script has no autoindent.

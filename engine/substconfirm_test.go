@@ -227,22 +227,6 @@ func TestExModeSubstConfirm(t *testing.T) {
 		t.Errorf("interrupt: %q, confirming %v", m, e.ExConfirming())
 	}
 
-	// A tty ^D at the start of the answer is discarded.
-	e, _, _ = newTestEngine(t, confirmFix)
-	e.EnterEx()
-	e.TakeMessage()
-	e.ExFeed("2s/foo/X/c")
-	if !e.ExConfirmCtrlD() || !e.ExConfirming() {
-		t.Fatal("^D ended the question")
-	}
-	e.ExFeed("y")
-	if got := bufText(e); got != "foo foo\nX\nbar foo\nzzz\nfoo end" {
-		t.Errorf("^D y: %q", got)
-	}
-	if e.ExConfirmCtrlD() {
-		t.Error("^D taken with no question")
-	}
-
 	// The end of the input at a question fails the :s with no message.
 	e, _, _ = newTestEngine(t, confirmFix)
 	e.SetBatchMode()

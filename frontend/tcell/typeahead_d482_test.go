@@ -15,28 +15,44 @@ func TestEventBytesCtrlJIsNewlineD482(t *testing.T) {
 	}
 }
 
-func TestPopAheadLineD482(t *testing.T) {
-	line, rest, ok := popAheadLine([]byte("1p\r"))
-	if !ok || line != "1p" || string(rest) != "" {
-		t.Fatalf("1p: ok %v line %q rest %q", ok, line, rest)
+// D618: a control key typed ahead is the byte the terminal sent, not an
+// Escape.
+func TestEventBytesControlKeys(t *testing.T) {
+	for _, tt := range []struct {
+		key  tc.Key
+		want byte
+	}{{tc.KeyCtrlD, 0x04}, {tc.KeyCtrlA, 0x01}, {tc.KeyCtrlZ, 0x1a}, {tc.KeyEnter, '\r'}, {tc.KeyEsc, 0x1b}, {tc.KeyTab, '\t'}} {
+		if got := eventBytes(tc.NewEventKey(tt.key, 0, tc.ModCtrl)); string(got) != string([]byte{tt.want}) {
+			t.Errorf("key %d: %q, want %q", tt.key, got, tt.want)
+		}
 	}
-	line, rest, ok = popAheadLine([]byte(":1,2p\rvi\r"))
-	if !ok || line != ":1,2p" || string(rest) != "vi\r" {
-		t.Fatalf("first: ok %v line %q rest %q", ok, line, rest)
-	}
-	line, rest, ok = popAheadLine(rest)
-	if !ok || line != "vi" || len(rest) != 0 {
-		t.Fatalf("second: ok %v line %q rest %q", ok, line, rest)
-	}
-	line, rest, ok = popAheadLine([]byte("ab\r\ncd"))
-	if !ok || line != "ab" || string(rest) != "cd" {
-		t.Fatalf("crlf: ok %v line %q rest %q", ok, line, rest)
-	}
-	if _, rest, ok = popAheadLine([]byte("no-nl")); ok || string(rest) != "no-nl" {
-		t.Fatalf("partial: ok %v rest %q", ok, rest)
-	}
-	if _, _, ok = popAheadLine(nil); ok {
-		t.Fatal("empty reported a line")
+}
+
+// The pieces the ex line reader cuts what was typed into: lines, and the text
+// before each ^D (D482, D618). CR ends a line only in keys typed ahead of Q.
+func TestCutTyped(t *testing.T) {
+	const nl, eof = byte('\n'), byte(ctrlD)
+	for _, tt := range []struct {
+		in    string
+		ahead bool
+		text  string
+		end   byte
+		rest  string
+	}{
+		{"1p\r", true, "1p", nl, ""},
+		{":1,2p\rvi\r", true, ":1,2p", nl, "vi\r"},
+		{"ab\r\ncd", true, "ab", nl, "cd"},
+		{"no-nl", true, "no-nl", 0, ""},
+		{"", true, "", 0, ""},
+		{"p\x04\x04\r", true, "p", eof, "\x04\r"},
+		{"\x04\r", true, "", eof, "\r"},
+		{"a\rb\n", false, "a\rb", nl, ""},
+		{" \x04p\n", false, " ", eof, "p\n"},
+	} {
+		text, end, rest := cutTyped([]byte(tt.in), tt.ahead)
+		if text != tt.text || end != tt.end || string(rest) != tt.rest {
+			t.Errorf("cutTyped(%q, %v) = %q, %q, %q", tt.in, tt.ahead, text, end, rest)
+		}
 	}
 }
 

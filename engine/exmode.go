@@ -417,18 +417,31 @@ func (e *Engine) ExPrompt() string {
 	return ":"
 }
 
-// ExInputEOF handles an end-of-file (the tty's ^D) read by a line host while
-// an a/i/c command collects text, at the start of a line: nvi reads it as
-// ^D (ex/ex_txt.c), which outdents the autoindent and is otherwise
-// discarded. It reports false when no text is being collected, so the host
-// can treat the EOF as it normally does.
-func (e *Engine) ExInputEOF() bool {
-	st := e.scr.exInput
-	if st == nil {
-		return false
+// ExInputCtrlD handles a ^D typed on a terminal while a line host collects
+// a/i/c text: typed is what the line holds after the autoindent. nvi reads it
+// as ^D (ex/ex_txt.c): after the indent alone it moves the indent back a
+// shiftwidth, and 0^D and ^^D take the indent away, the 0 or ^ included, the
+// latter for this line only. Anywhere else it is discarded. It returns what
+// the line holds now, and whether the host has to show the line again, from
+// ExPrompt on.
+func (e *Engine) ExInputCtrlD(typed string) (rest string, redraw bool) {
+	s := e.scr
+	st := s.exInput
+	if st == nil || !st.ai || len(s.colon)+len(typed) == 0 {
+		return typed, false
 	}
-	e.exInputCtrlD(st)
-	return true
+	switch typed {
+	case "":
+		e.exInputCtrlD(st)
+	case "^":
+		st.nextIndent, st.keepIndent = s.colon, true
+		s.colon, st.aiLen = nil, 0
+	case "0":
+		s.colon, st.aiLen = nil, 0
+	default:
+		return typed, false
+	}
+	return "", true
 }
 
 // ExCollecting reports whether an a/i/c command is collecting input text,
@@ -443,12 +456,6 @@ func (e *Engine) ExConfirming() bool {
 	sc := e.scr.subConfirm
 	return sc != nil && sc.line
 }
-
-// ExConfirmCtrlD handles an end of file (the tty's ^D) read by a line host
-// at the start of a :s///c answer: nvi reads the answer with ex_txt, which
-// discards a ^D there (no autoindent to take back), so the answer is read
-// on. It reports false when no answer is wanted.
-func (e *Engine) ExConfirmCtrlD() bool { return e.ExConfirming() }
 
 // ExConfirmEOF ends a :s///c session whose answers ran out, at the end of a
 // script or a closed input: nvi's ex_txt fails, so the :s fails, with no
@@ -1006,6 +1013,10 @@ type exInputState struct {
 	// is typed. aiLen counts those characters (TEXT.ai).
 	ai    bool
 	aiLen int
+	// ^^D takes the indent from this line only: with keepIndent the next
+	// line gets nextIndent, the indent this one had.
+	keepIndent bool
+	nextIndent []rune
 
 	// screen is the ex input screen of an a/i/c typed from vi (nvi switches
 	// to its ex screen, ex/ex_append.c): the command line, "Entering ex
@@ -1170,8 +1181,12 @@ func (e *Engine) exInputLine(st *exInputState, line string) {
 	if st.ai {
 		// v_txt_auto: the indent of the line just entered.
 		s.colon = leadingWhitespace(r)
+		if st.keepIndent {
+			s.colon = st.nextIndent // ^^D: the indent from before it
+		}
 		st.aiLen = len(s.colon)
 	}
+	st.nextIndent, st.keepIndent = nil, false
 }
 
 // exInputInterrupt ends a/i/c input on an interrupt: the line being typed
@@ -1198,9 +1213,10 @@ func (e *Engine) exInputInterrupt() {
 // exInputCtrlD is ^D on an a/i/c text line (nvi ex/ex_txt.c K_CNTRLD): with
 // autoindent and nothing typed after the indent it moves the indent back a
 // shiftwidth (txt_dent); anything else discards it. nvi reads the line
-// through the tty in canonical mode, where ^D reaches it only at the start
-// of the typed text, so its 0^D and ^^D forms never fire and the 0 or ^
-// stays in the line; govi does the same.
+// through the tty in canonical mode, where from vi (:a) a ^D reaches it only
+// at the start of the typed text, so its 0^D and ^^D forms do not fire and
+// the 0 or ^ stays in the line; govi does the same. In ex mode they work: see
+// ExInputCtrlD.
 func (e *Engine) exInputCtrlD(st *exInputState) {
 	s := e.scr
 	n := len(s.colon)

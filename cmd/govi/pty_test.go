@@ -414,6 +414,38 @@ func TestPtyExCtrlDScrolls(t *testing.T) {
 	s.waitExit()
 }
 
+// D618: a ^D after typed text is dropped, however often it is typed, in a
+// command and in a/i/c text; after blanks only it scrolls at once. None of
+// them leaves ex mode (nvi ex_txt).
+func TestPtyExCtrlDInLine(t *testing.T) {
+	t.Setenv("GOTERM_ORACLE_PRESERVE", t.TempDir())
+	s := startPtySession(t, "govi", "-e", numberedFixture(t, 40))
+	step := func(keys, want string) {
+		t.Helper()
+		before := len(s.output())
+		s.send(keys)
+		s.waitOutput(func(o string) bool { return strings.HasSuffix(o[before:], want) })
+	}
+	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, ":") })
+	step("set scroll=2 ai\n", "\r\n:")
+	step("3\n", "line 3\r\n:")
+	step("2\x04", "2^D\b\b")
+	step("\x04", "^D\b\b")
+	step("p\n", "\r\n:")
+	step(".=\n", "\r\n2\r\n:")
+	step(" \x04", "line 3\r\nline 4\r\n:")
+	step("a\n", "a\r\n")
+	step("te\x04", "te^D\b\b")
+	step("\x04", "^D\b\b")
+	step("xt\n.\n", "\r\n:")
+	step("4,5p\n", "line 4\r\ntext\r\n:")
+	if o := s.output(); strings.Contains(o, smcup) {
+		t.Fatalf("^D left ex mode: %q", o)
+	}
+	s.send("q!\n")
+	s.waitExit()
+}
+
 // D204: ^C at the ex ":" prompt starts a new line and prompts again, with
 // no message and no bell (nvi ex.c).
 func TestPtyExInterruptAtPrompt(t *testing.T) {

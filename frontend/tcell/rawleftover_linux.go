@@ -17,7 +17,7 @@ import (
 // line end for a cooked read, so `vi<CR>` typed a few milliseconds after
 // ^\ (SIGQUIT) or Q would leave the first ex read waiting for a newline.
 // The bytes are taken here instead and replayed as typed-ahead lines, which
-// end at a CR or a NL (popAheadLine) and are echoed by govi, as the
+// end at a CR or a NL (cutTyped) and are echoed by govi, as the
 // terminal did not echo them. The BSDs, macOS among them, reprocess
 // pending input under the new modes (PENDIN) and need none of this.
 //

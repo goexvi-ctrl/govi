@@ -265,23 +265,29 @@ func (f *Frontend) captureExTypeahead(events <-chan []tc.Event) {
 	}
 }
 
-// popAheadLine takes one finished line from keys typed ahead of Q. A line
-// ends at CR or LF; CR LF is one break. ok is false when b is empty or the
-// line is not finished yet (that tail stays for the tty to complete).
-func popAheadLine(b []byte) (line string, rest []byte, ok bool) {
-	if len(b) == 0 {
-		return "", nil, false
+// ctrlD is the terminal's end-of-file character.
+const ctrlD = 0x04
+
+// cutTyped takes the next piece of what was typed at the ex prompt: the text
+// up to the end of a line or to a ^D. end is '\n' or ctrlD, which text does
+// not include, or 0 when b ends before either. In keys typed ahead of Q,
+// which come from the raw screen, a line ends at CR as well as at LF, and
+// CR LF is one break.
+func cutTyped(b []byte, ahead bool) (text string, end byte, rest []byte) {
+	ends := "\n\x04"
+	if ahead {
+		ends = "\r\n\x04"
 	}
-	i := bytes.IndexAny(b, "\r\n")
+	i := bytes.IndexAny(b, ends)
 	if i < 0 {
-		return "", b, false
+		return string(b), 0, nil
 	}
-	line = string(b[:i])
-	rest = b[i+1:]
-	if b[i] == '\r' && len(rest) > 0 && rest[0] == '\n' {
-		rest = rest[1:]
+	text, end, rest = string(b[:i]), b[i], b[i+1:]
+	if end == '\r' {
+		end = '\n'
+		rest = bytes.TrimPrefix(rest, []byte("\n"))
 	}
-	return line, rest, true
+	return text, end, rest
 }
 
 // readAheadBytes takes the next key event the frontend read before a :!
@@ -336,11 +342,11 @@ func eventBytes(ev tc.Event) []byte {
 		b = append(b, byte(k.Rune())&0x1f)
 	case key == tc.KeyRune:
 		b = utf8.AppendRune(b, pasteChar(k.Rune()))
-	case key == tc.KeyCtrlJ:
-		// tcell reports a line feed as Ctrl-J (key code 74), not KeyLF.
-		// In ex that byte ends the line (D482). The default below would
-		// turn it into an Escape.
-		b = append(b, '\n')
+	case key >= tc.KeyCtrlSpace && key <= tc.KeyCtrlUnderscore:
+		// A control character: tcell numbers these keys from '@', the line
+		// feed (Ctrl-J, which ends a line in ex, D482) and the ^D (D618)
+		// among them.
+		b = append(b, byte(key-tc.KeyCtrlSpace))
 	case key < 0x20 || key == 0x7f:
 		b = append(b, byte(key))
 	default:
