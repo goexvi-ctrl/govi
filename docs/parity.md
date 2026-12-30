@@ -262,10 +262,10 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `stop` | yes | ✅ | — | job control; terminal only |
 | `suspend` | yes | ✅ | — | job control; terminal only |
 | `t` (copy) | yes | ✅ | ✅ | |
-| `tag` | yes | 🟡 | 🟡 | Open: D520 (`:tagprev` after a jump to another file goes to the repointed file in nvi, the match's own file in govi); D125 (nvi ignores a one-character tags file name). Deliberate differences: `:Ta tag` then `:tagpop` returns to the line where `:Ta` was typed, nvi to line 1 (D395); an empty tags file gives only "tag not found" (D497) |
+| `tag` | yes | 🟡 | 🟡 | Open: D125 (nvi ignores a one-character tags file name). Deliberate differences: `:Ta tag` then `:tagpop` returns to the line where `:Ta` was typed, nvi to line 1 (D395); an empty tags file gives only "tag not found" (D497) |
 | `tagnext` | yes | ✅ | ✅ | |
 | `tagpop` | yes | ✅ | ✅ | Deliberate difference (D395): after `:Ta tag` then `:tagpop`, govi returns to the line where `:Ta` was typed, nvi to line 1 |
-| `tagprev` | yes | 🟡 | 🟡 | Open: D520 (see `tag`) |
+| `tagprev` | yes | ✅ | ✅ | Deliberate difference (D520): after a jump to another file it goes to the match's own file, nvi to the file that was left (an nvi bug) |
 | `tagtop` | yes | ✅ | ✅ | |
 | `tcl` | yes | ❌ | ❌ | out of scope (scripting) |
 | `undo` | yes | ✅ | ✅ | |
@@ -502,8 +502,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 97 match nvi and
   5 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 64 matching nvi
-  and 9 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 65 matching nvi
+  and 8 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** all 81 nvi options are settable: 61 are functional (54 match nvi, 7
@@ -518,8 +518,8 @@ Differences that belong to no single command or option above.
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 619 entries (D001-D619).
   496 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 121 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 2 are open. Every open one is cited above by its number.
+  Notes), 122 are deliberate (kept on purpose, or out of scope, wholly or in
+  part) and 1 is open. It is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

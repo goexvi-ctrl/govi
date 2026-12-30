@@ -674,7 +674,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 5: [D517](#D517) -- a cursor-key string in a map's right side is not the cursor key
 - [KEEP] level 5: [D518](#D518) -- `{ }` after `:set para= sect=`: nvi keeps the last non-empty macro list (nvi bug) -- decided: keep govi
 - [FIXED] level 5: [D519](#D519) -- the first "Press any key" prompt after `vi -t` lacks nvi's shorter form
-- level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the repointed file in nvi (nvi bug; proposed keep)
+- [KEEP] level 5: [D520](#D520) -- `:tagprev` after a jump away goes to the wrong file in nvi (nvi bug) -- decided: keep govi
 - level 5: [D521](#D521) -- the first colon command output after ex `vi` (nvi shows nothing; nvi bug; proposed keep)
 - [FIXED] level 2: [D522](#D522) -- `:w` replaces the file (temp + rename): breaks symlinks and hard links, refuses /dev/null, fails in a read-only directory (decided: write in place after a safety copy)
 - [FIXED] level 2: [D523](#D523) -- after a failed write, `:q` quits without `!` (decided: refuse and say the write failed)
@@ -946,6 +946,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
 | [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
 | [D560](#D560) | KEEP | `:set noprompt` typed in ex drops the `:` at once | user (2026-12-29) |
+| [D520](#D520) | KEEP | `:tagprev` after a jump to another file goes to the match's own file; nvi goes to the file that was left | user (2026-12-29) |
 | [D610](#D610) | KEEP | a name below a regular file (`f/x`) opens with a warning that `f` is not a directory; a write to it says the same | user (2026-12-29) |
 | [D612](#D612) | KEEP | `:1,3p\|!cmd` from vi: the printed lines are shown above the output of the command; nvi loses them | user (2026-12-29) |
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
@@ -8707,7 +8708,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D520"></a>
 
-### D520 -- `:tagprev` after a jump away goes to the repointed file in nvi
+### D520 -- `:tagprev` after a jump away goes to the repointed file in nvi [KEEP]
 - Kind: behavioral
 - Operation(s): `:tagprev` / `:tagnext` on a tag group whose current match was left by a later jump
 - Fixture: `tags2` holds `bar<TAB>c.txt<TAB>1` (plus the D125 tags)
@@ -8715,7 +8716,8 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: returns to `main.txt`: tagq_push repointed the match's file (frp) to the file left.
 - govi: returns to the match's own file, `b.txt` line 2. (`:display t` shows nvi's repointed name, [D125](#D125).)
 - Reproduced: fixdisplay agent (goterm), 2026-12-10
-- Notes: likely nvi bug (a tag match should go to its tag's file). Proposed keep.
+- Notes: nvi bug. To know where `:tagpop` returns to, nvi overwrites the file of the match it leaves (ex/ex_tag.c tagq_push), so later `:tagprev` goes to the match's line number in a file that may not have the tag.
+- KEEP (user, 2026-12-29): `:tagprev` goes to the previous place where the tag is defined. Do not ask about it again.
 - Found by: fixdisplay agent
 
 <a id="D521"></a>
