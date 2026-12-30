@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -58,6 +59,19 @@ func TestRun_batchStartupCmdFails(t *testing.T) {
 				t.Errorf("file %q, %v; want %q", got, err, c.file)
 			}
 		})
+	}
+}
+
+// D554: the warning for a directory is printed as the file is opened, before
+// what -c prints, with no script place in front.
+func TestRun_batchDirectory(t *testing.T) {
+	d := t.TempDir()
+	want := "Warning: " + d + " is not a regular file\n"
+	for _, args := range [][]string{{"-s", d}, {"-s", "-c", "=", d}} {
+		_, stdout, stderr := runBatchIO(t, "goex", args, true, "q\n")
+		if !strings.HasPrefix(stdout, want) || strings.Count(stdout, "Warning") != 1 || stderr != "" {
+			t.Errorf("%q: stdout %q, stderr %q, want %q first", args, stdout, stderr, want)
+		}
 	}
 }
 

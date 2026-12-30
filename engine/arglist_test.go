@@ -255,8 +255,9 @@ func TestDirectoryAsFile(t *testing.T) {
 	if e.scr.name != "sub" || e.scr.store.Lines() != 0 {
 		t.Fatalf(":e sub: name %q, %d lines", e.scr.name, e.scr.store.Lines())
 	}
-	if e.scr.msg != "Warning: sub is not a regular file" || e.scr.msgKind != MsgError {
-		t.Fatalf(":e sub message %q (%v)", e.scr.msg, e.scr.msgKind)
+	if q := e.msgQueue; len(q) == 0 || q[len(q)-1] != (queuedMsg{"Warning: sub is not a regular file", MsgError}) ||
+		e.scr.msg != "sub: unmodified: line 1" {
+		t.Fatalf(":e sub messages %v, %q", q, e.scr.msg)
 	}
 	if err := e.exExecute("w"); err == nil || err.Error() != "Error: sub: Is a directory" {
 		t.Fatalf(":w of the directory = %v", err)
@@ -278,8 +279,8 @@ func TestDirectoryAsFile(t *testing.T) {
 	if err := e.OpenArgs([]string{"d", "a.txt"}); err != nil {
 		t.Fatal(err)
 	}
-	if e.scr.store.Lines() != 0 || !strings.Contains(e.scr.msg, "not a regular file") {
-		t.Fatalf("vi d a.txt: %d lines, msg %q", e.scr.store.Lines(), e.scr.msg)
+	if e.scr.store.Lines() != 0 || len(e.msgQueue) != 1 || !strings.Contains(e.msgQueue[0].text, "not a regular file") {
+		t.Fatalf("vi d a.txt: %d lines, messages %v", e.scr.store.Lines(), e.msgQueue)
 	}
 	e.exExecute("e! a.txt")
 	if err := e.exExecute("E d"); err != nil {

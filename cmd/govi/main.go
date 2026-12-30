@@ -467,6 +467,9 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		fmt.Fprintf(stderr, "%s: %v\n", progname, err)
 		return 1
 	}
+	if exMode || len(opts.Commands) > 0 {
+		eng.ShowOpenMessages()
+	}
 
 	// Then the -c/+cmd command runs (c_option), on the last line of the
 	// file. It may quit the editor (e.g. -c wq). Its output and errors are

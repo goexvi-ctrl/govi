@@ -689,7 +689,9 @@ func (e *Engine) openFile(path string) error {
 			if len(e.scr.argv) > 1 {
 				e.scr.showFileCount = true
 			}
-			e.scr.msg, e.scr.msgKind = notRegular, MsgError
+			e.msgErrQueued(notRegular)
+			e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
+			e.queueFileStatus()
 			e.armRecovery(e.scr.exf)
 			return nil
 		}
@@ -725,6 +727,9 @@ func (e *Engine) openFile(path string) error {
 	if len(e.scr.argv) > 1 {
 		e.scr.showFileCount = true
 	}
+	if notRegular != "" {
+		e.msgErrQueued(notRegular)
+	}
 	chars := fi.Size()
 	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars) + e.scr.noeolMark()
 	e.scr.msgKind = MsgInfo
@@ -736,9 +741,6 @@ func (e *Engine) openFile(path string) error {
 	// be created by it (recdir does, and nvi's rcv_tmp already failed).
 	e.armRecovery(e.scr.exf)
 	e.checkRecoveryOnOpen()
-	if notRegular != "" {
-		e.scr.msg, e.scr.msgKind = notRegular, MsgError
-	}
 	return nil
 }
 

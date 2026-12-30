@@ -97,7 +97,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `.` | yes | ✅ | ✅ | repeat last change |
 | `/` | yes | ✅ | ✅ | search forward. Deliberate differences: D144 `<CR>` after a partial incremental match runs the whole search; D190 after an invalid pattern `n` repeats the last valid one; D201 "Search wrapped" is not shown for type-ahead; D291 `^C` on the line keeps the cursor column |
 | `0` | yes | ✅ | ✅ | move to first column |
-| `:` | yes | 🟡 | 🟡 | ex command line. Open: D554 when one command gives two messages govi shows one. Deliberate differences: D105 `^W` redraws at once; D291 `^C` keeps the cursor column; D470 a tab wider than the screen; D514 `^V^@` is kept in the line (nvi ends it at the NUL) |
+| `:` | yes | ✅ | ✅ | ex command line. Deliberate differences: D105 `^W` redraws at once; D291 `^C` keeps the cursor column; D470 a tab wider than the screen; D514 `^V^@` is kept in the line (nvi ends it at the NUL) |
 | `;` | yes | ✅ | ✅ | repeat last F/f/T/t. Deliberate difference (D063): see `,` |
 | `<` | yes | ✅ | ✅ | shift left (operator). Deliberate difference (D547): with no sentence end before the end of the file `<)` from column 0 includes the last line, nvi leaves it out |
 | `>` | yes | ✅ | ✅ | shift right (operator). Deliberate difference (D547): with no sentence end before the end of the file `>)` from column 0 includes the last line, nvi leaves it out |
@@ -190,7 +190,7 @@ do not act on it, and an `<Esc>` in it does not end the insert; D150 a tab typed
 that holds tabs.
 
 **Not tied to one key.** Open: D539 `^S` in command mode says "^S isn't a vi
-command" (nvi shows nothing); D554 see `:`. Deliberate differences: D597 the
+command" (nvi shows nothing). Deliberate differences: D597 the
 first edit of a file that another program has changed says "File changed on disk
 since it was read"; D200 govi
 adds "Movement past the end-of-file" for counts past the end; D208 govi repaints
@@ -257,7 +257,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `script` | yes | ❌ | ❌ | out of scope (scripting windows) |
 | `set` | yes | ✅ | ✅ | Deliberate differences: `filec` defaults to <Tab> and `:set all` lists govi-only options after nvi's, with no `modeline` entry (D141); `lisp`, `sourceany`, `modeline`, `msgcat` and the baud-rate options `w300` `w1200` `w9600` are out of scope (D139, D137) |
 | `shell` | yes | ✅ | ✅ | interactive shell (both frontends implement RunShell). Deliberate difference (D412): a relative `shell` name is found through PATH where nvi fails |
-| `source` | yes | 🟡 | 🟡 | Open: D559 (a trailing backslash in a sourced `set` line is an error in nvi, accepted in govi) |
+| `source` | yes | ✅ | ✅ | |
 | `stop` | yes | ✅ | — | job control; terminal only |
 | `suspend` | yes | ✅ | — | job control; terminal only |
 | `t` (copy) | yes | ✅ | ✅ | |
@@ -276,7 +276,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `viusage` | yes | ✅ | ✅ | |
 | `vsplit` | yes | ✅ | ✅ | |
 | `write` | yes | ✅ | ✅ | Deliberate difference (D525): `:w ./f` is a write of the current file `f`; nvi refuses it with "exists, not written". Deliberate difference (D322): nvi adds "write lock was unavailable" on `:w!` of the current file. Writes into the file itself, as nvi does: a link stays a link, hard links see the new text, and the inode, owner and mode are kept (catalog D522). Deliberate differences: (1) before it truncates an existing regular file, govi writes a safety copy of the text to `recdir` in its recovery-file format (option `writecopy`; for another file or an unnamed buffer the copy is named for the target, so `vi -r TARGET` recovers it); if the copy cannot be made the write is refused, saying why ("NAME: no safety copy (WHY), not written; use ! to override"), and `w!` writes without it -- nvi truncates regardless. (2) When a write fails after the truncation, nvi's "NAME: WARNING: FILE TRUNCATED" is followed by "The text is in a recovery file; recover it with vi -r NAME", and that copy is kept, even across `:q!` and a clean exit, until a later write of the whole buffer to that file succeeds. (3) A ^C before the truncation leaves the file untouched; a ^C during the write is reported as a failed write (nvi counts an interrupted write as a success). (4) A forced write (`w!`) of a file without write permission replaces it and keeps its mode (catalog D110, user decision; nvi: Permission denied); only this case uses a temp file and rename. (5) Any failed write makes leaving the buffer need `!` (see `quit`; catalog D523) |
-| `wn` | yes | 🟡 | 🟡 | write and go to next file. Open: D113 (when `:wn>>` or a range write fails to switch, govi joins the write message and the refusal with "; " where nvi shows two lines) |
+| `wn` | yes | ✅ | ✅ | write and go to next file |
 | `wq` | yes | ✅ | ✅ | the write is as `write` (safety copy, catalog D522); a failed write keeps govi running. Deliberate difference (D194): `:wq` on an empty temporary buffer exits without nvi's "File is a temporary" message; see `quit` |
 | `xit` | yes | ✅ | ✅ | writes if the buffer is modified or, unlike nvi, if the last write failed (catalog D523); the write is as `write` |
 | `yank` | yes | ✅ | ✅ | |
@@ -310,8 +310,9 @@ Open: D541 (a huge line
 number is "Illegal address: only N lines" where nvi says "Address value
 overflow"); D555 (a default-address command on an emptied buffer says
 "Illegal address: the file is empty" where nvi says it "doesn't permit an
-address of 0"); D554 (when one command gives two messages, govi shows one; nvi
-shows both with a continue prompt).
+address of 0"); D613 (after `:w` in a buffer with no file
+name, `:e`, `:n` and `:tag` leave it, and the text is lost; nvi refuses without
+`!`).
 A command goes on in the next line after a backslash, as in nvi; the line number of an
 error after one is the file's in govi, and off in nvi (D543).
 Deliberate differences: a `/RE/` address starts at the next line, not at the
@@ -507,11 +508,11 @@ Differences that belong to no single command or option above.
 
 - **Vi command mode:** complete. Every key nvi binds is implemented, including
   `^L`/`^R` (force full redraw via tcell `Sync()`, for recovering a tty another
-  program corrupted). Of the 102 vi-command rows in section 1, 96 match nvi and
-  6 are marked 🟡: each has at least one open difference, listed in its Notes by its
+  program corrupted). Of the 102 vi-command rows in section 1, 97 match nvi and
+  5 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 59 matching nvi
-  and 14 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 61 matching nvi
+  and 12 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** 76 nvi options are settable: 61 are functional (48 match nvi, 13
@@ -526,8 +527,8 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 2 rows (`-s`, `-l`) carry an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 612 entries (D001-D612).
-  480 are fixed or closed (they match nvi now, apart from remainders noted in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 613 entries (D001-D613).
+  481 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 114 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and 18 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which

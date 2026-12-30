@@ -320,7 +320,11 @@ func (e *Engine) checkModified(force bool, msg string) error {
 		return nil
 	}
 	if e.scr.opts.Bool("autowrite") {
-		return e.autoWrite(overrideHintText)
+		if err := e.autoWrite(overrideHintText); err != nil {
+			return err
+		}
+		e.keepWriteMsg() // shown with the next file's status line (D554)
+		return nil
 	}
 	if e.exfShared(e.scr) {
 		return nil // nvi file_m1: ep->refcnt > 1, the changes stay reachable

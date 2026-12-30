@@ -557,11 +557,13 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	// file_init calls rcv_tmp. The closure reads s.exf after a later
 	// attachExf has replaced the empty buffer.
 	defer func() { e.armRecovery(s.exf) }()
-	// A directory is edited as an empty buffer, with nvi's warning (see Open).
-	if fi, err := os.Stat(resolved); err == nil && fi.IsDir() {
-		s.msg = fmt.Sprintf("Warning: %s is not a regular file", name)
-		s.msgKind = MsgError
-		return false
+	// A directory is edited as an empty buffer, with nvi's warning (see
+	// openFile). The warning goes ahead of the new screen's status line.
+	if fi, err := os.Stat(resolved); err == nil && !fi.Mode().IsRegular() {
+		e.msgQueue = append(e.msgQueue, queuedMsg{fmt.Sprintf("Warning: %s is not a regular file", name), MsgError})
+		if fi.IsDir() {
+			return false
+		}
 	}
 	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(s)...)
 	if err != nil {

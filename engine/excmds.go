@@ -607,23 +607,31 @@ func (e *Engine) moreFilesCheck(force bool) error {
 	return fmt.Errorf("%d more files to edit", left)
 }
 
-// withWriteMsg reports err after the write message a command just produced:
-// nvi shows both, joined by "; " on the vi message line (vi/vs_msg.c), e.g.
-// "c.txt: 2 lines, 9 characters; No more files to edit". In ex mode the write
-// message is printed on its own line first.
-func (e *Engine) withWriteMsg(err error) error {
-	msg := e.scr.msg
-	if msg == "" {
-		return err
-	}
-	e.scr.msg, e.scr.msgKind = "", MsgNone
-	if e.scr.mode == ModeExText {
+// keepWriteMsg keeps the message of a write that a command goes on from --
+// :wn, :wq, or a switch that wrote the file for autowrite -- so that what the
+// command shows next does not replace it. In vi both are shown, on one line
+// if they fit ("c.txt: 2 lines, 9 characters; No more files to edit"), else on
+// two that wait for a key (vi/vs_msg.c vs_msg); in ex it is printed now.
+func (e *Engine) keepWriteMsg() {
+	s := e.scr
+	switch {
+	case s.msg == "":
+	case e.startup:
+		e.flushStartupMsg()
+	case s.mode == ModeExText:
 		if !e.exSilent {
-			e.exEcho(msg)
+			e.exEcho(s.msg)
 		}
-		return err
+		s.msg, s.msgKind = "", MsgNone
+	default:
+		e.queueMsg()
 	}
-	return fmt.Errorf("%s; %s", msg, err.Error())
+}
+
+// withWriteMsg reports err after the write message a command just produced.
+func (e *Engine) withWriteMsg(err error) error {
+	e.keepWriteMsg()
+	return err
 }
 
 // writeUsage is the usage of :write (nvi ex/ex_cmd.c).
@@ -1058,15 +1066,15 @@ func (e *Engine) exWriteQuit(c *exCmd) error {
 		e.ceditClose()
 		return nil
 	}
-	// :wq with no name on a temporary buffer would write the throwaway temp file;
-	// warn instead. :wq file writes (and adopts) a real name, so allow it.
-	if trimExBlanks(c.arg) == "" {
-		if err := e.tempExitWarning(c.force); err != nil {
-			return err
-		}
-	}
 	if err := e.exWrite(c); err != nil {
 		return err
+	}
+	// With no name a temporary buffer went to its throwaway file: nvi writes
+	// it and then warns (file_m3). ":wq file" adopts a real name.
+	if trimExBlanks(c.arg) == "" {
+		if err := e.tempExitWarning(c.force); err != nil {
+			return e.withWriteMsg(err)
+		}
 	}
 	// nvi ex_wq (ex/ex_write.c:73): files left in the argument list stop the
 	// quit, after the write.
@@ -1086,8 +1094,17 @@ func (e *Engine) exWriteNext(c *exCmd) error {
 	if err := e.exWrite(c); err != nil {
 		return err
 	}
+	// The write's message is shown whatever follows it: a refusal, a second
+	// write (autowrite), or the next file's status line (nvi: the write
+	// message, then vs_resolve's status line).
+	e.keepWriteMsg()
+	if trimExBlanks(c.arg) == "" {
+		if err := e.tempExitWarning(c.force); err != nil {
+			return err // file_m3
+		}
+	}
 	if e.scr.argIdx+1 >= len(e.scr.argv) {
-		return e.withWriteMsg(fmt.Errorf("No more files to edit"))
+		return fmt.Errorf("No more files to edit")
 	}
 	// ex_next then runs nvi's modification check (file_m1, ex/ex_args.c:75).
 	// Only a complete write clears the modified flag (common/exf.c
@@ -1096,12 +1113,9 @@ func (e *Engine) exWriteNext(c *exCmd) error {
 	// modified and the switch is refused unless forced (or autowrite writes
 	// it, or another screen shares the buffer).
 	if err := e.checkModified(c.force, "File modified since last complete write; write or use ! to override"); err != nil {
-		return e.withWriteMsg(err)
+		return err
 	}
 	e.scr.argIdx++
-	// The write's message and the next file's status line are both shown
-	// (nvi: the write message, then vs_resolve's status line).
-	e.queueMsg()
 	if err := e.Open(e.scr.argv[e.scr.argIdx]); err != nil {
 		return err
 	}
@@ -1239,16 +1253,16 @@ func (e *Engine) exXit(c *exCmd) error {
 		e.ceditClose()
 		return nil
 	}
-	if trimExBlanks(c.arg) == "" {
-		if err := e.tempExitWarning(c.force); err != nil {
-			return err
-		}
-	}
 	// After a failed write (D523) the buffer is written again, as a
 	// modified one is: if that fails too, the quit is refused.
 	if e.scr.mustWrite() {
 		if err := e.exWrite(c); err != nil {
 			return err
+		}
+	}
+	if trimExBlanks(c.arg) == "" {
+		if err := e.tempExitWarning(c.force); err != nil {
+			return e.withWriteMsg(err)
 		}
 	}
 	// nvi ex_xit / v_zexit (ex/ex_write.c:114, vi/v_zexit.c:47): files left in

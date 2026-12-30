@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D612).
+  (D248-D613).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D612, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D613, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 612 (D001-D612). D258-D612 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 613 (D001-D613). D258-D613 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -708,7 +708,7 @@ numbered list when the list is next renumbered.
 - [KEEP] level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158) -- decided: keep govi (#N maps listed: fixed)
 - [FIXED] level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
 - [FIXED] level 4: [D553](#D553) -- scrolling when typing a long wrapped line (variant of D216)
-- level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
+- [FIXED] level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
 - level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100)
 - level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
 - level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
@@ -770,6 +770,7 @@ These were not given a level:
 - level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
 - [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
 - level 5: [D612](#D612) -- `:1,3p|!cmd`: govi prints the lines again on the terminal, before the command's output
+- level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
 
 ### nvi-bug group
 
@@ -789,7 +790,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D612 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D613 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -2683,7 +2684,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: appends to b.txt, then refuses to switch ("File modified since last complete write..."); it stays on main.txt, still modified.
 - govi: appends, then switches to b.txt (showing the appended contents).
 - Reproduced: 3/3
-- Fixed (2026-12-07; the earlier :wn rework had not fixed it): exWriteNext runs nvi's file_m1 modification check after an incomplete write (an append, or a range that is not the whole buffer; nvi common/exf.c file_write clears the modified flag only for FS_ALL without FS_APPEND), so `:wn>> b.txt` and `:1,2wn d.txt` stay on the modified buffer with "File modified since last complete write; write or use ! to override". `:wn!` still switches, autowrite now writes the buffer first and switches (before, govi switched without autowriting), and a whole-buffer `:wn file` still switches. `:wq >> file`, `:x >> file` and `:w >> file` then `:n` already matched. Left: govi joins the write message and the error with "; " where nvi shows two lines. Test: TestWriteNextIncompleteWriteStays (engine/writequit_test.go). See also [D258](#D258).
+- Fixed (2026-12-07; the earlier :wn rework had not fixed it): exWriteNext runs nvi's file_m1 modification check after an incomplete write (an append, or a range that is not the whole buffer; nvi common/exf.c file_write clears the modified flag only for FS_ALL without FS_APPEND), so `:wn>> b.txt` and `:1,2wn d.txt` stay on the modified buffer with "File modified since last complete write; write or use ! to override". `:wn!` still switches, autowrite now writes the buffer first and switches (before, govi switched without autowriting), and a whole-buffer `:wn file` still switches. `:wq >> file`, `:x >> file` and `:w >> file` then `:n` already matched. The write message and the refusal are shown on two lines, as in nvi, since [D554](#D554). Test: TestWriteNextIncompleteWriteStays (engine/writequit_test.go). See also [D258](#D258).
 - Found by: exfile "wn >> -- append form still switches files"
 
 <a id="D114"></a>
@@ -9173,7 +9174,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D554"></a>
 
-### D554 -- When one command produces two messages, govi shows one; nvi shows both with a prompt
+### D554 -- When one command produces two messages, govi shows one; nvi shows both with a prompt [FIXED]
 - Kind: display
 - Operation(s): autowrite with `:n`, `:tag`; `:wq` on an unnamed buffer; `:e DIR`
 - Fixture: files `f` (3 lines) and `g` (2 lines); `EXINIT='set aw'`; a `tags` file with `foo`; a directory `d`
@@ -9182,6 +9183,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: one status line each: (1) `g: 2 lines, 6 characters`; (2) the same; (3) `File is a temporary; exit will discard modifications.`; (4) `Warning: d is not a regular file.`.
 - Reproduced: hunt3 (files F4, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: extends [D196](#D196) (fixed: ex output and messages share nvi's vs_msg path; `:wn` shows both messages), which tested only `:wn`. Related: [D194](#D194) (temporary file `:wq`). Not a nvi bug (a documented two-message prompt). The load-line wording (`unmodified: line 1` vs `2 lines, 6 characters`) is a separate known difference.
+- Fixed (2026-12-29, user: follow nvi): a command that writes the file and goes on keeps the write's message: `:n`, `:prev`, `:rew`, `:tag`, `^]`, `^T`, `^^` with autowrite, and `:wn`, `:wq`, `:x` and `ZZ`. Both messages are shown, joined by "; " when they fit on one row, else on two with the prompt; ex mode prints them in turn. `:wq` in a temporary buffer now says what it wrote before it warns, and `:wn` there warns too (it went on to the next file). The refusal after `:wn>> file` has a line of its own ([D113](#D113)). A directory or a device has its warning ahead of the status line, in `:e`, a new screen, and at the start; with `-c` and in ex it is printed on the terminal before anything else, and a script's output has it without "script, 1: " in front. About 55 cases compared on both editors. What still differs: the wording of the status line ([D193](#D193)), and when the command also prints (`x:n|p`): nvi puts the write's message and the printed line on one row ("5 charactersfoo one"), govi on two. Tests: `engine/twomessages_d554_test.go`, TestRun_batchDirectory (cmd/govi).
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D555"></a>
@@ -9925,6 +9927,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 2026-12-29, also with `:1p|!echo hi` and with the last page of `:%p|!echo hi`
 - Notes: govi writes what the line printed before the command on purpose (termFlush), see [D526](#D526).
 - Found by: follow-up of [D552](#D552), 2026-12-29
+
+<a id="D613"></a>
+
+### D613 -- After `:w` in a buffer with no file name, `:e f`, `:n f` and `:tag foo` leave it and lose the text; nvi refuses
+- Kind: behavior
+- Operation(s): the commands that change the file, in the temporary buffer of a `vi` with no file
+- Fixture: files `f` and `g`, a `tags` file with `foo`
+- Keys: started with no file: `ix<Esc>:w<CR>`, then `:e f<CR>`, `:n f<CR>` or `:tag foo<CR>`; and with `set aw`: `ix<Esc>:n f<CR>`
+- nvi: "File is a temporary; exit will discard modifications." and the buffer stays; `!` goes on. With autowrite it writes the temporary file, warns, and stays.
+- govi: goes to the other file. The text was only in the temporary file, which is removed at the end of the session.
+- Reproduced: 2026-12-29
+- Notes: nvi's file_m1 and file_m2 end in file_m3 (common/exf.c), so every command that leaves a file makes this check. govi makes it for `:q`, `:wq`, `:x`, `ZZ` and `:wn` only.
+- Found by: follow-up of [D554](#D554), 2026-12-29
 
 ## Excluded / not counted
 

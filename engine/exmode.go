@@ -286,6 +286,18 @@ func (e *Engine) startupLine(s string, err bool) {
 	e.startupOut, e.startupInv = appendMarked(e.startupOut, e.startupInv, s, err)
 }
 
+// ShowOpenMessages moves what opening the first file queued ahead of its
+// status line (the warning for a directory) to the startup output. The host
+// calls it when nvi's screen is still ex's as the file is opened, in ex mode
+// and with -c: the message is written on the terminal at once there, and vi
+// has none of it (D554).
+func (e *Engine) ShowOpenMessages() {
+	for _, m := range e.msgQueue {
+		e.startupLine(m.text, m.kind == MsgError)
+	}
+	e.msgQueue = nil
+}
+
 // flushStartupMsg moves the message a startup source's command left on the
 // message line to the startup output, as nvi's msgq writes it on the ex
 // screen at once (D427). An error message gets the source's place in front
