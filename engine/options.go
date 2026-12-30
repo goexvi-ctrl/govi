@@ -1001,10 +1001,7 @@ func (e *Engine) showLines(out []string) {
 // options that fit in a column are listed column by column, in option order,
 // on STANDARD_TAB (6) boundaries; the rest follow one per line.
 func (e *Engine) optsDump(which optsDisp, selected map[string]bool) []string {
-	cols := e.scr.cols
-	if cols < 1 {
-		cols = 80
-	}
+	cols := e.exCols()
 	// Find a column width, testing from 10 columns down to 1 (the & ^5 is
 	// nvi's "& ~(STANDARD_TAB - 1)" with STANDARD_TAB 6).
 	const stdTab = 6

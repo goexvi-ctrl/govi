@@ -1634,10 +1634,14 @@ func (e *Engine) SetStartupSize(lines, cols int) {
 func (e *Engine) SetStartupCols(cols int) { e.startCols = cols }
 
 // exCols is the width ex output is formatted for (nvi sp->cols): the
-// screen's, else the columns option (ex batch mode has no screen).
+// screen's; before there is one (a startup file, -c), the terminal's width at
+// startup (D356); else the columns option.
 func (e *Engine) exCols() int {
 	if c := e.scr.cols; c > 0 {
 		return c
+	}
+	if e.startCols > 0 {
+		return e.startCols
 	}
 	if c := e.scr.opts.Int("columns"); c > 0 {
 		return c

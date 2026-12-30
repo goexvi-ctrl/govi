@@ -126,3 +126,24 @@ func TestStartupSizeD356(t *testing.T) {
 		t.Fatalf("window %d, want 9", e.IntOption("window"))
 	}
 }
+
+// TestStartupSetWidthD356: :set output of a startup file or -c is laid out for
+// the terminal's width, not for 80 columns, and a :set columns before it does
+// not count (nvi sp->cols).
+func TestStartupSetWidthD356(t *testing.T) {
+	const names = "set nu? ai? aw? ic? list? magic? warn? terse?"
+	for _, c := range []struct{ cols, rows int }{{40, 4}, {80, 2}, {132, 1}} {
+		for _, cmd := range []string{names, "set columns=70|" + names} {
+			e := newUnsizedEngine(t)
+			e.SetStartupSize(24, c.cols)
+			e.SetStartupCols(c.cols)
+			if err := e.runStartupScript("EXINIT", cmd); err != nil {
+				t.Fatal(err)
+			}
+			out := e.TakeStartupOutput()
+			if len(out) != c.rows {
+				t.Errorf("%d columns, %q: %d rows %q, want %d", c.cols, cmd, len(out), out, c.rows)
+			}
+		}
+	}
+}

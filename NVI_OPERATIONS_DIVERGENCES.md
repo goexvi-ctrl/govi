@@ -6388,6 +6388,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: related to [D142](#D142).
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): lines and columns during EXINIT, .exrc and -c are the terminal size, as the value and the default; scroll is (lines-1)/2 and window is lines-1, each at least 1. A -w size is kept and :set lists it. An EXINIT `set lines=` is kept for the first screen since 2026-12-30 ([D142](#D142)). Tests: engine/exsize_test.go TestStartupSizeD356; cmd/govi/startenv_test.go TestRun_startupLinesColumnsD356.
+- Fixed (2026-12-30, user: follow nvi), found by the regression check: what `:set`, `:args` and the like list in EXINIT, .exrc or -c is laid out for the terminal's width; it was laid out for 80 columns whatever the terminal (`vi -c 'set all' f` at 132 columns: nvi 8 options in a row, govi 5). A `set columns=` in the same startup command does not change that width, as in nvi. Test: engine/exsize_test.go TestStartupSetWidthD356.
 - Found by: D339-D344 fix agent
 
 <a id="D357"></a>
