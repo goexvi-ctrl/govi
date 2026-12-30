@@ -416,7 +416,7 @@ A space in a file name is typed `\ `: `:e my\ file.txt`.
 | Command | Summary |
 |---------|---------|
 | **`:set`** **`[:se[t] [option[=value]] ...]`** | Show or set options |
-| **`:map`** **`:map[!] lhs rhs`** | Map keys in command mode (**`:map!`**: in text input) |
+| **`:map`** **`:map[!] lhs rhs`** | Map keys in command mode (**`:map!`**: in text input). Type a control key after **`^V`**: `^` and a letter are two keys, as in nvi |
 | **`:unmap`** **`:unm[ap][!] lhs`** | Unmap keys |
 | **`:abbreviate`** **`:ab[breviate] lhs rhs`** | Define abbreviation |
 | **`:unabbreviate`** **`:una[bbreviate] lhs`** | Remove abbreviation |

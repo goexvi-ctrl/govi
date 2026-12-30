@@ -53,7 +53,9 @@ func (e *Engine) exMap(c *exCmd) error {
 		}
 		return nil
 	}
-	key := decodeKeys(lhs)
+	// The characters are taken as they are: "^A" typed as two characters is
+	// those two, and a control key comes after a ^V (D549).
+	key := []rune(lhs)
 	// Some single keys may not be remapped in command mode: <colon>,
 	// <escape> and <newline> (nvi ex_map.c, K_COLON K_ESCAPE K_NL). A
 	// function-key map (#N) is not checked.
@@ -63,7 +65,7 @@ func (e *Engine) exMap(c *exCmd) error {
 			return fmt.Errorf("The %s character may not be remapped", keyDisplay(key[0]))
 		}
 	}
-	table[string(key)] = rhs
+	table[lhs] = rhs
 	return nil
 }
 
@@ -115,17 +117,16 @@ func (e *Engine) exUnmap(c *exCmd) error {
 		return fmt.Errorf("Usage: %s", nviUsage["unmap"])
 	}
 	lhs := words[0]
-	key := string(decodeKeys(lhs))
 	m := e.scr.maps.command
 	if c.force {
 		m = e.scr.maps.insert
 	}
-	if _, ok := m[key]; !ok {
+	if _, ok := m[lhs]; !ok {
 		// nvi ex_unmap: an M_INFO message, and the command fails, so a
 		// script stops there (silently) (D321).
 		return e.infoFail(`"` + lhs + `" isn't currently mapped`)
 	}
-	delete(m, key)
+	delete(m, lhs)
 	return nil
 }
 
@@ -238,30 +239,6 @@ func splitMapWords(arg string) (lhs, rhs string, ok bool) {
 		rr = append(rr, r[i])
 	}
 	return string(l), string(rr), len(rr) > 0
-}
-
-// decodeKeys converts caret notation (^X, ^[, ^?) into the control runes it
-// denotes, leaving other characters literal.
-func decodeKeys(s string) []rune {
-	r := []rune(s)
-	var out []rune
-	for i := 0; i < len(r); i++ {
-		if r[i] == '^' && i+1 < len(r) {
-			c := r[i+1]
-			switch {
-			case c >= '@' && c <= '_':
-				out = append(out, c&0x1f)
-				i++
-				continue
-			case c == '?':
-				out = append(out, 0x7f)
-				i++
-				continue
-			}
-		}
-		out = append(out, r[i])
-	}
-	return out
 }
 
 // --- input-path map expansion ---
@@ -500,7 +477,7 @@ func (e *Engine) dispatchSpecial(ev KeyEvent) {
 		return
 	}
 	if rhs, ok := e.funcKeyMap(ev); ok {
-		e.replay(decodeKeys(rhs), true)
+		e.replay([]rune(rhs), true)
 		return
 	}
 	e.dispatchKey(ev)
@@ -570,7 +547,7 @@ func (e *Engine) replay(rs []rune, mapped bool) { e.replayFrom(rs, mapped, 0) }
 // not mapped again (nvi v_event_get init_nomap, CH_NOMAP), so "map! { {^M"
 // does not loop.
 func (e *Engine) expandMap(lhs, rhs string) {
-	rs := decodeKeys(rhs)
+	rs := []rune(rhs)
 	e.replayFrom(rs, true, initNoMap([]rune(lhs), rs))
 }
 
@@ -672,7 +649,7 @@ func (e *Engine) remapKey(src *replaySrc, outer bool) bool {
 		e.flushMapped = true
 		return true
 	}
-	rhs := decodeKeys(table[lhs])
+	rhs := []rune(table[lhs])
 	e.queuedKeys += len(rhs) - n
 	src.splice(n, rhs)
 	src.nomapEnd = src.i + initNoMap([]rune(lhs), rhs)

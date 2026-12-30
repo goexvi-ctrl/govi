@@ -703,7 +703,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 2: [D546](#D546) -- "aX failing at column 0 leaves the buffer prefix pending in govi (variant of D290)
 - [KEEP] level 2: [D547](#D547) -- d) >) c) y) running to the last line without a sentence end (variant of D058) -- decided: keep govi
 - [FIXED] level 2: [D548](#D548) -- \<Esc>O / \<Esc>[ in one burst swallowed by govi (variant of D373; timing)
-- level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expands caret notation (variant of D161)
+- [FIXED] level 3: [D549](#D549) -- :map ^A typed as caret+A: govi expanded caret notation (variant of D161)
 - level 3: [D550](#D550) -- rx on an empty file: 2 bells vs 1 (variant of D203)
 - level 4: [D551](#D551) -- :map listing: default maps, #N maps, Press any key prompt (variant of D158)
 - level 4: [D552](#D552) -- Interrupted after q at the more prompt of :g/../p (variant of D204)
@@ -9096,7 +9096,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D549"></a>
 
-### D549 -- `:map ^A x` typed as caret and `A`: nvi takes only ^V-quoted bytes as control characters
+### D549 -- `:map ^A x` typed as caret and `A`: nvi takes only ^V-quoted bytes as control characters [FIXED]
 - Kind: behavior
 - Operation(s): `:map` with `^A` typed as two characters, and the listing
 - Fixture: one line `abc def`
@@ -9105,6 +9105,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: (1) the map fires: `bc def`. (2) it does not fire: `^` moves, `A` appends: text unchanged, cursor 0,7. (3) lists one `^A` entry (the second replaces the first).
 - Reproduced: hunt3 (input F4, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: govi expands caret notation in the lhs. nvi stores the literal characters; control characters need `^V` (vi.ref). Extends [D161](#D161) and [D158](#D158) (fixed: maps with ^V-quoted control lhs, map listing), which did not cover caret notation.
+- Fixed (2026-12-29, user: follow nvi): both sides of a map are the characters typed. The right side had the same fault, which mattered more: `:map T ^D` (first nonblank, then `D`) scrolled. 16 cases compared in a pty: the same. Test: `engine/mapcaret_d549_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D550"></a>
