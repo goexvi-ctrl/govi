@@ -74,7 +74,8 @@ func TestSplitLockedFileReadonly(t *testing.T) {
 	if !e.scr.opts.Bool("readonly") {
 		t.Fatal("a file locked elsewhere should open read-only in a new screen")
 	}
-	if want := "session is read-only."; !strings.Contains(d554Tail(e), want) {
+	// A long temporary directory name puts a line break inside the message.
+	if want := "session is read-only."; !strings.Contains(strings.ReplaceAll(d554Tail(e), "\n", " "), want) {
 		t.Fatalf("messages = %q, want %q", d554Tail(e), want)
 	}
 }

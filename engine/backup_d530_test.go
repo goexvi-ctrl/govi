@@ -2,6 +2,7 @@ package engine
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -51,6 +52,9 @@ func TestBackupNameExpansionD530(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.file+" "+c.pat, func(t *testing.T) {
+			if out, _ := exec.Command("/bin/sh", "-c", "echo {a,b}").Output(); string(out) != "a b\n" && strings.Contains(c.pat, "{") {
+				t.Skip("this /bin/sh does not expand braces")
+			}
 			d := t.TempDir()
 			mustDo(t, os.Mkdir(filepath.Join(d, "home"), 0o700))
 			t.Setenv("HOME", filepath.Join(d, "home"))

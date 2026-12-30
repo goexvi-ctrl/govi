@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -429,14 +430,24 @@ func TestPtyExCtrlDInLine(t *testing.T) {
 	s.waitOutput(func(o string) bool { return strings.HasSuffix(o, ":") })
 	step("set scroll=2 ai\n", "\r\n:")
 	step("3\n", "line 3\r\n:")
-	step("2\x04", "2^D\b\b")
-	step("\x04", "^D\b\b")
+	// BSD's terminal driver echoes a ^D as "^D\b\b", Linux's not at all.
+	eof, pause := "^D\b\b", 0*time.Millisecond
+	if runtime.GOOS == "linux" {
+		eof, pause = "", 100*time.Millisecond
+	}
+	ctrlD := func(typed string) {
+		t.Helper()
+		step(typed+"\x04", typed+eof)
+		time.Sleep(pause)
+	}
+	ctrlD("2")
+	ctrlD("")
 	step("p\n", "\r\n:")
 	step(".=\n", "\r\n2\r\n:")
 	step(" \x04", "line 3\r\nline 4\r\n:")
 	step("a\n", "a\r\n")
-	step("te\x04", "te^D\b\b")
-	step("\x04", "^D\b\b")
+	ctrlD("te")
+	ctrlD("")
 	step("xt\n.\n", "\r\n:")
 	step("4,5p\n", "line 4\r\ntext\r\n:")
 	if o := s.output(); strings.Contains(o, smcup) {
