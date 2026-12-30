@@ -893,7 +893,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D243](#D243) | KEEP | only bytes the user edits may change | user (2026-12-07) |
 | [D043](#D043) | KEEP | counted R: erased text is not kept (nvi bug) | user (2026-12-07) |
 | [D222](#D222) | KEEP | ^S is inserted (tty flow control in nvi); ^Q is literal-next as in nvi since 2026-12-08 ([D366](#D366)) | user (2026-12-07, 2026-12-08) |
-| [D233](#D233) | KEEP | cursor after a `y` in `:s///c` (nvi bug) | user (2026-12-07) |
+| [D233](#D233) | KEEP | cursor after a `y` in `:s///c`, and after `:s///g` (nvi bug) | user (2026-12-07; `:s///g` 2026-12-30) |
 | [D051](#D051) | KEEP | ^X takes up to 6 digits by default (`unicode`); nvi's 2-digit byte entry with `nounicode` | user (2026-12-08) |
 | [D155](#D155) | KEEP | the cedit window's status line names the window, not nvi's temporary file | user (2026-12-08) |
 | [D144](#D144) | KEEP | `<CR>` after a partial incremental match runs the whole search ("Pattern not found") | user (2026-12-08) |
@@ -4593,6 +4593,7 @@ additions and 11 corrections (listed at the end of this section).
 - Fixed (2026-12-07), the message: q, a ^C key or an interrupt at the confirm prompt quits with "Interrupted" (ex_subst.c lquit sets G_INTERRUPTED); before, ^C at the prompt acted as n. Test: engine/substquit_test.go TestSubstConfirmQuitInterrupted. Not fixed, proposed nvi bug (the user decides): after a `y`, nvi sets sp->cno = match[0].rm_so without adding the search offset, so on "four score" `y`,`y` (or `n`,`y`) leaves the cursor in column 5, on the "s", which is not a changed position; govi stays on the last change (column 7). Recommendation: keep govi and move this sub-case to the nvi-bug group.
 - **Decided (user, 2026-12-07): keep govi for the cursor after `y`** -- nvi's column (match[0].rm_so without the search offset) is an nvi bug; govi stays on the last change.
 - Re-checked (research agent r4excfg, 2026-12-08; not re-run at HEAD): the same nvi cursor column (`match[0].rm_so` without the offset) shows after the LAST of several `y`s over several lines (`:%s/o/0/gc` and 8 `y`s: nvi (2,0), govi (2,2); `:s/foo/X/gc` y,y,y: nvi (0,1), govi (0,2)). Consistent with the KEEP; `u` after all of these matches. `q` and ^C print "Interrupted" alike in vi. The ex-mode forms are [D383](#D383).
+- KEEP (user, 2026-12-30), `:s` without `c` too: the cursor stays when the last change is at its column, else it goes to the first nonblank, and nvi makes that test with the same wrong column. On `a.a..` with the cursor on the first `.`, `:s/a/b/g` leaves nvi at column 1 and govi at 0, as the rule says; the text is the same. Do not ask about it again. Test: engine/substcursor_d233_test.go.
 - Found by: gd2: GOTERM_DIVERGENCES.md Inconclusive (`:s///c`)
 
 <a id="D234"></a>
