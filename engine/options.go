@@ -651,6 +651,23 @@ func (e *Engine) msgErrQueued(m string) {
 	e.queueMsg()
 }
 
+// msgInfoQueued is msgErrQueued for an informative message (nvi M_INFO): it
+// carries no place, and a silent session drops it.
+func (e *Engine) msgInfoQueued(m string) {
+	switch {
+	case e.batch || e.exSilent || e.silent:
+	case e.startup:
+		e.startupLine(m, false)
+	case e.scr.mode == ModeExText:
+		e.exEchoMsg(m, MsgInfo)
+	default:
+		if e.scr.msg != e.statusMsg {
+			e.queueMsg()
+		}
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgInfo})
+	}
+}
+
 // parseOptNum parses a numeric option value as nvi's opts_set does: it must
 // start with a digit, is read in base 10 as an unsigned number, and may not
 // have trailing garbage. The second result is the error message, if any.

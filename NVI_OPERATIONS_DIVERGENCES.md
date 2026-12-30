@@ -711,7 +711,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D554](#D554) -- two messages from one command: govi shows one, nvi both with a prompt (variant of D196)
 - [KEEP] level 5: [D555](#D555) -- default-address command on an emptied buffer: message (variant of D100) -- decided: keep govi
 - [FIXED] level 5: [D556](#D556) -- -l prints nothing in govi on the -e path (variant of D398)
-- level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
+- [FIXED] level 5: [D557](#D557) -- already locked, session is read-only message and prompt (variant of D196)
 - [FIXED] level 3: [D558](#D558) -- :mkexrc wrote `set noprint=` in govi (uncovered part of the old U33)
 - [FIXED] level 3: [D559](#D559) -- trailing backslash in a sourced set line: error in nvi, was silent in govi
 - level 5: [D560](#D560) -- `:set noprompt` in a running ex session: nvi keeps the prompt, govi drops it
@@ -9230,7 +9230,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D557"></a>
 
-### D557 -- `already locked, session is read-only`: the message and its prompt differ
+### D557 -- `already locked, session is read-only`: the message and its prompt differ [FIXED]
 - Kind: display
 - Operation(s): starting a second editor on a file the first one holds
 - Fixture: `f` (3 lines) and `g`, opened by a first editor; a second editor started on the same file
@@ -9239,6 +9239,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `f: already locked, session is read-only` (one line, no prompt in either case).
 - Reproduced: hunt3 (files F14, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: with `set nolock` both open the file normally (only the load-line wording differs). Extends [D196](#D196) (its re-check list names this case, but the fix names only `:wn` and long messages), related [D443](#D443) (govi's own lock race) and [D322](#D322).
+- Fixed (2026-12-29, user: follow nvi, the wording too): the warning, now "f already locked, session is read-only", is a message of its own ahead of the status line: on one row when both fit ("f already locked, session is read-only; f: 3 lines, 6 characters"), else on two with the prompt. With `-c` and in ex it is printed on the terminal before the first screen, which then waits for Enter; `ex -s` does not show it. The status line keeps govi's wording ([D193](#D193)). About 30 cases compared. Not copied: in a new screen (`:E f`, `:N`, `:vs f`, `:Ta`) nvi draws its mode line over the warning, so that only the file name is left ("f            ; f: unmodified, readonly: line 1"); govi shows it whole. Still different: `:e f|p` in vi, where nvi puts the warning and the printed line on one row (as in [D554](#D554)). Tests: `engine/locked_d557_unix_test.go`, `engine/recsplit_unix_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D558"></a>

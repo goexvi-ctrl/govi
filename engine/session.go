@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"govi/engine/buffer"
@@ -366,7 +367,11 @@ func (e *Engine) replaceBufferLocked(store buffer.LineStore, name string) {
 		s.lockF, s.lockPath = held, resolved
 		return
 	}
-	e.lockFile(s, resolved)
+	if m := e.lockFile(s, resolved); m != "" {
+		// The host's opening of the same file has queued it already.
+		e.msgQueue = slices.DeleteFunc(e.msgQueue, func(q queuedMsg) bool { return q.text == m })
+		s.msg, s.msgKind = m, MsgInfo
+	}
 }
 
 // clampPos brings a session position inside the buffer it is being applied to.

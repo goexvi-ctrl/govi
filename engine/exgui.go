@@ -119,8 +119,7 @@ func (e *Engine) releaseLocksForHandoff() func() {
 			// is staying, so it must not write over the holder.
 			for _, s := range h.x.scrq {
 				s.opts.b["readonly"] = true
-				s.msg = fmt.Sprintf("%s: already locked, session is read-only", s.name)
-				s.msgKind = MsgInfo
+				s.msg, s.msgKind = lockedMsg(s), MsgInfo
 			}
 		}
 	}

@@ -737,7 +737,10 @@ func (e *Engine) resolveOpenMsgs(s *screen, open []queuedMsg, out []string, msgs
 	for _, l := range after {
 		a.output(MsgNone, l+"\n")
 	}
-	a.modeline(ml)
+	if !s.keepOpenMsgs {
+		a.modeline(ml)
+	}
+	s.keepOpenMsgs = false
 	if status != "" {
 		a.message(MsgInfo, e.truncStatus(status))
 	}

@@ -301,6 +301,7 @@ func TestRawBytesSessionHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.releaseLocks() // as :gui does before the handoff
 	got := receive(t, s, 0, path)
 	drive(got, "\"ap") // the yanked line, from the restored register a
 	out := filepath.Join(filepath.Dir(path), "o.txt")

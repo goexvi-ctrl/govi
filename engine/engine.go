@@ -726,13 +726,17 @@ func (e *Engine) openFile(path string) error {
 	if notRegular != "" {
 		e.msgErrQueued(notRegular)
 	}
+	// The lock warning goes ahead of the status line, as nvi queues it in
+	// file_init (D557).
+	if m := e.lockFile(e.scr, resolved); m != "" {
+		e.msgInfoQueued(m)
+	}
 	chars := fi.Size()
 	e.scr.msg = fmt.Sprintf("%s: %s%d lines, %d characters", e.scr.name, e.fileCountText(e.scr), store.Lines(), chars) + e.scr.noeolMark()
 	e.scr.msgKind = MsgInfo
 	e.queueFileStatus()
 	// A file edited before returns to where it was left (D041).
 	e.restoreFilePos(e.scr)
-	e.lockFile(e.scr, resolved)
 	// Before the recovery scan: a directory that cannot be used must not
 	// be created by it (recdir does, and nvi's rcv_tmp already failed).
 	e.armRecovery(e.scr.exf)
@@ -908,15 +912,20 @@ func (e *Engine) Close() error {
 // the lock option is set (nvi common/exf.c file_init, file_lock): a
 // non-blocking exclusive lock held on a dedicated fd for as long as some
 // screen shows the file. If another process holds it, s's file is edited
-// read-only with a warning, so the readonly write-guard protects the first
-// session's edits. The lock is keyed on the file, so it interoperates with
-// nvi.
-func (e *Engine) lockFile(s *screen, resolved string) {
+// read-only, so the readonly write-guard protects the first session's edits,
+// and lockFile returns the warning to show. The lock is keyed on the file, so
+// it interoperates with nvi.
+func (e *Engine) lockFile(s *screen, resolved string) string {
 	if s.opts.Bool("lock") && s.exf.acquireLock(resolved) == lockUnavail {
 		s.opts.b["readonly"] = true
-		s.msg = fmt.Sprintf("%s: already locked, session is read-only", s.name)
-		s.msgKind = MsgInfo
+		return lockedMsg(s)
 	}
+	return ""
+}
+
+// lockedMsg is nvi's message for a file another editor holds.
+func lockedMsg(s *screen) string {
+	return s.statusName() + " already locked, session is read-only"
 }
 
 // acquireLock takes the advisory edit lock on resolved for x using a dedicated

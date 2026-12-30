@@ -5,6 +5,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -73,8 +74,8 @@ func TestSplitLockedFileReadonly(t *testing.T) {
 	if !e.scr.opts.Bool("readonly") {
 		t.Fatal("a file locked elsewhere should open read-only in a new screen")
 	}
-	if want := b + ": already locked, session is read-only"; e.scr.msg != want {
-		t.Fatalf("message = %q, want %q", e.scr.msg, want)
+	if want := "session is read-only."; !strings.Contains(d554Tail(e), want) {
+		t.Fatalf("messages = %q, want %q", d554Tail(e), want)
 	}
 }
 
@@ -96,8 +97,9 @@ func TestSplitLockedFileNoRecoveryCheck(t *testing.T) {
 		t.Fatal("could not lock b.txt")
 	}
 	typeColon(e, "E "+b)
-	if want := b + ": already locked, session is read-only"; !strings.HasPrefix(e.scr.msg, want) {
-		t.Fatalf("message = %q, want %q", e.scr.msg, want)
+	got := strings.ReplaceAll(d554Tail(e), "\n", "")
+	if want := " already locked, session is read-only"; !strings.Contains(got, want) || strings.Contains(got, "recovery") {
+		t.Fatalf("messages = %q, want %q", got, want)
 	}
 }
 
@@ -118,21 +120,23 @@ func TestLockedFileNoRecoveryCheck(t *testing.T) {
 	if tryFileLock(f) != lockSuccess {
 		t.Fatal("could not lock b.txt")
 	}
-	want := b + ": already locked, session is read-only"
+	want := []queuedMsg{{b + " already locked, session is read-only", MsgInfo}}
+	status := b + ": 1 lines, 4 characters"
 	openMsg(t, e, b)
-	if e.scr.msg != want {
-		t.Errorf("first file: message = %q, want %q", e.scr.msg, want)
+	if !reflect.DeepEqual(e.msgQueue, want) || e.scr.msg != status {
+		t.Errorf("first file: messages %q, %q, want %q, %q", e.msgQueue, e.scr.msg, want, status)
 	}
 	e.CheckRecovery()
-	if e.scr.msg != want {
-		t.Errorf("CheckRecovery: message = %q, want %q", e.scr.msg, want)
+	if !reflect.DeepEqual(e.msgQueue, want) || e.scr.msg != status {
+		t.Errorf("CheckRecovery: messages %q, %q, want %q, %q", e.msgQueue, e.scr.msg, want, status)
 	}
+	e.msgQueue = nil
 	openMsg(t, e, a)
 	if err := e.exExecute("e " + b); err != nil {
 		t.Fatal(err)
 	}
-	if e.scr.msg != want {
-		t.Errorf(":e: message = %q, want %q", e.scr.msg, want)
+	if !reflect.DeepEqual(e.msgQueue, want) || e.scr.msg != status {
+		t.Errorf(":e: messages %q, %q, want %q, %q", e.msgQueue, e.scr.msg, want, status)
 	}
 	f.Close()
 	if msg := openMsg(t, e, b); !strings.Contains(msg, "recovery file exists") {

@@ -225,7 +225,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `cscope` | yes | ✅ | ✅ | add/find/reset/kill/help + `:display connections`. Deliberate differences: `:cs find` with no match answers "No matches for query" where nvi hangs (D314); `q` at a "Press any key" page of a cscope preamble drops the connection where nvi hangs (D490) |
 | `delete` | yes | ✅ | ✅ | |
 | `display` | yes | ✅ | ✅ | buffers / connections / screens / tags all answer as in nvi |
-| `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D610 a name below a regular file (`f/x`) is an error, where nvi opens it as a new file that cannot be written; D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
+| `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D610 a name below a regular file (`f/x`) is an error, where nvi opens it as a new file that cannot be written. Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
 | `file` | yes | ✅ | ✅ | Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
@@ -359,7 +359,7 @@ auditing reads of each name outside `engine/options.go`.
 | `lines` | yes | 🟡 | 🟡 | Open: D142 with split screens nvi backgrounds the other screens; a value set in a startup file is overridden by the terminal size |
 | `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
-| `lock` | yes | 🟡 | 🟡 | Open: D557 the message and prompt for a file another editor holds ("already locked, session is read-only") differ. Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` and `:w!` of the file it is editing |
+| `lock` | yes | ✅ | ✅ | a file another editor holds opens read-only, with "NAME already locked, session is read-only" ahead of the status line; in a new screen nvi hides all of that but the name, govi does not (D557). Deliberate difference (D322): nvi adds "read lock was unavailable" on `:r` and `:w!` of the file it is editing |
 | `magic` | yes | ✅ | ✅ | |
 | `matchtime` | yes | ✅ | ✅ | |
 | `mesg` | yes | ⚙️ | ⚙️ | nvi turns the terminal's write permission on or off; govi does not |
@@ -515,7 +515,7 @@ Differences that belong to no single command or option above.
   and 11 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** 76 nvi options are settable: 61 are functional (49 match nvi, 12
+- **Options:** 76 nvi options are settable: 61 are functional (50 match nvi, 11
   have an open difference) and 15 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). 5 nvi options are omitted
   entirely (`combined`, `modeline` and the `w300`/`w1200`/`w9600` baud-rate window
@@ -528,9 +528,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  489 are fixed or closed (they match nvi now, apart from remainders noted in
+  490 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 117 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 11 are open. Every open one is cited above by its number.
+  part) and 10 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

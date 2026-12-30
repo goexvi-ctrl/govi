@@ -272,7 +272,7 @@ func TestGuiHandoffFailureRestoresLock(t *testing.T) {
 	if !again.scr.opts.Bool("readonly") {
 		t.Fatal("the lock was not taken back: a second editor opened the file writable")
 	}
-	if want := path + ": already locked, session is read-only"; again.scr.msg != want {
-		t.Fatalf("message = %q, want %q", again.scr.msg, want)
+	if want := path + " already locked, session is read-only"; len(again.msgQueue) != 1 || again.msgQueue[0].text != want {
+		t.Fatalf("messages = %q, want %q", again.msgQueue, want)
 	}
 }

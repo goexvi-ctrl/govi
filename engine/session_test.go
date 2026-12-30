@@ -71,8 +71,9 @@ func TestSessionCarriesUnwrittenChanges(t *testing.T) {
 
 func TestSessionCarriesUndoHistory(t *testing.T) {
 	e, path := newSessionEngine(t, "alpha\nbeta\ngamma\n")
-	drive(e, "dd") // delete alpha
-	drive(e, "xx") // beta -> ta, as two separate changes
+	drive(e, "dd")   // delete alpha
+	drive(e, "xx")   // beta -> ta, as two separate changes
+	e.releaseLocks() // as :gui does before the handoff
 	got := receive(t, e.Session(), 0, path)
 	if want := "ta\ngamma"; bufText(got) != want {
 		t.Fatalf("buffer = %q, want %q", bufText(got), want)
@@ -103,6 +104,7 @@ func TestSessionCarriesCursorMarksAndRegisters(t *testing.T) {
 	e.ceditLog("set number")
 
 	s := e.Session()
+	e.releaseLocks() // as :gui does before the handoff
 	got := receive(t, s, 0, path)
 
 	if got.scr.cursor.Line != 2 {
@@ -260,6 +262,7 @@ func TestSessionKeepsTopBeforeFirstScreen(t *testing.T) {
 		e.Resize(20, 80)
 		drive(e, "50Gz\r5j"+edit)
 		s := e.Session()
+		e.releaseLocks() // as :gui does before the handoff
 		got := New(&captureFrontend{}, Options{})
 		cleanupEngine(t, got)
 		ex(t, got, "set recdir="+t.TempDir())
@@ -273,5 +276,6 @@ func TestSessionKeepsTopBeforeFirstScreen(t *testing.T) {
 		if got.scr.top != 50 || got.scr.cursor.Line != 55 {
 			t.Errorf("%q: top %d, line %d; want 50, 55", edit, got.scr.top, got.scr.cursor.Line)
 		}
+		got.releaseLocks()
 	}
 }

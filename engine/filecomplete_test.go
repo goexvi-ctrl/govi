@@ -529,6 +529,7 @@ func TestColonScreenComplete(t *testing.T) {
 		e, fe, _ := newTestEngine(t, "x\n")
 		e.SetCwd(dir)
 		e.Resize(40, 60)
+		ex(t, e, "set nolock") // the engine of the test before has the files
 		for _, n := range names {
 			drive(e, ":E "+strings.ReplaceAll(n, " ", "_")+"\r")
 			drive(e, ":bg\r")

@@ -242,6 +242,8 @@ type screen struct {
 	// in the new screen before it is painted; exResolve shows them first,
 	// then the screen's modeline over the last of them, then its status.
 	openMsgs []queuedMsg
+	// keepOpenMsgs: the modeline is not drawn over openMsgs.
+	keepOpenMsgs bool
 	// heldStatus are the screens whose status line waits until this
 	// screen's open-time messages are dismissed (newScreenEditArgs).
 	heldStatus []*screen

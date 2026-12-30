@@ -590,7 +590,13 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	s.disk = stampOf(fi)
 	s.log.NoEOL = store.NoEOL()
 	setOpenReadonly(s, resolved, true)
-	e.lockFile(s, resolved)
+	if m := e.lockFile(s, resolved); m != "" {
+		// Ahead of the new screen's status line, as for a directory. nvi's
+		// modeline hides all of it but the file name; the user has to see
+		// that the file cannot be written, so govi keeps it (D557).
+		e.msgQueue = append(e.msgQueue, queuedMsg{m, MsgInfo})
+		s.keepOpenMsgs = true
+	}
 	// The cursor starts at line 1's first nonblank, as in Open (nvi
 	// file_cinit), unless the file was edited before (restoreFilePos).
 	e.homeCursor(s)
