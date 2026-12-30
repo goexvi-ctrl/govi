@@ -2212,7 +2212,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: `.1` == `.+1` (deletes line 3). `$$`, `1$`, `%1`, `%-1`, `%+1`, `1/foo/`, and `..` -> "Illegal address combination". `$1` -> "Illegal address: only N lines in the file". `3 + 1p` -> line 5.
 - govi: `.1d` deletes the current line (ignores the 1). The others are accepted silently (`$$d` deletes the last line, `%-1p` prints the whole file). `3 + 1p` -> line 4.
 - Reproduced: all runs (vi + batch)
-- Fixed (2026-12-07): ex addresses are parsed as nvi's ex_line: any number of +, -, ^ and number offsets, all additive (`.1` is `.+1`; `3 + 1` is 5), and an address or % right after another is "Illegal address combination". Left: the `\/` and `\?` addresses are not supported. Tests: engine/undoaddr_test.go TestExAddressCombinations; conformance addr-offsets.
+- Fixed (2026-12-07): ex addresses are parsed as nvi's ex_line: any number of +, -, ^ and number offsets, all additive (`.1` is `.+1`; `3 + 1` is 5), and an address or % right after another is "Illegal address combination". Left: the `\/` and `\?` addresses are not supported. Tests: engine/undoaddr_test.go TestExAddressCombinations; conformance addr-offsets. (`\/` and `\?` done since: 3 sessions in vi and ex mode match nvi, 2026-12-30.)
 - Found by: exedit "addresses -- adjacent/combined addresses not rejected"
 
 <a id="D080"></a>
