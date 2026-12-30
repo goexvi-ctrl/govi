@@ -110,3 +110,16 @@ func TestRun_exTagNotFoundStartupD479(t *testing.T) {
 		t.Errorf("message %q, want the file status after the tag error", msg)
 	}
 }
+
+// D427: what a startup source wrote before it quit the editor is printed.
+func TestStartupSourceQuitOutput(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("EXINIT", "set ts?|q")
+	code, stdout, stderr := captureRunAs(t, "govi", []string{writeFixture(t, "a\n")}, func() {
+		useStubFrontend()
+		runEditor = func(editorHost) { t.Error("the editor ran") }
+	})
+	if code != 0 || stdout != "tabstop=8\n" {
+		t.Errorf("= %d, stdout %q (stderr %q)", code, stdout, stderr)
+	}
+}

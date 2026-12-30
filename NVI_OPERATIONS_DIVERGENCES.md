@@ -7466,6 +7466,7 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: related to [D323](#D323), [D343](#D343), [D360](#D360).
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): what a startup command writes (output, messages, autoprint, the change report) is shown before the first screen with "Press Enter to continue", as nvi's vs_msg and main do; error messages get the source's place ("EXINIT, 1: "); a file's status line is held for vi and a bare address prints nothing. Left: `map` with no arguments still lists nothing ([D169](#D169)); `EXINIT='cd a'` (nvi shows a blank screen) not looked at; [D481](#D481). Tests: engine/startupout_test.go TestStartupOutputD427; cmd/govi/startupout_test.go TestRun_startupSourceOutputD427; TestStartupLaterSourceHasFileD388 (startup `1d` autoprints).
+- Corrected (2026-12-30): what a startup file or EXINIT wrote before it quit the editor (`set ts?|q`) was not shown. Test: cmd/govi TestStartupSourceQuitOutput.
 - Found by: startup fix agent
 
 <a id="D428"></a>

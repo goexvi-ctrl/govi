@@ -396,6 +396,9 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 			return 1
 		}
 		if eng.ShouldQuit() {
+			// What the startup files wrote stays on the terminal, as
+			// after a -c command that quits (D427).
+			tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), eng.TakeStartupLines())
 			return 0
 		}
 	}
