@@ -6588,7 +6588,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D371"></a>
 
-### D371 -- showmatch with no matching bracket: no bell, no "Unmatched )" [FIXED]
+### D371 -- showmatch with no matching bracket: no bell, no "Unmatched )" [KEEP (`<Esc>` in one write)] [FIXED]
 - Kind: behavioral
 - Operation(s): `showmatch`; `)` or `}` typed with no open bracket before it in the file
 - Fixture: `foo bar`
@@ -6600,6 +6600,7 @@ checked; entries checked only by reading nvi's source say so.
 - Proposed (Fable, 2026-12-08): follow nvi. The user followed nvi on bells ([D203](#D203)). GoVi.app: the same bell applies.
 - **Decided (user, 2026-12-08):** follow the proposal above.
 - Fixed (2026-12-08): an unmatched ")" or "}" rings the bell, or with verbose shows "Unmatched )", which the next key erases; skipped when keys are waiting (the tcell frontend reports keys read ahead). Left: "A)\<Esc>" sent in one write still rings, because tcell holds the `<Esc>` (needs a tcell API). Tests: TestShowmatchUnmatched, TestShowmatchKeysWaiting, frontend/tcell TestKeysTypedAhead.
+- KEEP (user, 2026-12-30): "A)\<Esc>" in one write, with nothing after it, rings the bell in the terminal; nvi is silent. tcell holds a lone `<Esc>` for 50 ms, as it may start an arrow key. Typed keys do not come that fast, and the only effect is the bell. Do not ask about it again.
 - Found by: research agent r2timing
 
 <a id="D372"></a>

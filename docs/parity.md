@@ -386,7 +386,7 @@ auditing reads of each name outside `engine/options.go`.
 | `shell` | yes | ✅ | ✅ | shell for `:!`, filters and `:sh`. Deliberate difference (D412, D413): a relative shell name is searched on `$PATH` (nvi does not search); a filter whose shell cannot start leaves the lines in place (nvi deletes them). Deliberate difference (D365): with an empty `shell`, `:r !` shows the message on the status row; nvi shows it on the screen with the continue prompt |
 | `shellmeta` | yes | ✅ | ✅ | |
 | `shiftwidth` | yes | ✅ | ✅ | |
-| `showmatch` | yes | 🟡 | ✅ | Open: D371 `A)<Esc>` sent in one write still rings the bell for an unmatched `)` (the tcell frontend holds the `<Esc>`) |
+| `showmatch` | yes | ✅ | ✅ | Deliberate difference (D371): in the terminal `A)<Esc>` sent in one write rings the bell for an unmatched `)`, as tcell holds the `<Esc>` for a moment |
 | `showmode` | yes | ✅ | ✅ | Deliberate difference (D208): govi repaints at once while a command is pending (after `"`, a count, the first key of `d`), where nvi leaves the screen stale |
 | `sidescroll` | yes | ✅ | ✅ | the step of the `leftright` shift; a large value puts the cursor column at the left of the screen |
 | `slowopen` | yes | ⚙️ | ⚙️ | out of scope |
@@ -504,8 +504,8 @@ Differences that belong to no single command or option above.
   apart from the deliberate differences listed in their Notes. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
-- **Options:** all 81 nvi options are settable: 62 are functional (61 match nvi, 1
-  has an open difference) and 19 are inert placeholders (several inert by
+- **Options:** all 81 nvi options are settable: 62 are functional (all match
+  nvi apart from deliberate differences) and 19 are inert placeholders (several inert by
   design: scripting/terminal-optimization hints). govi adds 13
   options of its own, for the GUI, the renderer, `^X` hex entry, `:!` capture,
   safe writes, the final newline, error display and gopls.
@@ -515,8 +515,8 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 622 entries (D001-D622).
-  488 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 134 are deliberate (kept on purpose, or out of scope, wholly or in
+  487 are fixed or closed (they match nvi now, apart from remainders noted in
+  Notes), 135 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
