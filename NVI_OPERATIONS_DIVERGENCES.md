@@ -769,7 +769,7 @@ These were not given a level:
 - [FIXED] [D609](#D609) -- a map of `k` was not run by `<Up>`
 - level 5: [D610](#D610) -- `:e f/x` where `f` is a file: a new file in nvi, an error in govi
 - [FIXED] level 3: [D611](#D611) -- ex `vi`'s position and window size (`50vi -`, `50vi .5`) were ignored by govi
-- level 5: [D612](#D612) -- `:1,3p|!cmd`: govi prints the lines again on the terminal, before the command's output
+- [KEEP] level 5: [D612](#D612) -- `:1,3p|!cmd`: govi shows the printed lines above the command's output, nvi loses them -- decided: keep govi
 - [FIXED] level 2: [D613](#D613) -- leaving a buffer with no file name after `:w`: nvi refuses `:e`, `:n` and `:tag` without `!`, govi switches and the text is lost
 - level 5: [D614](#D614) -- the message of a command that failed in a map stays for one key more than in nvi
 - [FIXED] level 3: [D615](#D615) -- `:E` and `:vsplit` with no name, from a buffer with no file name: nvi opens a new empty one, govi a second copy of the same temporary file
@@ -946,6 +946,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D541](#D541) | KEEP | a line number past 32 bits: "Illegal address: only N lines in the file" | user (2026-12-29) |
 | [D555](#D555) | KEEP | in ex, a buffer emptied by `%d` is treated like a file that was always empty (message, `c`, `u`) | user (2026-12-29) |
 | [D560](#D560) | KEEP | `:set noprompt` typed in ex drops the `:` at once | user (2026-12-29) |
+| [D612](#D612) | KEEP | `:1,3p\|!cmd` from vi: the printed lines are shown above the output of the command; nvi loses them | user (2026-12-29) |
 | [D619](#D619) | KEEP | `:w\|!cmd` from vi: the write message is shown, above the output of the command; nvi loses it | user (2026-12-29) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
@@ -9949,7 +9950,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D612"></a>
 
-### D612 -- `:1,3p|!echo hi`: govi prints the lines on the terminal too, nvi does not
+### D612 -- `:1,3p|!echo hi`: govi prints the lines on the terminal too, nvi does not [KEEP]
 - Kind: display
 - Operation(s): a printing command, then `:!cmd`, on one colon line in vi
 - Fixture: 60 lines, 24-row screen
@@ -9958,6 +9959,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: the terminal shows the three lines, `hi`, and the prompt. (Until 2026-12-29 `hi` came first; fixed with [D619](#D619).)
 - Reproduced: 2026-12-29, also with `:1p|!echo hi` and with the last page of `:%p|!echo hi`
 - Notes: govi writes what the line printed before the command on purpose (termFlush), see [D526](#D526).
+- KEEP (user, 2026-12-29): the lines were asked for, and nvi loses them only because it leaves the vi screen at once; in ex mode both editors show them. Do not ask about it again.
 - Found by: follow-up of [D552](#D552), 2026-12-29
 
 <a id="D613"></a>
