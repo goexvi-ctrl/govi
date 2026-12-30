@@ -2893,6 +2893,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided (user, 2026-12-10, parked doc):** follow nvi for `:display t`: newest first, with nvi's `*` and the starting entry.
 - Fixed (2026-12-10, user: follow nvi): `:display t` lists the tag stack newest first, every match of each group (number on the first line only), `*` on the current match, and the starting entry last. Columns as in nvi: name in 30 columns or "..." plus its last 26 characters, the tag from 55 columns on, cut to cols-35. "Display too small." at 34 columns or fewer, also printed in a script (an error message from a command that succeeds is printed in batch mode, as nvi's msgq drops only M_INFO; hunt2's 1103-case batch sweep is unchanged by this). A match current when a jump left it is named by the file left ([D520](#D520)). A cscope group shows its query ("g bar"). Tests: engine/displaycmd_test.go TestDisplayTagsNvi, TestDisplayTagsGroups, TestFormatTagLine, TestDisplayTagsCscopeQuery, TestDisplayTagsTooSmallBatch.
 - KEEP (user, 2026-12-29): govi reads a tags file whose name is one character long (`:set tags=t`). nvi drops it without a word (ex_tagf_alloc keeps a name only if its length is `> 1`, meaning to skip empty ones; nvi bug). Do not ask about it again.
+- Note (2026-12-30): `^]` takes the word from the cursor to its end, as nvi does ([D189](#D189)). With two jumps on the stack `:tagp 4` now crashes the nvi build used here.
 - Found by: exfile "tag/tagpop/tagtop -- ... argument handling"; normmisc "^] -- tags file lookup"; modesearch ":tag! / ^] / :tagnext with a modified buffer or empty stack"
 
 <a id="D126"></a>
@@ -2966,7 +2967,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - govi: "No previous substitution".
 - Reproduced: 3/3
 - Notes: `:stop` and `:suspend` match.
-- Fixed (2026-12-07): :su is suspend and :st is stop (nvi looks names up in table order, and its substitute entry is "s"). Left: nvi does not know :sub / :substitute (decision needed), and in batch govi's :su fails with "Suspend not supported" where nvi does nothing. Test: TestExSuspendAbbreviation. Not changed, for the user: nvi does not know `:sub`, `:subs`, `:substitute` ("The sub command is unknown"); govi takes them as substitute. (Done since, 2026-12-29: `:su` in batch fails in both.)
+- Fixed (2026-12-07): :su is suspend and :st is stop (nvi looks names up in table order, and its substitute entry is "s"). Left: nvi does not know :sub / :substitute (decision needed), and in batch govi's :su fails with "Suspend not supported" where nvi does nothing. Test: TestExSuspendAbbreviation. Not changed, for the user: nvi does not know `:sub`, `:subs`, `:substitute` ("The sub command is unknown"); govi takes them as substitute. (Done since, 2026-12-29: `:su` in batch: both run the rest of the script.)
 - Re-checked (research agent r1term, 2026-12-08; catmerge, HEAD 27ed928, 6 commands): the "Left" note is only half right. In batch, govi's `:stop`, `:suspend`, `:su`, `:st`, `:stop!` and `:suspend!` give "script, N: Suspend not supported" and exit 1, aborting the script. nvi "does nothing" only when there is no job control (outside a tty it prints the output of the rest of the script and exits 0: `stop`, `1p`, `q` prints "line one"). Run from an interactive job-control shell, nvi's batch `stop` really stops the job (cl_suspend, SC_EX branch: kill(0, SIGTSTP)) and `fg` goes on with the script. Fable's view: follow nvi at least by not failing (no message, go on); a real stop in batch is optional and cheap. See the question in section 7.
 - **Decided (user, 2026-12-08):** the batch `:stop` / `:suspend` part follows nvi: the script goes on ([D369](#D369)). `:sub` / `:vg` are still undecided.
 - Fixed (2026-12-08, user: the batch part follows nvi): batch :stop, :suspend, :su, :st and their ! forms stop the job with SIGTSTP, as nvi's cl_suspend does; the script goes on after fg, or at once where nothing can stop it. Autowrite and the readonly refusal apply. :sub / :vg are still undecided. Tests: TestRun_exBatchStopGoesOn, TestBatchStopStopsTheJob.
@@ -4415,6 +4416,7 @@ additions and 11 corrections (listed at the end of this section).
   - Home / End as `\E[H` / `\E[F`: the insert ends, the bell, the next key runs as a command (`"alphabeta"`).
   - Home / End as `\EOH` / `\EOF`: the insert ends and `O` opens a line above holding `Hx` / `Fx`.
   - govi stays in insert mode and enters the x in every case. Choices: keep govi, or copy nvi (results depend on terminfo and are mostly a bell and stray commands).
+- Note (2026-12-30): govi ignores Home and End in insert mode, as it does Insert, PgUp and PgDn: `x` typed after them goes in where the cursor was. The "govi:" line above says otherwise.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #42
 
 <a id="D224"></a>
@@ -7123,6 +7125,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no message, exit 0; the truncated temp file was renamed over the file, modified was cleared and the recovery file deleted.
 - Reproduced: Gemini code review (G-1), re-run by the main session, 2026-12-08
 - Fixed (2026-12-08, user: fix the confirmed review bugs): writes go through a 64 KiB buffer (also Gemini G-34, two unbuffered syscalls per line before); every write, flush, fsync (regular files only, as nvi) and close is checked. A failure reports nvi's "Error: name: \<strerror>", removes the temp file so the old file stays whole (nvi's truncation is not copied), keeps the buffer modified and the recovery file, and `:wq` does not quit. The in-place fallback (iOS) adds nvi's "WARNING: FILE TRUNCATED" when it did truncate. Left: in the terminal the emergency signal handler still kills govi on SIGXFSZ ([D406](#D406)); filters ignore write errors on the child's stdin. Tests: engine/writefail_test.go TestWriteFailUnderFileSizeLimit, TestWriteAppendDevNull, TestWriteLargeBufferExact; cmd/govi/batchwrite_test.go TestRun_exBatchWriteFail.
+- Note (2026-12-30): since [D522](#D522) a write goes into the file itself, so a write to another file that fails leaves that file cut short, with "WARNING: FILE TRUNCATED", as in nvi. The file being edited is still protected: `:wq` past the limit is refused and it stays whole.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-1, G-34)
 
 <a id="D405"></a>
@@ -7150,6 +7153,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: gwrite fix agent, 2026-12-08
 - Notes: part of Gemini G-15 (the emergency handler); if SIGXFSZ is not caught there, the checked write path of [D404](#D404) reports EFBIG.
 - Fixed (2026-12-08, with [D422](#D422)): the emergency handler no longer catches SIGXFSZ; the Go runtime ignores it, so the write fails with EFBIG and govi says "Error: g2: File too large." and keeps running, with the old file kept. Without the trap nvi is killed (exit 153); govi reports the error in both cases (keep govi: losing the session is an nvi defect). Checked in goterm under `ulimit -f 1`.
+- Note (2026-12-30): since [D522](#D522) `g2` is cut short (1024 bytes under `ulimit -f 1`), as in nvi. govi still survives and reports the error.
 - Found by: gwrite fix agent
 
 <a id="D407"></a>
@@ -7535,6 +7539,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: reads until memory runs out (10.9 GB heap after 2 s, engine/startup.go). Startup files are bounded by their ownership checks only.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
 - Fixed (2026-12-09, user: fix one at a time): :source and the startup files (.nexrc, .exrc, EXINIT/NEXINIT :so) read through one routine, as nvi's ex_source: open, fstat, over 1 MB is "Error: name: Cannot allocate memory", then st_size bytes are read; a short or failed read is "Input/output error". :so /dev/zero is an empty script; a FIFO waits for a writer and reads nothing (as nvi). Tests: engine/sourceread_test.go TestSourceReadsStSizeD434, TestStartupSourceBoundedD434.
+- Note (2026-12-30): govi's `:so` of a FIFO no longer waits for a writer ([D572](#D572)); nvi's does.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-23); verified 2026-12-08
 
 <a id="D435"></a>
@@ -8983,6 +8988,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt3 (vicmds F6, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: nvi looks buggy (a stray NUL is written to the buffer). `l2RXY` matches. The first report also named `$3C` and `wc2$`; the cross-check found those are a different effect (see [D004](#D004), [D281](#D281), [D043](#D043)): `$3CXY` on `abc` matches. The same happens from further left when the repeats run past the end of the line (`$h2RXY`).
 - KEEP (user, 2026-12-29): a NUL that was not typed must not get into the file. Do not ask about it again.
+- Note (2026-12-30): `l2RXY` matches on a longer line (`abcdef`), not on `abc`: there nvi writes the NUL (`aXYXY^@`) and govi does not.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D537"></a>
@@ -9715,6 +9721,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: the `;` makes line 9 the current line; the command fails, the cursor goes to line 1, column 0, and the next key only dismisses the messages.
 - govi: "Illegal address: only 3 lines in the file"; the cursor goes to the last line, and the next key is a command.
 - KEEP (user, 2026-12-24): line 1 is only where nvi's vi/v_ex.c goes when the current line does not exist. With an address that exists (`:3;9p`) both leave the cursor there.
+- Note (2026-12-30): the message for `:9;1p` is "The second address is smaller than the first.", the first of the two that nvi gives.
 - Found by: diff fuzz, 2026-12-24
 
 <a id="D592"></a>
