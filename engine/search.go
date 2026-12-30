@@ -368,10 +368,18 @@ func (e *Engine) runSearchLine(line string, dir searchDir) error {
 		e.scr.clampCursor()
 		// / and ? are V_ABS_C: set the previous context if the line or column moved.
 		e.setPrevContext(prev, e.scr.cursor, absCol)
+		// j and k keep the column of the match (nvi V_RCM_SET), as after n.
+		// The line was finished at the prompt, so finishCommand did not run.
+		e.scr.setRCM()
+		e.scr.desiredEOL = false
 		// nvi pushes the z command (with the line number as its count) as
 		// unmapped input that runs after the search.
+		msg, kind := e.scr.msg, e.scr.msgKind
 		for _, r := range zKeys {
 			m.key(e, KeyEvent{Rune: r})
+		}
+		if e.scr.msg == "" {
+			e.scr.msg, e.scr.msgKind = msg, kind // "Search wrapped"
 		}
 		return nil
 	}

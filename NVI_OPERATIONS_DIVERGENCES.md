@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D621).
+  (D248-D622).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D621, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D622, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 621 (D001-D621). D258-D621 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 622 (D001-D622). D258-D622 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -779,6 +779,7 @@ These were not given a level:
 - [KEEP] level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message above the command's output, nvi loses it -- decided: keep govi
 - [KEEP] level 4: [D620](#D620) -- a filter whose command is killed by a signal: nvi replaces the lines with what it wrote, govi keeps the lines -- decided: keep govi
 - [FIXED] level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
+- [FIXED] level 2: [D622](#D622) -- after / or ?, j and k use the column from before the search
 
 ### nvi-bug group
 
@@ -798,7 +799,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D621 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D622 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -3164,8 +3165,9 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - **Decided -- deferred -- do not fix without discussion:** `leftright` was deliberately deferred: "do NOT fix without discussion". Decided by: earlier session. Source: qa/CORNERS.md Part C #3.
 - **Decided (user, 2026-12-09):** implement leftright and sidescroll as nvi (low importance).
-- Fixed (2026-12-09, user: implement leftright and sidescroll as nvi (low importance)): with `leftright` set every line takes one screen row and the screen shifts sideways as vs_paint 7e does: the shift steps by `sidescroll` (a large value puts the cursor column at the left), resets when the screen is filled from a line (z, G, ^F, ^B, jumps) and is kept by ^E, ^Y, ^D, ^U, j and k. Shifted rows have no line number or `~`, list's `$` shows only when the line ends on the row, and tabs are measured from the row. The ruler and remembered column use nvi's vs_column, including its 8-column shortfall with `number` (`1,112`). The colon line scrolls the same way on its row. In engine/, for both the terminal and GoVi.app. Over 64 goterm cases match at 24x80, 10x20 and 8x30. Left: a burst of keys shifts per key (nvi skips refresh while keys wait); wide characters not compared (the local nvi shows bytes); tabs when cols is not a multiple of tabstop use govi's column rule; wrapmargin does not use vs_column; incremental search does not shift the match into view; [D492](#D492), [D493](#D493). Tests: engine/leftright_test.go (TestLeftRightShift, TestLeftRightOff, TestLeftRightRuler, TestLeftRightRowStart, TestLeftRightScrollKeepsShift, TestLeftRightColonLine, TestLeftRightLayout, TestLeftRightNoTabCut, TestLeftRightShiftMath); frontend/tcell/leftright_test.go (TestLeftRightPaint, TestLeftRightColonPaint, TestLeftRightSplitPaint); frontend/grid/leftright_test.go TestLeftRightLocate.
+- Fixed (2026-12-09, user: implement leftright and sidescroll as nvi (low importance)): with `leftright` set every line takes one screen row and the screen shifts sideways as vs_paint 7e does: the shift steps by `sidescroll` (a large value puts the cursor column at the left), resets when the screen is filled from a line (z, G, ^F, ^B, jumps) and is kept by ^E, ^Y, ^D, ^U, j and k. Shifted rows have no line number or `~`, list's `$` shows only when the line ends on the row, and tabs are measured from the row. The ruler and remembered column use nvi's vs_column, including its 8-column shortfall with `number` (`1,112`). The colon line scrolls the same way on its row. In engine/, for both the terminal and GoVi.app. Over 64 goterm cases match at 24x80, 10x20 and 8x30. Left: a burst of keys shifts per key (nvi skips refresh while keys wait); wide characters not compared (the local nvi shows bytes); tabs when cols is not a multiple of tabstop use govi's column rule; wrapmargin does not use vs_column; incremental search did not shift the match into view (fixed 2026-12-30, below); [D492](#D492), [D493](#D493). Tests: engine/leftright_test.go (TestLeftRightShift, TestLeftRightOff, TestLeftRightRuler, TestLeftRightRowStart, TestLeftRightScrollKeepsShift, TestLeftRightColonLine, TestLeftRightLayout, TestLeftRightNoTabCut, TestLeftRightShiftMath); frontend/tcell/leftright_test.go (TestLeftRightPaint, TestLeftRightColonPaint, TestLeftRightSplitPaint); frontend/grid/leftright_test.go TestLeftRightLocate.
 - Also (hunt1, 2026-12-10): the "Left" notes confirmed 3/3; a sidescroll step that overshoots the cursor is [D505](#D505).
+- Fixed (2026-12-30, user: follow nvi): with `searchincr` the screen shifts to the match while the pattern is typed, as txt_isrch's refresh does, and back when the search is given up. A pattern typed so fast that nvi skips the refreshes in between can leave the screen where it was a key earlier. The `wrapmargin` difference was not found again (6 cases). Test: engine/leftright_test.go TestLeftRightSearchIncr.
 - Found by: options "leftright -- not implemented (long lines still wrap)"
 
 <a id="D144"></a>
@@ -10111,6 +10113,20 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: typed in one burst (`^Gx`) the two are the same. "Search wrapped" in a map is withheld by decision ([D201](#D201)).
 - Fixed (2026-12-29, user: follow nvi): nvi's vi loop resolves messages only when no mapped key waits (vi/vi.c, vs_resolve), so they stay until the map ends, joined with "; " while they fit on the status row (vs_msg), else on lines that wait for a key; a message after a colon command's starts a new line. govi had treated each as the file status after `:e`, which goes after one more command ([D513](#D513)). A prompt or text input in the map takes the row, and so does scrolling. The change report of a map whose later command fails (`6ddj6ddj`) came one key late; now it comes at once. 134 cases compared. Left, all nvi's doing: after a prompt in the map nvi leaves its text on the row and writes the next message behind it (`:f          ; n: unmodified: ...`), or shows it as a line of its own and waits; after a scroll the next message starts with a stray "; "; and when a second line of messages comes up in mid-map its prompt swallows the next key of the map (`:f<CR>^Gx` does not delete), where govi asks at the end of the map and runs every key. When a map goes to another screen and on, that screen's file status stays one command longer than in nvi. Test: engine/mapmsgs_d621_test.go.
 - Found by: comparison for [D014](#D014), 2026-12-29
+
+<a id="D622"></a>
+
+### D622 -- After / or ?, j and k use the column from before the search [FIXED]
+- Kind: behavioral
+- Operation(s): `/` `?`, then `j`, `k` and the other commands that keep the column
+- Fixture: "one two three", "abcdefghijklmn"
+- Keys: `/two<CR>j`
+- nvi: the cursor goes to column 4 of line 2, under the match, as after `n`.
+- govi: column 0 of line 2, the column before the search; after `$` it went to the end of the line.
+- Reproduced: 2026-12-30, 6 of 6; in 0.8.0 too
+- Notes: `n`, `N`, `^A` and a search as the motion of an operator were right.
+- Fixed (2026-12-30): a search that succeeds sets the column (nvi V_RCM_SET), with a line offset the first nonblank's; a failed one leaves it. Also, `/pat/z.` keeps "Search wrapped", which the z command had cleared. Checked: 20 cases, with `searchincr`, `leftright`, `number`, tabs and an empty pattern. Test: engine/searchincr_test.go TestSearchKeepsColumn.
+- Found by: comparison for [D143](#D143), 2026-12-30
 
 ## Excluded / not counted
 

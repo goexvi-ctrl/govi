@@ -354,7 +354,7 @@ auditing reads of each name outside `engine/options.go`.
 | `ignorecase` | yes | ✅ | ✅ | |
 | `inputencoding` | yes | ⚙️ | ⚙️ | stored (default from the locale); no conversion |
 | `keytime` | yes | ✅ | ✅ | map-prefix wait in tenths of a second (default 6); after it the typed prefix is used as is; 0 never times out |
-| `leftright` | yes | 🟡 | 🟡 | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Open: D143 a burst of keys shifts per key (nvi skips the refresh while keys wait); tabs when the width is not a multiple of `tabstop` use govi's column rule; `wrapmargin` does not use nvi's column rule; incremental search does not shift the match into view. Deliberate difference (D492, D493): nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed |
+| `leftright` | yes | 🟡 | 🟡 | one screen row per line, the screen shifted sideways to the cursor in steps of `sidescroll` (nvi vs_paint 7e); a shifted row draws no line number, and no `~` past the end of the file; the colon line scrolls the same way on its one row. Open: D143 a burst of keys shifts per key (nvi skips the refresh while keys wait); tabs when the width is not a multiple of `tabstop` use govi's column rule. Deliberate difference (D492, D493): nvi hangs on a long line of tabs, and repaints text rows without line numbers while a shifted colon line is typed |
 | `lines` | yes | ✅ | ✅ | Deliberate differences: with split screens nvi sends the other screens to the background, govi keeps the layout and scales it (D142); a value larger than the terminal is laid out as large as the terminal (D506). In the GUI a value from a startup file is replaced by the window's size |
 | `lisp` | yes | ⚙️ | ⚙️ | out of scope (barely in nvi); setting or clearing it says "The lisp option is not implemented", as in nvi |
 | `list` | yes | ✅ | ✅ | |
@@ -514,9 +514,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; 1 row (`-s`) carries an open difference.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 621 entries (D001-D621).
-  497 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 124 are deliberate (kept on purpose, or out of scope, wholly or in
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 622 entries (D001-D622).
+  489 are fixed or closed (they match nvi now, apart from remainders noted in
+  Notes), 133 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
