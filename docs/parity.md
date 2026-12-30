@@ -475,7 +475,6 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 | Shell escape (`:!`, `:shell`, `!` filter) | ✅ | 🟡 | both frontends implement `RunShell`; the terminal gives `:!cmd` the terminal (`TerminalRunner`) and `:r !cmd` the terminal as its input (`TermReader`), GoVi.app shows its captured output (`bangcapture` always on; nvi has no GUI, so there is no catalog entry). |
 | Screen backgrounding (`:bg`/`:fg`) | ✅ | ✅ | engine-level screen management |
 | Redraw (`^L`/`^R`) | ✅ | — | terminal forces a full `Sync()` to recover a corrupted tty; ordinary paints still diff to changed cells and coalesce bursts (`refresh`). GUI has no tty to corrupt. Deliberate difference (D437, D105): after a wrapped colon line is shortened the terminal keeps the extra blank row until the command ends and GoVi.app drops it, where nvi leaves the erased glyphs drawn |
-| GoVi.app windows | — | 🟡 | Open: D441 a macOS window closed from another window's step skips its close prompt (the engine stays safe) |
 
 ---
 
