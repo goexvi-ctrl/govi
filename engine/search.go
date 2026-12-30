@@ -853,7 +853,7 @@ func (m *vimode) searchRepeatMotion(e *Engine, opposite bool) {
 		return
 	}
 	s.cursor = start
-	m.operate(e, op, reg, motion{to: target, promote: true, cutReq: true})
+	m.operate(e, op, reg, motion{to: target, promote: true, cutReq: true, rebang: true})
 }
 
 // searchWrapOriginErr reports a motion search that wrapped back to exactly the

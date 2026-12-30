@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D619).
+  (D248-D621).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D619, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D621, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 619 (D001-D619). D258-D619 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 621 (D001-D621). D258-D621 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -777,6 +777,8 @@ These were not given a level:
 - [FIXED] level 4: [D617](#D617) -- after `:set ro`, a new screen (`:E g`, `:N`, `:vsplit g`) is readonly too in govi, not in nvi
 - [FIXED] level 4: [D618](#D618) -- in ex mode, `^D` twice after typed text leaves ex mode and drops the text; nvi ignores the `^D`s
 - [KEEP] level 5: [D619](#D619) -- `:w|!cmd` from vi: govi shows the write message above the command's output, nvi loses it -- decided: keep govi
+- level 4: [D620](#D620) -- a filter whose command is killed by a signal: nvi replaces the lines with what it wrote, govi keeps the lines
+- level 5: [D621](#D621) -- the message of a vi command in a map is lost when the map goes on
 
 ### nvi-bug group
 
@@ -796,7 +798,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D619 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D621 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -1234,7 +1236,8 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - nvi: line 1 is also uppercased (`"C D"`).
 - govi: line 1 is unchanged (`"c d"`).
 - Reproduced: 3/3
-- Fixed (2026-12-07): the vi `!` operator sets dot when its filter runs, and `.` re-runs the last bang command over the new lines without prompting or echoing it (nvi v_filter VC_ISDOT). Test: TestDotRepeatsFilter. Left: `!n` / `!N` should also run the last bang command without a prompt ("Historical vi ran the last bang command if N or n was used"); govi prompts. `!!<Esc>` sets dot in nvi (from the source; not seen to differ in a simple case).
+- Fixed (2026-12-07): the vi `!` operator sets dot when its filter runs, and `.` re-runs the last bang command over the new lines without prompting or echoing it (nvi v_filter VC_ISDOT). Test: TestDotRepeatsFilter. `!!<Esc>` sets dot in nvi (from the source; not seen to differ in a simple case).
+- Fixed (2026-12-29, user: follow nvi), the rest of it: `!n` and `!N` run the last bang command over the lines to the next match without a prompt ("Historical vi ran the last bang command if N or n was used", vi/v_ex.c v_filter); with none yet, "No previous command to replace "!"". A command run this way or by `.` that exits nonzero no longer throws away the rest of a map. When the search wraps, govi says "Search wrapped; 6 lines added; ..." where nvi has lost the words and says "; 6 lines added; ..." (nvi bug). Tests: engine/dotrepeat_test.go TestFilterSearchRepeat; conformance `filter-n`, `filter-N`, `filter-n-dot`, `filter-n-status-map`, `filter-dot-status-map`.
 - Found by: normedit ". after !! (and !motion)"
 
 <a id="D015"></a>
@@ -10067,6 +10070,32 @@ checked; entries checked only by reading nvi's source say so.
 - Notes: the same in ex mode in both: the message, then `hi`. [D567](#D567) was this for the write `autowrite` does.
 - KEEP (user, 2026-12-29): the user asked for the write and should see that it was done, so govi shows the message, above the output, as both editors do in ex mode and nvi does for a line typed after `:` at the continue prompt. The lines that commands before the `!` printed come above the output too (they came below it: [D612](#D612)). With `bangcapture` and in GoVi.app the order is the same. Do not ask about it again. Test: `engine/bangmsgs_d619_test.go`.
 - Found by: comparison for [D567](#D567), 2026-12-29
+
+<a id="D620"></a>
+
+### D620 -- A filter whose command is killed by a signal
+- Kind: behavioral
+- Operation(s): `!` filter, `:[range]!cmd`
+- Fixture: a file of ten lines
+- Keys: `!!echo hi; kill -9 $$<CR>`; `:2,3!kill -15 $$<CR>`; `!Gkill -9 $$<CR>`
+- nvi: the lines are replaced with what the command wrote before it died: `hi`; lines 2 and 3 deleted; the whole file deleted. The message is "...: received signal: Killed". `u` brings the lines back.
+- govi: the same message, but the lines stay and what the command wrote is dropped.
+- Reproduced: 2026-12-29, 5 cases
+- Notes: a command that exits nonzero has its output put in by both. A filter whose shell cannot start keeps the lines in govi by decision ([D413](#D413)). `^C` in the editor is [D449](#D449).
+- Found by: comparison for [D014](#D014), 2026-12-29
+
+<a id="D621"></a>
+
+### D621 -- The message of a vi command in a map is lost
+- Kind: cosmetic
+- Operation(s): a map that runs a vi command that leaves a message, then another command
+- Fixture: a file of ten lines
+- Keys: `:map X ^V^Gx<CR>X`; `:map X !Gcat;false^V<CR>x<CR>X`
+- nvi: the message stays after the map: "n: unmodified: line 1 of 10 [10%]"; "cat;false: exited with status 1; 10 lines added; 10 lines deleted".
+- govi: no message; "10 lines added; 10 lines deleted".
+- Reproduced: 2026-12-29
+- Notes: typed in one burst (`^Gx`) the two are the same. "Search wrapped" in a map is withheld by decision ([D201](#D201)).
+- Found by: comparison for [D014](#D014), 2026-12-29
 
 ## Excluded / not counted
 

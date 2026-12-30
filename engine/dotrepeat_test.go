@@ -121,6 +121,36 @@ func TestDotRepeatsFilter(t *testing.T) {
 	}
 }
 
+// D014: !n and !N run the last bang command over the lines to the next match,
+// without prompting (nvi vi/v_ex.c v_filter).
+func TestFilterSearchRepeat(t *testing.T) {
+	const text = "a\nb\nc1\nd\ne1\n"
+	dotCases(t, []struct{ initial, keys, want string }{
+		{text, "!!tr a-z A-Z\r/1\r1G!n", "A\nB\nC1\nd\ne1"},
+		{text, "!!tr a-z A-Z\r/1\rG!N", "A\nb\nC1\nD\ne1"},
+		// The last command may be a :!, and '.' runs it again.
+		{text, "/1\r1G:!echo Z1\r\r!nj.", "Z1\nZ1"},
+		{text, "!!tr a-z A-Z\r/1\r1G!n4G.", "A\nB\nC1\nD\nE1"},
+		{text, "!!tr a-z A-Z\r/1\r1G!nu", "A\nb\nc1\nd\ne1"},
+		// A command that exits nonzero has still run: a map goes on.
+		{text, ":map X !njx\r!!cat;false\r/1\r1GX", "a\n\nc1\nd\ne1"},
+		{text, ":map X .jx\r!!cat;false\rX", "a\n\nc1\nd\ne1"},
+		// The keys after it are commands.
+		{text, "!!cat\r/1\r1G!nx", "\nb\nc1\nd\ne1"},
+		// !/ searches for the same pattern and still prompts.
+		{text, "!!cat\r/1\r1G!/\rtr a-z A-Z\r", "A\nB\nC1\nd\ne1"},
+	})
+	// With no command yet it fails, and changes nothing.
+	e, _, _ := newTestEngine(t, text)
+	drive(e, "/1\r1G!n")
+	if got := e.scr.msg; got != `No previous command to replace "!"` {
+		t.Errorf("!n with no last command: message %q", got)
+	}
+	if got := bufText(e); e.scr.mode != ModeCommand || got+"\n" != text {
+		t.Errorf("!n with no last command: mode %v, buffer %q", e.scr.mode, got)
+	}
+}
+
 // D212: '.' repeats an operator with a search motion, searching with the last
 // RE in the same direction and no offset (nvi vi/v_search.c v_exaddr,
 // VC_ISDOT), without prompting.

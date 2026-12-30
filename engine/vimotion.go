@@ -43,6 +43,10 @@ type motion struct {
 	// cutReq marks the motions whose d always fills the numbered buffer "1,
 	// even within a line: % ` / ? ( ) n N { } (nvi VM_CUTREQ, v_cmd.c).
 	cutReq bool
+	// rebang marks n and N: ! with one of them runs the last bang command
+	// without prompting (nvi vi/v_ex.c v_filter, "Historical vi ran the last
+	// bang command if N or n was used as the search motion"; D014).
+	rebang bool
 	// back marks a forward word motion that ended before the cursor: nvi
 	// swaps the range, and y then leaves the cursor where it was (m_final
 	// is the motion's start; D382).

@@ -98,11 +98,11 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 			e.viCommandFailed()
 			return
 		}
-		if m.replaying {
-			// '.' does not prompt: it runs the last bang command over the
-			// new lines, without echoing it (nvi vi/v_ex.c v_filter,
-			// VC_ISDOT, expands "!" with argv_exp1). With no bang command
-			// yet -- the dot command was an abandoned !! -- that expansion
+		if m.replaying || mot.rebang {
+			// '.', !n and !N do not prompt: they run the last bang command
+			// over the new lines, without echoing it (nvi vi/v_ex.c
+			// v_filter expands "!" with argv_exp1 for VC_ISDOT and for an n
+			// or N motion; D014). With no bang command yet that expansion
 			// fails: "No previous command to replace "!"".
 			cmd, _, err := e.expandBang("!")
 			if err == nil {
@@ -110,7 +110,10 @@ func (m *vimode) operate(e *Engine, op, reg rune, mot motion) {
 			}
 			if err != nil {
 				s.msg, s.msgKind = err.Error(), MsgError
+				return
 			}
+			m.changed = true // sets dot even if the lines came back the same
+			m.cmdRan = true
 			return
 		}
 		e.startFilter(l1, l2)

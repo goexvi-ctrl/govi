@@ -13,6 +13,12 @@ var viConformanceCases = []struct {
 	keys  string
 }{
 	{"delete-char", "hello world\n", "x"},
+	// D014: !n and !N run the last ! command without prompting.
+	{"filter-n", "a\nb\nc1\nd\ne1\n", "!!tr a-z A-Z\r/1\r1G!n"},
+	{"filter-N", "a\nb\nc1\nd\ne1\n", "!!tr a-z A-Z\r/1\rG!N"},
+	{"filter-n-dot", "a\nb\nc1\nd\ne1\n", "!!tr a-z A-Z\r/1\r1G!n4G."},
+	{"filter-n-status-map", "a\nb\nc1\nd\ne1\n", ":map X !njx\r!!cat;false\r/1\r1GX"},
+	{"filter-dot-status-map", "a\nb\nc1\nd\ne1\n", ":map X .jx\r!!cat;false\rX"},
 	{"delete-count", "hello world\n", "3x"},
 	{"delete-word", "hello world\n", "dw"},
 	{"delete-word-eol", "foo\nbar\n", "dw"},

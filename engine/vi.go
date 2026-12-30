@@ -162,7 +162,11 @@ type vimode struct {
 	cmdBells int
 	// cmdErr marks the current command as failed when it rings no bell
 	// and leaves no error message (z or Z with an unknown key).
-	cmdErr    bool
+	cmdErr bool
+	// cmdRan marks a filter that ran without a prompt (!n, or '.' of a !):
+	// the command worked, though its utility may have left an error message
+	// (nvi ex_bang: "The ! commands never return an error").
+	cmdRan    bool
 	atErr     bool
 	replaying bool
 	changed   bool // current command modified the buffer
@@ -236,6 +240,7 @@ func (m *vimode) key(e *Engine, ev KeyEvent) {
 			}
 			m.cmdBells = e.bells
 			m.cmdErr = false
+			m.cmdRan = false
 			m.atErr = false
 			e.logCorrectSet = false
 		}
@@ -363,6 +368,9 @@ func (m *vimode) cmdFailed(e *Engine, ev KeyEvent, start, atName, rChar bool) bo
 	}
 	if atName {
 		return m.atErr
+	}
+	if m.cmdRan {
+		return false
 	}
 	s := e.scr
 	return m.cmdErr || e.bells != m.cmdBells || s.msgKind == MsgError && s.msg != "" && s.msg != searchWrappedMsg
