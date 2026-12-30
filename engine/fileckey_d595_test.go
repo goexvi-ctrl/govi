@@ -57,3 +57,23 @@ func TestFilecControlCharacterD595(t *testing.T) {
 		}
 	}
 }
+
+// After a ^V the filec and cedit characters are not looked at, so a quoted
+// <newline> ends the line also when it is the filec character (nvi v_txt.c).
+func TestFilecQuotedNewlineD595(t *testing.T) {
+	for _, opt := range []string{"filec", "cedit"} {
+		e, _, path := newTestEngine(t, "x\n")
+		dir := filepath.Dir(path)
+		if err := os.WriteFile(filepath.Join(dir, "hello"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		e.SetCwd(dir)
+		e.scr.opts.s[opt] = "\n"
+		drive(e, ":e he")
+		e.Input(KeyEvent{Rune: 0x16})
+		e.Input(KeyEvent{Rune: 'j', Mods: ModCtrl})
+		if got := filepath.Base(e.scr.name); got != "he" || len(e.scr.colon) != 0 {
+			t.Errorf("%s: file %q, line %q, want the file he", opt, got, string(e.scr.colon))
+		}
+	}
+}

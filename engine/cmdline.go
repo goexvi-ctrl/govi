@@ -37,7 +37,8 @@ type colonEditOpts struct {
 func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 	s := e.scr
 
-	if s.cmdLiteralNext {
+	quoted := s.cmdLiteralNext
+	if quoted {
 		s.cmdLiteralNext = false
 		// A quoted <newline> still ends the line (nvi v_txt.c applies
 		// Q_VTHIS to every key but K_NL), so ":map ^V^J dd" runs ":map"
@@ -108,7 +109,7 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 	if pastedTab {
 		ev = KeyEvent{Rune: '\t'}
 	}
-	if opts.onCedit != nil && !pastedTab && !bsQuote && e.ceditTriggerKey(ev) {
+	if opts.onCedit != nil && !pastedTab && !quoted && !bsQuote && e.ceditTriggerKey(ev) {
 		fc := s.opts.Str("filec")
 		ce := s.opts.Str("cedit")
 		if fc == "" || fc[0] != ce[0] || len(s.colon) == 0 {
@@ -121,8 +122,8 @@ func (e *Engine) colonEditKey(ev KeyEvent, opts colonEditOpts) {
 
 	// The filec character too comes before the meaning a control character
 	// has here: with filec ^W, ^W completes a name (nvi v_txt.c; D595).
-	// After a '\\' both are ordinary characters.
-	if opts.filec && !pastedTab && !bsQuote && e.colonFilecKey(ev) {
+	// After a '\\' or a ^V both are ordinary characters.
+	if opts.filec && !pastedTab && !quoted && !bsQuote && e.colonFilecKey(ev) {
 		if kind, from := e.colonCompleteAt(); kind != completeNone {
 			e.colonComplete(kind, from)
 			return
