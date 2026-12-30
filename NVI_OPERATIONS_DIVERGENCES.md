@@ -3279,6 +3279,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - Reproduced: 3/3
 - Correction from the re-check of earlier documents (section 12): the direction looks stale. With `warn` on, `"x:!echo hi\r\r"` leaves govi with "File modified since last write." on the status row and nvi with an empty status row (parity, 3/3). GOTERM #57 (FIXED 2026-07-11) added the warning. Recheck which side prints what, and where.
 - Fixed (2026-12-08): with warn set and the buffer modified, "File modified since last write." comes before the `:!` output, and `:!cmd` always shows the output page and waits, even for `:!true`. Left: nvi leaves the editor display and runs the command on the terminal's normal screen, with the terminal as its stdin; govi captures the output and draws it over the vi screen, so commands that read input could not be used: fixed with [D307](#D307) (GoVi.app keeps the capture through the forced `bangcapture`). D302's exit-status message is KEEP. Test: engine/exprint_test.go TestBangWarnAndWait.
+- nvi bug, not copied (regression check, 2026-12-30): a second `:!` whose command is changed by expansion, typed with `:` at the continue prompt (`:!echo hi`, then `:!!`), prints a lone "!" and then the output over the command it shows again ("hicho hi"). govi prints "hi".
 - Found by: options "warn -- no \"File modified since last write.\" before :!"; exedit "! filter -- batch-only/cosmetic"
 
 <a id="D150"></a>
@@ -4778,6 +4779,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: NVI_CORRECTNESS_REVIEW #24-#27 N/A ("single-screen").
 - Notes: uncertain; may be an oracle quirk. `Q` + `vi` and `Q` + `q` without a split match. Ex-mode layout is [D176](#D176).
 - Fixed (2026-12-07): not an oracle quirk. Leaving vi for ex sends the other screens to the background, as in nvi v_dtoh ('N screens backgrounded; use :display to list them'). :vi returns to the one screen at full size. An ex-mode :q that brings a background screen back keeps its status line. Test: TestQBackgroundsOtherScreens.
+- nvi bug, not copied (regression check, 2026-12-30): after `:vs`, `Q` and `q` the bottom row still has the labels of both old screens, in inverse video. govi shows the one file's status line.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #24/#25
 
 <a id="D246"></a>
@@ -4793,6 +4795,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: GOTERM #47 FIXED 2026-06-30 (split screens).
 - Notes: gd2 and corr saw the same with `:E` and `:vs`. [D193](#D193) is the file-entry message text.
 - Fixed (2026-12-08): split status messages are cut to each screen's width counting the trailing newline, as nvi's msgq_status does; `:vsplit` at 80 and 20 columns, `:E`, `:vsplit #`, `:vsplit t2` and ^W match. Test: engine/splitstatus_test.go TestTruncateSplitStatus.
+- nvi bug, not copied (regression check, 2026-12-30): after `:vsplit` with a long name, one character of the typed command stays in the divider column of the status row. govi has a blank there.
 - Found by: gd1: GOTERM_DIVERGENCES.md #47; gd2: GOTERM_DIVERGENCES.md #47; corr: NVI_CORRECTNESS_REVIEW #26/#27
 
 <a id="D247"></a>
@@ -5544,6 +5547,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: exoutput fix agent (goterm)
 - Notes: not nvi-bug reviewed.
 - Fixed (2026-12-08): ex output in a split screen is drawn inside the screen that ran the command, with the divider and prompt in reverse video, in the tcell and grid frontends (`:E`, `^W`, `:1,3p`, `:1,9p` paging, `:vs`). Tests: engine/exprint_test.go TestSplitOutputInScreen; frontend/grid TestSplitOutputDrawnInScreen; frontend/tcell TestSplitOutputPaintedInScreen.
+- nvi bug, not copied (regression check, 2026-12-30): when the output in a `:vs` screen has been dismissed, the `~` rows it covered are painted in inverse video, also after `^L`. govi paints them plain.
 - Found by: D071/D215/D196/D197/D104/D177/D155/D156/D245/D235/D038 fix agent
 
 <a id="D298"></a>
@@ -5868,6 +5872,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: edits a file named "g.txt|zzz".
 - Reproduced: D192 fix agent (oracle probe), 2026-12-08
 - Fixed (2026-12-08, user: split the same way nvi does): a `|` ends ex commands as in nvi's ex_cmd. Only `!`, `:g`, `:v`, `:r !` and `:w !` (a blank, then `!`) take the rest of the line. `:e`, `:ex`, `:n`, `:vs` and vi-mode `:vi` take their `+cmd` to the first unquoted blank, then split. `:s` skips its RE and replacement. A ^V (also ^Q, but not in `:source`, exrc, EXINIT or `-c`) quotes a `|` or newline and is dropped; a backslash quotes nothing (`:e g\|h` is `:e g\` then `:h`). A `+cmd` is put in front of the rest of the line with nothing between (`:e +2 f|zzz` runs `2zzz`, as nvi's "Prepend the + command"); ^V, not a backslash, quotes a blank in it, and a bare `+` runs nothing. After `:e f|cmd`, f's status line follows cmd's messages, except after a switch to a new screen. Not copied: a ^V inside a `+cmd` corrupts nvi's command buffer (`:e +set^V ts=3 g.txt` sets ts=33 and edits `g.tx`; `e +2^V m.txt|p` is a bus error). Checked: screen probes 39 -> 53 of 90 matching, batch 11 -> 18 of 26; what is left is D193, D295/D158, D101, D222, `:mk` option differences and [D332](#D332)-[D337](#D337). Tests: engine/barsplit_test.go (TestBarSplitRule, TestEditBarRunsRest, TestEditPlusCmdJoinsRest, TestNewScreenBarNoStatus, TestExMoreCommandsQuote).
+- nvi bug, not copied (regression check, 2026-12-30): `:w o|2d` and `:r g.txt|1d` lose the message of the write or the read and leave a lone "."; after `:E g.txt|2` the status row has only the file name; `:E g.txt|2|zzz` shows the continue prompt without the error. govi shows each message in full.
 - Found by: D192 fix agent
 
 <a id="D320"></a>
@@ -6942,6 +6947,7 @@ checked; entries checked only by reading nvi's source say so.
 - **Decided (user, 2026-12-08):** follow the proposal above.
 - Fixed (2026-12-08): "Error: " comes before the place ("Error: EXINIT, 1: ..."), also in :so files and -c; an address before a file is read in gives "Command failed, no file read in yet."; an M_INFO message from a startup source has no place. Tests: engine TestStartupSysErrPrefixD390, TestStartupNoFileMessagesD390, TestStartupScriptNoFileYet.
 - Fixed (2026-12-30, user: follow nvi), found by the regression check: an error in a file that EXINIT or .exrc reads with `:so` names only that file (`sub, 2: The foo command is unknown`); govi put the startup source in front as well (`EXINIT, 1: sub, 2: ...`). An M_INFO message from a sourced file ("The tags stack is empty") has no place and is not inverse, wherever the `:so` was given. Left, an nvi slip: once a sourced file has ended without an error, nvi goes on using its name and counting its lines, so `so sub` on line 1 of .exrc and an error on line 2 gives `sub, 4: ...`; govi names .exrc, 2. Test: engine/startsource_d390_test.go TestStartupSourcedErrorPlaceD390.
+- nvi bug, not copied (regression check, 2026-12-30): when the last line of `.exrc` fails, a second error follows, ". The  command is unknown.", and the first keys typed are lost. govi gives the one error.
 - Found by: research agent r4excfg
 
 <a id="D391"></a>
@@ -7587,6 +7593,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: no message; the dirty flag is cleared, so the stale recovery file is not retried until the next change (engine/recovery.go syncRecovery); a failed first write leaves an empty placeholder; no Sync before the rename, so a power loss can leave an empty recovery file.
 - Reproduced: verification agent vfile (throwaway Go test), 2026-12-08, at 04a0b6e
 - Fixed (2026-12-09, user: fix one at a time): a recovery file that cannot be written is reported as nvi does and recovery is turned off for that file (shared by its split screens), as nvi clears F_RCV_ON. First change: "Error: `<recdir>`: \<reason>" or "Error: Preservation failed: `<file>`: \<reason>", then "Modifications not recoverable if the session fails". Later write: "Error: File backup failed: `<recovery file>`: \<reason>", once; the last good recovery file is kept. :preserve then says "Preservation of this file not possible"; only a new edit of the file (:e!) turns recovery on again, not :w (as nvi). Each write goes to a temporary file that is fsynced, then renamed (directory fsynced), so no empty or partial recovery file is left. A report raised while a prompt or the colon line is up is shown with the next command. Left: nvi reports an unwritable recdir when the file is opened ([D455](#D455)); a recdir made unwritable after the first change stops govi (atomic rename) where nvi goes on writing its backing file in place. Tests: engine/recoveryfail_test.go TestRecoveryFirstWriteFailsD435, TestRecoveryLaterWriteFailsD435, TestRecoveryWriteFaultD435, TestPreserveSyncFailsD435, TestRecoveryOffPerFileD435, TestRecoveryFailExModeD435, TestRecoveryFailShownLaterD435; cmd/govi TestRun_exBatchWriteFail.
+- nvi bug, not copied (regression check, 2026-12-30): when the recovery directory cannot be written at the first change, nvi reports it and does not make that change (the first `x` is lost), though `:f` says "modified". govi reports it and makes the change.
 - Found by: Gemini code review (GOVI_REVIEW_GEMINI.md, G-9); verified 2026-12-08
 
 <a id="D436"></a>
@@ -8047,6 +8054,7 @@ checked; entries checked only by reading nvi's source say so.
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): a cscope that exits during parse shows the fragment already read as `<dir>: "..."`, then `Error: <dir>: Input/output error`, drops that connection, and does not query later ones. Left: [D491](#D491). Tests: engine TestCscopeDiesMidQueryD452, TestCscopeDieNewlineD468, TestCscopeDieStopsLaterConnectionsD468.
 - Fixed (2026-12-30, user: follow nvi), found by the regression check: with several connections the newest comes first (nvi LIST_INSERT_HEAD), so it is number 1 for `:display connections` and `:cs kill`, and `:cs find` asks it first and lists its matches first; govi kept the order in which they were added. Also for those CSCOPE_DIRS starts. Test: engine/cscope_d452_test.go TestCscopeNewestFirstD468.
+- nvi bug, not copied (regression check, 2026-12-30): after `:cs kill` of a connection that is not the newest, `:cs find` can hang. The cause was not traced. govi finds the tag.
 - Found by: fixd452 agent
 
 <a id="D469"></a>
@@ -8437,6 +8445,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt2 (batch 3/3 for each form; Q-mode screen 1/1), main session (batch, HEAD 788fb7d), 2026-12-10
 - Notes: not an nvi bug. Boundaries that already match: a quit refused for a modified buffer discards the rest in both (the refusal text is [D194](#D194)); `w|p` and `e g.txt|p` continue in both ([D319](#D319)). [D466](#D466) is the `:g` / `:v` case.
 - Fixed (2026-12-10, follow nvi): a quit that succeeds (`q`, `quit`, `q!`, `wq`, `wq!`, `x`, `xit`) does not run the rest of a `|` line, including when the quit only closes one screen of a split. A refused quit still discards the rest. `:w` and `:e` still continue; `:g` / `:v` is unchanged ([D466](#D466)). Tests: engine/quitbar_d495_test.go TestQuitStopsBar, TestQuitBarBoundaries, TestQuitStopsBarInViAndQ.
+- nvi bug, not copied (regression check, 2026-12-30): when `:q|d` closes one screen of a split, the status row says "The  command is unknown.", with no command name. govi shows the status line of the screen that remains.
 - Found by: hunt2
 
 <a id="D496"></a>
