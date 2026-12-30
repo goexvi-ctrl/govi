@@ -148,7 +148,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `e` | yes | ✅ | ✅ | move to end of word |
 | `f` | yes | ✅ | ✅ | forward char search in line |
 | `h` | yes | ✅ | ✅ | move left |
-| `i` | yes | ✅ | ✅ | insert before cursor. Input mode: see the note below the tables. |
+| `i` | yes | ✅ | ✅ | insert before cursor. Deliberate difference (D632, `R` too): on a tab the cursor goes at once to the tab's first column, where the text goes in; nvi leaves it at the tab's end until the next key. Input mode: see the note below the tables. |
 | `j` | yes | ✅ | ✅ | move down |
 | `k` | yes | ✅ | ✅ | move up |
 | `l` | yes | ✅ | ✅ | move right |
@@ -513,9 +513,9 @@ Differences that belong to no single command or option above.
   historic `+cmd`/`-` forms; all rows match apart from deliberate differences.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
-- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 631 entries (D001-D631).
+- **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 632 entries (D001-D632).
   490 are fixed or closed (they match nvi now, apart from remainders noted in
-  Notes), 141 are deliberate (kept on purpose, or out of scope, wholly or in
+  Notes), 142 are deliberate (kept on purpose, or out of scope, wholly or in
   part) and none is open.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first

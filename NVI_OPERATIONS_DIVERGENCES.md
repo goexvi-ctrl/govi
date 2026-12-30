@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D631).
+  (D248-D632).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D631, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D632, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 631 (D001-D631). D258-D631 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 632 (D001-D632). D258-D632 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -789,6 +789,7 @@ These were not given a level:
 - [KEEP] level 5: [D629](#D629) -- quitting after a `:!cmd` leaves the cursor on a new line below the old continue prompt; nvi at the start of the prompt's line -- decided: keep
 - [KEEP] level 4: [D630](#D630) -- in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at its own line; nvi takes the following lines into the replacement or the pattern -- decided: keep
 - [FIXED] level 4: [D631](#D631) -- a shell command run at startup after other output: the output before it is lost or comes after it -- decided: follow nvi
+- [KEEP] level 5: [D632](#D632) -- after `i` or `R` on a tab the cursor is at the tab's first column, where the text goes in; nvi leaves it at the tab's end until the next key -- decided: keep
 
 ### nvi-bug group
 
@@ -808,7 +809,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D631 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D632 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -969,6 +970,7 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D628](#D628) | KEEP | cscope connections are shared by all screens; in nvi each screen has its own and a new one starts with none | user (2026-12-30) |
 | [D629](#D629) | KEEP | quitting after a `:!cmd` ends the continue prompt's line, so the shell's prompt has a line of its own; nvi writes the shell's prompt over it | user (2026-12-30) |
 | [D630](#D630) | KEEP | in a `:so` file, a `:s` or `/pat` without its closing delimiter ends at the end of its line, as when typed; nvi puts the lines after it into the replacement or the pattern | user (2026-12-30) |
+| [D632](#D632) | KEEP | `i` or `R` on a tab puts the cursor at the tab's first column, where the text goes in; nvi leaves it at the tab's end until the next key | user (2026-12-30) |
 
 Not in any entry: visual mode `v`/`V` exists in govi (nvi has none; accepted, out of
 the comparison), and govi-only flags and options (`-n`, `-N`, `-g`/`-G`, `-h`; the 13 options listed
@@ -7363,6 +7365,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: motion fix agent, 2026-12-08
 - **Decided (user, 2026-12-09):** follow nvi.
 - Fixed (2026-12-09, user: follow nvi): the ruler and the split modeline show the column the cursor is drawn in (nvi vs_column), "1,8" on a leading tab, the tab's first column in text input; on a wide character the cursor's cell (not compared: the local nvi shows bytes). Test: engine/keysdisp_test.go TestRulerTabColumn.
+- Note (2026-12-30): the cursor right after `i` or `R` on a tab is [D632](#D632).
 - Found by: motion fix agent
 
 <a id="D420"></a>
@@ -10305,6 +10308,20 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 2026-12-30 (75 cases)
 - Fixed (2026-12-30, user: follow nvi): before a shell command runs, the startup output so far is written on the terminal (engine flushStartupOut, TerminalRunner.StartupWrite). A lone `:!cmd` still writes where the editor was started, as in nvi. The ^C is reported as in nvi, also in a file read with `:so` at startup. Left: `:sh` in EXINIT crashes nvi when the shell ends; ^C during `-c '%!sleep 9'` empties the file in nvi, not in govi; a `-c` command after an interrupted EXINIT runs in govi. Tests: engine/startshell_d631_test.go; cmd/govi TestPtyStartupShell.
 - Found by: regression check of all entries (2026-12-30), under [D247](#D247)
+
+<a id="D632"></a>
+
+### D632 -- The cursor right after `i` or `R` on a tab [KEEP]
+- Kind: cosmetic
+- Operation(s): `i`, `R` with the cursor on a tab
+- Fixture: `"a\tx\n"`
+- Keys: `l`, `i`, then `q`
+- nvi: after the `i` the cursor stays at the tab's last column (screen column 8, where it is in command mode, and `ruler` says "1,8"), though the text will go in at the tab's first column. The next key puts it right: after `q` it is behind the "q".
+- govi: the `i` moves the cursor to the tab's first column (column 2, `ruler` "1,2"), where the "q" then appears.
+- Same in both: the text that results, the cursor after the next key, and `a` on a tab.
+- Reproduced: 2026-12-30 (7 cases)
+- KEEP (user, 2026-12-30): nvi's cursor is not where the text goes in. Do not ask about it again. Test: engine/keysdisp_test.go TestRulerTabColumn.
+- Found by: regression check of all entries (2026-12-30), under [D419](#D419)
 
 ## Excluded / not counted
 
