@@ -821,7 +821,7 @@ group), with the protected part named on their line.
 - [FIXED] [D120](#D120) -- decided 2026-12-10: follow nvi; matched already -- :display c / s
 - [FIXED] [D143](#D143) -- decided 2026-12-09: implement leftright / sidescroll (low importance); implemented 7972816
 - [D200](#D200) -- [KEEP] (2026-12-09) -- "Movement past the end-of-file"; today's fixes changed j k + - $ _ only, not the G / dd / >> cases of this entry
-- [D226](#D226) -- [KEEP - ASK FIRST] -- blank cell before "$" under list
+- [FIXED] [D226](#D226) -- decided 2026-12-29: follow nvi -- blank cell before "$" under list
 - [D236](#D236) -- [KEEP] (2026-12-09) -- ^C during a filter
 - [FIXED] [D240](#D240) -- [FIXED] -- comment option; done at the user's request, 2026-12-28
 - [FIXED] [KEEP (one-letter directories)] [D241](#D241) -- [FIXED] -- path option; done at the user's request, 2026-12-27
@@ -902,7 +902,6 @@ entry decides: `[KEEP]` there protects it whether or not it has a row here.
 | [D236](#D236) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D056](#D056) | KEEP (2026-12-09) | whole entry | earlier session |
 | [D105](#D105) | KEEP (2026-12-09) | whole entry | earlier session |
-| [D226](#D226) | KEEP - ASK FIRST | whole entry | earlier session |
 | [D135](#D135) | OUT OF SCOPE | :open :perl :perldo :tcl :script | unclear |
 | [D139](#D139) | OUT OF SCOPE | lisp, sourceany, modeline, msgcat | unclear |
 | [D247](#D247) | OUT OF SCOPE | -l lisp | unclear |
@@ -4405,7 +4404,7 @@ additions and 11 corrections (listed at the end of this section).
 
 <a id="D226"></a>
 
-### D226 -- :set list: while typing at the end of a line nvi leaves a blank cell before "$" [KEEP - ASK FIRST]
+### D226 -- :set list: while typing at the end of a line nvi leaves a blank cell before "$" [FIXED]
 - Kind: behavioral
 - Operation(s): `list` display during insert/replace at the end of a line
 - Fixture: `["a"]` ; `[""]` ; a 38- and a 39-char line ; 12x40
@@ -4416,6 +4415,7 @@ additions and 11 corrections (listed at the end of this section).
 - Earlier status: NVI_CORRECTNESS_REVIEW #4 (list / partial cell); no status given.
 - Notes: after `<Esc>` the screens match; `i` in mid-line matches.
 - **Decided -- keep govi's behavior unless the user decides otherwise (weak or disputed decision):** Same principle as D056 (the blank cell before `$` under `list`). Decided by: earlier session. Source: NOTES.md.
+- Fixed (2026-12-29, user: follow nvi; this replaces the decision above): the cursor's blank cell of [D538](#D538) comes before the `$`, with `leftright` too, and it also follows the `^` of a pending `^V` unless that covers a character (`R`, `s`). When the `$` no longer fits it goes to the next row, as in nvi. Left: after a `<BS>` nvi keeps the erased character drawn ([D056](#D056)). Test: engine/inputrow_d538_test.go.
 - Found by: corr: NVI_CORRECTNESS_REVIEW #4
 
 <a id="D227"></a>
@@ -8955,7 +8955,7 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: hunt3 (input F20, cross-check vs2), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: 79 `a` matches. Related: [D216](#D216), [D217](#D217) (a tab cut at the margin), [D394](#D394) (a message exactly the screen width).
 - Fixed (2026-12-29, user: follow nvi): while text is typed at the end of a line, the line has one more blank cell, for the cursor (nvi's CH_CURSOR, vi/v_txt.c TXT_APPENDEOL), so a line that ends at the right margin takes one more row and pushes the next lines down. In the middle of a file the cursor used to sit on the text of the next line. The row goes at `<Esc>`. The engine counts the cell in `screenLines` (`inputCell`) and the frontends get it as `DisplayLine.InputCell`. Tests: engine/inputrow_d538_test.go, TestComposeInputRow (frontend/grid), TestFrontendInputRow (frontend/tcell).
-- Kept: after a `<BS>` govi draws the row blank, without the erased character (D056). With `list` the cursor stays on the `$` ([D226](#D226)). With a `^V` pending in the last column nvi already has the extra row; govi opens it at the next key.
+- Kept: after a `<BS>` govi draws the row blank, without the erased character (D056). With `list` the `$` comes after the cell ([D226](#D226), fixed the same day).
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D539"></a>

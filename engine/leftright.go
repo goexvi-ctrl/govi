@@ -59,13 +59,14 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 	n := len(dl.Text)
 	if n == 0 {
 		if dollar && dl.List && off == 0 {
-			return []LRGlyph{{Index: 0, X: 0, Cells: []Cell{{Rune: '$'}}}}
+			return lrDollar(nil, dl.InputCell, 0, 0, width)
 		}
 		return nil
 	}
 	// Skip the columns scrolled off the left (vs_line "the hard way, for
 	// leftright scrolling screens").
 	i, inChar := 0, 0
+	input := dl.InputCell
 	if off > 0 {
 		scno := 0
 		for ; i < n; i++ {
@@ -80,6 +81,8 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 			} else {
 				i++
 			}
+		} else {
+			input = false // the cursor's cell is off the left too
 		}
 	}
 
@@ -157,6 +160,19 @@ func LeftRightLayout(dl DisplayLine, off, tabstop, width int, dollar bool) []LRG
 		}
 	}
 	if dollar && dl.List {
+		out = lrDollar(out, input, n, x, width)
+	}
+	return out
+}
+
+// lrDollar adds the $ of list mode at column x, after a line of n runes; with
+// input, a blank cell for the cursor comes before it (DisplayLine.InputCell).
+func lrDollar(out []LRGlyph, input bool, n, x, width int) []LRGlyph {
+	if input {
+		out = append(out, LRGlyph{Index: n, X: x, Cells: []Cell{{Rune: ' '}}})
+		x++
+	}
+	if x < width {
 		out = append(out, LRGlyph{Index: n, X: x, Cells: []Cell{{Rune: '$'}}})
 	}
 	return out

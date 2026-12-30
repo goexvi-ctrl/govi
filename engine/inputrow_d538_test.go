@@ -18,6 +18,12 @@ func inputRows(e *Engine) []string {
 			continue
 		}
 		cells := DisplayCells(v.Line(a.lno))
+		if s.leftright() {
+			cells = nil
+			for _, g := range LeftRightLayout(v.Line(a.lno), s.leftCol, 8, s.cols, true) {
+				cells = append(cells, g.Cells...)
+			}
+		}
 		lo := min(a.sub*s.cols, len(cells))
 		hi := min(lo+s.cols, len(cells))
 		var b strings.Builder
@@ -77,8 +83,28 @@ func TestInputCursorRow(t *testing.T) {
 		{"insert before other text", []string{"b", "2"}, 5, []step{
 			{"i" + a20[:19], []string{a20[:19] + "b", "2", "~", "~"}, 0, 19},
 		}},
+		// D226: with list the cell comes before the $.
 		{"list", []string{"1", "2"}, 5, []step{
-			{":set list\ro" + a20[:19], []string{"1$", a20[:19] + "$", "2$", "~"}, 1, 19},
+			{":set list\r", []string{"1$", "2$", "~", "~"}, 0, 0},
+			{"A", []string{"1 $", "2$", "~", "~"}, 0, 1},
+			{"x", []string{"1x $", "2$", "~", "~"}, 0, 2},
+			{"\x1b", []string{"1x$", "2$", "~", "~"}, 0, 1},
+			{"i", []string{"1x$", "2$", "~", "~"}, 0, 1},
+			{"\x1bo", []string{"1x$", " $", "2$", "~"}, 1, 0},
+			{"\x16", []string{"1x$", "^ $", "2$", "~"}, 1, 0},
+			{"\x01\x7f", []string{"1x$", " $", "2$", "~"}, 1, 0},
+			{a20[:18], []string{"1x$", a20[:18] + " $", "2$", "~"}, 1, 18},
+			{"a", []string{"1x$", a20[:19], "$", "2$"}, 1, 19},
+			{"\x1b", []string{"1x$", a20[:19] + "$", "2$", "~"}, 1, 18},
+		}},
+		{"list, ^V over a character", []string{"ab", "2"}, 5, []step{
+			{":set list\r$R\x16", []string{"a^$", "2$", "~", "~"}, 0, 1},
+			{"\x01", []string{"a^A $", "2$", "~", "~"}, 0, 3},
+		}},
+		{"list leftright", []string{"ab", ""}, 5, []step{
+			{":set list leftright\rA", []string{"ab $", "$", "~", "~"}, 0, 2},
+			{"\x1bjA", []string{"ab$", " $", "~", "~"}, 1, 0},
+			{a20[:19], []string{"ab$", a20[:19], "~", "~"}, 1, 19},
 		}},
 		{"bottom of the screen", []string{"1", "2", "3", "4", "5"}, 4, []step{
 			{"jjo" + a20, []string{"3", a20, ""}, 2, 0},

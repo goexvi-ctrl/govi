@@ -67,6 +67,12 @@ type screen struct {
 	smTopRows int
 	smSet     int64
 
+	// phOn is the runes from the cursor on that stand for a pending ^V in
+	// text input, its '^' (vimode.phShow), when it is not typed over a
+	// character: they are not text yet, so the cursor is at the end of the
+	// text if nothing follows them (inputCell).
+	phOn int
+
 	// Split-screen placement in the display (nvi SCR roff/coff). A screen
 	// occupies display rows [roff, roff+rows) for text and row roff+rows for its
 	// own status/colon/message line; columns [coff, coff+cols). For a single
@@ -924,11 +930,11 @@ func (s *screen) screenLines(lno int64) int {
 // inputCell reports whether line lno, shown as dl, has a blank cell for the
 // cursor after its text (DisplayLine.InputCell): while text is typed at the
 // end of the line, as nvi's v_txt.c keeps a CH_CURSOR character there
-// (TXT_APPENDEOL). A leftright line has one row in any case, and with list
-// the cursor is on the $ (D226).
+// (TXT_APPENDEOL). On a leftright screen it matters only with list, whose $
+// comes after it.
 func (s *screen) inputCell(lno int64, dl DisplayLine) bool {
 	return lno == s.cursor.Line && (s.mode == ModeInsert || s.mode == ModeReplace) &&
-		s.cursor.Col >= len(dl.Text) && !dl.List && !s.leftright()
+		s.cursor.Col+s.phOn >= len(dl.Text) && (dl.List || !s.leftright())
 }
 
 // rowAddr addresses one physical screen row: a buffer line and which of its

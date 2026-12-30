@@ -34,7 +34,7 @@ func (m *vimode) startInsert(e *Engine, pos Pos, replace bool, cmd rune) {
 	m.insBreaks = m.insBreaks[:0]
 	m.insKeys = m.insKeys[:0]
 	m.abState, m.abSkipRecord = e.abStart(), false
-	m.bsQuote, m.wmSkip, m.phLen = false, false, 0
+	m.bsQuote, m.wmSkip, m.phLen, s.phOn = false, false, 0, 0
 	m.insertCmd = cmd
 	m.insertCount = effCount(m.count)
 	m.count, m.haveCount = 0, false
@@ -364,8 +364,11 @@ func (m *vimode) phShow(e *Engine, text []rune, onIt bool) {
 	s.setLine(s.cursor.Line, nl)
 	m.phCol, m.phLen = col, len(text)
 	s.cursor.Col = col
-	if !onIt {
+	switch {
+	case !onIt:
 		s.cursor.Col += len(text)
+	case n == 0 && s.ghost.text == nil: // not over a character of the line
+		s.phOn = len(text)
 	}
 }
 
@@ -384,7 +387,7 @@ func (m *vimode) phClear(e *Engine) {
 	nl = append(nl, line[end:]...)
 	s.setLine(s.cursor.Line, nl)
 	s.cursor.Col = m.phCol
-	m.phLen = 0
+	m.phLen, s.phOn = 0, 0
 }
 
 // beautifyDrops reports whether the beautify option drops the unquoted

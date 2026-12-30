@@ -352,7 +352,10 @@ func DisplayLineWidth(dl DisplayLine) int {
 	for _, n := range dl.Widths {
 		w += int(n)
 	}
-	if dl.List || dl.InputCell {
+	if dl.List {
+		w++
+	}
+	if dl.InputCell {
 		w++
 	}
 	return w
@@ -565,10 +568,11 @@ func displayCells(dl DisplayLine, i1, i2, limit int) []Cell {
 			}
 		}
 	}
+	if dl.InputCell && i2 == len(dl.Text) {
+		cells = append(cells, Cell{Rune: ' ', Style: StyleNormal})
+	}
 	if dl.List && i2 == len(dl.Text) {
 		cells = append(cells, Cell{Rune: '$', Style: StyleNormal})
-	} else if dl.InputCell && i2 == len(dl.Text) {
-		cells = append(cells, Cell{Rune: ' ', Style: StyleNormal})
 	}
 	return cells
 }
