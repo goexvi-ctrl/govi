@@ -360,6 +360,9 @@ func (e *Engine) runColon(line string) {
 	// command's messages (recoveryFailed).
 	e.msgQueue, e.recoverMsgs = e.recoverMsgs, nil
 	e.statusNewFile = ""
+	if !e.inColon {
+		e.settleFileCount()
+	}
 	start.stale = nil
 	// With output still on the screen (after ':' at the continue prompt, or
 	// a filec listing) the command line stays on the bottom row and scrolls

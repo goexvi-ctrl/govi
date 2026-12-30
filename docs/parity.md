@@ -58,7 +58,7 @@ is a divergence still to be fixed or decided; it marks the row 🟡 (an inert or
 | `^D` | yes | ✅ | ✅ | scroll down half screen (sets count) |
 | `^E` | yes | ✅ | ✅ | scroll down by lines |
 | `^F` | yes | ✅ | ✅ | scroll down by screens |
-| `^G` | yes | ✅ | ✅ | file status. Deliberate difference (D193): govi has no "N files to edit" on file entry, so the first `^G` with several files adds it. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
+| `^G` | yes | ✅ | ✅ | file status. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
 | `^H` | yes | ✅ | ✅ | move left; arrives as Backspace (normalizeKey->`h`). A raw Ctrl-`h` rune is unbound |
 | `^J` | yes | ✅ | ✅ | move down by lines |
 | `^L` | yes | ✅ | — | force full redraw (tcell `Sync()`), recovering a tty another program corrupted. GUI has no tty to corrupt |
@@ -228,7 +228,7 @@ stale screen; D030 a count above 2^63-1 is refused with "Number larger than ..."
 | `edit` | yes | 🟡 | 🟡 | govi only: `\ ` in a file name, here and in every command that takes one, is a blank in the name (D607); nvi has only `^V` for that. after a failed write, refuses without `!` (catalog D523; see `quit`). Open: D610 a name below a regular file (`f/x`) is an error, where nvi opens it as a new file that cannot be written; D557 (a file locked by another editor: the message and its prompt differ; govi: "NAME: already locked, session is read-only", no prompt). Deliberate differences: a modified buffer is refused with "No write since last change (use :e! to override)" (D194); the file-entry status is "NAME: N lines, M characters" (D193); `:e` of an unreadable file is refused ("Permission denied") where nvi opens an empty read-only buffer (D308) |
 | `ex` | yes | ✅ | ✅ | alias of `:edit` (nvi `:ex` = `ex_edit`, not a mode switch); added to `exCmds` |
 | `exusage` | yes | ✅ | ✅ | |
-| `file` | yes | 🟡 | 🟡 | Open: D540 (the "N files to edit" text is repeated on the first `:f` after every `:n`; nvi shows it only on the first `:f` after startup). Deliberate difference (D193): `^G` and `:f` with several arguments differ in the "N files to edit" text. Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
+| `file` | yes | ✅ | ✅ | Deliberate difference (D597): adds "changed on disk" when another program changed the file since it was read |
 | `fg` | yes | ✅ | ✅ | foreground a backgrounded screen |
 | `global` | yes | 🟡 | 🟡 | Open: D466 (a vi-mode file switch inside `:g` shows the global message without its period) |
 | `help` | yes | ✅ | ✅ | |
@@ -453,7 +453,7 @@ nvi parses `[-eFlRrSsv] [-c command] [-t tag] [-w size] [file ...]`
 
 | Invocation | nvi | govi | Notes |
 |---|---|---|---|
-| `file ...` args | yes | ✅ | multiple files build the args list. Deliberate differences: the file-entry status line reads "f: 5 lines, 30 characters" where nvi says "f: unmodified: line 1", with no "N files to edit" (D193); on an unreadable file govi exits with `govi: Error: ...` where nvi opens the editor and shows the error (D310) |
+| `file ...` args | yes | ✅ | multiple files build the args list. Deliberate differences: the file-entry status line reads "f: 5 lines, 30 characters" where nvi says "f: unmodified: line 1" (D193); on an unreadable file govi exits with `govi: Error: ...` where nvi opens the editor and shows the error (D310) |
 | no file | yes | ✅ | throwaway `$TMPDIR/vi.*` buffer, removed on exit |
 | argv[0] `ex`/`nex` -> ex mode | yes | ✅ | govi adds the `goex` spelling (symlink/hardlink to the binary) |
 | `-e` (ex mode) / `-v` (vi mode) | yes | ✅ | with both, the last one wins, as in nvi. Deliberate difference (D545): vi mode uses the terminal even when standard input or output is redirected, so `grep -l foo *.c \| xargs vi` works; nvi refuses. With no terminal at all both print "Vi's standard input and output must be a terminal" and exit 1. In ex mode input that is not a terminal is the script, as in nvi |
@@ -511,8 +511,8 @@ Differences that belong to no single command or option above.
   program corrupted). Of the 102 vi-command rows in section 1, 97 match nvi and
   5 are marked 🟡: each has at least one open difference, listed in its Notes by its
   catalog number.
-- **Ex commands:** 73 of the 78 ex-command rows are implemented, 61 matching nvi
-  and 12 marked 🟡 for open differences. The 5 not implemented are out of scope
+- **Ex commands:** 73 of the 78 ex-command rows are implemented, 62 matching nvi
+  and 11 marked 🟡 for open differences. The 5 not implemented are out of scope
   by design: `:open`, `:perl`, `:perldo`, `:script`, `:tcl`. `^D` scroll and
   `:mkexrc` are implemented.
 - **Options:** 76 nvi options are settable: 61 are functional (49 match nvi, 12
@@ -528,9 +528,9 @@ Differences that belong to no single command or option above.
   govi adds `-h` (help), `-n` (skip startup files), `-N` (skip the govi-only look for recovery
   files on open) and the `-g`/`-G` GUI launchers.
 - **Catalog:** `NVI_OPERATIONS_DIVERGENCES.md` holds 617 entries (D001-D617).
-  487 are fixed or closed (they match nvi now, apart from remainders noted in
+  488 are fixed or closed (they match nvi now, apart from remainders noted in
   Notes), 115 are deliberate (kept on purpose, or out of scope, wholly or in
-  part) and 15 are open. Every open one is cited above by its number.
+  part) and 14 are open. Every open one is cited above by its number.
 - **Evidence:** each difference named here points to its catalog entry, which
   records the keys, the nvi result and the govi result. The rows were first
   verified against nvi 1.81.6 through the goterm harness (or by source reading

@@ -62,10 +62,7 @@ func (e *Engine) fileStatus() string {
 	var b strings.Builder
 	b.WriteString(name)
 	b.WriteString(": ")
-	if e.scr.showFileCount && len(e.scr.argv) > 1 {
-		fmt.Fprintf(&b, "%d files to edit: ", len(e.scr.argv))
-		e.scr.showFileCount = false
-	}
+	b.WriteString(e.takeFileCount(s))
 	needSep := false
 	// A file entered earlier on this '|' line whose status line is still to
 	// come: nvi builds that line last, so this one says "new file".
@@ -293,6 +290,7 @@ func (e *Engine) runPlusCmd(cmd string, place plusPlace) error {
 		// file name is left, or the +cmd's own message (D512).
 		s.msg, s.msgKind, s.statusText = "", MsgNone, ""
 		e.statusMsg = ""
+		e.settleFileCount()
 	}
 	err := e.exExecute(cmd)
 	s = e.scr
@@ -372,6 +370,7 @@ func (e *Engine) exNext(c *exCmd) error {
 	if len(names) > 0 {
 		e.scr.argv = names
 		e.scr.argIdx = 0
+		e.scr.showFileCount, e.scr.fileCountShown = true, false
 	} else {
 		e.scr.argIdx++
 	}
@@ -436,6 +435,7 @@ func (e *Engine) exRewind(c *exCmd) error {
 		return err
 	}
 	e.scr.argIdx = 0
+	e.scr.showFileCount, e.scr.fileCountShown = true, false
 	if err := e.Open(e.scr.argv[0]); err != nil {
 		return err
 	}

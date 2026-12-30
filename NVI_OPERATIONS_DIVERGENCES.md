@@ -694,7 +694,7 @@ numbered list when the list is next renumbered.
 - [FIXED] level 4: [D537](#D537) -- abbreviation expansion overflow: stale char (kept) and message lifetime
 - [FIXED] level 4: [D538](#D538) -- typing exactly to the right margin: blank row vs ~
 - [KEEP] level 5: [D539](#D539) -- ^S in command mode message (tty IXON swallows it in nvi) -- decided: keep govi
-- level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
+- [FIXED] level 5: [D540](#D540) -- :f after :n repeats "N files to edit" (message)
 - level 5: [D541](#D541) -- huge line number: Address value overflow (wording)
 - [FIXED] level 3: [D542](#D542) -- ex -s error printed after later commands' output in govi
 - [FIXED] level 2: [D543](#D543) -- backslash-newline continuation not honored by govi (variant of D095/D106)
@@ -3882,6 +3882,7 @@ are in `.../scratchpad/findings/nvibug-nb{1,2,3}.md`.
 - **Decided (user, 2026-12-08):** keep govi's "a.txt: 5 lines, 55 characters" on file entry.
 - Seen again on every `-t`, `-c` and startup case of the research agents (masked in their probes), as expected. Open question: whether the KEEP covers the recovery status line of `vi -r name` ([D351](#D351)); see section 7.
 - **Decided (user, 2026-12-08):** the KEEP also covers the status line after `vi -r name` ([D351](#D351)).
+- Changed (user, 2026-12-29): "N files to edit" follows nvi now ([D540](#D540)): it is in the file-entry line, "a.txt: 2 files to edit: 5 lines, 55 characters", and not in `^G` after it. The "5 lines, 55 characters" stays.
 - Also (hunt2, 2026-12-10): `vi -R` on a missing file: nvi "new file, readonly: line 1", govi "new file: line 1". The readonly flag and the `:w` refusal match.
 - Found by: exfile "Systematic cosmetic differences"; modesearch "initial file message"; normmisc Cosmetic (`^G` multi-file; file-entry status line); options Cosmetic (startup message)
 
@@ -8984,7 +8985,7 @@ checked; entries checked only by reading nvi's source say so.
 
 <a id="D540"></a>
 
-### D540 -- `:f` after `:n`: govi repeats `N files to edit:` on the first `:f` after every `:n`
+### D540 -- `:f` after `:n`: govi repeats `N files to edit:` on the first `:f` after every `:n` [FIXED]
 - Kind: display
 - Operation(s): `:f` (file info) with several files in the argument list
 - Fixture: `f`, `g`, `h` (10 lines each)
@@ -8993,6 +8994,7 @@ checked; entries checked only by reading nvi's source say so.
 - govi: `3 files to edit` also on the first `:f` after each `:n` (`g: 3 files to edit: ...`, `h: 3 files to edit: ...`); not on a second `:f` in a row.
 - Reproduced: hunt3 (excmds F33 and files F2, cross-check vs1), 2026-12-10; re-checked at 31b89f8, 2026-12-10
 - Notes: the first report said "every `:f`"; the cross-check corrected it to the first `:f` after each `:n`. Related: [D193](#D193) (kept: the load message), [D117](#D117).
+- Fixed (2026-12-29, user: follow nvi): the count is in the first status line after the argument list changes, and nowhere else (nvi SC_STATUS_CNT): the line shown at the start, after `:n file ...`, `:N file ...` and `:rew`. It reads "f: 3 files to edit: 3 lines, 6 characters"; the wording after the count is still [D193](#D193). `^G` and `:f` have it only when no such line came first: in a silent session (`ex -s f g`, first `:f`), and on the same line as the command (`:n f g|f`). `:n`, `:prev`, `:e` and `^^` never show it. With it, `:E new`, `:N new` and `:vs new` lose the period after "new: new file: line 1", which nvi does not have, and `:E new|f` shows only what `:f` says. About 55 screen cases and two scripts compared. What still differs, and did before: after `:n f g|E h` nvi stops to show f's status line before it splits the screen, and govi does not. Test: `engine/filecount_d540_test.go`.
 - Found by: hunt3 (fresh pass, 2026-12-10)
 
 <a id="D541"></a>

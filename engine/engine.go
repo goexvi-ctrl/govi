@@ -485,6 +485,7 @@ func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 		maps:          newMapTable(),
 	}
 	attachExf(e.scr, newExf(store, name))
+	e.scr.startFileCount = true
 	e.screens = []*screen{e.scr}
 	e.cur = 0
 	e.vi = newVimode()
@@ -690,9 +691,6 @@ func (e *Engine) openFile(path string) error {
 		if fi.IsDir() {
 			e.replaceBuffer(buffer.New(), name)
 			setOpenReadonly(e.scr, resolved, false)
-			if len(e.scr.argv) > 1 {
-				e.scr.showFileCount = true
-			}
 			e.msgErrQueued(notRegular)
 			e.scr.msg, e.scr.msgKind = e.screenStatusMsg(e.scr), MsgInfo
 			e.queueFileStatus()
@@ -705,10 +703,7 @@ func (e *Engine) openFile(path string) error {
 		if os.IsNotExist(err) {
 			e.replaceBuffer(buffer.New(), name)
 			setOpenReadonly(e.scr, resolved, false)
-			if len(e.scr.argv) > 1 {
-				e.scr.showFileCount = true
-			}
-			e.scr.msg = fmt.Sprintf("%s: new file: line %d", e.scr.name, e.scr.cursor.Line)
+			e.scr.msg = fmt.Sprintf("%s: %snew file: line %d", e.scr.name, e.fileCountText(e.scr), e.scr.cursor.Line)
 			e.scr.msgKind = MsgInfo
 			e.queueFileStatus()
 			// The status line says "new file" once; a silent ex session
@@ -728,14 +723,11 @@ func (e *Engine) openFile(path string) error {
 	e.scr.log.NoEOL = store.NoEOL()
 	e.homeCursor(e.scr)
 	setOpenReadonly(e.scr, resolved, true)
-	if len(e.scr.argv) > 1 {
-		e.scr.showFileCount = true
-	}
 	if notRegular != "" {
 		e.msgErrQueued(notRegular)
 	}
 	chars := fi.Size()
-	e.scr.msg = fmt.Sprintf("%s: %d lines, %d characters", e.scr.name, store.Lines(), chars) + e.scr.noeolMark()
+	e.scr.msg = fmt.Sprintf("%s: %s%d lines, %d characters", e.scr.name, e.fileCountText(e.scr), store.Lines(), chars) + e.scr.noeolMark()
 	e.scr.msgKind = MsgInfo
 	e.queueFileStatus()
 	// A file edited before returns to where it was left (D041).
@@ -874,6 +866,8 @@ func (e *Engine) FollowStartupFile(files []string) {
 	}
 	e.scr.argv = append([]string{e.scr.name}, files...)
 	e.scr.argIdx = 0
+	e.scr.startFileCount, e.scr.fileCountShown = true, false
+	e.addFileCount(e.scr)
 }
 
 // OpenArgs sets the file argument list and opens the first file. With no

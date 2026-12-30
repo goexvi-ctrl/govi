@@ -501,6 +501,7 @@ func (e *Engine) exFeed(line string, silent bool) ([]string, error) {
 	e.exOut, e.exOutInv = nil, nil
 	e.batchVisual, e.batchVisualAt = false, 0
 	e.statusNewFile = ""
+	e.settleFileCount()
 	e.exLineMode = true
 	e.exSilent = silent
 	defer func() { e.exLineMode, e.exSilent = false, false }()

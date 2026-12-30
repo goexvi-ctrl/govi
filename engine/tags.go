@@ -374,6 +374,8 @@ func (e *Engine) StartupTag(tag string, files []string) (bool, error) {
 	e.scr.argv, e.scr.argIdx = nil, 0
 	if len(files) > 0 {
 		e.scr.argv = append([]string{e.scr.name}, files...)
+		e.scr.startFileCount, e.scr.fileCountShown = true, false
+		e.addFileCount(e.scr)
 	}
 	return true, nil
 }

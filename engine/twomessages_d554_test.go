@@ -30,7 +30,7 @@ func TestTwoMessagesFromOneCommand(t *testing.T) {
 	}{
 		{"next", ":set aw\rx:n\r", "a.txt: 2 lines, 11 characters.\nb.txt: 3 lines, 20 characters" + key, "b.txt"},
 		{"prev", ":set aw\r:n\rx:prev\r", "b.txt: 3 lines, 19 characters.\na.txt: 2 lines, 12 characters" + key, "a.txt"},
-		{"rewind", ":set aw\r:n\rx:rew\r", "b.txt: 3 lines, 19 characters.\na.txt: 2 lines, 12 characters" + key, "a.txt"},
+		{"rewind", ":set aw\r:n\rx:rew\r", "b.txt: 3 lines, 19 characters.\na.txt: 2 files to edit: 2 lines, 12 characters" + key, "a.txt"},
 		{"edit", ":set aw\rx:e b.txt\r", "No write since last change (use :e! to override).", "a.txt"},
 		{"alternate", ":set aw\r:e b.txt\rx\x1e", "b.txt: 3 lines, 19 characters; a.txt: 2 lines, 12 characters", "a.txt"},
 		{"tag", ":set aw\rx:tag foo\r", "a.txt: 2 lines, 11 characters.\nc.txt: 2 lines, 12 characters" + key, "c.txt"},

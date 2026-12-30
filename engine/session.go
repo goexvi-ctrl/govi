@@ -318,6 +318,7 @@ func (e *Engine) ApplySession(s *Session, i int) error {
 	sc.log.Restore(b.Undo)
 	sc.dlReady = false // the memo is keyed on the log's generation
 	sc.argv = append([]string(nil), b.Argv...)
+	sc.showFileCount, sc.startFileCount, sc.fileCountShown = false, false, false
 	sc.argIdx = b.ArgIdx
 	sc.altFile = b.AltFile
 	sc.lastPattern = b.LastPattern

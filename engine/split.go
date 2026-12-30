@@ -230,6 +230,7 @@ func (e *Engine) screenStatusMsg(s *screen) string {
 	b.WriteString(name)
 	nameEnd := len([]rune(b.String())) // index of the ':' after the name (nvi np)
 	b.WriteString(": ")
+	b.WriteString(e.fileCountText(s))
 	needSep := false
 	if s.newFile {
 		s.newFile = false
@@ -485,6 +486,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 	} else {
 		loaded = e.loadScreenFile(ns, name)
 	}
+	ns.showFileCount = argv != nil
 	if argv == nil && ns.name != "" {
 		argv = []string{ns.name}
 	}
@@ -576,8 +578,7 @@ func (e *Engine) loadScreenFile(s *screen, name string) bool {
 	store, fh, fi, err := buffer.NewPagedFile(resolved, e.snapshotDirs(s)...)
 	if err != nil {
 		if os.IsNotExist(err) {
-			s.msg = fmt.Sprintf("%s: new file: line 1", name)
-			s.msgKind = MsgInfo
+			s.newFile = true // the status line after the split says so
 		} else {
 			s.msg = fileSysErr(name, err).Error()
 			s.msgKind = MsgError
