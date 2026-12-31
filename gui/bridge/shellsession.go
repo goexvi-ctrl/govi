@@ -5,106 +5,96 @@ package main
 import "C"
 
 import (
-	"os"
-	"strconv"
-	"strings"
 	"sync"
+	"time"
 
-	"github.com/goexvi-ctrl/smsh/shell"
+	"govi/gui/smshrun"
 )
 
-// shellSession is one interactive in-app shell (the iPad's :shell), a
-// smsh shell driven a line at a time by its LineREPL. State -- variables,
-// functions, and the working directory -- persists for the life of the
-// session, as an interactive shell should. The session chdirs the process to
-// the editor's directory on open and restores it on close, so the shell's cd
-// takes effect (and pwd is right) without leaking into the editor afterward.
-type shellSession struct {
-	sh     *shell.Shell
-	repl   *shell.LineREPL
-	oldwd  string // process cwd to restore on close ("" if not changed)
-	exited bool
-}
+// The iPad's :shell, an smshrun.Session behind a handle. The view feeds it
+// lines, and collects the output on a timer.
+
+// shellFeedWait is how long GoviShellFeed waits for a command to end, so that
+// one that takes no time shows its output and the next prompt at once.
+const shellFeedWait = 30 * time.Millisecond
 
 var (
 	shMu   sync.Mutex
-	shSess = map[int64]*shellSession{}
+	shSess = map[int64]*smshrun.Session{}
 	shNext int64
 )
 
-func shGet(h C.longlong) *shellSession {
+func shGet(h C.longlong) *smshrun.Session {
 	shMu.Lock()
 	defer shMu.Unlock()
 	return shSess[int64(h)]
 }
 
 // GoviShellOpen starts an interactive shell session in cwd with the given
-// terminal size and returns its handle (0 on failure). The handle space is
-// separate from the editor handles.
+// terminal size and returns its handle. The handle space is separate from the
+// editor handles.
 //
 //export GoviShellOpen
 func GoviShellOpen(cwd *C.char, cols, rows C.int) C.longlong {
-	sh := shell.New()
-	// New() seeds vars from the environment; an inherited PS1/PS2 may carry
-	// terminal escape sequences meant for a real tty, so use the plain
-	// built-in defaults ("smsh$ " / "> ") for the in-app prompt.
-	sh.Unset("PS1")
-	sh.Unset("PS2")
-	if cols < 1 {
-		cols = 80
-	}
-	if rows < 1 {
-		rows = 24
-	}
-	sh.Export("COLUMNS", strconv.Itoa(int(cols)))
-	sh.Export("LINES", strconv.Itoa(int(rows)))
-
-	sess := &shellSession{sh: sh, repl: sh.LineREPL()}
-	if dir := C.GoString(cwd); dir != "" {
-		if old, err := os.Getwd(); err == nil {
-			if os.Chdir(dir) == nil {
-				sess.oldwd = old
-				sh.SetVar("PWD", dir)
-			}
-		}
-	}
-
+	sess := smshrun.OpenSession(C.GoString(cwd), int(cols), int(rows))
 	shMu.Lock()
+	defer shMu.Unlock()
 	shNext++
-	h := shNext
-	shSess[h] = sess
-	shMu.Unlock()
-	return C.longlong(h)
+	shSess[shNext] = sess
+	return C.longlong(shNext)
 }
 
 // GoviShellPrompt returns the prompt to show for the next input line (malloc'd;
-// caller frees): PS2 while a command is being continued, PS1 otherwise.
+// caller frees): PS2 while a command is being continued, PS1 otherwise, and
+// nothing while a command is running.
 //
 //export GoviShellPrompt
 func GoviShellPrompt(h C.longlong) *C.char {
-	sess := shGet(h)
-	if sess == nil {
-		return C.CString("")
+	if sess := shGet(h); sess != nil {
+		return C.CString(sess.Prompt())
 	}
-	return C.CString(sess.repl.Prompt())
+	return C.CString("")
 }
 
-// GoviShellFeed runs one input line and returns the text it produced (stdout
-// and stderr combined, malloc'd; caller frees). A line that only continues an
-// unfinished command produces no output and leaves GoviShellPrompt showing PS2.
+// GoviShellFeed runs one input line. It returns when the command has ended, or
+// else after a moment, with GoviShellRunning set. A line is ignored while a
+// command is running.
 //
 //export GoviShellFeed
-func GoviShellFeed(h C.longlong, line *C.char) *C.char {
+func GoviShellFeed(h C.longlong, line *C.char) {
+	if sess := shGet(h); sess != nil {
+		sess.Feed(C.GoString(line), shellFeedWait)
+	}
+}
+
+// GoviShellRunning reports whether a command is running. Ask before
+// GoviShellOutput: once it is 0, the output that follows is all there is.
+//
+//export GoviShellRunning
+func GoviShellRunning(h C.longlong) C.int {
 	sess := shGet(h)
-	if sess == nil {
-		return C.CString("")
+	return boolToC(sess != nil && sess.Running())
+}
+
+// GoviShellOutput returns the text written since the last call (stdout and
+// stderr combined, malloc'd; caller frees).
+//
+//export GoviShellOutput
+func GoviShellOutput(h C.longlong) *C.char {
+	if sess := shGet(h); sess != nil {
+		return C.CString(sess.Output())
 	}
-	var buf strings.Builder
-	_, exited := sess.repl.Feed(C.GoString(line), shell.NewIO(nil, &buf, &buf))
-	if exited {
-		sess.exited = true
+	return C.CString("")
+}
+
+// GoviShellInterrupt is ^C: it stops the running command, or drops the lines of
+// an unfinished one.
+//
+//export GoviShellInterrupt
+func GoviShellInterrupt(h C.longlong) {
+	if sess := shGet(h); sess != nil {
+		sess.Interrupt()
 	}
-	return C.CString(buf.String())
 }
 
 // GoviShellExited reports whether the session's shell has run an exit builtin,
@@ -113,11 +103,10 @@ func GoviShellFeed(h C.longlong, line *C.char) *C.char {
 //export GoviShellExited
 func GoviShellExited(h C.longlong) C.int {
 	sess := shGet(h)
-	return boolToC(sess != nil && sess.exited)
+	return boolToC(sess != nil && sess.Exited())
 }
 
-// GoviShellClose ends a session, restoring the process working directory the
-// shell may have changed with cd.
+// GoviShellClose ends a session and what is running in it.
 //
 //export GoviShellClose
 func GoviShellClose(h C.longlong) {
@@ -125,7 +114,7 @@ func GoviShellClose(h C.longlong) {
 	sess := shSess[int64(h)]
 	delete(shSess, int64(h))
 	shMu.Unlock()
-	if sess != nil && sess.oldwd != "" {
-		_ = os.Chdir(sess.oldwd)
+	if sess != nil {
+		sess.Close()
 	}
 }

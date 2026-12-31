@@ -9,7 +9,7 @@ import (
 
 func TestRunEcho(t *testing.T) {
 	r := New()
-	out, errOut, status, err := r.Run("echo hello world", "", "", 80, 24)
+	out, errOut, status, err := r.Run("echo hello world", "", "", 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestRunEcho(t *testing.T) {
 // A pipeline of text builtins runs entirely in-process.
 func TestRunPipeline(t *testing.T) {
 	r := New()
-	out, _, status, err := r.Run("printf 'b\\na\\nb\\n' | sort | uniq", "", "", 80, 24)
+	out, _, status, err := r.Run("printf 'b\\na\\nb\\n' | sort | uniq", "", "", 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestRunPipeline(t *testing.T) {
 // stdin is delivered to the command, so a range filter (:range!cmd) works.
 func TestRunFilterStdin(t *testing.T) {
 	r := New()
-	out, _, _, err := r.Run("sort", "three\none\ntwo\n", "", 80, 24)
+	out, _, _, err := r.Run("sort", "three\none\ntwo\n", "", 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestRunFilterStdin(t *testing.T) {
 func TestRunCfmtFilter(t *testing.T) {
 	r := New()
 	in := "// one two three four five six seven eight nine ten eleven twelve thirteen fourteen\n// fifteen\nx := 1\n"
-	out, errOut, status, err := r.Run("cfmt", in, "", 80, 24)
+	out, errOut, status, err := r.Run("cfmt", in, "", 80, 24, never)
 	if err != nil || status != 0 || errOut != "" {
 		t.Fatalf("cfmt: status %d err %v stderr %q", status, err, errOut)
 	}
@@ -60,7 +60,7 @@ func TestRunCfmtFilter(t *testing.T) {
 // "!}fmt": the paragraph comes back filled, two spaces after a sentence.
 func TestRunFmtFilter(t *testing.T) {
 	r := New()
-	out, errOut, status, err := r.Run("fmt", "One line.\nAnother\nline.\n", "", 80, 24)
+	out, errOut, status, err := r.Run("fmt", "One line.\nAnother\nline.\n", "", 80, 24, never)
 	if err != nil || status != 0 || errOut != "" || out != "One line.  Another line.\n" {
 		t.Fatalf("fmt filter: out=%q err=%v stderr=%q status=%d", out, err, errOut, status)
 	}
@@ -70,7 +70,7 @@ func TestRunFmtFilter(t *testing.T) {
 func TestShBuiltinRunsStdinScript(t *testing.T) {
 	r := New()
 	script := "for w in one two three; do echo \"[$w]\"; done\n"
-	out, _, status, err := r.Run("sh", script, "", 80, 24)
+	out, _, status, err := r.Run("sh", script, "", 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestShBuiltinRunsStdinScript(t *testing.T) {
 
 func TestShBuiltinDashC(t *testing.T) {
 	r := New()
-	out, _, _, err := r.Run("sh -c 'echo $((6*7))'", "", "", 80, 24)
+	out, _, _, err := r.Run("sh -c 'echo $((6*7))'", "", "", 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestRunHonorsCwd(t *testing.T) {
 	before, _ := os.Getwd()
 
 	r := New()
-	out, _, status, err := r.Run("cat note.txt", "", dir, 80, 24)
+	out, _, status, err := r.Run("cat note.txt", "", dir, 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestRunHonorsCwd(t *testing.T) {
 // A command that exits nonzero reports the status without a Go error.
 func TestRunNonzeroStatus(t *testing.T) {
 	r := New()
-	_, _, status, err := r.Run("false", "", "", 80, 24)
+	_, _, status, err := r.Run("false", "", "", 80, 24, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestRunNonzeroStatus(t *testing.T) {
 
 // A command line has an EXIT trap, as one run by /bin/sh does.
 func TestRunExitTrap(t *testing.T) {
-	out, errOut, status, _ := New().Run("trap 'echo bye' EXIT; echo hi; exit 3", "", "", 80, 24)
+	out, errOut, status, _ := New().Run("trap 'echo bye' EXIT; echo hi; exit 3", "", "", 80, 24, never)
 	if out != "hi\nbye\n" || errOut != "" || status != 3 {
 		t.Fatalf("trap: out=%q stderr=%q status=%d", out, errOut, status)
 	}
@@ -134,7 +134,7 @@ func TestRunExitTrap(t *testing.T) {
 
 // "!Gsh" passes on the size of the screen, which Run exports.
 func TestShBuiltinEnvironment(t *testing.T) {
-	out, _, _, _ := New().Run("sh", "echo $COLUMNS $LINES\n", "", 100, 30)
+	out, _, _, _ := New().Run("sh", "echo $COLUMNS $LINES\n", "", 100, 30, never)
 	if out != "100 30\n" {
 		t.Fatalf("sh: out=%q", out)
 	}

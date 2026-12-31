@@ -14,9 +14,12 @@
 package smshrun
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/goexvi-ctrl/smsh/shell"
 )
@@ -30,39 +33,104 @@ type Runner struct{}
 // New returns a Runner.
 func New() *Runner { return &Runner{} }
 
+// How often Run asks for a ^C, and how long it gives the command to end after
+// one before it leaves it behind.
+var (
+	pollEvery = 25 * time.Millisecond
+	quitAfter = time.Second
+)
+
 // Run implements engine.CommandRunner: it runs cmd in a fresh smsh shell with
-// stdin as standard input, in working directory cwd. smsh resolves relative
-// paths against the process working directory, so Run chdirs to cwd for the
-// duration of the command and restores it afterward. err is always nil -- smsh
+// stdin as standard input, in working directory cwd. The shell has a directory
+// of its own, so the process stays where it is. err is always nil -- smsh
 // reports command failures as a nonzero status, not a Go error.
-func (Runner) Run(cmd, stdin, cwd string, cols, rows int) (string, string, int, error) {
-	if cwd != "" {
-		if old, err := os.Getwd(); err == nil {
-			if os.Chdir(cwd) == nil {
-				defer os.Chdir(old)
+//
+// The shell runs in a goroutine, for the caller's has to look for the ^C. One
+// that does not stop, because it is held up in opening a file that iCloud has
+// yet to fetch, say, is left to end by itself.
+func (Runner) Run(cmd, stdin, cwd string, cols, rows int, interrupted func() bool) (string, string, int, error) {
+	var out, errOut buffer
+	sh := shell.New()
+	enter(sh, cwd)
+	seed(sh, cols, rows)
+	sh.SetArgs("sh")
+	done := make(chan struct{})
+	status := 0
+	go func() {
+		defer close(done)
+		defer func() {
+			// Nothing else would catch it here, and it would end GoVi.
+			if r := recover(); r != nil {
+				fmt.Fprintf(&errOut, "sh: panic: %v\n", r)
+				status = 2
 			}
+		}()
+		sio := shell.NewIO(strings.NewReader(stdin), &out, &errOut)
+		sh.Run(cmd, sio)
+		sh.RunExitTrap(sio)
+		status = sh.Status()
+	}()
+
+	tick := time.NewTicker(pollEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-done:
+			return out.String(), errOut.String(), status, nil
+		case <-tick.C:
+		}
+		if !interrupted() {
+			continue
+		}
+		go interruptUntil(sh, done)
+		select {
+		case <-done:
+			return out.String(), errOut.String(), status, nil
+		case <-time.After(quitAfter):
+			sh.Interrupt() // the EXIT trap, if it is that
+			return out.String(), errOut.String(), 130, nil
 		}
 	}
-	var out, errOut strings.Builder
-	sh := shell.New()
-	seed(sh, cwd, cols, rows)
-	sh.SetArgs("sh")
-	sio := shell.NewIO(strings.NewReader(stdin), &out, &errOut)
-	sh.Run(cmd, sio)
-	sh.RunExitTrap(sio)
-	return out.String(), errOut.String(), sh.Status(), nil
+}
+
+// buffer collects output. A background job, or a command left behind, may
+// still be writing when it is read.
+type buffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (b *buffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *buffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
+}
+
+// enter puts sh in the directory dir, or in the process's if there is no dir.
+func enter(sh *shell.Shell, dir string) {
+	if dir == "" || sh.SetDir(dir) != nil {
+		_ = sh.SetDir(".")
+	}
 }
 
 // seed gives a fresh shell the environment a spawned /bin/sh would inherit:
 // the working directory, HOME, and the COLUMNS/LINES the engine derives from
 // the pane so utilities format multi-column output.
-func seed(sh *shell.Shell, cwd string, cols, rows int) {
-	if cwd != "" {
-		sh.Export("PWD", cwd)
-	}
+func seed(sh *shell.Shell, cols, rows int) {
+	sh.Export("PWD", sh.Dir())
 	if home := os.Getenv("HOME"); home != "" {
 		sh.Export("HOME", home)
 	}
+	setSize(sh, cols, rows)
+}
+
+func setSize(sh *shell.Shell, cols, rows int) {
 	if cols < 1 {
 		cols = 80
 	}

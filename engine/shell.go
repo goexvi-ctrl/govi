@@ -61,6 +61,9 @@ func (e *Engine) runShellLines(cmd string, input *buffer.Bytes, cols, rows int) 
 			text = input.String()
 		}
 		out, err := e.runViaRunner(cmd, text, cols, rows)
+		if errors.Is(err, errInterrupted) {
+			return nil, err
+		}
 		return splitOutputLines(out), err
 	}
 	var in io.Reader
@@ -108,15 +111,11 @@ func (e *Engine) runShellTo(w io.Writer, output func() string, cmd string, input
 // that an unmatched pattern's diagnostics don't leak into the expanded names.
 func (e *Engine) runShellStdout(cmd string) (string, error) {
 	if e.cmdRunner != nil {
-		e.ensureCwd()
-		stdout, _, status, err := e.cmdRunner.Run(cmd, "", e.cwd, e.bangCols(), e.bangRows())
-		if err != nil {
-			return "", err
+		stdout, _, err := e.runInProcess(cmd, "", e.bangCols(), e.bangRows())
+		if errors.Is(err, errInterrupted) {
+			return "", interruptedWith(stdout, &exitStatusError{128 + int(syscall.SIGINT)})
 		}
-		if status != 0 {
-			return stdout, &exitStatusError{status}
-		}
-		return stdout, nil
+		return stdout, err
 	}
 	shell := e.shellProg()
 	c := ShellCommand(shell, cmd)

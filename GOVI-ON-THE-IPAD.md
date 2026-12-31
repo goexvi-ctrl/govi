@@ -318,7 +318,8 @@ Things to know:
 
 Ctrl works with punctuation as well as letters. Ctrl and then `]` is `^]`,
 vi's jump to a tag. Ctrl and then `c` is `^C`, which stops a command that is
-taking too long, such as a `:g` or `:s` over a very large file.
+taking too long, such as a `:g` or `:s` over a very large file, or a shell
+command that never ends.
 
 The bar stays at the bottom of the screen when a hardware keyboard is
 attached and the on-screen keyboard is hidden.
@@ -519,9 +520,10 @@ in the pane does not move the editor. The shell pane has no command history.
 The shell reaches only what the editor does: the start folder, GoVi's own
 folders (`~` and `~/Documents`), and the files that are open in tabs.
 
-One caution: a shell command cannot be interrupted. `^C` stops a long `:g`,
-but not a `while` loop that never ends. Save with `:w` before you try a loop
-you are unsure of.
+`^C` stops a shell command that is taking too long, such as a `while` loop
+that never ends. If it was a filter, your text stays as it was. In the shell
+pane you can also tap Stop, at the top left. While a command runs there, you
+can type the next line, but Return does nothing until the command has ended.
 
 ### The share sheet
 
@@ -616,10 +618,11 @@ terminal it would end the editor.
 *  More than one window.
 *  Dragging the divider between split screens. `:resize` and `:vresize` set
    the sizes.
-*  Repainting during a long command. While a big `:g` or `:s` runs, the screen
-   stands still. `^C` stops the command and keeps what it had done so far.
-*  Anything in the shell that is not built in, command history in `:shell`,
-   and `^C` for a shell command.
+*  Repainting during a long command. While a big `:g` or `:s`, or a `:!`
+   command, runs, the screen stands still. `^C` stops it. What a `:g` or `:s`
+   had done so far is kept.
+*  Anything in the shell that is not built in, and command history in
+   `:shell`.
 *  Turning spell checking off.
 *  Remembering the text size, or which tabs were open.
 

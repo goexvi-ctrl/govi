@@ -12,11 +12,18 @@ type fakeRunner struct {
 	stdout, stderr           string
 	status                   int
 	calls                    int
+	running                  func(i int) // the command runs until ^C, calling this
 }
 
-func (r *fakeRunner) Run(cmd, stdin, cwd string, cols, rows int) (string, string, int, error) {
+func (r *fakeRunner) Run(cmd, stdin, cwd string, cols, rows int, interrupted func() bool) (string, string, int, error) {
 	r.calls++
 	r.gotCmd, r.gotStdin, r.gotCwd = cmd, stdin, cwd
+	if r.running != nil {
+		for i := 0; !interrupted(); i++ {
+			r.running(i)
+		}
+		return r.stdout, r.stderr, 130, nil
+	}
 	return r.stdout, r.stderr, r.status, nil
 }
 
@@ -114,5 +121,36 @@ func TestCommandRunnerShellExpand(t *testing.T) {
 	}
 	if !strings.Contains(r.gotCmd, "*.go") {
 		t.Fatalf("runner cmd = %q, want the echo of the pattern", r.gotCmd)
+	}
+}
+
+// ^C stops a command in the runner, and leaves the buffer as it was.
+func TestCommandRunnerInterrupt(t *testing.T) {
+	for _, cmd := range []string{"%!sort", "1r !sort", "!sort", "w !sort", "e *.go", "r `sort`"} {
+		e, _, _ := newTestEngine(t, "one\ntwo\n")
+		e.Resize(10, 40)
+		r := &fakeRunner{stdout: "partial\n"}
+		r.running = func(i int) {
+			switch i {
+			case 3:
+				e.Interrupt()
+			case 4:
+				t.Fatalf("%s: not told of the interrupt", cmd)
+			}
+		}
+		e.SetCommandRunner(r)
+		drive(e, ":"+cmd+"\r")
+		if r.calls != 1 {
+			t.Fatalf("%s: %d calls", cmd, r.calls)
+		}
+		if got := strings.Join(bufferLines(e), " "); got != "one two" {
+			t.Errorf("%s: buffer = %q", cmd, got)
+		}
+		if e.scr.msg != "Interrupted" {
+			t.Errorf("%s: message %q", cmd, e.scr.msg)
+		}
+		if e.Interrupted() {
+			t.Errorf("%s: the interrupt is left for the next command", cmd)
+		}
 	}
 }

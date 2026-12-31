@@ -215,10 +215,12 @@ With it the usual vi shell escapes work with no external process:
 - **`:shell`** — opens an interactive shell pane over the editor (see below).
 
 The shell runs in GoVi's working directory (the open document's folder, or the start folder) and is
-stateless per command, exactly like spawning a fresh `/bin/sh`. Because the
-command runs in-process rather than as a killable child, a runaway in-process
-command cannot be stopped with `^C` the way a spawned one can — the builtins
-are expected to finish on their own.
+stateless per command, exactly like spawning a fresh `/bin/sh`. There is no
+child process to kill for a `^C`. The command runs in a goroutine while the
+main thread waits for it, asks the interrupt poll (above) every 25 ms, and at a
+`^C` tells smsh to stop. The buffer is then left as it was. A command that has
+not stopped after a second, because it is held up in opening a file, is left to
+end by itself.
 
 Only the iPad build swaps in this shell (`engine.SetCommandRunner`, installed
 under the `ios` build tag in `gui/bridge`); macOS and the terminal editor keep
@@ -231,8 +233,11 @@ with a prompt and a single input line at the bottom. Each line you enter runs
 in a persistent in-process session — variables, functions, and the working
 directory carry across commands, and multi-line constructs (`for`, `if`, an
 open quote) continue on the next line with a `>` prompt, just like a real
-shell. The session starts in the document's directory; `cd` moves within it and
-is undone when the pane closes. Running the `exit` builtin or tapping **Done**
+shell. The session starts in the document's directory; `cd` moves only the
+session, not the app. A command runs in a goroutine, and a timer collects its
+output for the transcript, which keeps the last 200,000 characters. **Stop**
+or `^C` ends the command; with none running, `^C` drops the line being typed.
+Closing the pane ends whatever runs in it. Running the `exit` builtin or tapping **Done**
 returns to the editor. Unlike the Mac app (which hands `:shell` to Terminal),
 this runs entirely inside GoVi — there is no external terminal on iOS. It is
 driven by the smsh REPL through the bridge's `GoviShell*` session calls.
@@ -297,7 +302,7 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 `-selftest name`, with `-open`, runs a built-in check on the open tab: `select`,
 `clipboard`, `selext`, `momentum`, `spell`, `spellfix`, `cwd`, `shell`,
-`interrupt`, `closecheck` or `reopen`. The results go to the system log, on
+`interrupt`, `interruptshell`, `closecheck` or `reopen`. The results go to the system log, on
 lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
 `spellfix` at the file.
 
@@ -333,9 +338,8 @@ The honest list:
 - no tooltips or Settings window (pinch-to-zoom stands in for font settings; spell checking
   has no off switch)
 - engine input runs on the main thread: the screen does not repaint during a
-  long `:g`/`:s` (but `^C` aborts it, see above)
-- no `^C` for a runaway in-process command, and no command history / job
-  control in the `:shell` pane; the shell (escapes and the interactive pane
+  long `:g`/`:s` or `:!` command (but `^C` aborts it, see above)
+- no command history or job control in the `:shell` pane; the shell (escapes and the interactive pane
   alike) runs in-process, unlike a spawned `/bin/sh` (see "Shell commands")
 - split-pane dividers are not draggable (`:resize` and `:vresize` work; `^W`, `:vsplit`,
   `:bg`/`:fg` all function)
