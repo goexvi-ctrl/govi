@@ -188,7 +188,7 @@ iOS forbids spawning processes, so GoVi cannot exec `/bin/sh` the way the Mac
 and terminal editors do. Instead the iPad build runs shell escapes through an
 **in-process shell** (the `govi/shell` package, adapted by `gui/ishrun`): a small ksh-like
 shell in which every command is a builtin — `echo`, `printf`, `cat`, `ls`,
-`grep`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`, `cfmt`, `sed`-less
+`grep`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`, `fmt`, `cfmt`, `sed`-less
 text tools, arithmetic, `for`/`while`/`if`, functions, pipelines, redirection — and
 nothing is ever exec'd.
 
@@ -200,6 +200,9 @@ With it the usual vi shell escapes work with no external process:
   so on.
 - **`:[range]!cmd`** — filter the addressed lines through `cmd` (e.g.
   `:%!sort`, `:1,5!grep foo`).
+- **`!}fmt`** — fill the paragraph the cursor is on, with the options and the
+  output of the macOS `fmt` (`!}fmt -72` for 72 columns). It is the package
+  `shell/textfmt`, which lists the few differences.
 - **`!}cfmt`** — reformat the block comment the cursor is on to 80 columns.
   [`cfmt`](https://github.com/pborman/cfmt) is built in: the comment lines at
   the start of its input (`//`, `#` or `-- `, indented or not, or `-d DELIM`)

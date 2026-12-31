@@ -476,7 +476,7 @@ The shell is modeled on ksh. It has variables, quoting, pipes, redirection,
 
 | Kind | Commands |
 |---|---|
-| Text | `cat` `grep` `head` `tail` `sort` `uniq` `wc` `tr` `cut` `tee` `cfmt` |
+| Text | `cat` `grep` `head` `tail` `sort` `uniq` `wc` `tr` `cut` `tee` `fmt` `cfmt` |
 | Files | `ls` `cp` `mv` `rm` `mkdir` `rmdir` `touch` `ln` `chmod` `pwd` `cd` `basename` `dirname` |
 | Other | `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `sh` `which` `help` |
 
@@ -489,11 +489,15 @@ it has. `ls` has `-a`, `-d` and `-l`; `grep` has `-c -E -F -i -l -n -q -v`;
 `sort` has `-n -r -u`; `head` and `tail` have only `-n`, so it is `head -n 5`
 and not `head -5`; and `chmod` takes octal modes only.
 
-Two of them need explaining:
+Three of them need explaining:
 
 *  `sh` runs its input as a script. Write a few lines of shell in a file, put
    the cursor on the first, and type `!Gsh`: the lines are replaced by their
    output.
+*  `fmt` re-fills paragraphs, as it does on the Mac: `!}fmt` evens the lines of
+   the paragraph under the cursor. Lines come out near 65 columns and never
+   over 75 unless a single word is longer; `!}fmt -72` fills to 72 instead.
+   The options are those of the Mac's `fmt`, and `fmt -h` lists them.
 *  `cfmt` re-fills a block comment. With the cursor on the first line of a
    comment, `!}cfmt` reflows the comment to 80 columns and keeps its markers
    (`//`, `#` or `-- `); `-n 72` sets another width. It is

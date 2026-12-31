@@ -57,6 +57,15 @@ func TestRunCfmtFilter(t *testing.T) {
 	}
 }
 
+// "!}fmt": the paragraph comes back filled, two spaces after a sentence.
+func TestRunFmtFilter(t *testing.T) {
+	r := New()
+	out, errOut, status, err := r.Run("fmt", "One line.\nAnother\nline.\n", "", 80, 24)
+	if err != nil || status != 0 || errOut != "" || out != "One line.  Another line.\n" {
+		t.Fatalf("fmt filter: out=%q err=%v stderr=%q status=%d", out, err, errOut, status)
+	}
+}
+
 // "!Gsh": the buffer script arrives on sh's stdin and its output replaces it.
 func TestShBuiltinRunsStdinScript(t *testing.T) {
 	r := New()
