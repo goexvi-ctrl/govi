@@ -57,6 +57,15 @@
 				<string>govi-share</string>
 			</array>
 		</dict>
+		<!-- iPadSSH has files edited with this one (EditRequests.swift). -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.goexvi-ctrl.govi.edit</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>govi-edit</string>
+			</array>
+		</dict>
 	</array>
 	<key>UISupportsDocumentBrowser</key>
 	<true/>

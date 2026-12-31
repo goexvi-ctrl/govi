@@ -79,6 +79,10 @@ its UIColor twin.
   `group.io.github.goexvi-ctrl.govi` and opens the app, which moves it to
   **On My iPad > GoVi > Shared** and opens it there. iPadOS may ask "Open in
   GoVi?"; after Cancel it opens the next time GoVi comes forward.
+- **Files of iPadSSH**: its `vi` command opens files here with a
+  `govi-edit://` link. They are copies in the app group, edited where they
+  are; iPadSSH takes back what is saved, and closing the last of them goes back
+  to it. `EditRequests.swift` describes the files the two apps exchange.
 - `UIFileSharingEnabled`: the app's Documents folder appears in Files, so
   files can be dropped into GoVi from anywhere.
 - **Licenses**: the info button in the browser shows the licenses of GoVi, nvi

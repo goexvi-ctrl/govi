@@ -127,10 +127,13 @@ class DocumentBrowser: UIDocumentBrowserViewController, UIDocumentBrowserViewCon
         }
         let tabs = ensureEditor()
         guard tabs.open(url: url, securityScoped: securityScoped, keys: keys) else {
+            let back = EditRequests.closed(url)
             let alert = UIAlertController(title: "Could not open file",
                                           message: url.lastPathComponent + GoviPadView.startError,
                                           preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+                EditRequests.goBack(back) // once the reason has been read
+            })
             (presentedViewController ?? self).present(alert, animated: true)
             if tabs.isEmpty {
                 editorTabs = nil

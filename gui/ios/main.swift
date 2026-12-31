@@ -75,6 +75,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
             return
         }
+        EditRequests.endOld(except: connectionOptions.urlContexts
+            .first { $0.url.scheme == EditRequests.scheme }?.url)
         for context in connectionOptions.urlContexts {
             openURL(context)
         }
@@ -99,6 +101,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     // openURL handles a file handed to the app from outside the browser
     // ("Open in GoVi" from Files or another app).
     private func openURL(_ context: UIOpenURLContext) {
+        if context.url.scheme == EditRequests.scheme {
+            guard let (documents, keys) = EditRequests.take(context.url) else { return }
+            // The first last: it ends up in front.
+            for (i, url) in documents.enumerated().reversed() {
+                openEditor(url: url, securityScoped: false, keys: i == 0 ? keys : nil)
+            }
+            return
+        }
         guard context.url.isFileURL else {
             openShared() // SharedInbox.openURL; the app may be active already
             return

@@ -401,6 +401,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     private func closeTab(at i: Int) {
         let tab = tabs.remove(at: i)
         tab.shutDown()
+        defer { EditRequests.goBack(EditRequests.closed(tab.url)) }
         tab.button.removeFromSuperview()
         if attachedView === tab.view {
             attachedView = nil

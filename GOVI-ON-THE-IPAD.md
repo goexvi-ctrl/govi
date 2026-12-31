@@ -195,6 +195,10 @@ it.
 GoVi is in the share sheet of other apps. Share a link or some selected text
 to it, and the text opens in a tab.
 
+**[Files from iPadSSH](#files-from-ipadssh):**
+`vi` in the local shell of iPadSSH opens the file in GoVi, and closing it takes
+you back.
+
 **[Recovery when iPadOS closes the app](#when-ipados-closes-govi):**
 iPadOS may close an app in the background without asking. GoVi keeps a
 recovery file of unsaved changes, and tells you about it when you open the
@@ -555,6 +559,17 @@ Either way the result is saved as an ordinary file in On My iPad ▸ GoVi ▸
 Shared, where you can edit it, move it or delete it. iPadOS may ask "Open in
 GoVi?" on the way. If you cancel that, the file is not lost; it opens the next
 time you bring GoVi forward.
+
+### Files from iPadSSH
+
+The local shell of iPadSSH has a `vi` command, which edits the file in GoVi.
+GoVi comes forward with the file in a tab. `:w` saves it, and closing the tab,
+with `:wq` or `:q` or with its close button, takes you back to iPadSSH. If you
+gave `vi` several files, that happens when the last one is closed.
+
+What you edit is a copy, in a folder that the two apps share, and iPadSSH puts
+it in place of the original when you save. So `:!ls` in such a tab does not
+show the files around the original, and `:e` does not find them.
 
 ### When iPadOS closes GoVi
 
