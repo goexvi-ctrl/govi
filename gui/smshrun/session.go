@@ -37,8 +37,9 @@ type Session struct {
 }
 
 // OpenSession starts a shell in the directory cwd, for a view of cols by rows
-// characters.
-func OpenSession(cwd string, cols, rows int) *Session {
+// characters. It runs .smshrc as Feed would run a first command, waiting for it at
+// most wait.
+func OpenSession(cwd string, cols, rows int, wait time.Duration) *Session {
 	s := &Session{sh: shell.New()}
 	s.room = sync.NewCond(&s.mu)
 	var ctx context.Context
@@ -52,6 +53,10 @@ func OpenSession(cwd string, cols, rows int) *Session {
 	enter(s.sh, cwd)
 	setSize(s.sh, cols, rows)
 	s.repl = s.sh.LineREPL()
+	await(s.start(func(sio *shell.IO) bool {
+		s.sh.RunStartup(sio)
+		return false
+	}), wait)
 	return s
 }
 
@@ -67,31 +72,46 @@ func (s *Session) Prompt() string {
 // Feed runs a line, unless a command is running. It waits for it to end, but
 // at most wait, so that a short command is over when Feed returns.
 func (s *Session) Feed(line string, wait time.Duration) {
-	s.mu.Lock()
-	if s.done != nil || s.exited || s.closed {
-		s.mu.Unlock()
-		return
-	}
-	done := make(chan struct{})
-	s.done = done
-	s.mu.Unlock()
-
-	go func() {
-		sio := shell.NewIO(nil, output{s}, output{s})
+	await(s.start(func(sio *shell.IO) bool {
 		_, exited := s.repl.Feed(line, sio)
 		if exited {
 			s.sh.RunExitTrap(sio)
 		}
+		return exited
+	}), wait)
+}
+
+// await waits for what start has started, but at most wait.
+func await(done <-chan struct{}, wait time.Duration) {
+	if done == nil {
+		return
+	}
+	select {
+	case <-done:
+	case <-time.After(wait):
+	}
+}
+
+// start has the shell do run, which reports whether that ended the shell, in a
+// goroutine. The channel is closed when it is done, and nil if the shell is
+// busy or gone.
+func (s *Session) start(run func(sio *shell.IO) (exited bool)) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.done != nil || s.exited || s.closed {
+		return nil
+	}
+	done := make(chan struct{})
+	s.done = done
+	go func() {
+		exited := run(shell.NewIO(nil, output{s}, output{s}))
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.exited = exited
 		s.done = nil
 		close(done)
 	}()
-	select {
-	case <-done:
-	case <-time.After(wait):
-	}
+	return done
 }
 
 // Running reports whether a command is running. Ask before Output, or the end

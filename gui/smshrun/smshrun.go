@@ -65,6 +65,12 @@ func (Runner) Run(cmd, stdin, cwd string, cols, rows int, interrupted func() boo
 				status = 2
 			}
 		}()
+		// What .smshrc prints must not get into the text being filtered, nor
+		// may it read that. :shell shows its errors.
+		if !sh.RunStartup(shell.NewIO(nil, nil, nil)) {
+			status = sh.Status()
+			return
+		}
 		sio := shell.NewIO(strings.NewReader(stdin), &out, &errOut)
 		sh.Run(cmd, sio)
 		sh.RunExitTrap(sio)

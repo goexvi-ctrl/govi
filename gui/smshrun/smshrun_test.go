@@ -153,10 +153,52 @@ func TestRunScript(t *testing.T) {
 	if out != "TEXT\nhere x\n" || errOut != "" || status != 0 {
 		t.Errorf("Run: %q %q %d", out, errOut, status)
 	}
-	s := OpenSession(dir, 80, 24)
+	s := OpenSession(dir, 80, 24, time.Minute)
 	defer s.Close()
 	s.Feed("here y", time.Minute)
 	if got := s.Output(); got != "here y\n" {
+		t.Errorf("session: %q", got)
+	}
+}
+
+// ~/.smshrc is read for each command, and does not touch the text of a filter.
+func TestStartupFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	rc := filepath.Join(home, ".smshrc")
+	os.WriteFile(rc, []byte("echo loud; nope; read x; up() { tr a-z A-Z; }\nPS1='> '\n"), 0o666)
+	out, errOut, status, _ := New().Run("up", "text\n", "", 80, 24, never)
+	if out != "TEXT\n" || errOut != "" || status != 0 {
+		t.Errorf("Run: %q %q %d", out, errOut, status)
+	}
+	s := OpenSession("", 80, 24, time.Minute)
+	if got := wait(t, s); !strings.HasPrefix(got, "loud\n") || !strings.Contains(got, "nope: command not found") {
+		t.Errorf("session: %q", got)
+	}
+	if s.Prompt() != "> " {
+		t.Errorf("prompt %q", s.Prompt())
+	}
+	s.Feed("echo x | up", time.Minute)
+	if got := wait(t, s); got != "X\n" {
+		t.Errorf("session: %q", got)
+	}
+	s.Close()
+
+	// One that does not end can be stopped, and then nothing runs.
+	os.WriteFile(rc, []byte("while :; do :; done\n"), 0o666)
+	out, _, status, _ = New().Run("echo no", "", "", 80, 24, func() bool { return true })
+	if out != "" || status != 130 {
+		t.Errorf("Run: %q %d", out, status)
+	}
+	s = OpenSession("", 80, 24, 20*time.Millisecond)
+	defer s.Close()
+	if !s.Running() || s.Prompt() != "" {
+		t.Errorf("session: not running, prompt %q", s.Prompt())
+	}
+	s.Interrupt()
+	wait(t, s)
+	s.Feed("echo ok", time.Minute)
+	if got := wait(t, s); got != "ok\n" {
 		t.Errorf("session: %q", got)
 	}
 }

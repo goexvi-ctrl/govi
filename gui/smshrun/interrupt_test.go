@@ -71,7 +71,7 @@ func wait(t *testing.T, s *Session) string {
 func TestSession(t *testing.T) {
 	was, _ := os.Getwd()
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
-	s := OpenSession(dir, 100, 30)
+	s := OpenSession(dir, 100, 30, time.Minute)
 	defer s.Close()
 	for _, tc := range []struct{ line, want, prompt string }{
 		{"echo hello $COLUMNS $LINES", "hello 100 30\n", "smsh$ "},
@@ -111,7 +111,7 @@ func TestSession(t *testing.T) {
 }
 
 func TestSessionInterrupt(t *testing.T) {
-	s := OpenSession(t.TempDir(), 0, 0)
+	s := OpenSession(t.TempDir(), 0, 0, time.Minute)
 	defer s.Close()
 	for _, line := range []string{
 		"sleep 60; echo no",
@@ -160,7 +160,7 @@ func TestSessionClose(t *testing.T) {
 		"(while :; do echo x >>log; sleep 0.01; done) &",
 	} {
 		dir := t.TempDir()
-		s := OpenSession(dir, 0, 0)
+		s := OpenSession(dir, 0, 0, time.Minute)
 		s.Feed("trap 'echo bye >trap' EXIT", time.Minute)
 		s.Feed(line, 20*time.Millisecond)
 		s.Close()

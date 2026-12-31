@@ -494,6 +494,11 @@ its first line is `#!/bin/sh` or the like. GoVi looks in `~/bin`, then in
 `~/Documents/bin`, which Files shows as On My iPad ▸ GoVi ▸ bin, and then in
 the tab's working directory. These are the directories in `PATH`.
 
+To change `PATH`, or to have functions of your own in every shell, put them in
+`~/.smshrc`. It is in the app's private folder, like `~/.exrc`, so make it with
+`:e ~/.smshrc`. `:shell` and each `:!` command run it first. Errors in it show
+only in `:shell`.
+
 Each command has only its commonest flags, and a wrong one makes it list those
 it has. `ls` has `-a`, `-d` and `-l`; `grep` has `-c -E -F -i -l -n -q -v`;
 `sort` has `-n -r -u`; `head` and `tail` have only `-n`, so it is `head -n 5`

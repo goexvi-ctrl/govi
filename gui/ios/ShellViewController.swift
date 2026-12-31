@@ -105,6 +105,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
             if !cwd.isEmpty {
                 append("[\(cwd)]\n")
             }
+            collect() // .smshrc may still be running, or have printed something
             refreshPrompt()
             startCollecting()
         }

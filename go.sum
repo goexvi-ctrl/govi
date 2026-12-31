@@ -22,8 +22,8 @@ github.com/envoyproxy/protoc-gen-validate v0.1.0/go.mod h1:iSmxcyjqTsJpI2R4NaDN7
 github.com/gdamore/encoding v1.0.1 h1:YzKZckdBL6jVt2Gc+5p82qhrGiqMdG/eNs6Wy0u3Uhw=
 github.com/gdamore/encoding v1.0.1/go.mod h1:0Z0cMFinngz9kS1QfMjCP8TY7em3bZYeeklsSDPivEo=
 github.com/ghodss/yaml v1.0.0/go.mod h1:4dBDuWmgqj2HViK6kFavaiC9ZROes6MMH2rRYeMEF04=
-github.com/goexvi-ctrl/smsh v0.2.1-0.20261231045916-2ce84198f84c h1:CeFlhSWMI02rrAzepWCJs1OzQh+n05Kr1OphsX1K3kw=
-github.com/goexvi-ctrl/smsh v0.2.1-0.20261231045916-2ce84198f84c/go.mod h1:UrTlxNQXBQM7KKtkG3v1lEfl42EsezXRf2peEJG1OuA=
+github.com/goexvi-ctrl/smsh v0.2.1-0.20261231050340-b99ba3f24f9a h1:EnMawpEk4TywQIfb1HCV8NoeYqv3HyQ9fpCrmeHjXj8=
+github.com/goexvi-ctrl/smsh v0.2.1-0.20261231050340-b99ba3f24f9a/go.mod h1:UrTlxNQXBQM7KKtkG3v1lEfl42EsezXRf2peEJG1OuA=
 github.com/goexvi-ctrl/tcell/v2 v2.13.18 h1:xVaJTMZyCY2/Tnky2XEvR00gqqEDuzqBKxT4rRFh7rw=
 github.com/goexvi-ctrl/tcell/v2 v2.13.18/go.mod h1:pytyB+bE6zrRVf6u/ZMWX9AZqSVcW4bpimuDiR5k2mU=
 github.com/golang/glog v0.0.0-20160126235308-23def4e6c14b/go.mod h1:SBH7ygxi8pfUlaOkMMuAQtPIUF8ecWP5IEl/CR7VP2Q=

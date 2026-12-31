@@ -14,8 +14,8 @@ import (
 // The iPad's :shell, an smshrun.Session behind a handle. The view feeds it
 // lines, and collects the output on a timer.
 
-// shellFeedWait is how long GoviShellFeed waits for a command to end, so that
-// one that takes no time shows its output and the next prompt at once.
+// shellFeedWait is how long GoviShellFeed waits for a command to end, and
+// GoviShellOpen for .smshrc, so that one that takes no time shows its output and the next prompt at once.
 const shellFeedWait = 30 * time.Millisecond
 
 var (
@@ -36,7 +36,7 @@ func shGet(h C.longlong) *smshrun.Session {
 //
 //export GoviShellOpen
 func GoviShellOpen(cwd *C.char, cols, rows C.int) C.longlong {
-	sess := smshrun.OpenSession(C.GoString(cwd), int(cols), int(rows))
+	sess := smshrun.OpenSession(C.GoString(cwd), int(cols), int(rows), shellFeedWait)
 	shMu.Lock()
 	defer shMu.Unlock()
 	shNext++
