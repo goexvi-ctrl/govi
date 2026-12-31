@@ -14,7 +14,7 @@ require github.com/rivo/uniseg v0.4.7
 
 require github.com/pborman/cfmt v1.0.0 // indirect
 
-require github.com/goexvi-ctrl/smsh v0.2.1-0.20261231050340-b99ba3f24f9a
+require github.com/goexvi-ctrl/smsh v0.3.0
 
 require (
 	github.com/gdamore/encoding v1.0.1 // indirect
