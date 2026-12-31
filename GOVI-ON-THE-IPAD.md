@@ -231,7 +231,7 @@ You can also start from the Files app. Hold on a file there, tap Share, and
 choose GoVi; it opens in place just the same.
 
 GoVi has a folder of its own, which Files shows as On My iPad ▸ GoVi. Inside
-the editor it is `~/Documents`. Text that arrives through
+the editor it is `~`. Text that arrives through
 [the share sheet](#the-share-sheet) is put in its Shared folder.
 
 A file in iCloud Drive can change while you have it open, when another device
@@ -494,13 +494,13 @@ them all, with examples. The commands:
 yours.
 
 A shell script runs by its name: `:!report` runs `report` or `report.sh`, if
-its first line is `#!/bin/sh` or the like. GoVi looks in `~/bin`, then in
-`~/Documents/bin`, which Files shows as On My iPad ▸ GoVi ▸ bin, and then in
-the tab's working directory. These are the directories in `PATH`.
+its first line is `#!/bin/sh` or the like. GoVi looks in `~/bin`, which Files
+shows as On My iPad ▸ GoVi ▸ bin once you have made it, and then in the tab's
+working directory. These are the directories in `PATH`.
 
 To change `PATH`, or to have functions of your own in every shell, put them in
-`~/.smshrc`. It is in the app's private folder, like `~/.exrc`, so make it with
-`:e ~/.smshrc`. `:shell` and each `:!` command run it first. Errors in it show
+`~/.smshrc`. Files leaves out names that start with a dot, so make it from inside
+the editor, with `:e ~/.smshrc`. `:shell` and each `:!` command run it first. Errors in it show
 only in `:shell`.
 
 Each command has only its commonest flags, and a wrong one makes it list those
@@ -544,7 +544,7 @@ adds what they have in common, and where there is nothing to add it lists them.
 Without a hardware keyboard, tap `tab` in the bar above the on-screen one.
 
 The shell reaches only what the editor does: the start folder, GoVi's own
-folders (`~` and `~/Documents`), and the files that are open in tabs.
+folder (`~`), and the files that are open in tabs.
 
 `^C` stops a shell command that is taking too long, such as a `while` loop
 that never ends. If it was a filter, your text stays as it was. In the shell
@@ -637,8 +637,8 @@ Add your lines, without the leading colon, for example
     set background=wheat
 
 and `:w`. Tabs opened after that use it. The file is deleted with the app, so
-keep a copy if it grows long: `:w ~/Documents/exrc.txt` puts one in On My
-iPad ▸ GoVi.
+keep a copy elsewhere if it grows long. `:w ~/exrc.txt` makes one that you can
+see in Files.
 
 If a line in the file is wrong, the lines after it are not run, and each new
 tab shows the error, with the line's number, until you correct it. Press any

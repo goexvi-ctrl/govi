@@ -12,6 +12,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // outside the app sandbox; keep recovery files in the container.
         let recdir = NSHomeDirectory() + "/Library/vi.recover"
         recdir.withCString { GoviSetDefaultRecdir(UnsafeMutablePointer(mutating: $0)) }
+        // iPadOS does not let an app write in $HOME itself, the top of its
+        // container, but in Documents, which is also what Files shows. The
+        // simulator allows both. So that is the home of the shell.
+        let home = NSHomeDirectory() + "/Documents"
+        home.withCString { GoviSetShellHome(UnsafeMutablePointer(mutating: $0)) }
         // Interrupt poll: engine input runs on the main thread, so a long
         // :g/:s blocks the run loop and a ^C could never arrive. The engine
         // calls back periodically from inside such commands; pumping one

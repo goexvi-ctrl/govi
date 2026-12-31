@@ -30,6 +30,10 @@ import (
 // every :! (no variables or functions leak between commands).
 type Runner struct{}
 
+// Home is the home directory of every shell, or $HOME if it is empty. Set it
+// before the first one is started.
+var Home string
+
 // New returns a Runner.
 func New() *Runner { return &Runner{} }
 
@@ -120,11 +124,15 @@ func (b *buffer) String() string {
 
 // enter puts sh in the directory dir, or in the process's if there is no dir.
 //
-// It also sets PATH, for scripts. The home directory of an iPad app does not
-// show in Files, but its Documents does.
+// It also sets HOME, and PATH for scripts.
 func enter(sh *shell.Shell, dir string) {
-	if home := os.Getenv("HOME"); home != "" {
-		sh.Export("PATH", home+"/bin:"+home+"/Documents/bin:.")
+	home := Home
+	if home == "" {
+		home = os.Getenv("HOME")
+	}
+	if home != "" {
+		sh.Export("HOME", home)
+		sh.Export("PATH", home+"/bin:.")
 	}
 	if dir == "" || sh.SetDir(dir) != nil {
 		_ = sh.SetDir(".")
@@ -132,13 +140,10 @@ func enter(sh *shell.Shell, dir string) {
 }
 
 // seed gives a fresh shell the environment a spawned /bin/sh would inherit:
-// the working directory, HOME, and the COLUMNS/LINES the engine derives from
-// the pane so utilities format multi-column output.
+// the working directory, and the COLUMNS/LINES the engine derives from the pane
+// so utilities format multi-column output.
 func seed(sh *shell.Shell, cols, rows int) {
 	sh.Export("PWD", sh.Dir())
-	if home := os.Getenv("HOME"); home != "" {
-		sh.Export("HOME", home)
-	}
 	setSize(sh, cols, rows)
 }
 

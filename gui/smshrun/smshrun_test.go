@@ -141,13 +141,12 @@ func TestShBuiltinEnvironment(t *testing.T) {
 	}
 }
 
-// A script runs by its name, from the folder that Files shows or the directory
-// of the tab.
+// A script runs by its name, from ~/bin or the directory of the tab.
 func TestRunScript(t *testing.T) {
 	home, dir := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
-	os.MkdirAll(filepath.Join(home, "Documents", "bin"), 0o777)
-	os.WriteFile(filepath.Join(home, "Documents", "bin", "up.sh"), []byte("#!/bin/sh\ntr a-z A-Z\n"), 0o666)
+	os.MkdirAll(filepath.Join(home, "bin"), 0o777)
+	os.WriteFile(filepath.Join(home, "bin", "up.sh"), []byte("#!/bin/sh\ntr a-z A-Z\n"), 0o666)
 	os.WriteFile(filepath.Join(dir, "here"), []byte("#!/bin/sh\necho here $1\n"), 0o666)
 	out, errOut, status, _ := New().Run("up; here x", "text\n", dir, 80, 24, never)
 	if out != "TEXT\nhere x\n" || errOut != "" || status != 0 {
@@ -158,6 +157,32 @@ func TestRunScript(t *testing.T) {
 	s.Feed("here y", time.Minute)
 	if got := s.Output(); got != "here y\n" {
 		t.Errorf("session: %q", got)
+	}
+}
+
+// The home that the host has set takes the place of $HOME, which stays.
+func TestHome(t *testing.T) {
+	env, home := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", env)
+	defer func(was string) { Home = was }(Home)
+	Home = home
+	os.WriteFile(filepath.Join(env, ".smshrc"), []byte("rc=env\n"), 0o666)
+	os.WriteFile(filepath.Join(home, ".smshrc"), []byte("rc=home\n"), 0o666)
+	const cmd = "echo $rc $HOME ~ $PATH; cd; pwd"
+	want := "home " + home + " " + home + " " + home + "/bin:.\n"
+	real, _ := filepath.EvalSymlinks(home)
+	want += real + "\n"
+	if out, errOut, _, _ := New().Run(cmd, "", env, 80, 24, never); out != want {
+		t.Errorf("Run: %q %q, want %q", out, errOut, want)
+	}
+	s := OpenSession(env, 80, 24, time.Minute)
+	defer s.Close()
+	s.Feed(cmd, time.Minute)
+	if got := s.Output(); got != want {
+		t.Errorf("session: %q, want %q", got, want)
+	}
+	if got := os.Getenv("HOME"); got != env {
+		t.Errorf("$HOME is %q", got)
 	}
 }
 
