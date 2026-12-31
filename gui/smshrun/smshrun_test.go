@@ -170,8 +170,7 @@ func TestHome(t *testing.T) {
 	os.WriteFile(filepath.Join(home, ".smshrc"), []byte("rc=home\n"), 0o666)
 	const cmd = "echo $rc $HOME ~ $PATH; cd; pwd"
 	want := "home " + home + " " + home + " " + home + "/bin:.\n"
-	real, _ := filepath.EvalSymlinks(home)
-	want += real + "\n"
+	want += home + "\n"
 	if out, errOut, _, _ := New().Run(cmd, "", env, 80, 24, never); out != want {
 		t.Errorf("Run: %q %q, want %q", out, errOut, want)
 	}

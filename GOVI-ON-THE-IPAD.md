@@ -486,7 +486,7 @@ them all, with examples. The commands:
 |---|---|
 | Text | `cat` `grep` `sed` `head` `tail` `sort` `uniq` `wc` `tr` `cut` `paste` `comm` `tee` `fmt` `cfmt` `fold` `expand` `unexpand` `rev` `base64` `sha256sum` |
 | Files | `ls` `find` `diff` `cp` `mv` `rm` `mkdir` `rmdir` `touch` `mktemp` `ln` `readlink` `realpath` `chmod` `du` `pwd` `cd` `basename` `dirname` |
-| Other | `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `xargs` `sh` `which` `help` |
+| Other | `alias` `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `xargs` `sh` `which` `help` |
 
 `help` prints the full list, with the scripting commands (`export`, `eval`,
 `getopts` and so on). Anything else, such as `awk` or `git`, answers
@@ -498,11 +498,11 @@ its first line is `#!/bin/sh` or the like. GoVi looks in `~/bin`, which Files
 shows as On My iPad ▸ GoVi ▸ bin once you have made it, and then in the tab's
 working directory. These are the directories in `PATH`.
 
-To change `PATH`, or to have functions of your own in every shell, put them in
-`~/.smshrc`. Files leaves out names that start with a dot, so make it from inside
-the editor, with `:e ~/.smshrc`. `:shell` and each `:!` command run it first.
-Errors in it show only in `:shell`. Do not put a plain `cd` in it, or `:!ls`
-lists that directory and not the tab's.
+To change `PATH`, or to have aliases and functions of your own in every shell,
+put them in `~/.smshrc`, as in `alias ll='ls -l'`. Files leaves out names that
+start with a dot, so make it from inside the editor, with `:e ~/.smshrc`.
+`:shell` and each `:!` command run it first. Errors in it show only in `:shell`.
+Do not put a plain `cd` in it, or `:!ls` lists that directory and not the tab's.
 
 You can set another `HOME` for the shell in `~/.smshrc`. GoVi's own folder is then
 still `$APP_HOME/Documents`, and the editor goes on reading the `.exrc` there.
