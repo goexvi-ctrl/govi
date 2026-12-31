@@ -47,8 +47,10 @@ func (Runner) Run(cmd, stdin, cwd string, cols, rows int) (string, string, int, 
 	sh := shell.New()
 	seed(sh, cwd, cols, rows)
 	sh.SetArgs("sh")
-	status := sh.Run(cmd, shell.NewIO(strings.NewReader(stdin), &out, &errOut))
-	return out.String(), errOut.String(), status, nil
+	sio := shell.NewIO(strings.NewReader(stdin), &out, &errOut)
+	sh.Run(cmd, sio)
+	sh.RunExitTrap(sio)
+	return out.String(), errOut.String(), sh.Status(), nil
 }
 
 // seed gives a fresh shell the environment a spawned /bin/sh would inherit:

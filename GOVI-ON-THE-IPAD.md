@@ -473,7 +473,9 @@ always on.)
 
 The shell is [smsh](https://github.com/goexvi-ctrl/smsh), modeled on ksh. It
 has variables, quoting, pipes, redirection, `if`, `for`, `while`, `case`,
-functions and arithmetic. The commands:
+functions and arithmetic. Its
+[manual](https://github.com/goexvi-ctrl/smsh/blob/main/MANUAL.md) describes
+them all, with examples. The commands:
 
 | Kind | Commands |
 |---|---|
@@ -494,7 +496,8 @@ Three of them need explaining:
 
 *  `sh` runs its input as a script. Write a few lines of shell in a file, put
    the cursor on the first, and type `!Gsh`: the lines are replaced by their
-   output.
+   output. `sh` with a file name runs a script from a file, as in
+   `:!sh report.sh notes.txt`.
 *  `fmt` re-fills paragraphs, as it does on the Mac: `!}fmt` evens the lines of
    the paragraph under the cursor. Lines come out near 65 columns and never
    over 75 unless a single word is longer; `!}fmt -72` fills to 72 instead.

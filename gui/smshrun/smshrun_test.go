@@ -123,3 +123,19 @@ func TestRunNonzeroStatus(t *testing.T) {
 		t.Fatal("false should exit nonzero")
 	}
 }
+
+// A command line has an EXIT trap, as one run by /bin/sh does.
+func TestRunExitTrap(t *testing.T) {
+	out, errOut, status, _ := New().Run("trap 'echo bye' EXIT; echo hi; exit 3", "", "", 80, 24)
+	if out != "hi\nbye\n" || errOut != "" || status != 3 {
+		t.Fatalf("trap: out=%q stderr=%q status=%d", out, errOut, status)
+	}
+}
+
+// "!Gsh" passes on the size of the screen, which Run exports.
+func TestShBuiltinEnvironment(t *testing.T) {
+	out, _, _, _ := New().Run("sh", "echo $COLUMNS $LINES\n", "", 100, 30)
+	if out != "100 30\n" {
+		t.Fatalf("sh: out=%q", out)
+	}
+}
