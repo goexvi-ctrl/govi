@@ -486,7 +486,13 @@ them all, with examples. The commands:
 
 `help` prints the full list, with the scripting commands (`export`, `eval`,
 `getopts` and so on). Anything else, `sed` and `awk` among them, answers
-"command not found (external commands are disabled)".
+"command not found (external commands are disabled)", unless it is a script of
+yours.
+
+A shell script runs by its name: `:!report` runs `report` or `report.sh`, if
+its first line is `#!/bin/sh` or the like. GoVi looks in `~/bin`, then in
+`~/Documents/bin`, which Files shows as On My iPad ▸ GoVi ▸ bin, and then in
+the tab's working directory. These are the directories in `PATH`.
 
 Each command has only its commonest flags, and a wrong one makes it list those
 it has. `ls` has `-a`, `-d` and `-l`; `grep` has `-c -E -F -i -l -n -q -v`;
@@ -497,7 +503,7 @@ Three of them need explaining:
 
 *  `sh` runs its input as a script. Write a few lines of shell in a file, put
    the cursor on the first, and type `!Gsh`: the lines are replaced by their
-   output. `sh` with a file name runs a script from a file, as in
+   output. `sh` with a file name runs any script from a file, as in
    `:!sh report.sh notes.txt`.
 *  `fmt` re-fills paragraphs, as it does on the Mac: `!}fmt` evens the lines of
    the paragraph under the cursor. Lines come out near 65 columns and never

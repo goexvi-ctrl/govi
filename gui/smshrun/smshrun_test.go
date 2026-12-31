@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRunEcho(t *testing.T) {
@@ -137,5 +138,25 @@ func TestShBuiltinEnvironment(t *testing.T) {
 	out, _, _, _ := New().Run("sh", "echo $COLUMNS $LINES\n", "", 100, 30, never)
 	if out != "100 30\n" {
 		t.Fatalf("sh: out=%q", out)
+	}
+}
+
+// A script runs by its name, from the folder that Files shows or the directory
+// of the tab.
+func TestRunScript(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	os.MkdirAll(filepath.Join(home, "Documents", "bin"), 0o777)
+	os.WriteFile(filepath.Join(home, "Documents", "bin", "up.sh"), []byte("#!/bin/sh\ntr a-z A-Z\n"), 0o666)
+	os.WriteFile(filepath.Join(dir, "here"), []byte("#!/bin/sh\necho here $1\n"), 0o666)
+	out, errOut, status, _ := New().Run("up; here x", "text\n", dir, 80, 24, never)
+	if out != "TEXT\nhere x\n" || errOut != "" || status != 0 {
+		t.Errorf("Run: %q %q %d", out, errOut, status)
+	}
+	s := OpenSession(dir, 80, 24)
+	defer s.Close()
+	s.Feed("here y", time.Minute)
+	if got := s.Output(); got != "here y\n" {
+		t.Errorf("session: %q", got)
 	}
 }

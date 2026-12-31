@@ -113,7 +113,13 @@ func (b *buffer) String() string {
 }
 
 // enter puts sh in the directory dir, or in the process's if there is no dir.
+//
+// It also sets PATH, for scripts. The home directory of an iPad app does not
+// show in Files, but its Documents does.
 func enter(sh *shell.Shell, dir string) {
+	if home := os.Getenv("HOME"); home != "" {
+		sh.Export("PATH", home+"/bin:"+home+"/Documents/bin:.")
+	}
 	if dir == "" || sh.SetDir(dir) != nil {
 		_ = sh.SetDir(".")
 	}
