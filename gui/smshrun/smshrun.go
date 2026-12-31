@@ -124,16 +124,18 @@ func (b *buffer) String() string {
 
 // enter puts sh in the directory dir, or in the process's if there is no dir.
 //
-// It also sets HOME, PATH for scripts, and APP_HOME, which is still the home
-// that the shell started with when .smshrc has set another HOME.
+// It also sets HOME, PATH for scripts, and APP_HOME, which is the $HOME of the
+// process: on the iPad the top of the app's container, with Documents in it.
 func enter(sh *shell.Shell, dir string) {
-	home := Home
+	home, appHome := Home, os.Getenv("HOME")
 	if home == "" {
-		home = os.Getenv("HOME")
+		home = appHome
+	}
+	if appHome != "" {
+		sh.Export("APP_HOME", appHome)
 	}
 	if home != "" {
 		sh.Export("HOME", home)
-		sh.Export("APP_HOME", home)
 		sh.Export("PATH", home+"/bin:.")
 	}
 	if dir == "" || sh.SetDir(dir) != nil {

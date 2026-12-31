@@ -504,8 +504,10 @@ the editor, with `:e ~/.smshrc`. `:shell` and each `:!` command run it first.
 Errors in it show only in `:shell`. Do not put a plain `cd` in it, or `:!ls`
 lists that directory and not the tab's.
 
-You can set another `HOME` for the shell in `~/.smshrc`. `APP_HOME` is GoVi's own
-folder all the same. The editor goes on reading the `.exrc` in that folder.
+You can set another `HOME` for the shell in `~/.smshrc`. GoVi's own folder is then
+still `$APP_HOME/Documents`, and the editor goes on reading the `.exrc` there.
+`APP_HOME` is the private folder that iPadOS gives the app. Nothing can be
+created at the top of it.
 
 Each command has only its commonest flags, and a wrong one makes it list those
 it has. `head` and `tail` have only `-n`, so it is `head -n 5` and not

@@ -186,9 +186,11 @@ func TestHome(t *testing.T) {
 	}
 
 	// .smshrc can move it, to a directory with a .smshrc of its own.
-	os.WriteFile(filepath.Join(home, ".smshrc"), []byte("HOME="+env+"; . ~/.smshrc\n"), 0o666)
+	moved := t.TempDir()
+	os.WriteFile(filepath.Join(moved, ".smshrc"), []byte("rc=moved\n"), 0o666)
+	os.WriteFile(filepath.Join(home, ".smshrc"), []byte("HOME="+moved+"; . ~/.smshrc\n"), 0o666)
 	out, errOut, _, _ := New().Run("echo $rc ~ $APP_HOME", "", "", 80, 24, never)
-	if want := "env " + env + " " + home + "\n"; out != want {
+	if want := "moved " + moved + " " + env + "\n"; out != want {
 		t.Errorf("moved: %q %q, want %q", out, errOut, want)
 	}
 }
