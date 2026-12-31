@@ -5,6 +5,8 @@ package main
 import "C"
 
 import (
+	"unsafe"
+
 	"govi/engine"
 	"govi/gui/smshrun"
 )
@@ -17,6 +19,15 @@ func GoviSetHome(dir *C.char) {
 	home := C.GoString(dir)
 	engine.SetHomeDir(home)
 	smshrun.Home = home
+}
+
+// GoviSetTimeZone sets the local time zone from the n bytes of data that
+// NSTimeZone has for it, or if there are none from its abbreviation and its
+// offset from UTC in seconds. Call it at the start and when the zone changes.
+//
+//export GoviSetTimeZone
+func GoviSetTimeZone(data unsafe.Pointer, n C.int, abbr *C.char, offset C.int) {
+	setTimeZone(C.GoBytes(data, n), C.GoString(abbr), int(offset))
 }
 
 // configureEngine applies the iOS-specific engine behavior to each new editor.

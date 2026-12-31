@@ -17,6 +17,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // simulator allows both. So that is the home of the editor and the shell.
         let home = NSHomeDirectory() + "/Documents"
         home.withCString { GoviSetHome(UnsafeMutablePointer(mutating: $0)) }
+        // Go takes the time for UTC unless it is told the zone.
+        passTimeZone()
+        NotificationCenter.default.addObserver(
+            forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.passTimeZone()
+        }
         // Interrupt poll: engine input runs on the main thread, so a long
         // :g/:s blocks the run loop and a ^C could never arrive. The engine
         // calls back periodically from inside such commands; pumping one
@@ -38,6 +44,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             }
         }
         return true
+    }
+
+    private func passTimeZone() {
+        NSTimeZone.resetSystemTimeZone() // it is cached
+        let zone = NSTimeZone.system as NSTimeZone
+        let data = zone.data
+        data.withUnsafeBytes { bytes in
+            (zone.abbreviation ?? "").withCString { abbr in
+                GoviSetTimeZone(UnsafeMutableRawPointer(mutating: bytes.baseAddress), Int32(bytes.count),
+                                UnsafeMutablePointer(mutating: abbr), Int32(zone.secondsFromGMT))
+            }
+        }
+        NSLog("GOVI-TIMEZONE: %@, %d bytes", zone.name, data.count)
     }
 
     func application(_ application: UIApplication,

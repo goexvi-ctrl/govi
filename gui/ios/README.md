@@ -232,6 +232,10 @@ Only the iPad build swaps in this shell (`engine.SetCommandRunner`, installed
 under the `ios` build tag in `gui/bridge`); macOS and the terminal editor keep
 spawning a real shell, which is more capable.
 
+Go does not look up the time zone on iOS and takes the local time for UTC. The
+app passes the zone on with `GoviSetTimeZone`, at the start and when it changes,
+so that `date` and `ls -l` agree with the clock of the iPad.
+
 ### Interactive `:shell`
 
 `:shell` (`:sh`) opens a shell pane over the editor: a scrolling transcript
