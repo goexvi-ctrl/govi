@@ -110,9 +110,8 @@ come from a plain text file that you write: a project's jargon, its function
 names, its config keys.
 
 **[An iPad app](#the-ipad-app):**
-The iPad app is experimental, and you build it yourself with Xcode. It edits
-files from the Files app in place and has its own small shell, since an iPad
-cannot run `/bin/sh`.
+You build the iPad app yourself with Xcode. It edits files from the Files app
+in place and has its own small shell, since an iPad cannot run `/bin/sh`.
 
 ### Odds and ends
 
@@ -583,10 +582,9 @@ layout of the file and the options in full.
 
 ## The iPad app
 
-The iPad app is experimental and is not in the App Store. You build it with
-Xcode and install it on your own iPad;
-[gui/ios/README.md](gui/ios/README.md) says how. It is the same engine again,
-so vi and ex work as they do everywhere else.
+The iPad app is not in the App Store. You build it with Xcode and install it
+on your own iPad; [gui/ios/README.md](gui/ios/README.md) says how. It is the
+same engine again, so vi and ex work as they do everywhere else.
 
 It opens files from the Files app and writes them back where they are, each
 in a tab. It works with a hardware keyboard or the on-screen one, and with

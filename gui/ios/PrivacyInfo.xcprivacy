@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- The privacy manifest the App Store requires: what GoVi collects (nothing)
+     and why it calls the APIs Apple wants a reason for. The codes are listed at
+     https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
+     The share extension calls none of these APIs, so it has no manifest. -->
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<!-- stat and its relatives, called by the Go engine and shell. -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<!-- The shell's ls -l shows a file's time to the user. -->
+				<string>DDA9.1</string>
+				<!-- Files in the app's container, such as recovery files. -->
+				<string>C617.1</string>
+				<!-- Documents and the start folder, picked by the user. -->
+				<string>3B52.1</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- The Go runtime's timers (mach_absolute_time) and the time
+			     between two screen flashes (GoviPadView.flash). -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- The start folder is remembered here (StartFolder.swift). -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

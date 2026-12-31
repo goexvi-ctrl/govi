@@ -86,6 +86,7 @@ cp "$out/GoVi" "$app/GoVi"
 cp "$here/Info.plist" "$app/Info.plist"
 # Shown by the Licenses screen (LicensesViewController.swift).
 cp "$root/LICENSE" "$root/LICENSE.nvi" "$root/THIRD_PARTY_LICENSES" "$app/"
+cp "$here/PrivacyInfo.xcprivacy" "$app/"
 
 version=$(cat "$root/Version")
 pb() { /usr/libexec/PlistBuddy -c "$1" "$app/Info.plist"; }
@@ -94,7 +95,7 @@ pb() { /usr/libexec/PlistBuddy -c "$1" "$app/Info.plist"; }
 pb "Add :UIDeviceFamily array" 2>/dev/null || true
 pb "Add :UIDeviceFamily:0 integer 2" 2>/dev/null || pb "Set :UIDeviceFamily:0 2"
 pb "Set :CFBundleExecutable GoVi"
-pb "Set :CFBundleIdentifier org.govi.editor.ios"
+pb "Set :CFBundleIdentifier io.github.goexvi-ctrl.govi"
 pb "Set :CFBundleName GoVi"
 pb "Set :CFBundleShortVersionString $version"
 pb "Set :CFBundleVersion $version"
@@ -111,7 +112,7 @@ cp "$out/GoViShare" "$appex/GoViShare"
 cp "$here/share/Info.plist" "$appex/Info.plist"
 xpb() { /usr/libexec/PlistBuddy -c "$1" "$appex/Info.plist"; }
 xpb "Set :CFBundleExecutable GoViShare"
-xpb "Set :CFBundleIdentifier org.govi.editor.ios.share"
+xpb "Set :CFBundleIdentifier io.github.goexvi-ctrl.govi.share"
 xpb "Set :CFBundleName GoViShare"
 xpb "Set :CFBundleShortVersionString $version"
 xpb "Set :CFBundleVersion $version"
@@ -122,10 +123,12 @@ xpb "Add :CFBundleSupportedPlatforms array"
 xpb "Add :CFBundleSupportedPlatforms:0 string $platform"
 xpb "Add :DTPlatformName string $sdk"
 
-# App icons: legacy CFBundleIconFiles entries resized from the repo icon.
+# App icons: legacy CFBundleIconFiles entries resized from the asset catalog's
+# icon (the repo icon.png with its corners filled in, as iPadOS wants it).
+icon="$here/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png"
 if command -v sips >/dev/null 2>&1; then
-	sips -z 152 152 "$root/icon.png" --out "$app/AppIcon76x76@2x.png" >/dev/null
-	sips -z 167 167 "$root/icon.png" --out "$app/AppIcon83.5x83.5@2x.png" >/dev/null
+	sips -z 152 152 "$icon" --out "$app/AppIcon76x76@2x.png" >/dev/null
+	sips -z 167 167 "$icon" --out "$app/AppIcon83.5x83.5@2x.png" >/dev/null
 	pb "Add :CFBundleIcons dict" 2>/dev/null || true
 	pb "Add :CFBundleIcons:CFBundlePrimaryIcon dict" 2>/dev/null || true
 	pb "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" 2>/dev/null || true

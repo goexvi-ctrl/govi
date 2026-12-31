@@ -76,7 +76,7 @@ its UIColor twin.
   The download does not have Safari's cookies, and GoVi is offered for any
   link, since the share sheet cannot tell what one leads to; anything that is
   not text is refused. The extension leaves the text in the app group
-  `group.org.govi.editor.ios` and opens the app, which moves it to
+  `group.io.github.goexvi-ctrl.govi` and opens the app, which moves it to
   **On My iPad > GoVi > Shared** and opens it there. iPadOS may ask "Open in
   GoVi?"; after Cancel it opens the next time GoVi comes forward.
 - `UIFileSharingEnabled`: the app's Documents folder appears in Files, so
@@ -243,9 +243,9 @@ Command Line Tools alone are not enough):
 1. Open `gui/ios/GoVi.xcodeproj` in Xcode.
 2. In the target's **Signing & Capabilities** tab, select your **Team**
    (a free personal team works; apps signed with one expire after 7 days).
-   If the bundle identifier collides with another team's, change
-   `org.govi.editor.ios` to something of your own, in both targets (GoViShare
-   is the same with `.share` added), and the app group to match in
+   With a team of your own, change the bundle identifier
+   `io.github.goexvi-ctrl.govi` to something of yours, in both targets
+   (GoViShare is the same with `.share` added), and the app group to match in
    `GoVi.entitlements` and `share/SharedInbox.swift`.
 3. Plug in the iPad, select it as the run destination, and **Run**. On first
    install, trust the developer profile on the iPad under
@@ -273,7 +273,7 @@ Run in a simulator:
 ```sh
 xcrun simctl boot "iPad Pro (11-inch) (4th generation)"   # or any iPad
 xcrun simctl install booted gui/build/ios/sim/GoVi.app
-xcrun simctl launch booted org.govi.editor.ios
+xcrun simctl launch booted io.github.goexvi-ctrl.govi
 ```
 
 ### Automation hooks
@@ -281,7 +281,7 @@ xcrun simctl launch booted org.govi.editor.ios
 Four launch arguments exist for headless testing (used from `simctl launch`):
 
 ```sh
-xcrun simctl launch booted org.govi.editor.ios \
+xcrun simctl launch booted io.github.goexvi-ctrl.govi \
     -open /path/inside/container/file.txt \
     -keys "$(printf 'cwEdited\033:wq\r')"
 ```
@@ -297,6 +297,29 @@ editor appears (`\033` is Escape, `\r` is Enter).
 `interrupt`, `closecheck` or `reopen`. The results go to the system log, on
 lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
 `spellfix` at the file.
+
+## Build for the App Store
+
+```sh
+./gui/ios/appstore.sh           # signed for the App Store, in gui/ios/build/appstore
+./gui/ios/appstore.sh upload    # the same, sent to App Store Connect (TestFlight)
+```
+
+The version is the one in the `Version` file and the build number is the count
+of commits, so commit before an upload: App Store Connect takes each build
+number of a version only once. `GOVI_IOS_BUILD` sets another number. The
+comments at the top of the script say how it signs. An upload needs the app's
+record in App Store Connect, which is made by hand on its web site.
+
+`PrivacyInfo.xcprivacy` is the privacy manifest the App Store asks for. It
+gives a reason for each use of file times, of the time since boot and of user
+defaults. A change that calls another API on
+[Apple's list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api),
+or has the app collect data, has to be added to it.
+
+The app icon is the top-level `icon.png` with its corners filled in. The App
+Store refuses an icon with transparent parts, and iPadOS rounds the corners
+itself.
 
 ## Not (yet) ported from the macOS app
 

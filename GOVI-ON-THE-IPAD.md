@@ -14,8 +14,6 @@ gives a few lines to each thing the iPad app does that a terminal vi does not,
 or does differently. Each of those links to a fuller description under
 [In detail](#in-detail), at the end.
 
-The iPad app is experimental.
-
 ## The basics
 
 ### Getting the app

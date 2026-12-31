@@ -25,6 +25,7 @@
 		3000000000000000000000F3 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F3 /* LICENSE */; };
 		3000000000000000000000F4 /* LICENSE.nvi in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F4 /* LICENSE.nvi */; };
 		3000000000000000000000F5 /* THIRD_PARTY_LICENSES in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F5 /* THIRD_PARTY_LICENSES */; };
+		3000000000000000000000F6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F6 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -74,6 +75,7 @@
 		2000000000000000000000F3 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE; path = ../../LICENSE; sourceTree = "<group>"; };
 		2000000000000000000000F4 /* LICENSE.nvi */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE.nvi; path = ../../LICENSE.nvi; sourceTree = "<group>"; };
 		2000000000000000000000F5 /* THIRD_PARTY_LICENSES */ = {isa = PBXFileReference; lastKnownFileType = text; name = THIRD_PARTY_LICENSES; path = ../../THIRD_PARTY_LICENSES; sourceTree = "<group>"; };
+		2000000000000000000000F6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -102,6 +104,7 @@
 				200000000000000000000006 /* ColorCatalog.swift */,
 				200000000000000000000007 /* Bridging.h */,
 				200000000000000000000008 /* Info.plist */,
+				2000000000000000000000F6 /* PrivacyInfo.xcprivacy */,
 				200000000000000000000009 /* Assets.xcassets */,
 				2000000000000000000000F3 /* LICENSE */,
 				2000000000000000000000F4 /* LICENSE.nvi */,
@@ -206,6 +209,7 @@
 				3000000000000000000000F3 /* LICENSE in Resources */,
 				3000000000000000000000F4 /* LICENSE.nvi in Resources */,
 				3000000000000000000000F5 /* THIRD_PARTY_LICENSES in Resources */,
+				3000000000000000000000F6 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -399,7 +403,7 @@
 					"-framework",
 					Security,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.govi.editor.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.goexvi-ctrl.govi";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = Bridging.h;
 				SWIFT_VERSION = 5.0;
@@ -428,7 +432,7 @@
 					"-framework",
 					Security,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.govi.editor.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.goexvi-ctrl.govi";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = Bridging.h;
 				SWIFT_VERSION = 5.0;
@@ -451,7 +455,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = org.govi.editor.ios.share;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.goexvi-ctrl.govi.share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -474,7 +478,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.9.0;
-				PRODUCT_BUNDLE_IDENTIFIER = org.govi.editor.ios.share;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.goexvi-ctrl.govi.share";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;

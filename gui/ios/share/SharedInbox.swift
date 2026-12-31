@@ -6,7 +6,7 @@ import Foundation
 // its Documents/Shared folder, where they are ordinary documents (in Files,
 // On My iPad > GoVi > Shared). Compiled into both the app and the extension.
 enum SharedInbox {
-    static let group = "group.org.govi.editor.ios"
+    static let group = "group.io.github.goexvi-ctrl.govi"
     // openURL brings the app forward. It carries nothing: what to open is
     // whatever the inbox holds, so another app using the scheme gains nothing.
     static let openURL = URL(string: "govi-share://open")!

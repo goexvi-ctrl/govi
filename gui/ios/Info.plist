@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- No encryption but the system's own (https in the share extension), so
+	     App Store Connect need not ask about export rules for each build. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- Device family (iPad) comes from the TARGETED_DEVICE_FAMILY build
 	     setting under Xcode; build.sh injects UIDeviceFamily itself. -->
 	<!-- Not a full-screen-only app (multitasking supported), so all four
@@ -47,7 +51,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>org.govi.editor.ios.share</string>
+			<string>io.github.goexvi-ctrl.govi.share</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>govi-share</string>

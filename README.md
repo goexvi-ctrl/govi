@@ -6,7 +6,7 @@ GoVi is a reimplementation of Keith Bostic's nvi, written in Go, with parts port
 directly from nvi's C source. Not vim, not a "vi-like" — nvi specifically, down
 to the ex semantics and the `.exrc` security rules. The same editor core drives
 three front ends: a terminal editor (`govi`), a native macOS app (`GoVi.app`)
-and an experimental iPad app.
+and an iPad app.
 
 If you already know vi, you already know GoVi. That's the whole point. `h j k l`,
 operators and motions, `:` for ex commands, `Q` to drop into the ex line editor.
@@ -67,7 +67,7 @@ govi also does some things nvi does not. The main ones:
   checking; [`GOVI-THE-MAC-APP.md`](GOVI-THE-MAC-APP.md) is its guide
 - `:gui`, which moves a running terminal session into the app, unsaved
   changes and undo history included
-- an experimental **iPad app** that edits files from the Files app in place;
+- an **iPad app** that edits files from the Files app in place;
   [`GOVI-ON-THE-IPAD.md`](GOVI-ON-THE-IPAD.md) is its guide
 
 [`GOVI-ENHANCEMENTS.md`](GOVI-ENHANCEMENTS.md) covers these and the rest: a
