@@ -187,9 +187,9 @@ of corrections.
 
 **[A built-in shell](#the-built-in-shell):**
 An iPad app is not allowed to run other programs, so there is no `/bin/sh`.
-GoVi has a small shell of its own with about sixty commands built in, `grep`,
-`sort` and `wc` among them. `:!`, filters such as `:%!sort`, and `:shell` use
-it.
+GoVi has a small shell of its own with nearly eighty commands built in, `grep`,
+`sed`, `sort` and `find` among them. `:!`, filters such as `:%!sort`, and
+`:shell` use it.
 
 **[The share sheet](#the-share-sheet):**
 GoVi is in the share sheet of other apps. Share a link or some selected text
@@ -484,12 +484,12 @@ them all, with examples. The commands:
 
 | Kind | Commands |
 |---|---|
-| Text | `cat` `grep` `head` `tail` `sort` `uniq` `wc` `tr` `cut` `tee` `fmt` `cfmt` |
-| Files | `ls` `cp` `mv` `rm` `mkdir` `rmdir` `touch` `ln` `chmod` `pwd` `cd` `basename` `dirname` |
-| Other | `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `sh` `which` `help` |
+| Text | `cat` `grep` `sed` `head` `tail` `sort` `uniq` `wc` `tr` `cut` `paste` `comm` `tee` `fmt` `cfmt` `fold` `expand` `unexpand` `rev` `base64` `sha256sum` |
+| Files | `ls` `find` `diff` `cp` `mv` `rm` `mkdir` `rmdir` `touch` `mktemp` `ln` `readlink` `realpath` `chmod` `du` `pwd` `cd` `basename` `dirname` |
+| Other | `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `xargs` `sh` `which` `help` |
 
 `help` prints the full list, with the scripting commands (`export`, `eval`,
-`getopts` and so on). Anything else, `sed` and `awk` among them, answers
+`getopts` and so on). Anything else, such as `awk` or `git`, answers
 "command not found (external commands are disabled)", unless it is a script of
 yours.
 
@@ -504,12 +504,17 @@ To change `PATH`, or to have functions of your own in every shell, put them in
 only in `:shell`.
 
 Each command has only its commonest flags, and a wrong one makes it list those
-it has. `ls` has `-a`, `-d` and `-l`; `grep` has `-c -E -F -i -l -n -q -v`;
-`sort` has `-n -r -u`; `head` and `tail` have only `-n`, so it is `head -n 5`
-and not `head -5`; and `chmod` takes octal modes only.
+it has. `head` and `tail` have only `-n`, so it is `head -n 5` and not
+`head -5`; `chmod` takes octal modes only; `find` has no `-exec` or `-delete`,
+so pipe the names to `xargs`; and `sed` has no `-i`.
 
-Three of them need explaining:
+Some of them are worth knowing in an editor:
 
+*  `sed` changes text by a script: `:%!sed 's/ *$//'` removes the blanks at the
+   ends of the lines. It has `s`, `y`, `d`, `p`, `q` and `=`.
+*  `grep -rn word .` searches every file below the tab's directory, and
+   `find . -name '*.txt'` lists files by name.
+*  `:w !diff -u % -` shows what you have changed since the last write.
 *  `sh` runs its input as a script. Write a few lines of shell in a file, put
    the cursor on the first, and type `!Gsh`: the lines are replaced by their
    output. `sh` with a file name runs any script from a file, as in
@@ -520,8 +525,8 @@ Three of them need explaining:
    The options are those of the Mac's `fmt`, and `fmt -h` lists them.
 *  `cfmt` re-fills a block comment. With the cursor on the first line of a
    comment, `!}cfmt` reflows the comment to 80 columns and keeps its markers
-   (`//`, `#` or `-- `); `-n 72` sets another width. It is
-   [cfmt](https://github.com/pborman/cfmt), without its `--spell` option.
+   (`//`, `#` or `-- `); `-n 72` sets another width. It works like
+   [cfmt](https://github.com/pborman/cfmt), without the `--spell` option.
 
 Each `:!` command runs in a fresh shell, in the tab's working directory, so a
 variable set in one is gone in the next. `:shell` is different. It covers the

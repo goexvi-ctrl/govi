@@ -192,8 +192,8 @@ iOS forbids spawning processes, so GoVi cannot exec `/bin/sh` the way the Mac
 and terminal editors do. Instead the iPad build runs shell escapes through an
 **in-process shell** ([smsh](https://github.com/goexvi-ctrl/smsh), adapted by
 `gui/smshrun`): a small ksh-like shell in which every command is a builtin — `echo`, `printf`, `cat`, `ls`,
-`grep`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`, `fmt`, `cfmt`, `sed`-less
-text tools, arithmetic, `for`/`while`/`if`, functions, pipelines, redirection — and
+`grep`, `sed`, `find`, `diff`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`, `xargs`,
+`fmt`, `cfmt`, arithmetic, `for`/`while`/`if`, functions, pipelines, redirection — and
 nothing is ever exec'd.
 
 With it the usual vi shell escapes work with no external process:
@@ -208,10 +208,10 @@ With it the usual vi shell escapes work with no external process:
   output of the macOS `fmt` (`!}fmt -72` for 72 columns). It is smsh's
   package `shell/textfmt`, which lists the few differences.
 - **`!}cfmt`** — reformat the block comment the cursor is on to 80 columns.
-  [`cfmt`](https://github.com/pborman/cfmt) is built in: the comment lines at
+  smsh's `cfmt` works like [the original](https://github.com/pborman/cfmt): the comment lines at
   the start of its input (`//`, `#` or `-- `, indented or not, or `-d DELIM`)
   are filled to `-n N` columns and the rest is copied through unchanged.
-  cfmt's `--spell` (which runs `aspell`) is not.
+  The original's `--spell`, which runs `aspell`, is missing.
 - **`:!cmd`** — run a command and show its output in the overlay.
 - **`:r !cmd`** / **`:w !cmd`** — read a command's output into the buffer / pipe
   the buffer to a command.
