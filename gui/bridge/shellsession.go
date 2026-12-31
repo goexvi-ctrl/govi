@@ -18,6 +18,10 @@ import (
 // GoviShellOpen for .smshrc, so that one that takes no time shows its output and the next prompt at once.
 const shellFeedWait = 30 * time.Millisecond
 
+// shellCompleteWait is how long GoviShellComplete waits for directories to be
+// read. Nothing is drawn meanwhile.
+const shellCompleteWait = time.Second
+
 var (
 	shMu   sync.Mutex
 	shSess = map[int64]*smshrun.Session{}
@@ -65,6 +69,26 @@ func GoviShellFeed(h C.longlong, line *C.char) {
 	if sess := shGet(h); sess != nil {
 		sess.Feed(C.GoString(line), shellFeedWait)
 	}
+}
+
+// GoviShellComplete completes the word at the end of line, which is the input
+// line up to the cursor. It returns the text to insert there, or "" (malloc'd;
+// caller frees). If there is none because there are several choices, *list is
+// a listing of them for a view of cols characters, and otherwise it is NULL
+// (malloc'd; caller frees).
+//
+//export GoviShellComplete
+func GoviShellComplete(h C.longlong, line *C.char, cols C.int, list **C.char) *C.char {
+	*list = nil
+	sess := shGet(h)
+	if sess == nil {
+		return C.CString("")
+	}
+	c := sess.Complete(C.GoString(line), shellCompleteWait)
+	if c.Insert == "" && len(c.Names) > 1 {
+		*list = C.CString(smshrun.Columns(c.Names, int(cols)))
+	}
+	return C.CString(c.Insert)
 }
 
 // GoviShellRunning reports whether a command is running. Ask before

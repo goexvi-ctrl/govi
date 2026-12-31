@@ -537,6 +537,12 @@ the next line with a `>` prompt. Type `exit`, or tap Done at the top right (a
 checkmark on recent versions of iPadOS), to return to the editor. A `cd` made
 in the pane does not move the editor. The shell pane has no command history.
 
+Tab in the shell pane completes the word before the cursor: the name of a
+command, a file, or a variable after a `$`. With `my notes.txt` in the
+directory, `cat my` and Tab gives `cat my\ notes.txt`. If several names fit, Tab
+adds what they have in common, and where there is nothing to add it lists them.
+Without a hardware keyboard, tap `tab` in the bar above the on-screen one.
+
 The shell reaches only what the editor does: the start folder, GoVi's own
 folders (`~` and `~/Documents`), and the files that are open in tabs.
 

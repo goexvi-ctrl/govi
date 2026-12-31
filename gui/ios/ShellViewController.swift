@@ -6,7 +6,8 @@ import UIKit
 // what has been typed and printed; a single input line at the bottom, prefixed
 // with the shell prompt, feeds one command at a time to the session
 // (GoviShellFeed). The command runs outside the main thread; a timer appends its
-// output as it comes, and Stop or ^C ends it. Running the shell's exit builtin,
+// output as it comes, and Stop or ^C ends it. Tab completes the word before the
+// cursor (GoviShellComplete). Running the shell's exit builtin,
 // or tapping Done, closes the session and returns to the editor.
 final class ShellViewController: UIViewController, UITextFieldDelegate {
     private let cwd: String
@@ -24,6 +25,8 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
     // The most text the transcript keeps, in UTF-16 units. Beyond it the oldest
     // goes, or a command that prints without end would slow the pane to a halt.
     private static let transcriptLimit = 200_000
+    // The line that Tab has just listed the choices for, until more is printed.
+    private var listedFor: String?
     private let mono = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
 
     init(cwd: String) {
@@ -65,6 +68,11 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
         input.returnKeyType = .default
         input.delegate = self
         input.placeholder = "command"
+        // Small iPads have no Tab on the on-screen keyboard. It goes into the bar
+        // of shortcuts that is there anyway.
+        let tab = UIBarButtonItem(title: "tab", style: .plain, target: self, action: #selector(complete))
+        input.inputAssistantItem.leadingBarButtonGroups.insert(
+            UIBarButtonItemGroup(barButtonItems: [tab], representativeItem: nil), at: 0)
 
         let inputRow = UIStackView(arrangedSubviews: [promptLabel, input])
         inputRow.axis = .horizontal
@@ -134,6 +142,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
 
     private func append(_ s: String) {
         guard !s.isEmpty else { return }
+        listedFor = nil
         let storage = transcript.textStorage
         storage.append(NSAttributedString(
             string: s, attributes: [.font: mono, .foregroundColor: UIColor.label]))
@@ -194,7 +203,46 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
     override var keyCommands: [UIKeyCommand]? {
         let stop = UIKeyCommand(input: "c", modifierFlags: .control, action: #selector(interrupt))
         stop.wantsPriorityOverSystemBehavior = true
-        return [stop]
+        let tab = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(complete))
+        tab.wantsPriorityOverSystemBehavior = true // which is to move the focus
+        return [stop, tab]
+    }
+
+    // The Tab key of the on-screen keyboard types a tab.
+    func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange,
+                   replacementString string: String) -> Bool {
+        guard string == "\t" else { return true }
+        complete()
+        return false
+    }
+
+    // complete is Tab: it completes the word before the cursor as far as the
+    // choices agree, or else lists them in the transcript. The line stays.
+    @objc private func complete() {
+        guard session != 0, !running, input.markedTextRange == nil,
+              let cursor = input.selectedTextRange?.end,
+              let before = input.textRange(from: input.beginningOfDocument, to: cursor),
+              let typed = input.text(in: before) else { return }
+        var list: UnsafeMutablePointer<CChar>?
+        let insert = typed.withCString {
+            GoviShellComplete(session, UnsafeMutablePointer(mutating: $0), terminalSize().0, &list)
+        }
+        if let c = insert {
+            let text = String(cString: c)
+            GoviFree(c)
+            if !text.isEmpty, let at = input.textRange(from: cursor, to: cursor) {
+                input.replace(at, withText: text)
+            }
+        }
+        if let c = list {
+            // Not again for every Tab that follows.
+            if listedFor != typed {
+                append("\(promptLabel.text ?? "")\(input.text ?? "")\n" + String(cString: c))
+                listedFor = typed
+            }
+            GoviFree(c)
+        }
+        collect() // a slow directory may still be being read
     }
 
     // interrupt is ^C: it stops the running command, or else drops the line
@@ -228,4 +276,50 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
     }
 
     deinit { closeSession() }
+
+    // selfTestComplete drives Tab from the -selftest shellcomplete launch
+    // argument. It leaves a listing on the screen.
+    func selfTestComplete() {
+        func run(_ line: String) {
+            input.text = line
+            _ = textFieldShouldReturn(input)
+        }
+        func log(_ what: String) {
+            NSLog("GOVI-SELFTEST-SHELLCOMPLETE: %@", what)
+        }
+        // tab types line with the cursor at |, and then a Tab.
+        func tab(_ line: String, onScreen: Bool = false) {
+            let parts = line.components(separatedBy: "|")
+            input.text = parts.joined()
+            if let at = input.position(from: input.beginningOfDocument, offset: parts[0].utf16.count) {
+                input.selectedTextRange = input.textRange(from: at, to: at)
+            }
+            let was = transcript.textStorage.length
+            if onScreen {
+                let end = NSRange(location: parts[0].utf16.count, length: 0)
+                if textField(input, shouldChangeCharactersIn: end, replacementString: "\t") { log("typed a tab") }
+            } else {
+                complete()
+            }
+            let printed = (transcript.text as NSString).substring(from: was)
+            let cursor = input.selectedTextRange.map { input.offset(from: input.beginningOfDocument, to: $0.start) }
+            log("[\(line)] -> [\(input.text ?? "")] at \(cursor ?? -1), printed \(printed.debugDescription)")
+        }
+        run("d=$(mktemp -d) && cd \"$d\" && mkdir sub && touch 'my notes' part1 part2 caf\u{e9}")
+        tab("cat my|")
+        tab("cat caf|")
+        tab("cat my| x")
+        tab("cat pa|", onScreen: true)
+        run("for i in 1; do")
+        tab("ech|")
+        interrupt()
+        run("sleep 0.5")
+        tab("cat my|") // nothing: the command is running
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            run("cd /; rm -r \"$d\"")
+            tab("nope/|")
+            tab("se|")
+            tab("se|") // not listed again
+        }
+    }
 }

@@ -200,6 +200,12 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
             switch args[i + 1] {
             case "closecheck": selfTestCloseCheck()
             case "reopen": selfTestReopen()
+            case "shellcomplete":
+                presentShell(cwd: tabs[activeIndex].view.workingDirectory)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                    let nav = self?.presentedViewController as? UINavigationController
+                    (nav?.topViewController as? ShellViewController)?.selfTestComplete()
+                }
             default: tabs[activeIndex].view.selfTest(args[i + 1])
             }
         }

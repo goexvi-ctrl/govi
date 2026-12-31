@@ -241,6 +241,9 @@ shell. The session starts in the document's directory; `cd` moves only the
 session, not the app. A command runs in a goroutine, and a timer collects its
 output for the transcript, which keeps the last 200,000 characters. **Stop**
 or `^C` ends the command; with none running, `^C` drops the line being typed.
+Tab, or `tab` in the bar above the on-screen keyboard, completes the word before
+the cursor or lists the choices (`GoviShellComplete`, smsh's
+`LineREPL.Complete`); a directory that takes over a second to read is given up on.
 Closing the pane ends whatever runs in it. Running the `exit` builtin or tapping **Done**
 returns to the editor. Unlike the Mac app (which hands `:shell` to Terminal),
 this runs entirely inside GoVi — there is no external terminal on iOS. It is
@@ -306,7 +309,7 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 `-selftest name`, with `-open`, runs a built-in check on the open tab: `select`,
 `clipboard`, `selext`, `momentum`, `spell`, `spellfix`, `cwd`, `shell`,
-`interrupt`, `interruptshell`, `closecheck` or `reopen`. The results go to the system log, on
+`shellcomplete`, `interrupt`, `interruptshell`, `closecheck` or `reopen`. The results go to the system log, on
 lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
 `spellfix` at the file.
 

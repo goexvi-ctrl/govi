@@ -6,7 +6,7 @@
 // a real shell.
 //
 // smsh is a small ksh-like shell in which every command is a builtin (echo,
-// cat, ls, grep, sort, sed-less text tools, arithmetic, control flow) and no
+// cat, ls, grep, sed, sort, arithmetic, control flow) and no
 // external program is ever executed. Its "sh" builtin makes the classic vi
 // idiom work: write a shell script in the buffer, then filter it through the
 // shell -- "!Gsh" runs the lines to end-of-file through sh, replacing them
