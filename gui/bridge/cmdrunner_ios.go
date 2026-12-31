@@ -9,11 +9,15 @@ import (
 	"govi/gui/smshrun"
 )
 
-// GoviSetShellHome sets the home directory of the built-in shell, and only of
-// that, instead of $HOME. Call it before the first GoviNew.
+// GoviSetHome sets the home directory of the editor and of the built-in shell,
+// instead of $HOME. Call it before the first GoviNew.
 //
-//export GoviSetShellHome
-func GoviSetShellHome(dir *C.char) { smshrun.Home = C.GoString(dir) }
+//export GoviSetHome
+func GoviSetHome(dir *C.char) {
+	home := C.GoString(dir)
+	engine.SetHomeDir(home)
+	smshrun.Home = home
+}
 
 // configureEngine applies the iOS-specific engine behavior to each new editor.
 func configureEngine(e *engine.Engine) {

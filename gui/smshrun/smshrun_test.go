@@ -184,6 +184,13 @@ func TestHome(t *testing.T) {
 	if got := os.Getenv("HOME"); got != env {
 		t.Errorf("$HOME is %q", got)
 	}
+
+	// .smshrc can move it, to a directory with a .smshrc of its own.
+	os.WriteFile(filepath.Join(home, ".smshrc"), []byte("HOME="+env+"; . ~/.smshrc\n"), 0o666)
+	out, errOut, _, _ := New().Run("echo $rc ~ $APP_HOME", "", "", 80, 24, never)
+	if want := "env " + env + " " + home + "\n"; out != want {
+		t.Errorf("moved: %q %q, want %q", out, errOut, want)
+	}
 }
 
 // ~/.smshrc is read for each command, and does not touch the text of a filter.

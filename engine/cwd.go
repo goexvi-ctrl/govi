@@ -25,6 +25,23 @@ func (e *Engine) Cwd() string {
 // cwd, or $HOME when not already set.
 func (e *Engine) InitCwd() { e.ensureCwd() }
 
+// hostHome is the home directory a host has set, or "".
+var hostHome string
+
+// SetHomeDir gives all engines a home directory other than $HOME: "~", :cd
+// without an argument and the startup files use it. The iPad app calls it before
+// it makes the first engine, for there $HOME, the top of the app's container,
+// cannot be written. $HOME itself stays as it is, for the frameworks of the
+// system.
+func SetHomeDir(dir string) { hostHome = dir }
+
+func userHomeDir() (string, error) {
+	if hostHome != "" {
+		return hostHome, nil
+	}
+	return os.UserHomeDir()
+}
+
 // ensureCwd initializes cwd from the process working directory or $HOME.
 func (e *Engine) ensureCwd() {
 	if e.cwd != "" {
@@ -38,7 +55,7 @@ func (e *Engine) ensureCwd() {
 		e.cwd = wd
 		return
 	}
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
+	if home, err := userHomeDir(); err == nil && home != "" {
 		e.cwd = home
 	}
 }
@@ -165,7 +182,7 @@ func (e *Engine) exCd(c *exCmd) error {
 	}
 	homeCd := dir == ""
 	if homeCd {
-		home, err := os.UserHomeDir()
+		home, err := userHomeDir()
 		if err != nil || home == "" {
 			return fmt.Errorf("Unable to find home directory location")
 		}

@@ -504,7 +504,7 @@ func findGopls() (string, error) {
 	for _, dir := range filepath.SplitList(os.Getenv("GOPATH")) {
 		dirs = append(dirs, filepath.Join(dir, "bin"))
 	}
-	if home, err := os.UserHomeDir(); err == nil {
+	if home, err := userHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, "go", "bin"))
 	}
 	for _, dir := range dirs {

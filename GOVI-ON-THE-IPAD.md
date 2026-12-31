@@ -210,7 +210,7 @@ appearance, or you set them with `:set background` and `:set foreground`.
 
 **[A startup file](#the-startup-file):**
 GoVi reads `~/.exrc` when it opens a file, as vi does. On the iPad that file
-lives in the app's private folder, and you edit it from inside GoVi.
+lives in GoVi's own folder, and you edit it from inside GoVi.
 
 **[What the iPad app does not do](#what-the-ipad-app-does-not-do):**
 There is no gopls navigation, no tooltips, no Settings window and no second
@@ -231,7 +231,7 @@ You can also start from the Files app. Hold on a file there, tap Share, and
 choose GoVi; it opens in place just the same.
 
 GoVi has a folder of its own, which Files shows as On My iPad ▸ GoVi. Inside
-the editor it is `~`. Text that arrives through
+the editor it is `~`, the home directory. Text that arrives through
 [the share sheet](#the-share-sheet) is put in its Shared folder.
 
 A file in iCloud Drive can change while you have it open, when another device
@@ -500,8 +500,12 @@ working directory. These are the directories in `PATH`.
 
 To change `PATH`, or to have functions of your own in every shell, put them in
 `~/.smshrc`. Files leaves out names that start with a dot, so make it from inside
-the editor, with `:e ~/.smshrc`. `:shell` and each `:!` command run it first. Errors in it show
-only in `:shell`.
+the editor, with `:e ~/.smshrc`. `:shell` and each `:!` command run it first.
+Errors in it show only in `:shell`. Do not put a plain `cd` in it, or `:!ls`
+lists that directory and not the tab's.
+
+You can set another `HOME` for the shell in `~/.smshrc`. `APP_HOME` is GoVi's own
+folder all the same. The editor goes on reading the `.exrc` in that folder.
 
 Each command has only its commonest flags, and a wrong one makes it list those
 it has. `head` and `tail` have only `-n`, so it is `head -n 5` and not
@@ -625,9 +629,9 @@ tab.
 
 vi reads `.exrc` (or `.nexrc`) from your home directory when it starts, and
 runs the commands in it: your `set` lines, maps and abbreviations. GoVi on the
-iPad does the same each time it opens a tab. Its home directory is the app's
-private folder, which the Files app does not show, so you make the file from
-inside the editor. With any file open, and saved, type
+iPad does the same each time it opens a tab. Its home directory is its own
+folder, On My iPad ▸ GoVi. Files leaves out names that start with a dot, so you
+make the file from inside the editor. With any file open, and saved, type
 
     :e ~/.exrc
 

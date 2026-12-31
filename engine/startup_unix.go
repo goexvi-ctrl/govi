@@ -85,7 +85,7 @@ func (e *Engine) LoadStartup() error {
 		if v == exrcOK {
 			homeID = statID(info)
 		}
-	} else if home, err := os.UserHomeDir(); err == nil && home != "" {
+	} else if home, err := userHomeDir(); err == nil && home != "" {
 		nex := filepath.Join(home, pathNexrc)
 		v, info, err := e.tryStartupFile(nex, false, true)
 		if err != nil {

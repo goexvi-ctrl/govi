@@ -48,8 +48,8 @@ see below), `GoviShareAppBuffers` (all tabs share the cut buffers), and
 `GoviSetDefaultRecdir`: the engine's default recovery directory
 (`/var/tmp/vi.recover`) is outside an iOS sandbox, so the host points it at
 `<container>/Library/vi.recover` (an `.exrc` `:set recdir` still overrides
-it). `GoviSetShellHome` makes the app's Documents the home directory of the
-shell: on an iPad, though not in the simulator, the container itself, which is
+it). `GoviSetHome` makes the app's Documents the home directory of the
+editor and the shell: on an iPad, though not in the simulator, the container itself, which is
 `$HOME`, cannot be written. `ColorCatalog.swift` is shared with the macOS app; `ColorParserIOS` is
 its UIColor twin.
 

@@ -507,13 +507,13 @@ func joinDisplayPath(dir, name string) string {
 
 func expandPathTilde(word, cwd string) string {
 	if word == "~" {
-		if home, err := os.UserHomeDir(); err == nil {
+		if home, err := userHomeDir(); err == nil {
 			return home
 		}
 		return word
 	}
 	if strings.HasPrefix(word, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
+		if home, err := userHomeDir(); err == nil {
 			return JoinPath(home, word[2:])
 		}
 	}
