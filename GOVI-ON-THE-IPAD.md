@@ -471,8 +471,9 @@ always on.)
 
 ![The output of a grep command at the bottom of the screen](docs/ipad/command-output.png)
 
-The shell is modeled on ksh. It has variables, quoting, pipes, redirection,
-`if`, `for`, `while`, `case`, functions and arithmetic. The commands:
+The shell is [smsh](https://github.com/goexvi-ctrl/smsh), modeled on ksh. It
+has variables, quoting, pipes, redirection, `if`, `for`, `while`, `case`,
+functions and arithmetic. The commands:
 
 | Kind | Commands |
 |---|---|
@@ -506,7 +507,7 @@ Three of them need explaining:
 Each `:!` command runs in a fresh shell, in the tab's working directory, so a
 variable set in one is gone in the next. `:shell` is different. It covers the
 editor with a shell pane: your commands and their output scroll above, and you
-type at the `ish$` prompt at the bottom. There, variables, functions and `cd`
+type at the `smsh$` prompt at the bottom. There, variables, functions and `cd`
 last from one line to the next, and an unfinished `for` or `if` continues on
 the next line with a `>` prompt. Type `exit`, or tap Done at the top right (a
 checkmark on recent versions of iPadOS), to return to the editor. A `cd` made

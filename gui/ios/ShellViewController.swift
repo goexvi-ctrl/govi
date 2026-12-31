@@ -1,7 +1,7 @@
 import UIKit
 
 // ShellViewController is the iPad's interactive :shell -- a small terminal-like
-// pane over the editor, backed by an in-process govi/shell session (there is no
+// pane over the editor, backed by an in-process smsh session (there is no
 // external terminal or spawnable process on iOS). A read-only transcript shows
 // what has been typed and printed; a single input line at the bottom, prefixed
 // with the shell prompt, feeds one command at a time to the session

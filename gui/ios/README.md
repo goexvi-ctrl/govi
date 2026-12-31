@@ -186,8 +186,8 @@ off switch yet (the macOS app has one in Settings).
 
 iOS forbids spawning processes, so GoVi cannot exec `/bin/sh` the way the Mac
 and terminal editors do. Instead the iPad build runs shell escapes through an
-**in-process shell** (the `govi/shell` package, adapted by `gui/ishrun`): a small ksh-like
-shell in which every command is a builtin — `echo`, `printf`, `cat`, `ls`,
+**in-process shell** ([smsh](https://github.com/goexvi-ctrl/smsh), adapted by
+`gui/smshrun`): a small ksh-like shell in which every command is a builtin — `echo`, `printf`, `cat`, `ls`,
 `grep`, `sort`, `uniq`, `head`, `tail`, `tr`, `cut`, `wc`, `fmt`, `cfmt`, `sed`-less
 text tools, arithmetic, `for`/`while`/`if`, functions, pipelines, redirection — and
 nothing is ever exec'd.
@@ -201,8 +201,8 @@ With it the usual vi shell escapes work with no external process:
 - **`:[range]!cmd`** — filter the addressed lines through `cmd` (e.g.
   `:%!sort`, `:1,5!grep foo`).
 - **`!}fmt`** — fill the paragraph the cursor is on, with the options and the
-  output of the macOS `fmt` (`!}fmt -72` for 72 columns). It is the package
-  `shell/textfmt`, which lists the few differences.
+  output of the macOS `fmt` (`!}fmt -72` for 72 columns). It is smsh's
+  package `shell/textfmt`, which lists the few differences.
 - **`!}cfmt`** — reformat the block comment the cursor is on to 80 columns.
   [`cfmt`](https://github.com/pborman/cfmt) is built in: the comment lines at
   the start of its input (`//`, `#` or `-- `, indented or not, or `-d DELIM`)
@@ -235,7 +235,7 @@ shell. The session starts in the document's directory; `cd` moves within it and
 is undone when the pane closes. Running the `exit` builtin or tapping **Done**
 returns to the editor. Unlike the Mac app (which hands `:shell` to Terminal),
 this runs entirely inside GoVi — there is no external terminal on iOS. It is
-driven by the `govi/shell` REPL through the bridge's `GoviShell*` session calls.
+driven by the smsh REPL through the bridge's `GoviShell*` session calls.
 
 ## Build and install on an iPad (Xcode)
 

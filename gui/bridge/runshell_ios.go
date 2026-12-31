@@ -6,7 +6,7 @@ package main
 // and no process to spawn, so instead of running anything here it latches a
 // request the Swift host reads back (GoviTakeShell) after the input returns and
 // presents its in-app shell view, which drives an in-process shell session
-// (GoviShellOpen/Feed/Close) backed by the govi/shell REPL. The host opens
+// (GoviShellOpen/Feed/Close) backed by the smsh REPL. The host opens
 // that session in GoviCwd, the directory :cd last set (the cwd argument is
 // the same value). Returning nil means the engine reports no error -- the
 // shell "ran" as far as ex is concerned.

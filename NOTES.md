@@ -32,7 +32,8 @@ cmd/govi/          terminal entry point (govi; govi -g launches GoVi.app)
 gui/bridge/        C interface between the engine and the Swift apps
 gui/macos/         GoVi.app for the Mac
 gui/ios/           the iPad app
-gui/ishrun/ shell/ the iPad app's built-in shell
+gui/smshrun/       runs smsh, the iPad app's built-in shell
+                   (github.com/goexvi-ctrl/smsh)
 internal/lsp/      client for gopls
 internal/conformance/  oracle harness: drives C nvi + govi, diffs observable output
 docs/              the nvi manual, and parity.md, govi compared with nvi

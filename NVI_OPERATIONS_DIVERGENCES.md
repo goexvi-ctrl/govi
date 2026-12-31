@@ -9993,7 +9993,7 @@ checked; entries checked only by reading nvi's source say so.
 - nvi: hands `a\ b.txt` to the shell, which drops the backslash, and splits what the shell prints: a usage error for `:e`, two files for `:n`. Only `^V` quotes a blank ([D606](#D606)). Completion puts `a b.txt` on the line, which then fails.
 - govi: the backslash quotes the blank, so both name one file. Completion writes `a\ b.txt`, and completes a name that already has a quoted blank in it.
 - KEEP (user, 2026-12-29): `^V^V` before a blank is hard to guess, and what nvi does with `a\ b` is of no use.
-- Notes: with no other shell character in the argument no shell runs, so it works with `secure` set. With one (`~/My\ Files/*.c`), the shell prints each name on a line of its own (`printf '%s\n'` for nvi's `echo`), so names it expands to keep their blanks too. `a\\ b` and quotation marks go to the shell as before. `:fg` takes a name as it is and needs no backslash. Tests: engine/argvspace_test.go; gui/ishrun TestPrintfWords.
+- Notes: with no other shell character in the argument no shell runs, so it works with `secure` set. With one (`~/My\ Files/*.c`), the shell prints each name on a line of its own (`printf '%s\n'` for nvi's `echo`), so names it expands to keep their blanks too. `a\\ b` and quotation marks go to the shell as before. `:fg` takes a name as it is and needs no backslash. Tests: engine/argvspace_test.go; gui/smshrun TestPrintfWords.
 - Found by: the user, 2026-12-29
 
 <a id="D608"></a>

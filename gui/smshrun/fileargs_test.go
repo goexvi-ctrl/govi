@@ -1,4 +1,4 @@
-package ishrun
+package smshrun
 
 import "testing"
 

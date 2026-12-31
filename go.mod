@@ -12,7 +12,9 @@ require (
 
 require github.com/rivo/uniseg v0.4.7
 
-require github.com/pborman/cfmt v1.0.0
+require github.com/pborman/cfmt v1.0.0 // indirect
+
+require github.com/goexvi-ctrl/smsh v0.0.0-20261231025841-07515b873e18
 
 require (
 	github.com/gdamore/encoding v1.0.1 // indirect

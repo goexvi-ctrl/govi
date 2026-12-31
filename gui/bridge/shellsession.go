@@ -10,11 +10,11 @@ import (
 	"strings"
 	"sync"
 
-	"govi/shell"
+	"github.com/goexvi-ctrl/smsh/shell"
 )
 
 // shellSession is one interactive in-app shell (the iPad's :shell), a
-// govi/shell driven a line at a time by its LineREPL. State -- variables,
+// smsh shell driven a line at a time by its LineREPL. State -- variables,
 // functions, and the working directory -- persists for the life of the
 // session, as an interactive shell should. The session chdirs the process to
 // the editor's directory on open and restores it on close, so the shell's cd
@@ -47,7 +47,7 @@ func GoviShellOpen(cwd *C.char, cols, rows C.int) C.longlong {
 	sh := shell.New()
 	// New() seeds vars from the environment; an inherited PS1/PS2 may carry
 	// terminal escape sequences meant for a real tty, so use the plain
-	// built-in defaults ("ish$ " / "> ") for the in-app prompt.
+	// built-in defaults ("smsh$ " / "> ") for the in-app prompt.
 	sh.Unset("PS1")
 	sh.Unset("PS2")
 	if cols < 1 {
