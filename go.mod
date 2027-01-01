@@ -12,7 +12,7 @@ require (
 
 require github.com/rivo/uniseg v0.4.7
 
-require github.com/goexvi-ctrl/smsh v0.6.1-0.20270101022719-ae1b445ed3e2
+require github.com/goexvi-ctrl/smsh v0.6.1-0.20270101023350-afa01b44b6de
 
 require (
 	github.com/gdamore/encoding v1.0.1 // indirect

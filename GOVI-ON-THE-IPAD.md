@@ -585,8 +585,8 @@ The dialog opens where you last were in it.
 `$ICLOUD` is iCloud Drive. GoVi can open only those folders in it that you have
 added, and can reach them by this path too, such as `$ICLOUD/Projects`.
 
-In `:shell`, `ls` shows a cloud after the name of a file that is not downloaded from
-iCloud, as in `notes.txt ☁`. A command that reads the file downloads it first, which
+In `:shell`, `ls` shows the cloud with an arrow that you know from Files after the
+name of a file that is not downloaded from iCloud. A command that reads the file downloads it first, which
 can take a moment.
 
 `$FOLDERS` is where the links are. If you set another `HOME` in `.smshrc`, `~/Work`

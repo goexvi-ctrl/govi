@@ -17,7 +17,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
     // Invoked after the pane is dismissed so the host can refocus the editor.
     var onClose: (() -> Void)?
 
-    private let transcript = UITextView()
+    private let transcript = Transcript()
     private let promptLabel = UILabel()
     private let input = UITextField()
     private lazy var stopButton = UIBarButtonItem(
@@ -147,8 +147,10 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
         guard !s.isEmpty else { return }
         listedFor = nil
         let storage = transcript.textStorage
-        storage.append(NSAttributedString(
-            string: s, attributes: [.font: mono, .foregroundColor: UIColor.label]))
+        let text = NSMutableAttributedString(
+            string: s, attributes: [.font: mono, .foregroundColor: UIColor.label])
+        drawClouds(in: text)
+        storage.append(text)
         if storage.length > Self.transcriptLimit {
             // Down to three quarters, so that this is not done every time, and
             // from the start of a line.
@@ -158,6 +160,25 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
             storage.deleteCharacters(in: NSRange(location: 0, length: line.location > 0 ? line.location : cut))
         }
         transcript.scrollRangeToVisible(NSRange(location: storage.length, length: 0))
+    }
+
+    // drawClouds puts the icon of the Files app, a cloud with an arrow, where ls
+    // has the sign for a file that is not downloaded (CloudSign in session.go).
+    private func drawClouds(in text: NSMutableAttributedString) {
+        while true {
+            let sign = (text.string as NSString).range(of: "\u{10FFFD}")
+            guard sign.location != NSNotFound else { return }
+            let icon = NSTextAttachment()
+            // Small, or its line would be higher than the others. The color has to
+            // be the image's own: an attachment does not take that of the text.
+            icon.image = UIImage(systemName: "icloud.and.arrow.down",
+                                 withConfiguration: UIImage.SymbolConfiguration(font: mono, scale: .small))?
+                .withTintColor(.secondaryLabel, renderingMode: .alwaysOriginal)
+            icon.accessibilityLabel = "not downloaded"
+            let drawn = NSMutableAttributedString(attachment: icon)
+            drawn.addAttribute(.font, value: mono, range: NSRange(location: 0, length: drawn.length))
+            text.replaceCharacters(in: sign, with: drawn)
+        }
     }
 
     // startCollecting looks for output for as long as the pane is open: a
@@ -373,5 +394,13 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
 
     private func dialog(_ picker: UIDocumentPickerViewController?) -> String {
         picker == nil ? "no dialog" : "dialog"
+    }
+}
+
+// Transcript copies the icon that drawClouds draws as the character for a cloud.
+private final class Transcript: UITextView {
+    override func copy(_ sender: Any?) {
+        guard let range = selectedTextRange, let text = text(in: range), !text.isEmpty else { return }
+        UIPasteboard.general.string = text.replacingOccurrences(of: "\u{FFFC}", with: "\u{2601}")
     }
 }

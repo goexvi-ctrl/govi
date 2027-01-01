@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/goexvi-ctrl/smsh/shell"
 )
 
 func TestRunEcho(t *testing.T) {
@@ -258,6 +260,7 @@ func TestNoMore(t *testing.T) {
 func TestSessionScreen(t *testing.T) {
 	s, other := &Session{}, &Session{}
 	view := screen{s, 24, 80}
+	var _ shell.CloudSigner = view
 	if !view.Is(output{s}) {
 		t.Error("the output of the session is not its screen")
 	}

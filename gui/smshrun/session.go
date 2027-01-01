@@ -229,6 +229,10 @@ func (t screen) Is(stream any) bool {
 
 func (t screen) Size() (lines, columns int) { return t.lines, t.cols }
 
+// CloudSign returns what stands for the icon of a file that is not downloaded.
+// ShellViewController.swift draws that in its place.
+func (t screen) CloudSign() string { return "\U0010FFFD" }
+
 func (t screen) Keys() (io.Reader, func(), error) {
 	return nil, nil, errors.New("no keys in this view")
 }
