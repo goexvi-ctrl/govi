@@ -12,6 +12,9 @@ import (
 )
 
 func (f *Frontend) installSignals() chan os.Signal {
+	if f.term != nil {
+		return f.term.signals
+	}
 	ch := make(chan os.Signal, 8)
 	signal.Notify(ch, engine.CatchableSignals...)
 	return ch
@@ -64,16 +67,18 @@ func (f *Frontend) shutdown(msg string) {
 		}
 		_ = f.eng.Close()
 	}
-	stuck := time.AfterFunc(closeTimeout, func() {
-		emergencyRestore()
-		if msg != "" {
-			fmt.Fprintln(os.Stderr, msg)
-		}
-		closeExit(1)
-	})
+	if f.term == nil {
+		stuck := time.AfterFunc(closeTimeout, func() {
+			emergencyRestore()
+			if msg != "" {
+				fmt.Fprintln(os.Stderr, msg)
+			}
+			closeExit(1)
+		})
+		defer stuck.Stop()
+	}
 	f.Close()
-	stuck.Stop()
 	if msg != "" {
-		fmt.Fprintln(os.Stderr, msg)
+		fmt.Fprintln(f.term.errOut(), msg)
 	}
 }

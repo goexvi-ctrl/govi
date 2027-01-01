@@ -39,7 +39,9 @@ func (f *Frontend) showTitle(title string) {
 	if !ok {
 		return
 	}
-	titleSet.Store(title != "")
+	if f.term == nil {
+		titleSet.Store(title != "")
+	}
 	if title == "" && os.Getenv("TCELL_ALTSCREEN") != "disable" {
 		// The empty title sent above is what a terminal with no title stack
 		// is left with. tcell takes the saved title back once more at the
@@ -51,7 +53,7 @@ func (f *Frontend) showTitle(title string) {
 // titleTty returns the terminal to write title sequences to; ok is false when
 // tcell sends it none (a TERM that is not like xterm, or a test's screen).
 func (f *Frontend) titleTty() (tty tc.Tty, ok bool) {
-	ti, err := tc.LookupTerminfo(os.Getenv("TERM"))
+	ti, err := tc.LookupTerminfo(f.term.getenv("TERM"))
 	if err != nil || ti == nil || !(ti.XTermLike || strings.HasPrefix(ti.Name, "xterm")) {
 		return nil, false
 	}

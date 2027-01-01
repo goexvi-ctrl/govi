@@ -12,11 +12,14 @@ import (
 // :sh through TerminalRunner where the frontend has one (unix); this is the
 // path for startup commands and the other platforms.
 func (f *Frontend) RunShell(shell, cwd string, inExMode bool) error {
+	if f.term != nil {
+		return f.runHostShell(cwd, inExMode)
+	}
 	// A startup file's :sh runs before the screen has started: there is
 	// nothing to suspend, and resuming it would crash (D447).
 	if !inExMode && f.inited && !f.closed && !f.suspended {
 		f.termOpen = false // the newline below ends the line
-		currentFlash.end()
+		f.flashing().end()
 		if err := f.scr.Suspend(); err != nil {
 			return err
 		}

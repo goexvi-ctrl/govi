@@ -227,6 +227,11 @@ func windowArg(val string) (int, string) {
 }
 
 func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdout, stderr io.Writer) int {
+	return runOn(nil, progname, args, scripted, stdin, stdout, stderr)
+}
+
+// runOn is runIO in the program h, or for the command govi if h is nil.
+func runOn(h *Host, progname string, args []string, scripted bool, stdin io.Reader, stdout, stderr io.Writer) int {
 	vopts, set := options.RegisterNew(progname, &cliOptions{})
 	opts := vopts.(*cliOptions)
 	set.SetParameters("[file ...]")
@@ -235,7 +240,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// message and the short usage for a bad option.
 	if err := set.Getopt(append([]string{progname}, args...), nil); err != nil {
 		name := progname
-		if getoptName != "" {
+		if h == nil && getoptName != "" {
 			name = getoptName
 		}
 		fmt.Fprintf(stderr, "%s: %s\n", name, getoptMessage(err))
@@ -263,6 +268,10 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return 1
 	}
 
+	if h != nil && (opts.GUI || opts.GUIWait) {
+		fmt.Fprintf(stderr, "%s: -g and -G are not supported here.\n", progname)
+		return 1
+	}
 	if opts.GUI || opts.GUIWait {
 		return launchGUI(opts.NoStartup, opts.GUIWait, set.Args())
 	}
@@ -286,13 +295,16 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		return 1
 	}
 	batch := exMode && scripted
+	if h != nil {
+		scripted = batch // Q reads the terminal
+	}
 
 	var fe editorHost
 	if batch {
-		fe = nullHost{stdin: stdin, stdout: stdout, stderr: stderr}
+		fe = nullHost{host: h, stdin: stdin, stdout: stdout, stderr: stderr}
 	} else {
 		var err error
-		fe, err = newEditorFrontend()
+		fe, err = h.newFrontend()
 		if err != nil {
 			fmt.Fprintf(stderr, "%s: cannot initialize terminal: %v\n", progname, err)
 			return 1
@@ -300,8 +312,9 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	}
 	defer fe.Close()
 
-	eng := engine.New(fe, engine.Options{})
+	eng := engine.New(fe, engine.Options{LookupEnv: h.lookupEnv})
 	fe.Attach(eng)
+	h.setUp(eng)
 	if opts.NoRecCheck {
 		eng.SetRecoveryCheck(false)
 	}
@@ -311,21 +324,21 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// when it is slow ("Looking for recovery files; ^C to stop"). A batch
 	// script is ended by a ^C as before; it does not look.
 	stopIntr := func() {}
-	if !batch {
-		stopIntr = catchStartupInterrupts(eng)
+	if !batch || h != nil {
+		stopIntr = h.catchInterrupts(eng)
 	}
 	defer func() { stopIntr() }()
 	if batch {
 		// With no screen, the size comes from standard error's terminal,
 		// $TERM's terminfo entry or 24x80, overridden by LINES and COLUMNS,
 		// as in nvi (cl_ssize) (D305).
-		eng.SetExSize(batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv))
+		eng.SetExSize(batchSize(h.size(stderr), terminfoSize, h.lookupEnv))
 		eng.SetBatchMode()
 	} else {
 		// The screen starts later. lines and columns are the terminal's
 		// size now, as nvi's opts_init reads it before EXINIT and -c
 		// (D356). What those commands write is cut to that width (D344).
-		rows, cols := batchSize(stderrSize(stderr), terminfoSize, os.LookupEnv)
+		rows, cols := batchSize(h.size(stderr), terminfoSize, h.lookupEnv)
 		eng.SetStartupSize(rows, cols)
 		eng.SetStartupCols(cols)
 		// -s at a terminal: silent options, real ex screen (D485).
@@ -340,7 +353,9 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 	// :gui hands the live session (unwritten changes, undo history, marks,
 	// registers and all) to GoVi.app. Off macOS guiHandoff is nil and :gui says
 	// so instead.
-	eng.SetGUIHandoff(guiHandoff)
+	if h == nil {
+		eng.SetGUIHandoff(guiHandoff)
+	}
 	defer eng.Close()
 
 	// Option-setting flags apply before the startup files are read, matching
@@ -356,7 +371,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		if batch {
 			fmt.Fprintln(stdout, m.Text)
 		} else {
-			tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), []engine.ExLine{m})
+			h.terminal().WriteStartupLines(stdout, eng.IntOption("lines"), []engine.ExLine{m})
 		}
 	}
 	if opts.Readonly || viewProgname(progname) {
@@ -383,13 +398,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 			// other startup messages: no program name (D391).
 			fe.Close()
 			eng.AddStartupMessage(err.Error())
-			writeStartupOutput(fe, stdout, eng)
+			writeStartupOutput(h, fe, stdout, eng)
 			return 1
 		}
 		if eng.ShouldQuit() {
 			// What the startup files wrote stays on the terminal, as
 			// after a -c command that quits (D427).
-			writeStartupOutput(fe, stdout, eng)
+			writeStartupOutput(h, fe, stdout, eng)
 			return 0
 		}
 	}
@@ -524,7 +539,7 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 		// What the quitting command printed (-c wq: "file: N lines, M
 		// characters") goes on nvi's ex screen, from the terminal's last
 		// row (D211, D323).
-		writeStartupOutput(fe, stdout, eng)
+		writeStartupOutput(h, fe, stdout, eng)
 		return 0
 	}
 
@@ -550,13 +565,13 @@ func runIO(progname string, args []string, scripted bool, stdin io.Reader, stdou
 // writeStartupOutput writes the startup output on the terminal when the editor
 // ends without a screen: below what is there already when the frontend has
 // written some of it (a :! command among the startup commands).
-func writeStartupOutput(fe editorHost, stdout io.Writer, eng *engine.Engine) {
+func writeStartupOutput(h *Host, fe editorHost, stdout io.Writer, eng *engine.Engine) {
 	lines := eng.TakeStartupLines()
 	if tr, ok := fe.(engine.TerminalRunner); ok && len(lines) > 0 {
 		tr.StartupWrite(lines)
 		return
 	}
-	tcellfe.WriteStartupLines(stdout, eng.IntOption("lines"), lines)
+	h.terminal().WriteStartupLines(stdout, eng.IntOption("lines"), lines)
 }
 
 // noTerminalMsg is nvi's message for vi mode without a terminal.
@@ -612,6 +627,7 @@ func catchStartupInterrupts(eng *engine.Engine) (stop func()) {
 // stderr are the editor's own streams, handed to a :! utility (see RunBang)
 // and to :sh (RunShell).
 type nullHost struct {
+	host   *Host
 	stdin  io.Reader
 	stdout io.Writer
 	stderr io.Writer
@@ -658,6 +674,9 @@ func (h nullHost) ExWrite(lines []string) {
 // shell that exits nonzero fails the command, which stops the script (the
 // engine reports it as nvi's proc_wait does).
 func (h nullHost) RunShell(shell, cwd string, _ bool) error {
+	if h.host != nil {
+		return errNoCommands
+	}
 	if h.stdout != nil {
 		fmt.Fprintln(h.stdout)
 	}
@@ -678,7 +697,10 @@ func (h nullHost) RunShell(shell, cwd string, _ bool) error {
 // orphaned process group, no job control) the signal is dropped and the
 // script goes on at once (D130, D369). Batch mode leaves the terminal modes
 // as it found them, so there are none to put back around the stop.
-func (nullHost) Suspend() error {
+func (h nullHost) Suspend() error {
+	if h.host != nil {
+		return errors.New("Suspend not supported")
+	}
 	batchStop()
 	return nil
 }

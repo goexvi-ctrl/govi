@@ -3,6 +3,7 @@
 package tcell
 
 import (
+	"errors"
 	"syscall"
 )
 
@@ -14,6 +15,9 @@ var termStop = func() { _ = syscall.Kill(0, syscall.SIGTSTP) }
 
 // Suspend restores the terminal and stops the process (^Z / :suspend).
 func (f *Frontend) Suspend() error {
+	if f.term != nil {
+		return errors.New("Suspend not supported")
+	}
 	// Ex line mode, a display already put away, or a screen that was never
 	// initialized (EXINIT's stop, before Run): nvi just sends SIGTSTP.
 	// Resuming a tcell screen that was never Init'd fails with "no suitable
@@ -22,7 +26,7 @@ func (f *Frontend) Suspend() error {
 		termStop()
 		return nil
 	}
-	currentFlash.end()
+	f.flashing().end()
 	if err := f.scr.Suspend(); err != nil {
 		return err
 	}

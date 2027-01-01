@@ -6,6 +6,7 @@
 package tcell
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -21,6 +22,8 @@ import (
 
 // Frontend renders the engine to a terminal via tcell.
 type Frontend struct {
+	term *Terminal // nil for that of the process
+
 	scr tc.Screen
 	eng *engine.Engine
 	// title is the title showTitle gave the terminal's window, or "" while the
@@ -173,7 +176,7 @@ func (f *Frontend) ensureScreen() error {
 func (f *Frontend) Attach(e *engine.Engine) {
 	f.eng = e
 	e.SetTermKeys(termKeys())
-	e.SetKeyStrings(keyStrings(os.Getenv("TERM")))
+	e.SetKeyStrings(keyStrings(f.term.getenv("TERM")))
 }
 
 // Close restores the terminal. It is a no-op if the screen was never
@@ -181,11 +184,11 @@ func (f *Frontend) Attach(e *engine.Engine) {
 func (f *Frontend) Close() {
 	if f.scr != nil && f.inited && !f.closed {
 		f.closed = true
-		currentFlash.end()
+		f.flashing().end()
 		f.scr.Fini()
 		if f.termOpen {
 			f.termOpen = false
-			os.Stdout.WriteString("\n")
+			io.WriteString(f.term.out(), "\n")
 		}
 		disarmEmergency()
 	}
@@ -225,7 +228,7 @@ func (f *Frontend) Run() {
 	if f.eng.ExActive() {
 		// Starting in ex mode: no screen yet, so size the engine (ex output
 		// formatting, the window option) from the tty directly.
-		w, h := termSize()
+		w, h := f.term.Size()
 		f.eng.Resize(textRows(h), w)
 	}
 
@@ -303,8 +306,10 @@ func (f *Frontend) startupPause(sigCh <-chan os.Signal) (exit bool) {
 		f.StartupWrite(out)
 		f.startWrote = false
 		f.startOut = f.eng.ExActive()
-		fmt.Fprint(os.Stdout, "Press Enter to continue: ")
-		if !noWait {
+		fmt.Fprint(f.term.out(), "Press Enter to continue: ")
+		if !noWait && f.term != nil {
+			intr, exit = f.term.startupWait(sigCh, f.handleSignal)
+		} else if !noWait {
 			intr, exit = startupWait(os.Stdin, os.Stdout, sigCh, f.handleSignal)
 		}
 	}
@@ -337,6 +342,10 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 		// Wait until both goroutines have ended, so that neither takes a
 		// key meant for the next runVisual.
 		for range events {
+		}
+		if f.eng.ShouldQuit() {
+			f.term.unread(f.exAhead)
+			f.exAhead = nil
 		}
 	}()
 
@@ -398,7 +407,7 @@ func (f *Frontend) runVisual(sigCh <-chan os.Signal) bool {
 func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	f.termOpen = false // ex ends its lines itself
 	if f.inited {
-		currentFlash.end()
+		f.flashing().end()
 		if err := f.scr.Suspend(); err != nil {
 			return
 		}
@@ -406,7 +415,9 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		// Keys that reached the terminal after the screen's reader
 		// stopped but before cooked mode was back: on Linux they keep
 		// their raw CR, so they are taken as typed-ahead lines (D515).
-		f.exAhead = append(f.exAhead, rawLeftover(os.Stdin)...)
+		if f.term == nil {
+			f.exAhead = append(f.exAhead, rawLeftover(os.Stdin)...)
+		}
 	}
 	// Resume the full-screen display only when going back to vi mode. On quit
 	// (or a fatal signal) the screen has been finalized -- Fini is once-only,
@@ -419,11 +430,11 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		}
 	}()
 
-	out := os.Stdout
-	tty := exScreenTTY()
+	out := f.term.out()
+	tty := f.term.isTTY()
 	if !f.startOut {
 		// After startup messages the ex screen is there already.
-		io.WriteString(out, exScreenStart(exScreenRows(f.eng.IntOption("lines"))))
+		io.WriteString(out, exScreenStart(f.term.exScreenRows(f.eng.IntOption("lines"))))
 	}
 	f.startOut = false
 	if f.inited {
@@ -439,7 +450,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 	// A silent session shows no informational line (SC_EX_SILENT).
 	if !f.eng.SilentSession() {
 		if m, k := f.eng.TakeMessage(); m != "" {
-			printMsgLine(out, m, k == engine.MsgError && f.eng.InverseErrors())
+			f.term.printMsgLine(out, m, k == engine.MsgError && f.eng.InverseErrors())
 		}
 	} else {
 		f.eng.TakeMessage()
@@ -482,17 +493,32 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 				go func() {
 					defer restoreOnPanic()
 					b := make([]byte, 64<<10)
-					n, err := os.Stdin.Read(b)
+					n, err := f.term.in().Read(b)
 					readCh <- readResult{b[:n], err}
 				}()
 			}
 			var res readResult
 			interrupted := false
+			interrupt := func() {
+				if f.eng.ExConfirming() {
+					// The message goes below the [ynq] prompt.
+					fmt.Fprintln(out)
+				}
+				m := f.eng.ExInterrupt()
+				if m != "" || f.term == nil { // a Terminal has gone to a new line
+					f.term.printMsgLine(out, m, m != "" && f.eng.InverseErrors())
+				}
+				interrupted = true
+			}
 		wait:
 			for {
 				select {
 				case res = <-readCh:
 					reading = false
+					if errors.Is(res.err, ErrInterrupted) {
+						f.term.dropInterrupt(sigCh)
+						interrupt()
+					}
 					break wait
 				case sig := <-sigCh:
 					// An interrupt while a line is read: the terminal has
@@ -501,13 +527,17 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 					// (INTERRUPTED(sp)) { ex_puts("\n") ..."); an a/i/c text
 					// line ends the text input with "Interrupted".
 					if engine.SignalInfoFor(sig).Action == engine.SigActInterrupt {
-						if f.eng.ExConfirming() {
-							// The message goes below the [ynq] prompt.
-							fmt.Fprintln(out)
+						if f.term != nil {
+							// The Read ends too, unless it had not begun;
+							// then it goes on, for the next line.
+							select {
+							case res = <-readCh:
+								reading = false
+								pend = res.b
+							case <-time.After(pairWait):
+							}
 						}
-						m := f.eng.ExInterrupt()
-						printMsgLine(out, m, m != "" && f.eng.InverseErrors())
-						interrupted = true
+						interrupt()
 						break wait
 					}
 					// Another signal handled: go on waiting for the line.
@@ -530,7 +560,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 				}
 				reprompt = false
 				continue
-			case tty && eofs < 50:
+			case tty && eofs < 50 && (f.term == nil || res.err == io.EOF):
 				// A ^D with nothing before it reaches us as an end of file;
 				// only fifty in a row are one (nvi cl_read).
 				eofs++
@@ -548,7 +578,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			if cerr != nil {
 				for _, m := range strings.Split(engine.MessageText(cerr.Error()), "\n") {
 					if m != "" {
-						printMsgLine(out, m, f.eng.InverseErrors())
+						f.term.printMsgLine(out, m, f.eng.InverseErrors())
 					}
 				}
 			}
@@ -610,7 +640,7 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 			if text, ok := f.eng.ExStep(); ok {
 				fmt.Fprintf(out, "\x1b[A\r\x1b[K%s\r\n", text)
 			} else {
-				printMsgLine(out, text, f.eng.InverseErrors())
+				f.term.printMsgLine(out, text, f.eng.InverseErrors())
 			}
 			continue
 		}
@@ -620,9 +650,10 @@ func (f *Frontend) runExMode(sigCh <-chan os.Signal) {
 		}
 		lines, held := f.exFeedInterruptible(sigCh, line)
 		for _, o := range lines {
-			printMsgLine(out, o.Text, o.Inverse)
+			f.term.printMsgLine(out, o.Text, o.Inverse)
 		}
 		if f.eng.ShouldQuit() {
+			f.term.unread(pend)
 			f.shutdown(f.eng.ExitMessage())
 			return
 		}
@@ -690,11 +721,11 @@ func (f *Frontend) exFeedInterruptible(sigCh <-chan os.Signal, line string) ([]e
 // terminal echoed no newline: when the command prints, its output replaces
 // the prompt line, as on nvi's screen; an error goes on the line below the
 // prompt.
-func (f *Frontend) exScroll(out *os.File) {
+func (f *Frontend) exScroll(out io.Writer) {
 	lines, err := f.eng.ExScroll()
 	if err != nil {
 		fmt.Fprintln(out)
-		printMsgLine(out, engine.MessageText(err.Error()), f.eng.InverseErrors())
+		f.term.printMsgLine(out, engine.MessageText(err.Error()), f.eng.InverseErrors())
 		return
 	}
 	// nvi goes to a new line and back up over the prompt, which shows at the
@@ -906,7 +937,7 @@ func termSize() (w, h int) {
 // the terminal directly.
 func (f *Frontend) Bell() {
 	if !f.inited || f.closed || f.suspended {
-		os.Stdout.WriteString("\a")
+		io.WriteString(f.term.out(), "\a")
 		return
 	}
 	f.scr.Beep()

@@ -67,13 +67,16 @@ func (f *Frontend) ShowBusy(msg string) {
 		f.scr.Show()
 		return
 	}
-	if !busyTTY() {
+	out := busyOut
+	if f.term != nil {
+		out = f.term.Out
+	} else if !busyTTY() {
 		return
 	}
 	if msg == "" {
 		// The line may also hold a "^C" the terminal echoed.
-		io.WriteString(busyOut, "\r\x1b[K")
+		io.WriteString(out, "\r\x1b[K")
 		return
 	}
-	io.WriteString(busyOut, "\r"+msg+"\x1b[K")
+	io.WriteString(out, "\r"+msg+"\x1b[K")
 }

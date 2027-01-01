@@ -70,8 +70,8 @@ func TestErrorInversePainted(t *testing.T) {
 // a terminal, as here) it is written plain.
 func TestPrintMsgLine(t *testing.T) {
 	var b bytes.Buffer
-	printMsgLine(&b, "out", false)
-	printMsgLine(&b, "Bad", true)
+	(*Terminal)(nil).printMsgLine(&b, "out", false)
+	(*Terminal)(nil).printMsgLine(&b, "Bad", true)
 	on, off := standoutCodes()
 	if want := "out\n" + on + "Bad\n" + off; b.String() != want {
 		t.Errorf("got %q, want %q", b.String(), want)
