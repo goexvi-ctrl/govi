@@ -235,3 +235,20 @@ func TestStartupFile(t *testing.T) {
 		t.Errorf("session: %q", got)
 	}
 }
+
+// There is no more, and the manual of smsh says how a .smshrc can use it anyway.
+func TestNoMore(t *testing.T) {
+	home := t.TempDir()
+	defer func(was string) { Home = was }(Home)
+	Home = home
+	out, errOut, status, _ := New().Run("echo x | more", "", home, 80, 24, never)
+	if out != "" || !strings.HasPrefix(errOut, "sh: more: command not found") || status != 127 {
+		t.Errorf("more: %q %q %d", out, errOut, status)
+	}
+	rc := "command -v more >/dev/null || alias more=cat\nshow() { echo \"$@\" | more; }\n"
+	os.WriteFile(filepath.Join(home, ".smshrc"), []byte(rc), 0o666)
+	out, errOut, status, _ = New().Run("show a b; echo c | more", "", home, 80, 24, never)
+	if out != "a b\nc\n" || errOut != "" || status != 0 {
+		t.Errorf("with the alias: %q %q %d", out, errOut, status)
+	}
+}

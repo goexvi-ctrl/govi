@@ -491,7 +491,9 @@ them all, with examples. The commands:
 `help` prints the full list, with the scripting commands (`export`, `eval`,
 `getopts` and so on). Anything else, such as `awk` or `git`, answers
 "command not found (external commands are disabled)", unless it is a script of
-yours.
+yours. There is no `more` either: the output scrolls. A `.smshrc` that is also
+used in another app can have `command -v more >/dev/null || alias more=cat`, so
+that `| more` works in both.
 
 A shell script runs by its name: `:!report` runs `report` or `report.sh`, if
 its first line is `#!/bin/sh` or the like. GoVi looks in `~/bin`, which Files

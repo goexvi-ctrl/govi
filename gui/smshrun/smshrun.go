@@ -30,6 +30,10 @@ import (
 // every :! (no variables or functions leak between commands).
 type Runner struct{}
 
+// The output of :! and of :shell is in a view that scrolls, and that more could
+// not stop after each screen.
+func init() { shell.UnregisterBuiltin("more") }
+
 // Home is the home directory of every shell, or $HOME if it is empty. Set it
 // before the first one is started.
 var Home string
