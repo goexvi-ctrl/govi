@@ -253,7 +253,8 @@ that file. If it does take more than a second (a recovery directory on a slow
 network disk, say) govi shows "Looking for recovery files; ^C to stop", and
 `^C` gives up and opens the file. `govi -N file` skips the check altogether.
 An ex script run with `-s` never checks, and a file that another editor has
-locked is not checked either.
+locked is not checked either. As in nvi, the recovery file of an editor that is
+still running is not offered, listed or recovered.
 
 **`:recover` takes a recovery file's path.** nvi's `:recover` takes only the
 name of the file that was being edited. govi's also takes the path of the

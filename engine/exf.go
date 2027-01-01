@@ -72,6 +72,7 @@ type exf struct {
 	// screen shows the file and given up when the last one leaves it
 	// (releaseExf, nvi file_end).
 	recoverPath  string    // this file's recovery file, "" if none yet
+	recoverF     *os.File  // fd holding the lock that marks recoverPath as live (nvi ep->rcv_fd)
 	recoverSync  time.Time // last time the recovery file was written
 	recoverDirty bool      // changes exist that the recovery file lacks
 	recoverEarly bool      // the recovery file was made before the first change was done

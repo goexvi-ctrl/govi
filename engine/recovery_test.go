@@ -56,6 +56,7 @@ func TestRecoverRestoresChanges(t *testing.T) {
 		t.Fatal("expected recovery file")
 	}
 	wantText := bufText(eA)
+	crash(eA)
 
 	// Session B recovers using the same recdir.
 	eB := New(&captureFrontend{}, Options{})
@@ -128,6 +129,7 @@ func TestListRecoverable(t *testing.T) {
 	e, path, recdir := newRecEngine(t, "one\ntwo\n")
 	drive(e, "x")
 	e.SyncRecovery()
+	crash(e)
 
 	e2 := New(&captureFrontend{}, Options{})
 	cleanupEngine(t, e2)
@@ -161,8 +163,8 @@ func TestListRecoverable(t *testing.T) {
 
 func TestOpenWarnsAboutRecovery(t *testing.T) {
 	e, path, recdir := newRecEngine(t, "data\n")
-	drive(e, "x")    // creates a recovery file
-	e.releaseLocks() // as a crash does; a locked file is not looked up
+	drive(e, "x") // creates a recovery file
+	crash(e)
 
 	// Re-open the same file with the same recdir; it should warn.
 	e2 := New(&captureFrontend{}, Options{})
@@ -236,6 +238,7 @@ func TestRecoverSetsAltName(t *testing.T) {
 	eA, path, recdir := newRecEngine(t, "alpha\nbeta\n")
 	drive(eA, "x")
 	eA.SyncRecovery()
+	crash(eA)
 	dir := filepath.Dir(path)
 	if err := os.WriteFile(filepath.Join(dir, "other.txt"), []byte("other\n"), 0o644); err != nil {
 		t.Fatal(err)

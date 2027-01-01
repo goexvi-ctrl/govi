@@ -36,6 +36,14 @@ func tryFileLock(f *os.File) lockResult {
 	return lockFailed
 }
 
+// lockedElsewhere reports whether another descriptor holds an exclusive lock
+// on f. It asks with a shared lock, so two editors that look at one file at
+// the same time do not each take the other's look for a lock.
+func lockedElsewhere(f *os.File) bool {
+	err := unix.Flock(int(f.Fd()), unix.LOCK_SH|unix.LOCK_NB)
+	return errors.Is(err, unix.EAGAIN) || errors.Is(err, unix.EWOULDBLOCK)
+}
+
 // canWriteFile reports whether access(2) permits this process to write path
 // (nvi file_init's access(frp->name, W_OK) readonly test, common/exf.c).
 func canWriteFile(path string) bool {

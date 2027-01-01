@@ -242,6 +242,7 @@ func TestNoeolRecovered(t *testing.T) {
 		e, path := eolEngine(t, text)
 		drive(e, "x")
 		e.SyncRecovery()
+		crash(e)
 		r := optionEngine(t, writeTemp(t, t.TempDir(), "other", ""))
 		ex(t, r, "set nofixeol recdir="+e.scr.opts.Str("recdir"))
 		if err := r.Recover(path); err != nil {

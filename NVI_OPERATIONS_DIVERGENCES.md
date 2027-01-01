@@ -13,12 +13,12 @@
   commits that name their D numbers. Each fixed entry has a `[FIXED]` title tag and a
   "Fixed" bullet giving the rule implemented, what still differs, and the tests.
   Problems found during that pass, and all later finds, are in [section 13](#section-13)
-  (D248-D633).
+  (D248-D634).
 - Research pass (2026-12-08): four research agents covered the "Not tested" items; their
   divergences are D362-D398, with D399 found while re-checking them at HEAD 27ed928.
 - Later passes (2026-12-09 to 2026-12-29): a review of `docs/parity.md`, hunts for
   further differences, a stress test, random key sequences run on both editors, and a
-  code review. Their entries go up to D633, and each says how it was found. On 2026-12-29
+  code review. Their entries go up to D634, and each says how it was found. On 2026-12-29
   the open entries were run again on both editors.
 - [Fix order](#fix-order): the open divergences ranked by importance to an nvi user,
   the order in which they are to be fixed.
@@ -156,7 +156,7 @@ the text of today's fix commits (88a2cef .. d6bf973).
 
 ### Counts
 
-- Entries in the catalog: 633 (D001-D633). D258-D633 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
+- Entries in the catalog: 634 (D001-D634). D258-D634 were added after the ranking (see "Added after the ranking"); the counts below are from the ranking. Since then the six level-1 items are fixed (2026-12-07).
 - Open and ranked: 218 entries, in 199 items (root-cause groups are one item): level 1: 6, level 2: 27, level 3: 23, level 4: 105, level 5: 38.
   Four of them are leftovers of [FIXED] entries (D112, D126, D187, D248), and 15 are the open rest of an entry whose tag protects only a sub-case (D017, D035, D051, D058, D084, D125, D135, D137, D139, D141, D171, D201, D203, D223, D247).
 - Excluded as fixed: 16.
@@ -791,6 +791,7 @@ These were not given a level:
 - [FIXED] level 4: [D631](#D631) -- a shell command run at startup after other output: the output before it is lost or comes after it -- decided: follow nvi
 - [KEEP] level 5: [D632](#D632) -- after `i` or `R` on a tab the cursor is at the tab's first column, where the text goes in; nvi leaves it at the tab's end until the next key -- decided: keep
 - [KEEP] level 5: [D633](#D633) -- a line of a startup or `:so` file that ends in `^V^V`: nvi takes the end of the line and the next line into the option, map or abbreviation; govi stores one ^V -- decided: keep
+- [FIXED] level 1: [D634](#D634) -- a second editor recovered the recovery file of one still running, and its `:w` or `:q!` removed it -- decided: follow nvi
 
 ### nvi-bug group
 
@@ -810,7 +811,7 @@ bug. They are not in the ranked list.
 ### Appendix: excluded entries
 
 Every D001-D257 is in exactly one of the lists of this section: the ranked list, the
-nvi-bug group, or this appendix. D258-D633 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
+nvi-bug group, or this appendix. D258-D634 are in "Added after the ranking". Entries whose tag has a parenthesis are in the ranked list (or the nvi-bug
 group), with the protected part named on their line.
 
 #### Fixed (16)
@@ -10352,6 +10353,19 @@ checked; entries checked only by reading nvi's source say so.
 - Reproduced: 2026-12-30 (18 cases)
 - KEEP (user, 2026-12-30, for `:set`; `:map` and `:ab` go the same way): `^V^V` is how a literal `^V` is written, and nvi's result is a bug. `set filec=^V^V` in `.exrc` works in govi. Do not ask about it again. Test: engine/rcblanks_d627_test.go TestFileLineEndsInQuotedCtrlVD633.
 - Found by: second run of the regression check (2026-12-30), under [D595](#D595)
+
+<a id="D634"></a>
+
+### D634 -- The recovery file of a running editor could be recovered, and removed [FIXED]
+- Kind: behavioral (loss of text)
+- Operation(s): `:recover name`, `vi -r`, `vi -r name`, the look for a recovery file on open ([D352](#D352))
+- Fixture: `new.txt`, not on the disk
+- Keys: in one editor `itext<Esc>`; in a second one `:recover new.txt`, then `:q!`
+- nvi: "No files named new.txt, readable by you, to recover", and `vi -r` does not list it. An editor keeps its recovery file locked, and rcv_list and rcv_read pass over a locked one: "If it's locked, it's live" (common/recover.c).
+- govi: the second editor got the text of the first, and took the recovery file for its own, so its `:q!`, `:w` or `:wq` removed it. The first editor made a new one only when it next saved a change there; had it been lost before that, so was the text. A file on the disk was open to it too, with `vi -r name`, though the second editor then says that the file is locked when it opens it.
+- Reproduced: 2026-12-31, two engines on one new file; nvi run with two processes
+- Fixed (2026-12-31, user: follow nvi): the same lock. The recovery file is replaced each time it is brought up to date, so the new one is locked before it takes the name. The lock is the process's (flock) and goes with it, also on `kill -9`. A `:preserve` snapshot is not locked and can be recovered at any time, as in nvi. Two differences are left: `nolock` does not turn these locks off, and `:recover!` of the current file's own recovery file still works. A live recovery file named by its path ([D353](#D353)) is read and left alone. Tests: engine/reclive_unix_test.go; by hand with two processes and `kill -9`.
+- Found by: review of the branch editor-in-a-pane (2026-12-31)
 
 ## Excluded / not counted
 

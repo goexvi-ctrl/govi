@@ -934,6 +934,7 @@ func (e *Engine) OpenArgs(args []string) error {
 func (e *Engine) Close() error {
 	e.endPaused()
 	e.releaseLocks()
+	e.eachExf((*exf).releaseRecovery) // one left behind can be recovered now
 	e.eachExf((*exf).removeTemp)
 	e.cscopeReset() // terminate any running cscope subprocesses
 	e.goplsStop()

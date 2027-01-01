@@ -243,7 +243,8 @@ func TestRecoverRecdirFileTakenOver(t *testing.T) {
 	eA, path, recdir := newRecEngine(t, "one\n")
 	drive(eA, "x")
 	recA := eA.scr.recoverPath
-	eA.scr.recoverPath = "" // "crash": eA leaves the file behind
+	crash(eA)
+	eA.scr.recoverPath = "" // it is eB's now
 
 	eB := New(&captureFrontend{}, Options{})
 	cleanupEngine(t, eB)
@@ -375,4 +376,11 @@ func TestStartupOnScreenThenRecoveryNotice(t *testing.T) {
 	if e.scr.exf.modified || e.scr.mode != ModeCommand {
 		t.Error("the key was also run as a command")
 	}
+}
+
+// crash drops e's locks, as the end of its process would, and leaves its
+// recovery files.
+func crash(e *Engine) {
+	e.releaseLocks()
+	e.eachExf((*exf).releaseRecovery)
 }

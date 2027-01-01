@@ -20,6 +20,9 @@ const (
 // unsupported so editing proceeds normally (matching nvi's LOCK_FAILED path).
 func tryFileLock(f *os.File) lockResult { return lockFailed }
 
+// lockedElsewhere: no locks, so nothing is known to be locked.
+func lockedElsewhere(f *os.File) bool { return false }
+
 // canWriteFile has no access(2) to consult here; the permission-bit test in
 // setOpenReadonly still applies.
 func canWriteFile(path string) bool { return true }

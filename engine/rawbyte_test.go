@@ -229,6 +229,7 @@ func TestRawBytesRecovery(t *testing.T) {
 	if len(rec.lines) != 2 || string(buffer.EncodeRunes(rec.lines[0])) != "caf\xe9" {
 		t.Fatalf("recovered lines %q", rec.lines)
 	}
+	crash(e)
 	e2 := New(&captureFrontend{}, Options{})
 	cleanupEngine(t, e2)
 	e2.exExecute("set recdir=" + filepath.Dir(e.scr.recoverPath))

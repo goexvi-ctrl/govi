@@ -270,7 +270,7 @@ func (e *Engine) safetyCopy(r writeReq) (*writeCopy, error) {
 	if err != nil {
 		return nil, err
 	}
-	path, err := newRecoveryText(dir, recoveryFilePrefix(name), name, x.store, l1, l2, noeol)
+	path, _, err := newRecoveryText(dir, recoveryFilePrefix(name), name, x.store, l1, l2, noeol, false)
 	if err != nil {
 		return nil, copyErr(e.recdirShown(dir), err)
 	}
@@ -285,7 +285,7 @@ func (e *Engine) ownSafetyCopy(x *exf) (*writeCopy, error) {
 	prefix := recoveryFilePrefix(x.name)
 	old := x.recoverPath
 	if old != "" && strings.HasPrefix(filepath.Base(old), prefix) {
-		if err := x.writeRecovery(old); err != nil {
+		if err := x.rewriteRecovery(); err != nil {
 			return nil, copyErr(old, err)
 		}
 		x.recoverDirty = false
@@ -301,17 +301,12 @@ func (e *Engine) ownSafetyCopy(x *exf) (*writeCopy, error) {
 			return nil, err
 		}
 	}
-	path, err := x.newRecovery(dir, prefix)
-	if err != nil {
+	if err := x.newRecovery(dir, prefix); err != nil {
 		return nil, copyErr(e.recdirShown(dir), err)
 	}
-	if old != "" {
-		os.Remove(old)
-	}
-	x.recoverPath = path
 	x.recoverDirty = false
 	x.recoverSync = time.Now()
-	return &writeCopy{path: path, name: x.name, own: true, made: old == ""}, nil
+	return &writeCopy{path: x.recoverPath, name: x.name, own: true, made: old == ""}, nil
 }
 
 // copyDir returns the recovery directory for a safety copy, making it (mode
@@ -375,6 +370,7 @@ func (e *Engine) dropCopy(cp *writeCopy) {
 func (e *Engine) keepCopy(path string, cp *writeCopy) {
 	x := e.scr.exf
 	if cp.own && x.recoverPath == cp.path {
+		x.releaseRecovery() // so that vi -r finds it
 		x.recoverPath = ""
 		x.recoverDirty = x.modified
 	}

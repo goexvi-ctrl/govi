@@ -34,6 +34,12 @@ import (
 //	<line 1>
 //	<line 2>
 //	...
+//
+// As in nvi, an editor holds an advisory lock on the recovery file of each
+// file it has open (exf.recoverF), and -r, :recover and the look on open pass
+// over a locked one: "If it's locked, it's live" (rcv_list, rcv_read).
+// Without that a second editor could recover the file of one that is still
+// running, and remove it with its own :w or :q!.
 
 // recoverInterval throttles automatic recovery syncs during editing.
 const recoverInterval = 30 * time.Second
@@ -196,8 +202,7 @@ func (e *Engine) syncRecovery(x *exf, force bool) error {
 	prefix := recoveryFilePrefix(x.name)
 	if x.recoverPath == "" {
 		dir := e.recdir()
-		path, err := x.newRecovery(dir, prefix)
-		if err != nil {
+		if err := x.newRecovery(dir, prefix); err != nil {
 			x.recoverOff = true
 			var pf *preserveFailed
 			if errors.As(err, &pf) {
@@ -205,14 +210,13 @@ func (e *Engine) syncRecovery(x *exf, force bool) error {
 			}
 			return fmt.Errorf("Error: %s: %s\n%s", e.recdirShown(dir), sysErrString(err), notRecoverableMsg)
 		}
-		x.recoverPath = path
 		x.recoverEarly = true // noteRecovery clears it
 		return nil
 	}
 	dir := filepath.Dir(x.recoverPath)
 	var err error
 	if strings.HasPrefix(filepath.Base(x.recoverPath), prefix) {
-		err = x.writeRecovery(x.recoverPath)
+		err = x.rewriteRecovery()
 	} else {
 		// The buffer's name changed since the file was made (:f name, or
 		// a temporary buffer written to a named file): the text goes to a
@@ -220,11 +224,7 @@ func (e *Engine) syncRecovery(x *exf, force bool) error {
 		// named for a file (scanRecovery) finds every file a scan of
 		// them all would, and the old one goes once the new one is in
 		// place.
-		var path string
-		if path, err = x.newRecovery(dir, prefix); err == nil {
-			os.Remove(x.recoverPath)
-			x.recoverPath = path
-		}
+		err = x.newRecovery(dir, prefix)
 	}
 	if err != nil {
 		x.recoverOff = true
@@ -382,41 +382,129 @@ func (p *preserveFailed) Error() string { return p.path + ": " + p.err.Error() }
 func (p *preserveFailed) Unwrap() error { return p.err }
 
 // newRecovery writes x's text to a new recovery file in dir whose name
-// begins with prefix, and returns its name. The text is written and synced
-// first; the name is made only then, and the text renamed onto it at once.
-// An error making a file in dir is returned as it is; one writing it is a
-// *preserveFailed. Nothing is left behind on failure.
-func (x *exf) newRecovery(dir, prefix string) (string, error) {
-	return newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines(), x.log.NoEOL)
+// begins with prefix, and makes it x's recovery file, locked, in place of the
+// one x has. The text is written and synced first; the name is made only
+// then, and the text renamed onto it at once. An error making a file in dir
+// is returned as it is; one writing it is a *preserveFailed. Nothing is left
+// behind on failure, and x keeps the recovery file it has.
+func (x *exf) newRecovery(dir, prefix string) error {
+	path, f, err := newRecoveryText(dir, prefix, x.name, x.store, 1, x.store.Lines(), x.log.NoEOL, true)
+	if err != nil {
+		return err
+	}
+	if x.recoverPath != "" {
+		os.Remove(x.recoverPath)
+	}
+	x.releaseRecovery()
+	x.recoverPath, x.recoverF = path, f
+	return nil
 }
 
 // newRecoveryText is newRecovery for lines [l1,l2] of store, recorded as the
 // text of the file name. A write's safety copy of text that is not a whole
-// buffer of that name (writeLines) is made with it.
-func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 int64, noeol bool) (string, error) {
+// buffer of that name (writeLines) is made with it. With live set the file
+// is locked, and the lock returned, nil where there are none.
+func newRecoveryText(dir, prefix, name string, store buffer.LineStore, l1, l2 int64, noeol, live bool) (string, *os.File, error) {
 	tmp, err := writeRecoveryTemp(dir, name, store, l1, l2, noeol)
 	if err != nil {
 		if tmp == "" {
-			return "", err
+			return "", nil, err
 		}
-		return "", &preserveFailed{tmp, err}
+		return "", nil, &preserveFailed{tmp, err}
 	}
 	f, err := os.CreateTemp(dir, prefix)
 	if err != nil {
 		os.Remove(tmp)
-		return "", err
+		return "", nil, err
 	}
 	path := f.Name()
 	f.Close()
-	if err := installRecovery(tmp, path); err != nil {
-		os.Remove(path)
-		return "", &preserveFailed{path, err}
+	var lock *os.File
+	if live {
+		lock, _ = lockRecovery(tmp)
 	}
-	return path, nil
+	if err := installRecovery(tmp, path); err != nil {
+		closeLock(lock)
+		os.Remove(path)
+		return "", nil, &preserveFailed{path, err}
+	}
+	return path, lock, nil
+}
+
+// rewriteRecovery brings x's recovery file up to date, replacing it only once
+// the new text is safely on disk. The new file is locked before it takes the
+// name, so at no time is there an unlocked one.
+func (x *exf) rewriteRecovery() error {
+	tmp, err := writeRecoveryTemp(filepath.Dir(x.recoverPath), x.name, x.store, 1, x.store.Lines(), x.log.NoEOL)
+	if err != nil {
+		return err
+	}
+	f, _ := lockRecovery(tmp)
+	if err := installRecovery(tmp, x.recoverPath); err != nil {
+		closeLock(f)
+		return err
+	}
+	x.releaseRecovery()
+	x.recoverF = f
+	return nil
+}
+
+// lockRecovery takes the lock that marks the recovery file path as that of a
+// running editor. It is held until the file returned is closed, which is nil
+// unless the result is lockSuccess. It does not depend on the lock option,
+// which is about the files that are edited.
+func lockRecovery(path string) (*os.File, lockResult) {
+	// For writing, as NFS gives an exclusive lock on nothing less.
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return nil, lockFailed
+	}
+	r := tryFileLock(f)
+	if r != lockSuccess {
+		f.Close()
+		return nil, r
+	}
+	return f, r
+}
+
+// closeLock drops the lock f holds, if any.
+func closeLock(f *os.File) {
+	if f != nil {
+		f.Close()
+	}
+}
+
+// releaseRecovery drops the lock on x's recovery file, which then counts as
+// one left behind.
+func (x *exf) releaseRecovery() {
+	closeLock(x.recoverF)
+	x.recoverF = nil
+}
+
+// recoveryLive reports whether path is the recovery file of a file some other
+// editor has open now. One of this editor's own does not count: it is for
+// :recover to say what becomes of that (ownRecovery).
+func (e *Engine) recoveryLive(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if !lockedElsewhere(f) {
+		return false
+	}
+	live := true
+	e.eachExf(func(x *exf) {
+		if sameFile(x.recoverPath, path) {
+			live = false
+		}
+	})
+	return live
 }
 
 // writeRecovery writes x's text, with its header, to the recovery file path,
-// replacing it only once the new text is safely on disk.
+// replacing it only once the new text is safely on disk. The file is not
+// locked: it is a snapshot, not the recovery file x keeps.
 func (x *exf) writeRecovery(path string) error {
 	tmp, err := writeRecoveryTemp(filepath.Dir(path), x.name, x.store, 1, x.store.Lines(), x.log.NoEOL)
 	if err != nil {
@@ -548,6 +636,7 @@ func (x *exf) removeRecovery() {
 	if x.recoverPath != "" {
 		os.Remove(x.recoverPath)
 	}
+	x.releaseRecovery()
 	x.recoverPath = ""
 	x.recoverDirty = false
 }
@@ -662,8 +751,9 @@ var recoveryOwned = func(info os.FileInfo) bool { return ownedBy(info, os.Geteui
 // followed wherever it goes. A recovery file named by its path (D353) does
 // not come through here.
 //
-// A FIFO or device is skipped unread.
-func readRecdirHeader(dir string, ent fs.DirEntry) (*recoveredFile, error) {
+// The recovery file of an editor that is running is not used either
+// (recoveryLive). A FIFO or device is skipped unread.
+func (e *Engine) readRecdirHeader(dir string, ent fs.DirEntry) (*recoveredFile, error) {
 	path := filepath.Join(dir, ent.Name())
 	if t := ent.Type(); !t.IsRegular() && t&fs.ModeSymlink == 0 {
 		return nil, fmt.Errorf("%s: not a recovery file", path)
@@ -675,7 +765,11 @@ func readRecdirHeader(dir string, ent fs.DirEntry) (*recoveredFile, error) {
 	if !recoveryOwned(info) {
 		return nil, fmt.Errorf("%s: not owned by you", path)
 	}
-	return readRecoveryHeader(path)
+	rec, err := readRecoveryHeader(path)
+	if err == nil && e.recoveryLive(path) {
+		return nil, fmt.Errorf("%s: in use", path)
+	}
+	return rec, err
 }
 
 // parseRecovery reads and parses a whole recovery file, header and text.
@@ -708,8 +802,8 @@ type RecoveryEntry struct {
 }
 
 // ListRecoverable scans recdir for recover.* files and returns those that parse
-// as govi recovery files and belong to the user (readRecdirHeader). This
-// corresponds to nvi's rcv_list (common/recover.c).
+// as govi recovery files, belong to the user and are not those of a running
+// editor (readRecdirHeader). This corresponds to nvi's rcv_list (common/recover.c).
 // Only the headers are read.
 func (e *Engine) ListRecoverable() ([]RecoveryEntry, error) {
 	dir := e.recdir()
@@ -723,7 +817,7 @@ func (e *Engine) ListRecoverable() ([]RecoveryEntry, error) {
 			continue
 		}
 		m := filepath.Join(dir, ent.Name())
-		rec, err := readRecdirHeader(dir, ent)
+		rec, err := e.readRecdirHeader(dir, ent)
 		if err != nil {
 			continue
 		}
@@ -821,7 +915,7 @@ func (e *Engine) scanRecovery(name string, watch bool) (best *recoveredFile, int
 			if check() {
 				return nil, true
 			}
-			rec, err := readRecdirHeader(dir, ent)
+			rec, err := e.readRecdirHeader(dir, ent)
 			if err != nil || rec.orig != name {
 				continue
 			}
@@ -931,7 +1025,8 @@ func (e *Engine) showBusy(msg string) {
 // a clean exit or :w then removes it. govi does the same for a file in the
 // recovery directory (ownRecovery). Any other file -- one named by its path
 // outside recdir (a govi extension, D353), a :preserve snapshot of this
-// session, or another open file's recovery file -- is only read: the
+// session, or the recovery file of another open file, here or in another
+// editor -- is only read: the
 // recovered text gets a new recovery file of its own, and the file named is
 // never removed.
 func (e *Engine) Recover(name string) error {
@@ -942,11 +1037,18 @@ func (e *Engine) Recover(name string) error {
 	}
 	e.recoveryNotices(name, rec)
 	own := e.ownRecovery(rec.path)
-	if own && e.scr.exf != nil && sameFile(e.scr.exf.recoverPath, rec.path) {
+	var lock *os.File
+	if x := e.scr.exf; own && x != nil && sameFile(x.recoverPath, rec.path) {
 		// The current file's own recovery file: hand it to the recovered
 		// buffer rather than have replaceBuffer delete it with the file it
 		// is leaving.
-		e.scr.exf.recoverPath = ""
+		lock = x.recoverF
+		x.recoverPath, x.recoverF = "", nil
+	} else if own {
+		var r lockResult
+		if lock, r = lockRecovery(rec.path); r == lockUnavail {
+			own = false // another editor has it
+		}
 	}
 	// The buffer takes the recorded name, as nvi's does (rcv_read's
 	// file_init keeps frp->name, the name that matched).
@@ -957,6 +1059,7 @@ func (e *Engine) Recover(name string) error {
 	x.log.NoEOL = rec.noeol
 	if own {
 		x.recoverPath = rec.path // keep editing the same recovery file
+		x.recoverF = lock
 		x.recoverSync = time.Now()
 	} else {
 		x.recoverDirty = true
@@ -1012,7 +1115,7 @@ func (e *Engine) countRecovery(name string) (found, requested int) {
 		if !strings.HasPrefix(ent.Name(), "recover.") {
 			continue
 		}
-		rec, err := readRecdirHeader(dir, ent)
+		rec, err := e.readRecdirHeader(dir, ent)
 		if err != nil {
 			continue
 		}
