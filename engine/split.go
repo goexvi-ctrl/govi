@@ -486,7 +486,7 @@ func (e *Engine) newScreenEditArgs(name string, argv []string, split func(*Engin
 		ns.cursor = parent.cursor
 		ns.top = parent.cursor.Line // nvi vs_split: _HMAP(new)->lno = sp->lno
 	} else {
-		loaded = e.loadScreenFile(ns, name)
+		loaded = e.loadScreenFile(ns, name) || ns.newFile
 	}
 	ns.showFileCount = argv != nil
 	if argv == nil && ns.name != "" {

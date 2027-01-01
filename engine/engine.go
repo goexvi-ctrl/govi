@@ -766,6 +766,8 @@ func (e *Engine) openFile(path string) error {
 			e.scr.newFile = e.batch || e.exSilent || e.silent
 			e.statusNewFile = e.statusMsg
 			e.armRecovery(e.scr.exf)
+			// A file never written can have been lost too (D352).
+			e.checkRecoveryOnOpen()
 			return nil
 		}
 		return fileSysErr(name, err)
