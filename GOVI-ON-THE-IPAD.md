@@ -187,9 +187,10 @@ of corrections.
 
 **[A built-in shell](#the-built-in-shell):**
 An iPad app is not allowed to run other programs, so there is no `/bin/sh`.
-GoVi has a small shell of its own with nearly eighty commands built in, `grep`,
+GoVi has a small shell of its own with more than eighty commands built in, `grep`,
 `sed`, `sort` and `find` among them. `:!`, filters such as `:%!sort`, and
-`:shell` use it.
+`:shell` use it. `open` shows pictures and PDFs or opens a link, and `pbcopy` and
+`pbpaste` use the iPad's clipboard.
 
 **[The share sheet](#the-share-sheet):**
 GoVi is in the share sheet of other apps. Share a link or some selected text
@@ -486,7 +487,7 @@ them all, with examples. The commands:
 |---|---|
 | Text | `cat` `grep` `sed` `head` `tail` `sort` `uniq` `wc` `tr` `cut` `paste` `comm` `tee` `fmt` `cfmt` `fold` `expand` `unexpand` `rev` `base64` `sha256sum` |
 | Files | `ls` `find` `diff` `cp` `mv` `rm` `mkdir` `rmdir` `touch` `mktemp` `ln` `readlink` `realpath` `chmod` `du` `pwd` `cd` `basename` `dirname` |
-| Other | `alias` `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `xargs` `sh` `which` `help` |
+| Other | `alias` `echo` `printf` `date` `seq` `sleep` `env` `test` `[` `read` `xargs` `sh` `which` `help` `open` `pbcopy` `pbpaste` `addfolder` |
 
 `help` prints the full list, with the scripting commands (`export`, `eval`,
 `getopts` and so on). Anything else, such as `awk` or `git`, answers
@@ -535,6 +536,9 @@ Some of them are worth knowing in an editor:
    comment, `!}cfmt` reflows the comment to 80 columns and keeps its markers
    (`//`, `#` or `-- `); `-n 72` sets another width. It works like
    [cfmt](https://github.com/pborman/cfmt), without the `--spell` option.
+*  `pbcopy` and `pbpaste` connect a command to the iPad's clipboard, as on a Mac:
+   `:w !pbcopy` copies the whole file, and `:r !pbpaste` puts what was copied below
+   the cursor line. iPadOS may ask whether GoVi can paste from the other app.
 
 Each `:!` command runs in a fresh shell, in the tab's working directory, so a
 variable set in one is gone in the next. `:shell` is different. It covers the
@@ -554,6 +558,25 @@ Without a hardware keyboard, tap `tab` in the bar above the on-screen one.
 The shell reaches only what the editor does: the start folder, GoVi's own
 folder (`~`), the files that are open in tabs, and the [folders you
 add](#more-folders).
+
+### Opening files and links
+
+`open` shows files and opens links, in `:shell` and after `:!`:
+
+    smsh$ open report.pdf photo.jpg
+    smsh$ open https://go.dev
+
+A text file opens in a tab of the editor, whatever its name is. Anything else, and a
+picture or a PDF in any case, is shown by Quick Look, as in Files: swipe to see the next
+one, and tap Done to go back. What you see there is a copy, as the file was when you
+opened it. A link opens in the app for it. `open` cannot show a folder.
+
+When `open` in the shell pane opens a text file, the pane makes way for the editor.
+It is not closed, and `:shell` brings it back as you left it, from any tab. Type
+`exit` in it, or tap Done, if you want the next `:shell` to start in the directory
+of its tab.
+
+### Stopping a command
 
 `^C` stops a shell command that is taking too long, such as a `while` loop
 that never ends. If it was a filter, your text stays as it was. In the shell

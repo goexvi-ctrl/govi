@@ -107,22 +107,27 @@ func TestFolders(t *testing.T) {
 	}
 }
 
-// The iPad app has a copy of smsh's Swift file, as build.sh cannot use a package.
-// Copy it again when smsh is updated.
-func TestAddedFoldersCopy(t *testing.T) {
+// The iPad app has copies of smsh's Swift files, as build.sh cannot use a package.
+// Copy them again when smsh is updated.
+func TestSwiftCopies(t *testing.T) {
 	dir, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/goexvi-ctrl/smsh").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs, err := os.ReadFile(filepath.Join(strings.TrimSpace(string(dir)), "swift", "AddedFolders.swift"))
-	if err != nil {
-		t.Fatal(err)
+	files, err := filepath.Glob(filepath.Join(strings.TrimSpace(string(dir)), "swift", "*.swift"))
+	if err != nil || len(files) < 2 {
+		t.Fatalf("%q, %v", files, err)
 	}
-	ours, err := os.ReadFile("../ios/AddedFolders.swift")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(ours) != string(theirs) {
-		t.Error("gui/ios/AddedFolders.swift is not that of the smsh in go.mod")
+	for _, file := range files {
+		theirs, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ours, err := os.ReadFile(filepath.Join("../ios", filepath.Base(file)))
+		if err != nil {
+			t.Error(err)
+		} else if string(ours) != string(theirs) {
+			t.Errorf("gui/ios/%s is not that of the smsh in go.mod", filepath.Base(file))
+		}
 	}
 }

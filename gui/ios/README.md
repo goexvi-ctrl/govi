@@ -54,6 +54,9 @@ editor and the shell: on an iPad, though not in the simulator, the container its
 (`gui/smshrun/folders.go`) to `ShellFolders.swift`. `AddedFolders.swift`, which
 shows the dialog and keeps the bookmarks, is a copy of `swift/AddedFolders.swift`
 in smsh, where changes to it belong; a test in `gui/smshrun` compares the two.
+`GoviSetOpener` and `GoviSetClipboard` connect `open`, `pbcopy` and `pbpaste` in the
+same way to `ShellOpen.swift` and `ClipboardAndLinks.swift`, which is smsh's too. A
+`:!` command holds the main thread until it ends, so none of this may wait for it.
 `ColorCatalog.swift` is shared with the macOS app; `ColorParserIOS` is
 its UIColor twin.
 
@@ -319,8 +322,8 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 `-selftest name`, with `-open`, runs a built-in check on the open tab: `select`,
 `clipboard`, `selext`, `momentum`, `spell`, `spellfix`, `cwd`, `shell`,
-`shellcomplete`, `addfolder`, `interrupt`, `interruptshell`, `closecheck` or `reopen`. The results go to the system log, on
-lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
+`shellcomplete`, `addfolder`, `open`, `interrupt`, `interruptshell`, `closecheck` or
+`reopen`. The results go to the system log, on lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
 `spellfix` at the file.
 
 ## Build for the App Store

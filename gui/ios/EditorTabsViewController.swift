@@ -99,6 +99,9 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     private let contentArea = UIView()
     private var pendingKeys: (tab: EditorTab, keys: String)?
 
+    // The editor window, for the shell's open.
+    private(set) static weak var shown: EditorTabsViewController?
+
     // onAllClosed tells the owner the last tab closed and the controller was
     // dismissed, so a fresh one is built next time.
     var onAllClosed: (() -> Void)?
@@ -126,6 +129,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        Self.shown = self
         view.backgroundColor = .systemBackground
         let folder = UIBarButtonItem(
             image: UIImage(systemName: "folder.badge.gearshape"), style: .plain,
@@ -200,6 +204,7 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
             switch args[i + 1] {
             case "closecheck": selfTestCloseCheck()
             case "reopen": selfTestReopen()
+            case "open": selfTestOpen()
             case "shellcomplete", "addfolder":
                 presentShell(cwd: tabs[activeIndex].view.workingDirectory)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
@@ -550,6 +555,80 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         run()
     }
 
+    // selfTestOpen checks the shell's open, pbcopy and pbpaste for the -selftest
+    // open launch argument, in :shell and in ":!" commands. Results are NSLog'd
+    // with a GOVI-SELFTEST prefix. Every step runs in a block of the main queue,
+    // which the main run loop does not enter again while a ":!" command waits.
+    private func selfTestOpen() {
+        guard activeIndex >= 0 else { return }
+        let dir = NSTemporaryDirectory() + "opentest"
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 90, height: 60)).pngData {
+            UIColor.orange.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 90, height: 60))
+        }
+        try? FileManager.default.createDirectory(atPath: dir + "/sub", withIntermediateDirectories: true)
+        for (name, data) in [("a.txt", Data("text a\n".utf8)), ("b", Data("caf\u{e9}\n".data(using: .isoLatin1)!)),
+                             ("empty.go", Data()), ("p 1.png", picture), ("p2.png", picture),
+                             ("x.bin", Data([0, 1, 2, 3])), ("ascii.pdf", Data("%PDF-1.4\n".utf8))] {
+            try? data.write(to: URL(fileURLWithPath: dir + "/" + name))
+        }
+        let first = tabs[activeIndex]
+        var shell: ShellViewController? {
+            (presentedViewController as? UINavigationController)?.topViewController as? ShellViewController
+        }
+        func log(_ what: String) {
+            var over: [String] = []
+            var next = presentedViewController
+            while let v = next {
+                let alert = (v as? UIAlertController).map { ": " + ($0.message ?? "") } ?? ""
+                over.append(String(describing: type(of: (v as? UINavigationController)?.topViewController ?? v)) + alert)
+                next = v.presentedViewController
+            }
+            let text = (shell ?? shellAside?.topViewController as? ShellViewController)?.lastLines ?? ""
+            NSLog("GOVI-SELFTEST-OPEN: %@: tabs=[%@] active=[%@] over=[%@] aside=%d shell=%@", what,
+                  tabs.map { $0.button.label.text ?? "" }.joined(separator: ", "),
+                  activeIndex >= 0 ? tabs[activeIndex].name : "", over.joined(separator: ", "),
+                  shellAside == nil ? 0 : 1, text.debugDescription)
+        }
+        func ex(_ line: String) { tabs[activeIndex].view.feedKeys(":" + line + "\r") }
+        func closeOver() { dismiss(animated: false) }
+        var steps: [(String, () -> Void)] = [
+            (":w !pbcopy", { ex("w !pbcopy") }),
+            (":r !pbpaste", {
+                ex("r !pbpaste")
+                NSLog("GOVI-SELFTEST-OPEN: clipboard %@, modified %d",
+                      (UIPasteboard.general.string ?? "nil").debugDescription, first.view.activeScreenModified ? 1 : 0)
+                ex("u")
+            }),
+            ("shell", { [self] in presentShell(cwd: dir) }),
+            ("shell text", { shell?.type("v=kept; open a.txt b empty.go; echo $?") }),
+            ("shell again", { ex("shell") }),
+            ("shell pictures", { shell?.type("echo $v; open 'p 1.png' p2.png ascii.pdf; echo $?") }),
+            ("close Quick Look", { shell?.dismiss(animated: false) }),
+            ("shell wrong", { shell?.type("open sub x.bin none a:b; echo $?") }),
+            ("shell text and picture", { shell?.type("open b p2.png; echo $?") }),
+            ("close Quick Look", { closeOver() }),
+            (":!open", { ex("!open 'DIR/p 1.png' DIR/a.txt DIR/sub".replacingOccurrences(of: "DIR", with: dir)) }),
+            ("close Quick Look", { closeOver() }),
+            (":!open of a bad link", { ex("!open a:b") }),
+            ("close the alert", { closeOver() }),
+            ("shell, exit aside", { ex("shell") }),
+            ("exits", { shell?.type("open a.txt; sleep 0.2; exit") }),
+            ("a new shell", { ex("shell") }),
+            ("which has no v", { shell?.type("echo [$v]; cat /dev/null | pbcopy; pbpaste; echo $?") }),
+        ]
+        func run() {
+            guard !steps.isEmpty else { return }
+            let (what, step) = steps.removeFirst()
+            step()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                log(what)
+                run()
+            }
+        }
+        run()
+    }
+
     // MARK: - Navigation bar
 
     // filesPressed returns to the document browser; the tabs stay alive and
@@ -561,10 +640,17 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
     // presentShell shows the interactive :shell view over the editor, seeded
     // with the active tab's working directory. Ignored if something is already
     // presented (e.g. a shell already open), so a repeated :shell is a no-op.
+    // A shell that was put aside comes back as it was, in its own directory.
     private func presentShell(cwd: String) {
         guard presentedViewController == nil else { return }
+        if let nav = shellAside {
+            shellAside = nil
+            present(nav, animated: true)
+            return
+        }
         let shell = ShellViewController(cwd: cwd)
         shell.onClose = { [weak self] in
+            self?.shellAside = nil // it can end there
             guard let self = self, self.view.window != nil,
                   self.activeIndex >= 0, self.activeIndex < self.tabs.count else { return }
             self.tabs[self.activeIndex].view.becomeFirstResponder()
@@ -572,6 +658,18 @@ class EditorTabsViewController: UIViewController, UIDocumentPickerDelegate {
         let nav = UINavigationController(rootViewController: shell)
         nav.modalPresentationStyle = .fullScreen
         present(nav, animated: true)
+    }
+
+    // The shell that open has put aside, if any.
+    private var shellAside: UINavigationController?
+
+    // putShellAside takes the shell off the tabs, if it is over them, and calls
+    // then. The shell goes on, and :shell shows it again.
+    func putShellAside(then: @escaping () -> Void) {
+        guard let nav = presentedViewController as? UINavigationController,
+              nav.topViewController is ShellViewController, !nav.isBeingDismissed else { return then() }
+        shellAside = nav
+        dismiss(animated: true, completion: then)
     }
 
     // addPressed opens the system document picker into a new tab, without

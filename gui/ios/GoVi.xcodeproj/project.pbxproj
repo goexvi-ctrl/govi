@@ -15,6 +15,8 @@
 		3000000000000000000000F1 /* StartFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000F1 /* StartFolder.swift */; };
 		3000000000000000000000C7 /* AddedFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C7 /* AddedFolders.swift */; };
 		3000000000000000000000C8 /* ShellFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C8 /* ShellFolders.swift */; };
+		3000000000000000000000CA /* ShellOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000CA /* ShellOpen.swift */; };
+		3000000000000000000000C9 /* ClipboardAndLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000C9 /* ClipboardAndLinks.swift */; };
 		3000000000000000000000E9 /* EditRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2000000000000000000000E9 /* EditRequests.swift */; };
 		300000000000000000000005 /* ColorParserIOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000005 /* ColorParserIOS.swift */; };
 		300000000000000000000008 /* ShellViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000000B /* ShellViewController.swift */; };
@@ -64,6 +66,8 @@
 		2000000000000000000000F1 /* StartFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartFolder.swift; sourceTree = "<group>"; };
 		2000000000000000000000C7 /* AddedFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddedFolders.swift; sourceTree = "<group>"; };
 		2000000000000000000000C8 /* ShellFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellFolders.swift; sourceTree = "<group>"; };
+		2000000000000000000000CA /* ShellOpen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellOpen.swift; sourceTree = "<group>"; };
+		2000000000000000000000C9 /* ClipboardAndLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardAndLinks.swift; sourceTree = "<group>"; };
 		2000000000000000000000E9 /* EditRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditRequests.swift; sourceTree = "<group>"; };
 		200000000000000000000005 /* ColorParserIOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorParserIOS.swift; sourceTree = "<group>"; };
 		20000000000000000000000B /* ShellViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellViewController.swift; sourceTree = "<group>"; };
@@ -106,6 +110,8 @@
 				2000000000000000000000F1 /* StartFolder.swift */,
 				2000000000000000000000C7 /* AddedFolders.swift */,
 				2000000000000000000000C8 /* ShellFolders.swift */,
+				2000000000000000000000CA /* ShellOpen.swift */,
+				2000000000000000000000C9 /* ClipboardAndLinks.swift */,
 				2000000000000000000000E9 /* EditRequests.swift */,
 				2000000000000000000000F2 /* LicensesViewController.swift */,
 				20000000000000000000000B /* ShellViewController.swift */,
@@ -261,6 +267,8 @@
 				3000000000000000000000F1 /* StartFolder.swift in Sources */,
 				3000000000000000000000C7 /* AddedFolders.swift in Sources */,
 				3000000000000000000000C8 /* ShellFolders.swift in Sources */,
+				3000000000000000000000CA /* ShellOpen.swift in Sources */,
+				3000000000000000000000C9 /* ClipboardAndLinks.swift in Sources */,
 				3000000000000000000000E9 /* EditRequests.swift in Sources */,
 				3000000000000000000000F2 /* LicensesViewController.swift in Sources */,
 				400000000000000000000011 /* SharedInbox.swift in Sources */,

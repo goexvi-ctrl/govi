@@ -12,8 +12,10 @@ import UIKit
 final class ShellViewController: UIViewController, UITextFieldDelegate {
     private let cwd: String
     private var session: Int64 = 0
-    // The pane that is open, for a dialog of the shell.
-    private(set) static weak var shown: ShellViewController?
+    // The pane that is open, for a dialog of the shell. One that has been put
+    // aside (EditorTabsViewController.putShellAside) is not.
+    static var shown: ShellViewController? { last?.view.window == nil ? nil : last }
+    private static weak var last: ShellViewController?
     // Invoked after the pane is dismissed so the host can refocus the editor.
     var onClose: (() -> Void)?
 
@@ -109,7 +111,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        Self.shown = self
+        Self.last = self
         if session == 0 {
             let (cols, rows) = terminalSize()
             session = cwd.withCString { GoviShellOpen(UnsafeMutablePointer(mutating: $0), cols, rows) }
@@ -287,6 +289,10 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
     @objc private func done() {
         closeSession()
         let onClose = self.onClose
+        guard navigationController?.presentingViewController != nil else {
+            onClose?() // it was aside
+            return
+        }
         dismiss(animated: true) { onClose?() }
     }
 
@@ -300,6 +306,16 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
     }
 
     deinit { closeSession() }
+
+    // For the -selftest open launch argument: type runs a line, and lastLines is
+    // what was printed since.
+    private var typedAt = 0
+    func type(_ line: String) {
+        typedAt = transcript.textStorage.length
+        input.text = line
+        _ = textFieldShouldReturn(input)
+    }
+    var lastLines: String { (transcript.text as NSString).substring(from: min(typedAt, transcript.textStorage.length)) }
 
     // selfTestComplete drives Tab from the -selftest shellcomplete launch
     // argument. It leaves a listing on the screen.

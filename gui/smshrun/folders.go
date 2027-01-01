@@ -3,7 +3,6 @@ package smshrun
 import (
 	"context"
 	"errors"
-	"sync"
 
 	"github.com/goexvi-ctrl/smsh/shell"
 )
@@ -42,36 +41,17 @@ type folderAnswer struct {
 	err    error
 }
 
-var (
-	askMu   sync.Mutex
-	asks    = map[int64]chan folderAnswer{}
-	askNext int64
-)
+var asks requests[folderAnswer]
 
 func (f folders) Add(ctx context.Context, name string) (shell.Folder, error) {
 	if ctx.Value(sessionKey{}) == nil {
 		return shell.Folder{}, errOnlyInShell
 	}
-	answer := make(chan folderAnswer, 1)
-	askMu.Lock()
-	askNext++
-	request := askNext
-	asks[request] = answer
-	askMu.Unlock()
-	defer func() {
-		askMu.Lock()
-		defer askMu.Unlock()
-		delete(asks, request)
-	}()
-
-	f.host.Ask(request, name)
-	select {
-	case a := <-answer:
-		return a.folder, a.err
-	case <-ctx.Done():
-		f.host.Cancel(request)
-		return shell.Folder{}, ctx.Err()
+	a, err := asks.ask(ctx, func(request int64) { f.host.Ask(request, name) }, f.host.Cancel)
+	if err != nil {
+		return shell.Folder{}, err
 	}
+	return a.folder, a.err
 }
 
 func (f folders) Release(name string) error { return f.host.Release(name) }
@@ -84,10 +64,5 @@ func (f folders) Dir() string { return f.host.Dir }
 // shell.ErrNoFolder if the user chose none. It does nothing for a request that
 // has been cancelled.
 func AnswerFolder(request int64, folder shell.Folder, err error) {
-	askMu.Lock()
-	defer askMu.Unlock()
-	if answer := asks[request]; answer != nil {
-		answer <- folderAnswer{folder, err}
-		delete(asks, request)
-	}
+	asks.answer(request, folderAnswer{folder, err})
 }
