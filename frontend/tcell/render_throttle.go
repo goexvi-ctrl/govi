@@ -104,7 +104,9 @@ func (f *Frontend) processEvents(events <-chan []tc.Event, first []tc.Event) (cl
 			ev := f.batch[f.batchPos]
 			f.batchPos++
 			f.handleEvent(ev)
-			if f.eng != nil && f.eng.ExActive() {
+			// What is typed behind the command that ends the editor is for
+			// whoever reads a Terminal next (Terminal.unread).
+			if f.eng != nil && (f.eng.ExActive() || f.term != nil && f.eng.ShouldQuit()) {
 				f.captureExTypeahead(events)
 				return true
 			}

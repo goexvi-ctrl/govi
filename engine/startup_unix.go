@@ -60,11 +60,11 @@ func (e *Engine) LoadStartup() error {
 	// A variable that is set counts even when its value is empty, as in
 	// nvi (ex/ex_init.c: getenv() != NULL): NEXINIT="" turns off EXINIT
 	// and the home startup files (D399).
-	nexinit, haveNexinit := os.LookupEnv("NEXINIT")
+	nexinit, haveNexinit := e.lookupEnv("NEXINIT")
 	if ctx.Nexinit != "" {
 		nexinit, haveNexinit = ctx.Nexinit, true
 	}
-	exinit, haveExinit := os.LookupEnv("EXINIT")
+	exinit, haveExinit := e.lookupEnv("EXINIT")
 	if ctx.Exinit != "" {
 		exinit, haveExinit = ctx.Exinit, true
 	}
@@ -85,7 +85,7 @@ func (e *Engine) LoadStartup() error {
 		if v == exrcOK {
 			homeID = statID(info)
 		}
-	} else if home, err := userHomeDir(); err == nil && home != "" {
+	} else if home, err := e.homeDir(); err == nil && home != "" {
 		nex := filepath.Join(home, pathNexrc)
 		v, info, err := e.tryStartupFile(nex, false, true)
 		if err != nil {

@@ -11,7 +11,7 @@ import (
 )
 
 // rawTty is the terminal tcell reads its input from: /dev/tty, opened when
-// tcell first asks for it, as tcell's own default is. It keeps the bytes it
+// tcell first asks for it, as tcell's own default is, or that of a Terminal. It keeps the bytes it
 // reads (rawRec), so that a key typed after a ^V can go to the engine as
 // the bytes the terminal sent rather than as the key tcell decoded them to.
 // nvi's ^V quotes the next character, the <escape> of a cursor key's
@@ -93,7 +93,11 @@ func (r *rawTty) atCut(p []byte) (n int, err error, ok bool) {
 }
 
 func (r *rawTty) dev() (tc.Tty, error) {
-	r.once.Do(func() { r.tty, r.err = tc.NewDevTty() })
+	r.once.Do(func() {
+		if r.tty == nil {
+			r.tty, r.err = tc.NewDevTty()
+		}
+	})
 	return r.tty, r.err
 }
 

@@ -995,6 +995,10 @@ func (e *Engine) checkRecovery() {
 	switch rec, intr := e.scanRecovery(s.name, true); {
 	case intr:
 		msg = fmt.Sprintf("%s: search for recovery files interrupted", s.name)
+	case rec != nil && e.othersRecovery(rec.path):
+		// Not lost: another screen has this new file, not shared as it is
+		// not on the disk yet (findExf).
+		return
 	case rec != nil:
 		msg = fmt.Sprintf("%s: recovery file exists; use :recover %% to restore it", s.name)
 	default:
@@ -1168,6 +1172,15 @@ func (e *Engine) ownRecovery(path string) bool {
 		}
 	})
 	return own
+}
+
+// othersRecovery reports whether path is the recovery file of a file that only
+// other screens show.
+func (e *Engine) othersRecovery(path string) (others bool) {
+	e.eachExf(func(x *exf) {
+		others = others || x != e.scr.exf && sameFile(x.recoverPath, path)
+	})
+	return others
 }
 
 // sameFile reports whether the paths a and b name the same existing file.

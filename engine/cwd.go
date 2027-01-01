@@ -55,7 +55,7 @@ func (e *Engine) ensureCwd() {
 		e.cwd = wd
 		return
 	}
-	if home, err := userHomeDir(); err == nil && home != "" {
+	if home, err := e.homeDir(); err == nil && home != "" {
 		e.cwd = home
 	}
 }
@@ -182,7 +182,7 @@ func (e *Engine) exCd(c *exCmd) error {
 	}
 	homeCd := dir == ""
 	if homeCd {
-		home, err := userHomeDir()
+		home, err := e.homeDir()
 		if err != nil || home == "" {
 			return fmt.Errorf("Unable to find home directory location")
 		}
@@ -204,7 +204,7 @@ func (e *Engine) exCd(c *exCmd) error {
 
 	cdpath := e.scr.opts.Str("cdpath")
 	if cdpath == "" {
-		if p := os.Getenv("CDPATH"); p != "" {
+		if p := e.getenv("CDPATH"); p != "" {
 			cdpath = p
 		} else {
 			cdpath = ":"

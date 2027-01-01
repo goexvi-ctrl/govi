@@ -42,8 +42,8 @@ func standoutCodes() (on, off string) {
 }
 
 // writeStandout writes s to w in standout when the terminal has it.
-func writeStandout(w io.Writer, s string) {
-	on, off := standoutCodes()
+func (t *Terminal) writeStandout(w io.Writer, s string) {
+	on, off := t.standout()
 	if on == "" {
 		io.WriteString(w, s)
 		return
@@ -53,9 +53,9 @@ func writeStandout(w io.Writer, s string) {
 
 // printMsgLine writes a line of ex output to w: an error message (inverse)
 // in standout, newline included, as nvi does.
-func printMsgLine(w io.Writer, s string, inverse bool) {
+func (t *Terminal) printMsgLine(w io.Writer, s string, inverse bool) {
 	if inverse {
-		writeStandout(w, s+"\n")
+		t.writeStandout(w, s+"\n")
 		return
 	}
 	fmt.Fprintln(w, s)
@@ -64,6 +64,6 @@ func printMsgLine(w io.Writer, s string, inverse bool) {
 // TermWriteStandout writes s on the terminal in standout
 // (engine.TermStandout).
 func (f *Frontend) TermWriteStandout(s string) {
-	writeStandout(os.Stdout, s)
+	f.term.writeStandout(f.term.out(), s)
 	f.setTermOpen(!strings.HasSuffix(s, "\n"))
 }

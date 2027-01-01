@@ -40,11 +40,11 @@ func exScreenStart(rows int) string {
 // exScreenRows is the height for exScreenStart: the lines option, at most the
 // terminal's own height, and 0 when the output is not a terminal, so nothing
 // is moved.
-func exScreenRows(lines int) int {
-	if !exScreenTTY() {
+func (t *Terminal) exScreenRows(lines int) int {
+	if !t.isTTY() {
 		return 0
 	}
-	_, h := termSize()
+	_, h := t.Size()
 	if lines > 0 {
 		h = min(h, lines)
 	}
@@ -54,10 +54,10 @@ func exScreenRows(lines int) int {
 // writeStartupLines writes the startup output lines to w on nvi's ex screen:
 // from the last of rows terminal rows (none when rows is 0), error messages
 // in standout.
-func writeStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
+func (t *Terminal) writeStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
 	io.WriteString(w, exScreenStart(rows))
 	for _, o := range lines {
-		printMsgLine(w, o.Text, o.Inverse)
+		t.printMsgLine(w, o.Text, o.Inverse)
 	}
 }
 
@@ -67,10 +67,10 @@ func writeStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
 func (f *Frontend) StartupWrite(lines []engine.ExLine) {
 	rows := 0
 	if !f.startWrote {
-		rows = exScreenRows(f.eng.IntOption("lines"))
+		rows = f.term.exScreenRows(f.eng.IntOption("lines"))
 	}
 	f.startWrote = true
-	writeStartupLines(os.Stdout, rows, lines)
+	f.term.writeStartupLines(f.term.out(), rows, lines)
 }
 
 // WriteStartupLines writes what a quitting -c command left to print (the
@@ -78,9 +78,9 @@ func (f *Frontend) StartupWrite(lines []engine.ExLine) {
 // output, as nvi's ex screen does: starting on the terminal's last row, or on
 // the last row of the size that the lines option, rows, gives.
 // Nothing is written when there are no lines.
-func WriteStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
+func (t *Terminal) WriteStartupLines(w io.Writer, rows int, lines []engine.ExLine) {
 	if len(lines) == 0 {
 		return
 	}
-	writeStartupLines(w, exScreenRows(rows), lines)
+	t.writeStartupLines(w, t.exScreenRows(rows), lines)
 }

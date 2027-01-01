@@ -5,6 +5,7 @@ package tcell
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -28,7 +29,7 @@ func (f *Frontend) TermLeave() error {
 	if !f.inited || f.closed || f.suspended {
 		return nil
 	}
-	currentFlash.end()
+	f.flashing().end()
 	if err := f.scr.Suspend(); err != nil {
 		return err
 	}
@@ -66,7 +67,7 @@ func (f *Frontend) TermReturn() {
 
 // TermWrite writes s on the terminal.
 func (f *Frontend) TermWrite(s string) {
-	os.Stdout.WriteString(s)
+	io.WriteString(f.term.out(), s)
 	if s != "" {
 		f.setTermOpen(!strings.HasSuffix(s, "\n"))
 	}
@@ -105,7 +106,7 @@ func (f *Frontend) TermRead(c *exec.Cmd) (bool, error) {
 	}
 	_, h := f.scr.Size()
 	var err error
-	currentFlash.end()
+	f.flashing().end()
 	keepAltScreen(func() { err = f.scr.Suspend() })
 	if err != nil {
 		return false, err

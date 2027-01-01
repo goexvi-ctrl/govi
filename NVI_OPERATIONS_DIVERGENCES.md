@@ -6355,6 +6355,7 @@ checked; entries checked only by reading nvi's source say so.
 - Tagged [KEEP] 2026-12-09: the warning was kept by the user's 2026-12-08 decision (with -N and the interruptible look).
 - Changed (2026-12-27, user): the look also runs for a file read into a new screen (`:E`, `:vs`, `:N`, `:Prev`, `:Ta`), which was left over from [D407](#D407). Not for a file another screen already shows. Tests: engine/recsplit_test.go TestSplitOpenRecoveryCheck, TestSplitSharedFileNoRecoveryCheck.
 - Changed (2026-12-27, user): a file another editor has locked is not looked up, however it is opened. The recovery message used to replace "already locked, session is read-only", which nvi always shows ([D557](#D557) is about its wording); the recovery file is most likely the other editor's own. Tests: engine/recsplit_unix_test.go TestLockedFileNoRecoveryCheck, TestSplitLockedFileNoRecoveryCheck.
+- Changed (2026-12-31, user): the look also runs for a name that is not on the disk. A new file that was never written has a recovery file too when its editor is lost, and the next open said only "new file". Not when the recovery file is that of the same new file in another screen, which shares nothing with it. Tests: engine/recnewfile_test.go.
 - Found by: D339-D344 fix agent
 
 <a id="D353"></a>

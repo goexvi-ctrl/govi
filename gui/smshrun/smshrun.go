@@ -28,11 +28,17 @@ import (
 // engine.CommandRunner. A Runner is stateless: each Run executes in a fresh
 // smsh shell, matching the fresh-subprocess semantics of spawning /bin/sh for
 // every :! (no variables or functions leak between commands).
-type Runner struct{}
+type Runner struct {
+	// NewShell, if not nil, makes that shell, for a host that has shells of
+	// its own: with their environment, and in any directory. nil is for one
+	// with the home directory of the process.
+	NewShell func() *shell.Shell
+}
 
-// The output of :! and of :shell is in a view that scrolls, and that more could
-// not stop after each screen.
-func init() { shell.UnregisterBuiltin("more") }
+// NoMore takes more from all shells of the program, for a host that shows the
+// output of :! and of :shell in a view that scrolls, and that more could not
+// stop after each screen. Call it before the first shell is started.
+func NoMore() { shell.UnregisterBuiltin("more") }
 
 // Home is the home directory of every shell, or $HOME if it is empty. Set it
 // before the first one is started.
@@ -56,11 +62,18 @@ var (
 // The shell runs in a goroutine, for the caller's has to look for the ^C. One
 // that does not stop, because it is held up in opening a file that iCloud has
 // yet to fetch, say, is left to end by itself.
-func (Runner) Run(cmd, stdin, cwd string, cols, rows int, interrupted func() bool) (string, string, int, error) {
+func (r Runner) Run(cmd, stdin, cwd string, cols, rows int, interrupted func() bool) (string, string, int, error) {
 	var out, errOut buffer
-	sh := shell.New()
-	enter(sh, cwd)
-	seed(sh, cols, rows)
+	var sh *shell.Shell
+	if r.NewShell != nil {
+		sh = r.NewShell()
+		_ = sh.SetDir(cwd)
+		setSize(sh, cols, rows)
+	} else {
+		sh = shell.New()
+		enter(sh, cwd)
+		seed(sh, cols, rows)
+	}
 	sh.SetArgs("sh")
 	done := make(chan struct{})
 	status := 0

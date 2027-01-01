@@ -29,6 +29,7 @@ type flasher struct {
 	on, off string
 	wait    time.Duration
 	last    time.Time // the last flash
+	now     flashEnd  // the one on a Terminal
 }
 
 // flashEnd is the end of a flash that is on the screen.
@@ -41,6 +42,14 @@ type flashEnd struct {
 // currentFlash is the flash the timer, the emergency restore and a frontend
 // giving up the terminal end.
 var currentFlash flashEnd
+
+// flashing is the flash on f's terminal.
+func (f *Frontend) flashing() *flashEnd {
+	if f.term != nil {
+		return &f.flash.now
+	}
+	return &currentFlash
+}
 
 func (p *flashEnd) start(tty io.Writer, on, off string) {
 	p.mu.Lock()
@@ -68,7 +77,7 @@ func (f *Frontend) Flash() {
 	}
 	if !f.flash.loaded {
 		f.flash.loaded = true
-		f.flash.on, f.flash.wait, f.flash.off = splitFlash(terminalFlash())
+		f.flash.on, f.flash.wait, f.flash.off = splitFlash(terminalFlash(f.term.getenv))
 	}
 	tty, ok := f.scr.Tty()
 	if !ok || f.flash.on == "" {
@@ -77,11 +86,11 @@ func (f *Frontend) Flash() {
 	}
 	if now := time.Now(); now.Sub(f.flash.last) >= flashGap {
 		f.flash.last = now
-		currentFlash.start(tty, f.flash.on, f.flash.off)
+		f.flashing().start(tty, f.flash.on, f.flash.off)
 		if f.flash.off != "" {
 			time.AfterFunc(f.flash.wait, func() {
 				defer restoreOnPanic()
-				currentFlash.end()
+				f.flashing().end()
 			})
 		}
 	}
@@ -90,9 +99,9 @@ func (f *Frontend) Flash() {
 // terminalFlash is the flash sequence of the terminal, "" if it has none.
 // tmux drops the sequences for it, also the one its own terminfo entries
 // have, so there the bell is rung, which tmux shows as its options say.
-func terminalFlash() string {
-	name := os.Getenv("TERM")
-	if os.Getenv("TMUX") != "" || strings.HasPrefix(name, "tmux") {
+func terminalFlash(getenv func(string) string) string {
+	name := getenv("TERM")
+	if getenv("TMUX") != "" || strings.HasPrefix(name, "tmux") {
 		return ""
 	}
 	return terminfoString(terminfoEntry(name), flashScreen)

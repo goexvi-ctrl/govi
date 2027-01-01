@@ -20,7 +20,7 @@ func TestWriteStartupLinesFromLastRow(t *testing.T) {
 	body := on + "-c option, 1: The zzz command is unknown\n" + off + "plain\n"
 
 	var b bytes.Buffer
-	writeStartupLines(&b, 12, lines)
+	(*Terminal)(nil).writeStartupLines(&b, 12, lines)
 	if want := "\x1b[12;1H" + body; b.String() != want {
 		t.Errorf("12 rows: got %q, want %q", b.String(), want)
 	}
@@ -28,7 +28,7 @@ func TestWriteStartupLinesFromLastRow(t *testing.T) {
 	// Not a terminal (rows 0): written where the cursor is, as nvi does
 	// when its standard input is not a terminal (no cup, cl_ex_init).
 	b.Reset()
-	writeStartupLines(&b, 0, lines)
+	(*Terminal)(nil).writeStartupLines(&b, 0, lines)
 	if b.String() != body {
 		t.Errorf("no tty: got %q, want %q", b.String(), body)
 	}
@@ -46,14 +46,14 @@ func TestExScreenStart(t *testing.T) {
 // with the test's standard streams not a terminal, the lines as they are.
 func TestWriteStartupLinesExported(t *testing.T) {
 	var b bytes.Buffer
-	WriteStartupLines(&b, 24, nil)
+	(*Terminal)(nil).WriteStartupLines(&b, 24, nil)
 	if b.Len() != 0 {
 		t.Errorf("no lines: wrote %q", b.String())
 	}
 	if exScreenTTY() {
 		t.Skip("standard input and output are a terminal")
 	}
-	WriteStartupLines(&b, 24, []engine.ExLine{{Text: "f: 1 line, 2 characters"}})
+	(*Terminal)(nil).WriteStartupLines(&b, 24, []engine.ExLine{{Text: "f: 1 line, 2 characters"}})
 	if want := "f: 1 line, 2 characters\n"; b.String() != want {
 		t.Errorf("got %q, want %q", b.String(), want)
 	}

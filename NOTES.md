@@ -28,7 +28,9 @@ engine/            embeddable core: vi and ex commands, options, maps, recovery
 frontend/tcell/    terminal frontend (renders View to cells)
 frontend/grid/     lays a View out as a grid of characters, for the apps
 frontend/tips/     the files of GoVi.app's tooltips
-cmd/govi/          terminal entry point (govi; govi -g launches GoVi.app)
+cli/               the govi command (govi -g launches GoVi.app), for cmd/govi and
+                   for a program that has the command inside it (Host)
+cmd/govi/          its main function
 gui/bridge/        C interface between the engine and the Swift apps
 gui/macos/         GoVi.app for the Mac
 gui/ios/           the iPad app
@@ -49,6 +51,16 @@ lines, cursor, mode, viewport, and the message line as data. A frontend also has
 `Bell` and `SetTitle`, and may have more, each an interface of its own that the
 engine looks for: `Flasher`, `Suspender`, `ShellRunner`, `TerminalRunner` and
 others. See `engine/frontend.go` and `engine/cmdrunner.go`.
+
+A program that has a terminal and a shell of its own, as iPadSSH does, does not
+need a frontend: `cli.Run` is the whole govi command on a terminal the program
+gives it (`tcell.Terminal`), and leaves the process alone. In its go.mod:
+
+    require govi v0.0.0
+    replace govi => github.com/goexvi-ctrl/govi vX.Y.Z
+
+and the `replace` of tcell that is in govi's, as Go uses only those of the main
+module.
 
 ## Status
 

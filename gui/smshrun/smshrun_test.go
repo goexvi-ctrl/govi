@@ -240,6 +240,7 @@ func TestStartupFile(t *testing.T) {
 
 // There is no more, and the manual of smsh says how a .smshrc can use it anyway.
 func TestNoMore(t *testing.T) {
+	NoMore()
 	home := t.TempDir()
 	defer func(was string) { Home = was }(Home)
 	Home = home

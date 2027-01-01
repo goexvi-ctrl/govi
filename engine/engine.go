@@ -13,14 +13,21 @@ import (
 	"govi/engine/register"
 )
 
-// Options configures a new Engine. It is intentionally empty for now and will
-// grow (initial mode, secure mode, option overrides) in later phases.
-type Options struct{}
+// Options configures a new Engine.
+type Options struct {
+	// LookupEnv is the environment the editor goes by: HOME, TMPDIR, SHELL,
+	// TERM, CDPATH, EXINIT and NEXINIT. nil is that of the process, which is
+	// not the user's when the editor runs in a shell inside a program.
+	LookupEnv func(name string) (string, bool)
+}
 
 // Engine is the embeddable editor core. A host constructs one with a Frontend,
 // opens a file, sets the viewport geometry, and feeds input events; the engine
 // drives the Frontend via Render. It has no terminal or GUI dependency.
 type Engine struct {
+	lookupEnv func(string) (string, bool) // Options.LookupEnv
+	ownEnv    bool                        // it was given
+
 	fe  Frontend
 	scr *screen // the active screen; always == screens[cur]
 	vi  *vimode
@@ -479,8 +486,10 @@ func (e *Engine) SetInPlaceWriteFallback(v bool) { e.inPlaceFallback = v }
 
 // New returns an Engine that renders through fe. Call Open and Resize before
 // feeding input.
-func New(fe Frontend, _ Options) *Engine {
+func New(fe Frontend, o Options) *Engine {
 	e := &Engine{
+		lookupEnv:    o.LookupEnv,
+		ownEnv:       o.LookupEnv != nil,
 		host:         fe,
 		wordBoundary: DefaultWordBoundary,
 		interruptCh:  make(chan struct{}, 1),
@@ -488,6 +497,9 @@ func New(fe Frontend, _ Options) *Engine {
 		noRecoveryCheck: !defaultRecoveryCheck,
 		recScanWarn:     recoveryScanWarnAfter,
 		now:             time.Now,
+	}
+	if !e.ownEnv {
+		e.lookupEnv = os.LookupEnv
 	}
 	e.fe = bellCounter{Frontend: fe, e: e}
 	e.poller, _ = fe.(InterruptPoller)
@@ -506,7 +518,7 @@ func (e *Engine) setBuffer(store buffer.LineStore, name string) {
 		top:           1,
 		mode:          ModeCommand,
 		showModeLabel: "Command",
-		opts:          defaultOptions(),
+		opts:          defaultOptions(e.getenv),
 		maps:          newMapTable(),
 	}
 	attachExf(e.scr, newExf(store, name))
@@ -754,6 +766,8 @@ func (e *Engine) openFile(path string) error {
 			e.scr.newFile = e.batch || e.exSilent || e.silent
 			e.statusNewFile = e.statusMsg
 			e.armRecovery(e.scr.exf)
+			// A file never written can have been lost too (D352).
+			e.checkRecoveryOnOpen()
 			return nil
 		}
 		return fileSysErr(name, err)

@@ -4,7 +4,12 @@ package tcell
 
 import "os"
 
-func (f *Frontend) installSignals() chan os.Signal { return nil }
+func (f *Frontend) installSignals() chan os.Signal {
+	if f.term != nil {
+		return f.term.signals
+	}
+	return nil
+}
 
 func (f *Frontend) handleSignal(sig os.Signal) (exit bool) { return false }
 
