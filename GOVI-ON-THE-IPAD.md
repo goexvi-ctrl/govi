@@ -589,7 +589,9 @@ you choose there is added.
 `addfolder -l` and `-r` also work after `:!`, but the dialog needs `:shell`.
 
 `~/Work` is a link. Give the folder up with `addfolder -r`: if you only delete the
-link, GoVi makes it again the next time it starts.
+link, GoVi makes it again the next time it starts. After `-r` GoVi can no longer open
+the folder, so first save the files in it that you are editing. If you forget, `:w`
+fails, and you can write the text to a file in another folder.
 
 ### The share sheet
 

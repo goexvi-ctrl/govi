@@ -50,7 +50,33 @@ public final class AddedFolders {
 
     private struct Entry {
         var saved: Saved
-        var missing: Bool
+        /// Nil if the folder is missing.
+        var access: Access?
+    }
+
+    /// Access to a folder that could be opened, until end() is called.
+    private final class Access {
+        private let url: URL
+        private let scoped: Bool
+
+        /// Nil if the app cannot list the folder now. startAccessing... returns
+        /// false for one that needs no permission, and true for some that are
+        /// gone.
+        init?(_ url: URL) {
+            self.url = url
+            scoped = url.startAccessingSecurityScopedResource()
+            guard let listing = opendir(url.path) else {
+                end()
+                return nil
+            }
+            closedir(listing)
+        }
+
+        /// The app is out of the folder after this, unless it has access for
+        /// another reason, such as a folder above it.
+        func end() {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
     }
 
     private let home: URL
@@ -59,8 +85,6 @@ public final class AddedFolders {
     private let lock = NSLock()
     // Under `lock`.
     private var entries: [Entry] = []
-    /// Those with access, also after their release: a shell may still be in one.
-    private var opened: [URL] = []
 
     /// The open dialog. Main thread only.
     private var dialog: Dialog?
@@ -82,12 +106,15 @@ public final class AddedFolders {
               let saved = try? JSONDecoder().decode([Saved].self, from: data) else { return }
         lock.withLock {
             entries = saved.map { saved in
-                var entry = Entry(saved: saved, missing: true)
+                var entry = Entry(saved: saved, access: nil)
                 var stale = false
-                guard let url = try? URL(resolvingBookmarkData: saved.bookmark, options: .withoutUI,
+                // Without the option, this would start the access a first time,
+                // and the one stop in end() would not end it.
+                guard let url = try? URL(resolvingBookmarkData: saved.bookmark,
+                                         options: [.withoutUI, .withoutImplicitStartAccessing],
                                          relativeTo: nil, bookmarkDataIsStale: &stale),
-                      open(url) else { return entry }
-                entry.missing = false
+                      let access = Access(url) else { return entry }
+                entry.access = access
                 entry.saved.path = Self.realPath(url.path)
                 if stale, let bookmark = try? url.bookmarkData() { entry.saved.bookmark = bookmark }
                 makeLink(link(saved.name), to: entry.saved.path)
@@ -99,15 +126,15 @@ public final class AddedFolders {
 
     public var list: [Folder] { lock.withLock { entries.map(folder) } }
 
-    /// Gives up the folder of that name: its link goes now, and the access when
-    /// the app quits. The folder itself stays as it is.
+    /// Gives up the folder of that name: its link, and the access to it, also
+    /// for a shell that is in it. The folder itself stays as it is.
     public func release(_ name: String) throws {
         try lock.withLock {
             guard let i = entries.firstIndex(where: { $0.saved.name == name }) else {
                 throw Problem(message: "\(name): not an added folder")
             }
             if Self.destination(ofLink: link(name)) == entries[i].saved.path { unlink(link(name)) }
-            entries.remove(at: i)
+            entries.remove(at: i).access?.end()
             save()
         }
     }
@@ -147,9 +174,11 @@ public final class AddedFolders {
     /// Adds a folder that the user has chosen in a dialog.
     public func add(_ url: URL, name: String?) throws -> Folder {
         try lock.withLock {
-            guard open(url) else {
+            guard let access = Access(url) else {
                 throw Problem(message: "\(url.lastPathComponent): cannot be opened")
             }
+            var added = false
+            defer { if !added { access.end() } }
             let path = Self.realPath(url.path)
             let bookmark = try url.bookmarkData()
             if let i = entries.firstIndex(where: { $0.saved.path == path }) {
@@ -157,19 +186,22 @@ public final class AddedFolders {
                 guard name == nil || name == known else {
                     throw Problem(message: "\(path): added already, as \(known)")
                 }
+                entries[i].access?.end()
                 entries[i] = Entry(saved: Saved(name: known, path: path, bookmark: bookmark),
-                                   missing: false)
+                                   access: access)
+                added = true
                 makeLink(link(known), to: path)
                 save()
                 return folder(entries[i])
             }
             if let name, isTaken(name) { throw Problem(message: "\(name): exists already") }
             let entry = Entry(saved: Saved(name: name ?? freeName(for: url), path: path,
-                                           bookmark: bookmark), missing: false)
+                                           bookmark: bookmark), access: access)
             guard makeLink(link(entry.saved.name), to: path) else {
                 throw Problem(message: "\(entry.saved.name): the link could not be made")
             }
             entries.append(entry)
+            added = true
             save()
             return folder(entry)
         }
@@ -179,24 +211,11 @@ public final class AddedFolders {
 
     private func folder(_ entry: Entry) -> Folder {
         Folder(name: entry.saved.name, path: entry.saved.path,
-               link: link(entry.saved.name), missing: entry.missing)
+               link: link(entry.saved.name), missing: entry.access == nil)
     }
 
     private func save() {
         defaults.set(try? JSONEncoder().encode(entries.map(\.saved)), forKey: key)
-    }
-
-    /// Whether the app can list the folder now. startAccessing... returns false
-    /// for one that needs no permission, and true for some that are gone.
-    private func open(_ url: URL) -> Bool {
-        let scoped = url.startAccessingSecurityScopedResource()
-        guard let listing = opendir(url.path) else {
-            if scoped { url.stopAccessingSecurityScopedResource() }
-            return false
-        }
-        closedir(listing)
-        opened.append(url)
-        return true
     }
 
     private func isTaken(_ name: String) -> Bool {
