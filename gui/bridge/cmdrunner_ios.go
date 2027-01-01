@@ -11,6 +11,8 @@ import (
 	"govi/gui/smshrun"
 )
 
+func init() { smshrun.NoMore() }
+
 // GoviSetHome sets the home directory of the editor and of the built-in shell,
 // instead of $HOME. Call it before the first GoviNew.
 //
