@@ -43,7 +43,7 @@ func OpenSession(cwd string, cols, rows int, wait time.Duration) *Session {
 	s := &Session{sh: shell.New()}
 	s.room = sync.NewCond(&s.mu)
 	var ctx context.Context
-	ctx, s.kill = context.WithCancel(context.Background())
+	ctx, s.kill = context.WithCancel(context.WithValue(context.Background(), sessionKey{}, true))
 	s.sh.SetContext(ctx)
 	// New() seeds vars from the environment; an inherited PS1/PS2 may carry
 	// terminal escape sequences meant for a real tty, so use the plain

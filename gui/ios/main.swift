@@ -34,6 +34,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         }
         GoviSetPollFunc(unsafeBitCast(poll, to: UnsafeMutableRawPointer.self))
         StartFolder.restore()
+        ShellFolders.start()
         // Automation hook: -startfolder stands in for the folder picker.
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-startfolder"), i + 1 < args.count {

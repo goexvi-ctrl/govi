@@ -130,6 +130,7 @@ func (b *buffer) String() string {
 //
 // It also sets HOME, PATH for scripts, and APP_HOME, which is the $HOME of the
 // process: on the iPad the top of the app's container, with Documents in it.
+// ICLOUD is a link to iCloud Drive there.
 func enter(sh *shell.Shell, dir string) {
 	home, appHome := Home, os.Getenv("HOME")
 	if home == "" {
@@ -137,6 +138,9 @@ func enter(sh *shell.Shell, dir string) {
 	}
 	if appHome != "" {
 		sh.Export("APP_HOME", appHome)
+	}
+	if ICloud != "" {
+		sh.Export("ICLOUD", ICloud)
 	}
 	if home != "" {
 		sh.Export("HOME", home)

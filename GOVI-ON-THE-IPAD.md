@@ -552,12 +552,44 @@ adds what they have in common, and where there is nothing to add it lists them.
 Without a hardware keyboard, tap `tab` in the bar above the on-screen one.
 
 The shell reaches only what the editor does: the start folder, GoVi's own
-folder (`~`), and the files that are open in tabs.
+folder (`~`), the files that are open in tabs, and the [folders you
+add](#more-folders).
 
 `^C` stops a shell command that is taking too long, such as a `while` loop
 that never ends. If it was a filter, your text stays as it was. In the shell
 pane you can also tap Stop, at the top left. While a command runs there, you
 can type the next line, but Return does nothing until the command has ended.
+
+### More folders
+
+The start folder is only one folder. To work with others, add them in `:shell`
+with `addfolder`. It opens the same dialog as for the start folder, and the one you
+choose is then there as `~/Downloads`, or whatever its name is:
+
+    smsh$ addfolder
+    ~/Downloads -> /private/var/mobile/Containers/Shared/AppGroup/.../Downloads
+
+It stays until you give it up, also when GoVi has been closed. The editor can use it
+as well: `:e ~/Downloads/list.txt` opens a file there, and one that you open from the
+browser has its own folder as the working directory.
+
+| Command | What it does |
+|---|---|
+| `addfolder` | choose a folder; blanks in its name become `-` |
+| `addfolder Work` | the same, but call it `Work` |
+| `addfolder -p $ICLOUD/Projects` | open the dialog at Projects in iCloud Drive, so that you only have to agree |
+| `addfolder -l` | list the folders added, and where they are |
+| `addfolder -r Work` | give a folder up; nothing happens to what is in it |
+
+`$ICLOUD` is iCloud Drive. GoVi can open only those folders in it that you have
+added, and can reach them by this path too. With `-p`, look at the line that is
+printed: if the dialog cannot show the folder it opens somewhere else, and what
+you choose there is added.
+
+`addfolder -l` and `-r` also work after `:!`, but the dialog needs `:shell`.
+
+`~/Work` is a link. Give the folder up with `addfolder -r`: if you only delete the
+link, GoVi makes it again the next time it starts.
 
 ### The share sheet
 

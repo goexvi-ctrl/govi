@@ -12,6 +12,8 @@ import UIKit
 final class ShellViewController: UIViewController, UITextFieldDelegate {
     private let cwd: String
     private var session: Int64 = 0
+    // The pane that is open, for a dialog of the shell.
+    private(set) static weak var shown: ShellViewController?
     // Invoked after the pane is dismissed so the host can refocus the editor.
     var onClose: (() -> Void)?
 
@@ -107,6 +109,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        Self.shown = self
         if session == 0 {
             let (cols, rows) = terminalSize()
             session = cwd.withCString { GoviShellOpen(UnsafeMutablePointer(mutating: $0), cols, rows) }
@@ -321,5 +324,55 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
             tab("se|")
             tab("se|") // not listed again
         }
+    }
+
+    // selfTestAddFolder drives addfolder from the -selftest addfolder launch
+    // argument. It answers the dialog through its delegate, as a tap would. The
+    // folder Picked stays, for a look at what the next launch makes of it.
+    func selfTestAddFolder() {
+        let chosen = URL(fileURLWithPath: NSTemporaryDirectory() + "Picked", isDirectory: true)
+        try? FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
+        try? "text\n".write(to: chosen.appendingPathComponent("file"), atomically: true, encoding: .utf8)
+        var picker: UIDocumentPickerViewController? {
+            presentedViewController as? UIDocumentPickerViewController
+        }
+        func pick() {
+            guard let picker else { return }
+            picker.delegate?.documentPicker?(picker, didPickDocumentsAt: [chosen])
+            picker.dismiss(animated: true)
+        }
+        func close() {
+            guard let picker else { return }
+            picker.delegate?.documentPickerWasCancelled?(picker)
+            picker.dismiss(animated: true)
+        }
+        let steps: [(String, () -> Void)] = [
+            ("addfolder", pick), ("ls -F; cat Picked/file; addfolder -l", {}),
+            ("addfolder", close), ("addfolder", { self.interrupt() }),
+            ("addfolder -p $ICLOUD/Projects Two", close),
+            ("addfolder Picked", {}), ("echo $ICLOUD", {}),
+        ]
+        func run(_ i: Int) {
+            guard i < steps.count else { return }
+            let was = transcript.textStorage.length
+            input.text = "cd; " + steps[i].0
+            _ = textFieldShouldReturn(input)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                let shown = self.picker(at: picker)
+                steps[i].1()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    let printed = (self.transcript.text as NSString).substring(from: was)
+                    NSLog("GOVI-SELFTEST-ADDFOLDER: %@, now %@, printed %@", shown,
+                          self.picker(at: picker), printed.debugDescription)
+                    run(i + 1)
+                }
+            }
+        }
+        run(0)
+    }
+
+    private func picker(at picker: UIDocumentPickerViewController?) -> String {
+        guard let picker else { return "no dialog" }
+        return "dialog at \(picker.directoryURL?.path ?? "the last place")"
     }
 }

@@ -50,7 +50,11 @@ see below), `GoviShareAppBuffers` (all tabs share the cut buffers), and
 `<container>/Library/vi.recover` (an `.exrc` `:set recdir` still overrides
 it). `GoviSetHome` makes the app's Documents the home directory of the
 editor and the shell: on an iPad, though not in the simulator, the container itself, which is
-`$HOME`, cannot be written. `ColorCatalog.swift` is shared with the macOS app; `ColorParserIOS` is
+`$HOME`, cannot be written. `GoviSetFolders` connects the shell's `addfolder`
+(`gui/smshrun/folders.go`) to `ShellFolders.swift`. `AddedFolders.swift`, which
+shows the dialog and keeps the bookmarks, is a copy of `swift/AddedFolders.swift`
+in smsh, where changes to it belong; a test in `gui/smshrun` compares the two.
+`ColorCatalog.swift` is shared with the macOS app; `ColorParserIOS` is
 its UIColor twin.
 
 ## Files-app integration
@@ -315,7 +319,7 @@ editor appears (`\033` is Escape, `\r` is Enter).
 
 `-selftest name`, with `-open`, runs a built-in check on the open tab: `select`,
 `clipboard`, `selext`, `momentum`, `spell`, `spellfix`, `cwd`, `shell`,
-`shellcomplete`, `interrupt`, `interruptshell`, `closecheck` or `reopen`. The results go to the system log, on
+`shellcomplete`, `addfolder`, `interrupt`, `interruptshell`, `closecheck` or `reopen`. The results go to the system log, on
 lines that start with `GOVI-SELFTEST`; for `select` look at the screen, and for
 `spellfix` at the file.
 
