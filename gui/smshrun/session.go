@@ -3,6 +3,8 @@ package smshrun
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -52,6 +54,7 @@ func OpenSession(cwd string, cols, rows int, wait time.Duration) *Session {
 	s.sh.Unset("PS2")
 	enter(s.sh, cwd)
 	setSize(s.sh, cols, rows)
+	s.sh.SetTerminal(screen{s, rows, cols})
 	s.repl = s.sh.LineREPL()
 	await(s.start(func(sio *shell.IO) bool {
 		s.sh.RunStartup(sio)
@@ -209,6 +212,25 @@ func (o output) Write(p []byte) (int, error) {
 		s.out = append(s.out, p...)
 	}
 	return len(p), nil
+}
+
+// screen is the view as the shell's terminal, for what only a reader should
+// see: ls puts a cloud after a file that is not downloaded. A command cannot have
+// the keys, which go to the input line.
+type screen struct {
+	s           *Session
+	lines, cols int
+}
+
+func (t screen) Is(stream any) bool {
+	o, ok := stream.(output)
+	return ok && o.s == t.s
+}
+
+func (t screen) Size() (lines, columns int) { return t.lines, t.cols }
+
+func (t screen) Keys() (io.Reader, func(), error) {
+	return nil, nil, errors.New("no keys in this view")
 }
 
 // interruptUntil interrupts sh, which another goroutine has been told to run

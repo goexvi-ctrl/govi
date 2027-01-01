@@ -252,3 +252,16 @@ func TestNoMore(t *testing.T) {
 		t.Errorf("with the alias: %q %q %d", out, errOut, status)
 	}
 }
+
+// ls marks files that are not downloaded, but only on what the shell knows as
+// its screen.
+func TestSessionScreen(t *testing.T) {
+	s, other := &Session{}, &Session{}
+	view := screen{s, 24, 80}
+	if !view.Is(output{s}) {
+		t.Error("the output of the session is not its screen")
+	}
+	if view.Is(output{other}) || view.Is(&strings.Builder{}) || view.Is(nil) {
+		t.Error("something else is its screen")
+	}
+}
