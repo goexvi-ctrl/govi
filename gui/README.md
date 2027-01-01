@@ -81,7 +81,7 @@ duplicated.
 
 `govi -g` writes the working directory and the list of files to a payload file in
 `~/Library/Application Support/GoVi/launch`, and runs
-`open "govi://open?ctx=<token>"` (`cmd/govi/launch_darwin.go`). macOS then starts
+`open "govi://open?ctx=<token>"` (`cli/launch_darwin.go`). macOS then starts
 GoVi.app or passes the URL to the running one. It has to know the app for that:
 start it once from the Finder after installing it.
 
@@ -98,7 +98,7 @@ a version field), and the launcher hands it over on the same `govi://` route
 ```
   terminal govi  :gui
         |  engine.WriteSession -> $TMPDIR/govi-session-*.json
-        |  cmd/govi/launch_darwin.go: move it to
+        |  cli/launch_darwin.go: move it to
         |     ~/Library/Application Support/GoVi/launch/state-XXXX
         |     write payload ctx-XXXX (cwd, one file= per session buffer, state=,
         |     active= for the tab to show, window= if :gui was given an argument)
