@@ -214,7 +214,7 @@ func (e *Engine) colonComplete(kind completeKind, from int) {
 		} else {
 			start = colonWordStart(e.scr.colon, from)
 			word = unquoteBlanks(e.scr.colon[start:])
-			matches, err = globFileNames(word, e.cwd)
+			matches, err = globFileNames(e.expandPathTilde(word), e.cwd)
 		}
 		if err != nil {
 			e.fe.Bell()
@@ -441,7 +441,6 @@ func fileNameHasPrefix(name, prefix string) bool {
 // globFileNames returns file names relative to cwd matching word as a prefix
 // glob (word plus implicit *).
 func globFileNames(word, cwd string) ([]string, error) {
-	word = expandPathTilde(word, cwd)
 	dirPart, prefix := splitFilePattern(word)
 	searchDir, displayDir := fileCompletionSearchDir(dirPart, cwd)
 	entries, err := os.ReadDir(searchDir)
@@ -505,15 +504,15 @@ func joinDisplayPath(dir, name string) string {
 	return dir + "/" + name
 }
 
-func expandPathTilde(word, cwd string) string {
+func (e *Engine) expandPathTilde(word string) string {
 	if word == "~" {
-		if home, err := userHomeDir(); err == nil {
+		if home, err := e.homeDir(); err == nil {
 			return home
 		}
 		return word
 	}
 	if strings.HasPrefix(word, "~/") {
-		if home, err := userHomeDir(); err == nil {
+		if home, err := e.homeDir(); err == nil {
 			return JoinPath(home, word[2:])
 		}
 	}

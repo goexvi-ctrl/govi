@@ -30,7 +30,15 @@ func TestSetHomeDir(t *testing.T) {
 	if err := e.exExecute("cd"); err != nil || e.Cwd() != home {
 		t.Errorf("cd went to %s: %v", e.Cwd(), err)
 	}
-	if got := expandPathTilde("~/x", "/"); got != filepath.Join(home, "x") {
+	if got := e.expandPathTilde("~/x"); got != filepath.Join(home, "x") {
 		t.Errorf("~/x is %s", got)
+	}
+
+	// But not of the one in an environment of the editor's own.
+	own := New(&captureFrontend{}, Options{LookupEnv: func(name string) (string, bool) {
+		return "/own", name == "HOME"
+	}})
+	if got := own.expandPathTilde("~/x"); got != "/own/x" {
+		t.Errorf("with an environment of its own ~/x is %s", got)
 	}
 }

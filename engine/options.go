@@ -267,7 +267,7 @@ func (o options) setGeomDefault(name string, v int) {
 	o.di[name] = v
 }
 
-func defaultOptions() options {
+func defaultOptions(getenv func(string) string) options {
 	o := options{b: map[string]bool{}, i: map[string]int{}, s: map[string]string{},
 		di: map[string]int{}, ds: map[string]string{}, db: map[string]bool{}}
 	for i := range optDefs {
@@ -283,16 +283,16 @@ func defaultOptions() options {
 	}
 	// Environment-derived defaults, like nvi.
 	// directory is $TMPDIR as it is, else /tmp (nvi opts_init).
-	if dir := os.Getenv("TMPDIR"); dir != "" {
+	if dir := getenv("TMPDIR"); dir != "" {
 		o.s["directory"] = dir
 	}
-	if sh := os.Getenv("SHELL"); sh != "" {
+	if sh := getenv("SHELL"); sh != "" {
 		o.s["shell"] = sh
 	}
-	if term := os.Getenv("TERM"); term != "" {
+	if term := getenv("TERM"); term != "" {
 		o.s["term"] = term
 	}
-	if cdpath := os.Getenv("CDPATH"); cdpath != "" {
+	if cdpath := getenv("CDPATH"); cdpath != "" {
 		o.s["cdpath"] = cdpath
 	} else {
 		o.s["cdpath"] = ":"
@@ -301,7 +301,7 @@ func defaultOptions() options {
 	// starts, as nvi's opts_init reads it, not as it was when the program
 	// was loaded: a test binary sets it in its TestMain, after the option
 	// table was built.
-	if d := os.Getenv("GOTERM_ORACLE_PRESERVE"); d != "" {
+	if d := getenv("GOTERM_ORACLE_PRESERVE"); d != "" {
 		o.s["recdir"] = d
 	}
 	for _, name := range []string{"directory", "shell", "term", "cdpath", "recdir"} {
