@@ -37,13 +37,14 @@ enum ShellFolders {
             }
         }
         let list: @convention(c) () -> UnsafeMutablePointer<CChar>? = { strdup(ShellFolders.json(ShellFolders.added.list)) }
-        added.iCloudLink.withCString {
-            GoviSetFolders(UnsafeMutablePointer(mutating: $0),
-                           unsafeBitCast(ask, to: UnsafeMutableRawPointer.self),
-                           unsafeBitCast(cancel, to: UnsafeMutableRawPointer.self),
-                           unsafeBitCast(release, to: UnsafeMutableRawPointer.self),
-                           unsafeBitCast(list, to: UnsafeMutableRawPointer.self))
-        }
+        let (iCloud, dir) = (strdup(added.iCloudLink), strdup(added.home.path))
+        GoviSetFolders(iCloud, dir,
+                       unsafeBitCast(ask, to: UnsafeMutableRawPointer.self),
+                       unsafeBitCast(cancel, to: UnsafeMutableRawPointer.self),
+                       unsafeBitCast(release, to: UnsafeMutableRawPointer.self),
+                       unsafeBitCast(list, to: UnsafeMutableRawPointer.self))
+        free(iCloud)
+        free(dir)
     }
 
     private static func ask(_ request: Int64, name: String) {

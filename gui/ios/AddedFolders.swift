@@ -79,7 +79,8 @@ public final class AddedFolders {
         }
     }
 
-    private let home: URL
+    /// The directory of the links, which the shells have as $FOLDERS.
+    public let home: URL
     private let defaults: UserDefaults
     private let key: String
     private let lock = NSLock()

@@ -31,8 +31,9 @@ import (
 
 // folderHost makes the app's C functions, as GoviSetFolders has them, a
 // FolderHost.
-func folderHost(ask, cancel, release, list unsafe.Pointer) smshrun.FolderHost {
+func folderHost(dir string, ask, cancel, release, list unsafe.Pointer) smshrun.FolderHost {
 	return smshrun.FolderHost{
+		Dir: dir,
 		Ask: func(request int64, name string) {
 			n := C.CString(name)
 			defer C.free(unsafe.Pointer(n))

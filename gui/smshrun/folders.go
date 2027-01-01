@@ -16,6 +16,7 @@ var ICloud string
 // shell and must not wait for the user: the app calls AnswerFolder when the
 // dialog has closed. The others are as in shell.Folders.
 type FolderHost struct {
+	Dir     string                           // the directory of the links, $FOLDERS
 	Ask     func(request int64, name string) // open the dialog
 	Cancel  func(request int64)              // close it, if it is still open
 	Release func(name string) error
@@ -76,6 +77,8 @@ func (f folders) Add(ctx context.Context, name string) (shell.Folder, error) {
 func (f folders) Release(name string) error { return f.host.Release(name) }
 
 func (f folders) List() []shell.Folder { return f.host.List() }
+
+func (f folders) Dir() string { return f.host.Dir }
 
 // AnswerFolder ends the request of an Ask, with the folder added or an error:
 // shell.ErrNoFolder if the user chose none. It does nothing for a request that

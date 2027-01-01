@@ -350,7 +350,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
             ("addfolder", pick), ("ls -F; cat Picked/file; addfolder -l", {}),
             ("addfolder", close), ("addfolder", { self.interrupt() }),
             ("addfolder Two", close),
-            ("addfolder Picked", {}), ("echo $ICLOUD", {}),
+            ("addfolder Picked", {}), ("echo $ICLOUD $FOLDERS", {}),
         ]
         func run(_ i: Int) {
             guard i < steps.count else { return }

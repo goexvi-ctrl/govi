@@ -22,12 +22,8 @@ github.com/envoyproxy/protoc-gen-validate v0.1.0/go.mod h1:iSmxcyjqTsJpI2R4NaDN7
 github.com/gdamore/encoding v1.0.1 h1:YzKZckdBL6jVt2Gc+5p82qhrGiqMdG/eNs6Wy0u3Uhw=
 github.com/gdamore/encoding v1.0.1/go.mod h1:0Z0cMFinngz9kS1QfMjCP8TY7em3bZYeeklsSDPivEo=
 github.com/ghodss/yaml v1.0.0/go.mod h1:4dBDuWmgqj2HViK6kFavaiC9ZROes6MMH2rRYeMEF04=
-github.com/goexvi-ctrl/smsh v0.5.3-0.20270101010824-3ee2a5ed5d56 h1:tVm0abERGQphRMbh5g5ds8iw5gHgpVg6gjde9zFgOm0=
-github.com/goexvi-ctrl/smsh v0.5.3-0.20270101010824-3ee2a5ed5d56/go.mod h1:kVOphlyp1/GxDJmnCxMO0NgBTwlEsE8T+ihzvKbq8gY=
-github.com/goexvi-ctrl/smsh v0.5.3-0.20270101011644-75605c20e737 h1:2AkSwcPMjQnqkkQrYmx1B6fsht4fvpUR+WiwnqQ3In0=
-github.com/goexvi-ctrl/smsh v0.5.3-0.20270101011644-75605c20e737/go.mod h1:kVOphlyp1/GxDJmnCxMO0NgBTwlEsE8T+ihzvKbq8gY=
-github.com/goexvi-ctrl/smsh v0.5.3-0.20270101015019-8e688fc28987 h1:mXqRjIlYh2y4c+5nauwx6jvvfW5+UU+QmDHncUntop0=
-github.com/goexvi-ctrl/smsh v0.5.3-0.20270101015019-8e688fc28987/go.mod h1:kVOphlyp1/GxDJmnCxMO0NgBTwlEsE8T+ihzvKbq8gY=
+github.com/goexvi-ctrl/smsh v0.5.3-0.20270101020744-43438b620f55 h1:FmVAfxPcMCQR9pjKStD+6/epZbYabww7la+rkR/rC1k=
+github.com/goexvi-ctrl/smsh v0.5.3-0.20270101020744-43438b620f55/go.mod h1:kVOphlyp1/GxDJmnCxMO0NgBTwlEsE8T+ihzvKbq8gY=
 github.com/goexvi-ctrl/tcell/v2 v2.13.18 h1:xVaJTMZyCY2/Tnky2XEvR00gqqEDuzqBKxT4rRFh7rw=
 github.com/goexvi-ctrl/tcell/v2 v2.13.18/go.mod h1:pytyB+bE6zrRVf6u/ZMWX9AZqSVcW4bpimuDiR5k2mU=
 github.com/golang/glog v0.0.0-20160126235308-23def4e6c14b/go.mod h1:SBH7ygxi8pfUlaOkMMuAQtPIUF8ecWP5IEl/CR7VP2Q=

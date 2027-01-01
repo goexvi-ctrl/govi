@@ -34,6 +34,7 @@ func TestFolders(t *testing.T) {
 	}
 	waiting := make(chan struct{}, 1)
 	SetFolderHost(FolderHost{
+		Dir: home,
 		Ask: func(request int64, name string) {
 			mu.Lock()
 			asked = append(asked, "<"+name+">")
@@ -76,15 +77,15 @@ func TestFolders(t *testing.T) {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
-	feed("addfolder; echo $? $ICLOUD", "~/Work -> /w\n0 /lib/iCloud\n")
+	feed("addfolder; echo $? $ICLOUD $FOLDERS", "~/Work -> /w\n0 /lib/iCloud "+home+"\n")
 	feed("addfolder cancel; echo $?", "addfolder: no folder was chosen\n1\n")
 	if c := s.Complete("addfolder -r W", time.Minute); c.Insert != "ork " {
 		t.Errorf("completes to %+v", c)
 	}
 
 	// :! can do all but show the dialog.
-	out, errOut, status, _ := New().Run("addfolder -l; addfolder x", "", home, 80, 24, never)
-	if out != "~/Work -> /w\n" || !strings.Contains(errOut, "only :shell can add a folder") || status != 1 {
+	out, errOut, status, _ := New().Run("HOME=/x; addfolder -l; addfolder x", "", home, 80, 24, never)
+	if out != "$FOLDERS/Work -> /w\n" || !strings.Contains(errOut, "only :shell can add a folder") || status != 1 {
 		t.Errorf(":!: %q %q %d", out, errOut, status)
 	}
 	feed("addfolder -r Work; addfolder -l", "")

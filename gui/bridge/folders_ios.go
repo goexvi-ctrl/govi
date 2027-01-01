@@ -14,8 +14,9 @@ import (
 	"govi/gui/smshrun"
 )
 
-// GoviSetFolders gives the shell the command addfolder, and $ICLOUD, which is
-// the path of a link to iCloud Drive. Call it before the first GoviNew. The
+// GoviSetFolders gives the shell the command addfolder, $ICLOUD, which is the
+// path of a link to iCloud Drive, and $FOLDERS, which is dir, the directory of
+// the links to the folders. Call it before the first GoviNew. The
 // functions are called on any thread, and are, in C:
 //
 //	void ask(long long request, const char *name);
@@ -37,9 +38,9 @@ import (
 // false}]. What these two return is freed with free.
 //
 //export GoviSetFolders
-func GoviSetFolders(icloud *C.char, ask, cancel, release, list unsafe.Pointer) {
+func GoviSetFolders(icloud, dir *C.char, ask, cancel, release, list unsafe.Pointer) {
 	smshrun.ICloud = C.GoString(icloud)
-	smshrun.SetFolderHost(folderHost(ask, cancel, release, list))
+	smshrun.SetFolderHost(folderHost(C.GoString(dir), ask, cancel, release, list))
 }
 
 // GoviFolderAnswer ends a request: with the folder that was added, as JSON, or
