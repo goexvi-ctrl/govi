@@ -18,10 +18,10 @@ import (
 // the path of a link to iCloud Drive. Call it before the first GoviNew. The
 // functions are called on any thread, and are, in C:
 //
-//	void ask(long long request, const char *name, const char *path);
+//	void ask(long long request, const char *name);
 //
-// has the user choose a folder, in a dialog that opens at path, and returns at
-// once. name is that for the folder; each can be "". GoviFolderAnswer follows.
+// has the user choose a folder, and returns at once. name is that for the
+// folder, or "". GoviFolderAnswer follows.
 //
 //	void cancel(long long request);
 //

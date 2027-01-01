@@ -577,14 +577,13 @@ browser has its own folder as the working directory.
 |---|---|
 | `addfolder` | choose a folder; blanks in its name become `-` |
 | `addfolder Work` | the same, but call it `Work` |
-| `addfolder -p $ICLOUD/Projects` | open the dialog at Projects in iCloud Drive, so that you only have to agree |
 | `addfolder -l` | list the folders added, and where they are |
 | `addfolder -r Work` | give a folder up; nothing happens to what is in it |
 
+The dialog opens where you last were in it.
+
 `$ICLOUD` is iCloud Drive. GoVi can open only those folders in it that you have
-added, and can reach them by this path too. With `-p`, look at the line that is
-printed: if the dialog cannot show the folder it opens somewhere else, and what
-you choose there is added.
+added, and can reach them by this path too, such as `$ICLOUD/Projects`.
 
 `addfolder -l` and `-r` also work after `:!`, but the dialog needs `:shell`.
 

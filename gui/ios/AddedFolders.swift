@@ -142,10 +142,13 @@ public final class AddedFolders {
     // MARK: adding
 
     /// Shows the Files dialog over `host`, and adds the folder that the user
-    /// chooses. It opens at `path`, if it can show that. Without a name the
-    /// folder is called as in the dialog. `done` is called once, with nil if
-    /// the user chose none, unless cancelAdd() comes first. Main thread only.
-    public func add(name: String?, at path: String?, over host: UIViewController,
+    /// chooses. Without a name the folder is called as in the dialog. `done` is
+    /// called once, with nil if the user chose none, unless cancelAdd() comes
+    /// first. Main thread only.
+    ///
+    /// The dialog opens where the user last was: iOS ignores directoryURL for a
+    /// folder that the app has no access to yet.
+    public func add(name: String?, over host: UIViewController,
                     done: @escaping (Result<Folder?, Error>) -> Void) {
         guard dialog == nil else {
             done(.failure(Problem(message: "the dialog is open already")))
@@ -162,7 +165,7 @@ public final class AddedFolders {
             done(Result { try url.map { try self.add($0, name: name) } })
         }
         self.dialog = dialog
-        dialog.show(at: path.map(reachable), over: host)
+        dialog.show(over: host)
     }
 
     /// Closes the dialog, if it is open. Main thread only.
@@ -266,15 +269,6 @@ public final class AddedFolders {
         defer { free(real) }
         return String(cString: real)
     }
-
-    /// Where the dialog has to open for `path`. What is behind the link to
-    /// iCloud Drive need not be open to the app, and then realpath fails.
-    private func reachable(_ path: String) -> String {
-        if path == iCloudLink || path.hasPrefix(iCloudLink + "/") {
-            return Self.iCloudDrive + path.dropFirst(iCloudLink.count)
-        }
-        return Self.realPath(path)
-    }
 }
 
 /// The Files dialog for one folder. Its owner keeps it, as the picker holds its
@@ -286,11 +280,10 @@ private final class Dialog: NSObject, UIDocumentPickerDelegate {
 
     init(done: @escaping (URL?) -> Void) { self.done = done }
 
-    func show(at path: String?, over host: UIViewController) {
+    func show(over host: UIViewController) {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
         picker.delegate = self
         picker.allowsMultipleSelection = false
-        if let path { picker.directoryURL = URL(fileURLWithPath: path, isDirectory: true) }
         self.picker = picker
         host.present(picker, animated: true)
         // It can go without a word to its delegate, with its window or with what

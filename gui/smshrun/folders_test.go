@@ -34,9 +34,9 @@ func TestFolders(t *testing.T) {
 	}
 	waiting := make(chan struct{}, 1)
 	SetFolderHost(FolderHost{
-		Ask: func(request int64, name, path string) {
+		Ask: func(request int64, name string) {
 			mu.Lock()
-			asked = append(asked, name+"|"+path)
+			asked = append(asked, "<"+name+">")
 			mu.Unlock()
 			if name == "wait" {
 				waiting <- struct{}{}
@@ -76,7 +76,7 @@ func TestFolders(t *testing.T) {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
-	feed("addfolder -p $ICLOUD/Work; echo $?", "~/Work -> /w\n0\n")
+	feed("addfolder; echo $? $ICLOUD", "~/Work -> /w\n0 /lib/iCloud\n")
 	feed("addfolder cancel; echo $?", "addfolder: no folder was chosen\n1\n")
 	if c := s.Complete("addfolder -r W", time.Minute); c.Insert != "ork " {
 		t.Errorf("completes to %+v", c)
@@ -101,7 +101,7 @@ func TestFolders(t *testing.T) {
 	feed("echo $?", "130\n")
 	mu.Lock()
 	defer mu.Unlock()
-	if got := strings.Join(asked, " "); got != "|/lib/iCloud/Work cancel| wait|" || len(cancelled) != 1 {
+	if got := strings.Join(asked, " "); got != "<> <cancel> <wait>" || len(cancelled) != 1 {
 		t.Errorf("asked %q, cancelled %q", got, cancelled)
 	}
 }

@@ -17,9 +17,9 @@ enum ShellFolders {
         added.restore()
         // These are called on any thread, and as C functions can use only what
         // is static.
-        let ask: @convention(c) (Int64, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void = {
-            let (request, name, path) = ($0, String(cString: $1), String(cString: $2))
-            DispatchQueue.main.async { ShellFolders.ask(request, name: name, path: path) }
+        let ask: @convention(c) (Int64, UnsafePointer<CChar>) -> Void = {
+            let (request, name) = ($0, String(cString: $1))
+            DispatchQueue.main.async { ShellFolders.ask(request, name: name) }
         }
         let cancel: @convention(c) (Int64) -> Void = { request in
             DispatchQueue.main.async {
@@ -46,13 +46,13 @@ enum ShellFolders {
         }
     }
 
-    private static func ask(_ request: Int64, name: String, path: String) {
+    private static func ask(_ request: Int64, name: String) {
         guard let pane = ShellViewController.shown else {
             answer(request, nil, "the shell is not open")
             return
         }
         asking = request
-        added.add(name: name.isEmpty ? nil : name, at: path.isEmpty ? nil : path, over: pane) { result in
+        added.add(name: name.isEmpty ? nil : name, over: pane) { result in
             asking = nil
             switch result {
             case .success(let folder): answer(request, folder.map { json($0) }, nil)

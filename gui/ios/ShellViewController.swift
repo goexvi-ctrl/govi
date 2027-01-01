@@ -349,7 +349,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
         let steps: [(String, () -> Void)] = [
             ("addfolder", pick), ("ls -F; cat Picked/file; addfolder -l", {}),
             ("addfolder", close), ("addfolder", { self.interrupt() }),
-            ("addfolder -p $ICLOUD/Projects Two", close),
+            ("addfolder Two", close),
             ("addfolder Picked", {}), ("echo $ICLOUD", {}),
         ]
         func run(_ i: Int) {
@@ -358,12 +358,12 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
             input.text = "cd; " + steps[i].0
             _ = textFieldShouldReturn(input)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                let shown = self.picker(at: picker)
+                let shown = self.dialog(picker)
                 steps[i].1()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     let printed = (self.transcript.text as NSString).substring(from: was)
                     NSLog("GOVI-SELFTEST-ADDFOLDER: %@, now %@, printed %@", shown,
-                          self.picker(at: picker), printed.debugDescription)
+                          self.dialog(picker), printed.debugDescription)
                     run(i + 1)
                 }
             }
@@ -371,8 +371,7 @@ final class ShellViewController: UIViewController, UITextFieldDelegate {
         run(0)
     }
 
-    private func picker(at picker: UIDocumentPickerViewController?) -> String {
-        guard let picker else { return "no dialog" }
-        return "dialog at \(picker.directoryURL?.path ?? "the last place")"
+    private func dialog(_ picker: UIDocumentPickerViewController?) -> String {
+        picker == nil ? "no dialog" : "dialog"
     }
 }

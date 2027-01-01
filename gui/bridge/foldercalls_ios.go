@@ -6,12 +6,12 @@ package main
 
 /*
 #include <stdlib.h>
-typedef void (*govi_ask_fn)(long long request, const char *name, const char *path);
+typedef void (*govi_ask_fn)(long long request, const char *name);
 typedef void (*govi_cancel_fn)(long long request);
 typedef char *(*govi_release_fn)(const char *name);
 typedef char *(*govi_list_fn)(void);
-static void goviAskFolder(void *f, long long request, const char *name, const char *path) {
-	((govi_ask_fn)f)(request, name, path);
+static void goviAskFolder(void *f, long long request, const char *name) {
+	((govi_ask_fn)f)(request, name);
 }
 static void goviCancelFolder(void *f, long long request) { ((govi_cancel_fn)f)(request); }
 static char *goviReleaseFolder(void *f, const char *name) { return ((govi_release_fn)f)(name); }
@@ -33,11 +33,10 @@ import (
 // FolderHost.
 func folderHost(ask, cancel, release, list unsafe.Pointer) smshrun.FolderHost {
 	return smshrun.FolderHost{
-		Ask: func(request int64, name, path string) {
-			n, p := C.CString(name), C.CString(path)
+		Ask: func(request int64, name string) {
+			n := C.CString(name)
 			defer C.free(unsafe.Pointer(n))
-			defer C.free(unsafe.Pointer(p))
-			C.goviAskFolder(ask, C.longlong(request), n, p)
+			C.goviAskFolder(ask, C.longlong(request), n)
 		},
 		Cancel: func(request int64) { C.goviCancelFolder(cancel, C.longlong(request)) },
 		Release: func(name string) error {
